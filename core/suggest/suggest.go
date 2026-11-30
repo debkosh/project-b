@@ -115,6 +115,59 @@ type Sources struct {
 type Manager struct {
 	hist *history.Manager
 	src  Sources
+	// prepared is the last bookmark list seen, as the matching reads it, once preparing
+	// is closed.
+	prepared  *preparedMarks
+	preparing chan struct{}
+}
+
+// preparedMarks is a bookmark list made ready for matching, once: each one's title and bare
+// address lowercased, and the addresses. Lowercasing 5,000 at every letter held the main
+// thread a millisecond or two (core/perf's big profile).
+type preparedMarks struct {
+	list                []Bookmark
+	title, url, bareURL []string
+	marked              map[string]bool
+}
+
+// marks is the bookmarks, prepared: the list made ready already, or being made since
+// prepare started it, or made now.
+func (m *Manager) marks() *preparedMarks {
+	m.prepare()
+	<-m.preparing
+	return m.prepared
+}
+
+// prepare starts making the bookmarks ready for matching on a goroutine of its own when
+// the source gives a list not made ready yet, so a query's history search and this run
+// side by side, and the main thread finds it done. On the main thread, as Query is.
+func (m *Manager) prepare() {
+	list := m.src.Bookmarks()
+	if p := m.prepared; p != nil && len(p.list) == len(list) && (len(list) == 0 || &p.list[0] == &list[0]) {
+		return
+	}
+	n := len(list)
+	p := &preparedMarks{list: list, title: make([]string, n), url: make([]string, n), bareURL: make([]string, n), marked: make(map[string]bool, n)}
+	done := make(chan struct{})
+	m.prepared, m.preparing = p, done
+	go func() {
+		defer close(done)
+		for i, b := range list {
+			p.title[i] = strings.ToLower(b.Title)
+			p.url[i] = strings.ToLower(b.URL)
+			p.bareURL[i] = strings.ToLower(bare(b.URL))
+			p.marked[b.URL] = true
+		}
+	}()
+}
+
+// match is whether bookmark i matches q, as matcher has it, from its prepared text.
+func (p *preparedMarks) match(q string, i int) bool {
+	t := p.title[i]
+	if utf8.RuneCountInString(q) >= short {
+		return strings.Contains(t, q) || strings.Contains(p.url[i], q)
+	}
+	return strings.HasPrefix(p.bareURL[i], q) || strings.HasPrefix(t, q) || strings.Contains(t, " "+q)
 }
 
 // New returns a manager reading from hist.
@@ -151,6 +204,9 @@ func (m *Manager) Query(w engine.WindowID, text string, kinds []string, most int
 		if utf8.RuneCountInString(q) < short {
 			most = shortRows
 		}
+	}
+	if want[KindBookmark] && m.src.Bookmarks != nil {
+		m.prepare()
 	}
 	if !want[KindHistory] {
 		answer(markTyped(m.rows(w, text, want, most, nil, nil)))
@@ -192,14 +248,11 @@ func (m *Manager) rows(w engine.WindowID, text string, want map[string]bool, mos
 	if want[KindTab] && m.src.Tabs != nil {
 		open = m.src.Tabs(w)
 	}
-	var marks []Bookmark
-	marked := map[string]bool{}
+	marks := &preparedMarks{}
 	if want[KindBookmark] && m.src.Bookmarks != nil {
-		marks = m.src.Bookmarks()
-		for _, b := range marks {
-			marked[b.URL] = true
-		}
+		marks = m.marks()
 	}
+	marked := marks.marked
 	completed := int64(0)
 	if c, ok := m.completion(text, want, found); ok {
 		// A completed page open in a tab is that tab's row: Enter shows the tab rather than
@@ -274,11 +327,22 @@ func (m *Manager) rows(w engine.WindowID, text string, want map[string]bool, mos
 			shown[e.URL] = true
 		}
 	}
-	for _, b := range marks {
-		if b.URL == "" || shown[b.URL] || !match(b.Title, b.URL) {
+	// A bookmark never visited weighs nothing and keeps its place, the newest first, after
+	// every one that was: no more of those than fit are needed, where a common word matched
+	// thousands and sorting them all held the main thread.
+	unvisited := 0
+	for i, b := range marks.list {
+		if b.URL == "" || shown[b.URL] {
 			continue
 		}
-		pages = append(pages, page{Row{Kind: KindBookmark, Title: orURL(b.Title, b.URL), Detail: host(b.URL), URL: b.URL}, visits[b.URL]})
+		w, seen := visits[b.URL]
+		if !seen && unvisited >= max(room(), 0) || !marks.match(q, i) {
+			continue
+		}
+		if !seen {
+			unvisited++
+		}
+		pages = append(pages, page{Row{Kind: KindBookmark, Title: orURL(b.Title, b.URL), Detail: host(b.URL), URL: b.URL}, w})
 		shown[b.URL] = true
 	}
 	slices.SortStableFunc(pages, func(a, b page) int {
@@ -410,8 +474,9 @@ func (m *Manager) completion(text string, want map[string]bool, pages []history.
 		}
 	}
 	if want[KindBookmark] && m.src.Bookmarks != nil {
-		for _, b := range m.src.Bookmarks() {
-			if web(b.URL) && strings.HasPrefix(strings.ToLower(bare(b.URL)), q) {
+		marks := m.marks()
+		for i, b := range marks.list {
+			if web(b.URL) && strings.HasPrefix(marks.bareURL[i], q) {
 				found = append(found, Row{Kind: KindBookmark, Title: orURL(b.Title, b.URL), Detail: host(b.URL), URL: b.URL})
 			}
 		}
