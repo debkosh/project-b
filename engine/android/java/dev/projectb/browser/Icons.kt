@@ -35,6 +35,7 @@ object Icons {
         "update" to "M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14",
         "link" to "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
         "copy" to "M9 9h10v10H9zM5 15V5h10",
+        "edit" to "M5 19l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L9 18zM13.5 7.5l3 3",
         "tab" to "M4 6h16v13H4zM4 10h16",
         "image" to "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01",
         "download" to "M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14",
