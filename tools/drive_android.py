@@ -1036,12 +1036,12 @@ def mobile_shell():
     settings_section("Appearance", "Theme")
     tap(middle(see("settings", text="System")))
     close_settings()
-    # The active favicon in the strip closes its tab at a tap; the group keeps its last tab, so
-    # the strip stays where it is (docs/groups.md).
+    # The × beside the active favicon in the strip closes its tab; the group keeps its last
+    # tab, so the strip stays where it is (docs/groups.md).
     closing = see("shell", label=lambda l: (l or "").startswith("Close Page"), kind="android.widget.Button")
     gone = closing.get("content-desc")
     tap(middle(closing))
-    check("a tap on the active favicon in the strip closes its tab, and the group stays with its last tab",
+    check("the × beside the active favicon in the strip closes its tab, and the group stays with its last tab",
           until(lambda: find("shell", label=gone) is None) is not None
           and find("shell", label=lambda l: (l or "").startswith("Group ")) is not None, gone)
 
@@ -3398,6 +3398,89 @@ def long_press_menu():
             use_shell("")
 
 
+def holds():
+    """What a hold and a swipe give in both Mobile shells, the web one and the native one
+    (docs/shells.md, What a hold gives): the tab count's New tab and Close this tab; the
+    address's Copy link, Share and Paste and go, with no edit begun; a swipe up along the bar
+    opening the switcher; in a group, a tap on the open tab in the strip closing nothing and a
+    held favicon giving its card's menu; and a group's card held in the switcher giving
+    Rename, Colour, Ungroup and Close group, whose Rename names it."""
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        try:
+            launch()
+            go(BASE + "/a")
+            see("page", label="to b")
+
+            long_press(middle(see("shell", label="Tabs")))
+            check(shell + ": a held tab count gives New tab and Close this tab",
+                  until(lambda: named("shell", "New tab") is not None and named("shell", "Close this tab") is not None) is not None)
+            shot("60-hold-count-" + shell)
+            key(4)
+            until(lambda: named("shell", "Close this tab") is None, 5)
+
+            long_press(middle(see("shell", label="Address", kind=FIELD)))
+            check(shell + ": a held address gives Copy link, Share and Paste and go, and no edit",
+                  until(lambda: all(named("shell", n) is not None for n in ("Copy link", "Share", "Paste and go"))) is not None
+                  and not keyboard_shown())
+            shot("61-hold-address-" + shell)
+            key(4)
+            until(lambda: named("shell", "Paste and go") is None, 5)
+
+            left, top, right, bottom = box(see("shell", label="Tabs"))
+            x, y = (left + right) // 2, (top + bottom) // 2
+            adb("shell", "input", "swipe", str(x), str(y), str(x), str(y - 300), "250")
+            check(shell + ": a swipe up along the bar opens the switcher", until(lambda: find("shell", label="Close Page A")) is not None)
+            key(4)
+            until(lambda: find("shell", label="Close Page A") is None, 5)
+
+            long_press(middle(see_named("page", "to b")))
+            tap(middle(see_named("shell", "In group")))
+            strip_tab = until(lambda: find("shell", label=lambda l: (l or "").startswith("Go to ")))
+            check(shell + ": In group starts a group, its strip showing", strip_tab is not None)
+            tap(middle(see("shell", label="Page A")))
+            time.sleep(1)
+            check(shell + ": a tap on the open tab in the strip closes nothing",
+                  find("shell", label="Page A") is not None and find("shell", label=lambda l: (l or "").startswith("Go to ")) is not None)
+            long_press(middle(see("shell", label=lambda l: (l or "").startswith("Go to "))))
+            check(shell + ": a held favicon in the strip gives its card's menu, closing nothing",
+                  until(lambda: named("shell", "Remove from group")) is not None and find("shell", label="Page A") is not None)
+            shot("62-hold-strip-" + shell)
+            key(4)
+            until(lambda: named("shell", "Remove from group") is None, 5)
+
+            press("Tabs")
+            # The group's card: of what is named Group, the largest, as the strip's dot is too.
+            def group_card():
+                view = screen_parts().get("shell")
+                cards = [n for n in (view.iter("node") if view is not None else ())
+                         if (n.get("content-desc") or n.get("text") or "").startswith("Group ")]
+                area = lambda n: (box(n)[2] - box(n)[0]) * (box(n)[3] - box(n)[1])
+                return max(cards, key=area) if cards and area(max(cards, key=area)) > 0 else None
+            card = until(group_card)
+            if card is None:
+                raise TimeoutError("never showed in the shell: the group's card")
+            long_press(middle(card))
+            check(shell + ": a held group card gives Rename, Colour, Ungroup and Close group",
+                  until(lambda: all(named("shell", n) is not None for n in ("Rename", "Colour", "Ungroup", "Close group"))) is not None)
+            shot("63-hold-group-" + shell)
+            tap(middle(see_named("shell", "Rename")))
+            see("shell", kind=FIELD, focused="true", label=lambda l: l != "Address")
+            key(123)
+            for _ in range(12):
+                key(67)
+            type_text("Trip")
+            key(66)
+            check(shell + ": its Rename names the group, the switcher back",
+                  until(lambda: find("shell", label=lambda l: (l or "").startswith("Group Trip"))) is not None)
+            key(4)
+        except TimeoutError:
+            stopped_here("holds", "holds-" + shell)
+            raise
+        finally:
+            use_shell("")
+
+
 def keyboard_shown():
     """Whether the soft keyboard is up, as the input method service says."""
     return "mInputShown=true" in adb("shell", "dumpsys", "input_method")
@@ -3926,7 +4009,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, keyboard_bars, page_downloads_ask, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, keyboard_bars, page_downloads_ask, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print("--- part " + part.__name__, flush=True)
