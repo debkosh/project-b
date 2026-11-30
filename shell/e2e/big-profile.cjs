@@ -5,13 +5,27 @@
 // and the History, Bookmarks, Downloads, Settings and Passwords pages; wall time and the
 // renderer's main thread busy time (CDP's TaskDuration), for Standard on a desktop and for
 // Mobile on a phone, whose CPU is slowed four times as a mid phone's is.
-// Run: node shell/e2e/big-profile.cjs <desktop|phone> <heavy|light>   (after `npm run build`)
-// It prints one line per section: "time <section> <wall ms> <busy ms>".
+// With the heavy profile each section's busy time stays under a budget, 200 ms on a desktop
+// and 400 ms on the slowed phone: twice what the slowest takes on a quiet Mac, where Settings'
+// Passwords took 0.8 s and 2.9 s before its list was drawn as it is scrolled.
+// Run: node shell/e2e/big-profile.cjs [desktop|phone] [heavy|light]   (after `npm run build`);
+// with none, both layouts with the heavy profile. It prints one line per section:
+// "time <section> <wall ms> <busy ms>", and PB_PROFILE=<section> prints where that one went.
 
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 const { chromium } = require('playwright');
 
-const [layout = 'desktop', size = 'heavy'] = process.argv.slice(2);
+if (!process.argv[2]) {
+  let code = 0;
+  for (const l of ['desktop', 'phone']) {
+    console.log(`=== ${l}`);
+    code = code || spawnSync(process.execPath, [__filename, l, 'heavy'], { stdio: 'inherit' }).status;
+  }
+  process.exit(code);
+}
+
+const [layout, size = 'heavy'] = process.argv.slice(2);
+const budget = layout === 'phone' ? 400 : 200;
 const phone = layout === 'phone';
 const lib = require('./lib.cjs');
 const { regions, until, fire } = lib;
@@ -33,6 +47,13 @@ execFileSync('go', ['run', '-tags', 'sqlite_fts5', './perf/cmd/seed', `-dir=${li
   // time runs act, then waits for done, and keeps the wall time and the main thread's.
   const time = async (section, act, done, ms = 20000) => {
     const b0 = await busy();
+    // PB_PROFILE=<section> prints where that section's main thread went, by function.
+    const profiling = process.env.PB_PROFILE === section;
+    if (profiling) {
+      await cdp.send('Profiler.enable');
+      await cdp.send('Profiler.setSamplingInterval', { interval: 100 });
+      await cdp.send('Profiler.start');
+    }
     const t0 = Date.now();
     await act();
     const ok = await until(done, ms);
@@ -40,9 +61,42 @@ execFileSync('go', ['run', '-tags', 'sqlite_fts5', './perf/cmd/seed', `-dir=${li
     // What the window does once it has it: drawing, and any work the answer started.
     await lib.settle(page);
     const b = (await busy()) - b0;
+    if (profiling) {
+      const { profile } = await cdp.send('Profiler.stop');
+      const self = new Map();
+      const dt = (profile.endTime - profile.startTime) / profile.samples.length / 1000;
+      const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+      for (const id of profile.samples) {
+        const f = byId.get(id).callFrame;
+        const k = `${f.functionName || '(anon)'} ${f.url.split('/').pop()}:${f.lineNumber}`;
+        self.set(k, (self.get(k) || 0) + dt);
+      }
+      for (const [k, ms] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`profile ${ms.toFixed(1).padStart(7)} ms  ${k}`);
+      // Who called the native work, by the nearest script frame of ours above it.
+      const parent = new Map();
+      for (const n of profile.nodes) for (const c of n.children || []) parent.set(c, n.id);
+      const callers = new Map();
+      for (const id of profile.samples) {
+        let n = byId.get(id);
+        if (n.callFrame.url) continue;
+        const name = n.callFrame.functionName;
+        if (!name || name.startsWith('(')) continue;
+        let at = parent.get(n.id);
+        const chain = [];
+        while (at && chain.length < 4) {
+          const f = byId.get(at).callFrame;
+          if (f.url) chain.push(`${f.functionName || '(anon)'}@${f.url.split('/').pop()}:${f.lineNumber}:${f.columnNumber}`);
+          at = parent.get(at);
+        }
+        const k = `${name} <- ${chain.join(' <- ')}`;
+        callers.set(k, (callers.get(k) || 0) + dt);
+      }
+      for (const [k, ms] of [...callers].sort((a, b) => b[1] - a[1]).slice(0, 8)) console.log(`caller ${ms.toFixed(1).padStart(7)} ms  ${k}`);
+    }
     results.push([section, wall, Math.round(b)]);
     console.log(`time ${section.padEnd(28)} ${String(wall).padStart(6)} ${String(Math.round(b)).padStart(6)}${ok ? '' : '  (never came)'}`);
     lib.check(`${section} came`, ok);
+    if (size === 'heavy') lib.check(`${section} keeps under ${budget} ms of the main thread with a profile of years`, b <= budget, `${Math.round(b)} ms`);
     if (!ok) console.log(errors.join('\n'));
     if (!ok) await page.screenshot({ path: `${lib.out}/big-profile-${layout}-${section.replace(/\W+/g, '-')}.png` });
   };
@@ -56,43 +110,62 @@ execFileSync('go', ['run', '-tags', 'sqlite_fts5', './perf/cmd/seed', `-dir=${li
   await time('start-up', () => page.goto(`${lib.base}/?window=1`), async () => (await page.locator('#window.pages-shown').count()) > 0);
 
   // Typing, a letter at a time, until the list shows the page asked for.
-  const field = phone ? ui.getByRole('textbox', { name: 'Address' }) : ui.getByRole('combobox', { name: 'Address' });
-  if (phone) await field.tap();
-  else await field.click();
+  const field = ui.locator(phone ? 'input[aria-label="Address"]' : '[role=combobox][aria-label="Address"]').first();
+  // The tap that opens the field: on a phone with nothing typed it shows the bookmarks as a row
+  // of tiles.
+  await time('address field: open', () => (phone ? field.tap() : field.click()),
+    async () => (phone ? (await ui.locator('.marks .tiles li').count()) > 0 : await field.evaluate((e) => e === e.ownerDocument.activeElement)));
+  if (phone && size === 'heavy') {
+    const tiles = ui.locator('.marks .tiles li:not(.more)');
+    lib.check('the row of bookmarks draws 40 tiles at first', (await tiles.count()) === 40, String(await tiles.count()));
+    await ui.locator('.marks .tiles').evaluate((e) => (e.scrollLeft = e.scrollWidth));
+    lib.check('and more as it is scrolled sideways', await until(async () => (await tiles.count()) > 40), String(await tiles.count()));
+  }
   await time('address field: site42', () => field.pressSequentially('site42', { delay: 0 }),
-    async () => (await (phone ? ui.getByRole('list', { name: 'Suggestions' }).getByRole('listitem') : ui.getByRole('option')).allInnerTexts()).some((t) => t.includes('site42')));
+    async () => (await ui.locator(phone ? '.suggestions li' : '[role=option]', { hasText: 'site42' }).count()) > 0);
   await field.press('Escape');
 
   if (phone) {
-    await time('new tab page', () => fire('menu', 'tab.new'), async () => (await ui.getByRole('region', { name: 'New tab' }).getByRole('link').count()) > 0
-      || (await ui.getByRole('region', { name: 'New tab' }).getByRole('button').count()) > 2);
+    await time('new tab page', () => fire('menu', 'tab.new'), async () => (await ui.locator('[aria-label="New tab"] :is(a, button)').count()) > 2);
     await lib.closeTab((await regions()).active);
-    const switcher = ui.getByRole('dialog', { name: 'Tabs' });
-    await time('switcher', () => ui.getByRole('button', { name: 'Tabs', exact: true }).tap(), async () => (await switcher.isVisible()) && (await switcher.getByRole('tab').count()) > 0);
+    await time('switcher', () => ui.getByRole('button', { name: 'Tabs', exact: true }).tap(), async () => (await ui.locator('.switcher:visible [role=tab]').count()) > 0);
     await page.keyboard.press('Escape');
     await lib.settle(page);
   }
 
   await time('star a page', () => fire('menu', 'bookmarks.toggle'), async () => lib.bookmarks().length > 0 && lib.bookmarks().some((b) => b.title !== '' && b.url.includes('site')));
 
-  await time('history page', () => fire('menu', 'history.show'), async () => (await ourPage('history').getByRole('listitem').count()) > 0);
+  await time('history page', () => fire('menu', 'history.show'), async () => (await ourPage('history').locator('[role=listitem]').count()) > 0);
   // Each page of ours holds a connection to the mock open, and a browser opens six to a host.
   const closePage = async () => lib.closeTab((await regions()).active);
   await closePage();
-  await time('bookmarks page', () => fire('menu', 'bookmarks.show'), async () => (await ourPage('bookmarks').locator('.card').getByRole('listitem').count()) > 0);
+  await time('bookmarks page', () => fire('menu', 'bookmarks.show'), async () => (await ourPage('bookmarks').locator('.card [role=listitem]').count()) > 0);
   await closePage();
-  await time('downloads page', () => fire('menu', 'downloads.show'), async () => (await ourPage('downloads').getByRole('listitem').count()) > 0
-    || (await ourPage('downloads').locator('.row, li').count()) > 0);
+  await time('downloads page', () => fire('menu', 'downloads.show'), async () => (await ourPage('downloads').locator('[role=listitem]').count()) > 0);
   await closePage();
-  await time('settings page', () => fire('menu', 'app.settings'), async () => (await active()).page === 'settings' && await ourPage('settings').getByRole('heading', { name: 'Settings' }).isVisible().catch(() => false));
+  await time('settings page', () => fire('menu', 'app.settings'), async () => (await active()).page === 'settings' && (await ourPage('settings').locator('h1:visible', { hasText: 'Settings' }).count()) > 0);
   const settings = ourPage('settings');
-  if (phone) await settings.locator('.section-row[data-parts~="passwords"]').click();
-  else await settings.locator('.nav [data-parts~="passwords"]').click();
-  const row = settings.locator('.row', { hasText: 'Passwords' }).first();
-  await row.waitFor();
-  await time('passwords page', () => row.getByRole('button').first().click(), async () => (await settings.getByRole('region', { name: 'Passwords', exact: true }).locator('.row.login').count()) > 0);
+  // The section's row: a press as the page is still coming can be lost, so pressed until it opens.
+  const section = phone ? settings.locator('.section-row[data-parts~="passwords"]') : settings.locator('.nav [data-parts~="passwords"]');
+  const row = settings.locator('button.open[aria-label="Passwords"]:visible').first();
+  const opened = await until(async () => {
+    if (await row.count()) return true;
+    await section.click();
+    await lib.settle(page);
+    return (await row.count()) > 0;
+  }, 10000);
+  lib.check('the Passwords section opens', opened);
+  await time('passwords page', () => row.click(), async () => (await settings.locator('section.passwords .row.login').count()) > 0);
 
   lib.check('no errors in the window', errors.length === 0, errors.join(' | '));
+  if (size === 'heavy') {
+    const logins = settings.locator('section.passwords .row.login');
+    lib.check('Passwords draws 100 rows at first', (await logins.count()) === 100, String(await logins.count()));
+    await logins.last().scrollIntoViewIfNeeded();
+    lib.check('and more as the list is scrolled', await until(async () => (await logins.count()) > 100), String(await logins.count()));
+    await settings.locator('input[aria-label="Search passwords"]').fill('person4999@');
+    lib.check('a search finds a login not drawn yet', await until(async () => (await logins.count()) === 1), String(await logins.count()));
+  }
   console.log(`json ${JSON.stringify({ layout, size, results })}`);
   await browser.close();
   await lib.done();

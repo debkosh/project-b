@@ -75,6 +75,9 @@ The seams:
   reach that wasn't.
 - **An id used as a name elsewhere.** An id made in one place, with its alphabet, becomes a
   name in another that allows less. One so far: a passkey whose id starts with an underscore.
+- **Data that grows.** What a page or a shell does once per bookmark, login or tab costs
+  nothing in a test profile and seconds in a profile of years. Each list drawn, read or sent
+  has to be looked at with thousands in it. One so far: a profile of years.
 - **A spec's model taken as our rule.** A standard describes a device as it models one, and
   that model can be poorer than what a person expects of a manager they can look into. A
   rule copied from it that deletes or hides something of the person's has to be asked of
@@ -86,6 +89,25 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+
+## A profile of years, 2026-11-30
+
+- **Seen:** he asked, through ux, that lots of history, passwords and bookmarks never slow
+  the app. With 5,000 bookmarks and passwords, a tap in the phone's address field took 1.1
+  seconds of the main thread, Settings' Passwords 3 seconds on the phone and 0.8 on a Mac,
+  and the Bookmarks page and the phone's new tab page about half a second.
+- **Cause:** every test profile held a handful. The phone's field drew a tile for each
+  bookmark; Passwords, Sites and Bookmarks drew every row; the shells read the whole bookmark
+  list for each folder at every draw; a session's 200 tabs each told every subscriber of the
+  tab list; the field's suggestions sorted every bookmark at each letter; Settings got every
+  bookmark for a list of folders.
+- **Seam:** data that grows.
+- **Fix:** rows and tiles drawn as they are scrolled to, each bookmark list indexed once,
+  restored tabs told once, the suggestions' bookmarks made once a change, Settings sent the
+  folders; the commits on branch big-profile, numbers in docs/benchmarks.md.
+- **Guard:** TestABigProfileIsAsQuick in Go's tests and shell/e2e/big-profile.cjs in the mock
+  run, each against a profile of 100,000 pages, 5,000 bookmarks and passwords and 200 tabs;
+  both fail on the code before.
 
 ## A driver answer cut in two under load, 2026-11-27
 
