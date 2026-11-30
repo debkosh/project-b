@@ -26,25 +26,74 @@ export function folders(list) {
   return out;
 }
 
+// Each list's index, made once: Go sends a new list for each change, never changing one, and
+// a shell asks of it at every draw, folder by folder, so reading thousands of entries for each
+// question showed (core/perf's big profile). byId is each entry by its id, and under what
+// each folder holds, its folders first, then its bookmarks, each in their places.
+const indexes = new WeakMap();
+
+function indexOf(list) {
+  let index = indexes.get(list);
+  if (index) return index;
+  const byId = new Map();
+  const folders = new Map();
+  const marks = new Map();
+  for (const e of list) {
+    byId.set(e.id, e);
+    const into = e.kind === 'folder' ? folders : marks;
+    if (!into.has(e.parent)) into.set(e.parent, []);
+    into.get(e.parent).push(e);
+  }
+  const under = new Map();
+  for (const id of new Set([...folders.keys(), ...marks.keys()])) under.set(id, [...(folders.get(id) || []), ...(marks.get(id) || [])]);
+  index = { byId, under };
+  indexes.set(list, index);
+  return index;
+}
+
 // inFolder is what folder id holds: its folders first, then its bookmarks, each in their
-// places.
+// places. The list it gives is shared: a caller reads it and doesn't change it.
 export function inFolder(list, id) {
-  const here = list.filter((e) => e.parent === id);
-  return [...here.filter((e) => e.kind === 'folder'), ...here.filter((e) => e.kind !== 'folder')];
+  return indexOf(list).under.get(id) || [];
 }
 
 // bookmarksUnder is how many bookmarks folder id holds, in it and in its folders.
 export function bookmarksUnder(list, id) {
-  let n = 0;
-  for (const e of inFolder(list, id)) n += e.kind === 'folder' ? bookmarksUnder(list, e.id) : 1;
-  return n;
+  return bookmarkCounts(list).get(id) || 0;
+}
+
+// Each list's counts, made once: Go sends a new list for each change, never changing one.
+const counted = new WeakMap();
+
+// bookmarkCounts is how many bookmarks each folder holds, in it and in its folders, by its
+// id, the top's ''; a folder with none isn't in it. One pass over the list: counting folder
+// by folder read the whole list for each, which thousands of bookmarks in hundreds of
+// folders made slow.
+function bookmarkCounts(list) {
+  let counts = counted.get(list);
+  if (counts) return counts;
+  const parent = new Map();
+  for (const e of list) if (e.kind === 'folder') parent.set(e.id, e.parent);
+  counts = new Map();
+  for (const e of list) {
+    if (e.kind === 'folder') continue;
+    // Up to the top, each folder once: a loop in the tree, which Go never makes, ends.
+    const seen = new Set();
+    for (let at = e.parent; !seen.has(at); at = parent.get(at) ?? '') {
+      seen.add(at);
+      counts.set(at, (counts.get(at) || 0) + 1);
+      if (at === '') break;
+    }
+  }
+  counted.set(list, counts);
+  return counts;
 }
 
 // path is the folders from the top down to folder id, the top and id among them.
 export function path(list, id) {
   const out = [];
   for (let at = id; at; ) {
-    const f = list.find((e) => e.id === at);
+    const f = indexOf(list).byId.get(at);
     if (!f) break;
     out.unshift({ id: f.id, title: f.title });
     at = f.parent;
