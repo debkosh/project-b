@@ -171,6 +171,11 @@ Cmd+D is the action `bookmarks.toggle`, Bookmark This Page…, which does what t
 for the active tab of the window in front. Go gives the shell the focus with the panel, so
 Enter and Escape reach it.
 
+Settings gets the folders as `bookmarkFolders` (in its snapshot, and as a message of that
+name at each change), for the bookmarks bar's folder list, and every entry as `bookmarks`,
+unless its `ready` says `without: ["bookmarks"]`, as ours does: a page names there the
+snapshot fields it does without, and gets neither them nor the messages of that name.
+
 The Bookmarks page sends `editBookmark {id, title, url}`, `moveBookmark {id, parent}`,
 `newFolder {parent, title}` and `removeBookmark {id}`; a refusal comes back as
 `error {id, error}`.

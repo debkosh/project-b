@@ -199,7 +199,8 @@ func Sections(dir string) []Took {
 	out = append(out, r.measure("history page: more", "items", func() {
 		r.A.PageMessage(page, "history", []byte(`{"t":"more","before":1700050000}`))
 	}))
-	out = append(out, r.measure("settings page", "snapshot", func() { r.A.PageMessage(page, "settings", []byte(`{"t":"ready"}`)) }))
+	// As ours opens: it does without the bookmarks, reading their folders.
+	out = append(out, r.measure("settings page", "snapshot", func() { r.A.PageMessage(page, "settings", []byte(`{"t":"ready","without":["bookmarks"]}`)) }))
 	out = append(out, r.measure("settings: passwords", "passwords", func() {
 		r.A.PageMessage(page, "settings", []byte(`{"t":"passwordsList","fresh":true}`))
 	}))
