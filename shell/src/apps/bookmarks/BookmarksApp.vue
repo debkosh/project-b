@@ -4,16 +4,15 @@ import { paintTheme } from '@/theme.js';
 import Dialog from '@/ui/Dialog.vue';
 import { pageHistory, upTo } from '@/ui/escape.js';
 import RowMenu from '@/ui/RowMenu.vue';
-import { find } from '@/ui/filter.js';
 import { growing } from '@/ui/growing.js';
-import { bookmarksUnder, folders, inFolder, path, topFolder } from '@/ui/bookmarks.js';
+import { bookmarksUnder, byId, folders, hasFolder, inFolder, path, topFolder } from '@/ui/bookmarks.js';
 import { phone } from '@/phone.js';
-import { send, state } from './state.js';
+import { searchBookmarks, send, showFolders, state } from './state.js';
 
 // The Bookmarks page (docs/bookmark-folders.md): the folders on the left, Bookmarks at the
 // top with the folders under it, each with how many bookmarks it holds, and New folder at
 // the foot; the folder chosen on the right, its folders first, then its bookmarks, a path
-// above it back to the top. Search looks in every folder. An entry moves by a drag onto a
+// above it back to the top. Search looks in every folder, in Go. An entry moves by a drag onto a
 // folder, or with its menu's Move to…; its menu also opens, edits and deletes it. A
 // phone has no room for the left: the path and New folder are above the list.
 watchEffect(() => paintTheme(state.tones, state.theme));
@@ -23,9 +22,12 @@ const at = ref('');
 watch(
   () => state.bookmarks,
   (list) => {
-    if (at.value && !list.some((e) => e.id === at.value)) at.value = '';
+    if (at.value && !byId(list, at.value)) at.value = '';
   },
 );
+// Go is told the folder shown, and sends what it holds, again when that changes
+// (sdk/folders.js).
+watchEffect(() => showFolders('page', [at.value]));
 
 const tree = computed(() => folders(state.bookmarks));
 const trail = computed(() => path(state.bookmarks, at.value));
@@ -33,17 +35,40 @@ const here = computed(() => trail.value[trail.value.length - 1]);
 const count = (id) => bookmarksUnder(state.bookmarks, id);
 
 const text = ref('');
-// Typed, the bookmarks in every folder whose title and address have every word typed, in any
-// order (filter.js); else the
-// folder's entries.
-const shown = computed(() => {
-  const q = text.value.trim().toLowerCase();
-  if (!q) return inFolder(state.bookmarks, at.value);
-  return find(state.bookmarks.filter((e) => e.kind === 'bookmark'), (e) => [e.title, e.url], q);
+// Typed, the bookmarks in every folder whose title or address has every word typed, Go's
+// bookmarkSearch, a hundred at a time as the list is scrolled; null until the first come.
+// Asked again at a change, as many as were found, so an entry edited or deleted shows so.
+const found = ref(null);
+let more = false;
+let asked = 0;
+async function search(from) {
+  const q = text.value.trim();
+  if (!q) {
+    found.value = null;
+    return;
+  }
+  const n = ++asked;
+  const had = from ? found.value || [] : [];
+  const limit = from ? 0 : Math.max(100, found.value?.length || 0);
+  const r = await searchBookmarks(q, '', from, limit);
+  if (n !== asked) return;
+  found.value = [...had, ...r.found];
+  more = r.more;
+}
+watch(text, () => {
+  found.value = null;
+  search(0);
 });
+watch(() => state.bookmarks, () => text.value.trim() && search(0));
+// Typed, those found; else the folder's entries.
+const shown = computed(() => (text.value.trim() ? found.value || [] : inFolder(state.bookmarks, at.value)));
 // Thousands in a folder, or found, are drawn as the list is scrolled to them.
-const { drawn, end } = growing(shown, () => [at.value, text.value.trim()]);
-const folderName = (id) => (id ? state.bookmarks.find((e) => e.id === id)?.title || '' : topFolder);
+const { drawn, end } = growing(shown, () => [at.value, text.value.trim()], () => more && found.value && search(found.value.length));
+// Whether the list shown has come: a folder once Go has sent it, a search once it is answered.
+const came = computed(() => (text.value.trim() ? found.value !== null : hasFolder(state.bookmarks, at.value)));
+// No bookmark and no folder at all.
+const none = computed(() => count('') === 0 && tree.value.length === 1);
+const folderName = (id) => (id ? byId(state.bookmarks, id)?.title || '' : topFolder);
 
 function openFolder(id) {
   at.value = id;
@@ -101,7 +126,8 @@ function makeFolder() {
 // Delete: a folder that holds anything asks first, saying how much goes with it.
 const deleting = ref(null);
 function remove(e) {
-  if (e.kind === 'folder' && inFolder(state.bookmarks, e.id).length) deleting.value = e;
+  // Its folders are always here; its bookmarks may not be, but Go counts them.
+  if (e.kind === 'folder' && (count(e.id) || inFolder(state.bookmarks, e.id).length)) deleting.value = e;
   else send({ t: 'removeBookmark', id: e.id });
 }
 function holds(e) {
@@ -117,7 +143,7 @@ function holds(e) {
 const moving = ref(null);
 const moveTo = ref('');
 function within(id, folder) {
-  for (let f = folder; f; f = state.bookmarks.find((e) => e.id === f)?.parent) if (f === id) return true;
+  for (let f = folder; f; f = byId(state.bookmarks, f)?.parent) if (f === id) return true;
   return false;
 }
 const targets = computed(() => (moving.value ? tree.value.filter((f) => !within(moving.value.id, f.id)) : []));
@@ -244,8 +270,8 @@ const hostOf = (u) => {
         </form>
         <p v-if="state.refused" class="refused" role="alert">{{ state.refused.error.replace(/^bookmarks: /, '') }}</p>
         <!-- On a phone the star is in the ⋮ menu. -->
-        <p v-if="!state.bookmarks.length" class="empty">{{ phone ? 'Bookmark a page from the ⋮ menu, and it shows here.' : 'Bookmark a page with the star in the address bar, and it shows here.' }}</p>
-        <p v-else-if="!shown.length" class="empty">{{ text ? 'No bookmarks match.' : 'This folder is empty.' }}</p>
+        <p v-if="none" class="empty">{{ phone ? 'Bookmark a page from the ⋮ menu, and it shows here.' : 'Bookmark a page with the star in the address bar, and it shows here.' }}</p>
+        <p v-else-if="came && !shown.length" class="empty">{{ text ? 'No bookmarks match.' : 'This folder is empty.' }}</p>
         <ul v-if="shown.length" class="card" role="list">
           <li
             v-for="(e, i) in drawn"
