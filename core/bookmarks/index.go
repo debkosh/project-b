@@ -1,0 +1,161 @@
+package bookmarks
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+)
+
+// index is the tree by folder, for a shell that asks for a folder at a time
+// (docs/bookmark-folders.md, "A folder at a time"): made once after each change, so no
+// answer reads the whole tree, and shared until the next.
+type index struct {
+	// children is what each folder holds, in their places; ordered what it holds as the
+	// shells' inFolder has it, its folders first, then its bookmarks.
+	children, ordered map[string][]Entry
+	urls              map[string]bool
+	folders           []Folder
+}
+
+// Folder is a folder as a shell lists it: where it is, how many bookmarks it holds, in it
+// and in its folders, and the addresses of the first four, its own first, for its tile.
+type Folder struct {
+	ID     string   `json:"id"`
+	Parent string   `json:"parent"`
+	Title  string   `json:"title"`
+	Place  string   `json:"place"`
+	Count  int      `json:"count"`
+	Sites  []string `json:"sites"`
+}
+
+func (m *Manager) indexed() *index {
+	if m.tree != nil {
+		return m.tree
+	}
+	x := &index{children: map[string][]Entry{}, ordered: map[string][]Entry{}, urls: map[string]bool{}}
+	all := append([]Entry{}, m.entries...)
+	slices.SortStableFunc(all, func(a, b Entry) int { return cmp.Compare(a.Place, b.Place) })
+	for _, e := range all {
+		x.children[e.Parent] = append(x.children[e.Parent], e)
+		if e.Kind == KindBookmark {
+			x.urls[e.URL] = true
+		}
+	}
+	for parent, es := range x.children {
+		var folders, marks []Entry
+		for _, e := range es {
+			if e.Kind == KindFolder {
+				folders = append(folders, e)
+			} else {
+				marks = append(marks, e)
+			}
+		}
+		x.ordered[parent] = append(folders, marks...)
+	}
+	// Counts and sites, from each folder down; a loop in the tree, which none makes, ends.
+	var walk func(id string, seen map[string]bool) (int, []string)
+	walk = func(id string, seen map[string]bool) (int, []string) {
+		if seen[id] {
+			return 0, nil
+		}
+		seen[id] = true
+		n, sites := 0, []string{}
+		for _, e := range x.ordered[id] {
+			if e.Kind == KindBookmark {
+				n++
+				if len(sites) < 4 {
+					sites = append(sites, e.URL)
+				}
+			}
+		}
+		for _, e := range x.ordered[id] {
+			if e.Kind == KindFolder {
+				c, s := walk(e.ID, seen)
+				n += c
+				for _, u := range s {
+					if len(sites) < 4 {
+						sites = append(sites, u)
+					}
+				}
+			}
+		}
+		return n, sites
+	}
+	for _, e := range all {
+		if e.Kind == KindFolder {
+			n, sites := walk(e.ID, map[string]bool{})
+			x.folders = append(x.folders, Folder{ID: e.ID, Parent: e.Parent, Title: e.Title, Place: e.Place, Count: n, Sites: sites})
+		}
+	}
+	n, sites := walk(Top, map[string]bool{})
+	x.folders = append([]Folder{{ID: Top, Title: "", Count: n, Sites: sites}}, x.folders...)
+	m.tree = x
+	return x
+}
+
+// FolderList is every folder, the top first as id "", each with its count and first
+// sites, then the rest in their places. Shared until the next change.
+func (m *Manager) FolderList() []Folder { return m.indexed().folders }
+
+// Children is what folder id holds, in their places, folders and bookmarks mixed; none for
+// a folder that isn't there. Shared until the next change.
+func (m *Manager) Children(id string) []Entry {
+	if es := m.indexed().children[id]; es != nil {
+		return es
+	}
+	return []Entry{}
+}
+
+// Search is up to limit bookmarks in folder id and the folders in it, "" for all, whose
+// title or address holds every word of text, in the order the shells list a folder's
+// bookmarks: each folder's own folders first, then its bookmarks; from skips the first
+// found. more says there are others after them. No text finds every one.
+func (m *Manager) Search(text, id string, from, limit int) (found []Entry, more bool) {
+	x := m.indexed()
+	words := strings.Fields(strings.ToLower(text))
+	found = []Entry{}
+	n := 0
+	var walk func(id string, seen map[string]bool) bool
+	walk = func(id string, seen map[string]bool) bool {
+		if seen[id] {
+			return true
+		}
+		seen[id] = true
+		for _, e := range x.ordered[id] {
+			if e.Kind == KindFolder {
+				if !walk(e.ID, seen) {
+					return false
+				}
+				continue
+			}
+			if !holds(e, words) {
+				continue
+			}
+			if n++; n <= from {
+				continue
+			}
+			if len(found) == limit {
+				more = true
+				return false
+			}
+			found = append(found, e)
+		}
+		return true
+	}
+	walk(id, map[string]bool{})
+	return found, more
+}
+
+// holds is whether e's title or address has every word.
+func holds(e Entry, words []string) bool {
+	if len(words) == 0 {
+		return true
+	}
+	t := strings.ToLower(e.Title + " " + e.URL)
+	for _, w := range words {
+		if !strings.Contains(t, w) {
+			return false
+		}
+	}
+	return true
+}

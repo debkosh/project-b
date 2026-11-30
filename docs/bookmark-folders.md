@@ -180,6 +180,42 @@ The Bookmarks page sends `editBookmark {id, title, url}`, `moveBookmark {id, par
 `newFolder {parent, title}` and `removeBookmark {id}`; a refusal comes back as
 `error {id, error}`.
 
+## A folder at a time (agreed 2026-11-30, being built)
+
+His words: "lets not remove existing apis... but introduce newer one which can make things
+efficient", and "my concern is with things which hold the main thread". With 5,000 bookmarks
+the tree above is 1.1 MB, sent to every window at its start and again at every change, and
+parsed and walked on the window's main thread (docs/benchmarks.md, "A profile of years").
+So a shell may ask for a folder at a time instead. Nothing above goes away: a shell that
+doesn't say it uses the new way gets `state.bookmarks` as it always has.
+
+A shell says so in its `ready`: `without: ["bookmarks"]`, the word Settings uses. Then:
+
+| | What Go sends that shell |
+|---|---|
+| snapshot `bookmarkFolders` | every folder, `{id, parent, title, place, count, sites}`: `count` the bookmarks in it and in its folders, `sites` the addresses of its first four, its own first, for a folder's tile; no `bookmarks` |
+| `bookmarkFolders` | the same, again, only when a folder is made, renamed, moved or removed, or a count changes |
+| `bookmarkedTabs` | the ids of the window's tabs whose address is bookmarked, for the star: in the snapshot and again when it changes, to every shell |
+| `bookmarkPanel` | as now, with the bookmark itself as `bookmark` beside its id |
+
+And it asks for what it shows:
+
+| The shell sends | Go answers |
+|---|---|
+| `showFolders {folders}`: the folders it shows now, `""` the top; an empty list when it shows none | `bookmarkFolder {id, entries}` for each it didn't have: the folder's entries in their places, each as in the tree; and again for a folder whose entries change while it is shown. A folder no longer shown gets nothing more |
+| `bookmarkSearch {id, text, folder}`: bookmarks whose title or address has every word, in a folder and the folders in it, `""` for all | `bookmarkSearch {id, found}`: the first 100 found, in the tree's order, and `more` when there are others |
+
+The row of tiles over the phone's address field, every bookmark of every folder, is
+`bookmarkSearch` with no text, read a hundred at a time as it is scrolled
+(`bookmarkSearch {id, text: "", folder: "", from}`, `from` the number already had).
+
+Go keeps the tree as now and answers from it on the main thread: a folder's entries come
+from an index by parent made once a change, so no answer reads the whole tree. A shell
+keeps a folder's rows on screen while its new copy comes, so nothing flashes empty (ux).
+
+Standard and Mobile move first; Curve, Fox, Minimal and Terminal keep the whole tree until
+they move. The Bookmarks page follows the shells, its search going to Go.
+
 ## Tests
 
 `core/bookmarks` (the tree, the moves, the folder last saved in, version 1 read, the
