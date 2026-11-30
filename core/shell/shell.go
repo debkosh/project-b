@@ -57,6 +57,10 @@ type command struct {
 	Window engine.WindowID `json:"window"`
 	// Value is what setPref sets the pref Name to.
 	Value string `json:"value"`
+	// Without, on ready, is what the shell does without: fields of the snapshot, each also
+	// the t of the messages that update it, which it then never gets
+	// (docs/bookmark-folders.md, "A folder at a time").
+	Without []string `json:"without"`
 	// Rect is where the control that asked for a share sheet is, to anchor it.
 	Rect engine.Rect `json:"rect"`
 	// Then is what closeTab makes active when it closes the active tab: "recent", the
@@ -93,6 +97,10 @@ type Manager struct {
 	// its script isn't there to take a message, and the snapshot it asks for has it all,
 	// a new window's first tab included.
 	heard map[engine.WindowID]bool
+	// without is what each window's shell said on ready it does without, and snapshotting
+	// the window whose snapshot is being made, while it is.
+	without      map[engine.WindowID]map[string]bool
+	snapshotting engine.WindowID
 	// The shell's own data, by window: the latest it saved, which Go never reads. It
 	// outlives a shell that crashed and reloaded, and goes with the shell, the window, or
 	// a reset to a template.
@@ -123,7 +131,7 @@ func (m *Manager) AddPart(p Part) { m.parts = append(m.parts, p) }
 // New returns a manager. run runs an action by id, as a menu item would; keys says the key
 // each action shows, on platform os, for the shell's hints.
 func New(eng engine.Engine, t *tabs.Manager, s *suggest.Manager, w *window.Manager, p *prefs.Manager, u *update.Manager, c *crash.Manager, run func(action string), keys func() map[string]string, os string) *Manager {
-	return &Manager{eng: eng, tabs: t, suggest: s, window: w, prefs: p, update: u, crash: c, run: run, keys: keys, os: os, heard: map[engine.WindowID]bool{}, data: map[engine.WindowID]json.RawMessage{}, listed: map[engine.WindowID]map[engine.TabID]bool{}}
+	return &Manager{eng: eng, tabs: t, suggest: s, window: w, prefs: p, update: u, crash: c, run: run, keys: keys, os: os, heard: map[engine.WindowID]bool{}, without: map[engine.WindowID]map[string]bool{}, data: map[engine.WindowID]json.RawMessage{}, listed: map[engine.WindowID]map[engine.TabID]bool{}}
 }
 
 // Interaction runs what one thing the user asked for in window w does, as a span on the
@@ -176,6 +184,10 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 	switch c.T {
 	case "ready":
 		m.heard[w] = true
+		m.without[w] = map[string]bool{}
+		for _, t := range c.Without {
+			m.without[w][t] = true
+		}
 		all := m.tabs.AllIn(w)
 		m.listed[w] = map[engine.TabID]bool{}
 		for _, t := range all {
@@ -203,8 +215,13 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 			"keys":               m.keys(),
 			"data":               m.data[w],
 		}
+		m.snapshotting = w
 		for _, p := range m.parts {
 			p.Snapshot(snapshot)
+		}
+		m.snapshotting = 0
+		for t := range m.without[w] {
+			delete(snapshot, t)
 		}
 		m.send(w, snapshot)
 		timeline.Mark("shell.ready")
@@ -521,6 +538,27 @@ func (m *Manager) MenuBar(w engine.WindowID, open bool) {
 	m.send(w, map[string]any{"t": "menuBar", "open": open})
 }
 
+// Wanted says whether a part's field or message t is wanted: in a snapshot being made, by
+// its window's shell; otherwise by any shell there is. A part asks before making what is
+// dear to make, such as every bookmark. Without, it says which windows want it.
+func (m *Manager) Wanted(t string) bool {
+	if w := m.snapshotting; w != 0 {
+		return !m.without[w][t]
+	}
+	for _, w := range m.window.Windows() {
+		if m.heard[w] && !m.without[w][t] {
+			return true
+		}
+	}
+	return false
+}
+
+// WantedBy says whether window w's shell wants field or message t.
+func (m *Manager) WantedBy(w engine.WindowID, t string) bool { return m.heard[w] && !m.without[w][t] }
+
+// Snapshotting is the window whose snapshot is being made, while a part's Snapshot runs.
+func (m *Manager) Snapshotting() engine.WindowID { return m.snapshotting }
+
 // sendAll sends to every window's shell.
 func (m *Manager) sendAll(v any) {
 	for _, w := range m.window.Windows() {
@@ -532,6 +570,11 @@ func (m *Manager) sendAll(v any) {
 func (m *Manager) send(w engine.WindowID, v any) {
 	if !m.heard[w] {
 		return
+	}
+	if msg, ok := v.(map[string]any); ok {
+		if t, _ := msg["t"].(string); m.without[w][t] {
+			return
+		}
 	}
 	b, err := json.Marshal(v)
 	if err != nil {
