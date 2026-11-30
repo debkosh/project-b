@@ -3419,7 +3419,7 @@ def holds():
             key(4)
             until(lambda: named("shell", "Close this tab") is None, 5)
 
-            long_press(middle(see("shell", label="Address", kind=FIELD)))
+            long_press(middle(see("shell", kind=FIELD)))
             check(shell + ": a held address gives Copy link, Share and Paste and go, and no edit",
                   until(lambda: all(named("shell", n) is not None for n in ("Copy link", "Share", "Paste and go"))) is not None
                   and not keyboard_shown())
@@ -3460,7 +3460,10 @@ def holds():
             card = until(group_card)
             if card is None:
                 raise TimeoutError("never showed in the shell: the group's card")
-            long_press(middle(card))
+            # By its title row: a press on one of its tabs' favicons, in its middle, is that tab's.
+            density = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+            left, top, right, _ = box(card)
+            long_press((left + (right - left) // 3, top + int(28 * density)))
             check(shell + ": a held group card gives Rename, Colour, Ungroup and Close group",
                   until(lambda: all(named("shell", n) is not None for n in ("Rename", "Colour", "Ungroup", "Close group"))) is not None)
             shot("63-hold-group-" + shell)
