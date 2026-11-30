@@ -42,10 +42,13 @@ func TestABigProfileIsAsQuick(t *testing.T) {
 			bytes = n + 64<<10
 		}
 		// The longest the main thread was held at once: the lists still sent whole are marshalled
-		// on it, held to 10 ms.
+		// on it, held to 10 ms, and so is their time, most of which is that marshalling. Held to
+		// a small profile's, a star's 1.1 MB tree, 3 to 4 ms, passed or failed by how busy the Mac
+		// was.
 		held := 4*l.Held + 2*time.Millisecond
 		if _, ok := whole[h.Section]; ok {
 			held = max(held, 10*time.Millisecond)
+			limit = max(limit, 10*time.Millisecond)
 		}
 		bad := ""
 		// The main thread waits on the store's worker once, for the bookmarks at start, and
