@@ -22,7 +22,19 @@ export function removeBookmark(id) {
   send({ t: 'removeBookmark', bookmark: id });
 }
 
-// isBookmarked says whether url is one of state's bookmarks.
+// The addresses bookmarked in each list, made once: Go sends a new list for each change.
+const addresses = new WeakMap();
+
+// isBookmarked says whether url is one of state's bookmarks. The star asks at each change of
+// the window, and looking through thousands each time showed (core/perf's big profile).
 export function isBookmarked(state, url) {
-  return !!url && state.bookmarks.some((b) => b.kind === 'bookmark' && b.url === url);
+  if (!url) return false;
+  const list = state.bookmarks;
+  let urls = addresses.get(list);
+  if (!urls) {
+    urls = new Set();
+    for (const b of list) if (b.kind === 'bookmark') urls.add(b.url);
+    addresses.set(list, urls);
+  }
+  return urls.has(url);
 }
