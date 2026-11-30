@@ -3678,8 +3678,15 @@ def system_button(text, timeout=10):
 
 
 def browser_role_holders():
-    """The packages Android holds as the default browser, one per line."""
-    return adb("shell", "cmd", "role", "get-role-holders", "android.app.role.BROWSER").strip()
+    """The packages Android holds as the default browser, one per line. Android 10's cmd role
+    has no get-role-holders and answers "Unknown command", which holds no package, so a check
+    that the app isn't the default passed there unasked: its dumpsys role lists them instead."""
+    out = adb("shell", "cmd", "role", "get-role-holders", "android.app.role.BROWSER").strip()
+    if "Unknown command" not in out:
+        return out
+    dump = adb("shell", "dumpsys", "role")
+    found = re.search(r"name=android\.app\.role\.BROWSER\s*\n\s*holders=([^\n]*)", dump)
+    return "\n".join(found.group(1).strip().split(",")) if found else ""
 
 
 def welcome_last_step():
