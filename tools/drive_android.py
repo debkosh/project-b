@@ -3479,8 +3479,15 @@ def holds():
                 key(67)
             type_text("Trip")
             key(66)
-            check(shell + ": its Rename names the group, the switcher back",
-                  until(lambda: find("shell", label=lambda l: (l or "").startswith("Group Trip"))) is not None)
+            renamed = until(lambda: find("shell", label=lambda l: (l or "").startswith("Group Trip"))) is not None
+            shown = []
+            if not renamed:
+                # What showed instead, for a failure seen once on Android 16 (gate-ol, 2026-11-30).
+                shot("64-rename-missed-" + shell)
+                view = screen_parts().get("shell")
+                shown = [n.get("content-desc") or n.get("text") for n in (view.iter("node") if view is not None else ())
+                         if n.get("content-desc") or n.get("text")][:30]
+            check(shell + ": its Rename names the group, the switcher back", renamed, shown or "")
             key(4)
         except TimeoutError:
             stopped_here("holds", "holds-" + shell)
