@@ -48,6 +48,11 @@ func TestABigProfileIsAsQuick(t *testing.T) {
 			held = max(held, 10*time.Millisecond)
 		}
 		bad := ""
+		// The main thread waits on the store's worker once, for the bookmarks at start, and
+		// nowhere else: each wait is a hold that grows with the data.
+		if waits := map[bool]int{true: 1}[h.Section == "start-up"]; h.Waits > waits {
+			bad += fmt.Sprintf(" waited on the store %d times, more than %d", h.Waits, waits)
+		}
 		if h.Held > held {
 			bad += fmt.Sprintf(" held the main thread over %v", held.Round(time.Microsecond))
 		}

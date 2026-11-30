@@ -79,9 +79,16 @@ func (s *Store) Do(job func(*Tx) error) {
 	s.jobs <- func() { s.run(job) }
 }
 
+// Watch, when set, is called by each Wait on the goroutine that waits, before it does:
+// core/perf counts the waits made on the main thread. Never set in the app.
+var Watch func()
+
 // Wait is Do, and returns once the job has run, with its error. Only for what is small and
 // needed at start: the main thread waits meanwhile.
 func (s *Store) Wait(job func(*Tx) error) error {
+	if Watch != nil {
+		Watch()
+	}
 	got := make(chan error, 1)
 	s.jobs <- func() { got <- s.run(job) }
 	return <-got
