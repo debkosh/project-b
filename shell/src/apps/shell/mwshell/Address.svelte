@@ -54,6 +54,30 @@
   const marksOn = $derived(!!app.prefs.bookmarksCommandBox && app.bookmarks.some((e) => e.kind === 'bookmark'));
   const under = (id) => inFolder(app.bookmarks, id).flatMap((e) => (e.kind === 'folder' ? under(e.id) : [e]));
   const marks = $derived(marksOn ? under('') : []);
+  // Thousands of tiles drawn at the tap took the field's opening and the first letter typed
+  // tens of milliseconds each on a phone (core/perf's big profile): the row draws 40, and 40
+  // more each time its end comes within a row's width as it is scrolled sideways.
+  const markStep = 40;
+  let marksDrawn = $state(markStep);
+  const drawnMarks = $derived(marks.length > marksDrawn ? marks.slice(0, marksDrawn) : marks);
+  function nearEnd(el) {
+    const seen = new IntersectionObserver(
+      () => {
+        // Where the end is now: a word from the observer can be from before the row was drawn.
+        const row = el.parentElement.getBoundingClientRect();
+        if (el.getBoundingClientRect().left > row.right + row.width || marksDrawn >= marks.length) return;
+        marksDrawn += markStep;
+        // Looked at again once drawn: an end still in view says nothing new by itself.
+        tick().then(() => {
+          seen.unobserve(el);
+          seen.observe(el);
+        });
+      },
+      { root: el.parentElement, rootMargin: '0px 100% 0px 0px' },
+    );
+    seen.observe(el);
+    return { destroy: () => seen.disconnect() };
+  }
   const onPage = $derived(editing && blank && !!tab.url);
   const open = $derived(editing && (onPage || (!blank && items.length > 0)));
 
@@ -355,9 +379,10 @@
   <div class="marks" role="region" aria-label="Bookmarks">
     <p class="label" aria-hidden="true">Bookmarks</p>
     <ul class="tiles" aria-label="Bookmarks">
-      {#each marks as b (b.id)}
+      {#each drawnMarks as b (b.id)}
         <li><button class="tile" onclick={() => go(b.url)}><Mark url={b.url} title={b.title} size={48} /><span class="name">{b.title || b.url}</span></button></li>
       {/each}
+      {#if drawnMarks.length < marks.length}<li class="more" aria-hidden="true" use:nearEnd></li>{/if}
     </ul>
   </div>
 {/snippet}
@@ -561,6 +586,10 @@
     flex: none;
     height: auto;
     border: 0;
+  }
+
+  .marks .tiles li.more {
+    width: 1px;
   }
 
   .tile {
