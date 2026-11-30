@@ -3,10 +3,14 @@
 #include "_cgo_export.h"
 
 static jclass open_;
-static jmethodID open_file, reveal, is_default, ask_default;
+static jmethodID open_file, reveal, is_default, ask_default, open_link;
 
 static void JNICALL DefaultBrowserAnswered(JNIEnv* env, jclass cls, jboolean yes) {
   oskitOpenDefaultBrowser(yes ? 1 : 0);
+}
+
+static void JNICALL LinkOpened(JNIEnv* env, jclass cls, jlong id, jboolean opened) {
+  oskitOpenLinkOpened(id, opened ? 1 : 0);
 }
 
 static void JNICALL Opened(JNIEnv* env, jclass cls, jstring url) {
@@ -27,11 +31,13 @@ int oskit_open_register(JNIEnv* env) {
   reveal = (*env)->GetStaticMethodID(env, open_, "reveal", "(Ljava/lang/String;)V");
   is_default = (*env)->GetStaticMethodID(env, open_, "isDefaultBrowser", "()Z");
   ask_default = (*env)->GetStaticMethodID(env, open_, "askDefaultBrowser", "()V");
+  open_link = (*env)->GetStaticMethodID(env, open_, "openLink", "(JLjava/lang/String;)V");
   static const JNINativeMethod natives[] = {
       {"defaultBrowserAnswered", "(Z)V", (void*)DefaultBrowserAnswered},
       {"opened", "(Ljava/lang/String;)V", (void*)Opened},
+      {"linkOpened", "(JZ)V", (void*)LinkOpened},
   };
-  return (*env)->RegisterNatives(env, open_, natives, 2) == JNI_OK;
+  return (*env)->RegisterNatives(env, open_, natives, 3) == JNI_OK;
 }
 
 static void WithString(JNIEnv* env, jmethodID method, const char* s) {
@@ -55,4 +61,10 @@ int oskit_open_is_default_browser(JNIEnv* env) {
 
 void oskit_open_ask_default_browser(JNIEnv* env) {
   (*env)->CallStaticVoidMethod(env, open_, ask_default);
+}
+
+void oskit_open_link(JNIEnv* env, int64_t id, const char* link) {
+  jstring j = (*env)->NewStringUTF(env, link);
+  (*env)->CallStaticVoidMethod(env, open_, open_link, (jlong)id, j);
+  (*env)->DeleteLocalRef(env, j);
 }

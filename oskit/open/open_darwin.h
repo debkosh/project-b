@@ -9,6 +9,8 @@ void oskit_open_file(const char* path);
 void oskit_open_reveal(const char* path);
 int oskit_open_is_default_browser(void);
 void oskit_open_ask_default_browser(void);
+// Opens link in the app macOS has for its scheme; oskitOpenLinkOpened answers with id.
+void oskit_open_link(long long id, const char* link);
 // Takes the links and files macOS opens with the app, from now on, as NSApp's delegate.
 void oskit_open_receive_links(void);
 

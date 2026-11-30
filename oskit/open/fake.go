@@ -13,6 +13,9 @@ type Fake struct {
 	opened, shown   []string
 	isDefault, deny bool
 	urls            func([]string)
+	// links are what OpenLink was given, and noApps whether no app takes them.
+	links  []string
+	noApps bool
 }
 
 var _ Opener = (*Fake)(nil)
@@ -60,3 +63,21 @@ func (f *Fake) Hand(urls []string) {
 		oskit.Post(func() { opened(urls) })
 	}
 }
+
+// OpenLink keeps link, and says an app took it unless NoApps says none here does.
+func (f *Fake) OpenLink(link string, answered func(bool)) {
+	f.mu.Lock()
+	f.links = append(f.links, link)
+	opened := !f.noApps
+	f.mu.Unlock()
+	oskit.Post(func() { answered(opened) })
+}
+
+// Links are the links OpenLink was given. NoApps has no app take them, as on a device with
+// none for them.
+func (f *Fake) Links() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.links...)
+}
+func (f *Fake) NoApps(none bool) { f.mu.Lock(); f.noApps = none; f.mu.Unlock() }

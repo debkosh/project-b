@@ -25,6 +25,16 @@ void oskit_open_file(const char* path) {
   });
 }
 
+void oskit_open_link(long long id, const char* link) {
+  NSString* text = [NSString stringWithUTF8String:link];
+  OnMain(^{
+    NSURL* url = text ? [NSURL URLWithString:text] : nil;
+    BOOL opened = url && [NSWorkspace.sharedWorkspace URLForApplicationToOpenURL:url] &&
+                  [NSWorkspace.sharedWorkspace openURL:url];
+    oskitOpenLinkOpened(id, opened ? 1 : 0);
+  });
+}
+
 void oskit_open_reveal(const char* path) {
   NSURL* url = FileURL(path);
   OnMain(^{
