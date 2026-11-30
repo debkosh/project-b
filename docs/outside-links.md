@@ -34,6 +34,8 @@ the app it names. Before this, every one did nothing.
 
 - Open an app by itself: a navigation with no user gesture, a script's on load, is dropped
   unheard. A script in a click handler has the click's gesture, as in Chrome.
+  A page whose script goes to such a link as it loads shows blank, in Chrome too: what
+  follows the script is never drawn. The next page loads and draws as any other.
 - From a frame, or a fenced frame: only the main frame's.
 - Reach this app or a hidden part of another: see Android's stripping above.
 
@@ -47,9 +49,6 @@ navigation first, as about any other, so a site's Links to other sites applies t
   tab: Chrome hands some of those to the app. That needs the app to see the other apps
   (a `<queries>` entry) and a bar offering the app; his call.
 - Chrome on a desktop asks before it opens another app; here a press opens it.
-- On Android, the page loaded next after a page's script went to such a link by itself, which
-  is dropped, is often never drawn: 5 of 6 tries on emu-16k, on main before this change too.
-  A bug of its own.
 
 ## Tests
 
@@ -61,4 +60,4 @@ navigation first, as about any other, so a site's Links to other sites applies t
   an `intent:` link loads its fallback.
 - `tools/drive_android.py`, part `links_to_other_apps`: a tapped `tel:` opens the dialer and
   the app comes back at the page, an `intent:` link to an app the phone hasn't loads its
-  fallback, and, last, a script's `tel:` opens nothing.
+  fallback, and a script's `tel:` opens nothing.
