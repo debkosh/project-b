@@ -165,11 +165,13 @@ type Manager struct {
 	onFinished []func(Tab)
 	onTitle    []func(Tab)
 	onList     []func()
-	onClosed   []func(Tab)
-	onEmpty    []func(w engine.WindowID)
-	onFront    []func(engine.WindowID)
-	onMoved    []func(tab engine.TabID, from engine.WindowID, fromIndex int, to engine.WindowID)
-	onLeaving  []func(engine.TabID)
+	// batching is set while Batch runs, and listed when the list changed meanwhile.
+	batching, listed bool
+	onClosed         []func(Tab)
+	onEmpty          []func(w engine.WindowID)
+	onFront          []func(engine.WindowID)
+	onMoved          []func(tab engine.TabID, from engine.WindowID, fromIndex int, to engine.WindowID)
+	onLeaving        []func(engine.TabID)
 	// groupSeq numbers the groups, for their ids.
 	groupSeq int
 	// certificates is each tab's certificate error, until it navigates again; passed is
@@ -1417,9 +1419,32 @@ func (m *Manager) changed(t *Tab) {
 }
 
 func (m *Manager) listChanged() {
+	if m.batching {
+		m.listed = true
+		return
+	}
 	for _, f := range m.onList {
 		f()
 	}
+}
+
+// Batch runs fn, telling the list's subscribers once at its end of all it opened, closed and
+// activated, as a session of 200 tabs coming back told every one of them 200 times, each
+// looking at every tab (core/perf's big profile).
+func (m *Manager) Batch(fn func()) {
+	if m.batching {
+		fn()
+		return
+	}
+	m.batching = true
+	defer func() {
+		m.batching = false
+		if m.listed {
+			m.listed = false
+			m.listChanged()
+		}
+	}()
+	fn()
 }
 
 // SetSearch gives the manager what turns words into a search's address: the profile's
