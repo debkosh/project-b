@@ -3,10 +3,14 @@
 // show (shell.js). The Bookmarks page, a tab of ours, makes folders and moves entries.
 
 import { send } from './channel.js';
-import { asksFolders } from './folders.js';
+import { asksFolders, foldersAtATime as atATime } from './folders.js';
 
 export { folders, topFolder } from '@/ui/bookmarks.js';
-export { foldersAtATime, searchBookmarks, showFolders } from './folders.js';
+export { searchBookmarks, showFolders } from './folders.js';
+
+// foldersAtATime has the shell ask for its bookmarks a folder at a time (folders.js). Call it
+// once, before connect.
+export const foldersAtATime = () => atATime(send);
 
 // bookmark is the star: Go bookmarks url with title into the folder last saved in, or finds
 // its bookmark, and answers with bookmarkPanel, the panel for it.

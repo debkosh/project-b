@@ -164,6 +164,17 @@ execFileSync('go', ['run', '-tags', 'sqlite_fts5', './perf/cmd/seed', `-dir=${li
   const closePage = async () => lib.closeTab((await regions()).active);
   await closePage();
   await time('bookmarks page', () => fire('menu', 'bookmarks.show'), async () => (await ourPage('bookmarks').locator('.card [role=listitem]').count()) > 0);
+  // Its search is Go's, a hundred at a time: every bookmark's title has "topic".
+  const marks = ourPage('bookmarks').locator('.card [role=listitem]');
+  const find = ourPage('bookmarks').locator('input[aria-label="Search bookmarks"]');
+  await time('bookmarks page: search', () => find.fill('topic'), async () => (await marks.count()) === 100);
+  if (size === 'heavy') {
+    await marks.last().scrollIntoViewIfNeeded();
+    lib.check('the Bookmarks page draws more found as it is scrolled', await until(async () => (await marks.count()) > 100), String(await marks.count()));
+    // With a slip in each word, as every search field forgives (ui/filter.js).
+    await find.fill('Bokmark 4999 abuot');
+    lib.check('and finds a bookmark in a folder not shown, a slip in its words forgiven', await until(async () => (await marks.count()) === 1), String(await marks.count()));
+  }
   await closePage();
   await time('downloads page', () => fire('menu', 'downloads.show'), async () => (await ourPage('downloads').locator('[role=listitem]').count()) > 0);
   await closePage();

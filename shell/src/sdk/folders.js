@@ -1,18 +1,21 @@
-// Bookmarks a folder at a time (docs/bookmark-folders.md, "A folder at a time"). A shell that
-// calls foldersAtATime() before connect says in its ready that it does without the whole
-// tree, and Go sends it every folder, with its count and first sites, and the entries of the
-// folders it says it shows (showFolders). state.bookmarks keeps the tree's shape from them:
-// every folder, and what each shown folder holds, in their places, so the tree's helpers
-// (ui/bookmarks.js) read it as they read the whole tree, its counts and sites coming from
-// Go's. Whether an address is bookmarked comes from state.bookmarkedTabs, by the tab.
-
-import { send } from './channel.js';
+// Bookmarks a folder at a time (docs/bookmark-folders.md, "A folder at a time"). A shell, or
+// the Bookmarks page, that calls foldersAtATime() before connect says in its ready that it
+// does without the whole tree, and Go sends it every folder, with its count and first sites,
+// and the entries of the folders it says it shows (showFolders). state.bookmarks keeps the
+// tree's shape from them: every folder, and what each shown folder holds, in their places,
+// so the tree's helpers (ui/bookmarks.js) read it as they read the whole tree, its counts and
+// sites coming from Go's. Whether an address is bookmarked comes from state.bookmarkedTabs,
+// by the tab.
 
 let atATime = false;
+// send is how what this asks goes to Go: the shell's channel, or the page's.
+let send = null;
 
-// foldersAtATime has this shell ask for a folder at a time. Call it once, before connect.
-export function foldersAtATime() {
+// foldersAtATime has this shell or page ask for a folder at a time, sending on via. Call it
+// once, before connect.
+export function foldersAtATime(via) {
   atATime = true;
+  send = via;
 }
 
 // asksFolders says whether this shell does: what its ready says without.
