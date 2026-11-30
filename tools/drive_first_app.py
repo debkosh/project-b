@@ -537,6 +537,9 @@ class App:
         raise TimeoutError(f"{expr} last={last}")
 
     def close(self):
+        # A part that closes its app in a finally does so before run_parts can picture it.
+        if isinstance(sys.exc_info()[1], STOPS):
+            keep_stopped(self)
         self.cmd("close")
         self.proc.wait(timeout=30)
         App.running.remove(self)
@@ -823,23 +826,39 @@ def bundle_version():
     return m.group(1) if m else None
 
 
+# What a part stopping early raises; run_parts counts each as one failure.
+STOPS = (RuntimeError, TimeoutError, OSError, subprocess.TimeoutExpired)
+PART = "part"
+STOPPED_SHOTS = 0
+
+
+def keep_stopped(app):
+    """A picture of what app showed when the part stopped, before it is closed or stopped: a
+    wait that ran out says only what it waited for (fonts_ninja's prompt in gate-sf,
+    2026-11-28). stopped-<part>-<n>.png in the out folder; one that can't be taken is said."""
+    global STOPPED_SHOTS
+    name = os.path.join(OUT, f"stopped-{PART}-{STOPPED_SHOTS}.png")
+    STOPPED_SHOTS += 1
+    try:
+        print(app.cmd("capture", name, timeout=10), flush=True)
+    except Exception as shot:
+        print(f"no picture of {PART}'s app: {shot}", flush=True)
+
+
 def run_parts(parts):
     """Runs each part and exits with the result. A part that stops early, because the app
     exited or a wait ran out, is one failure, and the app it left open is stopped."""
     for part in parts:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print(f"--- part {part.__name__}", flush=True)
+        global PART
+        PART = part.__name__
         try:
             part()
-        except (RuntimeError, TimeoutError, OSError, subprocess.TimeoutExpired) as e:
+        except STOPS as e:
             traceback.print_exc()
-            # What the app showed when the part stopped, before it is stopped: a wait that ran
-            # out says only what it waited for (fonts_ninja's prompt in gate-sf, 2026-11-28).
-            for i, app in enumerate(App.running):
-                try:
-                    print(app.cmd("capture", os.path.join(OUT, f"stopped-{part.__name__}-{i}.png"), timeout=10), flush=True)
-                except Exception as shot:
-                    print(f"no picture of {part.__name__}'s app {i}: {shot}", flush=True)
+            for app in App.running:
+                keep_stopped(app)
             check(f"{part.__name__} ran to its end", False, e)
         for app in App.running[:]:
             app.proc.kill()
