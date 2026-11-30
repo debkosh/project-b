@@ -7,6 +7,7 @@ import { phone } from '@/phone.js';
 import { siteTile } from '@/ui/tint.js';
 import { useTints } from '@/ui/useTints.js';
 import { find } from '@/ui/filter.js';
+import { growing } from '@/ui/growing.js';
 import { KEYRING } from './keyring.js';
 import { send, state } from './state.js';
 
@@ -43,6 +44,8 @@ function saved(ms) {
 const filter = ref('');
 const all = computed(() => state.passwords || []);
 const rows = computed(() => find(all.value, (l) => [l.site, l.username], filter.value));
+// Thousands of logins are drawn as the list is scrolled to them.
+const { drawn, end } = growing(rows, () => filter.value);
 
 // What a row shows of itself: its password, while shown, and a line that answers the last
 // press, "Password copied" or why a password didn't open.
@@ -135,7 +138,7 @@ const count = computed(() => (all.value.length === 1 ? '1 saved' : `${all.value.
     <div class="card list">
       <div v-if="state.passwords && all.length === 0" class="row empty">No saved passwords yet. {{ phone ? 'With sync on, the ones on your other devices come here.' : 'Bring them from another browser under Bring your things over.' }}</div>
       <div v-else-if="all.length && rows.length === 0" class="row empty">No saved password matches “{{ filter.trim() }}”</div>
-      <div v-for="l in rows" :key="l.id" class="row login" :data-site="l.site" :title="saved(l.created)">
+      <div v-for="l in drawn" :key="l.id" class="row login" :data-site="l.site" :title="saved(l.created)">
         <span class="mark" aria-hidden="true" :style="{ background: tile(l.site).background, boxShadow: `inset 0 0 0 1px ${tile(l.site).border}`, color: tile(l.site).letter }">{{ letter(l.site) }}</span>
         <span class="who">
           <span class="name" :title="l.site">{{ l.site }}</span>
@@ -151,6 +154,7 @@ const count = computed(() => (all.value.length === 1 ? '1 saved' : `${all.value.
         </button>
         <RowMenu :items="items(l)" :label="`More for ${l.site}${l.username ? `, ${l.username}` : ''}`" />
       </div>
+      <div ref="end" aria-hidden="true"></div>
     </div>
     <p v-if="all.length" class="secondary after">{{ count }}</p>
     <!-- The sites a person answered Never for this site on, when a sign-in offered to save:
