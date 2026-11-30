@@ -63,11 +63,13 @@ PAGES = {
     "/b": "<title>Page B \U0001F642</title>b",
     # Links to other apps (links_to_other_apps): a phone number, and an intent: link to an app
     # no phone has, whose fallback is /b; and a page whose own script goes to a phone number.
-    "/apps": "<title>Apps</title><a href='tel:+15550100' style='display:block;height:200px;font-size:40px'>call</a>"
+    # Not under /a: typing /a completes to the page of history visited most that starts so,
+    # and when that was /apps-script, the_page_renderer_dies and holds loaded it (gate-ol).
+    "/phone": "<title>Apps</title><a href='tel:+15550100' style='display:block;height:200px;font-size:40px'>call</a>"
              "<a href='intent://x#Intent;scheme=pbnoapp;package=dev.projectb.noapp;"
              "S.browser_fallback_url=http%3A%2F%2Flocalhost%3A{port}%2Fb;end'"
              " style='display:block;height:200px;font-size:40px'>no app</a>",
-    "/apps-script": "<title>Apps script</title><script>location.href='tel:+15550100'</script>script",
+    "/phone-script": "<title>Apps script</title><script>location.href='tel:+15550100'</script>script",
     "/c": "<title>Page C</title>c",
     "/tap": "<title>Tap</title><button style='position:fixed;left:0;top:0;width:100%;height:200px'"
             " onclick=\"fetch('/tapped')\">tap</button>",
@@ -398,7 +400,7 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 PORT = server.server_port
 BASE = "localhost:%d" % PORT
-PAGES["/apps"] = PAGES["/apps"].replace("{port}", str(PORT))
+PAGES["/phone"] = PAGES["/phone"].replace("{port}", str(PORT))
 
 
 def adb(*args):
@@ -2299,8 +2301,8 @@ def links_to_other_apps():
     and the app comes back at the page; a tapped intent: link to an app the phone hasn't loads
     its browser_fallback_url in the tab; a page's own script going to tel: opens nothing."""
     launch()
-    go(BASE + "/apps")
-    asked("/apps")
+    go(BASE + "/phone")
+    asked("/phone")
     tap(middle(see("page", text="call")))
     check("a tapped tel: link opens the phone's dialer",
           until(lambda: "dialer" in in_front_now().lower(), 10), in_front_now())
@@ -2315,8 +2317,8 @@ def links_to_other_apps():
     check("an intent: link to an app the phone hasn't loads its fallback", asked("/b"), str(served))
     # Last: the page loaded after a script's dropped tel: is often never drawn, on main too
     # (docs/outside-links.md, Not here yet).
-    go(BASE + "/apps-script")
-    asked("/apps-script")
+    go(BASE + "/phone-script")
+    asked("/phone-script")
     time.sleep(3)
     check("a page's own script going to tel: opens nothing", PACKAGE in in_front_now(), in_front_now())
 
