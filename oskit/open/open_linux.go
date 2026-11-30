@@ -54,6 +54,20 @@ func openURI(method, path string) {
 	p.Call("org.freedesktop.portal.OpenURI."+method, 0, "", dbus.UnixFD(f.Fd()), map[string]dbus.Variant{})
 }
 
+// OpenLink hands link to the OpenURI portal's OpenURI, which opens it in the desktop's app for
+// its scheme or asks the person for one. Linux has no intent: links.
+func (linux) OpenLink(link string, answered func(bool)) {
+	go func() {
+		opened := false
+		if !isIntent(link) {
+			if _, p, err := portal.Desktop(); err == nil {
+				opened = p.Call("org.freedesktop.portal.OpenURI.OpenURI", 0, "", link, map[string]dbus.Variant{}).Err == nil
+			}
+		}
+		oskit.Post(func() { answered(opened) })
+	}()
+}
+
 // IsDefaultBrowser is whether the desktop opens https links with the app: the first app
 // mimeapps.list's Default Applications give x-scheme-handler/https, where GNOME's and KDE's
 // settings set the web browser. A Flatpak needs to read that one file of the person's settings

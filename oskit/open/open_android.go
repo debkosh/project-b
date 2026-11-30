@@ -19,6 +19,7 @@ import (
 type android struct {
 	asking oskit.Question
 	links  links
+	opens  waits
 }
 
 var the = &android{}
@@ -59,6 +60,20 @@ func (a *android) AskDefaultBrowser(answered func(bool)) {
 }
 
 func (a *android) OnOpenURLs(opened func(urls []string)) { a.links.set(opened) }
+
+func (a *android) OpenLink(link string, answered func(bool)) {
+	id := a.opens.add(answered)
+	c := C.CString(link)
+	defer C.free(unsafe.Pointer(c))
+	if !jni.Do(func(env unsafe.Pointer) { C.oskit_open_link((*C.JNIEnv)(env), C.int64_t(id), c) }) {
+		a.opens.answer(id, false)
+	}
+}
+
+// oskitOpenLinkOpened is Android's answer to OpenLink id, on the main thread.
+//
+//export oskitOpenLinkOpened
+func oskitOpenLinkOpened(id C.int64_t, opened C.int) { the.opens.answer(int64(id), opened != 0) }
 
 // oskitOpenDefaultBrowser is Android's answer to AskDefaultBrowser, on the main thread.
 //

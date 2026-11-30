@@ -4,7 +4,10 @@ import android.app.Activity;
 import android.app.DownloadManager;
 import android.app.role.RoleManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -25,6 +28,8 @@ public final class Open {
     static native void defaultBrowserAnswered(boolean isDefault);
 
     static native void opened(String url);
+
+    static native void linkOpened(long id, boolean opened);
 
     /**
      * Opens a file in the app the person picks for it, as Chromium opens a download: a
@@ -50,6 +55,60 @@ public final class Open {
                         Log.w(TAG, "nothing opens " + path, e);
                     }
                 });
+    }
+
+    /** Starts the app for a link that isn't the web's (oskit/open's OpenLink), answering with id. */
+    static void openLink(long id, String link) {
+        sMain.post(() -> linkOpened(id, startLink(link)));
+    }
+
+    /**
+     * Starts the app for a link as Chrome hands one on: an intent: link is read by Android's own
+     * parser, then stripped of a named component, a selector and its flags, and marked BROWSABLE,
+     * so a page starts only what a link may start, and grants no file. Never this app, which
+     * Android always shows the app, nor a file or content address. A web address goes only to an app that isn't a browser, which Android
+     * 11 can say (FLAG_ACTIVITY_REQUIRE_NON_BROWSER); before it, to none. False when nothing
+     * took it.
+     */
+    static boolean startLink(String link) {
+        Activity activity = OsKit.activity();
+        Intent intent;
+        try {
+            intent =
+                    link.regionMatches(true, 0, "intent:", 0, 7)
+                            ? Intent.parseUri(link, Intent.URI_INTENT_SCHEME)
+                            : new Intent(Intent.ACTION_VIEW, Uri.parse(link));
+        } catch (Exception e) {
+            Log.w(TAG, "not a link to open", e);
+            return false;
+        }
+        intent.addCategory(Intent.CATEGORY_BROWSABLE);
+        intent.setComponent(null);
+        intent.setSelector(null);
+        intent.setClipData(null);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        String scheme = intent.getScheme() == null ? "" : intent.getScheme().toLowerCase();
+        String own = activity.getPackageName();
+        ResolveInfo only = activity.getPackageManager().resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY);
+        if (own.equals(intent.getPackage())
+                || (only != null && own.equals(only.activityInfo.packageName))
+                || scheme.equals("file")
+                || scheme.equals("content")) {
+            return false;
+        }
+        if (scheme.equals("http") || scheme.equals("https")) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                return false;
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER);
+        }
+        try {
+            activity.startActivity(intent);
+            return true;
+        } catch (Exception e) {
+            Log.i(TAG, "no app opens the link");
+            return false;
+        }
     }
 
     /** Shows the phone's Downloads: Android has no file manager to select a file in. */

@@ -20,6 +20,7 @@ import (
 type mac struct {
 	asking oskit.Question
 	links  links
+	opens  waits
 }
 
 var the = &mac{}
@@ -35,6 +36,21 @@ func withPath(path string, call func(*C.char)) {
 
 func (m *mac) OpenFile(path string) { withPath(path, func(c *C.char) { C.oskit_open_file(c) }) }
 func (m *mac) Reveal(path string)   { withPath(path, func(c *C.char) { C.oskit_open_reveal(c) }) }
+
+// OpenLink: macOS has no intent: links, which no app takes.
+func (m *mac) OpenLink(link string, answered func(bool)) {
+	id := m.opens.add(answered)
+	if isIntent(link) {
+		m.opens.answer(id, false)
+		return
+	}
+	withPath(link, func(c *C.char) { C.oskit_open_link(C.longlong(id), c) })
+}
+
+// oskitOpenLinkOpened is macOS's answer to OpenLink id, on the main thread.
+//
+//export oskitOpenLinkOpened
+func oskitOpenLinkOpened(id C.longlong, opened C.int) { the.opens.answer(int64(id), opened != 0) }
 
 func (m *mac) IsDefaultBrowser() bool { return C.oskit_open_is_default_browser() != 0 }
 

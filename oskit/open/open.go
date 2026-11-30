@@ -5,6 +5,7 @@ package open
 
 import (
 	"context"
+	"strings"
 	"sync"
 
 	"github.com/debkosh/project-b/oskit"
@@ -24,6 +25,44 @@ type Opener interface {
 	// OnOpenURLs is how links and files the OS hands a running app reach it. Set once, as the
 	// app starts. Linux hands them on the command line instead, and calls it never.
 	OnOpenURLs(opened func(urls []string))
+	// OpenLink hands a link that isn't the web's to the app the OS has for it: tel:, mailto:,
+	// geo:, another app's own scheme, and on Android an intent: link, which names the app and
+	// what it opens. answered says whether an app took it, through oskit.Post. Android starts
+	// only what a link may start, never the app itself, and a web address in an intent: link
+	// only in an app that isn't a browser. The Mac and Linux have no intent: links, and answer
+	// false; Linux's portal takes any other and asks the person itself when nothing opens it,
+	// so it answers true once the portal has the link.
+	OpenLink(link string, answered func(opened bool))
+}
+
+// waits are OpenLink's answers to come, by a number that goes to the OS and comes back with
+// its answer.
+type waits struct {
+	mu   sync.Mutex
+	last int64
+	by   map[int64]func(bool)
+}
+
+func (w *waits) add(answered func(bool)) int64 {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.by == nil {
+		w.by = map[int64]func(bool){}
+	}
+	w.last++
+	w.by[w.last] = answered
+	return w.last
+}
+
+// answer runs the answer waiting under id once, through oskit.Post.
+func (w *waits) answer(id int64, v bool) {
+	w.mu.Lock()
+	answered := w.by[id]
+	delete(w.by, id)
+	w.mu.Unlock()
+	if answered != nil {
+		oskit.Post(func() { answered(v) })
+	}
 }
 
 // AskDefaultBrowserWait is AskDefaultBrowser that waits for the answer, or for ctx to end. Not
@@ -65,3 +104,6 @@ func (l *links) open(urls []string) {
 		oskit.Post(func() { opened(urls) })
 	}
 }
+
+// isIntent says whether link is an intent: link, Android's alone.
+func isIntent(link string) bool { return strings.HasPrefix(strings.ToLower(link), "intent:") }
