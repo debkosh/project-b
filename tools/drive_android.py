@@ -1244,6 +1244,28 @@ def settings_ahead():
             use_shell("")
 
 
+def native_cold_starts():
+    """The native Mobile shell started cold five times, each start shown with the app still
+    running and no crash in the log. Go can make the window inside BrowserWindow.start, so the
+    shell is made and says ready before start has handed Java the native window; that message
+    hit an assertion and the app died at start on Android 10 (settings_ahead, 2026-11-30)."""
+    use_shell("mkshell")
+    try:
+        died = []
+        for n in range(5):
+            adb("logcat", "-c")
+            try:
+                launch()
+            except TimeoutError:
+                died.append(n)
+                continue
+            if not alive() or "FATAL EXCEPTION" in adb("logcat", "-d", "-b", "crash"):
+                died.append(n)
+        check("the native Mobile shell starts cold five times, and the app runs on each", not died, died)
+    finally:
+        use_shell("")
+
+
 def in_front():
     """Whether the app's window is the one Android shows."""
     return PACKAGE in adb("shell", "dumpsys", "window", "displays").split("mCurrentFocus", 1)[-1].split("\n", 1)[0]
@@ -4016,7 +4038,7 @@ def main():
     clear_data()
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, keyboard_bars, page_downloads_ask, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
