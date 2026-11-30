@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"projectb/bookmarks"
 	"projectb/engine"
 )
 
@@ -133,6 +134,93 @@ func TestBookmarksFromTheShellAndThePage(t *testing.T) {
 	say(`{"t":"removeBookmark","id":%q}`, reading)
 	if l := next(t, got, "bookmarks")["bookmarks"].([]any); len(l) != 1 || l[0].(map[string]any)["id"] != b {
 		t.Fatalf("after removing Reading: %v", l)
+	}
+}
+
+// A Bookmarks page that asks for a folder at a time (docs/bookmark-folders.md): its ready
+// says it does without bookmarks, so its snapshot has the folders and no bookmarks; a folder
+// it shows comes as bookmarkFolder, again when that folder changes and not when another
+// does; a change sends it the folders and never the whole tree; a search finds a hundred at
+// a time, and its edits still work. A page whose ready names nothing still gets the whole
+// tree, as TestBookmarksFromTheShellAndThePage checks.
+func TestABookmarksPageAsksForAFolderAtATime(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	var trips string
+	r.main(func() {
+		var nodes []bookmarks.Node
+		for i := range 150 {
+			nodes = append(nodes, bookmarks.Node{Title: fmt.Sprintf("Place %d", i), URL: fmt.Sprintf("https://place%d.example/", i)})
+		}
+		r.a.Bookmarks.Import(bookmarks.Top, []bookmarks.Node{{Title: "Trips", Children: nodes}, {Title: "News", URL: "https://news.example/"}})
+		for _, f := range r.a.Bookmarks.FolderList() {
+			if f.Title == "Trips" {
+				trips = f.ID
+			}
+		}
+	})
+	r.e.Fire(1, 0, "menu", "bookmarks.show")
+	m := r.waitFor(func(m map[string]any) bool { return m["t"] == "tabs" && len(m["tabs"].([]any)) == 2 })
+	tab := engine.TabID(m["active"].(float64))
+	got, stop := r.e.PageFeed(tab).Subscribe()
+	defer stop()
+	say := func(msg string, args ...any) {
+		r.e.Post(func() { r.a.PageMessage(tab, "bookmarks", []byte(fmt.Sprintf(msg, args...))) })
+	}
+	say(`{"t":"ready","without":["bookmarks"]}`)
+	snap := next(t, got, "snapshot")
+	if _, ok := snap["bookmarks"]; ok {
+		t.Fatalf("a page without bookmarks got them")
+	}
+	if f := snap["bookmarkFolders"].([]any); len(f) != 2 || f[1].(map[string]any)["count"] != 150.0 {
+		t.Fatalf("bookmarkFolders = %v", f)
+	}
+
+	say(`{"t":"showFolders","folders":[%q]}`, trips)
+	shown := next(t, got, "bookmarkFolder")
+	if shown["id"] != trips || len(shown["entries"].([]any)) != 150 {
+		t.Fatalf("Trips came as %v with %d entries", shown["id"], len(shown["entries"].([]any)))
+	}
+	// A change outside Trips sends the folders and not Trips again; one in it sends Trips.
+	say(`{"t":"newFolder","parent":"","title":"Reading"}`)
+	next(t, got, "bookmarkFolders")
+	say(`{"t":"editBookmark","id":%q,"title":"Journeys","url":""}`, trips)
+	for {
+		select {
+		case b := <-got:
+			var m map[string]any
+			json.Unmarshal(b, &m)
+			switch m["t"] {
+			case "bookmarks":
+				t.Fatalf("a page at a time was sent the whole tree")
+			case "bookmarkFolder":
+				t.Fatalf("Trips was sent again for a change outside it")
+			}
+			if m["t"] == "bookmarkFolders" {
+				goto renamed
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("no bookmarkFolders after a rename")
+		}
+	}
+renamed:
+	var place string
+	r.main(func() {
+		for _, e := range r.a.Bookmarks.Children(trips) {
+			if e.Title == "Place 7" {
+				place = e.ID
+			}
+		}
+	})
+	say(`{"t":"removeBookmark","id":%q}`, place)
+	if again := next(t, got, "bookmarkFolder"); again["id"] != trips || len(again["entries"].([]any)) != 149 {
+		t.Fatalf("after a removal in Trips: %v", again["id"])
+	}
+
+	say(`{"t":"bookmarkSearch","id":3,"text":"place","folder":""}`)
+	found := next(t, got, "bookmarkSearch")
+	if found["id"] != 3.0 || len(found["found"].([]any)) != 100 || found["more"] != true {
+		t.Fatalf("search: id %v, %d found, more %v", found["id"], len(found["found"].([]any)), found["more"])
 	}
 }
 

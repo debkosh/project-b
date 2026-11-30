@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
 
 	"projectb/engine"
@@ -23,13 +24,18 @@ type ourPages struct {
 	a     *App
 	e     engine.Engine
 	shown map[engine.TabID]engine.Page
+	// atATime is the Bookmarks pages that said on ready they do without the whole tree, and
+	// views the folders each of them shows (docs/bookmark-folders.md, "A folder at a time").
+	atATime map[engine.TabID]bool
+	views   *folderViews[engine.TabID]
 }
 
 func newOurPages(a *App, e engine.Engine) *ourPages {
-	p := &ourPages{a: a, e: e, shown: map[engine.TabID]engine.Page{}}
+	p := &ourPages{a: a, e: e, shown: map[engine.TabID]engine.Page{}, atATime: map[engine.TabID]bool{}}
+	p.views = newFolderViews(a, p.send)
 	a.Prefs.OnThemeChanged(func(t string) { p.sendAll("", map[string]any{"t": "theme", "theme": t}) })
 	a.Window.OnColorChanged(func(c string) { p.sendAll("", map[string]any{"t": "tones", "tones": tones.Of(c)}) })
-	a.Bookmarks.OnChanged(func() { p.sendAll("bookmarks", map[string]any{"t": "bookmarks", "bookmarks": a.Bookmarks.All()}) })
+	a.Bookmarks.OnChanged(p.bookmarksChanged)
 	a.Downloads.OnChanged(func() { p.sendAll("downloads", map[string]any{"t": "downloads", "downloads": a.Downloads.List()}) })
 	return p
 }
@@ -54,14 +60,48 @@ func (p *ourPages) items(tab engine.TabID, text string) {
 
 func (p *ourPages) sendAll(page engine.Page, v any) {
 	for tab, shown := range p.shown {
-		if _, ok := p.a.Tabs.Get(tab); !ok {
-			delete(p.shown, tab)
+		if !p.live(tab) {
 			continue
 		}
 		if page == "" || shown == page {
 			p.send(tab, v)
 		}
 	}
+}
+
+// live says whether tab is still there, forgetting it if not.
+func (p *ourPages) live(tab engine.TabID) bool {
+	if _, ok := p.a.Tabs.Get(tab); ok {
+		return true
+	}
+	delete(p.shown, tab)
+	delete(p.atATime, tab)
+	p.views.forget(tab)
+	return false
+}
+
+// bookmarksChanged sends each Bookmarks page what a change to the bookmarks changed for it:
+// the whole tree, or to one that asks for a folder at a time the folders, and those it shows
+// that changed. Each list is made only if a page takes it.
+func (p *ourPages) bookmarksChanged() {
+	var whole, folders map[string]any
+	for tab, shown := range p.shown {
+		if shown != "bookmarks" || !p.live(tab) {
+			continue
+		}
+		if p.atATime[tab] {
+			if folders == nil {
+				folders = map[string]any{"t": "bookmarkFolders", "bookmarkFolders": p.a.Bookmarks.FolderList()}
+			}
+			p.send(tab, folders)
+		} else {
+			if whole == nil {
+				whole = map[string]any{"t": "bookmarks", "bookmarks": p.a.Bookmarks.All()}
+			}
+			p.send(tab, whole)
+		}
+	}
+	p.views.changed()
 }
 
 // pageMessage is what the pages send: t, and what each needs of text, a time, the
@@ -76,6 +116,9 @@ type pageMessage struct {
 	ID     int      `json:"id"`
 	URL    string   `json:"url"`
 	Action string   `json:"action"`
+	// Without, on the Bookmarks page's ready, is what it does without: "bookmarks", the whole
+	// tree, for a page that asks for a folder at a time.
+	Without []string `json:"without"`
 }
 
 func (p *ourPages) handle(tab engine.TabID, page engine.Page, msg []byte) {
@@ -105,7 +148,13 @@ func (p *ourPages) handle(tab engine.TabID, page engine.Page, msg []byte) {
 		case "downloads":
 			snapshot["downloads"] = p.a.Downloads.List()
 		default:
-			snapshot["bookmarks"] = p.a.Bookmarks.All()
+			p.views.forget(tab)
+			p.atATime[tab] = slices.Contains(m.Without, "bookmarks")
+			if p.atATime[tab] {
+				snapshot["bookmarkFolders"] = p.a.Bookmarks.FolderList()
+			} else {
+				snapshot["bookmarks"] = p.a.Bookmarks.All()
+			}
 		}
 		p.send(tab, snapshot)
 		return
@@ -157,8 +206,17 @@ func (p *ourPages) handle(tab engine.TabID, page engine.Page, msg []byte) {
 // editBookmark {id, title, url} renames a folder or edits a bookmark, moveBookmark {id,
 // parent} moves an entry first into a folder, newFolder {parent, title} makes one there,
 // and removeBookmark {id} takes an entry away with all it holds. A refusal goes back to
-// the page as error {id, error}. It says whether the message was one of these.
+// the page as error {id, error}. A page that asks for a folder at a time also sends
+// showFolders and bookmarkSearch, as a shell does (folderViews.handle). It says whether the
+// message was one of these.
 func (p *ourPages) handleBookmarks(tab engine.TabID, msg []byte) bool {
+	var t struct {
+		T string `json:"t"`
+	}
+	json.Unmarshal(msg, &t)
+	if p.views.handle(tab, t.T, msg) {
+		return true
+	}
 	var m bookmarkMessage
 	if err := json.Unmarshal(msg, &m); err != nil {
 		timeline.Warnf("pages: bad message from bookmarks: %v", err)
