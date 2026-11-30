@@ -90,12 +90,33 @@ What grew, and what it is now:
   list is made once after each change.
 - **Settings** got every bookmark for a list of folders: it gets the folders.
 
-What still grows, by design so far: the lists sent whole. The shells get the whole bookmark
-tree in their snapshot and again at each change, 1.1 MB with 5,000 (the phone's start-up and
-star above); the Bookmarks page gets it, Settings' Passwords every login and Settings every
-site. With 10 or 100 downloads and 5 or 200 tabs the Downloads page and the switcher draw
-more rows, as they should. The next step would be the shells asking Go for a folder's
-entries as they show it, and Go telling them only what changed.
+What still grows, by design: Settings' Passwords gets every login and Settings every site,
+and Settings keeps the whole bookmark tree beside its folders. With 10 or 100 downloads and
+5 or 200 tabs the Downloads page and the switcher draw more rows, as they should.
+
+### A folder at a time, 2026-12-01
+
+Standard, Mobile and the Bookmarks page no longer get the whole tree: they ask Go for the
+folders they show and get every folder's count and first sites, and the Bookmarks page's
+search is Go's, a hundred at a time, forgiving a slip in each word as every search field does
+(docs/bookmark-folders.md, "A folder at a time"). A change resends only the shown folders whose
+bytes changed.
+
+The Bookmarks page on Go's main thread, the same rig:
+
+| | weeks | years, whole tree | years, a folder at a time |
+|---|---:|---:|---:|
+| the page's snapshot, ms | 0.16 | 2.3 | 0.17 |
+| its snapshot, bytes | 2 KB | 1.1 MB | 16 KB |
+| a folder shown, ms | 0.01 | | 0.03 |
+| a search, a hundred finds, ms | 0.02 | | 1.2 |
+| a search with a slip, ms | 0.01 | | 0.4 |
+
+The page on the renderer's main thread with years: its first rows 77 ms on the Mac and 149 ms
+on the slowed phone (63 and 166 above, with the whole tree held), and a search's first hundred
+14 ms and 45 ms, where it searched every bookmark in the window before. Its time now stays
+flat with the number of bookmarks; `TestABigProfileIsAsQuick` no longer allows it the
+whole-list size.
 
 ## 0.2.64 against 0.2.65, 2026-11-15
 
