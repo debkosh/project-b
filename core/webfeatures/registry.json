@@ -404,9 +404,10 @@
     "name": "Links to other apps",
     "api": "Links to mailto:, tel: and other apps",
     "delegate": "ContentBrowserClient::HandleExternalProtocol",
-    "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
-    "why": "The default says it handled the link and does nothing",
-    "needs": ["delegate", "prompt"]
+    "status": {"mac": "works", "linux": "unknown", "android": "works"},
+    "why": "A tapped link opens the app the system has for it, through the OpenURI portal on Linux, not yet tried there; an Android intent: link with no app loads its web fallback (docs/outside-links.md)",
+    "needs": ["delegate"],
+    "owner": "engine/browser/content_browser_client.cc:HandleExternalProtocol"
   },
   {
     "id": "print",

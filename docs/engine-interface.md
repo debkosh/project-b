@@ -58,8 +58,8 @@ Events 1 to 59 are windows, pages of ours, menus, crashes, downloads, dialogs, a
 request's steps (`PasskeyStep`) and permissions.
 Events 60 to 79 are what a tab's page does: navigation, title, loading, context menu, scroll,
 focus, crash, close and activate requests, keys, find, full screen and a new picture of it
-(`Thumbnail`); 81, `AppLink`, is a press in a tab's page on one of the app's own links,
-`project-b:`.
+(`Thumbnail`); 81, `AppLink`, is a press in a tab's page on a link no page loads: one of the
+app's own, `project-b:`, or another app's ([outside-links.md](outside-links.md)).
 
 **Rules an engine must keep:**
 - `NavigationStarting` is asked synchronously, before a tab's top-level navigation starts and
@@ -72,6 +72,10 @@ focus, crash, close and activate requests, keys, find, full screen and a new pic
   and is never asked of `NavigationStarting`. Only one a user's gesture started at the top of a
   tab's page, not by a redirect, is told as `AppLink`; a script's, a frame's or a redirect's
   is dropped unheard, so a page can't open one by itself ([sync.md](sync.md#the-link)).
+- A navigation to a scheme the engine doesn't load, another app's (`tel:`, `mailto:`,
+  `intent:`), goes nowhere and the tab stays where it was. One a user's gesture started at the
+  top of a tab's page is told as `AppLink`, a redirect it led to too; a frame's or one with no
+  gesture is dropped unheard ([outside-links.md](outside-links.md)).
 - `Key` is asked synchronously, before a page sees the key and again if the page didn't use
   it, as a Windows virtual-key code with our modifier bits.
 - The block rules apply to every request a page makes, not just its navigation: frames,

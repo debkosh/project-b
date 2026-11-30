@@ -113,7 +113,7 @@ changes, so each carries a Notes line.
 5. The address bar shows a URL's password.
 6. The Mac and Linux expose content's echo model as built-in AI. Turn it off, as its row says.
 7. Document picture-in-picture opens as a tab.
-8. mailto: and tel: links do nothing (the external-protocol row).
+8. mailto: and tel: links do nothing (the external-protocol row). Done: [outside-links.md](outside-links.md).
 
 **5. Keep it honest after this:**
 - At each Chromium bump, beside `web_features_bump.py`, diff Blink's `runtime_enabled_features.json5`

@@ -233,6 +233,10 @@ func (e *Engine) Run() {
 
 // PageURL, OurPage and ViewSourceURL name addresses as the real engine does, though
 // the mock loads none of them.
+// webSchemes are the schemes a tab loads itself, ours, chrome:, among them; a link to any
+// other is an app's.
+var webSchemes = map[string]bool{"http": true, "https": true, "about": true, "data": true, "blob": true, "file": true, "javascript": true, "chrome": true}
+
 func (e *Engine) PageURL(p engine.Page) string { return "chrome://" + string(p) + "/" }
 
 func (e *Engine) OurPage(raw string) (engine.Page, bool) {
@@ -1013,9 +1017,10 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 			e.folder = value
 		case "navigate", "link":
 			// The page goes to value: by its own script, navigate, or by a press on a link,
-			// link. A navigation to one of the app's own links goes no further, and the app
-			// hears only of a press's, as the engine's gate has it.
-			if u, err := url.Parse(value); err == nil && u.Scheme == "project-b" {
+			// link. A navigation to one of the app's own links, or to another app's, a link
+			// that isn't the web's, goes no further, and the app hears only of a press's, as
+			// the engine's gate and its HandleExternalProtocol have it.
+			if u, err := url.Parse(value); err == nil && !webSchemes[strings.ToLower(u.Scheme)] {
 				if kind == "link" {
 					e.listener.AppLink(shown, value)
 				}

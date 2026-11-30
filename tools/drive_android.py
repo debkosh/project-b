@@ -61,6 +61,13 @@ PAGES = {
     "/two-files": "<title>Two files</title><script>location.href='/dl/pb-ask-one.zip';"
                   "setTimeout(function(){location.href='/dl/pb-ask-two.zip'},3000)</script>two files",
     "/b": "<title>Page B \U0001F642</title>b",
+    # Links to other apps (links_to_other_apps): a phone number, and an intent: link to an app
+    # no phone has, whose fallback is /b; and a page whose own script goes to a phone number.
+    "/apps": "<title>Apps</title><a href='tel:+15550100' style='display:block;height:200px;font-size:40px'>call</a>"
+             "<a href='intent://x#Intent;scheme=pbnoapp;package=dev.projectb.noapp;"
+             "S.browser_fallback_url=http%3A%2F%2Flocalhost%3A{port}%2Fb;end'"
+             " style='display:block;height:200px;font-size:40px'>no app</a>",
+    "/apps-script": "<title>Apps script</title><script>location.href='tel:+15550100'</script>script",
     "/c": "<title>Page C</title>c",
     "/tap": "<title>Tap</title><button style='position:fixed;left:0;top:0;width:100%;height:200px'"
             " onclick=\"fetch('/tapped')\">tap</button>",
@@ -391,6 +398,7 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 PORT = server.server_port
 BASE = "localhost:%d" % PORT
+PAGES["/apps"] = PAGES["/apps"].replace("{port}", str(PORT))
 
 
 def adb(*args):
@@ -2264,6 +2272,33 @@ def where_go_runs():
     check("the shell and the page have separate renderers", len(renderers()) >= 2, str(kids))
 
 
+def links_to_other_apps():
+    """Links to other apps (docs/outside-links.md): a tapped tel: link opens the phone's dialer,
+    and the app comes back at the page; a tapped intent: link to an app the phone hasn't loads
+    its browser_fallback_url in the tab; a page's own script going to tel: opens nothing."""
+    launch()
+    go(BASE + "/apps")
+    asked("/apps")
+    tap(middle(see("page", text="call")))
+    check("a tapped tel: link opens the phone's dialer",
+          until(lambda: "dialer" in in_front_now().lower(), 10), in_front_now())
+    shot("16-tel-link-dialer")
+    # The dialer's own Back may close its keypad first: the app is brought back as its
+    # launcher icon does, to the task as it was.
+    adb("shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
+        "-n", PACKAGE + "/.BrowserActivity")
+    check("the app comes back at the page", until(lambda: PACKAGE in in_front_now(), 10) and see("page", text="no app") is not None, in_front_now())
+    served.clear()
+    tap(middle(see("page", text="no app")))
+    check("an intent: link to an app the phone hasn't loads its fallback", asked("/b"), str(served))
+    # Last: the page loaded after a script's dropped tel: is often never drawn, on main too
+    # (docs/outside-links.md, Not here yet).
+    go(BASE + "/apps-script")
+    asked("/apps-script")
+    time.sleep(3)
+    check("a page's own script going to tel: opens nothing", PACKAGE in in_front_now(), in_front_now())
+
+
 def links_from_other_apps():
     """A link another app sends opens in the app, running or not."""
     view = lambda path: adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
@@ -3890,7 +3925,7 @@ def main():
     clear_data()
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, keyboard_bars, page_downloads_ask, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.

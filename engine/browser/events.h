@@ -9,6 +9,8 @@
 #include "content/public/browser/navigation_throttle.h"
 #include "project_b/engine/abi/pb_abi.h"
 
+class GURL;
+
 namespace content {
 class WebContents;
 }
@@ -32,6 +34,13 @@ bool Key(content::WebContents* source,
 // (block_rules.h). The shell's and the picker's navigations go on unasked. A navigation to
 // one of the app's own links, project-b:, is dropped wherever it is, and Go hears of it
 // only when a press started it in a tab's own page (PB_EVENT_APP_LINK).
+// Tells Go of a press in a tab's own page on a link to another app, url, whose scheme
+// nothing here loads, as PB_EVENT_APP_LINK, which also carries the app's own: Go hands it to
+// the OS (core/app's openOutside). A press's alone: HandleExternalProtocol asks for one in
+// the main frame with a user gesture, which a redirect it started keeps, as Chrome lets a
+// tapped short link reach an app. Nothing for the shell's pages or a tab that's gone.
+void OutsideLink(content::WebContents* contents, const GURL& url);
+
 class Gate : public content::NavigationThrottle {
  public:
   explicit Gate(content::NavigationThrottleRegistry& registry);

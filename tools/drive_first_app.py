@@ -153,6 +153,26 @@ class Pages(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if self.path.startswith("/outside"):
+            # Links to other apps (docs/outside-links.md): an intent: link to an app no Mac has,
+            # whose fallback is /outside-landed, a scheme no app here takes, and a page whose own
+            # script goes to the intent: link.
+            port = self.server.server_port
+            intent = ("intent://x#Intent;scheme=pbnoapp;package=dev.projectb.noapp;"
+                      f"S.browser_fallback_url=http%3A%2F%2F127.0.0.1%3A{port}%2Foutside-landed;end")
+            body = {
+                "/outside": "<!doctype html><title>Other apps</title>"
+                            f'<a id=intent href="{intent}" style="display:block;padding:12px">Intent</a>'
+                            '<a id=noapp href="pbnoapp-test:x" style="display:block;padding:12px">No app</a>',
+                "/outside-script": f'<!doctype html><title>Script</title><script>setTimeout(() => {{ location.href = "{intent}"; document.title = "went" }}, 300)</script>',
+                "/outside-landed": "<!doctype html><title>Landed</title>landed",
+            }.get(self.path, "").encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path.startswith("/applink"):
             # The app's own links on a page (docs/sync.md, The link): the sync link to press, one
             # to a server that counts connections, another project-b: link, a link the server
@@ -4340,6 +4360,34 @@ def app_link_checks():
     app.close()
 
 
+def outside_link_checks():
+    """Links to other apps on the Mac (docs/outside-links.md), with none opened on the desktop:
+    a page's script going to an intent: link does nothing; a press on a scheme no app takes
+    leaves the page where it was; a press on an intent: link, which no Mac app takes, loads its
+    browser_fallback_url in the tab."""
+    app = App(tempfile.mkdtemp(prefix="pb-outside-"))
+
+    def url_now():
+        return json.loads(app.cmd("committed"))["url"]
+
+    visit(app, PAGES + "outside-script")
+    app.wait("document.title==='went'", page=True)
+    time.sleep(2)
+    check("a page's script going to an intent: link does nothing", url_now() == PAGES + "outside-script", url_now())
+    visit(app, PAGES + "outside")
+    page_click(app, "#noapp")
+    time.sleep(2)
+    check("a press on a scheme no app takes leaves the page where it was", url_now() == PAGES + "outside", url_now())
+    Pages.seen.clear()
+    page_click(app, "#intent")
+    deadline = time.time() + 10
+    while "127.0.0.1/outside-landed" not in Pages.seen and time.time() < deadline:
+        time.sleep(0.05)
+    time.sleep(1)
+    check("a press on an intent: link loads its fallback in the tab", url_now().endswith("/outside-landed"), url_now())
+    app.close()
+
+
 def filling_checks():
     """Filling a saved login on the real engine (docs/password-autofill.md). A login for this
     Mac's test site comes in through Settings' passwords file. On its sign-in page a press
@@ -4496,12 +4544,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "driver": [driver_checks], "browsing": [browsing_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "videodl": [video_download_checks], "streams": [stream_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "driver": [driver_checks], "browsing": [browsing_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "videodl": [video_download_checks], "streams": [stream_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, action_checks, settings_checks, filling_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, client_cert_checks, secure_dns_checks, video_download_checks, stream_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, web_server_kinds_checks, quit_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, action_checks, settings_checks, filling_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, client_cert_checks, secure_dns_checks, video_download_checks, stream_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)

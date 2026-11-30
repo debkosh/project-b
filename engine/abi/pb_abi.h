@@ -193,10 +193,14 @@ typedef enum PBEvent {
   PB_EVENT_FOLDER_CHOSEN = 80,          // i: window, s: the folder, or "" for none; how
                                         // choose_folder ended
   PB_EVENT_APP_LINK = 81,               // i: tab, s: url; a press in a tab's own page
-                                        // started a navigation to one of the app's own
-                                        // links, project-b:, which goes no further. One
-                                        // with no user gesture, in a frame or by a
-                                        // redirect goes nowhere, unheard
+                                        // started a navigation to a link no page loads:
+                                        // one of the app's own, project-b:, or another
+                                        // app's, a scheme nothing here loads (tel:,
+                                        // intent:), and it goes no further. One with no
+                                        // user gesture or in a frame goes nowhere,
+                                        // unheard, and so does a redirect to the app's
+                                        // own; a redirect to another app's is told when
+                                        // a press started the navigation
   PB_EVENT_IMAGE_SAVED = 82,            // s: path, i: 1 when save_image wrote the image
                                         // there, 0 when it couldn't
   PB_EVENT_DOWNLOAD_ACTION = 83,        // i: download, Go's id as show_download had it,
