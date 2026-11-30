@@ -19,10 +19,10 @@ func main() {
 	n := flag.Int("n", 5, "runs of each profile; the median is shown")
 	flag.Parse()
 	light, heavy := runs(perf.Light, *n), runs(perf.Heavy, *n)
-	fmt.Printf("%-28s %10s %10s %10s %10s %10s %10s\n", "section", "light", "held", "bytes", "heavy", "held", "bytes")
+	fmt.Printf("%-28s %10s %10s %10s %10s %10s %10s %6s\n", "section", "light", "held", "bytes", "heavy", "held", "bytes", "waits")
 	for i := range light {
 		l, h := light[i], heavy[i]
-		fmt.Printf("%-28s %10s %10s %10d %10s %10s %10d\n", l.Section, ms(l.Time), ms(l.Held), l.Bytes, ms(h.Time), ms(h.Held), h.Bytes)
+		fmt.Printf("%-28s %10s %10s %10d %10s %10s %10d %6d\n", l.Section, ms(l.Time), ms(l.Held), l.Bytes, ms(h.Time), ms(h.Held), h.Bytes, h.Waits)
 	}
 }
 

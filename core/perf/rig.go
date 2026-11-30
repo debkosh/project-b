@@ -13,6 +13,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +24,7 @@ import (
 	"projectb/mockengine"
 	"projectb/mocksystem"
 	"projectb/profiles"
+	"projectb/store"
 	"projectb/suggest"
 	"projectb/timeline"
 	"projectb/update"
@@ -165,6 +168,18 @@ type Rig struct {
 	nav      int64 // the last navigation id content gave, as content numbers them
 	// held is the longest one posted job ran, since it was last set to 0.
 	held time.Duration
+	// main is the goroutine that plays the main thread, and waits how many times it waited on
+	// the store's worker.
+	main  uint64
+	waits int
+}
+
+// goroutine is the calling goroutine's number, from its stack's first line.
+func goroutine() uint64 {
+	b := make([]byte, 64)
+	b = b[:runtime.Stack(b, false)]
+	n, _ := strconv.ParseUint(strings.Fields(string(b))[1], 10, 64)
+	return n
 }
 
 // Options shape a rig.
@@ -197,7 +212,12 @@ func New(dir string, o Options) *Rig {
 		writeHistory(dir, o.History)
 	}
 	e := &Eng{Engine: mockengine.New()}
-	r := &Rig{E: e, Dir: dir, Progress: 5}
+	r := &Rig{E: e, Dir: dir, Progress: 5, main: goroutine()}
+	store.Watch = func() {
+		if goroutine() == r.main {
+			r.waits++
+		}
+	}
 	if o.FaviconBytes > 0 {
 		r.Favicon = "data:image/png;base64," + strings.Repeat("iVBORw0KGgo", o.FaviconBytes/11+1)[:o.FaviconBytes]
 	}
