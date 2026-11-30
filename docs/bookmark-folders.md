@@ -203,7 +203,12 @@ And it asks for what it shows:
 | The shell sends | Go answers |
 |---|---|
 | `showFolders {folders}`: the folders it shows now, `""` the top; an empty list when it shows none | `bookmarkFolder {id, entries}` for each it didn't have: the folder's entries in their places, each as in the tree; and again for a folder whose entries change while it is shown. A folder no longer shown gets nothing more |
-| `bookmarkSearch {id, text, folder}`: bookmarks whose title or address has every word, in a folder and the folders in it, `""` for all | `bookmarkSearch {id, found}`: the first 100 found, in the tree's order, and `more` when there are others |
+| `bookmarkSearch {id, text, folder, from, limit}`: bookmarks whose title or address has every word, in a folder and the folders in it, `""` for all; `from` skips that many; `limit` is 100 when left out | `bookmarkSearch {id, found, more}`: those found, in the tree's order, and `more` when there are others |
+
+Standard's command box searches every bookmark itself, forgiving a typo as every search
+field does (ui/filter.js), so while its bookmark finder is open it asks for them all once
+(`limit` 100,000) and again after a change; nothing at its start or at a change while it is
+closed.
 
 The row of tiles over the phone's address field, every bookmark of every folder, is
 `bookmarkSearch` with no text, read a hundred at a time as it is scrolled

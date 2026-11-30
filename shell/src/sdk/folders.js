@@ -63,9 +63,11 @@ function tree() {
     }
   }
   out.sort((a, b) => (a.place < b.place ? -1 : a.place > b.place ? 1 : 0));
-  Object.defineProperty(out, 'held', { value: new Set(held.keys()) });
-  Object.defineProperty(out, 'counts', { value: new Map(folderList.map((f) => [f.id, f.count])) });
-  Object.defineProperty(out, 'sites', { value: new Map(folderList.map((f) => [f.id, { sites: f.sites || [], own: f.own || 0 }])) });
+  // Beside the entries, not among them; writable, so a framework's proxy may wrap them.
+  const beside = (name, value) => Object.defineProperty(out, name, { value, writable: true, configurable: true });
+  beside('held', new Set(held.keys()));
+  beside('counts', new Map(folderList.map((f) => [f.id, f.count])));
+  beside('sites', new Map(folderList.map((f) => [f.id, { sites: f.sites || [], own: f.own || 0 }])));
   return out;
 }
 
@@ -75,10 +77,21 @@ let nextSearch = 0;
 
 // searchBookmarks is the bookmarks in folder, '' for all, whose title or address has every
 // word of text, a hundred at a time from the from'th: {found, more}.
-export function searchBookmarks(text, folder = '', from = 0) {
+export function searchBookmarks(text, folder = '', from = 0, limit = 0) {
   const id = ++nextSearch;
-  send({ t: 'bookmarkSearch', id, text, folder, from });
+  send({ t: 'bookmarkSearch', id, text, folder, from, ...(limit ? { limit } : {}) });
   return new Promise((resolve) => searches.set(id, resolve));
+}
+
+// wholeTree is the whole tree, every folder and every bookmark, in its places, as a shell
+// that has it whole keeps it: asked of Go once, for a part that searches every bookmark
+// itself while it is open, such as Standard's command box. For a shell with the whole tree
+// it is that.
+export async function wholeTree(state) {
+  if (!atATime) return state.bookmarks;
+  const { found } = await searchBookmarks('', '', 0, 100000);
+  const folders = folderList.filter((f) => f.id !== '').map((f) => ({ id: f.id, parent: f.parent, kind: 'folder', title: f.title, url: '', place: f.place }));
+  return [...folders, ...found].sort((a, b) => (a.place < b.place ? -1 : a.place > b.place ? 1 : 0));
 }
 
 // folderMessage takes what Go sends about folders, and gives state's fields that change, or

@@ -1,6 +1,6 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue';
-import { chooseSuggestion, send, state, suggest } from '@/sdk/vue.js';
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
+import { asksFolders, chooseSuggestion, send, state, suggest, wholeTree } from '@/sdk/vue.js';
 import SuggestionList from './SuggestionList.vue';
 import NewTabBookmarks from './NewTabBookmarks.vue';
 import BookmarkFinder from './BookmarkFinder.vue';
@@ -36,9 +36,26 @@ let picked = false;
 // in the list.
 const marks = ref(false);
 const folderAt = ref(0);
+// What the finder searches: every bookmark, forgiving a typo as every search field does. A
+// shell asking for a folder at a time asks Go for the whole tree while the finder is open,
+// once, and again after a change (docs/bookmark-folders.md).
+const tree = shallowRef(null);
+let coming = null;
+watch(
+  // Go sends the folders again at every change of a bookmark.
+  () => marks.value && (asksFolders() ? state.bookmarkFolders : state.bookmarks),
+  (on) => {
+    if (!on) return;
+    const asked = (coming = wholeTree());
+    asked.then((t) => asked === coming && (tree.value = t));
+  },
+  { immediate: true },
+);
+// treeNow is the tree once it has come.
+const treeNow = async () => tree.value || (await coming);
 const finderList = computed(() => finderFolders(state.bookmarks));
 const folder = computed(() => finderList.value[Math.min(folderAt.value, finderList.value.length - 1)]);
-const results = computed(() => (marks.value ? finderResults(state.bookmarks, folder.value.id, text.value) : []));
+const results = computed(() => (marks.value && tree.value ? finderResults(tree.value, folder.value.id, text.value) : []));
 
 // With nothing typed the box lists the sites visited most and the newest bookmarks, so it
 // asks for those two kinds alone, not the open and closed tabs a phone's field lists; the
@@ -89,9 +106,11 @@ function onMarksKeydown(e) {
     folderAt.value = Math.max(0, Math.min(finderList.value.length - 1, folderAt.value + side));
     highlight.value = 0;
   } else if (e.key === 'Enter' && e.shiftKey) {
-    const urls = inFolder(state.bookmarks, folder.value.id).filter((x) => x.kind === 'bookmark').map((x) => x.url);
-    if (!folder.value.id || !urls.length) return;
-    openGroup(urls, folder.value.title);
+    const f = folder.value;
+    treeNow().then((t) => {
+      const urls = inFolder(t, f.id).filter((x) => x.kind === 'bookmark').map((x) => x.url);
+      if (f.id && urls.length) openGroup(urls, f.title);
+    });
   } else if (e.key === 'Enter') {
     if (n) openHere(results.value[highlight.value].e.url);
   } else if (e.key === 'Escape' || (e.key === 'Backspace' && text.value === '')) leaveMarks();
@@ -172,6 +191,7 @@ onMounted(() => {
       id="bookmark-list"
       :folders="finderList"
       :at="folderAt"
+      :loading="!tree"
       :results="results"
       :highlight="highlight"
       :typed="text.trim() !== ''"

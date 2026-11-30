@@ -92,7 +92,7 @@ func (f *shellFolders) bookmarked(w engine.WindowID) []engine.TabID {
 }
 
 // handle takes showFolders {folders}, the folders a shell shows now, and bookmarkSearch {id,
-// text, folder, from}. It says whether the message was one of them.
+// text, folder, from, limit}. It says whether the message was one of them.
 func (f *shellFolders) handle(w engine.WindowID, t string, msg []byte) bool {
 	switch t {
 	case "showFolders":
@@ -112,9 +112,16 @@ func (f *shellFolders) handle(w engine.WindowID, t string, msg []byte) bool {
 			Text   string `json:"text"`
 			Folder string `json:"folder"`
 			From   int    `json:"from"`
+			// Limit is how many at most, a hundred when left out: a shell that searches every
+			// bookmark itself, as Standard's command box does, asks for them all once.
+			Limit int `json:"limit"`
 		}
 		json.Unmarshal(msg, &c)
-		found, more := f.a.Bookmarks.Search(c.Text, c.Folder, max(c.From, 0), folderPage)
+		limit := folderPage
+		if c.Limit > 0 {
+			limit = c.Limit
+		}
+		found, more := f.a.Bookmarks.Search(c.Text, c.Folder, max(c.From, 0), limit)
 		f.a.Shell.SendTo(w, map[string]any{"t": "bookmarkSearch", "id": c.ID, "found": found, "more": more})
 	default:
 		return false
