@@ -790,3 +790,29 @@ func TestTypedNavigations(t *testing.T) {
 		t.Fatalf("typed = %v", typed)
 	}
 }
+
+// Tabs restored in a Batch tell the list's subscribers once, at its end, with all of them
+// there: a session of 200 tabs told each subscriber 200 times, each looking at every tab.
+func TestABatchTellsTheListOnce(t *testing.T) {
+	m := oneWindow(&fakeEngine{})
+	told, seen := 0, 0
+	m.OnListChanged(func() { told, seen = told+1, len(m.All()) })
+	before := len(m.All())
+	m.Batch(func() {
+		for i := range 50 {
+			m.Restore(1, "", fmt.Sprintf("https://site%d.test/", i), "", i == 0)
+		}
+		m.Batch(func() { m.Restore(1, "", "https://inner.test/", "", false) })
+	})
+	if told != 1 || seen != before+51 {
+		t.Fatalf("told %d times, last with %d tabs; want once, with %d", told, seen, before+51)
+	}
+	m.Batch(func() {})
+	if told != 1 {
+		t.Fatalf("a batch that changed nothing told the list")
+	}
+	m.Restore(1, "", "https://after.test/", "", false)
+	if told != 2 {
+		t.Fatalf("a tab after the batch told %d times in all, want 2", told)
+	}
+}

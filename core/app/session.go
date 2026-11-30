@@ -39,13 +39,16 @@ func (a *App) restore(e engine.Engine, first engine.WindowID) bool {
 		tabs += len(sw.Tabs)
 	}
 	timeline.Infof("session: restoring %s and %s from %s", count(len(last.Windows), "window"), count(tabs, "tab"), filepath.Join(a.dir, "session.json"))
-	for i, sw := range last.Windows {
-		w := first
-		if i > 0 {
-			w = a.openWindow()
+	// The tabs' subscribers hear of them all once, not once a tab.
+	a.Tabs.Batch(func() {
+		for i, sw := range last.Windows {
+			w := first
+			if i > 0 {
+				w = a.openWindow()
+			}
+			a.openSessionWindow(e, w, sw)
 		}
-		a.openSessionWindow(e, w, sw)
-	}
+	})
 	// The window that was in front comes to the front again.
 	e.Post(func() { a.Window.Request(first, engine.WindowFront) })
 	return true
