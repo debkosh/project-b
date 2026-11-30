@@ -1,5 +1,6 @@
 <script>
-  import { bookmarksUnder, inFolder, path } from '@/ui/bookmarks.js';
+  import { showingFolders } from '@/sdk/svelte.svelte.js';
+  import { bookmarksUnder, hasFolder, inFolder, path } from '@/ui/bookmarks.js';
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
   import { folderMark, tints } from '@/ui/tint.js';
@@ -16,6 +17,7 @@
     return all.slice(all.findIndex((f) => f.id === root));
   });
   const entries = $derived(inFolder(list, at));
+  showingFolders(() => [at]);
 
   function host(url) {
     try {
@@ -55,7 +57,7 @@
       </li>
     {/each}
   </ul>
-{:else}
+{:else if hasFolder(list, at)}
   <p class="empty">This folder is empty.</p>
 {/if}
 

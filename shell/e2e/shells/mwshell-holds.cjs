@@ -184,7 +184,11 @@ const H = 915;
   await newBookmark('Hotels', 'https://hotels.example.com/', travel);
   await newBookmark('Maps', 'https://maps.example.com/', travel);
   await newBookmark('Shop', 'https://shop.example.com/');
-  // The star's panel each bookmark brought.
+  // The star's panel each bookmark brought: Shop's came with the folder last saved in, Travel,
+  // and Shop was moved out of it, to the top; the panel follows it there and stays, as Mobile
+  // has only the folders it shows. Then Escape closes it.
+  const panelName = () => sheet('Bookmarked').getByRole('textbox').first().inputValue().catch(() => '');
+  check('the star\'s panel stays up as its bookmark is moved out of the folder it came in', await until(async () => (await panelName()) === 'Shop'));
   await page.keyboard.press('Escape');
   await until(async () => !(await sheet('Bookmarked').isVisible()));
   await lib.closeTab(manager);

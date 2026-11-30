@@ -1465,15 +1465,16 @@ const H = 915;
   check('a folder\'s tile shows its first four bookmarks, two by two', (await recipesTile.locator('.folder > .mark').allInnerTexts()).join('') === 'PLFC');
   await recipesTile.tap();
   const folderCard = newTabMarks.getByRole('group', { name: 'Recipes' });
-  check('a tap on a folder opens it in place, under its row, with how many it holds', await until(() => folderCard.isVisible()) && (await folderCard.locator('.count').innerText()) === '· 5' &&
+  // What it holds comes from Go once it is shown (docs/bookmark-folders.md, A folder at a time).
+  check('a tap on a folder opens it in place, under its row, with how many it holds', await until(async () => (await folderCard.isVisible()) && (await folderCard.locator('.count').innerText().catch(() => '')) === '· 5') &&
     (await folderCard.boundingBox()).y > (await recipesTile.boundingBox()).y + (await recipesTile.boundingBox()).height && (await recipesTile.getAttribute('aria-expanded')) === 'true');
-  check('its folders first, then its bookmarks', JSON.stringify(await folderCard.locator('.tile .name').allInnerTexts()) === JSON.stringify(['Baking', 'Pasta', 'Lentil soup', 'Flatbread', 'Curry', 'Salads']), JSON.stringify(await folderCard.locator('.tile .name').allInnerTexts()));
+  check('its folders first, then its bookmarks', await until(async () => JSON.stringify(await folderCard.locator('.tile .name').allInnerTexts()) === JSON.stringify(['Baking', 'Pasta', 'Lentil soup', 'Flatbread', 'Curry', 'Salads'])), JSON.stringify(await folderCard.locator('.tile .name').allInnerTexts()));
   const bakingFolder = folderCard.locator('.tile').filter({ hasText: 'Baking' }).locator('.folder');
   check('a folder with one bookmark shows it in the middle of its tile', await centred(bakingFolder.locator('.mark'), bakingFolder));
   await shots('bookmarks-new-tab');
   await folderCard.locator('.tile').filter({ hasText: 'Baking' }).tap();
   const bakingCard = newTabMarks.getByRole('group', { name: 'Baking' });
-  check('a folder in it opens in the card, with a way back', await until(() => bakingCard.isVisible()) && JSON.stringify(await bakingCard.locator('.tile .name').allInnerTexts()) === '["Bread"]');
+  check('a folder in it opens in the card, with a way back', await until(async () => (await bakingCard.isVisible()) && JSON.stringify(await bakingCard.locator('.tile .name').allInnerTexts()) === '["Bread"]'));
   await bakingCard.getByRole('button', { name: 'Back' }).tap();
   await until(() => folderCard.isVisible());
   await recipesTile.tap();

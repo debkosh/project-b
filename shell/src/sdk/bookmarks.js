@@ -3,8 +3,10 @@
 // show (shell.js). The Bookmarks page, a tab of ours, makes folders and moves entries.
 
 import { send } from './channel.js';
+import { asksFolders } from './folders.js';
 
 export { folders, topFolder } from '@/ui/bookmarks.js';
+export { foldersAtATime, searchBookmarks, showFolders } from './folders.js';
 
 // bookmark is the star: Go bookmarks url with title into the folder last saved in, or finds
 // its bookmark, and answers with bookmarkPanel, the panel for it.
@@ -25,10 +27,13 @@ export function removeBookmark(id) {
 // The addresses bookmarked in each list, made once: Go sends a new list for each change.
 const addresses = new WeakMap();
 
-// isBookmarked says whether url is one of state's bookmarks. The star asks at each change of
-// the window, and looking through thousands each time showed (core/perf's big profile).
-export function isBookmarked(state, url) {
+// isBookmarked says whether url, tab's address, is one of state's bookmarks. The star asks at
+// each change of the window, and looking through thousands each time showed (core/perf's big
+// profile). A shell that asks for a folder at a time hasn't every bookmark: Go says which tabs
+// are bookmarked.
+export function isBookmarked(state, url, tab) {
   if (!url) return false;
+  if (asksFolders() && tab !== undefined) return state.bookmarkedTabs.includes(tab);
   const list = state.bookmarks;
   let urls = addresses.get(list);
   if (!urls) {

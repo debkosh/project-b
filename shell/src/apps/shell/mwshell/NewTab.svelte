@@ -1,7 +1,7 @@
 <script>
-  import { send, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { send, shell, showingFolders, state as go } from '@/sdk/svelte.svelte.js';
   import { chooseSuggestion } from '@/sdk/suggest.js';
-  import { inFolder, path } from '@/ui/bookmarks.js';
+  import { hasFolder, inFolder, ownSites, path } from '@/ui/bookmarks.js';
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
   import { folderTile, tints } from '@/ui/tint.js';
@@ -80,6 +80,11 @@
   const card = $derived(at < 0 ? [] : inFolder(go.bookmarks, shown));
   const cardBookmarks = $derived(card.filter((e) => e.kind === 'bookmark'));
   const cardTitle = $derived(at < 0 ? '' : path(go.bookmarks, shown).at(-1).title);
+  // Whether what the card's folder holds has come: until it has, the card says neither how
+  // many it holds nor that it is empty, so nothing flashes empty.
+  const cardHeld = $derived(hasFolder(go.bookmarks, shown));
+  // The top folder's tiles, and the card's folder while one is open.
+  showingFolders(() => (go.prefs.bookmarksNewTab ? ['', ...(at < 0 ? [] : [shown])] : []));
 
   function toggle(id) {
     open = open === id ? '' : id;
@@ -96,10 +101,10 @@
 {#snippet tile(entry, onclick, on)}
   <button class="tile" class:open={entry.id === open} aria-expanded={entry.kind === 'folder' ? entry.id === open : undefined} {onclick} oncontextmenu={(e) => heldEntry(e, entry)}>
     {#if entry.kind === 'folder'}
-      {@const some = inFolder(go.bookmarks, entry.id).filter((e) => e.kind === 'bookmark').slice(0, 4)}
+      {@const some = ownSites(go.bookmarks, entry.id)}
       {@const t = ($tints, folderTile(entry.id, on))}
       <span class="folder" class:one={some.length === 1} style:background={t.background} style:border-color={t.border} aria-hidden="true">
-        {#each some as b (b.id)}<Mark url={b.url} title={b.title} size={20} />{:else}<Icon name="folder" />{/each}
+        {#each some as b (b.url)}<Mark url={b.url} title={b.title} size={20} />{:else}<Icon name="folder" />{/each}
       </span>
     {:else}
       <Mark url={entry.url} title={entry.title} {on} />
@@ -145,7 +150,7 @@
                 <button class="back" aria-label="Back" onclick={() => (shown = path(go.bookmarks, shown).at(-2).id)}><Icon name="back" /></button>
               {/if}
               <span class="title">{cardTitle}</span>
-              <span class="count">· {cardBookmarks.length}</span>
+              {#if cardHeld}<span class="count">· {cardBookmarks.length}</span>{/if}
               {#if cardBookmarks.length}
                 <button class="open-all" onclick={() => onopenall(cardTitle, cardBookmarks.map((b) => b.url))}>Open all</button>
               {/if}
@@ -156,7 +161,7 @@
                   <li>{@render tile(entry, () => choose(entry), 'surface')}</li>
                 {/each}
               </ul>
-            {:else}
+            {:else if cardHeld}
               <p class="empty">This folder is empty.</p>
             {/if}
           </li>

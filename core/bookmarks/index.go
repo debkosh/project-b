@@ -18,14 +18,22 @@ type index struct {
 }
 
 // Folder is a folder as a shell lists it: where it is, how many bookmarks it holds, in it
-// and in its folders, and the addresses of the first four, its own first, for its tile.
+// and in its folders, and the first four, for its tile: its own first, Own of them, then
+// its folders'.
 type Folder struct {
-	ID     string   `json:"id"`
-	Parent string   `json:"parent"`
-	Title  string   `json:"title"`
-	Place  string   `json:"place"`
-	Count  int      `json:"count"`
-	Sites  []string `json:"sites"`
+	ID     string `json:"id"`
+	Parent string `json:"parent"`
+	Title  string `json:"title"`
+	Place  string `json:"place"`
+	Count  int    `json:"count"`
+	Sites  []Site `json:"sites"`
+	Own    int    `json:"own"`
+}
+
+// Site is a bookmark on a folder's tile.
+type Site struct {
+	URL   string `json:"url"`
+	Title string `json:"title"`
 }
 
 func (m *Manager) indexed() *index {
@@ -53,24 +61,25 @@ func (m *Manager) indexed() *index {
 		x.ordered[parent] = append(folders, marks...)
 	}
 	// Counts and sites, from each folder down; a loop in the tree, which none makes, ends.
-	var walk func(id string, seen map[string]bool) (int, []string)
-	walk = func(id string, seen map[string]bool) (int, []string) {
+	var walk func(id string, seen map[string]bool) (int, []Site, int)
+	walk = func(id string, seen map[string]bool) (int, []Site, int) {
 		if seen[id] {
-			return 0, nil
+			return 0, nil, 0
 		}
 		seen[id] = true
-		n, sites := 0, []string{}
+		n, sites := 0, []Site{}
 		for _, e := range x.ordered[id] {
 			if e.Kind == KindBookmark {
 				n++
 				if len(sites) < 4 {
-					sites = append(sites, e.URL)
+					sites = append(sites, Site{URL: e.URL, Title: e.Title})
 				}
 			}
 		}
+		own := len(sites)
 		for _, e := range x.ordered[id] {
 			if e.Kind == KindFolder {
-				c, s := walk(e.ID, seen)
+				c, s, _ := walk(e.ID, seen)
 				n += c
 				for _, u := range s {
 					if len(sites) < 4 {
@@ -79,16 +88,16 @@ func (m *Manager) indexed() *index {
 				}
 			}
 		}
-		return n, sites
+		return n, sites, own
 	}
 	for _, e := range all {
 		if e.Kind == KindFolder {
-			n, sites := walk(e.ID, map[string]bool{})
-			x.folders = append(x.folders, Folder{ID: e.ID, Parent: e.Parent, Title: e.Title, Place: e.Place, Count: n, Sites: sites})
+			n, sites, own := walk(e.ID, map[string]bool{})
+			x.folders = append(x.folders, Folder{ID: e.ID, Parent: e.Parent, Title: e.Title, Place: e.Place, Count: n, Sites: sites, Own: own})
 		}
 	}
-	n, sites := walk(Top, map[string]bool{})
-	x.folders = append([]Folder{{ID: Top, Title: "", Count: n, Sites: sites}}, x.folders...)
+	n, sites, own := walk(Top, map[string]bool{})
+	x.folders = append([]Folder{{ID: Top, Count: n, Sites: sites, Own: own}}, x.folders...)
 	m.tree = x
 	return x
 }

@@ -1,0 +1,108 @@
+// Bookmarks a folder at a time (docs/bookmark-folders.md, "A folder at a time"). A shell that
+// calls foldersAtATime() before connect says in its ready that it does without the whole
+// tree, and Go sends it every folder, with its count and first sites, and the entries of the
+// folders it says it shows (showFolders). state.bookmarks keeps the tree's shape from them:
+// every folder, and what each shown folder holds, in their places, so the tree's helpers
+// (ui/bookmarks.js) read it as they read the whole tree, its counts and sites coming from
+// Go's. Whether an address is bookmarked comes from state.bookmarkedTabs, by the tab.
+
+import { send } from './channel.js';
+
+let atATime = false;
+
+// foldersAtATime has this shell ask for a folder at a time. Call it once, before connect.
+export function foldersAtATime() {
+  atATime = true;
+}
+
+// asksFolders says whether this shell does: what its ready says without.
+export const asksFolders = () => atATime;
+
+// What each shown folder holds, as Go last sent it: kept while a folder is shown again, so
+// its rows stay until its new copy comes.
+const held = new Map();
+let folderList = [];
+
+// The folders each part of the shell shows, by a key of its own, and their union as last
+// sent to Go.
+const demand = new Map();
+let asked = '';
+
+// showFolders says the folders a part of the shell shows now, by its key; [] when it shows
+// none. Go is told the union of every part's, when it changes.
+export function showFolders(key, ids) {
+  if (!atATime) return;
+  if (ids.length) demand.set(key, ids);
+  else demand.delete(key);
+  const all = [...new Set([...demand.values()].flat())].sort();
+  const now = JSON.stringify(all);
+  if (now === asked) return;
+  asked = now;
+  // A folder no longer shown is forgotten: Go stops sending it, and what it held would go
+  // stale, a bookmark moved out of it still in it.
+  for (const id of held.keys()) if (!all.includes(id)) held.delete(id);
+  send({ t: 'showFolders', folders: all });
+}
+
+// tree is state.bookmarks made from what Go sent: the folders, then each shown folder's
+// entries, sorted by their places as the whole tree is; with the folders' counts and sites
+// beside it, as the helpers read them.
+function tree() {
+  const seen = new Set();
+  const out = [];
+  for (const f of folderList) {
+    if (f.id === '') continue;
+    seen.add(f.id);
+    out.push({ id: f.id, parent: f.parent, kind: 'folder', title: f.title, url: '', place: f.place });
+  }
+  for (const entries of held.values()) {
+    for (const e of entries) {
+      if (seen.has(e.id)) continue;
+      seen.add(e.id);
+      out.push(e);
+    }
+  }
+  out.sort((a, b) => (a.place < b.place ? -1 : a.place > b.place ? 1 : 0));
+  Object.defineProperty(out, 'held', { value: new Set(held.keys()) });
+  Object.defineProperty(out, 'counts', { value: new Map(folderList.map((f) => [f.id, f.count])) });
+  Object.defineProperty(out, 'sites', { value: new Map(folderList.map((f) => [f.id, { sites: f.sites || [], own: f.own || 0 }])) });
+  return out;
+}
+
+// The searches asked and not yet answered, by id.
+const searches = new Map();
+let nextSearch = 0;
+
+// searchBookmarks is the bookmarks in folder, '' for all, whose title or address has every
+// word of text, a hundred at a time from the from'th: {found, more}.
+export function searchBookmarks(text, folder = '', from = 0) {
+  const id = ++nextSearch;
+  send({ t: 'bookmarkSearch', id, text, folder, from });
+  return new Promise((resolve) => searches.set(id, resolve));
+}
+
+// folderMessage takes what Go sends about folders, and gives state's fields that change, or
+// null for a message of another kind.
+export function folderMessage(m) {
+  if (!atATime) return null;
+  switch (m.t) {
+    case 'snapshot':
+      // A shell reloaded starts again: Go sends a folder only once it is asked again.
+      held.clear();
+      asked = '';
+      folderList = m.bookmarkFolders || [];
+      if (demand.size) showFolders(null, []);
+      return { bookmarks: tree() };
+    case 'bookmarkFolders':
+      folderList = m.bookmarkFolders;
+      return { bookmarkFolders: folderList, bookmarks: tree() };
+    case 'bookmarkFolder':
+      held.set(m.id, m.entries);
+      return { bookmarks: tree() };
+    case 'bookmarkSearch':
+      searches.get(m.id)?.({ found: m.found, more: m.more });
+      searches.delete(m.id);
+      return {};
+  }
+  return null;
+}
