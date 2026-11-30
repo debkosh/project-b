@@ -665,7 +665,11 @@ def visit(app, url):
         return
     focus_bar(app)
     app.cmd("type", url)
-    app.wait(f"{VALUE}==={json.dumps(url)}")
+    try:
+        app.wait(f"{VALUE}==={json.dumps(url)}")
+    except TimeoutError:
+        # What the field holds instead: a completion from history, a lost or doubled letter.
+        raise TimeoutError(f"the address field never held {url}: it holds {app.js(VALUE)!r}") from None
     app.cmd("key", "enter")
     app.wait(f"{VALUE}.startsWith({json.dumps(url)})&&document.activeElement!=={INPUT}", 30)
     loaded(app, url)
