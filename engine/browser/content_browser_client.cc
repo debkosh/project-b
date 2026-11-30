@@ -223,6 +223,26 @@ ContentBrowserClient::CreateURLLoaderThrottles(
   return throttles;
 }
 
+bool ContentBrowserClient::HandleExternalProtocol(
+    const GURL& url,
+    base::RepeatingCallback<content::WebContents*()> web_contents_getter,
+    content::FrameTreeNodeId frame_tree_node_id,
+    content::NavigationUIData* navigation_data,
+    bool is_primary_main_frame,
+    bool is_in_fenced_frame_tree,
+    network::mojom::WebSandboxFlags sandbox_flags,
+    ui::PageTransition page_transition,
+    bool has_user_gesture,
+    const std::optional<url::Origin>& initiating_origin,
+    content::RenderFrameHost* initiator_document,
+    const net::IsolationInfo& isolation_info,
+    mojo::PendingRemote<network::mojom::URLLoaderFactory>* out_factory) {
+  if (is_primary_main_frame && !is_in_fenced_frame_tree && has_user_gesture) {
+    events::OutsideLink(web_contents_getter.Run(), url);
+  }
+  return true;
+}
+
 void ContentBrowserClient::CreateThrottlesForNavigation(
     content::NavigationThrottleRegistry& registry) {
   registry.AddThrottle(std::make_unique<events::Gate>(registry));

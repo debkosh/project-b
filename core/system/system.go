@@ -20,6 +20,10 @@ type System interface {
 	// the file manager: Finder on the Mac, the Downloads app on a phone.
 	OpenFile(path string)
 	RevealFile(path string)
+	// OpenLink hands a link that isn't the web's to the OS's app for it (oskit/open's
+	// OpenLink): tel:, mailto:, geo:, another app's own scheme, a phone's intent: link.
+	// answered says whether an app took it.
+	OpenLink(link string, answered func(opened bool))
 
 	// IsDefaultBrowser says whether the app is the default browser now. AskDefaultBrowser asks
 	// the OS to make it so, which asks the person: macOS's question, Android's sheet. answered

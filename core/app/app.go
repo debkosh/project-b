@@ -677,11 +677,17 @@ func (a *App) NavigationStarting(tab engine.TabID, nav int64, url string) engine
 	return a.Tabs.HandleNavigationStarting(tab, nav, url)
 }
 
-// AppLink is a page's link to one of the app's own, pressed: OpenAppLink takes it, in the
-// tab's window. A tab no window holds is gone.
+// AppLink is a page's link that isn't the web's, pressed: one of the app's own, which
+// OpenAppLink takes in the tab's window, or another app's, which goes to that app
+// (openOutside). A tab no window holds is gone.
 func (a *App) AppLink(tab engine.TabID, url string) {
-	if w := a.Tabs.WindowOf(tab); w != 0 {
+	w := a.Tabs.WindowOf(tab)
+	switch {
+	case w == 0:
+	case isAppLink(url):
 		a.OpenAppLink(w, url)
+	default:
+		a.openOutside(tab, url)
 	}
 }
 

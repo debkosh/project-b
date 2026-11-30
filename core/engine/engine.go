@@ -469,9 +469,12 @@ type Listener interface {
 	// larger for one started later; its finish or failure carries the same.
 	NavigationStarting(tab TabID, nav int64, url string) Navigation
 	NavigationFinished(tab TabID, nav int64, url string)
-	// AppLink says a press in a tab's own page went to one of the app's own links,
-	// project-b:, which no page loads. The engine drops every navigation to one, and tells
-	// of none started without a user gesture, in a frame or by a redirect.
+	// AppLink says a press in a tab's own page went to a link no page loads: one of the
+	// app's own, project-b:, or another app's, whose scheme the engine doesn't load (tel:,
+	// mailto:, intent:). The engine drops every navigation to one, and tells of none started
+	// without a user gesture or in a frame, nor of a redirect to the app's own. A redirect
+	// to another app's is told when a press started the navigation, as a tapped short link
+	// reaches an app.
 	AppLink(tab TabID, url string)
 	// NavigationFailed says why, as one of the Failure words, and code is the engine's
 	// own name for it, only to show.

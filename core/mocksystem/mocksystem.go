@@ -23,15 +23,18 @@ type System struct {
 	// mediaOS is MediaOS's answer, and mediaRefused the kinds the OS refuses, as the person
 	// refused them; mediaAsked is each AskMedia's kinds, mediaOpened OpenMediaSettings's, and
 	// returned OnMediaReturn's func.
-	mediaOS         string
-	mediaRefused    map[string]bool
-	mediaAsked      [][]string
-	mediaOpened     []string
-	returned        func()
-	stale           bool // IsDefaultBrowser reads the OS's choice at start only
-	allowed         bool
-	dock            string
-	opened, shown   []string
+	mediaOS       string
+	mediaRefused  map[string]bool
+	mediaAsked    [][]string
+	mediaOpened   []string
+	returned      func()
+	stale         bool // IsDefaultBrowser reads the OS's choice at start only
+	allowed       bool
+	dock          string
+	opened, shown []string
+	// handed are the links OpenLink was given, and noApps whether no app takes them.
+	handed          []string
+	noApps          bool
 	defaultBrowser  system.Question
 	notifications   system.Question
 	asked           map[string]int
@@ -483,6 +486,29 @@ func (s *System) Opened() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]string(nil), s.opened...)
+}
+
+// OpenLink keeps link, and says an app took it unless NoApps says none here does.
+func (s *System) OpenLink(link string, answered func(bool)) {
+	s.mu.Lock()
+	s.handed = append(s.handed, link)
+	opened := !s.noApps
+	s.mu.Unlock()
+	s.post(func() { answered(opened) })
+}
+
+// Handed are the links OpenLink was given. NoApps has no app take them, as on a device with
+// none for them.
+func (s *System) Handed() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.handed...)
+}
+
+func (s *System) NoApps(none bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.noApps = none
 }
 
 func (s *System) Shown() []string {

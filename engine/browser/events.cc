@@ -58,6 +58,17 @@ bool Key(content::WebContents* source,
   return hooks::Ask(PB_EVENT_KEY, args, &result) && result.i != 0;
 }
 
+void OutsideLink(content::WebContents* contents, const GURL& url) {
+  const int64_t tab = contents ? hooks::TabOf(contents) : 0;
+  if (tab <= 0) {
+    return;
+  }
+  hooks::Args args;
+  args.Int(tab);
+  args.Str(url.spec());
+  hooks::Fire(PB_EVENT_APP_LINK, args);
+}
+
 Gate::Gate(content::NavigationThrottleRegistry& registry)
     : content::NavigationThrottle(registry) {}
 

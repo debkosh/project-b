@@ -88,6 +88,23 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
 #endif
   void CreateThrottlesForNavigation(
       content::NavigationThrottleRegistry& registry) override;
+  // A navigation to a scheme nothing here loads, another app's (tel:, mailto:, geo:,
+  // intent:): Go hears of one a press started in a tab's own page (events::OutsideLink),
+  // and every one is dropped silently, the tab staying where it was.
+  bool HandleExternalProtocol(
+      const GURL& url,
+      base::RepeatingCallback<content::WebContents*()> web_contents_getter,
+      content::FrameTreeNodeId frame_tree_node_id,
+      content::NavigationUIData* navigation_data,
+      bool is_primary_main_frame,
+      bool is_in_fenced_frame_tree,
+      network::mojom::WebSandboxFlags sandbox_flags,
+      ui::PageTransition page_transition,
+      bool has_user_gesture,
+      const std::optional<url::Origin>& initiating_origin,
+      content::RenderFrameHost* initiator_document,
+      const net::IsolationInfo& isolation_info,
+      mojo::PendingRemote<network::mojom::URLLoaderFactory>* out_factory) override;
   // A navigation whose page a spark runs in has its policy's style rules eased.
   std::vector<std::unique_ptr<blink::URLLoaderThrottle>> CreateURLLoaderThrottles(
       const network::ResourceRequest& request,

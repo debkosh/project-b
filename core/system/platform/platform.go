@@ -56,8 +56,11 @@ func (s *System) RemoveNotification(id string) { s.notes.Remove(id) }
 
 func (s *System) OnNotificationClicked(clicked func(id, action string)) { s.notes.OnClick(clicked) }
 
-func (s *System) OpenFile(path string)                  { s.opener.OpenFile(path) }
-func (s *System) RevealFile(path string)                { s.opener.Reveal(path) }
+func (s *System) OpenFile(path string)   { s.opener.OpenFile(path) }
+func (s *System) RevealFile(path string) { s.opener.Reveal(path) }
+func (s *System) OpenLink(link string, answered func(bool)) {
+	s.opener.OpenLink(link, answered)
+}
 func (s *System) IsDefaultBrowser() bool                { return s.opener.IsDefaultBrowser() }
 func (s *System) AskDefaultBrowser(answered func(bool)) { s.opener.AskDefaultBrowser(answered) }
 func (s *System) MediaAllowed(kind string) bool         { return s.media.Allowed(kind) }
