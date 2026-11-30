@@ -163,6 +163,8 @@ type Rig struct {
 	Progress int
 	seq      int
 	nav      int64 // the last navigation id content gave, as content numbers them
+	// held is the longest one posted job ran, since it was last set to 0.
+	held time.Duration
 }
 
 // Options shape a rig.
@@ -249,7 +251,9 @@ func (r *Rig) Drain() {
 			return
 		}
 		for _, fn := range fns {
+			t0 := time.Now()
 			fn()
+			r.held = max(r.held, time.Since(t0))
 		}
 	}
 }

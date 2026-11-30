@@ -12,7 +12,8 @@ import (
 // each part of Go that reads the profile's data, timed with perf.Heavy and perf.Light, the
 // median of five starts each. A section's time with Heavy stays within four times Light's
 // and 3 ms more, so what grows with the data fails, while a busy machine, which slows both
-// alike, doesn't. And what each sends to a shell or a page stays near Light's, except the
+// alike, doesn't; and so does the longest the main thread is held at once on the way. And
+// what each sends to a shell or a page stays near Light's, except the
 // lists a page shows whole, each held to a size per item.
 func TestABigProfileIsAsQuick(t *testing.T) {
 	light, heavy := medians(t, Light), medians(t, Heavy)
@@ -40,7 +41,16 @@ func TestABigProfileIsAsQuick(t *testing.T) {
 		if n, ok := whole[h.Section]; ok {
 			bytes = n + 64<<10
 		}
+		// The longest the main thread was held at once: the lists still sent whole are marshalled
+		// on it, held to 10 ms.
+		held := 4*l.Held + 2*time.Millisecond
+		if _, ok := whole[h.Section]; ok {
+			held = max(held, 10*time.Millisecond)
+		}
 		bad := ""
+		if h.Held > held {
+			bad += fmt.Sprintf(" held the main thread over %v", held.Round(time.Microsecond))
+		}
 		if h.Time > limit {
 			bad += fmt.Sprintf(" slower than %v", limit.Round(time.Microsecond))
 		}
@@ -48,10 +58,11 @@ func TestABigProfileIsAsQuick(t *testing.T) {
 			bad += fmt.Sprintf(" more than %d bytes", bytes)
 		}
 		failed = failed || bad != ""
-		fmt.Fprintf(&report, "%-30s %10v %9d %10v %9d%s\n", h.Section, l.Time.Round(time.Microsecond), l.Bytes, h.Time.Round(time.Microsecond), h.Bytes, bad)
+		fmt.Fprintf(&report, "%-30s %10v %10v %9d %10v %10v %9d%s\n", h.Section, l.Time.Round(time.Microsecond), l.Held.Round(time.Microsecond), l.Bytes,
+			h.Time.Round(time.Microsecond), h.Held.Round(time.Microsecond), h.Bytes, bad)
 	}
 	if failed {
-		t.Errorf("with a profile of years, a section is slow or sends too much:\n%-30s %10s %9s %10s %9s\n%s", "section", "weeks", "bytes", "years", "bytes", report.String())
+		t.Errorf("with a profile of years, a section is slow or sends too much:\n%-30s %10s %10s %9s %10s %10s %9s\n%s", "section", "weeks", "held", "bytes", "years", "held", "bytes", report.String())
 	} else {
 		t.Logf("\n%s", report.String())
 	}
@@ -67,12 +78,13 @@ func medians(t *testing.T, p Profile) []Took {
 	}
 	out := runs[0]
 	for i := range out {
-		var ts []time.Duration
+		var ts, hs []time.Duration
 		for _, r := range runs {
-			ts = append(ts, r[i].Time)
+			ts, hs = append(ts, r[i].Time), append(hs, r[i].Held)
 		}
 		slices.Sort(ts)
-		out[i].Time = ts[len(ts)/2]
+		slices.Sort(hs)
+		out[i].Time, out[i].Held = ts[len(ts)/2], hs[len(hs)/2]
 	}
 	return out
 }
