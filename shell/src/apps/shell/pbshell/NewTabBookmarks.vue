@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { send, state } from '@/sdk/vue.js';
-import { bookmarksUnder, inFolder, path, topFolder } from '@/ui/bookmarks.js';
+import { send, showingFolders, state } from '@/sdk/vue.js';
+import { bookmarksUnder, folderSites, hasFolder, inFolder, path, topFolder } from '@/ui/bookmarks.js';
 import { host, openGroup, openHere } from './bookmarks.js';
 import SiteMark from './SiteMark.vue';
 import { folderTile } from '@/ui/tint.js';
@@ -35,16 +35,10 @@ function toggle(f) {
 }
 
 // sitesIn is the addresses a folder's tile shows: its own bookmarks first, then its folders'.
-function sitesIn(id, n = 4) {
-  const out = [];
-  const walk = (f) => {
-    const here = inFolder(state.bookmarks, f);
-    for (const e of here) if (e.kind === 'bookmark' && out.length < n) out.push(e.url);
-    for (const e of here) if (e.kind === 'folder' && out.length < n) walk(e.id);
-  };
-  walk(id);
-  return out;
-}
+const sitesIn = (id, n = 4) => folderSites(state.bookmarks, id, n);
+
+// The top's tiles, and the open panel's folder.
+showingFolders(() => ['', ...(open.value ? [at.value] : [])]);
 
 // The panel goes after the row its folder's tile is in, across the grid: how many tiles a
 // row holds comes from the grid as it is laid out.
@@ -123,7 +117,7 @@ const label = (e) => e.title || (e.kind === 'folder' ? 'Folder' : host(e.url));
               <span class="name">{{ label(f) }}</span>
             </button>
           </div>
-          <p v-else class="empty">This folder is empty.</p>
+          <p v-else-if="hasFolder(state.bookmarks, at)" class="empty">This folder is empty.</p>
         </div>
       </template>
     </div>

@@ -154,7 +154,8 @@ fs.writeFileSync(path.join(lib.profile, 'bookmarks.json'), JSON.stringify({ vers
   await page.keyboard.type('*');
   check('a * typed first narrows the box to bookmarks, shown as a chip', await until(async () => (await chip.isVisible()) && (await box.inputValue()) === '' && (await finder.isVisible())));
   check('the folders on the left, All bookmarks first and chosen', JSON.stringify(await finderFolders.locator('.title').allInnerTexts()) === JSON.stringify(['All bookmarks', 'Reading', 'Recipes', 'Weeknight', 'Travel']) && (await finderFolders.first().getAttribute('aria-selected')) === 'true', JSON.stringify(await finderFolders.locator('.title').allInnerTexts()));
-  check('All bookmarks lists every bookmark', (await results.count()) === 9);
+  // A shell asking for a folder at a time has them from Go once the finder opens.
+  check('All bookmarks lists every bookmark', await until(async () => (await results.count()) === 9), String(await results.count()));
   await page.keyboard.type('rec');
   check('typing searches every folder, each saying its folder', await until(async () => JSON.stringify(await resultTitles()) === JSON.stringify(['Pasta with tomatoes', 'Curry', 'Recommended trains'])) && JSON.stringify(await results.locator('.where').allInnerTexts()) === JSON.stringify(['in Recipes', 'in Recipes', 'in Travel']), JSON.stringify(await resultTitles()));
   await page.keyboard.press('ArrowRight');

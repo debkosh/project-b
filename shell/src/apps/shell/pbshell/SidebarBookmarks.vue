@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { state } from '@/sdk/vue.js';
+import { showingFolders, state } from '@/sdk/vue.js';
 import { bookmarksUnder, inFolder, topFolder } from '@/ui/bookmarks.js';
 import { host, openTab, sidebarTree, tabFor } from './bookmarks.js';
 import SiteMark from './SiteMark.vue';
@@ -27,6 +27,9 @@ const rows = computed(() => {
   return out;
 });
 
+// The top, and each folder unfolded, while the tree is open.
+showingFolders(() => (sidebarTree.open ? ['', ...sidebarTree.folders] : []));
+
 function fold(id) {
   if (sidebarTree.folders.has(id)) sidebarTree.folders.delete(id);
   else sidebarTree.folders.add(id);
@@ -34,7 +37,7 @@ function fold(id) {
 </script>
 
 <template>
-  <section v-if="state.bookmarks.length" class="bookmarks" aria-label="Bookmarks">
+  <section v-if="state.bookmarks.length || bookmarksUnder(state.bookmarks, '')" class="bookmarks" aria-label="Bookmarks">
     <button type="button" class="head" :aria-expanded="sidebarTree.open" @click="sidebarTree.open = !sidebarTree.open">
       <span class="chevron" :class="{ collapsed: !sidebarTree.open }" aria-hidden="true"></span>
       <span>{{ topFolder }}</span>

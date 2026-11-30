@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { activeTab, bookmark, chooseSuggestion, focusPage, isBookmarked, send, state, suggest, tabLabel, typedFirst } from '@/sdk/vue.js';
+import { activeTab, bookmark, chooseSuggestion, focusPage, isBookmarked, send, showingFolders, state, suggest, tabLabel, typedFirst } from '@/sdk/vue.js';
+import { byId, hasFolder } from '@/ui/bookmarks.js';
 import SuggestionList from './SuggestionList.vue';
 import { hasSite, openSite, popupsWord, promptFor, siteMark } from '@/sdk/sites.js';
 import PermissionPrompt from '@/ui/PermissionPrompt.vue';
@@ -283,7 +284,7 @@ watch(
 // The star: the page shown is bookmarked, or not. A press asks Go to bookmark it, into the
 // folder last saved in, or to find its bookmark; Go answers with the panel to show, as it
 // does for Cmd+D (docs/bookmark-folders.md).
-const starred = computed(() => isBookmarked(state, activeTab.value.url));
+const starred = computed(() => isBookmarked(state, activeTab.value.url, activeTab.value.id));
 // The star's panel Go asked for, and a new key for each ask, so each starts afresh. It
 // closes with another tab, and gives the site panel its place.
 const marked = ref(null);
@@ -297,7 +298,11 @@ watch(
 );
 watch(() => state.active, () => (marked.value = null));
 watch(panel, (on) => on && (marked.value = null));
-const markedBookmark = computed(() => marked.value && state.bookmarks.find((b) => b.id === marked.value.id));
+// The panel's bookmark: Go sends it with the panel, and once its folder, shown while the
+// panel is, has come, the tree has it as it is now, or not when it was removed.
+const markedFolder = computed(() => marked.value?.bookmark?.parent ?? '');
+const markedBookmark = computed(() => marked.value && (hasFolder(state.bookmarks, markedFolder.value) ? byId(state.bookmarks, marked.value.id) : marked.value.bookmark));
+showingFolders(() => (marked.value ? [markedFolder.value] : []));
 function star() {
   if (markedBookmark.value) closeMarked();
   else bookmark(activeTab.value.url, activeTab.value.title);
