@@ -9,6 +9,10 @@
 // again, when given, is what starts the list from its first rows when it changes, such as a
 // search or the folder shown; a list that changes otherwise, a row deleted or Go's new copy,
 // keeps the rows drawn.
+//
+// fetch, when given, is for a list that comes from Go a page at a time, such as a search's
+// finds: called when every row there is drawn and the end comes near, it asks for the next
+// page, and the list's growth draws it.
 
 import { computed, onBeforeUnmount, ref, watch, nextTick } from 'vue';
 
@@ -23,7 +27,7 @@ function near(el) {
   return r.top <= 2 * innerHeight && r.bottom >= -innerHeight;
 }
 
-export function growing(list, again) {
+export function growing(list, again, fetch) {
   const limit = ref(step);
   const end = ref(null);
   const drawn = computed(() => (list.value.length > limit.value ? list.value.slice(0, limit.value) : list.value));
@@ -38,10 +42,16 @@ export function growing(list, again) {
   };
   if (typeof IntersectionObserver !== 'undefined') {
     observer = new IntersectionObserver(() => {
-      if (!near(end.value) || limit.value >= list.value.length) return;
+      if (!near(end.value)) return;
+      if (limit.value >= list.value.length) {
+        fetch?.();
+        return;
+      }
       limit.value += step;
       nextTick(look);
     }, { rootMargin: '100% 0px' });
+    // A page fetched: the end, still near, is asked afresh.
+    if (fetch) watch(list, () => nextTick(look));
   } else {
     limit.value = Infinity;
   }

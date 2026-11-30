@@ -180,7 +180,7 @@ The Bookmarks page sends `editBookmark {id, title, url}`, `moveBookmark {id, par
 `newFolder {parent, title}` and `removeBookmark {id}`; a refusal comes back as
 `error {id, error}`.
 
-## A folder at a time (agreed 2026-11-30, being built)
+## A folder at a time (agreed 2026-11-30)
 
 His words: "lets not remove existing apis... but introduce newer one which can make things
 efficient", and "my concern is with things which hold the main thread". With 5,000 bookmarks
@@ -203,7 +203,7 @@ And it asks for what it shows:
 | The shell sends | Go answers |
 |---|---|
 | `showFolders {folders}`: the folders it shows now, `""` the top; an empty list when it shows none | `bookmarkFolder {id, entries}` for each it didn't have: the folder's entries in their places, each as in the tree; and again for a folder whose entries change while it is shown. A folder no longer shown gets nothing more |
-| `bookmarkSearch {id, text, folder, from, limit}`: bookmarks whose title or address has every word, in a folder and the folders in it, `""` for all; `from` skips that many; `limit` is 100 when left out | `bookmarkSearch {id, found, more}`: those found, in the tree's order, and `more` when there are others |
+| `bookmarkSearch {id, text, folder, from, limit}`: bookmarks whose title or address has every word, each with one slip forgiven as every search field forgives it (ui/filter.js; `core/bookmarks/match.go`), in a folder and the folders in it, `""` for all; `from` skips that many; `limit` is 100 when left out | `bookmarkSearch {id, found, more}`: those found, in the tree's order, and `more` when there are others |
 
 Standard's command box searches every bookmark itself, forgiving a typo as every search
 field does (ui/filter.js), so while its bookmark finder is open it asks for them all once
@@ -218,14 +218,23 @@ Go keeps the tree as now and answers from it on the main thread: a folder's entr
 from an index by parent made once a change, so no answer reads the whole tree. A shell
 keeps a folder's rows on screen while its new copy comes, so nothing flashes empty (ux).
 
-Standard and Mobile move first; Curve, Fox, Minimal and Terminal keep the whole tree until
-they move. The Bookmarks page follows the shells, its search going to Go.
+Standard and Mobile ask a folder at a time; Curve, Fox, Minimal and Terminal keep the whole
+tree until they move.
+
+The Bookmarks page asks the same way, on its own channel: its `ready` says `without:
+["bookmarks"]`, its snapshot and each change bring `bookmarkFolders` (the folders on its
+left, with their counts), and it shows the folder open with `showFolders`. Its search is
+Go's `bookmarkSearch` over every folder, a hundred at a time as the list is scrolled, and is
+asked again at a change for as many as were found; it forgives a slip in each word as the
+page's own search did. Its edits are as above. A page whose `ready`
+names nothing still gets the whole tree.
 
 ## Tests
 
 `core/bookmarks` (the tree, the moves, the folder last saved in, version 1 read, the
 places), `core/app` (`TestBookmarksFromTheShellAndThePage`: Cmd+D, the star, the panel's
-save, and the page's messages), `shell/e2e/pages.cjs` (the panel, Cmd+D, the folders, a drag,
+save, and the page's messages; `TestAShellAsksForAFolderAtATime` and
+`TestABookmarksPageAsksForAFolderAtATime`), `shell/e2e/pages.cjs` (the panel, Cmd+D, the folders, a drag,
 Move to…, a search, a folder deleted with what it holds, the panel's folder kept for the
 next), `shell/e2e/shells/mwshell.cjs` (the sheet), `tools/drive_android.py bookmark_star`
 (the star and its sheet on a phone, in both Mobile shells: the folder last saved in, Enter,
