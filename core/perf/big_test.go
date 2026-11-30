@@ -18,11 +18,10 @@ import (
 func TestABigProfileIsAsQuick(t *testing.T) {
 	light, heavy := medians(t, Light), medians(t, Heavy)
 	// The lists still sent whole, and what each item may take: the shells' bookmark tree, at
-	// start and on each change, the Bookmarks page's, every saved login for Settings'
-	// Passwords, which searches them all, and the sites Settings lists.
+	// start and on each change, every saved login for Settings' Passwords, which searches
+	// them all, and the sites Settings lists.
 	whole := map[string]int{
 		"start-up":               300*Heavy.Bookmarks + 300*Heavy.Tabs,
-		"bookmarks page":         300 * Heavy.Bookmarks,
 		"bookmark a page (star)": 300 * Heavy.Bookmarks,
 		"settings: passwords":    200 * Heavy.Passwords,
 		"settings page":          300 * Heavy.Sites,

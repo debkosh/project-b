@@ -19,14 +19,14 @@ const folderPage = 100
 // bookmarkSearch finds. Every answer comes from the bookmarks' index, made once a change.
 type shellFolders struct {
 	a *App
-	// shown is the folders each window's shell shows, with what it was last sent of each.
-	shown map[engine.WindowID]map[string][]byte
+	// views is the folders each window's shell shows.
+	views *folderViews[engine.WindowID]
 	// marked is the tabs each window's shell was last told are bookmarked.
 	marked map[engine.WindowID][]engine.TabID
 }
 
 func (a *App) bookmarkFolders() *shellFolders {
-	f := &shellFolders{a: a, shown: map[engine.WindowID]map[string][]byte{}, marked: map[engine.WindowID][]engine.TabID{}}
+	f := &shellFolders{a: a, views: newFolderViews(a, func(w engine.WindowID, v any) { a.Shell.SendTo(w, v) }), marked: map[engine.WindowID][]engine.TabID{}}
 	a.Tabs.OnChanged(func(t tabs.Tab) { f.tell(a.Tabs.WindowOf(t.ID)) })
 	a.Tabs.OnListChanged(func() {
 		for _, w := range a.Window.Windows() {
@@ -41,30 +41,16 @@ func (f *shellFolders) snapshot(w engine.WindowID, into map[string]any) {
 	into["bookmarkFolders"] = f.a.Bookmarks.FolderList()
 	f.marked[w] = f.bookmarked(w)
 	into["bookmarkedTabs"] = f.marked[w]
-	delete(f.shown, w)
+	f.views.forget(w)
 }
 
 // changed tells every shell what a change to the bookmarks changed for it.
 func (f *shellFolders) changed() {
 	f.a.Shell.Send(map[string]any{"t": "bookmarkFolders", "bookmarkFolders": f.a.Bookmarks.FolderList()})
-	for w, shown := range f.shown {
-		for id, sent := range shown {
-			f.folder(w, id, sent)
-		}
-	}
+	f.views.changed()
 	for _, w := range f.a.Window.Windows() {
 		f.tell(w)
 	}
-}
-
-// folder sends window w's shell folder id's entries, unless they are what it was sent.
-func (f *shellFolders) folder(w engine.WindowID, id string, sent []byte) {
-	b, _ := json.Marshal(f.a.Bookmarks.Children(id))
-	if sent != nil && bytes.Equal(b, sent) {
-		return
-	}
-	f.shown[w][id] = b
-	f.a.Shell.SendTo(w, map[string]any{"t": "bookmarkFolder", "id": id, "entries": json.RawMessage(b)})
 }
 
 // tell sends window w's shell which of its tabs are bookmarked, when that changed.
@@ -91,20 +77,60 @@ func (f *shellFolders) bookmarked(w engine.WindowID) []engine.TabID {
 	return out
 }
 
-// handle takes showFolders {folders}, the folders a shell shows now, and bookmarkSearch {id,
-// text, folder, from, limit}. It says whether the message was one of them.
+// handle takes showFolders and bookmarkSearch from window w's shell (folderViews.handle).
 func (f *shellFolders) handle(w engine.WindowID, t string, msg []byte) bool {
+	return f.views.handle(w, t, msg)
+}
+
+// folderViews is what each of those that ask for a folder at a time, a window's shell or a
+// tab's Bookmarks page by its key, shows, with what it was last sent of each folder, and
+// how to send it.
+type folderViews[K comparable] struct {
+	a     *App
+	shown map[K]map[string][]byte
+	send  func(K, any)
+}
+
+func newFolderViews[K comparable](a *App, send func(K, any)) *folderViews[K] {
+	return &folderViews[K]{a: a, shown: map[K]map[string][]byte{}, send: send}
+}
+
+// forget drops what k shows: one that starts again is sent a folder once it asks again.
+func (v *folderViews[K]) forget(k K) { delete(v.shown, k) }
+
+// changed sends each the folders it shows that a change to the bookmarks changed.
+func (v *folderViews[K]) changed() {
+	for k, shown := range v.shown {
+		for id, sent := range shown {
+			v.folder(k, id, sent)
+		}
+	}
+}
+
+// folder sends k folder id's entries, unless they are what it was sent.
+func (v *folderViews[K]) folder(k K, id string, sent []byte) {
+	b, _ := json.Marshal(v.a.Bookmarks.Children(id))
+	if sent != nil && bytes.Equal(b, sent) {
+		return
+	}
+	v.shown[k][id] = b
+	v.send(k, map[string]any{"t": "bookmarkFolder", "id": id, "entries": json.RawMessage(b)})
+}
+
+// handle takes showFolders {folders}, the folders k shows now, and bookmarkSearch {id,
+// text, folder, from, limit}. It says whether the message was one of them.
+func (v *folderViews[K]) handle(k K, t string, msg []byte) bool {
 	switch t {
 	case "showFolders":
 		var c struct {
 			Folders []string `json:"folders"`
 		}
 		json.Unmarshal(msg, &c)
-		old := f.shown[w]
-		f.shown[w] = map[string][]byte{}
+		old := v.shown[k]
+		v.shown[k] = map[string][]byte{}
 		for _, id := range c.Folders {
 			// One it has keeps what it was sent: it is sent again only once changed.
-			f.folder(w, id, old[id])
+			v.folder(k, id, old[id])
 		}
 	case "bookmarkSearch":
 		var c struct {
@@ -121,8 +147,8 @@ func (f *shellFolders) handle(w engine.WindowID, t string, msg []byte) bool {
 		if c.Limit > 0 {
 			limit = c.Limit
 		}
-		found, more := f.a.Bookmarks.Search(c.Text, c.Folder, max(c.From, 0), limit)
-		f.a.Shell.SendTo(w, map[string]any{"t": "bookmarkSearch", "id": c.ID, "found": found, "more": more})
+		found, more := v.a.Bookmarks.Search(c.Text, c.Folder, max(c.From, 0), limit)
+		v.send(k, map[string]any{"t": "bookmarkSearch", "id": c.ID, "found": found, "more": more})
 	default:
 		return false
 	}

@@ -199,8 +199,20 @@ func Sections(dir string) []Took {
 		r.A.ShellMessage(1, []byte(`{"t":"suggest","id":4,"text":"","kinds":["closed"]}`))
 	}))
 	page := r.A.Tabs.ActiveIn(1)
+	// As ours opens: the Bookmarks page does without the whole tree, asking for the folder it
+	// shows, the top first.
 	for _, p := range []engine.Page{"history", "bookmarks", "downloads"} {
-		out = append(out, r.measure(string(p)+" page", "snapshot", func() { r.A.PageMessage(page, p, []byte(`{"t":"ready"}`)) }))
+		out = append(out, r.measure(string(p)+" page", "snapshot", func() {
+			r.A.PageMessage(page, p, []byte(`{"t":"ready","without":["bookmarks"]}`))
+		}))
+		if p == "bookmarks" {
+			out = append(out, r.measure("bookmarks page: a folder", "bookmarkFolder", func() {
+				r.A.PageMessage(page, p, []byte(`{"t":"showFolders","folders":[""]}`))
+			}))
+			out = append(out, r.measure("bookmarks page: search", "bookmarkSearch", func() {
+				r.A.PageMessage(page, p, []byte(`{"t":"bookmarkSearch","id":1,"text":"topic 3"}`))
+			}))
+		}
 	}
 	out = append(out, r.measure("history page: search", "items", func() {
 		r.A.PageMessage(page, "history", []byte(`{"t":"search","text":"topic 3"}`))
