@@ -22,11 +22,18 @@ private fun dot(context: Context, palette: Palette, color: String, size: Int) = 
 }
 
 private fun head(context: Context, palette: Palette, text: String, sub: String? = null): View {
+    // As the web shell's: a name alone is muted, a name over an address is the name in bold
+    // over the muted address, and a hairline parts either from the rows.
+    val outer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     box.setPadding(box.dp(20), 0, box.dp(20), box.dp(8))
-    if (text.isNotEmpty()) box.addView(label(context, 13f, palette.text, bold = true).apply { this.text = text })
+    if (text.isNotEmpty()) box.addView(
+        if (sub != null) label(context, 14f, palette.text, bold = true).apply { this.text = text }
+        else label(context, 12f, palette.muted).apply { this.text = text })
     if (sub != null) box.addView(label(context, 12f, palette.muted).apply { this.text = sub })
-    return box
+    outer.addView(box)
+    outer.addView(hairline(context, palette))
+    return outer
 }
 
 /**
@@ -284,6 +291,8 @@ private fun heldRow(s: Sheet, palette: Palette, r: HeldRow): View {
             else -> r.run("")
         }
     } as LinearLayout
+    // A row that removes is red throughout, its icon with its words.
+    if (r.danger) (0 until row.childCount).map { row.getChildAt(it) }.filterIsInstance<IconView>().forEach { it.color = palette.danger }
     if (r.dot != null) {
         row.addView(dot(context, palette, r.dot, row.dp(10)), 0, LinearLayout.LayoutParams(row.dp(10), row.dp(10)).apply {
             marginStart = row.dp(7); marginEnd = row.dp(23)
