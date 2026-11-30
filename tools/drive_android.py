@@ -3442,6 +3442,11 @@ def holds():
             time.sleep(1)
             check(shell + ": a tap on the open tab in the strip closes nothing",
                   find("shell", label="Page A") is not None and find("shell", label=lambda l: (l or "").startswith("Go to ")) is not None)
+            long_press(middle(see("shell", label="Tabs")))
+            check(shell + ": in a group, the held tab count gives New tab in group too",
+                  until(lambda: named("shell", "New tab in group")) is not None)
+            key(4)
+            until(lambda: named("shell", "New tab in group") is None, 5)
             long_press(middle(see("shell", label=lambda l: (l or "").startswith("Go to "))))
             check(shell + ": a held favicon in the strip gives its card's menu, closing nothing",
                   until(lambda: named("shell", "Remove from group")) is not None and find("shell", label="Page A") is not None)

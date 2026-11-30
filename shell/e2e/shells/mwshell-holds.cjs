@@ -207,6 +207,7 @@ const H = 915;
     JSON.stringify(await tilesOf()) === '["New tab","In group","Copy link","Share"]' && await linkSheet.getByRole('menuitem', { name: 'Remove', exact: true }).isVisible());
   check('and no × on the tiles', (await newTabPage().locator('.forget').count()) === 0);
   await shot('site');
+  check('no note lies over a sheet: one opening takes it away', (await note.count()) === 0);
   await linkSheet.getByRole('menuitem', { name: 'Remove', exact: true }).tap();
   check('Remove takes the site out of history', await until(async () => (await sentOf('forgetSite')).length === 1 && !(await sites.locator('.name').allInnerTexts()).map((t) => t.trim()).includes(firstSite)),
     JSON.stringify(await sites.locator('.name').allInnerTexts()));
@@ -256,6 +257,11 @@ const H = 915;
   await sheet('Folder actions').getByRole('menuitem', { name: 'Open all in a group' }).tap();
   const strip = ui.getByRole('group', { name: /^Group / });
   check('Open all in a group opens them in a group named after it', await tabCount(5) && await until(async () => (await strip.getAttribute('aria-label').catch(() => '')) === 'Group Trips'));
+  await tabsButton.click({ button: 'right' });
+  check('in a group, the held tab count gives New tab in group too', await until(() => sheet('Tab actions').isVisible()) &&
+    JSON.stringify(await rowsOf('Tab actions')) === '["New tab","New tab in group","Close this tab"]', JSON.stringify(await rowsOf('Tab actions').catch(() => [])));
+  await page.keyboard.press('Escape');
+  await until(async () => !(await sheet('Tab actions').isVisible()));
 
   // The switcher's group card: lifts and swipes as a tab's card does.
   await tabsButton.tap();
