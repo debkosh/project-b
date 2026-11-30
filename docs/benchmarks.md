@@ -13,6 +13,8 @@ against a baseline; these are the deeper looks, run by hand when a question need
 | `python3 tools/bench/memory.py <shell>...` | Footprint per process kind, the shell's JS heap and element count |
 | `python3 tools/bench/native.py` | The same marks and footprint for a bare AppKit app, plain and with a WKWebView |
 | `go test -tags sqlite_fts5 ./perf -run xxx -bench .` (in `core/`) | Go's own cost per user action (open and close, switch, navigate, type, policy, prefs, the menu) at 1 to 5,000 tabs, on a counting engine that does nothing: ns, allocations, engine calls and shell bytes per action |
+| `go run -tags sqlite_fts5 ./perf/cmd/bigprofile` (in `core/`) | Each part of Go that reads the profile's data, with a profile of weeks and one of years: time and bytes sent ([below](#a-profile-of-years-2026-11-30)) |
+| `node shell/e2e/big-profile.cjs [desktop\|phone] [heavy\|light]` | The same in the window, Standard and the slowed phone's Mobile: wall and main thread time |
 | `go run -tags sqlite_fts5 ./perf/cmd/stress` (in `core/`) | A mixed workload at several tab counts: per-action latency, GC pauses and CPU, threads |
 
 Point `PB_BIN` at the package (`build/package/Project B.app/Contents/MacOS/project_b`)
@@ -30,6 +32,70 @@ load, and put the medians in the commit message, as the Go performance commits o
 real app's span (`tabs.py`) moves and `core/perf` doesn't, the time is in the engine: Cmd+W's
 3 ms since 0.2.65 is that ([todo.md](todo.md)). A rig stops its app at cleanup, as the app
 does on the way out, so the writers finish before the temp folder goes.
+
+## A profile of years, 2026-11-30
+
+He asked that a lot of history, passwords and bookmarks never slow any part of the app.
+`core/perf`'s Heavy is years of use: 100,000 pages of history, 5,000 bookmarks (2,000 in one
+folder, as another browser's Other bookmarks often holds them, the rest in folders of 100),
+5,000 passwords, 100 downloads (all the list keeps), 500 sites with a setting and 200 tabs;
+Light is weeks: 1,000, 50, 50, 10, 20 and 5. `perf/cmd/seed` writes either into any profile
+folder, for the mock engine or the app.
+
+Two guards keep it so. `TestABigProfileIsAsQuick` (core/perf, in `go test ./...`) holds each
+Go section with Heavy within four times Light's time and 3 ms more, and what it sends near
+Light's but for the lists still sent whole, each held to a size per item.
+`shell/e2e/big-profile.cjs` (in `tools/test.sh mock`) holds each section with Heavy under
+200 ms of the main thread on a desktop and 400 ms on the phone. Both fail on the code before.
+
+Go's main thread, ms, median of five, on the Mac Studio:
+
+| | weeks | years, before | years, after |
+|---|---:|---:|---:|
+| start-up, the session's 200 tabs among it | 5.4 | 86.5 | 13.5 |
+| a letter in the address field | 0.2 to 0.5 | 3.4 to 6.5 | 1.3 to 3.1 |
+| Settings, bytes of its snapshot | 60 KB | 1.27 MB | 167 KB |
+| a star, bytes sent | 22 KB | 2.2 MB | 1.1 MB |
+
+The renderer's main thread, ms (CDP's TaskDuration, until the section has drawn): Standard on
+the Mac, and Mobile on a phone's width with the CPU slowed four times, as a mid phone's is.
+
+| | Mac, weeks | Mac, years before | Mac, years after | phone, weeks | phone, years before | phone, years after |
+|---|---:|---:|---:|---:|---:|---:|
+| start-up | 49 | 71 | 69 | 168 | 245 | 217 |
+| a tap in the address field | 23 | 25 | 26 | 79 | 1103 | 102 |
+| typing site42 | 11 | 14 | 15 | 23 | 108 | 59 |
+| the new tab page | | | | 37 | 232 | 91 |
+| the switcher | | | | 52 | 123 | 101 |
+| a star | 6 | 16 | 18 | 16 | 40 | 44 |
+| History | 37 | 48 | 54 | 101 | 180 | 172 |
+| Bookmarks | 24 | 143 | 63 | 78 | 438 | 166 |
+| Downloads | 22 | 45 | 47 | 74 | 191 | 186 |
+| Settings | 31 | 67 | 48 | 81 | 230 | 144 |
+| Settings' Passwords | 27 | 764 | 45 | 87 | 3001 | 101 |
+
+What grew, and what it is now:
+
+- **The phone's address field** drew a tile for every bookmark of every folder at a tap, and
+  the first letter took them all down again: it draws 40, and more as the row is scrolled.
+- **Settings' Passwords, Sites and the Bookmarks page** drew every row at once: they draw
+  100, and more as the list is scrolled (`ui/growing.js`); the whole list is still there to
+  search and count.
+- **What a folder holds, its path, its count and whether an address is starred** were each
+  found by reading the whole bookmark list, at every draw and for every folder: each list is
+  indexed once (`ui/bookmarks.js`).
+- **A session's tabs** each told every list subscriber, each reading every tab: they come
+  back in one batch (`tabs.Batch`).
+- **The address field's suggestions** copied and sorted every bookmark at each letter: the
+  list is made once after each change.
+- **Settings** got every bookmark for a list of folders: it gets the folders.
+
+What still grows, by design so far: the lists sent whole. The shells get the whole bookmark
+tree in their snapshot and again at each change, 1.1 MB with 5,000 (the phone's start-up and
+star above); the Bookmarks page gets it, Settings' Passwords every login and Settings every
+site. With 10 or 100 downloads and 5 or 200 tabs the Downloads page and the switcher draw
+more rows, as they should. The next step would be the shells asking Go for a folder's
+entries as they show it, and Go telling them only what changed.
 
 ## 0.2.64 against 0.2.65, 2026-11-15
 
