@@ -27,10 +27,26 @@ type bookmarkMessage struct {
 // Enter; removeBookmark {bookmark}, its Remove; renameBookmark {bookmark, title}, a folder's
 // Rename on a phone's new tab page.
 func (a *App) bookmarksShellPart(e engine.Engine) shell.Part {
-	a.Bookmarks.OnChanged(func() { a.Shell.Send(map[string]any{"t": "bookmarks", "bookmarks": a.Bookmarks.All()}) })
+	folders := a.bookmarkFolders()
+	a.Bookmarks.OnChanged(func() {
+		// The whole tree only while a shell takes it: one that asks for a folder at a time
+		// does without it (docs/bookmark-folders.md, "A folder at a time").
+		if a.Shell.Wanted("bookmarks") {
+			a.Shell.Send(map[string]any{"t": "bookmarks", "bookmarks": a.Bookmarks.All()})
+		}
+		folders.changed()
+	})
 	return shell.Part{
-		Snapshot: func(into map[string]any) { into["bookmarks"] = a.Bookmarks.All() },
+		Snapshot: func(into map[string]any) {
+			if a.Shell.Wanted("bookmarks") {
+				into["bookmarks"] = a.Bookmarks.All()
+			}
+			folders.snapshot(a.Shell.Snapshotting(), into)
+		},
 		Handle: func(w engine.WindowID, t string, msg []byte) bool {
+			if folders.handle(w, t, msg) {
+				return true
+			}
 			var m bookmarkMessage
 			switch t {
 			case "bookmark":
@@ -63,7 +79,7 @@ func (a *App) bookmarksShellPart(e engine.Engine) shell.Part {
 }
 
 // bookmarkPage bookmarks an address into the folder last saved in, or finds its bookmark,
-// and has window w's shell show the star's panel for it, bookmarkPanel {id, new}, with the
+// and has window w's shell show the star's panel for it, bookmarkPanel {id, new, bookmark}, with the
 // focus, so the panel's Enter and Escape reach it. A shell with no panel has the bookmark
 // saved all the same.
 func (a *App) bookmarkPage(e engine.Engine, w engine.WindowID, title, url string) {
@@ -74,5 +90,5 @@ func (a *App) bookmarkPage(e engine.Engine, w engine.WindowID, title, url string
 		return
 	}
 	e.FocusShell(w)
-	a.Shell.SendTo(w, map[string]any{"t": "bookmarkPanel", "bookmarkPanel": map[string]any{"id": b.ID, "new": added}})
+	a.Shell.SendTo(w, map[string]any{"t": "bookmarkPanel", "bookmarkPanel": map[string]any{"id": b.ID, "new": added, "bookmark": b}})
 }

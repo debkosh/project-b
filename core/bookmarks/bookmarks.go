@@ -74,6 +74,8 @@ type Manager struct {
 	// at every letter typed, and sorting thousands of bookmarks each time showed in its
 	// time (core/perf's big profile).
 	newest []Entry
+	// tree is the tree by folder, made once after each change (index.go).
+	tree *index
 }
 
 // New returns the bookmarks of the profile folder dir, kept in st and read here, as they are
@@ -242,7 +244,7 @@ func (m *Manager) Get(id string) (Entry, bool) {
 }
 
 // Has says whether an address is bookmarked.
-func (m *Manager) Has(url string) bool { return m.find(url) >= 0 }
+func (m *Manager) Has(url string) bool { return m.indexed().urls[url] }
 
 // Last is the folder a bookmark was last saved in, where the next goes: the top when that
 // folder is gone or none was chosen.
@@ -444,7 +446,7 @@ func (m *Manager) find(url string) int {
 // changed tells the subscribers.
 func (m *Manager) changed() {
 	m.edits++
-	m.newest = nil
+	m.newest, m.tree = nil, nil
 	for _, f := range m.onChanged {
 		f()
 	}
