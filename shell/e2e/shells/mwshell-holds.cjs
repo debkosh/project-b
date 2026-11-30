@@ -61,6 +61,15 @@ const H = 915;
     };
   });
   const sentOf = (t) => w.shell().evaluate((t) => window.sent.filter((m) => m.t === t), t);
+  // A picture of what shows, for the ux review and the README, in light and dark.
+  const shot = async (what) => {
+    for (const scheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await lib.settle(page);
+      await page.screenshot({ path: path.join(lib.out, `${id}-hold-${what}-${scheme}.png`) });
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+  };
   const drag = async (x, y, dx, dy) => {
     await page.mouse.move(x, y);
     await page.mouse.down();
@@ -76,6 +85,7 @@ const H = 915;
   await tabsButton.click({ button: 'right' });
   check('a held tab count gives New tab and Close this tab', await until(() => sheet('Tab actions').isVisible()) &&
     JSON.stringify(await rowsOf('Tab actions')) === '["New tab","Close this tab"]', JSON.stringify(await rowsOf('Tab actions').catch(() => [])));
+  await shot('count');
   check('and not the switcher', !(await switcher.isVisible()));
   await sheet('Tab actions').getByRole('menuitem', { name: 'New tab' }).tap();
   check('its New tab opens one', await tabCount(2) && (await active()).url === '');
@@ -87,10 +97,12 @@ const H = 915;
   await field.click({ button: 'right' });
   check('a held address gives Copy link, Share and Paste and go', await until(() => sheet('Address actions').isVisible()) &&
     JSON.stringify(await rowsOf('Address actions')) === '["Copy link","Share","Paste and go"]', JSON.stringify(await rowsOf('Address actions').catch(() => [])));
+  await shot('address');
   check('and the field isn\'t being edited', !(await inField()));
   await sheet('Address actions').getByRole('menuitem', { name: 'Copy link' }).tap();
   check('Copy link copies the page\'s address, and says so', await until(async () => (await regions()).clipboard === 'https://example.com/two') && await until(() => note.isVisible()) &&
     (await note.innerText()) === 'Link copied', (await regions()).clipboard);
+  await shot('link-copied');
   await field.click({ button: 'right' });
   await sheet('Address actions').getByRole('menuitem', { name: 'Share' }).tap();
   check('Share hands it to the system\'s share sheet', await until(async () => (await regions()).sharedText === 'https://example.com/two'), (await regions()).sharedText);
@@ -139,6 +151,7 @@ const H = 915;
   check('a held suggestion gives the link sheet: New tab, In group, Copy link, Share', await until(() => linkSheet.isVisible()) &&
     JSON.stringify(await tilesOf()) === '["New tab","In group","Copy link","Share"]', JSON.stringify(await tilesOf().catch(() => [])));
   check('then Remove from history', await linkSheet.getByRole('menuitem', { name: 'Remove from history' }).isVisible());
+  await shot('suggestion');
   check('and the field lets go', !(await inField()));
   // does: forgetPage
   await linkSheet.getByRole('menuitem', { name: 'Remove from history' }).tap();
@@ -193,6 +206,7 @@ const H = 915;
   check('a held site gives the link sheet, then Remove', await until(() => linkSheet.isVisible()) &&
     JSON.stringify(await tilesOf()) === '["New tab","In group","Copy link","Share"]' && await linkSheet.getByRole('menuitem', { name: 'Remove', exact: true }).isVisible());
   check('and no × on the tiles', (await newTabPage().locator('.forget').count()) === 0);
+  await shot('site');
   await linkSheet.getByRole('menuitem', { name: 'Remove', exact: true }).tap();
   check('Remove takes the site out of history', await until(async () => (await sentOf('forgetSite')).length === 1 && !(await sites.locator('.name').allInnerTexts()).map((t) => t.trim()).includes(firstSite)),
     JSON.stringify(await sites.locator('.name').allInnerTexts()));
@@ -222,6 +236,7 @@ const H = 915;
   await markTiles.filter({ hasText: 'Travel' }).click({ button: 'right' });
   check('a held folder gives Open all, Open all in a group, Rename and Delete', await until(() => sheet('Folder actions').isVisible()) &&
     JSON.stringify(await rowsOf('Folder actions')) === '["Open all","Open all in a group","Rename","Delete"]', JSON.stringify(await rowsOf('Folder actions').catch(() => [])));
+  await shot('folder');
   await sheet('Folder actions').getByRole('menuitem', { name: 'Rename' }).tap();
   const nameField = sheet('Folder actions').getByRole('textbox');
   await until(() => nameField.isVisible());
@@ -249,6 +264,7 @@ const H = 915;
   await groupCard.click({ button: 'right' });
   check('a held group card gives Rename, Colour, Ungroup and Close group', await until(() => sheet('Group actions').isVisible()) &&
     JSON.stringify(await rowsOf('Group actions')) === '["Rename","Colour","Ungroup","Close group"]', JSON.stringify(await rowsOf('Group actions').catch(() => [])));
+  await shot('group');
   await sheet('Group actions').getByRole('menuitem', { name: 'Rename' }).tap();
   await sheet('Group actions').getByRole('textbox').fill('Holiday');
   await page.keyboard.press('Enter');
@@ -260,6 +276,7 @@ const H = 915;
   const colours = sheet('Colour').getByRole('menuitem');
   check('its Colour lists the colours, the group\'s marked', await until(() => sheet('Colour').isVisible()) && (await colours.count()) > 3 &&
     (await sheet('Colour').locator('[aria-current=page]').count()) === 1);
+  await shot('colour');
   await sheet('Colour').locator('.row:not([aria-current])').first().tap();
   check('and one picked colours the group', await until(async () => (await colourOf()) !== before && (await switcher.isVisible())), `${before} -> ${await colourOf()}`);
 
@@ -304,6 +321,7 @@ const H = 915;
   await chip.click({ button: 'right' });
   check('a held workspace chip gives Rename, Colour and Workspace settings', await until(() => sheet('Workspace actions').isVisible()) &&
     JSON.stringify(await rowsOf('Workspace actions')) === '["Rename","Colour","Workspace settings"]', JSON.stringify(await rowsOf('Workspace actions').catch(() => [])));
+  await shot('workspace');
   check('and doesn\'t choose it', (await ui.locator('.switcher .chip', { hasText: 'Work' }).getAttribute('aria-checked')) === 'false');
   await sheet('Workspace actions').getByRole('menuitem', { name: 'Rename' }).tap();
   await sheet('Workspace actions').getByRole('textbox').fill('Office');
