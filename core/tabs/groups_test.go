@@ -176,3 +176,38 @@ func TestReorderMovesATabAndItsGroupFollowsWhereItLands(t *testing.T) {
 		t.Fatalf("groups %v, order %v", got, order())
 	}
 }
+
+func TestMoveGroupMovesItsTabsTogetherAndSplitsNoOtherGroup(t *testing.T) {
+	m := oneWindow(&fakeEngine{})
+	a, b, c, d, e := m.Create(1), m.Create(1), m.Create(1), m.Create(1), m.Create(1)
+	order := func() []engine.TabID {
+		var out []engine.TabID
+		for _, t := range m.AllIn(1) {
+			out = append(out, t.ID)
+		}
+		return out
+	}
+	g := m.CreateGroup([]engine.TabID{d, e}, "", "")
+	m.MoveGroup(g, b)
+	if !slices.Equal(order(), []engine.TabID{a, d, e, b, c}) {
+		t.Fatalf("before b: %v", order())
+	}
+	m.MoveGroup(g, 0)
+	if !slices.Equal(order(), []engine.TabID{a, b, c, d, e}) {
+		t.Fatalf("to the end: %v", order())
+	}
+	// Onto a tab of another group: before that whole group.
+	h := m.CreateGroup([]engine.TabID{b, c}, "", "")
+	m.MoveGroup(g, c)
+	if !slices.Equal(order(), []engine.TabID{a, d, e, b, c}) {
+		t.Fatalf("before the other group: %v", order())
+	}
+	if got := groupTabs(m, 1); len(got) != 2 || !slices.Equal(got[0], []engine.TabID{b, c}) && !slices.Equal(got[1], []engine.TabID{b, c}) {
+		t.Fatalf("groups: %v (h %s)", got, h)
+	}
+	// Onto one of its own tabs: nothing.
+	m.MoveGroup(g, e)
+	if !slices.Equal(order(), []engine.TabID{a, d, e, b, c}) {
+		t.Fatalf("onto itself: %v", order())
+	}
+}

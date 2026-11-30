@@ -39,7 +39,8 @@ export function gesture(el, params) {
   }
 
   function down(e) {
-    if (e.button > 0 || e.target.closest('button')) return;
+    // A button on the card, or a group card's tab, is its own.
+    if (e.button > 0 || e.target.closest('button, .member')) return;
     start = { x: e.clientX, y: e.clientY };
     mode = '';
     el.setPointerCapture(e.pointerId);

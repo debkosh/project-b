@@ -189,6 +189,18 @@ func (a *App) reopen(e engine.Engine, i int) {
 	a.refreshMenu()
 }
 
+// forgetClosed takes the newest closed tab at url out of Recently Closed.
+func (a *App) forgetClosed(url string) {
+	for i, x := range a.closed {
+		if x.Tab != nil && x.Tab.URL == url {
+			a.closed = append(a.closed[:i:i], a.closed[i+1:]...)
+			a.saveSession()
+			a.refreshMenu()
+			return
+		}
+	}
+}
+
 func (a *App) windowOpen(w engine.WindowID) bool {
 	for _, x := range a.Tabs.Windows() {
 		if x == w {

@@ -265,3 +265,28 @@ func (m *Manager) Reorder(id engine.TabID, index int) {
 	}
 	m.listChanged()
 }
+
+// MoveGroup moves a group's tabs together to just before tab before, or to the window's
+// end for 0, as a phone's switcher drags a group's card onto another card. A tab in
+// another group stands for that whole group, so no group is split; a pinned one for the
+// first tab after the pinned ones.
+func (m *Manager) MoveGroup(group string, before engine.TabID) {
+	g, win := m.group(group)
+	if g == nil {
+		return
+	}
+	if other := m.tabs[before]; other != nil && other.Group == group {
+		return
+	}
+	rest := slices.DeleteFunc(slices.Clone(win.order), func(id engine.TabID) bool { return slices.Contains(g.Tabs, id) })
+	at := len(rest)
+	if t := m.tabs[before]; t != nil && m.windowOf[before] == m.windowOf[g.Tabs[0]] {
+		at = slices.Index(rest, before)
+		if t.Group != "" {
+			at = slices.IndexFunc(rest, func(id engine.TabID) bool { return m.tabs[id].Group == t.Group })
+		}
+	}
+	at = max(at, min(m.pinnedIn(m.windowOf[g.Tabs[0]]), len(rest)))
+	win.order = slices.Insert(rest, at, g.Tabs...)
+	m.listChanged()
+}

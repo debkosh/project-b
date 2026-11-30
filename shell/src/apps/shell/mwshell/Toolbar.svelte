@@ -9,14 +9,27 @@
   // sideways along it goes to the tab before or after (onswipe, -1 or 1). For one of our
   // tabs, settings, the pill is its title and a close instead, with nothing to type (rule
   // 19); the field stays, hidden, for the next web tab. The close is onclose's, as the
-  // last tab's close leaves a new tab.
-  let { tab, count, top, sheet, onsheet, onswipe, onedit, onclose, address = $bindable() } = $props();
+  // last tab's close leaves a new tab. A swipe up along the bar at the foot opens the
+  // switcher; a drag down along the bar on top reloads (onpull), as pulling the page does.
+  // Held, the tab count gives New tab, New tab in group and Close this tab (onholdcount), and
+  // the address Copy link, Share and Paste and go (onholdaddress); a held suggestion gives
+  // the link sheet (onholdlink).
+  let { tab, count, top, sheet, onsheet, onswipe, onedit, onclose, onholdcount, onholdaddress, onholdlink, onpull = () => {}, address = $bindable() } = $props();
   let editing = $state(false);
   let start = null;
 
   function down(e) {
     if (editing) return;
     start = { x: e.clientX, y: e.clientY };
+  }
+
+  // A drag, once it is one, keeps the pointer, so one that leaves the bar still ends here;
+  // a tap never takes it, which would take its click from the button under it.
+  function move(e) {
+    if (start && !start.held && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) {
+      start.held = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
   }
 
   function up(e) {
@@ -28,11 +41,15 @@
       // The press was a swipe, not a tap: the field mustn't take the keyboard for it.
       address.blur();
       onswipe(dx < 0 ? 1 : -1);
+    } else if (Math.abs(dy) > 40 && Math.abs(dy) > 2 * Math.abs(dx)) {
+      address.blur();
+      if (!top && dy < 0 && sheet !== 'switcher') onsheet('switcher');
+      else if (top && dy > 0 && tab.url && !tab.page) onpull();
     }
   }
 </script>
 
-<div class="toolbar" role="group" aria-label="Toolbar" class:top use:shell use:drag onpointerdown={down} onpointerup={up} onpointercancel={() => (start = null)}>
+<div class="toolbar" role="group" aria-label="Toolbar" class:top class:editing use:shell use:drag onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (start = null)}>
   {#if tab.page}
     <div class="ours">
       <span class="title">{tab.title}</span>
@@ -40,12 +57,15 @@
     </div>
   {/if}
   <div class="field" class:hidden={tab.page}>
-    <Address bind:this={address} {tab} {top} onsite={() => onsheet('site')} onedit={(on) => {
+    <Address bind:this={address} {tab} {top} onsite={() => onsheet('site')} onhold={onholdaddress} {onholdlink} onedit={(on) => {
       editing = on;
       onedit(on);
     }} />
   </div>
-  <button class="count" aria-label="Tabs" aria-haspopup="dialog" aria-expanded={sheet === 'switcher'} onclick={() => onsheet(sheet === 'switcher' ? '' : 'switcher')}>
+  <button class="count" aria-label="Tabs" aria-haspopup="dialog" aria-expanded={sheet === 'switcher'} onclick={() => onsheet(sheet === 'switcher' ? '' : 'switcher')} oncontextmenu={(e) => {
+    e.preventDefault();
+    onholdcount();
+  }}>
     <span>{count > 99 ? ':D' : count}</span>
   </button>
   <button class="more" aria-label="Menu" aria-haspopup="dialog" aria-expanded={sheet === 'menu'} onclick={() => onsheet(sheet === 'menu' ? '' : 'menu')}>
@@ -115,6 +135,12 @@
     background: var(--bar);
     /* The hairline drawn over the 48px row, so its 48px buttons fill it. */
     box-shadow: inset 0 1px var(--line);
+    /* Every drag along the bar is the bar's own: sideways for the next tab, up for the
+       switcher, down on top to reload. While the address is edited its list scrolls. */
+    touch-action: none;
+  }
+
+  .toolbar.editing {
     touch-action: pan-y;
   }
 

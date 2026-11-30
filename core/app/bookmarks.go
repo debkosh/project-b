@@ -24,7 +24,8 @@ type bookmarkMessage struct {
 // an address that is bookmarked and the panel it opens, and takes what they do
 // (docs/bookmark-folders.md): bookmark {url, title}, the star, bookmarks the page into the
 // folder last saved in and shows the panel; saveBookmark {bookmark, title, parent}, the panel's
-// Enter; removeBookmark {bookmark}, its Remove.
+// Enter; removeBookmark {bookmark}, its Remove; renameBookmark {bookmark, title}, a folder's
+// Rename on a phone's new tab page.
 func (a *App) bookmarksShellPart(e engine.Engine) shell.Part {
 	a.Bookmarks.OnChanged(func() { a.Shell.Send(map[string]any{"t": "bookmarks", "bookmarks": a.Bookmarks.All()}) })
 	return shell.Part{
@@ -43,6 +44,16 @@ func (a *App) bookmarksShellPart(e engine.Engine) shell.Part {
 			case "removeBookmark":
 				json.Unmarshal(msg, &m)
 				a.Bookmarks.Remove(m.Bookmark)
+			case "renameBookmark":
+				// A folder's new name, or a bookmark's, from a phone's held tile.
+				json.Unmarshal(msg, &m)
+				b, ok := a.Bookmarks.Get(m.Bookmark)
+				if !ok {
+					return true
+				}
+				if err := a.Bookmarks.Edit(m.Bookmark, m.Title, b.URL); err != nil {
+					timeline.Warnf("%v", err)
+				}
 			default:
 				return false
 			}

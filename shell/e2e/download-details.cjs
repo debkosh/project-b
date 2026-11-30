@@ -139,12 +139,25 @@ async function phoneRows(page, w) {
   check("and Cancel's icon is a square, not a cross", (await sheet.getByRole('button', { name: 'Cancel' }).locator('path').getAttribute('d')) === 'M7 7h10v10H7z');
   await page.locator('.ui-sheet-backdrop').click({ position: { x: 20, y: 20 } });
   await until(async () => !(await sheet.isVisible()));
+  // A tap on a running row, and a hold on any, opens the same ⋮ sheet.
+  await row.locator('.main').click();
+  check('a tap on a running row opens its ⋮ sheet', await until(() => sheet.isVisible()));
+  await page.locator('.ui-sheet-backdrop').click({ position: { x: 20, y: 20 } });
+  await until(async () => !(await sheet.isVisible()));
+  await row.locator('.main').click({ button: 'right' });
+  check('and so does a hold on it', await until(() => sheet.isVisible()));
+  await page.locator('.ui-sheet-backdrop').click({ position: { x: 20, y: 20 } });
+  await until(async () => !(await sheet.isVisible()));
   await fire('downloadsFail');
   const retry = row.getByRole('button', { name: 'Retry' });
   check('a failed row carries Retry, an icon named Retry', await until(() => retry.isVisible()) && (await retry.textContent()).trim() === '' &&
     (await retry.locator('path').getAttribute('d')) === 'M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5');
   const r = await retry.boundingBox();
   check('a 48px target', Math.round(r.width) === 48 && Math.round(r.height) === 48, JSON.stringify(r));
+  await row.locator('.main').click();
+  check('a tap on a failed row opens its ⋮ sheet, with Retry', await until(() => sheet.isVisible()) && JSON.stringify(await sheet.getByRole('button').allInnerTexts()).includes('Retry'));
+  await page.locator('.ui-sheet-backdrop').click({ position: { x: 20, y: 20 } });
+  await until(async () => !(await sheet.isVisible()));
   await shots(w.page, 'page-failed');
   check('held, it shows its name', (await hold(w, retry)) === 'Retry');
   await shots(w.page, 'page-hold');

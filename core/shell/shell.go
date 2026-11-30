@@ -302,6 +302,9 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 		m.tabs.RemoveFromGroup(engine.TabID(c.ID))
 	case "editGroup":
 		m.tabs.EditGroup(c.Group, c.Name, c.Color, c.Collapsed)
+	// A group's tabs, together, before a tab: a phone's group card dragged onto a card.
+	case "moveGroup":
+		m.tabs.MoveGroup(c.Group, engine.TabID(c.ID))
 	case "ungroup":
 		m.tabs.Ungroup(c.Group)
 	case "closeGroup":
