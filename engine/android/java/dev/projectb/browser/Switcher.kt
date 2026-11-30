@@ -21,9 +21,13 @@ import kotlin.math.abs
  * The tab switcher, over the page, as the web Mobile shell's Switcher.svelte: the workspaces as
  * chips while there are two or more, which choose the cards shown, and New Tab; then two columns
  * of cards, the active one ringed. A tab's card: a tap shows it, its × or a swipe sideways closes
- * it, a long press opens its menu. A group is one card where its first tab is, with its colour
- * along the top and its tabs' favicons, a tap on which goes to that tab; a tap elsewhere on it
- * opens the group's sheet.
+ * it; held still for a moment it lifts: let go where it is, it opens its menu; moved, it follows
+ * the finger, and let go over another card it joins that card's group or starts one with it. A
+ * group is one card where its first tab is, with its colour along the top and its tabs'
+ * favicons, a tap on which goes to that tab; a tap elsewhere on it opens the group's sheet. It
+ * lifts and swipes as a tab's card does: let go where it is, its menu; dragged onto another
+ * card, the group moves before it; swiped away, it closes, asking first for more than one tab.
+ * A held workspace chip gives its menu.
  */
 @SuppressLint("ViewConstructor")
 class Switcher(context: Context, private val on: Actions) : FrameLayout(context) {
@@ -35,7 +39,17 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         fun group(id: String)
         fun closeGroup(id: String)
         fun workspace(id: String)
+        fun holdGroup(id: String)
+        fun holdWorkspace(id: String)
+        /** A tab's card let go on a tab's card, or on a group's (group set, onto 0). */
+        fun dropTab(id: Long, onto: Long, group: String?)
+        /** A group's card let go on a card: before that card's first tab. */
+        fun moveGroup(group: String, before: Long)
     }
+
+    // What each card stands for, for where a lifted card is let go.
+    private class Target(val tab: Long, val group: String?)
+    private val targets = ArrayList<Pair<View, Target>>()
 
     private val head = LinearLayout(context)
     private val chips = LinearLayout(context)
@@ -57,6 +71,8 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         newTab.setOnClickListener { on.newTab() }
         head.addView(newTab, LinearLayout.LayoutParams(dp(48), dp(48)))
         grid.orientation = LinearLayout.VERTICAL
+        // A lifted card is drawn wherever the finger takes it.
+        grid.clipChildren = false
         grid.setPadding(dp(12), 0, dp(12), dp(12))
         scroll.addView(grid)
         scroll.overScrollMode = OVER_SCROLL_NEVER
@@ -86,6 +102,7 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
                     else rounded(palette.surface, dpf(16), palette.line, dp(1))
                     isClickable = true
                     setOnClickListener { on.workspace(id) }
+                    setOnLongClickListener { on.holdWorkspace(id); true }
                     isSelected = chosen
                     contentDescription = w.optString("name")
                 }
@@ -116,10 +133,11 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             }
         }
         grid.removeAllViews()
+        targets.clear()
         var row: LinearLayout? = null
         for ((i, item) in items.withIndex()) {
             if (i % 2 == 0) {
-                row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false }
                 grid.addView(row, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { if (i > 0) topMargin = dp(12) })
             }
             row!!.addView(item, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { if (i % 2 == 1) marginStart = dp(12) })
@@ -198,8 +216,12 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             }
         }
         c.setOnClickListener { on.pick(id) }
+        // The long press is TalkBack's; a finger's is the lift's, a moment sooner.
         c.setOnLongClickListener { on.card(id); true }
-        swipeToClose(c) { on.closeTab(id) }
+        targets.add(c to Target(id, null))
+        gesture(c, close = { on.closeTab(id) }, menu = { on.card(id) }) { t ->
+            if (t.group != null) on.dropTab(id, 0, t.group) else if (t.tab != id) on.dropTab(id, t.tab, null)
+        }
         return c
     }
 
@@ -234,44 +256,108 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         c.addView(host(palette, if (g.optString("name").isNotEmpty()) Switcher.tabCount(members.size) else ""), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(28)))
         asButton(c, "Group $name")
         c.setOnClickListener { on.group(id) }
+        c.setOnLongClickListener { on.holdGroup(id); true }
+        targets.add(c to Target(members.firstOrNull()?.getLong("id") ?: 0L, id))
+        gesture(c, close = { on.closeGroup(id) }, menu = { on.holdGroup(id) }) { t ->
+            if (t.group != id && t.tab != 0L) on.moveGroup(id, t.tab)
+        }
         return c
     }
 
-    // A swipe sideways past a third of the card closes it; short of that it springs back.
+    // A card's gestures, as the web shell's gesture.js: a swipe sideways past a third of it
+    // closes it, short of that it springs back; held still for a moment it lifts, and let go
+    // where it is it opens its menu, or moved it follows the finger and let go over another
+    // card, drop gets that card's target. A tap is left to the card's own click.
     @SuppressLint("ClickableViewAccessibility")
-    private fun swipeToClose(v: View, close: () -> Unit) {
+    private fun gesture(v: View, close: () -> Unit, menu: () -> Unit, drop: (Target) -> Unit) {
         val slop = ViewConfiguration.get(context).scaledTouchSlop
         var x0 = 0f
         var y0 = 0f
-        var sliding = false
+        // '', 'swipe' or 'lift'; and whether the press was let go to the scroll.
+        var mode = ""
+        val lift = Runnable {
+            mode = "lift"
+            v.cancelLongPress()
+            v.isPressed = false
+            v.parent.requestDisallowInterceptTouchEvent(true)
+            v.animate().scaleX(1.04f).scaleY(1.04f).setDuration(Motion.ms(context) / 2).start()
+            v.elevation = dpf(8)
+            // Its row over the rows after it, which it may be dragged across.
+            (v.parent as? View)?.translationZ = dpf(8)
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        }
+        fun settle() {
+            v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).alpha(1f)
+                .setDuration(Motion.ms(context)).setInterpolator(Motion.ease).start()
+            v.elevation = 0f
+            (v.parent as? View)?.translationZ = 0f
+        }
         v.setOnTouchListener { view, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; sliding = false }
+                MotionEvent.ACTION_DOWN -> {
+                    x0 = e.rawX; y0 = e.rawY; mode = ""
+                    view.postDelayed(lift, 350)
+                }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - x0
-                    if (!sliding && abs(dx) > slop && abs(dx) > 2 * abs(e.rawY - y0)) {
-                        sliding = true
-                        view.parent.requestDisallowInterceptTouchEvent(true)
-                        view.cancelLongPress()
-                        view.isPressed = false
+                    val dy = e.rawY - y0
+                    if (mode == "" && Math.hypot(dx.toDouble(), dy.toDouble()) > slop) {
+                        view.removeCallbacks(lift)
+                        if (abs(dx) > 2 * abs(dy)) {
+                            mode = "swipe"
+                            view.parent.requestDisallowInterceptTouchEvent(true)
+                            view.cancelLongPress()
+                            view.isPressed = false
+                        } else {
+                            mode = "scroll"
+                        }
                     }
-                    if (sliding) {
-                        view.translationX = dx
-                        view.alpha = 1f - minOf(1f, abs(dx) / view.width)
+                    when (mode) {
+                        "swipe" -> {
+                            view.translationX = dx
+                            view.alpha = 1f - minOf(1f, abs(dx) / view.width) * 0.7f
+                        }
+                        "lift" -> {
+                            view.translationX = dx
+                            view.translationY = dy
+                        }
                     }
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (sliding) {
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.removeCallbacks(lift)
                     val dx = e.rawX - x0
-                    if (e.actionMasked == MotionEvent.ACTION_UP && abs(dx) > view.width / 3f) {
-                        view.animate().translationX(if (dx > 0) view.width * 1.2f else -view.width * 1.2f).alpha(0f).setDuration(Motion.ms(context)).setInterpolator(Motion.ease).withEndAction { close() }.start()
-                    } else {
-                        view.animate().translationX(0f).alpha(1f).setDuration(Motion.ms(context)).setInterpolator(Motion.ease).start()
+                    val dy = e.rawY - y0
+                    val was = mode
+                    mode = ""
+                    val up = e.actionMasked == MotionEvent.ACTION_UP
+                    when (was) {
+                        "swipe" -> {
+                            if (up && abs(dx) > view.width / 3f) {
+                                view.animate().translationX(if (dx > 0) view.width * 1.2f else -view.width * 1.2f).alpha(0f)
+                                    .setDuration(Motion.ms(context)).setInterpolator(Motion.ease).withEndAction { close() }.start()
+                            } else settle()
+                            return@setOnTouchListener true
+                        }
+                        "lift" -> {
+                            settle()
+                            if (!up) return@setOnTouchListener true
+                            if (Math.hypot(dx.toDouble(), dy.toDouble()) < dpf(12)) {
+                                menu()
+                            } else {
+                                val at = IntArray(2)
+                                targets.firstOrNull { (card, _) ->
+                                    card !== view && card.isShown && run {
+                                        card.getLocationOnScreen(at)
+                                        e.rawX >= at[0] && e.rawX < at[0] + card.width && e.rawY >= at[1] && e.rawY < at[1] + card.height
+                                    }
+                                }?.let { drop(it.second) }
+                            }
+                            return@setOnTouchListener true
+                        }
                     }
-                    sliding = false
-                    return@setOnTouchListener true
                 }
             }
-            sliding
+            mode == "swipe" || mode == "lift"
         }
     }
 

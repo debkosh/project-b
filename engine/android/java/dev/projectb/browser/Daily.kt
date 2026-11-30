@@ -280,7 +280,9 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
  * The download bar, as the web Mobile shell's DownloadBar.svelte: floating over the foot of
  * the page, above the bars, saying Go's download news (core/app/downloads.go) as it comes,
  * its mark, its words in two lines at most, and its buttons. This only draws; the shell says
- * when it shows. A press keeps it while held; a swipe down or sideways puts it away.
+ * when it shows. A press keeps it while held; a swipe down or sideways puts it away. A tap on
+ * its words goes to onName, which opens Downloads, or the file once it is done; a press held to
+ * keep the bar is not a tap.
  */
 @SuppressLint("ViewConstructor")
 class DownloadBar(
@@ -301,6 +303,9 @@ class DownloadBar(
     private var y0 = -1f
     var news: JSONObject? = null
         private set
+    var onName: (JSONObject) -> Unit = {}
+    // Whether the last press was held past a tap's time.
+    private var pressLong = false
 
     init {
         orientation = HORIZONTAL
@@ -332,6 +337,9 @@ class DownloadBar(
         ask.setTextColor(palette.text)
         ask.text = question
         ask.visibility = if (question.isEmpty()) GONE else VISIBLE
+        // The words, but an offer's, whose answer is Allow, open what the download is.
+        text.setOnClickListener { if (!pressLong) onName(m) }
+        text.isClickable = question.isEmpty()
         addView(mark, LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(12) })
         addView(text, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         val actions = m.optJSONArray("actions")
@@ -379,6 +387,7 @@ class DownloadBar(
                 held(true)
             }
             MotionEvent.ACTION_UP -> {
+                pressLong = e.eventTime - e.downTime > 500
                 // A swipe down or sideways, even one that starts on a button, puts it away.
                 if (y0 >= 0 && (e.rawY - y0 > dpf(24) || Math.abs(e.rawX - x0) > dpf(24))) {
                     y0 = -1f

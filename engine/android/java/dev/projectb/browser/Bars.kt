@@ -39,9 +39,10 @@ open class Bar(context: Context) : LinearLayout(context) {
 
 /**
  * The group strip, while the active tab is in a group, as the web shell's Strip.svelte: the
- * group's dot, which opens its sheet; its tabs as favicons, the active one on a pill with an ×
- * on it; and + for a new tab in the group. A tap on a favicon goes to its tab, a tap on the
- * active one closes it, and a long press closes any. Every target 48dp; the strip is 48 and its
+ * group's dot, which opens its sheet; its tabs as favicons, the active one on a pill with its ×
+ * beside it, a 48dp target of its own; and + for a new tab in the group. A tap on a favicon goes
+ * to its tab, and on the active one does nothing, so a second tap closes nothing; the × closes
+ * it, and a long press on any gives its card's menu. Every target 48dp; the strip is 48 and its
  * hairline.
  */
 @SuppressLint("ViewConstructor")
@@ -51,6 +52,7 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
         fun pick(id: Long)
         fun closeTab(id: Long)
         fun newTabInGroup()
+        fun card(id: Long)
     }
 
     private val dot = object : IconButton(context, "", "Group") {
@@ -88,13 +90,27 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
         for (tab in members) {
             val id = tab.getLong("id")
             val on = id == active
-            val b = FaviconButton(context, palette, tab, on)
-            asButton(b, if (on) "Close ${tabLabel(tab)}" else "Go to ${tabLabel(tab)}")
+            val b = FaviconButton(context, palette, tab)
+            asButton(b, if (on) tabLabel(tab) else "Go to ${tabLabel(tab)}")
             b.isSelected = on
-            b.setOnClickListener { if (on) this.on.closeTab(id) else this.on.pick(id) }
-            b.setOnLongClickListener { this.on.closeTab(id); true }
-            row.addView(b, LayoutParams(dp(48), dp(48)))
-            if (on) activeView = b
+            b.setOnClickListener { if (!on) this.on.pick(id) }
+            b.setOnLongClickListener { this.on.card(id); true }
+            if (on) {
+                // The active one and its × on one pill.
+                val slot = LinearLayout(context).apply {
+                    orientation = HORIZONTAL
+                    background = android.graphics.drawable.InsetDrawable(rounded(palette.surface, dpf(12), palette.line, 1), dp(4))
+                }
+                slot.addView(b, LayoutParams(dp(48), dp(48)))
+                slot.addView(IconButton(context, "close", "Close ${tabLabel(tab)}").apply {
+                    ink = palette.icon; press = palette.press; iconSize = 12f
+                    setOnClickListener { this@Strip.on.closeTab(id) }
+                }, LayoutParams(dp(48), dp(48)))
+                row.addView(slot, LayoutParams(dp(96), dp(48)))
+                activeView = slot
+            } else {
+                row.addView(b, LayoutParams(dp(48), dp(48)))
+            }
         }
         row.addView(IconButton(context, "plus", "New tab in group").apply {
             ink = palette.icon; press = palette.press
@@ -104,8 +120,8 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
         activeView?.let { v -> scroll.post { scroll.requestChildRectangleOnScreen(row, android.graphics.Rect(v.left, 0, v.right, v.height), false) } }
     }
 
-    /** A tab's favicon, 20dp; the active one on the surface's pill, an × at its corner. */
-    private class FaviconButton(context: Context, private val palette: Palette, tab: JSONObject, private val on: Boolean) :
+    /** A tab's favicon, 20dp, a press drawn round it. */
+    private class FaviconButton(context: Context, private val palette: Palette, tab: JSONObject) :
         FrameLayout(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -116,24 +132,11 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
         }
 
         override fun onDraw(canvas: Canvas) {
-            if (on) {
-                paint.style = Paint.Style.FILL
-                paint.color = palette.surface
-                canvas.drawRoundRect(dpf(4), dpf(4), width - dpf(4), height - dpf(4), dpf(12), dpf(12), paint)
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 1f
-                paint.color = palette.line
-                canvas.drawRoundRect(dpf(4), dpf(4), width - dpf(4), height - dpf(4), dpf(12), dpf(12), paint)
-            } else if (isPressed) {
+            if (isPressed) {
                 paint.style = Paint.Style.FILL
                 paint.color = palette.press
                 canvas.drawRoundRect(dpf(4), dpf(4), width - dpf(4), height - dpf(4), dpf(12), dpf(12), paint)
             }
-        }
-
-        override fun dispatchDraw(canvas: Canvas) {
-            super.dispatchDraw(canvas)
-            if (on) Icons.draw(canvas, "close", palette.icon, dpf(10), width - dpf(9), dpf(9))
         }
 
         override fun drawableStateChanged() {

@@ -180,7 +180,8 @@ fun cardMenu(s: Sheet, palette: Palette, tab: JSONObject, inGroup: Boolean, grou
  * are Go's actions, shown when Go offers them, which choose runs.
  */
 fun linkSheet(s: Sheet, palette: Palette, menu: JSONObject, workspaces: List<JSONObject>,
-              open: (JSONObject) -> Unit, choose: (String) -> Unit) {
+              open: (JSONObject) -> Unit, choose: (String) -> Unit,
+              copy: (String) -> Unit = {}, extra: List<HeldRow> = emptyList()) {
     val context = s.context
     val c = s.content
     val link = menu.optString("link")
@@ -193,7 +194,15 @@ fun linkSheet(s: Sheet, palette: Palette, menu: JSONObject, workspaces: List<JSO
         link.isNotEmpty() -> menu.optString("linkText").trim()
         else -> android.net.Uri.decode(src.substringBefore('?').substringBefore('#').substringAfterLast('/'))
     }
-    c.addView(linkHead(context, palette, if (src.isNotEmpty()) menu.optString("thumb") else null, name, address))
+    // A tap on the head copies the address, as the head of Chrome's long press does.
+    c.addView(linkHead(context, palette, if (src.isNotEmpty()) menu.optString("thumb") else null, name, address).apply {
+        isClickable = true
+        setOnClickListener { copy(link.ifEmpty { src }) }
+        asButton(this, "Copy $address")
+        background = android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), android.graphics.drawable.ColorDrawable(palette.press))
+        }
+    })
 
     class Item(val icon: String, val label: String, val run: () -> Unit)
     // A linked picture's two rows have the same words, so each says whose it is.
@@ -247,8 +256,104 @@ fun linkSheet(s: Sheet, palette: Palette, menu: JSONObject, workspaces: List<JSO
     }
     if ("link.copyText" in offered) rows.add(sheetRow(context, palette, "text", "Copy link text") { choose("link.copyText") })
     if ("image.copyAddress" in offered) rows.add(sheetRow(context, palette, "link", "Copy image address") { choose("image.copyAddress") })
+    for (r in extra) rows.add(heldRow(s, palette, r))
     if (rows.isNotEmpty()) c.addView(hairline(context, palette))
     rows.forEach { c.addView(it) }
+}
+
+/**
+ * A row of what a hold gives (docs/shells.md, What a hold gives): its icon, or a colour's dot;
+ * its words, in --danger for one that removes; marked when it is the one chosen. A row with ask
+ * asks first, its words the question and the row's the answer; one with name turns the sheet
+ * into a field for a new name, which Save gives run.
+ */
+class HeldRow(val icon: String?, val label: String, val danger: Boolean = false, val dot: String? = null,
+              val current: Boolean = false, val ask: String? = null, val name: String? = null,
+              val run: (String) -> Unit)
+
+private fun heldRow(s: Sheet, palette: Palette, r: HeldRow): View {
+    val context = s.context
+    val row = sheetRow(context, palette, r.icon, r.label, nameColor = if (r.danger) palette.danger else palette.text) {
+        when {
+            r.ask != null -> AlertDialog.Builder(context)
+                .setTitle(r.ask)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton(r.label) { _, _ -> r.run("") }
+                .show()
+            r.name != null -> nameField(s, palette, r)
+            else -> r.run("")
+        }
+    } as LinearLayout
+    if (r.dot != null) {
+        row.addView(dot(context, palette, r.dot, row.dp(10)), 0, LinearLayout.LayoutParams(row.dp(10), row.dp(10)).apply {
+            marginStart = row.dp(7); marginEnd = row.dp(23)
+        })
+    }
+    if (r.current) {
+        row.isSelected = true
+        row.addView(label(context, 14f, palette.accent).apply { text = "✓" })
+    }
+    return row
+}
+
+/** A held thing's own rows, under its name. */
+fun rowsSheet(s: Sheet, palette: Palette, name: String, rows: List<HeldRow>) {
+    if (name.isNotEmpty()) s.content.addView(head(s.context, palette, name))
+    for (r in rows) s.content.addView(heldRow(s, palette, r))
+}
+
+// A new name, in the sheet's place: the field with the name now, all of it selected, then
+// Cancel and Save; Enter saves too. An empty name or the same one saves nothing.
+private fun nameField(s: Sheet, palette: Palette, r: HeldRow) {
+    val context = s.context
+    val c = s.content
+    c.removeAllViews()
+    val field = EditText(context).apply {
+        setText(r.name)
+        hint = "Name"
+        contentDescription = r.label
+        setSingleLine(true)
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+        setTextColor(palette.text)
+        setHintTextColor(palette.muted)
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        imeOptions = EditorInfo.IME_ACTION_DONE
+        background = rounded(palette.surface, dpf(8), palette.line, dp(1))
+        setPadding(dp(12), 0, dp(12), 0)
+    }
+    fun save() {
+        val now = field.text.toString().trim()
+        if (now.isNotEmpty() && now != r.name) r.run(now) else r.run("")
+    }
+    field.setOnEditorActionListener { _, _, _ -> save(); true }
+    val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    box.setPadding(box.dp(16), box.dp(8), box.dp(16), 0)
+    box.addView(field, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, box.dp(48)))
+    val answers = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
+    fun answer(text: String, run: () -> Unit) {
+        val b = label(context, 14f, palette.text, bold = true).apply {
+            this.text = text
+            gravity = Gravity.CENTER
+            setPadding(dp(16), 0, dp(16), 0)
+            isClickable = true
+            setOnClickListener { run() }
+            background = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), rounded(palette.press, dpf(8)))
+            }
+        }
+        asButton(b, text)
+        answers.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, answers.dp(48)))
+    }
+    answer("Cancel") { r.run("") }
+    answer("Save") { save() }
+    box.addView(answers)
+    c.addView(box)
+    field.requestFocus()
+    field.selectAll()
+    field.post {
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+            .showSoftInput(field, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+    }
 }
 
 /** The link sheet's one-line head: the picture of an image when there is one, then the name over the address. */

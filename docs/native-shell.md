@@ -348,9 +348,15 @@ Each step builds, runs on the emulator, and is committed with its test and a pic
 6. **The long-press link menu**, **the page notices**, **the bars hiding on scroll**, the
    address bar on top.
 7. **The Android session's changes of 2026-11-14,** kept in step with the web shell: a tap
-   on the active tab in the strip closes it, 48dp targets, the back key going back then
+   on the active tab in the strip closes it (since 2026-11-30 its × beside it does, and a
+   hold gives its card's menu, as in the web shell), 48dp targets, the back key going back then
    closing to the last-used tab, a crash report with Share, the system theme.
-8. **The driver's checks on both shells**, on both emulators, and pictures of each screen
+8. **What a hold gives** (2026-11-30, the ux tap pass): the same holds, swipes and sheets
+   as the web shell (docs/shells.md, What a hold gives), drawn with Android's views:
+   `rowsSheet` and `HeldRow` in Sheets.kt, the link sheet with a held item's own rows,
+   and a lift-and-drag on the switcher's tab and group cards. It has no new tab page and no
+   page's row while editing, so those holds are the web shell's alone.
+9. **The driver's checks on both shells**, on both emulators, and pictures of each screen
    in light and dark, side by side with the web shell's.
 
 ## Open questions for the owner (asked before the decision above)
