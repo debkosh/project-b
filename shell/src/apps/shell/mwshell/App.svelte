@@ -1,7 +1,8 @@
 <script>
   import { closeInnermost } from '@/ui/escape.js';
   import { tick } from 'svelte';
-  import { activeTab, connect, drag, focusPage, page, send, setFrame, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { activeTab, connect, drag, focusPage, foldersAtATime, page, searchBookmarks, send, setFrame, shell, showingFolders, state as go } from '@/sdk/svelte.svelte.js';
+  import { bookmarksUnder, byId, hasFolder } from '@/ui/bookmarks.js';
   import { untrack } from 'svelte';
   import { chooseSuggestion } from '@/sdk/suggest.js';
   import { extensionsBuilt } from '@extensions';
@@ -64,7 +65,24 @@
       sheet = 'bookmark';
     });
   });
-  const markedBookmark = $derived(marked && go.bookmarks.find((b) => b.id === marked.id));
+  // The panel's bookmark: Go sends it with the panel, and once its folder, shown while the
+  // panel is, has come, the tree has it as it is now. Gone from that folder, it was moved,
+  // here or elsewhere, or removed: it is asked of Go by its address, and followed to its
+  // folder, or the panel closes. Meanwhile the panel keeps the copy it has.
+  const markedFolder = $derived(marked?.bookmark?.parent ?? '');
+  const markedHere = $derived(marked && hasFolder(go.bookmarks, markedFolder) ? byId(go.bookmarks, marked.id) : undefined);
+  const markedBookmark = $derived(marked && (markedHere || marked.bookmark));
+  showingFolders(() => (marked && sheet === 'bookmark' ? [markedFolder] : []));
+  $effect(() => {
+    if (!marked || sheet !== 'bookmark' || markedHere || !hasFolder(go.bookmarks, markedFolder)) return;
+    const ask = marked;
+    searchBookmarks(ask.bookmark.url, '', 0, 100000).then(({ found }) => {
+      if (marked !== ask) return;
+      const b = found.find((e) => e.id === ask.id);
+      if (b) marked = { ...ask, bookmark: b };
+      else if (sheet === 'bookmark') sheet = '';
+    });
+  });
   // The offer to save a password just signed in with, when it is for the tab shown.
   const saveOffer = $derived(go.passwordSave && Number(go.passwordSave.tab) === go.active ? go.passwordSave : null);
   // The shown tab's permission prompt, a sheet over the window, which the back key dismisses.
@@ -308,7 +326,7 @@
   function bookmarkRows(b) {
     return [
       { icon: 'edit', label: 'Edit bookmark', run: () => {
-        marked = { id: b.id, new: false, key: ++asks };
+        marked = { id: b.id, new: false, bookmark: b, key: ++asks };
         sheet = 'bookmark';
       } },
       { icon: 'close', label: 'Delete', danger: true, run: () => send({ t: 'removeBookmark', bookmark: b.id }) },
@@ -316,21 +334,32 @@
   }
   // A folder's: Open all, in this tab and new ones behind it; Open all in a group; Rename;
   // and Delete, which asks first while it holds anything.
+  // Its bookmarks may not have come when Mobile asks for a folder at a time (sdk/folders.js):
+  // whether it has any of its own and holds anything are then Go's, its tile's sites and its
+  // count, every folder being there; their addresses are asked of Go as Open all is pressed.
   function holdFolder(f) {
-    const all = go.bookmarks.filter((e) => e.parent === f.id);
-    const urls = all.filter((e) => e.kind === 'bookmark').map((e) => e.url);
+    const list = go.bookmarks;
+    const all = list.filter((e) => e.parent === f.id);
+    const there = hasFolder(list, f.id);
+    const own = there ? all.some((e) => e.kind === 'bookmark') : (list.sites?.get(f.id)?.own || 0) > 0;
+    const holds = all.length > 0 || bookmarksUnder(list, f.id) > 0;
+    const urls = async () => {
+      if (there) return all.filter((e) => e.kind === 'bookmark').map((e) => e.url);
+      const { found } = await searchBookmarks('', f.id, 0, 100000);
+      return found.filter((e) => e.parent === f.id).sort((a, b) => (a.place < b.place ? -1 : a.place > b.place ? 1 : 0)).map((e) => e.url);
+    };
     hold({
       label: 'Folder actions',
       head: f.title,
       rows: [
-        urls.length && { icon: 'tab', label: 'Open all', run: () => openEach(urls) },
-        urls.length && { icon: 'group', label: 'Open all in a group', run: () => openAll(f.title, urls) },
+        own && { icon: 'tab', label: 'Open all', run: async () => openEach(await urls()) },
+        own && { icon: 'group', label: 'Open all in a group', run: async () => openAll(f.title, await urls()) },
         { icon: 'edit', label: 'Rename', name: { value: f.title, onsave: (title) => send({ t: 'renameBookmark', bookmark: f.id, title }) } },
         {
           icon: 'close',
           label: 'Delete',
           danger: true,
-          ask: all.length ? { title: `Delete ${f.title} and all it holds?`, yes: 'Delete' } : null,
+          ask: holds ? { title: `Delete ${f.title} and all it holds?`, yes: 'Delete' } : null,
           run: () => send({ t: 'removeBookmark', bookmark: f.id }),
         },
       ].filter(Boolean),
@@ -479,6 +508,9 @@
     sheet = 'group';
   }
 
+  // Bookmarks a folder at a time (docs/bookmark-folders.md): the whole tree, thousands of
+  // them, held the phone's main thread at every start and every change.
+  foldersAtATime();
   connect({
     snapshot: activated,
     tabs: activated,
@@ -619,7 +651,7 @@
         onclosegroup={() => closeGroup(shownGroup)}
       />
     {/key}
-  {:else if sheet === 'folder' && go.bookmarks.some((e) => e.id === sheetFolder)}
+  {:else if sheet === 'folder' && byId(go.bookmarks, sheetFolder)}
     {#key sheetFolder}
       <FolderSheet list={go.bookmarks} folder={sheetFolder} onclose={() => (sheet = '')} onopen={openMark} />
     {/key}

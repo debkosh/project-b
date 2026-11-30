@@ -8,6 +8,7 @@ import { shown } from '@/keys.js';
 import { paintTheme } from '@/theme.js';
 import { channel, send } from './channel.js';
 import { frame, measureNow, reportLayout } from './regions.js';
+import { asksFolders, folderMessage } from './folders.js';
 
 export { send };
 export { setFrame } from './regions.js';
@@ -99,6 +100,11 @@ export const state = {
   // parent, kind, title, url, added, modified, place} (ui/bookmarks.js): a shell shows a
   // star on an address that is one, and bookmark() sets it.
   bookmarks: [],
+  // For a shell that asks for a folder at a time (folders.js): every folder, {id, parent,
+  // title, place, count, sites}, the top's id '', and the ids of this window's tabs whose
+  // address is bookmarked.
+  bookmarkFolders: [],
+  bookmarkedTabs: [],
   // The star's panel Go asks this window to show, {id, new}, new when the star or Cmd+D
   // has just made the bookmark id; null until the first. Each ask is a new object, so a
   // shell that closed the panel sees the next.
@@ -153,7 +159,7 @@ export const state = {
 
 // The messages that are only state: each sets the fields it carries, whole. The one
 // exception is tabs, whose tabs carry no favicon: each keeps the one it had (below).
-const updates = new Set(['theme', 'windowColor', 'controls', 'keys', 'workspaces', 'update', 'crashLog', 'tabLayout', 'addressBarPosition', 'extensions', 'profileData', 'contextMenu', 'downloads', 'dialogs', 'prefs', 'find', 'pageFullScreen', 'welcome', 'searchEngine', 'permissionPrompts', 'openSites', 'bookmarks', 'bookmarkPanel', 'pins', 'menu', 'barMenu', 'passwordOffer', 'passwordSave', 'passwordSaveShown']);
+const updates = new Set(['theme', 'windowColor', 'controls', 'keys', 'workspaces', 'update', 'crashLog', 'tabLayout', 'addressBarPosition', 'extensions', 'profileData', 'contextMenu', 'downloads', 'dialogs', 'prefs', 'find', 'pageFullScreen', 'welcome', 'searchEngine', 'permissionPrompts', 'openSites', 'bookmarks', 'bookmarkPanel', 'pins', 'menu', 'barMenu', 'passwordOffer', 'passwordSave', 'passwordSaveShown', 'bookmarkedTabs']);
 
 const listeners = [];
 
@@ -311,10 +317,12 @@ export function connect(handlers = {}, drawn = (fn) => fn()) {
   inputs();
   channel.listen(
     (m) => {
+      // A shell that asks for a folder at a time keeps its bookmarks from them (folders.js).
+      const folders = folderMessage(m);
       switch (m.t) {
         case 'snapshot': {
           const { t, ...all } = m;
-          change({ ...all, loaded: true });
+          change({ ...all, ...folders, loaded: true });
           mark('shell.snapshot');
           break;
         }
@@ -338,6 +346,11 @@ export function connect(handlers = {}, drawn = (fn) => fn()) {
           change(fields);
           break;
         }
+        case 'bookmarkFolders':
+        case 'bookmarkFolder':
+        case 'bookmarkSearch':
+          if (folders) change(folders);
+          break;
         default:
           if (updates.has(m.t)) {
             const { t, ...fields } = m;
@@ -354,6 +367,6 @@ export function connect(handlers = {}, drawn = (fn) => fn()) {
         });
       }
     },
-    () => send({ t: 'ready' }),
+    () => send(asksFolders() ? { t: 'ready', without: ['bookmarks'] } : { t: 'ready' }),
   );
 }

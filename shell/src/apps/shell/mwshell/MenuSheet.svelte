@@ -51,7 +51,7 @@
   // The star bookmarks the page shown, into the folder last saved in, or finds its bookmark,
   // and Go answers with the panel, which takes this sheet's place, as Standard's does.
   const web = $derived(/^https?:/.test(tab.url || '') && !tab.page);
-  const starred = $derived(isBookmarked(go, tab.url));
+  const starred = $derived(isBookmarked(go, tab.url, tab.id));
 
   // The places, each a tile running Go's action, and Extensions, which opens its sheet.
   const running = $derived(go.downloads.filter((d) => d.state === 'progress').length);

@@ -1,7 +1,7 @@
 <script>
-  import { tick } from 'svelte';
-  import { chooseSuggestion, focusPage, send, shell, state as app, typedFirst } from '@/sdk/svelte.svelte.js';
-  import { inFolder } from '@/ui/bookmarks.js';
+  import { tick, untrack } from 'svelte';
+  import { asksFolders, chooseSuggestion, focusPage, searchBookmarks, send, shell, state as app, typedFirst } from '@/sdk/svelte.svelte.js';
+  import { bookmarksUnder, inFolder } from '@/ui/bookmarks.js';
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
   import { popupsWord, siteMark } from '@/sdk/sites.js';
@@ -54,9 +54,28 @@
   // While bookmarksCommandBox is on, with nothing typed on a page the bookmarks show as one
   // row of tiles, sideways for more, every bookmark of every folder; folders live on the new
   // tab page and in All bookmarks (docs/bookmark-folders.md, Where bookmarks show).
-  const marksOn = $derived(!!app.prefs.bookmarksCommandBox && app.bookmarks.some((e) => e.kind === 'bookmark'));
+  const marksOn = $derived(!!app.prefs.bookmarksCommandBox && bookmarksUnder(app.bookmarks, '') > 0);
   const under = (id) => inFolder(app.bookmarks, id).flatMap((e) => (e.kind === 'folder' ? under(e.id) : [e]));
-  const marks = $derived(marksOn ? under('') : []);
+  // Asking a folder at a time, the shell hasn't every bookmark: Go finds them, every one in
+  // the same order, a hundred at a time, again when the field opens or the folders change.
+  let found = $state([]);
+  let more = false;
+  let asking = false;
+  async function findMore(from) {
+    if (asking) return;
+    asking = true;
+    const got = await searchBookmarks('', '', from);
+    asking = false;
+    found = from ? [...found, ...got.found] : got.found;
+    more = got.more;
+  }
+  $effect(() => {
+    if (asksFolders() && marksOn && editing) {
+      app.bookmarkFolders;
+      untrack(() => findMore(0));
+    }
+  });
+  const marks = $derived(marksOn ? (asksFolders() ? found : under('')) : []);
   // Thousands of tiles drawn at the tap took the field's opening and the first letter typed
   // tens of milliseconds each on a phone (core/perf's big profile): the row draws 40, and 40
   // more each time its end comes within a row's width as it is scrolled sideways.
@@ -68,7 +87,11 @@
       () => {
         // Where the end is now: a word from the observer can be from before the row was drawn.
         const row = el.parentElement.getBoundingClientRect();
-        if (el.getBoundingClientRect().left > row.right + row.width || marksDrawn >= marks.length) return;
+        if (el.getBoundingClientRect().left > row.right + row.width) return;
+        if (marksDrawn >= marks.length) {
+          if (more) findMore(found.length);
+          return;
+        }
         marksDrawn += markStep;
         // Looked at again once drawn: an end still in view says nothing new by itself.
         tick().then(() => {
@@ -437,7 +460,7 @@
       {#each drawnMarks as b (b.id)}
         <li><button class="tile" onclick={() => go(b.url)}><Mark url={b.url} title={b.title} size={48} /><span class="name">{b.title || b.url}</span></button></li>
       {/each}
-      {#if drawnMarks.length < marks.length}<li class="more" aria-hidden="true" use:nearEnd></li>{/if}
+      {#if drawnMarks.length < marks.length || (asksFolders() && more)}<li class="more" aria-hidden="true" use:nearEnd></li>{/if}
     </ul>
   </div>
 {/snippet}

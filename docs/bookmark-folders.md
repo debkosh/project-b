@@ -193,7 +193,7 @@ A shell says so in its `ready`: `without: ["bookmarks"]`, the word Settings uses
 
 | | What Go sends that shell |
 |---|---|
-| snapshot `bookmarkFolders` | every folder, `{id, parent, title, place, count, sites}`: `count` the bookmarks in it and in its folders, `sites` the addresses of its first four, its own first, for a folder's tile; no `bookmarks` |
+| snapshot `bookmarkFolders` | every folder, `{id, parent, title, place, count, sites, own}`: `count` the bookmarks in it and in its folders, `sites` its first four `{url, title}` for its tile, its own first, `own` of them, then its folders'; no `bookmarks` |
 | `bookmarkFolders` | the same, again, only when a folder is made, renamed, moved or removed, or a count changes |
 | `bookmarkedTabs` | the ids of the window's tabs whose address is bookmarked, for the star: in the snapshot and again when it changes, to every shell |
 | `bookmarkPanel` | as now, with the bookmark itself as `bookmark` beside its id |

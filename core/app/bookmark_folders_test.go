@@ -51,7 +51,7 @@ func TestAShellAsksForAFolderAtATime(t *testing.T) {
 		t.Fatalf("bookmarkFolders %v, want the top and Trips", folders)
 	}
 	top, trip := folders[0].(map[string]any), folders[1].(map[string]any)
-	if top["id"] != "" || top["count"] != 151.0 || trip["count"] != 150.0 || len(trip["sites"].([]any)) != 4 || trip["sites"].([]any)[0] != "https://place0.example/" {
+	if top["id"] != "" || top["count"] != 151.0 || trip["count"] != 150.0 || len(trip["sites"].([]any)) != 4 || trip["own"] != 4.0 || trip["sites"].([]any)[0].(map[string]any)["url"] != "https://place0.example/" || top["own"] != 1.0 {
 		t.Fatalf("the folders' counts and sites: %v", folders)
 	}
 	if tabs, ok := snap["bookmarkedTabs"].([]any); !ok || len(tabs) != 0 {
