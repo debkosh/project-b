@@ -92,6 +92,10 @@
   // A short note over the foot of the page, as Link copied, gone after a moment.
   let note = $state('');
   let noted = 0;
+  // A sheet opening takes any note away, so none lies over its rows.
+  $effect(() => {
+    if (sheet) untrack(() => (note = ''));
+  });
   function say(text) {
     note = text;
     clearTimeout(noted);
@@ -286,7 +290,8 @@
   function holdAddress() {
     hold({
       label: 'Address actions',
-      head: tab.url,
+      head: tab.title || tab.url,
+      sub: tab.title ? tab.url.replace(/^https?:\/\/(www\.)?/, '') : '',
       rows: [
         tab.url && { icon: 'copy', label: 'Copy link', run: () => {
           send({ t: 'copyText', text: tab.url });
@@ -642,7 +647,7 @@
     {/key}
   {:else if sheet === 'hold' && held}
     {#key held}
-      <RowsSheet label={held.label} head={held.head} rows={held.rows} onclose={() => (sheet = held.back || '')} />
+      <RowsSheet label={held.label} head={held.head} sub={held.sub} rows={held.rows} onclose={() => (sheet = held.back || '')} />
     {/key}
   {:else if sheet === 'card' && go.tabs.some((t) => t.id === cardTab)}
     {@const t = go.tabs.find((x) => x.id === cardTab)}

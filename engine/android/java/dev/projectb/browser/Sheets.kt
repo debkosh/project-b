@@ -296,9 +296,9 @@ private fun heldRow(s: Sheet, palette: Palette, r: HeldRow): View {
     return row
 }
 
-/** A held thing's own rows, under its name. */
-fun rowsSheet(s: Sheet, palette: Palette, name: String, rows: List<HeldRow>) {
-    if (name.isNotEmpty()) s.content.addView(head(s.context, palette, name))
+/** A held thing's own rows, under its name, and its address under that when given. */
+fun rowsSheet(s: Sheet, palette: Palette, name: String, rows: List<HeldRow>, sub: String? = null) {
+    if (name.isNotEmpty()) s.content.addView(head(s.context, palette, name, sub))
     for (r in rows) s.content.addView(heldRow(s, palette, r))
 }
 

@@ -1064,8 +1064,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // clipboard's text says.
     private fun holdAddress() {
         val url = activeTab()?.optString("url") ?: ""
+        val title = activeTab()?.optString("title") ?: ""
         hold("Address actions") { s ->
-            rowsSheet(s, palette, url, listOfNotNull(
+            rowsSheet(s, palette, title.ifEmpty { url }, sub = if (title.isNotEmpty()) url.replace(Regex("^https?://(www\\.)?"), "") else null, rows = listOfNotNull(
                 if (url.isNotEmpty()) HeldRow("copy", "Copy link") { open(""); copyLink(url) } else null,
                 if (url.isNotEmpty()) HeldRow("share", "Share") { open(""); send(JSONObject().put("t", "shareText").put("text", url)) } else null,
                 HeldRow("fill", "Paste and go") {
