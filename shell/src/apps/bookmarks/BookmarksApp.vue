@@ -5,6 +5,7 @@ import Dialog from '@/ui/Dialog.vue';
 import { pageHistory, upTo } from '@/ui/escape.js';
 import RowMenu from '@/ui/RowMenu.vue';
 import { find } from '@/ui/filter.js';
+import { growing } from '@/ui/growing.js';
 import { bookmarksUnder, folders, inFolder, path, topFolder } from '@/ui/bookmarks.js';
 import { send, state } from './state.js';
 
@@ -39,6 +40,8 @@ const shown = computed(() => {
   if (!q) return inFolder(state.bookmarks, at.value);
   return find(state.bookmarks.filter((e) => e.kind === 'bookmark'), (e) => [e.title, e.url], q);
 });
+// Thousands in a folder, or found, are drawn as the list is scrolled to them.
+const { drawn, end } = growing(shown, () => [at.value, text.value.trim()]);
 const folderName = (id) => (id ? state.bookmarks.find((e) => e.id === id)?.title || '' : topFolder);
 
 function openFolder(id) {
@@ -243,11 +246,13 @@ const hostOf = (u) => {
         <p v-else-if="!shown.length" class="empty">{{ text ? 'No bookmarks match.' : 'This folder is empty.' }}</p>
         <ul v-if="shown.length" class="card" role="list">
           <li
-            v-for="e in shown"
+            v-for="(e, i) in drawn"
             :key="e.id"
             class="row"
             :class="{ drop: over === e.id, dragged: dragged?.id === e.id }"
             role="listitem"
+            :aria-setsize="shown.length"
+            :aria-posinset="i + 1"
             :aria-label="e.title"
             :draggable="editing !== e.id"
             @dragstart="dragStart(e, $event)"
@@ -284,6 +289,7 @@ const hostOf = (u) => {
             </template>
           </li>
         </ul>
+        <div ref="end" aria-hidden="true"></div>
       </main>
     </div>
 

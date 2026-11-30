@@ -5,6 +5,7 @@ import RowMenu from '@/ui/RowMenu.vue';
 import Segmented from '@/ui/Segmented.vue';
 import { size } from '@/ui/size.js';
 import { find } from '@/ui/filter.js';
+import { growing } from '@/ui/growing.js';
 import { send, state } from './state.js';
 
 // Sites (docs/settings.md), in two views of one section. At "sites", a row per site, its
@@ -60,6 +61,8 @@ const menus = {};
 const filterAfter = 8;
 const filter = ref('');
 const shown = computed(() => find(state.sites, (r) => [r.site, ...r.hosts, ...r.origins], filter.value));
+// Hundreds of sites are drawn as the list is scrolled to them.
+const { drawn, end } = growing(shown, () => filter.value);
 
 // The one site shown, from the section's address: a site, or an origin of one. '' is every
 // site.
@@ -216,7 +219,7 @@ const uid = useId();
       <div v-if="state.sites.length === 0" class="row empty">No site keeps anything or has asked for a permission yet</div>
       <div v-else-if="shown.length === 0" class="row empty">No site matches</div>
       <div
-        v-for="r in shown"
+        v-for="r in drawn"
         :key="r.site"
         class="row site-row"
         :data-site="r.site"
@@ -231,6 +234,7 @@ const uid = useId();
         </button>
         <RowMenu :ref="(m) => (menus[r.site] = m)" :items="items(r)" :label="`Actions for ${r.site}`" />
       </div>
+      <div ref="end" aria-hidden="true"></div>
     </div>
     <div v-if="state.sites.some(keeps)" class="after foot">
       <span class="secondary">{{ words(state.sites.length, 'site', 'sites') }}{{ total ? ` · ${size(total)}` : '' }}</span>
