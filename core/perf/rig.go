@@ -57,8 +57,19 @@ type Eng struct {
 	ShellBytes int
 	ShellMsgs  int
 	MenuBytes  int
+	PageBytes  int
 	// Keep, when set, is handed every shell message, as the shell's page would get it.
 	Keep func(w engine.WindowID, msg []byte)
+	// KeepPage, likewise, every message to a page of ours.
+	KeepPage func(tab engine.TabID, msg []byte)
+}
+
+func (e *Eng) SendToPage(tab engine.TabID, msg []byte) {
+	e.Calls[CSendToPage]++
+	e.PageBytes += len(msg)
+	if e.KeepPage != nil {
+		e.KeepPage(tab, msg)
+	}
 }
 
 func (e *Eng) EraseWorkspace(string, engine.Erasure)   { e.Calls[COther]++ }
@@ -96,7 +107,6 @@ func (e *Eng) SetWindowLayout(engine.WindowID, engine.WindowLayout) { e.Calls[CL
 func (e *Eng) FocusTab(engine.TabID)                                { e.Calls[CFocus]++ }
 func (e *Eng) FocusShell(engine.WindowID)                           { e.Calls[CFocus]++ }
 func (e *Eng) SetShellBack(engine.WindowID, bool)                   { e.Calls[COther]++ }
-func (e *Eng) SendToPage(engine.TabID, []byte)                      { e.Calls[CSendToPage]++ }
 func (e *Eng) AppCommand(engine.AppCommand)                         { e.Calls[COther]++ }
 func (e *Eng) SetDockColor(string)                                  { e.Calls[COther]++ }
 func (e *Eng) AskDefaultBrowser()                                   { e.Calls[COther]++ }
