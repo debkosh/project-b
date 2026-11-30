@@ -28,7 +28,9 @@ import androidx.core.view.WindowInsetsCompat;
 
 import java.io.File;
 import java.net.URLConnection;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.jni_zero.CalledByNative;
@@ -65,6 +67,10 @@ final class BrowserWindow extends FrameLayout {
     // The native window, which outlives an activity while a download runs: the next one
     // attaches to it (attach), and the last download's end stops Go (endWithoutScreen).
     private static long sNativeWindow;
+    // What the native shell said before start or attach handed back the native window: Go
+    // can make the window inside start, so the shell is made and attached, and says ready,
+    // while nativeWindow is still 0. They go to Go, in order, once it is set.
+    private final List<String> shellWaiting = new ArrayList<>();
     // Whether the soft keyboard is up, as the shell last heard.
     private boolean keyboardUp;
     // Where the native compositor draws.
@@ -137,6 +143,7 @@ final class BrowserWindow extends FrameLayout {
                         .start(this, windowAndroid, goTable, processAgeMs, blockedHosts,
                                 skipWelcome, fontScale());
         sNativeWindow = nativeWindow;
+        sendWaiting();
         // Go's first layout and theme arrive inside start, before there is a window to tell,
         // so the frame and our pages' colour are painted now; else they waited for the next
         // change, and a phone started in dark kept the light frame.
@@ -151,6 +158,7 @@ final class BrowserWindow extends FrameLayout {
     void attach() {
         Clipboard.getInstance().setImageFileProvider(images);
         nativeWindow = BrowserWindowJni.get().attach(this, windowAndroid, fontScale());
+        sendWaiting();
         paintFrame();
         addSurface();
     }
@@ -390,9 +398,24 @@ final class BrowserWindow extends FrameLayout {
                 NativeShells.make(
                         id,
                         getContext(),
-                        json -> BrowserWindowJni.get().shellMessage(nativeWindow, json));
+                        this::shellMessage);
         shellHolder.addView(nativeShell.getView(), matchParent());
         addShellHolder();
+    }
+
+    /** A message from the native shell to Go, held until there is a native window. */
+    private void shellMessage(String json) {
+        if (nativeWindow == 0) {
+            shellWaiting.add(json);
+            return;
+        }
+        BrowserWindowJni.get().shellMessage(nativeWindow, json);
+    }
+
+    private void sendWaiting() {
+        List<String> waiting = new ArrayList<>(shellWaiting);
+        shellWaiting.clear();
+        for (String json : waiting) shellMessage(json);
     }
 
     // Over the pages.
