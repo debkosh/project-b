@@ -119,6 +119,9 @@ type Took struct {
 	Section string
 	Time    time.Duration
 	Bytes   int
+	// Held is the longest the main thread was held at once on the way: the ask itself, or one
+	// of the jobs posted back to it, a wait on the store's worker among them.
+	Held time.Duration
 }
 
 // Wait runs what the main thread is posted until done says so, and panics after ten
@@ -154,10 +157,12 @@ func (r *Rig) measure(section, t string, ask func()) Took {
 	r.E.KeepPage = func(_ engine.TabID, msg []byte) { seen(msg) }
 	defer func() { r.E.Keep, r.E.KeepPage = keep, keepPage }()
 	b0 := r.Sent()
+	r.held = 0
 	t0 := time.Now()
 	ask()
+	asked := time.Since(t0)
 	r.Wait(func() bool { return got })
-	return Took{Section: section, Time: time.Since(t0), Bytes: r.Sent() - b0}
+	return Took{Section: section, Time: time.Since(t0), Bytes: r.Sent() - b0, Held: max(asked, r.held)}
 }
 
 // Sections times each part of the app that reads the profile's data, as a person meets it.
@@ -169,7 +174,9 @@ func Sections(dir string) []Took {
 		t0 := time.Now()
 		r = New(dir, Options{})
 		// Start: the store opened, the session's tabs, the first window's shell told everything.
-		out = append(out, Took{Section: "start-up", Time: time.Since(t0), Bytes: r.Sent() - b0})
+		// All of it on the main thread, as app.Start is.
+		took := time.Since(t0)
+		out = append(out, Took{Section: "start-up", Time: took, Bytes: r.Sent() - b0, Held: took})
 	}
 	defer r.A.Stop()
 	// Whatever start left to the worker, such as sync's first look, before the rest is timed.
@@ -221,7 +228,8 @@ func Sections(dir string) []Took {
 		r.A.DownloadUpdated(engine.Download{ID: 1, URL: "https://files.example.com/big.iso", Path: filepath.Join(dir, "big.iso"),
 			State: engine.DownloadProgress, Received: 1000, Total: 100000})
 		r.Drain()
-		out = append(out, Took{Section: "a download's progress", Time: time.Since(t0), Bytes: r.Sent() - b0})
+		took := time.Since(t0)
+		out = append(out, Took{Section: "a download's progress", Time: took, Bytes: r.Sent() - b0, Held: took})
 	}
 	return out
 }
