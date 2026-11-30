@@ -57,6 +57,7 @@
           {#if row.icon}<Icon name={row.icon} />{:else if row.dot}<span class="dot" style:background={row.dot}></span>{:else}<span class="blank"></span>{/if}
           <span class="name">{row.label}</span>
           {#if row.detail}<span class="detail">{row.detail}</span>{/if}
+          {#if row.current}<span class="tick" aria-hidden="true">✓</span>{/if}
         </button>
       {/each}
     </div>
@@ -133,6 +134,10 @@
 
   .blank {
     width: 20px;
+  }
+
+  .tick {
+    color: var(--accent);
   }
 
   .dot {
