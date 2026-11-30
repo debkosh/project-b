@@ -122,6 +122,8 @@ type Took struct {
 	// Held is the longest the main thread was held at once on the way: the ask itself, or one
 	// of the jobs posted back to it, a wait on the store's worker among them.
 	Held time.Duration
+	// Waits is how many times the main thread waited on the store's worker.
+	Waits int
 }
 
 // Wait runs what the main thread is posted until done says so, and panics after ten
@@ -157,12 +159,12 @@ func (r *Rig) measure(section, t string, ask func()) Took {
 	r.E.KeepPage = func(_ engine.TabID, msg []byte) { seen(msg) }
 	defer func() { r.E.Keep, r.E.KeepPage = keep, keepPage }()
 	b0 := r.Sent()
-	r.held = 0
+	r.held, r.waits = 0, 0
 	t0 := time.Now()
 	ask()
 	asked := time.Since(t0)
 	r.Wait(func() bool { return got })
-	return Took{Section: section, Time: time.Since(t0), Bytes: r.Sent() - b0, Held: max(asked, r.held)}
+	return Took{Section: section, Time: time.Since(t0), Bytes: r.Sent() - b0, Held: max(asked, r.held), Waits: r.waits}
 }
 
 // Sections times each part of the app that reads the profile's data, as a person meets it.
@@ -176,7 +178,7 @@ func Sections(dir string) []Took {
 		// Start: the store opened, the session's tabs, the first window's shell told everything.
 		// All of it on the main thread, as app.Start is.
 		took := time.Since(t0)
-		out = append(out, Took{Section: "start-up", Time: took, Bytes: r.Sent() - b0, Held: took})
+		out = append(out, Took{Section: "start-up", Time: took, Bytes: r.Sent() - b0, Held: took, Waits: r.waits})
 	}
 	defer r.A.Stop()
 	// Whatever start left to the worker, such as sync's first look, before the rest is timed.
