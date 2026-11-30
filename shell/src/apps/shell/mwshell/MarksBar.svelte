@@ -1,6 +1,6 @@
 <script>
-  import { shell } from '@/sdk/svelte.svelte.js';
-  import { inFolder } from '@/ui/bookmarks.js';
+  import { shell, showingFolders } from '@/sdk/svelte.svelte.js';
+  import { byId, inFolder } from '@/ui/bookmarks.js';
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
   import { folderMark, tints } from '@/ui/tint.js';
@@ -12,8 +12,9 @@
   // only while the folder holds something. The shell lays it with its bars, so it hides and
   // comes back with them; top says it sits under the address bar, not over the foot.
   let { list, folder, top = false, onopen, onfolder } = $props();
-  const shown = $derived(list.some((e) => e.id === folder && e.kind === 'folder') ? folder : '');
+  const shown = $derived(byId(list, folder)?.kind === 'folder' ? folder : '');
   const entries = $derived(inFolder(list, shown));
+  showingFolders(() => [shown]);
 </script>
 
 {#if entries.length}

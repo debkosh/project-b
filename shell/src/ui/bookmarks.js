@@ -63,6 +63,12 @@ export function inFolder(list, id) {
   return indexOf(list).under.get(id) || [];
 }
 
+// hasFolder says whether the list holds what folder id holds: the whole tree always does; one
+// made from the folders a shell asked for, once that folder has come (sdk/folders.js).
+export function hasFolder(list, id) {
+  return !list.held || list.held.has(id);
+}
+
 // byId is the entry of that id, or undefined.
 export function byId(list, id) {
   return indexOf(list).byId.get(id);
@@ -87,6 +93,8 @@ const counted = new WeakMap();
 // by folder read the whole list for each, which thousands of bookmarks in hundreds of
 // folders made slow.
 function bookmarkCounts(list) {
+  // A tree made from the folders a shell asked for has Go's counts (sdk/folders.js).
+  if (list.counts) return list.counts;
   let counts = counted.get(list);
   if (counts) return counts;
   const parent = new Map();
@@ -104,6 +112,33 @@ function bookmarkCounts(list) {
   }
   counted.set(list, counts);
   return counts;
+}
+
+// folderSites is the addresses of up to n bookmarks a folder's tile shows: its own first,
+// then its folders', in their places; Go's, for a tree made from the folders a shell asked
+// for, which hasn't every bookmark (sdk/folders.js).
+export function folderSites(list, id, n = 4) {
+  if (list.sites) return (list.sites.get(id)?.sites || []).slice(0, n).map((s) => s.url);
+  const out = [];
+  const walk = (f) => {
+    const here = inFolder(list, f);
+    for (const e of here) if (e.kind === 'bookmark' && out.length < n) out.push(e.url);
+    for (const e of here) if (e.kind === 'folder' && out.length < n) walk(e.id);
+  };
+  walk(id);
+  return out;
+}
+
+// ownSites is up to n of a folder's own bookmarks, {url, title}, in their places, as a
+// folder's tile on the phone shows them.
+export function ownSites(list, id, n = 4) {
+  if (list.sites) {
+    const f = list.sites.get(id);
+    return f ? f.sites.slice(0, Math.min(n, f.own)) : [];
+  }
+  return inFolder(list, id)
+    .filter((e) => e.kind === 'bookmark')
+    .slice(0, n);
 }
 
 // path is the folders from the top down to folder id, the top and id among them.
