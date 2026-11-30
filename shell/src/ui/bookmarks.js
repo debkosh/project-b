@@ -28,8 +28,9 @@ export function folders(list) {
 
 // Each list's index, made once: Go sends a new list for each change, never changing one, and
 // a shell asks of it at every draw, folder by folder, so reading thousands of entries for each
-// question showed (core/perf's big profile). byId is each entry by its id, and under what
-// each folder holds, its folders first, then its bookmarks, each in their places.
+// question showed (core/perf's big profile). byId is each entry by its id; under what each
+// folder holds, its folders first, then its bookmarks, each in their places; and children
+// what it holds in their places, folders and bookmarks mixed.
 const indexes = new WeakMap();
 
 function indexOf(list) {
@@ -45,8 +46,13 @@ function indexOf(list) {
     into.get(e.parent).push(e);
   }
   const under = new Map();
-  for (const id of new Set([...folders.keys(), ...marks.keys()])) under.set(id, [...(folders.get(id) || []), ...(marks.get(id) || [])]);
-  index = { byId, under };
+  const children = new Map();
+  for (const e of list) {
+    if (!children.has(e.parent)) children.set(e.parent, []);
+    children.get(e.parent).push(e);
+  }
+  for (const id of children.keys()) under.set(id, [...(folders.get(id) || []), ...(marks.get(id) || [])]);
+  index = { byId, under, children };
   indexes.set(list, index);
   return index;
 }
@@ -55,6 +61,17 @@ function indexOf(list) {
 // places. The list it gives is shared: a caller reads it and doesn't change it.
 export function inFolder(list, id) {
   return indexOf(list).under.get(id) || [];
+}
+
+// byId is the entry of that id, or undefined.
+export function byId(list, id) {
+  return indexOf(list).byId.get(id);
+}
+
+// childrenOf is what folder id holds in their places, folders and bookmarks mixed, as the
+// bookmarks bar shows them. Shared, as inFolder's is.
+export function childrenOf(list, id) {
+  return indexOf(list).children.get(id) || [];
 }
 
 // bookmarksUnder is how many bookmarks folder id holds, in it and in its folders.
