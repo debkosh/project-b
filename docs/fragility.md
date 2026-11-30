@@ -16,8 +16,10 @@ The seams:
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
-  back has to close what is open before it leaves. Three so far: the menu under the crash
-  page, the back key out of Settings, a download bar lost under the keyboard.
+  back has to close what is open before it leaves. The menu under the crash
+  page, the back key out of Settings, a download bar lost under the keyboard. And what a
+  tap and a hold do needs one rule across the shell, not one per control. Four so far: the
+  three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
   types. Four so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops.
@@ -86,6 +88,26 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+
+## Phone taps and holds that did nothing, or the wrong thing, 2026-11-30
+
+- **Seen:** in the ux pass of every tap and hold in the Mobile shell: a hold on a tab in the
+  group strip closed it, and a tap on the open one closed it too, so a double tap lost a
+  tab; while editing the address, the page's own row did nothing, and its Edit did nothing
+  once the field was cleared; on the Downloads page a running or failed row was a button
+  switched off.
+- **Cause:** each was drawn for one case and never asked what a finger expects of the
+  rest: the strip's favicon was its own close button, the row's Edit only moved the caret
+  in whatever the field held, and the row's button was the Open of a finished file.
+- **Seam:** shell layers: what a tap and a hold do was decided control by control, with no
+  rule across the shell.
+- **Fix:** one rule (docs/shells.md, What a hold gives): a hold on anything that is a page
+  gives the link sheet, with its own rows after; the strip's hold gives the tab's menu, its
+  open tab's tap does nothing and its × is a target of its own; the row and its Edit put
+  the whole address back; a running or failed download's row opens its ⋮ sheet.
+- **Guard:** mwshell.cjs (the strip's tap and hold), mwshell-holds.cjs (every hold, the
+  page's row after Clear), download-details.cjs (a tap and a hold on a running and a failed
+  row).
 
 ## A driver answer cut in two under load, 2026-11-27
 

@@ -240,6 +240,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `newTab` | `workspace`, optional: a workspace's id; or `groupWith`, a tab's id; optional `text`, `typed` and `background` | Opens a tab in this window and makes it active, in the workspace named, or without one in the active tab's, or the first in the list when the window has no tab. With `groupWith`, in that tab's workspace and group, starting a group of the two when it has none. With `text`, the tab goes there, an address or a search, and for one of our pages' addresses, such as `chrome://settings`, the window's tab of that page shows instead; with `background`, it opens behind the active tab, as a link opened in a new tab does; with `typed`, as `navigate` has it |
 | `createWorkspace` | `text`, `color` | Makes a workspace with that name and `#rrggbb` colour, at the end of the list |
 | `renameWorkspace` | `workspace`, `text` | Renames a workspace, by its id |
+| `openWorkspaceSettings` | | Opens Settings at Workspaces, as a held workspace chip's Workspace settings does |
 | `editWorkspace` | `workspace`, `text`, `color` | Renames and recolours a workspace together; a name refused changes neither |
 | `moveWorkspace` | `workspace`, `by`: -1 or 1 | Moves a workspace one place up or down the list |
 | `deleteWorkspace` | `workspace` | Deletes a workspace: Go takes it out of the list, closes its tabs in every window, a window whose every tab was in it staying open with none, and erases its storage. The last one is refused |
@@ -250,6 +251,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `addToGroup`, `removeFromGroup` | `id`, and `group` to add to | Puts a tab in a group, or takes it out |
 | `editGroup` | `group`, and any of `name`, `color`, `collapsed` | Changes what is sent |
 | `ungroup`, `closeGroup` | `group` | Ends a group, its tabs staying; or closes its tabs |
+| `moveGroup` | `group`, `id` | Moves a group's tabs together to just before tab `id`, or to the window's end for 0; a tab of another group stands for that whole group, so none is split |
 | `moveTab` | `id`, `index`, optional `window` | Moves a tab to `index` in its window's order, the place it has after the move, clamped; the active tab stays. Between two tabs of a group it joins the group, and out of its group's run it leaves it ([groups.md](groups.md)). With `window`, another window's id, it moves into that window at `index`, which it leaves if it was its last tab; an unknown window changes nothing. The standard shell's dragging sends it; a tab let go outside the window goes to a window of its own, by the Move Tab to New Window action. With pins: an unpinned tab stops after the pinned ones, and a pinned tab stays where it is, as pins keep their order; a pinned tab moved into a window that has a tab for its pin shows that tab instead ([windows.md](windows.md#pinned-tabs)) |
 | `closeTab` | `id`, optional `then` | Closes a tab. With no `id`, or 0, it is Close Tab: the active tab. Closing a window's last tab closes the window. With `then: "recent"` it closes the tab given or the active one, and when that was active the tab used just before it takes its place rather than its neighbour (Go keeps each window's tabs in the order they were last used) |
 | `activateTab` | `id` | Makes a tab the active one |
@@ -259,7 +261,10 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `focusShell` | | Gives the shell the keyboard |
 | `captureTab` | | Asks for a picture of the active tab's page, for its `thumb`, as the Mobile shell's switcher opens: send it before the layout that covers or hides the page. Only a phone shell's windows get one, and Go itself pictures the tab a window leaves as another becomes active. A window gets one picture each half second at most, one asked for sooner being dropped; never one of a tab with no address, which shows the shell's new tab page, nor of a tab with a `notice` |
 | `suggest` | `id`, `text`, `kinds`, `rows` | Asks for suggestions with rows of the kinds named, at most `rows` of them besides the actions (left out: 6 under three letters, 8 from three; docs/daily-driver.md, What the address field suggests). The bare message without `kinds` gets history alone, as it always did; the SDK's `suggest()` asks for every kind unless told otherwise. With no text, what a new tab offers: with `closed`, the tabs closed lately; then the sites visited most and the newest bookmarks (docs/daily-driver.md, A new tab) |
-| `forgetSite` | `url` | Takes the site at `url` out of history, every page of it, as the new tab page's × does |
+| `forgetSite` | `url` | Takes the site at `url` out of history, every page of it, as a held site's Remove on the phone's new tab page does |
+| `forgetPage` | `url` | Takes the one page at `url` out of history, as a held suggestion's Remove from history does |
+| `forgetClosed` | `url` | Takes the newest closed tab at `url` out of Recently Closed, as a held closed tab's Remove from list does |
+| `renameBookmark` | `bookmark`, `title` | Names a folder, or a bookmark, anew, as a held folder's Rename does |
 | `bookmark` | `url`, `title`, `on` | Bookmarks the address, or takes its bookmark away: the address bar's star |
 | `chooseSuggestion` | `row`, `newTab` | Runs a row: Go loads its address or search in the active tab, or a new one, shows its tab, reopens a `closed` tab, or runs its action. A row of a list for typed text carries `typed`, and its address is a typed one once it loads |
 | `run` | `text`: an action's id | Runs an action, as its menu item would |
@@ -952,7 +957,13 @@ address field, and a menu button at the far right, in our tones.
 - **One bar at the foot, 48px:** the address pill, which shows the host and the lock and
   becomes the field when tapped, with the suggestions over it, the closest nearest the
   thumb; the tab count, which opens the switcher; and ⋯, the menu sheet. A swipe along
-  the bar goes to the tab before or after. Back is the phone's back key, and in the menu
+  the bar goes to the tab before or after, and a swipe up along it opens the switcher; with
+  the bar on top, a drag down along it reloads the page. Held, the tab count gives New tab,
+  New tab in group while the tab is in one, and Close this tab; the address at rest gives
+  Copy link, Share and Paste and go, which pastes into the field by the system's own paste
+  (`edit.paste`) and goes there. A hold is a `contextmenu` while the finger is still down:
+  a tap on a field's selected text brings one too, once the finger has lifted, for the
+  system's paste menu, and that is a tap. Back is the phone's back key, and in the menu
   while there is somewhere to go back to. The back key, in order (owner, 2026-11-14): it
   closes an open sheet or ends the address's editing (`backCloses`); else goes back in the
   page; else, on a tab with no history, closes the tab, and the one used before it shows
@@ -963,7 +974,9 @@ address field, and a menu button at the far right, in our tones.
 - **What the field suggests** follows
   [daily-driver.md](daily-driver.md#what-the-address-field-suggests-and-when). Tapped over
   a new tab it draws nothing, the new tab page being the list. Over a page, with nothing
-  typed, it covers the page with the page's own row (Copy, Share, Edit) and, while
+  typed, it covers the page with the page's own row (Copy, Share, Edit); a tap on the row,
+  or its Edit, puts the page's whole address back in the field, the caret at its end, after
+  Clear too; and, while
   `bookmarksCommandBox` is on, every bookmark as one row of tiles
   ([bookmark-folders.md](bookmark-folders.md#on-the-mobile-web-shell)). Typed, it asks Go
   for its list with `rows`, the rows that fit, and draws it without headings, the first
@@ -973,12 +986,31 @@ address field, and a menu button at the far right, in our tones.
   Until Go's answer for the latest text comes, the list on screen is an earlier text's; it
   carries the text it answers as `data-answers`, which the shell's tests wait on before
   they press a row, and Enter takes the first row only while it answers what is typed.
+  A held row gives the link sheet, with Remove from history on a page from history
+  (`forgetPage`, that one page).
+- **What a hold gives** (owner, through the ux pass, 2026-11-30): anything that is a page,
+  a link, a bookmark or a tab gives the sheet a link in the page gives, New tab, In group,
+  Copy link and Share, with the thing's own rows after it; anything else, a sheet of its
+  own rows. A tap on the link sheet's head copies its address and says "Link copied". On
+  the new tab page a site's tile adds Remove (`forgetSite`, the × edit mode gone), a
+  closed tab's row Remove from list (`forgetClosed`), a bookmark's tile Edit bookmark,
+  which opens the star's panel for it, and Delete; a folder's tile gives Open all, Open all
+  in a group, Rename (`renameBookmark`) and Delete, which asks first while it holds
+  anything. In the switcher a group's card gives Rename, Colour, Ungroup and Close group,
+  and a workspace's chip Rename, Colour and Workspace settings, which opens Settings at
+  Workspaces (`openWorkspaceSettings`); either goes back to the switcher once done. In the
+  group strip a favicon gives its card's menu. On our pages a History row gives New tab,
+  Copy link and Share (`copyLink`, `shareLink`, as a page of ours may not write the
+  clipboard from a sheet's tap), then Remove; it has no In group, as it is no tab's page,
+  and a Downloads row gives its ⋮ sheet.
 - **The bookmarks bar,** while `bookmarksBar` is on, is one of the bars: over the group
   strip and the toolbar, or under the toolbar on top
   ([bookmark-folders.md](bookmark-folders.md#on-the-mobile-web-shell)).
 - **A download you can see.** A download that starts while the app is showing raises a
   small bar over the foot of the page, just above the toolbar: "big.zip", its name whole,
-  with Pause (Resume while it is paused) and Cancel, and no Retry while it runs. Pause,
+  with Pause (Resume while it is paused) and Cancel, and no Retry while it runs. A tap on
+  its name opens Downloads, or once the file is done, the file; a press held to keep the
+  bar is not a tap. Pause,
   Resume, Cancel and Retry are 44px round icons (two bars, a triangle, a square and a
   circular arrow), each named for TalkBack by Go's word and showing it when held
   (ui/holdName.js in the web shell, Android's tooltip in the native one); Open and Allow
@@ -1055,15 +1087,19 @@ address field, and a menu button at the far right, in our tones.
 - **Tab groups** are Go's ([groups.md](groups.md)). While the active tab is in one, a strip
   over the bar shows the group: its dot, which opens the group's sheet (name, colour, its
   tabs, New tab, Ungroup, Close group with a confirm), its tabs' favicons, and + for a new
-  tab in it. A tap on a favicon goes to its tab; a tap on the active one, which carries an
-  ×, closes it; a long press on any closes it.
+  tab in it. A tap on a favicon goes to its tab, and on the active one does nothing, so a
+  second tap closes nothing; the active one has an × beside it on its pill, its own 48px
+  target, which closes it; a long press on any gives its card's menu.
 - **Every target is 48px or more each way,** Android's least, though what it draws may be
   smaller inside it ([design-system.md](design-system.md)).
   In the switcher a group is one card, its colour along the top and its tabs' favicons in
   it, which are their `role="tab"` elements. A long press on a card opens its menu: Add to
   group (the groups of its workspace, or a new one with a new tab), Remove from group,
   Close. Held and dragged onto another card, a card joins that card's group or starts one
-  with it; swiped sideways, it closes. A swipe along the bar stays in the group.
+  with it; swiped sideways, it closes. A group's card lifts and swipes the same way: let go
+  where it is, it gives its menu; dragged onto another card, its tabs move together before
+  that card's (`moveGroup`); swiped sideways, it closes, asking first when it holds more
+  than one tab. A swipe along the bar stays in the group.
 - **The menu sheet** (⋯) is shaped for a phone, as Firefox's is: first a row of the page's
   actions, Back while there is somewhere to go back to, Forward, Bookmark (a star, filled
   while the page is bookmarked, through the SDK's `bookmark`), Reload or Stop, and New tab.

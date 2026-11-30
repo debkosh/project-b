@@ -17,7 +17,8 @@
   // The first start may offer to show downloads in the system's notifications, with Allow
   // only; shown once, it never comes again. News goes after Go's time for it, 2 seconds, a
   // question 8; a press keeps it while held. A tap anywhere else, or a swipe down or
-  // sideways on it, puts it away. The find bar is in the toolbar's place, under it.
+  // sideways on it, puts it away. A tap on its name opens Downloads, or once the file is
+  // done, the file. The find bar is in the toolbar's place, under it.
   // A running one's Pause (Resume) and Cancel, and a failed one's Retry, are 44px round icon
   // buttons in 48px targets, named by Go's word for TalkBack and when held (ui/holdName.js), so the name has
   // the room; Open and Allow stay words.
@@ -79,8 +80,20 @@
     dismiss();
   }
 
+  // The name: the file once it's done, else Downloads, where it can be seen and acted on.
+  // A press held to keep the bar is not a tap.
+  let long = false;
+  function opened() {
+    if (long) return;
+    if (said.state === 'done') act('open');
+    else {
+      send({ t: 'run', text: 'downloads.show' });
+      dismiss();
+    }
+  }
+
   function down(e) {
-    start = { x: e.clientX, y: e.clientY };
+    start = { x: e.clientX, y: e.clientY, t: Date.now() };
     clearTimeout(timer);
     e.currentTarget.setPointerCapture(e.pointerId);
   }
@@ -88,6 +101,7 @@
   function up(e) {
     if (start === null) return;
     const swiped = e.clientY - start.y > 24 || Math.abs(e.clientX - start.x) > 24;
+    long = swiped || Date.now() - start.t > 500;
     start = null;
     if (swiped) dismiss();
     else if (said) wait();
@@ -99,11 +113,18 @@
 <div class="slot" class:away aria-live="polite">
   {#if said}
     <div class="bar" bind:this={bar} use:shell role="group" aria-label="Download" onpointerdown={down} onpointerup={up} onpointercancel={() => ((start = null), said && wait())}>
-      <span class="mark" class:failed={said.mark === 'warn'}><Icon name={said.mark} /></span>
-      <span class="text">
-        <span class="words" class:asking={!!said.ask}>{said.words}</span>
-        {#if said.ask}<span class="ask">{said.ask}</span>{/if}
-      </span>
+      {#if said.ask}
+        <span class="mark" class:failed={said.mark === 'warn'}><Icon name={said.mark} /></span>
+        <span class="text">
+          <span class="words asking">{said.words}</span>
+          <span class="ask">{said.ask}</span>
+        </span>
+      {:else}
+        <button class="name" onclick={opened}>
+          <span class="mark" class:failed={said.mark === 'warn'}><Icon name={said.mark} /></span>
+          <span class="text"><span class="words">{said.words}</span></span>
+        </button>
+      {/if}
       <span class="acts">
         {#each said.actions as a (a.action)}
           {#if icons[a.action]}
@@ -146,6 +167,24 @@
     color: var(--text);
     touch-action: none;
     animation: rise var(--motion) var(--ease);
+  }
+
+  /* The mark and the name, one button the rest of the bar's width. */
+  .name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: inherit;
+    height: auto;
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: inherit;
+    text-align: left;
   }
 
   .mark {

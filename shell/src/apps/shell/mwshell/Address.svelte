@@ -18,8 +18,11 @@
   // under three letters. The list lies away from the field towards the page, the first row
   // next to it: a tap on a row goes there, its ↖ puts it in the field. Enter takes Enter's
   // row only while the list answers what is typed now, else what was typed. Escape or a
-  // press in the page puts the address back.
-  let { tab, top, onedit, onsite } = $props();
+  // press in the page puts the address back. A tap on the page's row, or its Edit, puts the
+  // whole address back in the field, the caret at its end. Held at rest the field gives its
+  // own sheet (onhold), not the system's selection; a held suggestion gives the link sheet
+  // (onholdlink), with Remove from history on a page from history.
+  let { tab, top, onedit, onsite, onhold = () => {}, onholdlink = () => {} } = $props();
   let input;
   let editing = $state(false);
   // What the field shows, and what was typed of it: they differ by the completion, which
@@ -212,9 +215,39 @@
     leave();
   }
 
-  function edit() {
+  async function edit() {
     input.focus();
+    text = tab.url;
+    typed = '';
+    inline = '';
+    blank = true;
+    items = [];
+    asked = 0;
+    await tick();
     input.setSelectionRange(text.length, text.length);
+  }
+
+  // Paste and go, from the field's hold: what the clipboard holds goes in the field, by
+  // the system's own paste, and is gone to as Enter would.
+  let pasting = 0;
+  // Whether the press now on the field began at rest: its hold is the field's sheet, even
+  // where the press has focused it meanwhile, as a mouse's right button does.
+  // A tap that lands on the text it has just selected brings the system's paste menu, a
+  // contextmenu once the finger has lifted: only one while it is still down is a hold.
+  let atRest = true;
+  let pressing = false;
+  export function pasteAndGo() {
+    input.focus();
+    text = '';
+    oninput();
+    pasting = setTimeout(() => (pasting = 0), 1000);
+    send({ t: 'run', text: 'edit.paste' });
+  }
+
+  function held(item) {
+    const rows = item.kind === 'history' ? [{ icon: 'close', label: 'Remove from history', danger: true, run: () => send({ t: 'forgetPage', url: item.url }) }] : [];
+    leave();
+    onholdlink(item.url, item.title, rows);
   }
 
   // What the shell asks of the field.
@@ -268,6 +301,23 @@
     oninput={(e) => {
       text = e.currentTarget.value;
       oninput(e);
+      if (pasting && text.trim()) {
+        clearTimeout(pasting);
+        pasting = 0;
+        go(text);
+      }
+    }}
+    onpointerdown={() => {
+      atRest = !editing;
+      pressing = true;
+    }}
+    onpointerup={() => (pressing = false)}
+    onpointercancel={() => (pressing = false)}
+    oncontextmenu={(e) => {
+      if (!atRest || !pressing) return;
+      e.preventDefault();
+      input.blur();
+      onhold();
     }}
     aria-label="Address"
     placeholder="Search or type an address"
@@ -318,8 +368,11 @@
       {:else}
         <ul class="suggestions" class:below={top} aria-label="Suggestions" data-answers={answers}>
           {#each shown as item (`${item.kind}:${item.tab || item.url}`)}
-            <li>
-              <button class="go" onclick={() => choose(item)}>
+            <li data-kind={item.kind}>
+              <button class="go" onclick={() => choose(item)} oncontextmenu={(e) => {
+                e.preventDefault();
+                if (item.url && item.kind !== 'search') held(item);
+              }}>
                 <Icon name={kindIcons[item.kind] || 'globe'} />
                 <span class="lines">
                   <span class="title">{item.title || item.url}</span>
@@ -340,11 +393,13 @@
 
 {#snippet page()}
   <div class="this-page" role="group" aria-label="This page">
-    <Mark url={tab.url} title={tab.title} size={32} />
-    <span class="lines">
-      <span class="title">{tab.title || host}</span>
-      <span class="url">{bareURL(tab.url)}</span>
-    </span>
+    <button class="whole" onclick={edit}>
+      <Mark url={tab.url} title={tab.title} size={32} />
+      <span class="lines">
+        <span class="title">{tab.title || host}</span>
+        <span class="url">{bareURL(tab.url)}</span>
+      </span>
+    </button>
     <button class="fill" aria-label="Copy address" onclick={copy}><Icon name="copy" /></button>
     <button class="fill" aria-label="Share" onclick={share}><Icon name="share" /></button>
     <button class="fill" aria-label="Edit address" onclick={edit}><Icon name="edit" /></button>
@@ -669,6 +724,22 @@
 
   .this-page .lines {
     margin-right: 4px;
+  }
+
+  /* The row's icon and words, one button: a tap puts the address back in the field. */
+  .whole {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 56px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
   }
 
   .this-page + .marks,

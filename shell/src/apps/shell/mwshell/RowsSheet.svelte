@@ -1,0 +1,196 @@
+<script>
+  import { pushEscape } from '@/ui/escape.js';
+  import Icon from './Icon.svelte';
+  import Sheet from './Sheet.svelte';
+
+  // A held thing's sheet that is not a page's: its name on top, then its rows, each acting
+  // and closing the sheet. A row with ask asks first, in a small dialog over the sheet
+  // ({ title, yes }); a row with name turns the sheet into a field for a new name
+  // ({ value, onsave }), saved on Enter or Save. label names the sheet for a screen reader.
+  let { label, head = '', rows, onclose } = $props();
+  let asking = $state(null);
+  let naming = $state(null);
+  let name = $state('');
+  let field = $state();
+
+  function run(row) {
+    if (row.ask) asking = row;
+    else if (row.name) {
+      naming = row;
+      name = row.name.value;
+      queueMicrotask(() => {
+        field?.focus();
+        field?.select();
+      });
+    } else {
+      onclose();
+      row.run();
+    }
+  }
+
+  function save() {
+    const value = name.trim();
+    if (value && value !== naming.name.value) naming.name.onsave(value);
+    onclose();
+  }
+
+  function modal(dialog) {
+    dialog.showModal();
+    return { destroy: pushEscape(() => (asking = null)) };
+  }
+</script>
+
+<Sheet {label} {onclose}>
+  {#if head}<div class="label">{head}</div>{/if}
+  {#if naming}
+    <form class="naming" onsubmit={(e) => { e.preventDefault(); save(); }}>
+      <input bind:this={field} class="text-field" aria-label={naming.label} placeholder="Name" bind:value={name} autocomplete="off" enterkeyhint="done" />
+      <div class="answers">
+        <button type="button" class="text-button" onclick={onclose}>Cancel</button>
+        <button type="submit" class="text-button" disabled={!name.trim()}>Save</button>
+      </div>
+    </form>
+  {:else}
+    <div class="rows" role="menu" aria-label={head || label}>
+      {#each rows as row (row.label)}
+        <button class="row" class:danger={row.danger} role="menuitem" aria-current={row.current ? 'page' : undefined} onclick={() => run(row)}>
+          {#if row.icon}<Icon name={row.icon} />{:else if row.dot}<span class="dot" style:background={row.dot}></span>{:else}<span class="blank"></span>{/if}
+          <span class="name">{row.label}</span>
+          {#if row.detail}<span class="detail">{row.detail}</span>{/if}
+        </button>
+      {/each}
+    </div>
+  {/if}
+</Sheet>
+
+{#if asking}
+  <dialog use:modal aria-label={asking.label} oncancel={(e) => { e.preventDefault(); asking = null; }}>
+    <h2>{asking.ask.title}</h2>
+    <div class="ask">
+      <button class="text-button" onclick={() => (asking = null)}>Cancel</button>
+      <button class="text-button danger" onclick={() => { const row = asking; asking = null; onclose(); row.run(); }}>{asking.ask.yes}</button>
+    </div>
+  </dialog>
+{/if}
+
+<style>
+  .label {
+    padding: 0 20px 8px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--muted);
+    font-size: calc(12rem / 16);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .rows {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 0;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 48px;
+    padding: 0 20px;
+    border: 0;
+    background: none;
+    color: var(--icon);
+    font-size: calc(14rem / 16);
+    text-align: left;
+  }
+
+  .row.danger,
+  .row.danger .name {
+    color: var(--danger);
+  }
+
+  .name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .row[aria-current='page'] .name {
+    font-weight: 600;
+  }
+
+  .detail {
+    flex: none;
+    max-width: 40%;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: calc(12rem / 16);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .blank {
+    width: 20px;
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    margin: 0 5px;
+    border-radius: 50%;
+  }
+
+  .naming {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 8px 16px;
+  }
+
+  .naming input {
+    height: 48px;
+    font-size: calc(14rem / 16);
+  }
+
+  .answers,
+  .ask {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .ask {
+    margin-top: 20px;
+  }
+
+  dialog {
+    width: min(320px, calc(100% - 32px));
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-float);
+  }
+
+  dialog::backdrop {
+    background: color-mix(in srgb, var(--bar) 70%, transparent);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: calc(15rem / 16);
+    font-weight: 600;
+  }
+
+  .row:active {
+    background: var(--accent-tint);
+  }
+
+  button:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring-inset);
+  }
+</style>

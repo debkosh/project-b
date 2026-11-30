@@ -66,17 +66,28 @@ func (a *App) suggestSources() suggest.Sources {
 // suggestShellPart runs the row a shell's user chose: an address, a search, a page or a
 // bookmark loads in the window's active tab, or a new one; a tab is shown, in whichever
 // window it is; a closed tab is reopened, as History > Recently Closed reopens it; an
-// action runs. forgetSite takes a site the new tab offers out of history, every page of it.
+// action runs. forgetSite takes a site the new tab offers out of history, every page of it;
+// forgetPage one page, as a held suggestion's Remove from history does; forgetClosed the
+// newest closed tab at an address from Recently closed, as the new tab page's Remove from
+// list does.
 func (a *App) suggestShellPart(e engine.Engine) shell.Part {
 	return shell.Part{
 		Snapshot: func(map[string]any) {},
 		Handle: func(w engine.WindowID, t string, msg []byte) bool {
-			if t == "forgetSite" {
+			switch t {
+			case "forgetSite", "forgetPage", "forgetClosed":
 				var c struct {
 					URL string `json:"url"`
 				}
 				json.Unmarshal(msg, &c)
-				a.History.DeleteSite(c.URL)
+				switch t {
+				case "forgetSite":
+					a.History.DeleteSite(c.URL)
+				case "forgetPage":
+					a.History.Delete(c.URL)
+				default:
+					a.forgetClosed(c.URL)
+				}
 				return true
 			}
 			if t != "chooseSuggestion" {

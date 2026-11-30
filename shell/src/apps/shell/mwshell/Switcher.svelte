@@ -15,7 +15,10 @@
   // starts one with it (ondrop). A
   // group is one card where its first tab is, with its colour along the top and its tabs'
   // favicons, a tap on which goes to that tab; a tap elsewhere on it opens the group's
-  // sheet. It stays in the document while closed, so every tab is always an element
+  // sheet. A group's card lifts and swipes as a tab's does: let go where it is it gives the
+  // group's menu (onholdgroup), dragged onto another card the group moves before it
+  // (onmovegroup), swiped away it closes (onclosegroup, which asks first for more than one
+  // tab). A held workspace chip gives its menu (onholdworkspace). It stays in the document while closed, so every tab is always an element
   // (docs/shells.md, rule 4). A card shows its page as it last looked, Go's tab.thumb,
   // cropped from the top, or its favicon or letter until there is a picture.
   // A search over the workspace's tabs, by title and address, sits at the top: always there
@@ -23,7 +26,7 @@
   // While bookmarksSidebar is on, Tabs and Bookmarks at the very top choose between the cards
   // and the bookmarks (docs/bookmark-folders.md, Where bookmarks show): the folders from
   // the top, a tap on a bookmark opening it in a new tab (onopen, with its address).
-  let { open, groups, workspace = $bindable(), onpick, onclosetab, onnewtab, oncard, ongroup, onclosegroup, ondrop, onopen } = $props();
+  let { open, groups, workspace = $bindable(), onpick, onclosetab, onnewtab, oncard, ongroup, onclosegroup, ondrop, onopen, onmovegroup, onholdgroup, onholdworkspace } = $props();
   let view = $state('tabs');
   const marks = $derived(!!go.prefs.bookmarksSidebar && view === 'bookmarks');
 
@@ -67,6 +70,13 @@
     const other = Number(target.dataset.tab);
     const g = groupOf(groups, other);
     ondrop(id, g ? { group: g.id } : { tab: other });
+  }
+
+  // Where a group's card was let go: before the card it was let go on, a group's at its
+  // first tab.
+  function movedGroup(group, target) {
+    const other = target.dataset.group ? groups.find((g) => g.id === target.dataset.group)?.tabs[0] : Number(target.dataset.tab);
+    if (other) onmovegroup(group, other);
   }
 
   // What the grid shows, in Go's order: a tab, or a group at its first tab.
@@ -118,7 +128,10 @@
     {#if workspaces.length > 1}
       <div class="chips" role="radiogroup" aria-label="Workspace">
         {#each workspaces as w (w.id)}
-          <button class="chip" role="radio" aria-checked={workspace === w.id} onclick={() => (workspace = w.id)}>
+          <button class="chip" role="radio" aria-checked={workspace === w.id} onclick={() => (workspace = w.id)} oncontextmenu={(e) => {
+            e.preventDefault();
+            onholdworkspace(w.id);
+          }}>
             {#if w.color}<span class="dot" style:background={paint(w.color)}></span>{/if}<span>{w.name}</span>
           </button>
         {/each}
@@ -199,6 +212,11 @@
           aria-label="Group {groupLabel(g)}"
           data-group={g.id}
           onclick={() => ongroup(g.id)}
+          oncontextmenu={(e) => {
+            e.preventDefault();
+            onholdgroup(g.id);
+          }}
+          use:gesture={{ onclose: () => onclosegroup(g.id), onmenu: () => onholdgroup(g.id), ondrop: (target) => movedGroup(g.id, target) }}
           onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && ongroup(g.id)}
         >
           <div class="top">

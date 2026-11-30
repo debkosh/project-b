@@ -22,13 +22,15 @@
   import PasswordBar from './PasswordBar.svelte';
   import PasswordSaveSheet from './PasswordSaveSheet.svelte';
   import PermissionSheet from './PermissionSheet.svelte';
+  import RowsSheet from './RowsSheet.svelte';
+  import { paint, swatches } from '@/ui/hues.js';
   import { answerPermission, promptFor } from '@/sdk/sites.js';
   import NewTab from './NewTab.svelte';
   import Strip from './Strip.svelte';
   import Switcher from './Switcher.svelte';
   import Toolbar from './Toolbar.svelte';
   import UpdateBar from './UpdateBar.svelte';
-  import { groupOf } from './groups.js';
+  import { groupLabel, groupOf } from './groups.js';
 
   // The phone's shell: the page, and under it one bar, the address, the tab count and ⋯,
   // with the group strip over the bar while the active tab is in a group, and the bookmarks
@@ -44,7 +46,7 @@
   // What is open over the page: '', 'switcher', 'menu', 'extensions', 'group' (the active
   // tab's, or the one in sheetGroup), 'card' (cardTab's menu), 'link' (a long press in
   // the page), 'bookmark' (the star's panel) or 'folder' (a folder of the bookmarks bar,
-  // sheetFolder).
+  // sheetFolder), 'hold' (what a hold on something gave, held).
   let sheet = $state('');
   let sheetGroup = $state('');
   let sheetFolder = $state('');
@@ -69,6 +71,32 @@
   const permission = $derived(promptFor(go, go.active));
   // What a long press in the page was on, for the 'link' sheet.
   let pressed = $state(null);
+  // Where a card's menu was opened from: the switcher, which it goes back to, or the strip.
+  let cardFrom = $state('switcher');
+
+  // What a hold gives (docs/shells.md, What a hold gives). Anything that is a page, a link,
+  // a bookmark or a tab gives the link sheet, with the thing's own rows after it; anything
+  // else a sheet of its own rows. held is { link: { url, title, rows } } or { label, head,
+  // rows }, and back, the sheet it goes back to once done, as the switcher for a group's
+  // card or a workspace's chip.
+  let held = $state(null);
+  function hold(what) {
+    held = what;
+    askClose = false;
+    sheet = 'hold';
+  }
+  function holdLink(url, title, rows = []) {
+    hold({ link: { url, title, rows } });
+  }
+
+  // A short note over the foot of the page, as Link copied, gone after a moment.
+  let note = $state('');
+  let noted = 0;
+  function say(text) {
+    note = text;
+    clearTimeout(noted);
+    noted = setTimeout(() => (note = ''), 2000);
+  }
   // The workspace new tabs open in, and the switcher shows: the active tab's, until the
   // user picks another.
   let workspace = $state('');
@@ -244,6 +272,110 @@
     send(groupWith ? { t: 'newTab', groupWith } : { t: 'newTab', workspace });
   }
 
+  // The holds of the bar: the tab count's, the address's, and Paste and go's.
+  function holdCount() {
+    hold({
+      label: 'Tab actions',
+      rows: [
+        { icon: 'plus', label: 'New tab', run: () => newTab() },
+        group && { icon: 'group', label: 'New tab in group', run: () => newTab(go.active) },
+        { icon: 'close', label: 'Close this tab', run: () => closeTabs([go.active]) },
+      ].filter(Boolean),
+    });
+  }
+  function holdAddress() {
+    hold({
+      label: 'Address actions',
+      head: tab.url,
+      rows: [
+        tab.url && { icon: 'copy', label: 'Copy link', run: () => {
+          send({ t: 'copyText', text: tab.url });
+          say('Link copied');
+        } },
+        tab.url && { icon: 'share', label: 'Share', run: () => send({ t: 'shareText', text: tab.url }) },
+        { icon: 'fill', label: 'Paste and go', run: () => address.pasteAndGo() },
+      ].filter(Boolean),
+    });
+  }
+
+  // A bookmark's own rows, on the new tab page: Edit bookmark opens the star's panel for
+  // it, Delete takes it away.
+  function bookmarkRows(b) {
+    return [
+      { icon: 'edit', label: 'Edit bookmark', run: () => {
+        marked = { id: b.id, new: false, key: ++asks };
+        sheet = 'bookmark';
+      } },
+      { icon: 'close', label: 'Delete', danger: true, run: () => send({ t: 'removeBookmark', bookmark: b.id }) },
+    ];
+  }
+  // A folder's: Open all, in this tab and new ones behind it; Open all in a group; Rename;
+  // and Delete, which asks first while it holds anything.
+  function holdFolder(f) {
+    const all = go.bookmarks.filter((e) => e.parent === f.id);
+    const urls = all.filter((e) => e.kind === 'bookmark').map((e) => e.url);
+    hold({
+      label: 'Folder actions',
+      head: f.title,
+      rows: [
+        urls.length && { icon: 'tab', label: 'Open all', run: () => openEach(urls) },
+        urls.length && { icon: 'group', label: 'Open all in a group', run: () => openAll(f.title, urls) },
+        { icon: 'edit', label: 'Rename', name: { value: f.title, onsave: (title) => send({ t: 'renameBookmark', bookmark: f.id, title }) } },
+        {
+          icon: 'close',
+          label: 'Delete',
+          danger: true,
+          ask: all.length ? { title: `Delete ${f.title} and all it holds?`, yes: 'Delete' } : null,
+          run: () => send({ t: 'removeBookmark', bookmark: f.id }),
+        },
+      ].filter(Boolean),
+    });
+  }
+  function openEach(urls) {
+    const [first, ...rest] = urls;
+    send({ t: 'navigate', text: first });
+    for (const url of rest) send({ t: 'newTab', workspace, text: url, background: true });
+  }
+
+  // The colours a group or a workspace can take, as rows, the one it has marked.
+  function colourRows(current, onpick) {
+    return swatches().map((c) => ({ dot: c.paint, label: c.name, current: c.color === current, run: () => onpick(c.color) }));
+  }
+  // A group card's hold, in the switcher: Rename, Colour, Ungroup and Close group.
+  function holdGroup(id) {
+    const g = go.groups.find((x) => x.id === id);
+    if (!g) return;
+    hold({
+      label: 'Group actions',
+      back: 'switcher',
+      head: groupLabel(g),
+      rows: [
+        { icon: 'edit', label: 'Rename', name: { value: g.name, onsave: (name) => send({ t: 'editGroup', group: id, name }) } },
+        { dot: paint(g.color), label: 'Colour', run: () => hold({ label: 'Colour', back: 'switcher', head: groupLabel(g), rows: colourRows(g.color, (color) => send({ t: 'editGroup', group: id, color })) }) },
+        { icon: 'tab', label: 'Ungroup', run: () => send({ t: 'ungroup', group: id }) },
+        { icon: 'close', label: 'Close group', danger: true, run: () => askToCloseGroup(id) },
+      ],
+    });
+  }
+  // A workspace chip's: Rename, Colour and Workspace settings.
+  function holdWorkspace(id) {
+    const w = (go.workspaces || []).find((x) => x.id === id);
+    if (!w) return;
+    hold({
+      label: 'Workspace actions',
+      back: 'switcher',
+      head: w.name,
+      rows: [
+        { icon: 'edit', label: 'Rename', name: { value: w.name, onsave: (text) => send({ t: 'renameWorkspace', workspace: id, text }) } },
+        { dot: paint(w.color) || 'var(--muted)', label: 'Colour', run: () => hold({ label: 'Colour', back: 'switcher', head: w.name, rows: colourRows(w.color, (color) => send({ t: 'editWorkspace', workspace: id, text: w.name, color })) }) },
+        { icon: 'settings', label: 'Workspace settings', run: () => {
+          sheet = '';
+          send({ t: 'openWorkspaceSettings' });
+        } },
+      ],
+    });
+  }
+
   // Open all, on a bookmark folder of the new tab page: the first bookmark in this tab, the
   // rest behind it, in a group with it named after the folder, as Chrome's Open all in a
   // new tab group. Go starts the group with the second tab and says nothing of its id, so
@@ -386,7 +518,7 @@
   {#if top}
     <div class="bars head" class:away class:over class:full bind:offsetHeight={headHeight}>
       <div class="tool">
-        <Toolbar {tab} top count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} bind:address />
+        <Toolbar {tab} top count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onholdaddress={holdAddress} onholdlink={holdLink} onpull={() => send({ t: 'reload' })} bind:address />
         {#if finding}<FindBar bind:this={findBar} />{/if}
       </div>
       {#if marksBar}<MarksBar list={go.bookmarks} folder={go.prefs.bookmarksBarFolder} top onopen={openMark} onfolder={openFolder} />{/if}
@@ -397,7 +529,7 @@
       {#if !full && tab.notice}
         <PageNotice {tab} />
       {:else if !full && !tab.url && !tab.loading}
-        {#key tab.id}<NewTab bind:this={newTabPage} onopenall={openAll} onreopen={reopen} />{/key}
+        {#key tab.id}<NewTab bind:this={newTabPage} onopenall={openAll} onreopen={reopen} onholdlink={holdLink} onholdfolder={holdFolder} {bookmarkRows} />{/key}
       {/if}
       <!-- A download as it happens, over the foot of the page; never over a sheet, nor over
            the Downloads page, which shows it already. -->
@@ -409,7 +541,11 @@
     {#if group || (marksBar && !top)}
       <div class="bars strip" class:away class:over class:full bind:offsetHeight={stripHeight}>
         {#if marksBar && !top}<MarksBar list={go.bookmarks} folder={go.prefs.bookmarksBarFolder} onopen={openMark} onfolder={openFolder} />{/if}
-        {#if group}<Strip {group} tabs={tabsOf(group)} active={go.active} onsheet={() => onsheet('group')} onpick={pick} onclosetab={(id) => closeTabs([id])} onnewtab={() => newTab(go.active)} />{/if}
+        {#if group}<Strip {group} tabs={tabsOf(group)} active={go.active} onsheet={() => onsheet('group')} onpick={pick} onclosetab={(id) => closeTabs([id])} onnewtab={() => newTab(go.active)} oncard={(id) => {
+          cardTab = id;
+          cardFrom = '';
+          sheet = 'card';
+        }} />{/if}
       </div>
     {/if}
     <Switcher
@@ -425,11 +561,15 @@
       }}
       oncard={(id) => {
         cardTab = id;
+        cardFrom = 'switcher';
         sheet = 'card';
       }}
       ongroup={(id) => openGroup(id)}
       ondrop={(id, to) => send(to.group ? { t: 'addToGroup', id, group: to.group } : { t: 'createGroup', ids: [to.tab, id] })}
+      onmovegroup={(group, before) => send({ t: 'moveGroup', group, id: before })}
       onclosegroup={askToCloseGroup}
+      onholdgroup={holdGroup}
+      onholdworkspace={holdWorkspace}
     />
   </div>
   <div class="bars foot" class:away class:over class:full class:aside bind:offsetHeight={footHeight}>
@@ -437,7 +577,7 @@
     <UpdateBar />
     {#if !top}
       <div class="tool">
-        <Toolbar {tab} count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} bind:address />
+        <Toolbar {tab} count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onholdaddress={holdAddress} onholdlink={holdLink} bind:address />
         {#if finding}<FindBar bind:this={findBar} />{/if}
       </div>
     {/if}
@@ -482,11 +622,28 @@
     <LinkSheet
       menu={pressed}
       onclose={() => (sheet = '')}
+      oncopied={say}
       onopen={(m) => {
         sheet = '';
         send({ t: 'newTab', ...m });
       }}
     />
+  {:else if sheet === 'hold' && held?.link}
+    {#key held}
+      <LinkSheet
+        item={held.link}
+        onclose={() => (sheet = '')}
+        oncopied={say}
+        onopen={(m) => {
+          sheet = '';
+          send({ t: 'newTab', ...(m.workspace ? {} : { workspace }), ...m });
+        }}
+      />
+    {/key}
+  {:else if sheet === 'hold' && held}
+    {#key held}
+      <RowsSheet label={held.label} head={held.head} rows={held.rows} onclose={() => (sheet = held.back || '')} />
+    {/key}
   {:else if sheet === 'card' && go.tabs.some((t) => t.id === cardTab)}
     {@const t = go.tabs.find((x) => x.id === cardTab)}
     {@const own = groupOf(go.groups, cardTab)}
@@ -497,19 +654,20 @@
       onclose={() => (sheet = '')}
       onadd={(id) => {
         send({ t: 'addToGroup', id: cardTab, group: id });
-        sheet = 'switcher';
+        sheet = cardFrom;
       }}
       onnewgroup={() => newTab(cardTab)}
       onremove={() => {
         send({ t: 'removeFromGroup', id: cardTab });
-        sheet = 'switcher';
+        sheet = cardFrom;
       }}
       onclosetab={() => {
         closeTabs([cardTab]);
-        if (sheet === 'card') sheet = 'switcher';
+        if (sheet === 'card') sheet = cardFrom;
       }}
     />
   {/if}
+  {#if note}<div class="note" role="status">{note}</div>{/if}
   {#if extensionsBuilt && go.extensions}
     <Extensions extensions={go.extensions} open={sheet === 'extensions'} onclose={() => (sheet = '')} />
   {/if}
@@ -526,6 +684,24 @@
     font-size: calc(14rem / 16);
     -webkit-user-select: none;
     user-select: none;
+  }
+
+  /* A short note, as Link copied, over the foot of the page and over any sheet. */
+  .note {
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--foot) + 16px);
+    z-index: 20;
+    max-width: calc(100% - 32px);
+    padding: 10px 16px;
+    box-sizing: border-box;
+    transform: translateX(-50%);
+    border-radius: 8px;
+    background: var(--text);
+    color: var(--bar);
+    font-size: calc(13rem / 16);
+    white-space: nowrap;
+    pointer-events: none;
   }
 
   .clear {

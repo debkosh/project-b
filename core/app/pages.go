@@ -116,6 +116,12 @@ func (p *ourPages) handle(tab engine.TabID, page engine.Page, msg []byte) {
 		if t, ok := p.a.Tabs.Get(tab); ok && m.URL != "" {
 			p.a.Tabs.OpenFrom(tab, m.URL, t.Workspace, true)
 		}
+	// A held row's Copy link and Share, on a phone: the page's own clipboard write wants a
+	// click the sheet's tap may not count as, and the share sheet is the system's.
+	case "copyLink":
+		p.e.WriteClipboard(m.URL)
+	case "shareLink":
+		p.e.ShareText(p.a.Tabs.WindowOf(tab), m.URL)
 	case "search", "more":
 		p.a.History.List(m.Text, m.Before, historyPage, func(items []history.Entry) {
 			p.send(tab, map[string]any{"t": "items", "text": m.Text, "before": m.Before, "items": items})

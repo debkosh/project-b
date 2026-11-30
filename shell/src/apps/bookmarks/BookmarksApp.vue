@@ -6,6 +6,7 @@ import { pageHistory, upTo } from '@/ui/escape.js';
 import RowMenu from '@/ui/RowMenu.vue';
 import { find } from '@/ui/filter.js';
 import { bookmarksUnder, folders, inFolder, path, topFolder } from '@/ui/bookmarks.js';
+import { phone } from '@/phone.js';
 import { send, state } from './state.js';
 
 // The Bookmarks page (docs/bookmark-folders.md): the folders on the left, Bookmarks at the
@@ -228,7 +229,7 @@ const hostOf = (u) => {
           </ol>
           <h1>{{ text ? 'Search results' : here.title }}</h1>
         </div>
-        <button type="button" class="text-button quiet new-here" @click="newFolder">New folder</button>
+        <button type="button" class="text-button new-here" @click="newFolder">New folder</button>
         <input v-model="text" class="text-field search" type="search" aria-label="Search bookmarks" placeholder="Search bookmarks" />
       </header>
 
@@ -239,7 +240,8 @@ const hostOf = (u) => {
           <button type="button" class="text-button" @click="naming = false">Cancel</button>
         </form>
         <p v-if="state.refused" class="refused" role="alert">{{ state.refused.error.replace(/^bookmarks: /, '') }}</p>
-        <p v-if="!state.bookmarks.length" class="empty">Bookmark a page with the star in the address bar, and it shows here.</p>
+        <!-- On a phone the star is in the ⋮ menu. -->
+        <p v-if="!state.bookmarks.length" class="empty">{{ phone ? 'Bookmark a page from the ⋮ menu, and it shows here.' : 'Bookmark a page with the star in the address bar, and it shows here.' }}</p>
         <p v-else-if="!shown.length" class="empty">{{ text ? 'No bookmarks match.' : 'This folder is empty.' }}</p>
         <ul v-if="shown.length" class="card" role="list">
           <li
@@ -622,7 +624,8 @@ body {
   outline-offset: -2px;
 }
 
-/* A phone: no room for the tree. The path leads back up, New folder is by the search, and
+/* A phone: no room for the tree. The path leads back up, New folder is a button by the
+   search, and
    a row's actions show at once, with no hover to bring them. */
 .touch .tree {
   display: none;

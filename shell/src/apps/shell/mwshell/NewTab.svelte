@@ -12,23 +12,28 @@
   // reopening one in this tab's place (onreopen); then while bookmarksNewTab is on the top
   // bookmark folder as tiles, its folders first (docs/bookmark-folders.md, Where bookmarks
   // show), then All bookmarks and History. The sites are Go's list for nothing typed. A tap
-  // loads a site or a bookmark in this tab; a long press on a site's tile shows each tile's
-  // ×, which takes that site out of history. A folder's tile shows the first four of its
+  // loads a site or a bookmark in this tab. A hold gives what a hold on a page gives, the
+  // link sheet (onholdlink), with the thing's own rows after it: a site's Remove, which
+  // takes the site out of history; a closed tab's Remove from list; a bookmark's
+  // bookmarkRows, Edit bookmark and Delete. A held folder gives its own (onholdfolder): Open
+  // all, Open all in a group, Rename and Delete. A folder's tile shows the first four of its
   // bookmarks, and a tap opens it in place, in a card under its row: what it holds, as
   // tiles, and Open all (onopenall). The keyboard stays down: a tap on the address field
   // starts typing.
-  let { onopenall, onreopen } = $props();
+  let { onopenall, onreopen, onholdlink, onholdfolder, bookmarkRows } = $props();
   const sites = $state({ id: 0, items: [] });
   const closed = $state({ id: 0, items: [] });
-  let editing = $state(false);
 
   function ask() {
     sites.id = nextQuery();
     send({ t: 'suggest', id: sites.id, text: '', kinds: ['history'] });
   }
   ask();
-  closed.id = nextQuery();
-  send({ t: 'suggest', id: closed.id, text: '', kinds: ['closed'] });
+  function askClosed() {
+    closed.id = nextQuery();
+    send({ t: 'suggest', id: closed.id, text: '', kinds: ['closed'] });
+  }
+  askClosed();
 
   // Go's answers to its asks.
   export function suggestions(m) {
@@ -36,9 +41,30 @@
     if (m.id === closed.id) closed.items = m.items;
   }
 
-  function forget(row) {
-    send({ t: 'forgetSite', url: row.url });
-    ask();
+  // A hold, on a phone: the sheet the page's long press gives.
+  function held(e, url, title, rows) {
+    e.preventDefault();
+    onholdlink(url, title, rows);
+  }
+
+  function heldSite(e, row) {
+    held(e, row.url, row.detail, [{ icon: 'close', label: 'Remove', danger: true, run: () => {
+      send({ t: 'forgetSite', url: row.url });
+      ask();
+    } }]);
+  }
+
+  function heldClosed(e, row) {
+    held(e, row.url, row.title, [{ icon: 'close', label: 'Remove from list', danger: true, run: () => {
+      send({ t: 'forgetClosed', url: row.url });
+      askClosed();
+    } }]);
+  }
+
+  function heldEntry(e, entry) {
+    e.preventDefault();
+    if (entry.kind === 'folder') onholdfolder(entry);
+    else onholdlink(entry.url, entry.title, bookmarkRows(entry));
   }
 
   // Four tiles to a row, as the sites have.
@@ -68,7 +94,7 @@
 
 <!-- A bookmark's tile or a folder's, on where it sits: the page's bar, or a card's surface. -->
 {#snippet tile(entry, onclick, on)}
-  <button class="tile" class:open={entry.id === open} aria-expanded={entry.kind === 'folder' ? entry.id === open : undefined} {onclick}>
+  <button class="tile" class:open={entry.id === open} aria-expanded={entry.kind === 'folder' ? entry.id === open : undefined} {onclick} oncontextmenu={(e) => heldEntry(e, entry)}>
     {#if entry.kind === 'folder'}
       {@const some = inFolder(go.bookmarks, entry.id).filter((e) => e.kind === 'bookmark').slice(0, 4)}
       {@const t = ($tints, folderTile(entry.id, on))}
@@ -82,19 +108,16 @@
   </button>
 {/snippet}
 
-<div class="new-tab" use:shell role="region" aria-label="New tab" onclick={(e) => e.target === e.currentTarget && (editing = false)}>
+<div class="new-tab" use:shell role="region" aria-label="New tab">
   {#if sites.items.length}
     <h2>Frequently visited</h2>
     <ul class="tiles">
       {#each sites.items as row (row.url)}
         <li>
-          <button class="tile" oncontextmenu={(e) => { e.preventDefault(); editing = true; }} onclick={() => (editing ? (editing = false) : chooseSuggestion(row))}>
+          <button class="tile" oncontextmenu={(e) => heldSite(e, row)} onclick={() => chooseSuggestion(row)}>
             <Mark url={row.url} title={row.detail} on="bar" />
             <span class="name">{row.detail}</span>
           </button>
-          {#if editing}
-            <button class="forget" aria-label="Remove {row.detail} from history" onclick={() => forget(row)}><Icon name="close" size={14} /></button>
-          {/if}
         </li>
       {/each}
     </ul>
@@ -103,7 +126,7 @@
     <h2>Recently closed</h2>
     <div class="rows" role="group" aria-label="Recently closed">
       {#each closed.items as row (row.url)}
-        <button class="row closed" onclick={() => onreopen(row)}>
+        <button class="row closed" onclick={() => onreopen(row)} oncontextmenu={(e) => heldClosed(e, row)}>
           <Mark url={row.url} title={row.title} size={32} />
           <span class="lines"><span class="name">{row.title}</span><span class="host">{row.detail}</span></span>
         </button>
@@ -305,28 +328,6 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-  }
-
-  .forget {
-    position: absolute;
-    top: -6px;
-    right: 4px;
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: 50%;
-    background: var(--surface);
-    color: var(--text);
-  }
-
-  /* 48px of room to press, as every control has, around the badge. */
-  .forget::before {
-    content: '';
-    position: absolute;
-    inset: -12px;
   }
 
   .rows {

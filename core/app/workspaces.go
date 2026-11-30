@@ -40,7 +40,12 @@ func (a *App) workspaceList() commands.List {
 func (a *App) workspaceShellPart(e engine.Engine) shell.Part {
 	return shell.Part{
 		Snapshot: func(into map[string]any) { into["workspaces"] = a.workspacesShown() },
-		Handle: func(_ engine.WindowID, t string, msg []byte) bool {
+		Handle: func(w engine.WindowID, t string, msg []byte) bool {
+			// A phone's held workspace chip: Settings, at its Workspaces.
+			if t == "openWorkspaceSettings" {
+				a.Settings.OpenSection(w, "workspaces")
+				return true
+			}
 			var c struct {
 				Workspace string `json:"workspace"`
 				Text      string `json:"text"`

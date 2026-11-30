@@ -12,9 +12,9 @@ import { hostOf, status } from './words.js';
 // The Downloads page on a phone (docs/design-system.md, "On a phone"; docs/daily-driver.md):
 // a 52px bar with ←, the title, Search and ⋮; the downloads newest first, in groups by the
 // day each started; one 56px row each, its kind's icon, the name and one --muted line. A tap
-// opens a finished one; a failed one carries Retry in its row, an icon named when held, as
-// the download bar's; everything else is in its ⋮,
-// a sheet of actions. ← leaves the page, as the back key does; the back key closes the search
+// opens a finished one, and on one running or failed opens its ⋮, as a hold on any does; a
+// failed one carries Retry in its row, an icon named when held, as the download bar's;
+// everything else is in its ⋮, a sheet of actions. ← leaves the page, as the back key does; the back key closes the search
 // and a sheet first (ui/escape.js).
 pageHistory(() => '', () => {});
 
@@ -148,7 +148,7 @@ watch(
         <h2 class="day">{{ g.name }}</h2>
         <ul role="list">
           <li v-for="d in g.items" :key="d.id" class="item" role="listitem" :aria-label="d.name" :class="d.state">
-            <button type="button" class="main" :disabled="d.state !== 'done'" @click="act(d.id, 'open')">
+            <button type="button" class="main" @click="d.state === 'done' ? act(d.id, 'open') : actions(d)" @contextmenu.prevent="actions(d)">
               <span class="kind"><LineIcon :name="kindOf(d.name)" /></span>
               <span class="lines">
                 <span class="name">{{ d.name }}</span>
@@ -277,10 +277,6 @@ ul {
   color: inherit;
   font: inherit;
   text-align: left;
-}
-
-.main:disabled {
-  opacity: 1;
 }
 
 .kind {

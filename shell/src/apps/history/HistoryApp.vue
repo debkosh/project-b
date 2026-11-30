@@ -1,10 +1,16 @@
 <script setup>
 import { computed, ref, watchEffect } from 'vue';
 import { paintTheme } from '@/theme.js';
+import { phone } from '@/phone.js';
+import ActionSheet from '@/ui/ActionSheet.vue';
+import LineIcon from '@/ui/LineIcon.vue';
 import { send, state } from './state.js';
 
 // The History page: the pages visited, the latest first and grouped by day, a search, a
 // row's removal, and Clear for the last hour, today or all of it (docs/daily-driver.md).
+// On a phone each row is two lines, the title over the host and time; Clear is in a ⋮,
+// so the search has the width; and a hold on a row gives the sheet a held link gives
+// (docs/shells.md, What a hold gives): New tab, Copy link and Share, then Remove.
 watchEffect(() => paintTheme(state.tones, state.theme));
 
 const clearing = ref(false);
@@ -28,6 +34,34 @@ function open(item, e) {
 
 function remove(item) {
   send({ t: 'delete', text: state.text, urls: [item.url] });
+}
+
+// A phone's sheet: a held row's, or the ⋮'s Clear.
+const sheet = ref(null);
+const withoutScheme = (u) => u.replace(/^https?:\/\/(www\.)?/i, '');
+function held(item) {
+  sheet.value = {
+    name: item.title || withoutScheme(item.url),
+    detail: item.title ? withoutScheme(item.url) : '',
+    tiles: [
+      { icon: 'tab', label: 'New tab', run: () => send({ t: 'open', url: item.url }) },
+      { icon: 'copy', label: 'Copy link', run: () => send({ t: 'copyLink', url: item.url }) },
+      { icon: 'share', label: 'Share', run: () => send({ t: 'shareLink', url: item.url }) },
+    ],
+    rows: [{ icon: 'trash', label: 'Remove', danger: true, run: () => remove(item) }],
+  };
+}
+function pageActions() {
+  sheet.value = {
+    name: 'Clear history',
+    detail: '',
+    tiles: [],
+    rows: [
+      { icon: 'remove', label: 'The last hour', run: () => clear('hour') },
+      { icon: 'remove', label: 'Today', run: () => clear('today') },
+      { icon: 'trash', label: 'All history', danger: true, run: () => clear('all') },
+    ],
+  };
 }
 
 // Clear: from an hour ago, from the start of today, or everything.
@@ -72,7 +106,8 @@ const hostOf = (u) => {
     <h1 class="hidden-heading">History</h1>
     <header class="header column">
       <input class="text-field search" type="search" aria-label="Search history" placeholder="Search history" :value="state.text" @input="search($event.target.value)" />
-      <div class="clear">
+      <button v-if="phone" type="button" class="icon-button more" aria-label="More" @click="pageActions"><LineIcon name="more" /></button>
+      <div v-else class="clear">
         <button type="button" class="text-button" aria-haspopup="true" :aria-expanded="clearing" @click="clearing = !clearing">Clear history…</button>
         <div v-if="clearing" class="clear-menu" role="group" aria-label="Clear history">
           <button type="button" class="text-button quiet" @click="clear('hour')">The last hour</button>
@@ -86,11 +121,11 @@ const hostOf = (u) => {
       <section v-for="d in days" :key="d.day" :aria-label="d.day">
         <h2>{{ d.day }}</h2>
         <ul class="card" role="list">
-          <li v-for="item in d.items" :key="item.url" class="row" role="listitem" :aria-label="item.title || item.url">
+          <li v-for="item in d.items" :key="item.url" class="row" role="listitem" :aria-label="item.title || item.url" @contextmenu="phone && ($event.preventDefault(), held(item))">
             <span class="time">{{ timeOf(item.lastVisit) }}</span>
             <a class="link" :href="item.url" :title="item.url" @click="open(item, $event)">
               <span class="title">{{ item.title || item.url }}</span>
-              <span class="host">{{ hostOf(item.url) }}</span>
+              <span class="host">{{ hostOf(item.url) }}<span class="when"> · {{ timeOf(item.lastVisit) }}</span></span>
             </a>
             <button type="button" class="icon-button remove" :aria-label="`Remove ${item.title || item.url} from history`" title="Remove from history" @click="remove(item)">
               <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m2 2 6 6M8 2 2 8" /></svg>
@@ -98,8 +133,9 @@ const hostOf = (u) => {
           </li>
         </ul>
       </section>
-      <button v-if="state.more" type="button" class="text-button more" @click="more">Show more</button>
+      <button v-if="state.more" type="button" class="text-button show-more" @click="more">Show more</button>
     </div></main>
+    <ActionSheet v-if="sheet" :name="sheet.name" :detail="sheet.detail" :tiles="sheet.tiles" :rows="sheet.rows" @close="sheet = null" />
   </div>
 </template>
 
@@ -233,9 +269,56 @@ h2 {
   text-align: center;
 }
 
-.more {
+.show-more {
   margin: 16px auto 0;
   display: block;
+}
+
+.when {
+  display: none;
+}
+
+/* A phone: the search and ⋮ fill the header; each row two lines, the title over the host
+   and its time, 56px, a finger's; Remove is in the row's hold. */
+.touch .header {
+  gap: 4px;
+  padding: 0 4px 0 16px;
+}
+
+.touch .more {
+  width: 48px;
+  height: 48px;
+}
+
+.touch .content {
+  padding: 4px 16px 24px;
+}
+
+.touch .row {
+  height: auto;
+  min-height: 56px;
+  padding: 6px 16px;
+}
+
+.touch .time,
+.touch .remove {
+  display: none;
+}
+
+.touch .link {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.touch .host {
+  overflow: hidden;
+  font-size: calc(12rem / 16);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.touch .when {
+  display: inline;
 }
 
 /* The tab and the address area name the page, so its heading is for screen readers. */

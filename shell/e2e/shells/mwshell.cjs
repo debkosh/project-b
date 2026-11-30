@@ -627,10 +627,16 @@ const H = 915;
 
   // The strip's × closes the active tab and goes to its neighbour in the group.
   await until(async () => (await regions()).active === g2);
+  await stripTabs.nth(1).tap();
+  await page.waitForTimeout(300);
+  check('a tap on the active favicon in the strip does nothing, so a second tap closes nothing', (await regions()).active === g2 && (await stripTabs.count()) === 3);
   await strip.getByRole('button', { name: /^Close / }).tap();
-  check('a tap on the active favicon in the strip closes it, and the strip goes to the next in the group', await until(async () => (await regions()).active === g3 && (await stripTabs.count()) === 2));
+  check('the × beside the active favicon closes it, and the strip goes to the next in the group', await until(async () => (await regions()).active === g3 && (await stripTabs.count()) === 2));
+  check('the × is a 48px target of its own', await strip.getByRole('button', { name: /^Close / }).boundingBox().then((b) => b.width >= 48 && b.height >= 48));
   await stripTabs.last().click({ button: 'right' });
-  check('a long press on a favicon closes its tab, and the group stays with its last tab', await until(async () => (await regions()).tabs.length === 3 && (await strip.isVisible()) && (await stripTabs.count()) === 1));
+  check('a long press on a favicon gives its card\'s menu, closing nothing', await until(() => cardMenu.isVisible()) && (await stripTabs.count()) === 2);
+  await cardMenu.getByRole('menuitem', { name: 'Close' }).tap();
+  check('its Close closes the tab, and the group stays with its last tab', await until(async () => (await regions()).tabs.length === 3 && (await strip.isVisible()) && (await stripTabs.count()) === 1 && !(await cardMenu.isVisible())));
   // A group of one: Close group closes its tab without asking; here Ungroup ends it, the tab kept.
   await strip.getByRole('button', { name: /^Group / }).tap();
   await until(() => groupSheet.isVisible());
@@ -1121,7 +1127,7 @@ const H = 915;
   const stalled = 'a-long-name-for-a-stalled-download-of-2026.zip';
   await fire('download', `https://example.com/files/${stalled}`);
   await fire('downloadsStall');
-  const barButtons = () => dlBar.getByRole('button').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label') || b.textContent.trim()));
+  const barButtons = () => dlBar.locator('.acts button').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label') || b.textContent.trim()));
   check('a running download has Pause and Cancel on its bar, and no Retry', await until(async () => (await barSaid()).at(-1) === stalled &&
     (await dlBar.isVisible()) && JSON.stringify(await barButtons()) === '["Pause","Cancel"]'), JSON.stringify([await barSaid(), await barButtons().catch(() => [])]));
   // The bar goes 2 seconds after its news: held, on its words, it stays for the checks and
@@ -1133,7 +1139,7 @@ const H = 915;
     (await dlBar.locator('.words').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)), await dlBar.innerText());
   const iconOf = (name) => dlBar.getByRole('button', { name }).locator('path').getAttribute('d');
   check('Pause and Cancel are icons, no words: two bars, and a square for Cancel, not a cross',
-    (await dlBar.getByRole('button').allTextContents()).every((t) => !t.trim()) &&
+    (await dlBar.locator('.acts button').allTextContents()).every((t) => !t.trim()) &&
     (await iconOf('Pause')) === 'M9 6v12M15 6v12' && (await iconOf('Cancel')) === 'M7 7h10v10H7z',
     JSON.stringify([await iconOf('Pause'), await iconOf('Cancel')]));
   const round = await dlBar.getByRole('button', { name: 'Cancel' }).evaluate((el) => {
@@ -1160,6 +1166,20 @@ const H = 915;
   check('and the lift does not pause it: the bar stays, with Pause', (await dlBar.isVisible()) && JSON.stringify(await barButtons()) === '["Pause","Cancel"]', JSON.stringify(await barButtons().catch(() => [])));
   await dlBar.getByRole('button', { name: 'Cancel' }).tap();
   check('Cancel stops it, and the bar goes', await until(async () => !(await dlBar.isVisible())), JSON.stringify(await barSaid()));
+  // A tap on the name: Downloads while it runs; the file once it's done.
+  await fire('download', 'https://example.com/files/named.zip');
+  await fire('downloadsStall');
+  await until(async () => (await barSaid()).at(-1) === 'named.zip' && (await dlBar.isVisible()));
+  await dlBar.locator('.name').tap();
+  check('a tap on a running download\'s name opens Downloads', await until(async () => (await active()).page === 'downloads'));
+  await fire('downloadsFail');
+  await lib.closeTab((await regions()).active);
+  await until(async () => (await active()).page !== 'downloads');
+  await fire('download', 'https://example.com/files/opened.zip');
+  await until(async () => (await barSaid()).at(-1) === 'opened.zip downloaded' && (await dlBar.isVisible()));
+  await dlBar.locator('.name').tap();
+  check('a tap on a done one\'s name opens the file', await until(async () => ((await regions()).openedFiles || []).some((f) => f.endsWith('opened.zip'))) && !(await dlBar.isVisible()),
+    JSON.stringify((await regions()).openedFiles));
   await fire('download', 'https://example.com/files/broken.zip');
   await fire('downloadsFail');
   check('a download that fails says so, with Retry', await until(async () => (await barSaid()).at(-1) === "Couldn't download broken.zip: the connection stopped" && (await dlBar.getByRole('button', { name: 'Retry' }).isVisible())), JSON.stringify(await barSaid()));

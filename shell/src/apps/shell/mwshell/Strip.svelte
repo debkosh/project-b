@@ -7,9 +7,10 @@
 
   // The group strip, while the active tab is in a group: the group's dot, which opens its
   // sheet; its tabs as favicons, the active one on a pill with an × on it; and + for a new
-  // tab in the group. A tap on a favicon goes to its tab, a tap on the active one closes
-  // it, and a long press closes any.
-  let { group, tabs, active, onsheet, onpick, onclosetab, onnewtab } = $props();
+  // tab in the group. A tap on a favicon goes to its tab; on the active one it does nothing,
+  // so a second tap closes nothing. The × on the active one closes it, and a hold on any
+  // gives its card's menu (oncard), as a hold on its card in the switcher does.
+  let { group, tabs, active, onsheet, onpick, onclosetab, onnewtab, oncard } = $props();
   let strip;
 
   // The active tab scrolled into view.
@@ -25,23 +26,25 @@
   </button>
   <div class="tabs" bind:this={strip}>
     {#each tabs as tab (tab.id)}
-      <!-- The active one closes at a tap: the whole 48px favicon is its close button, the
-           × on it only says so. -->
-      <button
-        class="tab"
-        class:on={tab.id === active}
-        data-tab={tab.id}
-        aria-label={tab.id === active ? `Close ${tabLabel(tab)}` : `Go to ${tabLabel(tab)}`}
-        aria-current={tab.id === active ? 'page' : undefined}
-        onclick={() => (tab.id === active ? onclosetab(tab.id) : onpick(tab.id))}
-        oncontextmenu={(e) => {
-          e.preventDefault();
-          onclosetab(tab.id);
-        }}
-      >
-        <Favicon {tab} />
-        {#if tab.id === active}<span class="x" aria-hidden="true"><Icon name="close" size={10} /></span>{/if}
-      </button>
+      <span class="slot" class:on={tab.id === active}>
+        <button
+          class="tab"
+          class:on={tab.id === active}
+          data-tab={tab.id}
+          aria-label={tab.id === active ? tabLabel(tab) : `Go to ${tabLabel(tab)}`}
+          aria-current={tab.id === active ? 'page' : undefined}
+          onclick={() => tab.id !== active && onpick(tab.id)}
+          oncontextmenu={(e) => {
+            e.preventDefault();
+            oncard(tab.id);
+          }}
+        >
+          <Favicon {tab} />
+        </button>
+        {#if tab.id === active}
+          <button class="x" aria-label="Close {tabLabel(tab)}" onclick={() => onclosetab(tab.id)}><Icon name="close" size={10} /></button>
+        {/if}
+      </span>
     {/each}
     <button class="add" aria-label="New tab in group" onclick={onnewtab}><Icon name="plus" /></button>
   </div>
@@ -90,8 +93,8 @@
     border-radius: 50%;
   }
 
-  /* The active favicon on a pill inside its target. */
-  .tab.on::before {
+  /* The active favicon on a pill inside its target, its × beside it on the same pill. */
+  .slot.on::before {
     content: '';
     position: absolute;
     inset: 4px;
@@ -105,13 +108,13 @@
     position: relative;
   }
 
-  .x {
-    position: absolute;
-    top: 0;
-    right: 0;
-    display: grid;
+  .slot {
+    position: relative;
+    flex: none;
+    display: flex;
   }
 
+  /* The active tab's close, beside it: a small mark in its own 48px target. */
   .x :global(svg) {
     box-sizing: content-box;
     padding: 2px;
