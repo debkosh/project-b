@@ -4,7 +4,7 @@
 // The region markers are directives: createApp(App).directive('shell', vShell)
 // .directive('drag', vDrag).directive('page', vPage).
 
-import { computed, nextTick, reactive } from 'vue';
+import { computed, nextTick, onBeforeUnmount, reactive, watchEffect } from 'vue';
 import * as sdk from './shell.js';
 import { drag, page, shell } from './regions.js';
 
@@ -16,7 +16,22 @@ export { closeFind, findNext, findText } from './find.js';
 export { openPin, pinTab, unpin } from './pins.js';
 export { requestBarMenu, requestMenu, runMenuItem } from './menu.js';
 export { chooseSuggestion, suggest, suggestionKinds, typedFirst } from './suggest.js';
-export { bookmark, folders, isBookmarked, removeBookmark, saveBookmark, topFolder } from './bookmarks.js';
+export { bookmark, folders, foldersAtATime, isBookmarked, removeBookmark, saveBookmark, searchBookmarks, topFolder } from './bookmarks.js';
+export { asksFolders } from './folders.js';
+import { showFolders, wholeTree as whole } from './folders.js';
+
+// showingFolders says, while the component that calls it in its setup is there, the folders
+// it shows: ids() is read as an effect, so a change of folder tells Go (folders.js). For a
+// shell that asks for a folder at a time; for one with the whole tree it does nothing.
+export function showingFolders(ids) {
+  const key = {};
+  watchEffect(() => showFolders(key, ids()));
+  onBeforeUnmount(() => showFolders(key, []));
+}
+
+// wholeTree is every folder and bookmark, asked of Go once for a part that searches them all
+// itself (folders.js).
+export const wholeTree = () => whole(state);
 
 export const state = reactive({ ...sdk.state });
 sdk.onChange((fields) => Object.assign(state, fields));

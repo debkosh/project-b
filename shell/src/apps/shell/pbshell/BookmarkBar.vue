@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ContextMenu from '@/ui/ContextMenu.vue';
-import { send, state } from '@/sdk/vue.js';
+import { asksFolders, searchBookmarks, send, showingFolders, state } from '@/sdk/vue.js';
 import { host, openGroup, under } from './bookmarks.js';
 import SiteMark from './SiteMark.vue';
 import { byId, childrenOf } from '@/ui/bookmarks.js';
@@ -32,27 +32,49 @@ const tints = useTints();
 const folderColour = (id) => (tints.value, folderMark(id, 'bar'));
 const folderIcon = '<path d="M2.5 4.5a1 1 0 0 1 1-1h3l1.5 1.5h4.5a1 1 0 0 1 1 1v5.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/>';
 
-// A bookmark as a menu item, and a folder as a submenu of every bookmark it holds: a menu
-// goes one submenu deep.
-const item = (e) =>
+// Every bookmark in each of the folders among entries, and in their folders: the shell's own
+// tree has them; a shell asking for a folder at a time asks Go, as the menu opens.
+async function underEach(entries) {
+  const out = new Map();
+  for (const e of entries) {
+    if (e.kind !== 'folder') continue;
+    out.set(e.id, asksFolders() ? (await searchBookmarks('', e.id, 0, 1000)).found : under(state.bookmarks, e.id));
+  }
+  return out;
+}
+
+// A bookmark as a menu item, and a folder as a submenu of every bookmark it holds, from
+// subs: a menu goes one submenu deep.
+const item = (e, subs) =>
   e.kind === 'folder'
-    ? { label: label(e), icon: folderIcon, items: under(state.bookmarks, e.id).map((b) => ({ label: label(b), run: () => load(b.url) })) }
+    ? { label: label(e), icon: folderIcon, items: (subs.get(e.id) || []).map((b) => ({ label: label(b), run: () => load(b.url) })) }
     : { label: label(e), run: () => load(e.url) };
 
+const items = async (entries) => {
+  const subs = await underEach(entries);
+  return entries.map((e) => item(e, subs));
+};
+
 // A folder's menu: what it holds, then Open all as a group for its own bookmarks.
-function folderItems(f) {
+async function folderItems(f) {
   const inside = childrenOf(state.bookmarks, f.id);
   const marks = inside.filter((e) => e.kind === 'bookmark');
-  const out = inside.map(item);
+  const out = await items(inside);
   if (marks.length) out.push({ separator: true }, { label: 'Open all as a group', run: () => openGroup(marks.map((e) => e.url), f.title) });
   if (!out.length) out.push({ label: 'This folder is empty', disabled: true });
   return out;
 }
 
+// The bar's folder, and each folder on it, whose menu lists what it holds.
+showingFolders(() => [folder.value, ...entries.value.filter((e) => e.kind === 'folder').map((e) => e.id)]);
+
 const menu = ref(null);
-function openMenu(items, label, e) {
+// openMenu opens the menu that making gives, under the button pressed: where it is, and how
+// it was pressed, are read before the items, which may wait on Go.
+async function openMenu(making, label, e) {
   const r = e.currentTarget.getBoundingClientRect();
-  menu.value = { items, label, x: r.left, y: r.bottom + 4, keyboard: !e.clientX && !e.clientY };
+  const keyboard = !e.clientX && !e.clientY;
+  menu.value = { items: await making, label, x: r.left, y: r.bottom + 4, keyboard };
 }
 
 // How many chips fit, the rest going in the » menu, which then takes room of its own.
@@ -100,7 +122,7 @@ const hidden = computed(() => entries.value.slice(fits.value));
         <svg v-if="e.kind === 'folder'" class="drop" width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="m1.5 3 2.5 2.5L6.5 3" /></svg>
       </button>
     </div>
-    <button v-if="hidden.length" type="button" class="icon-button more" aria-label="More bookmarks" aria-haspopup="menu" @click="openMenu(hidden.map(item), 'More bookmarks', $event)">»</button>
+    <button v-if="hidden.length" type="button" class="icon-button more" aria-label="More bookmarks" aria-haspopup="menu" @click="openMenu(items(hidden), 'More bookmarks', $event)">»</button>
     <ContextMenu v-if="menu" v-shell :items="menu.items" :x="menu.x" :y="menu.y" :label="menu.label" :keyboard="menu.keyboard" @close="menu = null" />
   </div>
 </template>

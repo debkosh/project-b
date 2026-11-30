@@ -9,7 +9,8 @@ import { useTints } from '@/ui/useTints.js';
 // chosen marked, and on the right its bookmarks that hold what is typed, then those
 // elsewhere after a rule, each saying its folder when it isn't the one chosen. The keys are
 // the box's; this draws, and says what a press chose. The keys it has are in its foot.
-const props = defineProps({ id: String, folders: Array, at: Number, results: Array, highlight: Number, typed: Boolean });
+// loading is set until the bookmarks searched have come: nothing is said of none meanwhile.
+const props = defineProps({ id: String, folders: Array, at: Number, results: Array, highlight: Number, typed: Boolean, loading: Boolean });
 const emit = defineEmits(['folder', 'hover', 'choose']);
 
 // What the keys choose stays in sight.
@@ -59,7 +60,7 @@ watch(
             <span v-if="r.folder" class="where">in {{ r.folder }}</span>
           </li>
         </template>
-        <li v-if="!results.length" class="none" role="presentation">{{ typed ? 'No bookmarks hold that' : 'No bookmarks in this folder' }}</li>
+        <li v-if="!results.length && !loading" class="none" role="presentation">{{ typed ? 'No bookmarks hold that' : 'No bookmarks in this folder' }}</li>
       </ul>
     </div>
     <div class="keys" aria-hidden="true">
