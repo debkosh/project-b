@@ -19,9 +19,10 @@ func main() {
 	n := flag.Int("n", 5, "runs of each profile; the median is shown")
 	flag.Parse()
 	light, heavy := runs(perf.Light, *n), runs(perf.Heavy, *n)
-	fmt.Printf("%-28s %10s %10s %10s %10s\n", "section", "light", "bytes", "heavy", "bytes")
+	fmt.Printf("%-28s %10s %10s %10s %10s %10s %10s\n", "section", "light", "held", "bytes", "heavy", "held", "bytes")
 	for i := range light {
-		fmt.Printf("%-28s %10s %10d %10s %10d\n", light[i].Section, ms(light[i].Time), light[i].Bytes, ms(heavy[i].Time), heavy[i].Bytes)
+		l, h := light[i], heavy[i]
+		fmt.Printf("%-28s %10s %10s %10d %10s %10s %10d\n", l.Section, ms(l.Time), ms(l.Held), l.Bytes, ms(h.Time), ms(h.Held), h.Bytes)
 	}
 }
 
@@ -40,12 +41,13 @@ func runs(p perf.Profile, n int) []perf.Took {
 	}
 	out := all[0]
 	for i := range out {
-		ts := []time.Duration{}
+		ts, hs := []time.Duration{}, []time.Duration{}
 		for _, r := range all {
-			ts = append(ts, r[i].Time)
+			ts, hs = append(ts, r[i].Time), append(hs, r[i].Held)
 		}
 		slices.Sort(ts)
-		out[i].Time = ts[len(ts)/2]
+		slices.Sort(hs)
+		out[i].Time, out[i].Held = ts[len(ts)/2], hs[len(hs)/2]
 	}
 	return out
 }
