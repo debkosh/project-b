@@ -2293,8 +2293,7 @@ def links_to_other_apps():
     served.clear()
     tap(middle(see("page", text="no app")))
     check("an intent: link to an app the phone hasn't loads its fallback", asked("/b"), str(served))
-    # Last: the page loaded after a script's dropped tel: is often never drawn, on main too
-    # (docs/outside-links.md, Not here yet).
+    # Its page stays blank, as in Chrome: the script runs before the rest of the page is drawn.
     go(BASE + "/phone-script")
     asked("/phone-script")
     time.sleep(3)
