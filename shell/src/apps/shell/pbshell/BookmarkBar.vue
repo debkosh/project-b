@@ -4,6 +4,7 @@ import ContextMenu from '@/ui/ContextMenu.vue';
 import { send, state } from '@/sdk/vue.js';
 import { host, openGroup, under } from './bookmarks.js';
 import SiteMark from './SiteMark.vue';
+import { byId, childrenOf } from '@/ui/bookmarks.js';
 import { folderMark } from '@/ui/tint.js';
 import { useTints } from '@/ui/useTints.js';
 
@@ -16,9 +17,9 @@ import { useTints } from '@/ui/useTints.js';
 
 const folder = computed(() => {
   const id = state.prefs.bookmarksBarFolder;
-  return id && state.bookmarks.some((e) => e.id === id && e.kind === 'folder') ? id : '';
+  return id && byId(state.bookmarks, id)?.kind === 'folder' ? id : '';
 });
-const entries = computed(() => state.bookmarks.filter((e) => e.parent === folder.value));
+const entries = computed(() => childrenOf(state.bookmarks, folder.value));
 
 const label = (e) => e.title || (e.kind === 'folder' ? 'Folder' : host(e.url));
 
@@ -40,7 +41,7 @@ const item = (e) =>
 
 // A folder's menu: what it holds, then Open all as a group for its own bookmarks.
 function folderItems(f) {
-  const inside = state.bookmarks.filter((e) => e.parent === f.id);
+  const inside = childrenOf(state.bookmarks, f.id);
   const marks = inside.filter((e) => e.kind === 'bookmark');
   const out = inside.map(item);
   if (marks.length) out.push({ separator: true }, { label: 'Open all as a group', run: () => openGroup(marks.map((e) => e.url), f.title) });
