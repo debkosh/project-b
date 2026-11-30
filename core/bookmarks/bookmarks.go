@@ -70,6 +70,10 @@ type Manager struct {
 	onChanged []func()
 	// edits counts the changes, for a sync's reload to tell one made while it read.
 	edits int
+	// newest is List's answer, made once after each change: the address field asks for it
+	// at every letter typed, and sorting thousands of bookmarks each time showed in its
+	// time (core/perf's big profile).
+	newest []Entry
 }
 
 // New returns the bookmarks of the profile folder dir, kept in st and read here, as they are
@@ -199,15 +203,20 @@ func (m *Manager) All() []Entry {
 	return out
 }
 
-// List is every bookmark, in no folder in particular, the newest first.
+// List is every bookmark, in no folder in particular, the newest first. The list is shared
+// until the next change: a caller reads it and doesn't change it.
 func (m *Manager) List() []Entry {
-	var out []Entry
+	if m.newest != nil {
+		return m.newest
+	}
+	out := []Entry{}
 	for _, e := range m.entries {
 		if e.Kind == KindBookmark {
 			out = append(out, e)
 		}
 	}
 	slices.SortStableFunc(out, func(a, b Entry) int { return cmp.Compare(b.Added, a.Added) })
+	m.newest = out
 	return out
 }
 
@@ -422,6 +431,7 @@ func (m *Manager) find(url string) int {
 // changed tells the subscribers.
 func (m *Manager) changed() {
 	m.edits++
+	m.newest = nil
 	for _, f := range m.onChanged {
 		f()
 	}
