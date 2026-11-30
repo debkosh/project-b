@@ -15,6 +15,9 @@ type index struct {
 	children, ordered map[string][]Entry
 	urls              map[string]bool
 	folders           []Folder
+	// text is each bookmark's title and address, lowercased, for Search: made at the first
+	// search after a change.
+	text map[string]string
 }
 
 // Folder is a folder as a shell lists it: where it is, how many bookmarks it holds, in it
@@ -116,12 +119,23 @@ func (m *Manager) Children(id string) []Entry {
 }
 
 // Search is up to limit bookmarks in folder id and the folders in it, "" for all, whose
-// title or address holds every word of text, in the order the shells list a folder's
-// bookmarks: each folder's own folders first, then its bookmarks; from skips the first
-// found. more says there are others after them. No text finds every one.
+// title or address holds every word of text, each with the slip the search fields forgive
+// (match.go), in the order the shells list a folder's bookmarks: each folder's own folders
+// first, then its bookmarks; from skips the first found. more says there are others after
+// them. No text finds every one.
 func (m *Manager) Search(text, id string, from, limit int) (found []Entry, more bool) {
 	x := m.indexed()
-	words := strings.Fields(strings.ToLower(text))
+	words := terms(text)
+	if len(words) > 0 && x.text == nil {
+		x.text = map[string]string{}
+		for _, es := range x.children {
+			for _, e := range es {
+				if e.Kind == KindBookmark {
+					x.text[e.ID] = strings.ToLower(e.Title + " " + e.URL)
+				}
+			}
+		}
+	}
 	found = []Entry{}
 	n := 0
 	var walk func(id string, seen map[string]bool) bool
@@ -137,7 +151,7 @@ func (m *Manager) Search(text, id string, from, limit int) (found []Entry, more 
 				}
 				continue
 			}
-			if !holds(e, words) {
+			if !holds(x.text[e.ID], words) {
 				continue
 			}
 			if n++; n <= from {
@@ -155,14 +169,10 @@ func (m *Manager) Search(text, id string, from, limit int) (found []Entry, more 
 	return found, more
 }
 
-// holds is whether e's title or address has every word.
-func holds(e Entry, words []string) bool {
-	if len(words) == 0 {
-		return true
-	}
-	t := strings.ToLower(e.Title + " " + e.URL)
+// holds is whether text, a bookmark's, has every word.
+func holds(text string, words []string) bool {
 	for _, w := range words {
-		if !strings.Contains(t, w) {
+		if !has(text, w) {
 			return false
 		}
 	}

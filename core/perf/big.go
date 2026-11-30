@@ -212,6 +212,10 @@ func Sections(dir string) []Took {
 			out = append(out, r.measure("bookmarks page: search", "bookmarkSearch", func() {
 				r.A.PageMessage(page, p, []byte(`{"t":"bookmarkSearch","id":1,"text":"topic 3"}`))
 			}))
+			// A slip in a word that finds one: every bookmark read, each with the slips tried.
+			out = append(out, r.measure("bookmarks page: a slip", "bookmarkSearch", func() {
+				r.A.PageMessage(page, p, []byte(`{"t":"bookmarkSearch","id":2,"text":"bokmark 4999 abuot"}`))
+			}))
 		}
 	}
 	out = append(out, r.measure("history page: search", "items", func() {
