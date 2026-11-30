@@ -7,7 +7,9 @@
 // Mobile on a phone, whose CPU is slowed four times as a mid phone's is.
 // With the heavy profile each section's busy time stays under a budget, 200 ms on a desktop
 // and 400 ms on the slowed phone: twice what the slowest takes on a quiet Mac, where Settings'
-// Passwords took 0.8 s and 2.9 s before its list was drawn as it is scrolled.
+// Passwords took 0.8 s and 2.9 s before its list was drawn as it is scrolled. And no single
+// task (Chromium's long tasks, in the window and its frames) holds the main thread over
+// 100 ms on a desktop or 150 ms on the phone, where Passwords held it 1.75 s at once.
 // Run: node shell/e2e/big-profile.cjs [desktop|phone] [heavy|light]   (after `npm run build`);
 // with none, both layouts with the heavy profile. It prints one line per section:
 // "time <section> <wall ms> <busy ms>", and PB_PROFILE=<section> prints where that one went.
@@ -26,6 +28,8 @@ if (!process.argv[2]) {
 
 const [layout, size = 'heavy'] = process.argv.slice(2);
 const budget = layout === 'phone' ? 400 : 200;
+// And no one task holds the main thread longer than this: a page stuck that long is felt.
+const longestTask = layout === 'phone' ? 150 : 100;
 const phone = layout === 'phone';
 const lib = require('./lib.cjs');
 const { regions, until, fire } = lib;
@@ -39,6 +43,23 @@ execFileSync('go', ['run', '-tags', 'sqlite_fts5', './perf/cmd/seed', `-dir=${li
   const page = await browser.newPage({ viewport, hasTouch: phone });
   const errors = [];
   lib.watch(page, errors);
+  // Every task of 50 ms or more, in the window and each frame in it, kept in the window's
+  // longTasks: a task that long holds the main thread, and the page feels stuck meanwhile.
+  await page.addInitScript(() => {
+    const into = () => {
+      try {
+        return (window.top.longTasks ||= []);
+      } catch {
+        return [];
+      }
+    };
+    new PerformanceObserver((l) => into().push(...l.getEntries().map((e) => e.duration))).observe({ type: 'longtask' });
+  });
+  const longest = () => page.evaluate(() => {
+    const all = window.longTasks || [];
+    window.longTasks = [];
+    return Math.round(Math.max(0, ...all));
+  });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Performance.enable');
   if (phone) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -46,6 +67,7 @@ execFileSync('go', ['run', '-tags', 'sqlite_fts5', './perf/cmd/seed', `-dir=${li
   const results = [];
   // time runs act, then waits for done, and keeps the wall time and the main thread's.
   const time = async (section, act, done, ms = 20000) => {
+    await longest();
     const b0 = await busy();
     // PB_PROFILE=<section> prints where that section's main thread went, by function.
     const profiling = process.env.PB_PROFILE === section;
@@ -61,6 +83,7 @@ execFileSync('go', ['run', '-tags', 'sqlite_fts5', './perf/cmd/seed', `-dir=${li
     // What the window does once it has it: drawing, and any work the answer started.
     await lib.settle(page);
     const b = (await busy()) - b0;
+    const held = await longest();
     if (profiling) {
       const { profile } = await cdp.send('Profiler.stop');
       const self = new Map();
@@ -93,10 +116,11 @@ execFileSync('go', ['run', '-tags', 'sqlite_fts5', './perf/cmd/seed', `-dir=${li
       }
       for (const [k, ms] of [...callers].sort((a, b) => b[1] - a[1]).slice(0, 8)) console.log(`caller ${ms.toFixed(1).padStart(7)} ms  ${k}`);
     }
-    results.push([section, wall, Math.round(b)]);
-    console.log(`time ${section.padEnd(28)} ${String(wall).padStart(6)} ${String(Math.round(b)).padStart(6)}${ok ? '' : '  (never came)'}`);
+    results.push([section, wall, Math.round(b), held]);
+    console.log(`time ${section.padEnd(28)} ${String(wall).padStart(6)} ${String(Math.round(b)).padStart(6)} ${String(held).padStart(6)}${ok ? '' : '  (never came)'}`);
     lib.check(`${section} came`, ok);
     if (size === 'heavy') lib.check(`${section} keeps under ${budget} ms of the main thread with a profile of years`, b <= budget, `${Math.round(b)} ms`);
+    if (size === 'heavy') lib.check(`${section} holds the main thread under ${longestTask} ms at a time with a profile of years`, held <= longestTask, `${held} ms`);
     if (!ok) console.log(errors.join('\n'));
     if (!ok) await page.screenshot({ path: `${lib.out}/big-profile-${layout}-${section.replace(/\W+/g, '-')}.png` });
   };
