@@ -25,6 +25,9 @@ func (a *App) suggestSources() suggest.Sources {
 		}
 		return out
 	}
+	// The bookmarks as suggestions see them, made once after each change.
+	var marks []suggest.Bookmark
+	a.Bookmarks.OnChanged(func() { marks = nil })
 	return suggest.Sources{
 		Tabs: func(w engine.WindowID) []suggest.Tab {
 			active := a.Tabs.ActiveIn(w)
@@ -53,12 +56,14 @@ func (a *App) suggestSources() suggest.Sources {
 			return e.Name, e.For
 		},
 		Bookmarks: func() []suggest.Bookmark {
-			list := a.Bookmarks.List()
-			out := make([]suggest.Bookmark, len(list))
-			for i, b := range list {
-				out[i] = suggest.Bookmark{Title: b.Title, URL: b.URL}
+			if marks == nil {
+				list := a.Bookmarks.List()
+				marks = make([]suggest.Bookmark, len(list))
+				for i, b := range list {
+					marks[i] = suggest.Bookmark{Title: b.Title, URL: b.URL}
+				}
 			}
-			return out
+			return marks
 		},
 	}
 }
