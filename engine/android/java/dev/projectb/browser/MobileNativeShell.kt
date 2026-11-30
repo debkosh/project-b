@@ -100,6 +100,15 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var sheetGroup = ""
     private var askClose = false
     private var cardTab = 0L
+    // Where the card's menu was opened from: the switcher, which it goes back to, or the strip.
+    private var cardFrom = "switcher"
+    // What a hold gave (docs/shells.md, What a hold gives): the sheet's name, the sheet it
+    // goes back to once done, and what fills it.
+    private var heldName = ""
+    private var heldBack = ""
+    private var heldFill: (Sheet) -> Unit = {}
+    // The address field was held: the focus the press gives it after is not an edit.
+    private var addressHeld = false
     // The bars while the page scrolls down: away, sliding off the screen, then gone, their
     // room given to the page in one step, so the page is resized once and not every frame.
     // Back with the page scrolling up, another tab, the address or a sheet.
@@ -177,7 +186,13 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             contentDescription = "Address"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-            setOnFocusChangeListener { _, has -> if (has) begin() else end() }
+            setOnFocusChangeListener { _, has ->
+                when {
+                    has && addressHeld -> post { clearFocus() }
+                    has -> begin()
+                    else -> end()
+                }
+            }
             setOnEditorActionListener { _, action, event ->
                 val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
                 if (action == EditorInfo.IME_ACTION_GO || enter) { go(text.toString()); true } else false
@@ -224,6 +239,25 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         // shell's do, so every target is Android's least.
         toolbar.addView(pill, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) })
         count.setOnClickListener { open(if (sheet == "switcher") "" else "switcher") }
+        count.setOnLongClickListener { holdCount(); true }
+        // Held at rest, the field gives its own sheet, not the system's selection.
+        address.setOnTouchListener { _, e ->
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) addressHeld = false
+            false
+        }
+        address.setOnLongClickListener {
+            if (editing) return@setOnLongClickListener false
+            addressHeld = true
+            holdAddress()
+            true
+        }
+        downloadBar.onName = { m ->
+            if (m.optString("state") == "done") downloadAct(m, "open")
+            else {
+                hideNews()
+                send(JSONObject().put("t", "run").put("text", "downloads.show"))
+            }
+        }
         menu.setOnClickListener { open(if (sheet == "menu") "" else "menu") }
         toolbar.addView(count, LinearLayout.LayoutParams(dp(48), dp(48)))
         toolbar.addView(menu, LinearLayout.LayoutParams(dp(48), dp(48)))
@@ -716,6 +750,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             "group" -> groupSheetView()
             "card" -> cardSheet()
             "link" -> linkSheetView()
+            "held" -> Sheet(context, heldName, palette) { back(heldBack) }.also { heldFill(it) }
             "bookmark" -> bookmarkSheetView()
             "ask" -> askSheetView()
             else -> null
@@ -873,6 +908,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         override fun newTab() = this@MobileNativeShell.newTab(0)
         override fun card(id: Long) {
             cardTab = id
+            cardFrom = "switcher"
             open("card")
         }
         override fun group(id: String) = openGroup(id, false)
@@ -881,6 +917,16 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             workspace = id
             draw()
         }
+        override fun holdGroup(id: String) = this@MobileNativeShell.holdGroup(id)
+        override fun holdWorkspace(id: String) = this@MobileNativeShell.holdWorkspace(id)
+        override fun dropTab(id: Long, onto: Long, group: String?) {
+            val into = group ?: groups.firstOrNull { Switcher.inGroup(it, onto) }?.getString("id")
+            send(if (into != null) JSONObject().put("t", "addToGroup").put("id", id).put("group", into)
+                 else JSONObject().put("t", "createGroup").put("ids", JSONArray().put(onto).put(id)))
+        }
+        override fun moveGroup(group: String, before: Long) {
+            send(JSONObject().put("t", "moveGroup").put("group", group).put("id", before))
+        }
     }
 
     private inner class StripActions : Strip.Actions {
@@ -888,6 +934,11 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         override fun pick(id: Long) = this@MobileNativeShell.pick(id)
         override fun closeTab(id: Long) = closeTabs(listOf(id))
         override fun newTabInGroup() = newTab(active)
+        override fun card(id: Long) {
+            cardTab = id
+            cardFrom = ""
+            open("card")
+        }
     }
 
     private fun openGroup(id: String, ask: Boolean) {
@@ -922,10 +973,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val same = groups.filter { it !== own && (Switcher.memberTabs(it, tabs).firstOrNull()?.optString("workspace") ?: "") == tab.optString("workspace") }
         val s = Sheet(context, "Tab", palette) { open("") }
         cardMenu(s, palette, tab, own != null, same,
-            add = { send(JSONObject().put("t", "addToGroup").put("id", cardTab).put("group", it)); open("switcher") },
+            add = { send(JSONObject().put("t", "addToGroup").put("id", cardTab).put("group", it)); back(cardFrom) },
             newGroup = { newTab(cardTab) },
-            remove = { send(JSONObject().put("t", "removeFromGroup").put("id", cardTab)); open("switcher") },
-            close = { closeTabs(listOf(cardTab)); if (sheet == "card") open("switcher") })
+            remove = { send(JSONObject().put("t", "removeFromGroup").put("id", cardTab)); back(cardFrom) },
+            close = { closeTabs(listOf(cardTab)); if (sheet == "card") back(cardFrom) })
         return s
     }
 
@@ -942,9 +993,134 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             send(fields)
         }, choose = { item ->
             send(JSONObject().put("t", "contextMenuChoose").put("id", m.optInt("id")).put("item", item))
+            if (item == "link.copy") copied()
             open("")
+        }, copy = { address ->
+            closed()
+            open("")
+            copyLink(address)
         })
         return s
+    }
+
+    // MARK: What a hold gives
+
+    // Opens a held thing's sheet: name for a screen reader, back the sheet it goes back to.
+    private fun hold(name: String, back: String = "", fill: (Sheet) -> Unit) {
+        heldName = name
+        heldBack = back
+        heldFill = fill
+        open("held")
+    }
+
+    // Back to where a held sheet came from: the switcher keeps the workspace it showed.
+    private fun back(to: String) {
+        val shown = workspace
+        open(to)
+        if (to == "switcher") {
+            workspace = shown
+            draw()
+        }
+    }
+
+    // The sheet a link in the page gives, for anything else that is a page: New tab, In group,
+    // Copy link and Share, the shell's own, then the thing's own rows.
+    private fun holdLink(url: String, title: String, extra: List<HeldRow> = emptyList()) {
+        val ids = JSONArray()
+        for (id in listOf("link.newTab", "link.copy", "link.share")) ids.put(JSONObject().put("id", id))
+        val menu = JSONObject().put("link", url).put("linkText", title).put("tab", active).put("actions", ids)
+        hold("Link") { s ->
+            linkSheet(s, palette, menu, workspaces, open = { fields ->
+                open("")
+                fields.put("t", "newTab")
+                send(fields)
+            }, choose = { item ->
+                open("")
+                if (item == "link.copy") copyLink(url) else send(JSONObject().put("t", "shareText").put("text", url))
+            }, copy = { open(""); copyLink(it) }, extra = extra)
+        }
+    }
+
+    private fun copyLink(url: String) {
+        send(JSONObject().put("t", "copyText").put("text", url))
+        copied()
+    }
+
+    // Link copied, said as Chrome says it; from Android 13 the system says it itself.
+    private fun copied() {
+        if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "Link copied", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    // The tab count's: New tab, New tab in group while in one, and Close this tab.
+    private fun holdCount() = hold("Tab actions") { s ->
+        rowsSheet(s, palette, "", listOfNotNull(
+            HeldRow("plus", "New tab") { newTab(0) },
+            if (activeGroup() != null) HeldRow("group", "New tab in group") { newTab(active) } else null,
+            HeldRow("close", "Close this tab") { open(""); closeTabs(listOf(active)) },
+        ))
+    }
+
+    // The address's, at rest: Copy link, Share, and Paste and go, which goes where the
+    // clipboard's text says.
+    private fun holdAddress() {
+        val url = activeTab()?.optString("url") ?: ""
+        hold("Address actions") { s ->
+            rowsSheet(s, palette, url, listOfNotNull(
+                if (url.isNotEmpty()) HeldRow("copy", "Copy link") { open(""); copyLink(url) } else null,
+                if (url.isNotEmpty()) HeldRow("share", "Share") { open(""); send(JSONObject().put("t", "shareText").put("text", url)) } else null,
+                HeldRow("fill", "Paste and go") {
+                    open("")
+                    val clip = (context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip
+                    val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString() ?: ""
+                    go(text)
+                },
+            ))
+        }
+    }
+
+    // The colours a group or a workspace can take, the one it has marked.
+    private fun colourRows(current: String, pick: (String) -> Unit) =
+        palette.hues.map { h -> HeldRow(null, h.name, dot = h.color, current = h.color == current) { back("switcher"); pick(h.color) } }
+
+    // A group card's, in the switcher: Rename, Colour, Ungroup and Close group.
+    private fun holdGroup(id: String) {
+        val g = groups.firstOrNull { it.getString("id") == id } ?: return
+        val name = Switcher.groupLabel(g)
+        hold("Group actions", "switcher") { s ->
+            rowsSheet(s, palette, name, listOf(
+                HeldRow("edit", "Rename", name = g.optString("name")) { v ->
+                    back("switcher")
+                    if (v.isNotEmpty()) send(JSONObject().put("t", "editGroup").put("group", id).put("name", v))
+                },
+                HeldRow(null, "Colour", dot = g.optString("color")) {
+                    hold("Colour", "switcher") { c -> rowsSheet(c, palette, name, colourRows(g.optString("color")) { color ->
+                        send(JSONObject().put("t", "editGroup").put("group", id).put("color", color))
+                    }) }
+                },
+                HeldRow("tab", "Ungroup") { back("switcher"); send(JSONObject().put("t", "ungroup").put("group", id)) },
+                HeldRow("close", "Close group", danger = true) { openGroup(id, true) },
+            ))
+        }
+    }
+
+    // A workspace chip's: Rename, Colour and Workspace settings.
+    private fun holdWorkspace(id: String) {
+        val w = workspaces.firstOrNull { it.optString("id") == id } ?: return
+        val name = w.optString("name")
+        hold("Workspace actions", "switcher") { s ->
+            rowsSheet(s, palette, name, listOf(
+                HeldRow("edit", "Rename", name = name) { v ->
+                    back("switcher")
+                    if (v.isNotEmpty()) send(JSONObject().put("t", "renameWorkspace").put("workspace", id).put("text", v))
+                },
+                HeldRow(null, "Colour", dot = w.optString("color", "#9aa0a6")) {
+                    hold("Colour", "switcher") { c -> rowsSheet(c, palette, name, colourRows(w.optString("color")) { color ->
+                        send(JSONObject().put("t", "editWorkspace").put("workspace", id).put("text", name).put("color", color))
+                    }) }
+                },
+                HeldRow("settings", "Workspace settings") { open(""); send(JSONObject().put("t", "openWorkspaceSettings")) },
+            ))
+        }
     }
 
     // The star's panel for the bookmark Go named, while it is still one.
@@ -1061,6 +1237,13 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 }
             }
             asButton(row, "Go to ${title.ifEmpty { url }}")
+            // Held, the link sheet, with Remove from history for a page from history.
+            if (url.isNotEmpty() && item.optString("kind") != "search") row.setOnLongClickListener {
+                holdLink(url, title, if (item.optString("kind") == "history") listOf(
+                    HeldRow("close", "Remove from history", danger = true) { open(""); send(JSONObject().put("t", "forgetPage").put("url", url)) },
+                ) else emptyList())
+                true
+            }
             row.addView(IconView(context, if (title.isNotEmpty()) "globe" else "search", palette.icon), LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(16) })
             val lines = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             lines.addView(label(context, 14f, palette.text).apply { text = title.ifEmpty { url } })
@@ -1189,7 +1372,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
     }
 
-    /** The bar: a swipe sideways along it goes to the tab before or after. */
+    /**
+     * The bar: a swipe sideways along it goes to the tab before or after; a swipe up along the
+     * bar at the foot opens the switcher, and a drag down along the bar on top reloads.
+     */
     private inner class Toolbar(context: Context) : Bar(context) {
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
         private var x0 = 0f
@@ -1197,8 +1383,15 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
         override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y }
-                MotionEvent.ACTION_MOVE -> if (!editing && abs(e.x - x0) > slop && abs(e.x - x0) > 2 * abs(e.y - y0)) return true
+                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = abs(e.rawX - x0)
+                    val dy = abs(e.rawY - y0)
+                    if (!editing && ((dx > slop && dx > 2 * dy) || (dy > slop && dy > 2 * dx))) {
+                        parent.requestDisallowInterceptTouchEvent(true)
+                        return true
+                    }
+                }
             }
             return false
         }
@@ -1206,8 +1399,15 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(e: MotionEvent): Boolean {
             if (e.actionMasked == MotionEvent.ACTION_UP) {
-                val dx = e.x - x0
-                if (abs(dx) > dpf(48) && abs(dx) > 2 * abs(e.y - y0)) swipe(if (dx < 0) 1 else -1)
+                val dx = e.rawX - x0
+                val dy = e.rawY - y0
+                val top = addressBarPosition == "top"
+                when {
+                    abs(dx) > dpf(48) && abs(dx) > 2 * abs(dy) -> swipe(if (dx < 0) 1 else -1)
+                    !top && dy < -dpf(40) && abs(dy) > 2 * abs(dx) -> if (sheet != "switcher") open("switcher")
+                    top && dy > dpf(40) && abs(dy) > 2 * abs(dx) && activeTab()?.optString("url").isNullOrEmpty().not() ->
+                        send(JSONObject().put("t", "reload"))
+                }
             }
             return true
         }
