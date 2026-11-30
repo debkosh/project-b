@@ -7,7 +7,8 @@
   // and closing the sheet. A row with ask asks first, in a small dialog over the sheet
   // ({ title, yes }); a row with name turns the sheet into a field for a new name
   // ({ value, onsave }), saved on Enter or Save. label names the sheet for a screen reader.
-  let { label, head = '', rows, onclose } = $props();
+  // head is its name, and sub, when given, an address under it, as the link sheet's head.
+  let { label, head = '', sub = '', rows, onclose } = $props();
   let asking = $state(null);
   let naming = $state(null);
   let name = $state('');
@@ -41,7 +42,11 @@
 </script>
 
 <Sheet {label} {onclose}>
-  {#if head}<div class="label">{head}</div>{/if}
+  {#if head && sub}
+    <div class="label named"><span class="name-line">{head}</span><span>{sub}</span></div>
+  {:else if head}
+    <div class="label">{head}</div>
+  {/if}
   {#if naming}
     <form class="naming" onsubmit={(e) => { e.preventDefault(); save(); }}>
       <input bind:this={field} class="text-field" aria-label={naming.label} placeholder="Name" bind:value={name} autocomplete="off" enterkeyhint="done" />
@@ -83,6 +88,19 @@
     color: var(--muted);
     font-size: calc(12rem / 16);
     border-bottom: 1px solid var(--line);
+  }
+
+  .named {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .name-line {
+    overflow: hidden;
+    color: var(--text);
+    font-size: calc(14rem / 16);
+    font-weight: 600;
+    text-overflow: ellipsis;
   }
 
   .rows {
