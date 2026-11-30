@@ -473,7 +473,10 @@ std::string DockDot() {
       initWithCGImage:[NSApp.applicationIconImage CGImageForProposedRect:&rect
                                                                  context:nil
                                                                    hints:nil]];
-  NSColor* c = [rep colorAtX:rep.pixelsWide * 155 / 200 y:rep.pixelsHigh * 155 / 200];
+  // The icon is drawn for the main display, so its pixels are in that display's colours: on
+  // a DELL P2217H the profile's #5b7fd6 read #4973cc (gate-ol, 2026-11-30). Read in sRGB.
+  NSColor* c = [[rep colorAtX:rep.pixelsWide * 155 / 200 y:rep.pixelsHigh * 155 / 200]
+      colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
   return base::StringPrintf("#%02x%02x%02x", int(c.redComponent * 255 + 0.5),
                             int(c.greenComponent * 255 + 0.5),
                             int(c.blueComponent * 255 + 0.5));
