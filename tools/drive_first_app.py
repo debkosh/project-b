@@ -3915,6 +3915,14 @@ def stream_checks():
     finally:
         app.close()
         host.shutdown()
+        # A part that stopped before whole() removed its file left it in the Downloads folder,
+        # and every run after saved "manifest (1).mp4" in place of the name it looks for:
+        # gate-ol, 2026-11-30.
+        for path in saved.values():
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
 
 def duplicate_checks():
