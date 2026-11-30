@@ -32,6 +32,9 @@ type command struct {
 	Index   int    `json:"index"`
 	On      bool   `json:"on"`
 	Reserve string `json:"reserve"`
+	// Without, on ready, is what the page does without: fields of the snapshot, each also the
+	// t of the messages that update it, which it then never gets.
+	Without []string `json:"without"`
 }
 
 // Manager connects the settings page to the managers.
@@ -46,6 +49,8 @@ type Manager struct {
 	// pages holds each settings tab with what it was asked to show and whether its page
 	// has said it's ready.
 	pages map[engine.TabID]*page
+	// snapshotting is the page whose snapshot is being made, while it is.
+	snapshotting *page
 	// recorder is the tab whose page is recording a key, or 0.
 	recorder engine.TabID
 	parts    []Part
@@ -73,6 +78,8 @@ type page struct {
 	heard bool
 	// then are the messages OpenSection has for the page after its snapshot.
 	then []any
+	// without is what the page said on ready it does without.
+	without map[string]bool
 }
 
 // New returns a manager.
@@ -155,6 +162,11 @@ func (m *Manager) Handle(tab engine.TabID, msg []byte) {
 	case "ready":
 		p := m.page(tab)
 		p.heard = true
+		p.without = map[string]bool{}
+		for _, w := range c.Without {
+			p.without[w] = true
+		}
+		m.snapshotting = p
 		snapshot := map[string]any{
 			"t":                  "snapshot",
 			"windowColor":        m.window.Color(),
@@ -175,6 +187,10 @@ func (m *Manager) Handle(tab engine.TabID, msg []byte) {
 		snapshot["section"] = p.section
 		for _, part := range m.parts {
 			part.Snapshot(snapshot)
+		}
+		m.snapshotting = nil
+		for w := range p.without {
+			delete(snapshot, w)
 		}
 		m.send(tab, snapshot)
 		for _, v := range p.then {
@@ -295,6 +311,21 @@ func (m *Manager) FlagsChanged() {
 // Send sends one message to every settings page, for a part.
 func (m *Manager) Send(v any) { m.sendAll(v) }
 
+// Wanted says whether a part's field or message t is wanted: in a snapshot being made, by
+// its page; otherwise by any settings page there is. A part asks before making what is dear
+// to make, such as every bookmark.
+func (m *Manager) Wanted(t string) bool {
+	if p := m.snapshotting; p != nil {
+		return !p.without[t]
+	}
+	for _, p := range m.pages {
+		if p.heard && !p.without[t] {
+			return true
+		}
+	}
+	return false
+}
+
 // SendTo sends one message to the settings page in tab alone, for a part's answer that is
 // the asking page's and no other's, as a password shown is.
 func (m *Manager) SendTo(tab engine.TabID, v any) { m.send(tab, v) }
@@ -307,8 +338,14 @@ func (m *Manager) sendAll(v any) {
 
 // send sends to the settings page in tab, once it has said it's ready.
 func (m *Manager) send(tab engine.TabID, v any) {
-	if p := m.pages[tab]; p == nil || !p.heard {
+	p := m.pages[tab]
+	if p == nil || !p.heard {
 		return
+	}
+	if msg, ok := v.(map[string]any); ok {
+		if t, _ := msg["t"].(string); p.without[t] {
+			return
+		}
 	}
 	b, err := json.Marshal(v)
 	if err != nil {

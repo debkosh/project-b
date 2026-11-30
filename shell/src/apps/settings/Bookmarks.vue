@@ -24,7 +24,7 @@ const places = computed(() => [
 const titled = inject('settingsTitled', false);
 
 // The folders the bar can show, the top first, each under the one it is in.
-const barFolders = computed(() => folders(state.bookmarks));
+const barFolders = computed(() => folders(state.bookmarkFolders));
 
 // The bar's folder, or the top when the one chosen is gone, as the shells show it.
 const barFolder = computed(() => (barFolders.value.some((f) => f.id === state.prefs.bookmarksBarFolder) ? state.prefs.bookmarksBarFolder : ''));

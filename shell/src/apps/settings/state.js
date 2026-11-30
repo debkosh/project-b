@@ -131,8 +131,9 @@ export const state = reactive({
   // Go's prefs, all of them, by their names in the file, as a shell has them: what setPref
   // sets. Bookmarks reads where bookmarks show from them.
   prefs: {},
-  // The bookmark tree (docs/bookmark-folders.md), for the bookmarks bar's folder list.
-  bookmarks: [],
+  // The bookmark folders (docs/bookmark-folders.md), for the bookmarks bar's folder list:
+  // the page does without the whole tree Go would send as bookmarks.
+  bookmarkFolders: [],
   // Sync (docs/sync.md): its status as Go sends it, {on, syncing, host, lastSynced, error,
   // problem, locked}; the bucket's address while it is on, which Reconnect fills in; and a
   // project-b://sync link Go was handed, which opens the set-up, '' once it has.
@@ -213,7 +214,7 @@ export function connect() {
             siteConnections: m.siteConnections,
             blocking: m.blocking || state.blocking,
             prefs: m.prefs || {},
-            bookmarks: m.bookmarks || [],
+            bookmarkFolders: m.bookmarkFolders || [],
             sync: m.sync || state.sync,
             syncAddress: m.syncAddress || '',
             syncStart: m.syncStart || '',
@@ -337,8 +338,8 @@ export function connect() {
         case 'dnsCheck':
           state.dnsCheck = { host: m.host, ok: m.ok };
           break;
-        case 'bookmarks':
-          state.bookmarks = m.bookmarks;
+        case 'bookmarkFolders':
+          state.bookmarkFolders = m.bookmarkFolders;
           break;
         case 'sync':
           state.sync = m.sync;
@@ -352,6 +353,6 @@ export function connect() {
           break;
       }
     },
-    () => send({ t: 'ready' }),
+    () => send({ t: 'ready', without: ['bookmarks'] }),
   );
 }

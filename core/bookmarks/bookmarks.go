@@ -203,6 +203,19 @@ func (m *Manager) All() []Entry {
 	return out
 }
 
+// Folders is every folder, each folder's in their places: All without the bookmarks, for a
+// list of where a bookmark can go.
+func (m *Manager) Folders() []Entry {
+	out := []Entry{}
+	for _, e := range m.entries {
+		if e.Kind == KindFolder {
+			out = append(out, e)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b Entry) int { return cmp.Compare(a.Place, b.Place) })
+	return out
+}
+
 // List is every bookmark, in no folder in particular, the newest first. The list is shared
 // until the next change: a caller reads it and doesn't change it.
 func (m *Manager) List() []Entry {
