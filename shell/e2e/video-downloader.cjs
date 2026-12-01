@@ -231,7 +231,9 @@ function serve(handler) {
       note: row.querySelector('.note')?.textContent || '',
       noteColour: row.querySelector('.note') ? getComputedStyle(row.querySelector('.note')).color : '',
       hostColour: row.querySelector('.sub') ? getComputedStyle(row.querySelector('.sub')).color : '',
-      download: row.querySelector('a.btn')?.href || '',
+      download: row.querySelector('a.btn:not(.started)')?.href || '',
+      // A saved row's tick, still the link: a long press has the browser's menu for it.
+      started: row.querySelector('a.btn.started')?.href || '',
     }));
   });
   const open = async (where, ready) => {
@@ -360,15 +362,16 @@ function serve(handler) {
   // Saving several at once.
   await open('/several');
   check('six videos are found, two of them live or protected', await settled(6), await rows());
-  // Every link the widget follows is noted, with when, and goes nowhere.
+  // Every link the widget follows is noted, with when, and goes nowhere. Heard as the click
+  // leaves the widget, so one the widget itself stops (a saved row's tick) isn't noted.
   await page.evaluate(() => {
     window.followed = [];
     widget().addEventListener('click', (event) => {
       const link = event.composedPath().find((node) => node.tagName === 'A');
-      if (!link) return;
+      if (!link || event.defaultPrevented) return;
       event.preventDefault();
       window.followed.push({ href: link.href, at: performance.now() });
-    }, true);
+    });
   });
   const followed = () => page.evaluate(() => window.followed);
   const ui = () => page.evaluate(() => {
@@ -391,7 +394,7 @@ function serve(handler) {
       quality: root.querySelector('.quality-choice').value,
       choices: [...root.querySelectorAll('.quality-choice option')].map((o) => o.textContent).join('|'),
       ticks: [...root.querySelectorAll('.row')].map((row) => { const t = row.querySelector('.tick'); return t ? (t.disabled ? 'x' : t.checked ? '1' : '0') : '-'; }).join(''),
-      downloads: root.querySelectorAll('.row a.btn').length,
+      downloads: root.querySelectorAll('.row a.btn:not(.started)').length,
       panel: !root.querySelector('.panel').hidden,
     };
   });
@@ -466,6 +469,15 @@ function serve(handler) {
   u = await ui();
   r = (await rows()) || [];
   check('selecting is over, and each row saved says "Downloading: see Downloads"', !u.bar && r.filter((row) => row.note === 'Downloading: see Downloads').length === 3 && u.downloads === 1, r);
+  check('and its tick is still the link to the file, for a long press', r.filter((row) => row.note === 'Downloading: see Downloads').every((row) => row.started.includes('#pb-download')) && !!link(got, 'film.mp4') && r.some((row) => row.started === link(got, 'film.mp4')), r.map((row) => row.started));
+  const before = (await followed()).length;
+  const tickTap = await page.evaluate(() => {
+    const tick = widget().querySelector('.row a.btn.started');
+    tick.click();
+    return { cursor: getComputedStyle(tick).cursor, name: tick.getAttribute('aria-label') };
+  });
+  await new Promise((done) => setTimeout(done, 300));
+  check('a tap on a tick saves nothing again, its name the news alone, with no hand to press', (await followed()).length === before && tickTap.cursor === 'default' && /^Downloading /.test(tickTap.name) && !/again/i.test(tickTap.name), [before, (await followed()).length, tickTap]);
   check('with one left to save, the menu offers no more to save several of', (await panelMenu()).join('|') === 'Look again|Hide on this page', await panelMenu());
   await page.keyboard.press('Escape');
 
