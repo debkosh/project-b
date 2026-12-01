@@ -43,6 +43,7 @@ static inline void call_edit(const PBEngineCalls* c, int32_t command) { c->edit(
 static inline void call_write_clipboard(const PBEngineCalls* c, const char* text, size_t length) { c->write_clipboard(text, length); }
 static inline void call_download_url(const PBEngineCalls* c, int64_t tab, const char* url, const char* referrer, int save_as) { c->download_url(tab, url, referrer, save_as); }
 static inline void call_download_command(const PBEngineCalls* c, uint32_t download, int32_t command) { c->download_command(download, command); }
+static inline void call_target_download(const PBEngineCalls* c, uint32_t download, const char* json) { c->target_download(download, json); }
 static inline void call_show_download(const PBEngineCalls* c, int64_t id, const char* name, const char* path, int32_t state, int64_t received, int64_t total, int paused) {
   if (c->show_download) c->show_download(id, name, path, state, received, total, paused);
 }
@@ -254,6 +255,13 @@ func (e *nativeEngine) DownloadURL(tab engine.TabID, url, referrer string, saveA
 
 func (e *nativeEngine) DownloadCommand(id engine.DownloadID, c engine.DownloadCommand) {
 	C.call_download_command(e.calls, C.uint32_t(id), C.int32_t(c))
+}
+
+func (e *nativeEngine) TargetDownload(id engine.DownloadID, t engine.DownloadTarget) {
+	b, _ := json.Marshal(t)
+	cs := C.CString(string(b))
+	defer C.free(unsafe.Pointer(cs))
+	C.call_target_download(e.calls, C.uint32_t(id), cs)
 }
 
 func (e *nativeEngine) ShowDownload(id int, d engine.Download) {

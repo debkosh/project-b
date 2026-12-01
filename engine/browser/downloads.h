@@ -51,6 +51,9 @@ class Downloads : public content::DownloadManagerDelegate,
   // Runs a PBDownloadCommand on download id, in its turn after the call that asks: never
   // from inside an item's news to its observers, where Go may be asking from.
   void Command(uint32_t id, int32_t command);
+  // Answers a download whose target Go held (target_download): json is the answer
+  // PB_EVENT_DOWNLOAD_TARGET would have given. One not held, or gone, is ignored.
+  void Target(uint32_t id, const std::string& json);
 
   // content::DownloadManagerDelegate:
   void Shutdown() override;
@@ -82,6 +85,11 @@ class Downloads : public content::DownloadManagerDelegate,
  private:
   void Run(uint32_t id, int32_t command);
   void Report(download::DownloadItem* item);
+  // Goes on with a download as Go's answer says: the Save panel first, or its path, or
+  // none, which cancels it.
+  void Answered(download::DownloadItem* item,
+                download::DownloadTargetCallback callback,
+                const std::string& json);
   void Targeted(uint32_t id,
                 download::DownloadTargetCallback callback,
                 const base::FilePath& path);
@@ -95,6 +103,8 @@ class Downloads : public content::DownloadManagerDelegate,
     base::TimeTicks at;
   };
   std::map<uint32_t, Heard> heard_;
+  // The downloads Go holds while it asks the person, until target_download.
+  std::map<uint32_t, download::DownloadTargetCallback> held_;
   base::RepeatingTimer stall_timer_;
 
   raw_ptr<content::DownloadManager> manager_;
