@@ -27,8 +27,12 @@ const DESKTOP = { width: 1100, height: 700 };
 const named = (name) => (typeof name === 'string' && name.length > 1 && name.startsWith('/') && name.endsWith('/') ? new RegExp(name.slice(1, -1)) : name);
 // What a step or "shows" points at: a role and name, in the shell's frame unless "in" (the
 // target's or the entry's) says the settings page, "settings", or another of our pages
-// shown, "page". An alert or a status has no name of its own: its name is its text.
-function locate(w, entry, { role, name, in: where = entry.in }) {
+// shown, "page". An alert or a status has no name of its own: its name is its text. A list
+// of targets is any of them, for a screen whose control is named or shaped apart in some
+// shells (the address is a textbox on a phone and a combobox on a desktop).
+function locate(w, entry, target) {
+  if (Array.isArray(target)) return target.map((t) => locate(w, entry, t)).reduce((a, b) => a.or(b)).first();
+  const { role, name, in: where = entry.in } = target;
   const root = where === 'settings' ? w.settings : where === 'page' ? w.page.frameLocator('iframe.our-page[style*="block"]') : w.ui;
   if (name === undefined) return root.getByRole(role).first();
   if (role === 'alert' || role === 'status') return root.getByRole(role).filter({ hasText: named(name) }).first();

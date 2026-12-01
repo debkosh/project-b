@@ -12,6 +12,13 @@ DOC = os.path.join(ROOT, "docs/screens.md")
 KINDS = ["page", "bar", "menu", "sheet", "popup", "card", "dialog", "notice"]
 
 
+def target_words(t):
+    """A target, or a list of any of them, as words: the button **Menu**."""
+    if isinstance(t, list):
+        return " or ".join(target_words(x) for x in t)
+    return "the %s **%s**" % (t["role"], t.get("name", "")) if t.get("name") else "the %s" % t["role"]
+
+
 def step_words(s):
     """One step as a short line of words."""
     if "phone" in s:
@@ -24,15 +31,15 @@ def step_words(s):
         return "fire `%s`" % " ".join(str(v) for v in s["fire"]) if len(" ".join(str(v) for v in s["fire"])) < 80 else "fire `%s …`" % s["fire"][0]
     for verb in ("click", "hold"):
         if verb in s:
-            return "%s the %s **%s**" % (verb, s[verb]["role"], s[verb].get("name", ""))
+            return "%s %s" % (verb, target_words(s[verb]))
     if "key" in s:
         return "press %s" % s["key"]
     if "type" in s:
         return "type `%s`" % s["type"]
     if "wait" in s:
         w = s["wait"]
-        if isinstance(w, dict):
-            return "wait for the %s **%s**" % (w["role"], w.get("name", ""))
+        if isinstance(w, (dict, list)):
+            return "wait for %s" % target_words(w)
         return "wait %s" % ("for the page to load" if w == "loaded" else "%s ms" % w)
     return json.dumps(s)
 

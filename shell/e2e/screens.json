@@ -89,69 +89,10 @@
   "id": "newtab.bookmarks",
   "kind": "page",
   "name": "New tab: Bookmarks",
-  "when": "A new tab shows the top bookmark folder as tiles while the bookmarksNewTab setting is on (it is on by default).",
+  "when": "A new tab shows the bookmarks as tiles while Bookmarks › On the new tab page is on, as it is from the start.",
   "doc": "docs/bookmark-folders.md#on-the-mobile-web-shell",
   "covers": [],
   "steps": [
-   {
-    "phone": true
-   },
-   {
-    "send": {
-     "t": "bookmark",
-     "url": "https://shop.example.com/",
-     "title": "Shop"
-    }
-   },
-   {
-    "wait": {
-     "role": "dialog",
-     "name": "Bookmarked"
-    }
-   },
-   {
-    "key": "Escape"
-   }
-  ],
-  "shows": {
-   "role": "list",
-   "name": "Bookmarks"
-  }
- },
- {
-  "id": "page.newtab.standard",
-  "kind": "page",
-  "name": "New tab command box",
-  "when": "Someone opens a new tab in Standard and gets its search box for tabs, history, actions or the web.",
-  "doc": "docs/daily-driver.md#a-new-tab",
-  "covers": [],
-  "steps": [
-   {
-    "desktop": true
-   },
-   {
-    "fire": [
-     "menu",
-     "tab.new"
-    ]
-   }
-  ],
-  "shows": {
-   "role": "combobox",
-   "name": "Search tabs, history, actions or the web"
-  }
- },
- {
-  "id": "page.newtab.bookmarks",
-  "kind": "page",
-  "name": "New tab bookmark tiles",
-  "when": "Someone with bookmarks opens a new tab in Standard and sees them as tiles under the search box.",
-  "doc": "docs/bookmark-folders.md#where-bookmarks-show",
-  "covers": [],
-  "steps": [
-   {
-    "desktop": true
-   },
    {
     "send": {
      "t": "navigate",
@@ -180,9 +121,38 @@
     ]
    }
   ],
+  "shows": [
+   {
+    "role": "list",
+    "name": "Bookmarks"
+   },
+   {
+    "role": "region",
+    "name": "Bookmarks"
+   }
+  ]
+ },
+ {
+  "id": "page.newtab.standard",
+  "kind": "page",
+  "name": "New tab command box",
+  "when": "Someone opens a new tab in Standard and gets its search box for tabs, history, actions or the web.",
+  "doc": "docs/daily-driver.md#a-new-tab",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "tab.new"
+    ]
+   }
+  ],
   "shows": {
-   "role": "region",
-   "name": "Bookmarks"
+   "role": "combobox",
+   "name": "Search tabs, history, actions or the web"
   }
  },
  {
@@ -262,7 +232,7 @@
   "id": "settings.profile",
   "kind": "page",
   "name": "Settings: Profile",
-  "when": "Someone opens Settings, which starts on Profile. With no listed profile, as on the mock, only Import shows.",
+  "when": "Someone opens Settings, which starts on Profile.",
   "doc": "docs/settings.md#sections",
   "covers": [],
   "steps": [
@@ -280,7 +250,8 @@
    "role": "region",
    "name": "Import"
   },
-  "in": "settings"
+  "in": "settings",
+  "note": "On the mock no profile is listed, so only Import shows."
  },
  {
   "id": "settings.sync.off",
@@ -779,7 +750,7 @@
   "id": "settings.sparks",
   "kind": "page",
   "name": "Settings: Sparks",
-  "when": "Someone opens Sparks, which is labelled Extensions when the Extensions flag is on.",
+  "when": "Someone opens Sparks in Settings; it is called Extensions while Flags › Extensions is on.",
   "doc": "docs/site-features.md#sparks",
   "covers": [],
   "steps": [
@@ -806,7 +777,7 @@
   "id": "settings.extensions",
   "kind": "page",
   "name": "Settings: Extensions",
-  "when": "With the Extensions flag on, someone opens Extensions, or Manage from the puzzle menu.",
+  "when": "While Flags › Extensions is on, someone opens Extensions in Settings, or Manage extensions from the puzzle menu.",
   "doc": "docs/extensions.md#the-ui",
   "covers": [],
   "steps": [],
@@ -1629,10 +1600,24 @@
   "in": "page"
  },
  {
+  "id": "splash",
+  "kind": "page",
+  "name": "Splash",
+  "when": "For a moment as a window opens, before it knows its tabs and layout: the app's name, centred on the window's own colour, which then fades into the shell.",
+  "doc": "docs/shells.md#the-splash",
+  "covers": [],
+  "steps": [],
+  "todo": "each shell's .splash has no role and is aria-busy only until the first snapshot arrives, a few milliseconds; the welcome's own splash (WelcomeApp.vue) is aria-hidden and plays only on a first start that fills the whole window",
+  "shows": {
+   "role": "generic",
+   "name": "Project B"
+  }
+ },
+ {
   "id": "site.popups-blocked",
   "kind": "bar",
   "name": "Pop-ups blocked indicator",
-  "when": "Go closed a pop-up the page opened without a tap.",
+  "when": "Project B blocked a pop-up the page opened without a tap, and the address field counts it.",
   "doc": "docs/site-features.md#pop-ups",
   "covers": [
    "tabField:popupsBlocked"
@@ -1695,7 +1680,7 @@
   "id": "update.downloading",
   "kind": "bar",
   "name": "Update downloading",
-  "when": "A release is downloading (only the fox shell shows a bar).",
+  "when": "A new release is downloading: Fox shows a bar with its progress and Cancel; the other shells show nothing until it is ready.",
   "doc": "docs/updates.md#states-and-how-each-ends",
   "covers": [
    "updatePhase:downloading"
@@ -1711,7 +1696,7 @@
   "id": "update.failed",
   "kind": "bar",
   "name": "Update failed",
-  "when": "An update download or check failed (fox shell bar; Settings About elsewhere).",
+  "when": "An update didn't download: Fox shows a bar saying why, with Try again when trying again can help; the other shells show it in Settings › About.",
   "doc": "docs/updates.md#states-and-how-each-ends",
   "covers": [
    "updatePhase:failed"
@@ -1800,7 +1785,7 @@
   "id": "bar.toolbar.top",
   "kind": "bar",
   "name": "Toolbar on top",
-  "when": "The address bar setting is Top, so the bar sits under the status bar and the group strip stays at the foot.",
+  "when": "While Appearance › Address bar is at the top, the bar sits under the phone's status bar, and the group strip stays at the foot.",
   "doc": "docs/shells.md#the-mobile-shell",
   "covers": [],
   "steps": [
@@ -1809,9 +1794,8 @@
    },
    {
     "send": {
-     "t": "setPref",
-     "name": "addressBarPosition",
-     "value": "top"
+     "t": "setAddressBarPosition",
+     "text": "top"
     }
    },
    {
@@ -1882,46 +1866,6 @@
   "shows": {
    "role": "group",
    "name": "/^Group /"
-  }
- },
- {
-  "id": "bar.marks",
-  "kind": "bar",
-  "name": "Bookmarks bar",
-  "when": "While bookmarksBar is on, the chosen folder's bookmarks show as chips over the toolbar (or under it when the address bar is on top).",
-  "doc": "docs/bookmark-folders.md#on-the-mobile-web-shell",
-  "covers": [],
-  "steps": [
-   {
-    "phone": true
-   },
-   {
-    "send": {
-     "t": "bookmark",
-     "url": "https://shop.example.com/",
-     "title": "Shop"
-    }
-   },
-   {
-    "wait": {
-     "role": "dialog",
-     "name": "Bookmarked"
-    }
-   },
-   {
-    "key": "Escape"
-   },
-   {
-    "send": {
-     "t": "setPref",
-     "name": "bookmarksBar",
-     "value": "true"
-    }
-   }
-  ],
-  "shows": {
-   "role": "toolbar",
-   "name": "Bookmarks bar"
   }
  },
  {
@@ -2116,20 +2060,10 @@
   "id": "bar.bookmarks",
   "kind": "bar",
   "name": "Bookmarks bar",
-  "when": "The Bookmarks bar is turned on and shows across the top of the page (Standard).",
+  "when": "While Bookmarks › Bar is on, the chosen folder's bookmarks show as a bar: across the top of the page on a desktop, as chips by the toolbar on a phone.",
   "doc": "docs/bookmark-folders.md#where-bookmarks-show",
   "covers": [],
   "steps": [
-   {
-    "desktop": true
-   },
-   {
-    "send": {
-     "t": "setPref",
-     "name": "bookmarksBar",
-     "value": "true"
-    }
-   },
    {
     "send": {
      "t": "navigate",
@@ -2138,6 +2072,25 @@
    },
    {
     "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "bookmarks.toggle"
+    ]
+   },
+   {
+    "wait": 500
+   },
+   {
+    "key": "Escape"
+   },
+   {
+    "send": {
+     "t": "setPref",
+     "name": "bookmarksBar",
+     "value": true
+    }
    }
   ],
   "shows": {
@@ -2232,6 +2185,396 @@
   "shows": {
    "role": "tablist",
    "name": "Windows"
+  }
+ },
+ {
+  "id": "bar.sidebar.standard",
+  "kind": "bar",
+  "name": "Standard sidebar with pinned tabs",
+  "when": "In Standard with the tabs on the side (Settings › Appearance › Tab layout: Vertical), someone pins a tab: it goes to the top of the sidebar with a rule under the pins, then New Tab and the other tabs.",
+  "doc": "docs/windows.md#pinned-tabs",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "tab.pin"
+    ]
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "https://example.org/"
+    }
+   },
+   {
+    "wait": "loaded"
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Tabs on top"
+  }
+ },
+ {
+  "id": "bar.tabstrip.standard",
+  "kind": "bar",
+  "name": "Standard tabs on top",
+  "when": "In Standard, someone picks Tabs on Top from the View menu, or the button beside the menu (Settings › Appearance › Tab layout: Horizontal): the tabs run in a strip above the toolbar, pins first.",
+  "doc": "docs/shells.md#the-reference-shell",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "tab.pin"
+    ]
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "https://example.org/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "setTabLayout",
+     "text": "horizontal"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Tabs on the side"
+  }
+ },
+ {
+  "id": "bar.sidebar.curve",
+  "kind": "bar",
+  "name": "Curve sidebar",
+  "when": "In Curve, the sidebar down the left: the address, the Space's Favorites as icons, its name and menu, its pinned tabs over a rule, New Tab and the tabs, and at the foot a dot for each Space, New Space and Settings.",
+  "doc": "docs/arshell.md#the-model",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "https://example.org/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "tab.pin"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "Spaces"
+  }
+ },
+ {
+  "id": "bar.tabstrip.fox",
+  "kind": "bar",
+  "name": "Fox tab strip",
+  "when": "In Fox, the tabs run along the top of the window, with New Tab after them and List all tabs at the end.",
+  "doc": "docs/shells.md#the-fox-shell",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "https://example.org/"
+    }
+   },
+   {
+    "wait": "loaded"
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "List all tabs"
+  }
+ },
+ {
+  "id": "bar.tabbar.minimal",
+  "kind": "bar",
+  "name": "Minimal tab bar",
+  "when": "In Minimal with Settings › Appearance › Tab layout set to Horizontal, the tabs sit in a slim bar over the one-line toolbar instead of the list down the side.",
+  "doc": "docs/shells.md#choosing-a-shell",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "https://example.org/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "setTabLayout",
+     "text": "horizontal"
+    }
+   },
+   {
+    "wait": 500
+   }
+  ],
+  "shows": {
+   "role": "tablist",
+   "name": "Tabs"
+  }
+ },
+ {
+  "id": "bar.tab.waiting",
+  "kind": "bar",
+  "name": "Tab waiting for an answer",
+  "when": "In Standard, a page asks something (an alert, a confirm, a prompt) and someone switches to another tab before answering: the asking tab's row shows a ringed dot until they go back.",
+  "doc": "docs/daily-driver.md#javascript-dialogs",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "alert",
+     "Saved."
+    ]
+   },
+   {
+    "wait": {
+     "role": "alertdialog",
+     "name": "mock.test says"
+    }
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "https://example.org/"
+    }
+   },
+   {
+    "wait": "loaded"
+   }
+  ],
+  "shows": {
+   "role": "img",
+   "name": "Waiting for an answer"
+  }
+ },
+ {
+  "id": "address.notSecure",
+  "kind": "bar",
+  "name": "Address field: Not secure",
+  "when": "Someone opens a plain http page: the site control at the start of the address field becomes a warning sign followed by the words Not secure.",
+  "doc": "docs/design-system.md",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "http://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "focusTab",
+     ""
+    ]
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Not secure · Site settings"
+  }
+ },
+ {
+  "id": "address.dangerous",
+  "kind": "bar",
+  "name": "Address field: Dangerous",
+  "when": "Someone opens a site that the dangerous-sites lists name, using Open anyway: the site control at the start of the address field says Dangerous.",
+  "doc": "docs/blocking.md#3-safe-browsing",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://phishing.blocking.test/login"
+    }
+   },
+   {
+    "wait": {
+     "role": "alert",
+     "name": "/phishing\\.blocking\\.test may be trying to steal your information/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Open anyway"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "focusTab",
+     ""
+    ]
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Dangerous · Site settings"
+  }
+ },
+ {
+  "id": "address.passwordKey",
+  "kind": "bar",
+  "name": "Address field: password key",
+  "when": "After signing in with a new password, someone closes the Save password? panel without answering: a key stays in the address field, and pressing it brings the offer back.",
+  "doc": "docs/password-autofill.md#the-ui",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example/login"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"fields\",\"payload\":{\"fields\":[{\"ref\":\"f1\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"email\",\"name\":\"email\",\"guess\":\"username\",\"visible\":true,\"focusable\":true,\"empty\":true},{\"ref\":\"f2\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"password\",\"guess\":\"password\",\"visible\":true,\"focusable\":true,\"empty\":true}]}}"
+    ]
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"submitted\",\"payload\":{\"form\":\"F1\",\"values\":{\"f1\":\"work\",\"f2\":\"second-one\"}}}"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example/account"
+    }
+   },
+   {
+    "wait": {
+     "role": "dialog",
+     "name": "Save password?"
+    }
+   },
+   {
+    "key": "Escape"
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Save password"
   }
  },
  {
@@ -2368,7 +2711,9 @@
   "name": "Page menu",
   "when": "Someone right-clicks an empty part of a web page.",
   "doc": "docs/daily-driver.md#right-click",
-  "covers": [],
+  "covers": [
+   "msg:contextMenu"
+  ],
   "steps": [
    {
     "desktop": true
@@ -2747,6 +3092,85 @@
   }
  },
  {
+  "id": "menu.pin.curve",
+  "kind": "menu",
+  "name": "Curve pin menu",
+  "when": "In Curve, someone right-clicks a pinned tab whose tab was closed (shown muted at the top of the list): Open, Copy Address, Unpin.",
+  "doc": "docs/arshell.md#the-model",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "tab.pin"
+    ]
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "https://example.org/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "tab",
+     "name": "/example\\.com/"
+    }
+   },
+   {
+    "fire": [
+     "menu",
+     "tab.close"
+    ]
+   },
+   {
+    "wait": {
+     "role": "button",
+     "name": "/^Unpin .*example\\.com/"
+    }
+   },
+   {
+    "hold": {
+     "role": "button",
+     "name": "/^Unpin .*example\\.com/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "/example\\.com/"
+  }
+ },
+ {
+  "id": "spark.video.rowMenu",
+  "kind": "menu",
+  "name": "Video downloader: a video's menu",
+  "when": "Someone presses ⋯ on a video in Videos on this page: Download for each quality, Copy link, Open in new tab.",
+  "doc": "docs/site-features.md#the-built-in-sparks",
+  "covers": [],
+  "steps": [],
+  "todo": "core/sparks/builtin/video-downloader.user.js runs in a web page; the mock engine's pages run no sparks (video-downloader.cjs drives it in a real browser)",
+  "shows": {
+   "role": "menu",
+   "name": "/^Actions for /"
+  }
+ },
+ {
   "id": "permission.os.android",
   "kind": "sheet",
   "name": "Android refused camera/mic",
@@ -2920,44 +3344,6 @@
   }
  },
  {
-  "id": "sheet.bookmark",
-  "kind": "sheet",
-  "name": "Bookmarked",
-  "when": "The menu's star bookmarks the page and its sheet opens in the menu's place to change the name or folder; a second tap opens the same sheet as Edit bookmark.",
-  "doc": "docs/bookmark-folders.md",
-  "covers": [],
-  "steps": [
-   {
-    "phone": true
-   },
-   {
-    "send": {
-     "t": "navigate",
-     "text": "https://example.com/docs"
-    }
-   },
-   {
-    "wait": "loaded"
-   },
-   {
-    "click": {
-     "role": "button",
-     "name": "Menu"
-    }
-   },
-   {
-    "click": {
-     "role": "button",
-     "name": "Bookmark"
-    }
-   }
-  ],
-  "shows": {
-   "role": "dialog",
-   "name": "Bookmarked"
-  }
- },
- {
   "id": "sheet.site",
   "kind": "sheet",
   "name": "Site settings",
@@ -3063,7 +3449,7 @@
   "id": "switcher.bookmarks",
   "kind": "sheet",
   "name": "Switcher: Bookmarks view",
-  "when": "While bookmarksSidebar is on, Bookmarks at the top of the switcher shows the bookmark folders instead of the cards.",
+  "when": "While Bookmarks › In the tab switcher is on, Bookmarks at the top of the switcher shows the bookmark folders instead of the cards.",
   "doc": "docs/bookmark-folders.md#on-the-mobile-web-shell",
   "covers": [],
   "steps": [
@@ -4256,22 +4642,6 @@
   }
  },
  {
-  "id": "permission.clipboard-write",
-  "kind": "popup",
-  "name": "Clipboard write (no prompt)",
-  "when": "Never: clipboard-write is granted by default and never asks.",
-  "doc": "docs/daily-driver.md#permissions",
-  "covers": [
-   "permission:clipboard-write"
-  ],
-  "steps": [],
-  "todo": "intentionally no UI (Default Granted, not Askable)",
-  "shows": {
-   "role": "",
-   "name": ""
-  }
- },
- {
   "id": "permission.os.macos",
   "kind": "popup",
   "name": "macOS refused camera/mic",
@@ -4502,41 +4872,10 @@
   }
  },
  {
-  "id": "page.contextmenu",
-  "kind": "popup",
-  "name": "Right-click menu / Link sheet",
-  "when": "The person right-clicks or long-presses in a page.",
-  "doc": "docs/daily-driver.md#right-click",
-  "covers": [
-   "msg:contextMenu"
-  ],
-  "steps": [
-   {
-    "send": {
-     "t": "navigate",
-     "text": "https://example.com/"
-    }
-   },
-   {
-    "wait": "loaded"
-   },
-   {
-    "fire": [
-     "contextMenu",
-     "https://example.com/linked"
-    ]
-   }
-  ],
-  "shows": {
-   "role": "menu",
-   "name": "/.*/"
-  }
- },
- {
   "id": "bookmark.panel",
   "kind": "popup",
   "name": "Bookmarked panel",
-  "when": "The person bookmarks the page with the star or Cmd+D.",
+  "when": "The star, or Bookmark in the menu, bookmarks the page and opens a panel (a sheet on a phone) to change its name or folder.",
   "doc": "docs/daily-driver.md#history-and-bookmarks",
   "covers": [
    "msg:bookmarkPanel"
@@ -4615,7 +4954,7 @@
   "id": "address.bookmarks",
   "kind": "popup",
   "name": "Address: bookmarks row",
-  "when": "The address is tapped on a page while there are bookmarks and bookmarksCommandBox is on, so every bookmark shows as one row of tiles next to the page's row.",
+  "when": "A tap on the address of a page, while Bookmarks › In the address bar is on and there are bookmarks, shows them as one row of tiles beside the page's row.",
   "doc": "docs/bookmark-folders.md#on-the-mobile-web-shell",
   "covers": [],
   "steps": [
@@ -4663,13 +5002,10 @@
   "id": "address.suggestions",
   "kind": "popup",
   "name": "Address suggestions",
-  "when": "Typing in the address lists suggestions over the field, the closest one nearest to it.",
+  "when": "Typing in the address field lists suggestions next to it: pages, bookmarks, open tabs and a search.",
   "doc": "docs/daily-driver.md#what-the-address-field-suggests-and-when",
   "covers": [],
   "steps": [
-   {
-    "phone": true
-   },
    {
     "send": {
      "t": "navigate",
@@ -4680,19 +5016,30 @@
     "wait": "loaded"
    },
    {
-    "click": {
-     "role": "textbox",
-     "name": "Address"
-    }
+    "click": [
+     {
+      "role": "textbox",
+      "name": "Address"
+     },
+     {
+      "role": "combobox",
+      "name": "Address"
+     }
+    ]
    },
    {
     "type": "example.com/docs"
    }
   ],
-  "shows": {
-   "role": "list",
-   "name": "Suggestions"
-  }
+  "shows": [
+   {
+    "role": "list",
+    "name": "Suggestions"
+   },
+   {
+    "role": "listbox"
+   }
+  ]
  },
  {
   "id": "popup.holdName",
@@ -4730,41 +5077,6 @@
    "role": "dialog",
    "name": "Downloads"
   }
- },
- {
-  "id": "popup.suggestions",
-  "kind": "popup",
-  "name": "Address suggestions",
-  "when": "Someone types into the address field and suggestions drop down under it.",
-  "doc": "docs/daily-driver.md#what-the-address-field-suggests-and-when",
-  "covers": [],
-  "steps": [
-   {
-    "desktop": true
-   },
-   {
-    "send": {
-     "t": "navigate",
-     "text": "https://example.com/"
-    }
-   },
-   {
-    "wait": "loaded"
-   },
-   {
-    "fire": [
-     "key",
-     "focusAddressBar"
-    ]
-   },
-   {
-    "type": "exa"
-   }
-  ],
-  "shows": {
-   "role": "listbox"
-  },
-  "todo": "The listbox's name differs by shell: none in Standard, Fox and Terminal, Suggestions in Minimal, Results in Curve's command bar. Curve's shows inside the Command Bar."
  },
  {
   "id": "popup.site",
@@ -4834,38 +5146,6 @@
   "shows": {
    "role": "dialog",
    "name": "Site settings for example.com"
-  }
- },
- {
-  "id": "popup.bookmark.added",
-  "kind": "popup",
-  "name": "Bookmarked",
-  "when": "Someone clicks the star or presses ⌘D, and the page is bookmarked with a panel to rename it or pick its folder (Standard).",
-  "doc": "docs/bookmark-folders.md#where-bookmarks-show",
-  "covers": [],
-  "steps": [
-   {
-    "desktop": true
-   },
-   {
-    "send": {
-     "t": "navigate",
-     "text": "https://example.com/"
-    }
-   },
-   {
-    "wait": "loaded"
-   },
-   {
-    "fire": [
-     "menu",
-     "bookmarks.toggle"
-    ]
-   }
-  ],
-  "shows": {
-   "role": "dialog",
-   "name": "Bookmarked"
   }
  },
  {
@@ -5087,6 +5367,62 @@
   "in": "page"
  },
  {
+  "id": "spark.video.button",
+  "kind": "popup",
+  "name": "Video downloader: folded",
+  "when": "On a page with a video, while the Video downloader spark is on, a round button with a download mark sits at the page's edge.",
+  "doc": "docs/site-features.md#the-built-in-sparks",
+  "covers": [],
+  "steps": [],
+  "todo": "core/sparks/builtin/video-downloader.user.js runs in a web page; the mock engine's pages run no sparks (video-downloader.cjs drives it in a real browser)",
+  "shows": {
+   "role": "button",
+   "name": "Videos on this page"
+  }
+ },
+ {
+  "id": "spark.video.panel",
+  "kind": "popup",
+  "name": "Video downloader: open",
+  "when": "Someone presses the Video downloader's button: Videos on this page lists each video with its site and Download, and has a menu for more.",
+  "doc": "docs/site-features.md#the-built-in-sparks",
+  "covers": [],
+  "steps": [],
+  "todo": "core/sparks/builtin/video-downloader.user.js runs in a web page; the mock engine's pages run no sparks (video-downloader.cjs drives it in a real browser)",
+  "shows": {
+   "role": "dialog",
+   "name": "Videos on this page"
+  }
+ },
+ {
+  "id": "spark.screenTime.soon",
+  "kind": "popup",
+  "name": "Screen time: limit ends soon",
+  "when": "With the Screen time limit spark on, a site's 30 minutes for the day are nearly used up: a pill at the page's edge says so.",
+  "doc": "docs/site-features.md#the-built-in-sparks",
+  "covers": [],
+  "steps": [],
+  "todo": "core/sparks/builtin/screen-time-limit.user.js runs in a web page; the mock engine's pages run no sparks",
+  "shows": {
+   "role": "timer",
+   "name": "This site's limit ends soon"
+  }
+ },
+ {
+  "id": "spark.pageCleanup",
+  "kind": "popup",
+  "name": "Page cleanup",
+  "when": "With the Page cleanup spark on, someone presses its button at the page's edge: Hide parts of this page, and Show hidden parts with how many are hidden.",
+  "doc": "docs/site-features.md#the-built-in-sparks",
+  "covers": [],
+  "steps": [],
+  "todo": "core/sparks/builtin/page-cleanup.user.js runs in a web page; the mock engine's pages run no sparks",
+  "shows": {
+   "role": "dialog",
+   "name": "Page cleanup"
+  }
+ },
+ {
   "id": "downloads.details",
   "kind": "card",
   "name": "Download details",
@@ -5165,7 +5501,7 @@
   "id": "update.ready",
   "kind": "card",
   "name": "Update ready",
-  "when": "A downloaded release is ready to relaunch into.",
+  "when": "A downloaded release is ready to relaunch into: Standard shows a card over the page's bottom-left corner with Later and Relaunch; Mobile a bar over the toolbar with Later and Install; Minimal a Relaunch to update button; Curve a Relaunch to update row in the sidebar; Terminal \"ready\" and Relaunch at the end of its prompt line; Fox a bar with Relaunch to update; Mobile (native) an Install update row in its menu.",
   "doc": "docs/updates.md#the-notice",
   "covers": [
    "msg:update",
@@ -5196,7 +5532,7 @@
   "id": "settings.profile.rows",
   "kind": "card",
   "name": "Profile name and template",
-  "when": "A copy that runs on a listed profile opens Settings at Profile.",
+  "when": "Someone opens Settings in a profile they made in the profile picker: its name and template show at the top of Profile.",
   "doc": "docs/profiles.md#profiles",
   "covers": [],
   "steps": [],
@@ -5527,6 +5863,84 @@
    "name": "New profile"
   },
   "in": "page"
+ },
+ {
+  "id": "settings.sync.problem",
+  "kind": "card",
+  "name": "Sync card: a problem",
+  "when": "Sync can't run and its server row says why: The server signed this device out (with Reconnect…), Couldn't reach the server, The server answered with an error, Stopped: nothing arrived for 30 seconds, the keyring gave no key (with Learn more), or The server has no sync bucket at this address; each with Try again.",
+  "doc": "docs/sync.md#the-screens",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -sync-server and a way to make it fail (unreachable, an error, a stall, a refused token, a reset or missing bucket); keyring needs -platform=linux -keyring-locked",
+  "shows": {
+   "role": "button",
+   "name": "Try again"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.import.allow",
+  "kind": "card",
+  "name": "Import: Allow Safari's things",
+  "when": "On a Mac, someone picks Safari in Import: macOS keeps Safari's files behind Full Disk Access, so the wizard shows where to turn it on and waits for access.",
+  "doc": "docs/onboarding.md#the-pages",
+  "covers": [],
+  "steps": [],
+  "todo": "needs a browser that Go lists as locked (Safari without Full Disk Access) in -browsers, which lib.start sets to an empty folder",
+  "shows": {
+   "role": "status",
+   "name": "/Waiting for access/"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.import.keychain",
+  "kind": "card",
+  "name": "Import: waiting for the keychain",
+  "when": "While passwords import from a browser on a Mac, macOS asks whether Project B may use that browser's key in the keychain; the Passwords line says it is waiting for that answer.",
+  "doc": "docs/onboarding.md#the-importer-a-module-of-its-own",
+  "covers": [],
+  "steps": [],
+  "todo": "needs browsers in -browsers and the Mac's own keychain asking (the step's state \"asking\"); -keychain answers at once",
+  "shows": {
+   "role": "list",
+   "name": "/^From /"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.flags.relaunch",
+  "kind": "card",
+  "name": "Flags: Relaunch to apply",
+  "when": "Someone changes a flag in Settings › Flags: a line at the top says Relaunch to apply 1 change, with Relaunch, and the flag is tagged Relaunch to apply.",
+  "doc": "docs/flags.md",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Flags/"
+    }
+   },
+   {
+    "click": {
+     "role": "switch",
+     "name": "Show window regions"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Relaunch"
+  },
+  "in": "settings"
  },
  {
   "id": "page.dialog.alert",
@@ -6640,38 +7054,6 @@
   }
  },
  {
-  "id": "sync.link",
-  "kind": "dialog",
-  "name": "Sync with host? (from a link)",
-  "when": "The person opens a project-b://sync link; Settings opens at Sync with the set-up Dialog.",
-  "doc": "docs/sync.md",
-  "covers": [
-   "msg:syncLink"
-  ],
-  "steps": [
-   {
-    "send": {
-     "t": "navigate",
-     "text": "https://example.com/"
-    }
-   },
-   {
-    "wait": "loaded"
-   },
-   {
-    "fire": [
-     "link",
-     "project-b://sync?address=https%3A%2F%2Fsync.example.com"
-    ]
-   }
-  ],
-  "todo": "drawn in the settings page iframe, not the shell",
-  "shows": {
-   "role": "dialog",
-   "name": "/^Sync with .+\\?$/"
-  }
- },
- {
   "id": "dialog.closeGroup",
   "kind": "dialog",
   "name": "Close group?",
@@ -6940,7 +7322,9 @@
   "name": "Sync with <host>?",
   "when": "Someone opens a project-b://sync link, from a page or another app.",
   "doc": "docs/sync.md#the-link",
-  "covers": [],
+  "covers": [
+   "msg:syncLink"
+  ],
   "steps": [
    {
     "fire": [
@@ -7742,6 +8126,62 @@
   "in": "page"
  },
  {
+  "id": "update.installer.android",
+  "kind": "dialog",
+  "name": "Android's package installer",
+  "when": "On a phone, someone taps Install for a ready update: the first time, Android asks to let Project B install apps, then shows its own install dialog.",
+  "doc": "docs/android.md#updates-on-a-phone",
+  "covers": [],
+  "steps": [],
+  "todo": "Android's own screens (BrowserWindow.installPackage, ACTION_VIEW); only drive_android can reach them",
+  "shows": {
+   "role": "dialog",
+   "name": "/[Ii]nstall/"
+  }
+ },
+ {
+  "id": "spark.screenTime.cover",
+  "kind": "dialog",
+  "name": "Screen time: limit reached",
+  "when": "A site's time for the day is used up: the page is covered by Daily limit reached (or Limit reached again, or It's late at night), with More time….",
+  "doc": "docs/site-features.md#the-built-in-sparks",
+  "covers": [],
+  "steps": [],
+  "todo": "core/sparks/builtin/screen-time-limit.user.js runs in a web page; the mock engine's pages run no sparks",
+  "shows": {
+   "role": "dialog",
+   "name": "/^(Daily limit reached|Limit reached again|It's late)$/"
+  }
+ },
+ {
+  "id": "spark.screenTime.more",
+  "kind": "dialog",
+  "name": "Screen time: more time",
+  "when": "Someone presses More time…: a sum to solve, then How much more?.",
+  "doc": "docs/site-features.md#the-built-in-sparks",
+  "covers": [],
+  "steps": [],
+  "todo": "core/sparks/builtin/screen-time-limit.user.js runs in a web page; the mock engine's pages run no sparks",
+  "shows": {
+   "role": "dialog",
+   "name": "/^(Solve this for more time|How much more\\?)$/"
+  }
+ },
+ {
+  "id": "native.scanner.backupCode",
+  "kind": "dialog",
+  "name": "Scan the backup code (Android)",
+  "when": "On a phone, someone presses Scan QR code at the end of the backup code's field: the phone's scanner opens over the app with Scan your backup code's QR, asking for the camera the first time.",
+  "doc": "docs/sync.md#backup-code",
+  "covers": [],
+  "steps": [],
+  "todo": "Android's ZXing scanner screen (GoSystem.scanCode); on the mock, fire scanner plays it and draws nothing",
+  "shows": {
+   "role": "dialog",
+   "name": "Scan your backup code's QR"
+  }
+ },
+ {
   "id": "notice.failed.not-found",
   "kind": "notice",
   "name": "Can't find host",
@@ -8238,5 +8678,359 @@
    "name": "/Copied/"
   },
   "todo": "The toast's status has no aria-label, so it matches by its text only if the runner takes text as the name for status."
+ },
+ {
+  "id": "notice.toast.favoritesFull.curve",
+  "kind": "notice",
+  "name": "Curve 'Favorites hold 12' toast",
+  "when": "In Curve, someone adds a thirteenth Favorite to a Space that has twelve, and a brief message says Favorites hold 12.",
+  "doc": "docs/arshell.md#the-model",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/1"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/2"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/3"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/4"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/5"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/6"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/7"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/8"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/9"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/10"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/11"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/12"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/13"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "status",
+   "name": "Favorites hold 12"
+  }
+ },
+ {
+  "id": "notice.toast.splitFull.curve",
+  "kind": "notice",
+  "name": "Curve 'A split holds 4' toast",
+  "when": "In Curve, someone adds a fifth tab to a split view of four, and a brief message says A split holds 4.",
+  "doc": "docs/arshell.md#the-model",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/1"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "https://example.com/2"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "https://example.com/3"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "https://example.com/4"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "https://example.com/5"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.splitAdd"
+    ]
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.splitAdd"
+    ]
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.splitAdd"
+    ]
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.splitAdd"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "status",
+   "name": "A split holds 4"
+  }
+ },
+ {
+  "id": "update.notification.downloading",
+  "kind": "notice",
+  "name": "Update notification: downloading (system)",
+  "when": "On a phone, a new release is downloading: the phone's notification shows Downloading Project B and the version, its progress, and Cancel.",
+  "doc": "docs/update-notifications.md",
+  "covers": [],
+  "steps": [],
+  "todo": "Android system notification (core/update/notes.go over oskit/notify); the runner can't open the notification shade; needs a release server",
+  "shows": {
+   "role": "status",
+   "name": "/^Downloading Project B /"
+  }
+ },
+ {
+  "id": "update.notification.ready",
+  "kind": "notice",
+  "name": "Update notification: ready (system)",
+  "when": "A downloaded release is ready: the system notification says Project B and the version are ready, with Relaunch (on a phone, Install and \"Install it when you're ready.\").",
+  "doc": "docs/update-notifications.md",
+  "covers": [],
+  "steps": [],
+  "todo": "OS-drawn notification (core/update/notes.go); needs a release server",
+  "shows": {
+   "role": "status",
+   "name": "/^Project B .* is ready$/"
+  }
+ },
+ {
+  "id": "update.notification.failed",
+  "kind": "notice",
+  "name": "Update notification: failed (system)",
+  "when": "On a phone, a release didn't download: the phone's notification says so, with Try again.",
+  "doc": "docs/update-notifications.md",
+  "covers": [],
+  "steps": [],
+  "todo": "Android system notification (core/update/notes.go); needs a failing release server",
+  "shows": {
+   "role": "status",
+   "name": "/^Project B .* didn't download$/"
+  }
+ },
+ {
+  "id": "spark.pageCleanup.hidden",
+  "kind": "notice",
+  "name": "Page cleanup: hidden, with Undo",
+  "when": "Someone picks Hide parts of this page and taps a part: it disappears at once, and a message offers Undo.",
+  "doc": "docs/site-features.md#the-built-in-sparks",
+  "covers": [],
+  "steps": [],
+  "todo": "core/sparks/builtin/page-cleanup.user.js runs in a web page; the mock engine's pages run no sparks",
+  "shows": {
+   "role": "status",
+   "name": "/Undo/"
+  }
  }
 ]
