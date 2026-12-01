@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"slices"
 
+	"projectb/downloads"
 	"projectb/engine"
 	"projectb/prefs"
 	"projectb/settings"
@@ -310,13 +311,19 @@ func (a *App) siteConnections() map[string]siteConnection {
 // tap first, goes only where its opener's site has Pop-ups at Allow. Then Links to other
 // sites: a page's navigation, in its own tab or a tab it opened, may go to its own site
 // whatever the setting, and anywhere under Allow; under Block, nowhere else, the blank page
-// included.
+// included, but a link saved as a download in its own tab.
 func (a *App) pageMay(n tabs.PageNavigation) bool {
 	o := sites.Origin(n.From)
 	if n.Untapped && (o == "" || a.Sites.Value(o, sites.Popups) != sites.Allow) {
 		return false
 	}
 	if o == "" || a.Sites.Value(o, sites.Links) != sites.Block {
+		return true
+	}
+	// A link the engine saves as a download (#pb-download), as the Video downloader's
+	// Download is, leaves nothing: the page stays, and its file, on another site as a
+	// video's often is, is saved. A tab the page opens for one still goes by the rule.
+	if n.Opener == 0 && downloads.Forced(n.To) {
 		return true
 	}
 	return sites.SameSite(n.From, n.To)
