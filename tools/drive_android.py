@@ -211,6 +211,19 @@ class Server(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
+        # A streamed video whose link has expired: its playlist comes, every piece answers 403,
+        # as a video host's do once the token in their address is spent.
+        if path.startswith("/gone/"):
+            listed = path.endswith(".m3u8")
+            data = open(os.path.join(STREAMS, "ts", "index.m3u8"), "rb").read() if listed else b""
+            self.send_response(200 if listed else 403)
+            if listed:
+                self.send_header("Content-Type", "application/vnd.apple.mpegurl")
+                self.send_header("Content-Disposition", 'attachment; filename="pb-gone.m3u8"')
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if path.startswith("/pic/"):
             data = PICTURE
             self.send_response(200)
@@ -1561,6 +1574,66 @@ def page_downloads_ask():
             use_shell("")
             for stale in [f for f in files() if f.startswith("pb-ask-")]:
                 adb("shell", "rm", "-f", shlex.quote("/sdcard/Download/" + stale))
+
+
+def download_again():
+    """A page's download of a file the list has already asks first (docs/daily-driver.md,
+    "Downloaded already"), in both Mobile shells, the web one and the native one: the same
+    address again shows a sheet, "<name> is already downloaded" with Download again and Open,
+    and saves nothing meanwhile; Download again saves a numbered copy; the back key saves
+    nothing."""
+    files = lambda: adb("shell", "ls", "-1", "/sdcard/Download/").splitlines()
+    for shell in ("mwshell", "mkshell"):
+        name = "pb-again-%s-%d.zip" % (shell, int(time.time()))
+        stem = name[:-4]
+        copies = lambda: [f for f in files() if re.fullmatch(re.escape(stem) + r"( \(\d+\))?\.zip", f)]
+        use_shell(shell)
+        try:
+            launch()
+            go(BASE + "/dl/" + name)
+            check(shell + ": the first download goes", until(lambda: len(copies()) == 1 or None, 20) is not None, copies())
+            go(BASE + "/dl/" + name)
+            title = name + " is already downloaded"
+            asks = until(lambda: find("shell", text=lambda t: title in (t or "")) or find("shell", label=lambda t: title in (t or "")), 20)
+            check(shell + ": the same address again asks first: " + title, asks is not None, copies())
+            check(shell + ": with Download again and Open", asks is not None and named("shell", "Download again") is not None and named("shell", "Open") is not None)
+            time.sleep(2)
+            check(shell + ": and saves nothing while it asks", len(copies()) == 1, copies())
+            shot("29-download-again-" + shell)
+            if asks is not None:
+                tap(middle(see_named("shell", "Download again")))
+            check(shell + ": Download again saves a second copy, and the sheet goes",
+                  until(lambda: len(copies()) == 2 or None, 20) is not None and
+                  until(lambda: find("shell", text=lambda t: title in (t or "")) is None, 10) is not None, copies())
+            # Asked again, it names the newest copy, the one Download again saved.
+            title = stem + " (1).zip is already downloaded"
+            go(BASE + "/dl/" + name)
+            asks = until(lambda: find("shell", text=lambda t: title in (t or "")) or find("shell", label=lambda t: title in (t or "")), 20)
+            check(shell + ": asked again, about the newest copy: " + title, asks is not None, copies())
+            shot("29-download-again-third-" + shell)
+            key(4)
+            gone = until(lambda: find("shell", text=lambda t: title in (t or "")) is None and find("shell", label=lambda t: title in (t or "")) is None, 10)
+            time.sleep(2)
+            shot("29-download-again-back-" + shell)
+            check(shell + ": the back key closes it and saves nothing", gone is not None and len(copies()) == 2, copies())
+        finally:
+            use_shell("")
+            for stale in [f for f in files() if f.startswith("pb-again-")]:
+                adb("shell", "rm", "-f", shlex.quote("/sdcard/Download/" + stale))
+
+
+def stream_expired():
+    """A streamed video whose pieces answer 403, as a host's do once its link has expired
+    (docs/video-streams.md): its row on the Downloads page says "Failed: link expired, reload
+    the page", with no Retry."""
+    launch()
+    go(BASE + "/gone/ts/index.m3u8")
+    said = until(lambda: (notification_of("pb-gone.mp4") or "") or None, 20)
+    menu("Downloads")
+    row = until(lambda: find("page", text=lambda t: "link expired, reload the page" in (t or "")), 30)
+    check("an expired stream's row says: Failed: link expired, reload the page", row is not None, str(said))
+    check("with no Retry", find("page", label="Retry") is None and find("page", text="Retry") is None)
+    shot("30-stream-expired")
 
 
 def downloads():
@@ -4017,7 +4090,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, keyboard_bars, page_downloads_ask, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print("--- part " + part.__name__, flush=True)
