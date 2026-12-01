@@ -39,10 +39,11 @@ type Item struct {
 	Total    int64  `json:"total"`
 	Paused   bool   `json:"paused"`
 	// Reason is why a failed one failed, as engine.Download has it, or ""; for a stream that
-	// can't be saved, streams.Reason's: "live", "protected", "format", "refused" or "empty".
+	// can't be saved, streams.Reason's: "live", "protected", "format", "refused" or "empty",
+	// and "expired" for one whose server answered 403 or 410, its address's token spent.
 	Reason string `json:"reason,omitempty"`
 	// NoRetry says trying a failed one again can't help, so it has no Retry: a protected
-	// stream, or one of a format the app can't repack.
+	// stream, one of a format the app can't repack, or one whose address has expired.
 	NoRetry bool `json:"noRetry,omitempty"`
 	// Stream is the kind of playlist of a streamed video saved as one MP4
 	// (docs/video-streams.md, streams.go), "" for a file. Workspace is the workspace whose
