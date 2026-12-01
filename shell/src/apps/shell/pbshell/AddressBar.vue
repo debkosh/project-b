@@ -9,6 +9,7 @@ import { pushEscape } from '@/ui/escape.js';
 import SitePanel from '@/ui/SitePanel.vue';
 import BookmarkPanel from '@/ui/BookmarkPanel.vue';
 import PasswordSavePanel from '@/ui/PasswordSavePanel.vue';
+import SitePasswordsPanel from '@/ui/SitePasswordsPanel.vue';
 import { addressBar, nextQuery } from './state.js';
 
 const input = ref(null);
@@ -280,6 +281,13 @@ watch(
   (id) => (saveOpen.value = !!id),
   { immediate: true },
 );
+// While no offer waits, the key says how many logins the tab's site has saved, and a press
+// opens them: 9+ past nine. Its panel closes with another tab.
+const savedHere = computed(() => (saveOffer.value ? 0 : state.sitePasswords[activeTab.value?.id] || 0));
+const savedWord = computed(() => (savedHere.value === 1 ? '1 saved password for this site' : `${savedHere.value} saved passwords for this site`));
+const savedOpen = ref(false);
+watch(() => state.active, () => (savedOpen.value = false));
+watch(savedHere, (n) => n || (savedOpen.value = false));
 
 // The star: the page shown is bookmarked, or not. A press asks Go to bookmark it, into the
 // folder last saved in, or to find its bookmark; Go answers with the panel to show, as it
@@ -422,6 +430,26 @@ function closeMarked() {
         <path d="M7.6 8.4 13.75 2.25M11 5l1.75 1.75M13 3l1.5 1.5" />
       </svg>
     </button>
+    <!-- The key again, while the site has saved logins and no offer waits: a badge at its
+         corner says how many, and a press opens the site's saved passwords. -->
+    <button
+      v-else-if="savedHere && !ours && !focused"
+      type="button"
+      class="star key"
+      :class="{ open: savedOpen }"
+      data-site-passwords-key
+      :aria-label="savedWord"
+      :aria-expanded="savedOpen"
+      :title="savedWord"
+      @mousedown.prevent
+      @click="savedOpen = !savedOpen"
+    >
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="5.25" cy="10.75" r="3.25" />
+        <path d="M7.6 8.4 13.75 2.25M11 5l1.75 1.75M13 3l1.5 1.5" />
+      </svg>
+      <span class="badge" aria-hidden="true">{{ savedHere > 9 ? '9+' : savedHere }}</span>
+    </button>
     <button
       v-if="activeTab.url && !ours && !focused"
       type="button"
@@ -451,6 +479,7 @@ function closeMarked() {
     <PermissionPrompt v-if="prompt && !open && !panel && !markedBookmark" :key="prompt.id" v-shell class="prompt" :prompt="prompt" />
     <SitePanel v-if="panel && !open && hasSite(activeTab)" v-shell class="prompt" :tab="activeTab" :site="site" @close="panel = false" />
     <PasswordSavePanel v-if="saveOffer && saveOpen && !open && !markedBookmark" :key="saveOffer.id" v-shell class="prompt end" :offer="saveOffer" @close="saveOpen = false" />
+    <SitePasswordsPanel v-if="savedHere && savedOpen && !open && !markedBookmark" :key="activeTab.id" v-shell class="prompt end" :tab="activeTab" @close="savedOpen = false" />
     <BookmarkPanel
       v-if="markedBookmark && !open"
       :key="marked.key"
@@ -523,6 +552,37 @@ function closeMarked() {
 
 .star.on {
   color: var(--accent);
+}
+
+/* The key with its panel open, as the mock draws it: tinted, in the accent. */
+.star.open {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+/* How many logins the site has, at the key's lower right corner, ringed in the field's
+   colour so it stands off the key. */
+.key {
+  position: relative;
+}
+
+.badge {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  min-width: calc(13 * var(--capped-rem) / 16);
+  height: calc(13 * var(--capped-rem) / 16);
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0 0 1.5px var(--surface);
+  font-size: calc(9 * var(--capped-rem) / 16);
+  font-weight: 700;
+  line-height: calc(13 * var(--capped-rem) / 16);
+  text-align: center;
+  pointer-events: none;
 }
 
 input {

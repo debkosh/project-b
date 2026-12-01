@@ -54,8 +54,8 @@ type Manager struct {
 	st     *store.Store
 	keys   *keys.Keys
 	verify Verify
-	// changed runs, on whatever thread, after logins came or one went.
-	changed func()
+	// onChanged run, on whatever thread, after logins came or one went.
+	onChanged []func()
 }
 
 // New is the saved logins of the profile whose store is st and whose keys are k. verify is
@@ -84,12 +84,20 @@ CREATE INDEX logins_site ON logins (origin, username)`)
 		_, err := tx.Exec(`DELETE FROM logins`)
 		return err
 	})
-	return &Manager{st: st, keys: k, verify: verify, changed: func() {}}
+	return &Manager{st: st, keys: k, verify: verify}
 }
 
 // OnChanged has changed run after logins came or one went, on whatever thread the call was
-// on. Set once, at start.
-func (m *Manager) OnChanged(changed func()) { m.changed = changed }
+// on: Settings' Passwords and the shells' count each have one. Added at start, before any
+// call that changes the logins.
+func (m *Manager) OnChanged(changed func()) { m.onChanged = append(m.onChanged, changed) }
+
+// changed tells each of OnChanged's.
+func (m *Manager) changed() {
+	for _, f := range m.onChanged {
+		f()
+	}
+}
 
 // Total is how many logins the profile has. It reads no sealed column.
 func (m *Manager) Total() (int, error) {

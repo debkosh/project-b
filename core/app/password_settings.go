@@ -32,6 +32,71 @@ import (
 // five minutes too; Chrome's settings hold it one.
 var passwordCheckHolds = 5 * time.Minute
 
+// checkHold is the device's check of the person holding for the one place that last passed
+// it, until a time: a Passwords page by its tab, or a window's panel of a site's passwords
+// by its window (password_here.go). Read and set on the main thread alone. A tab's id is
+// never another tab's, nor a window's another window's, so a closed one's hold opens
+// nothing.
+type checkHold[K comparable] struct {
+	at   K
+	ends time.Time
+}
+
+func (h *checkHold[K]) holds(k K) bool { return k == h.at && time.Now().Before(h.ends) }
+
+// release ends k's hold, when it has one.
+func (h *checkHold[K]) release(k K) {
+	if k == h.at {
+		h.ends = time.Time{}
+	}
+}
+
+// until is when the hold for k ends, Unix milliseconds, for the page to hide what it shows
+// then; 0 with none.
+func (h *checkHold[K]) until(k K) int64 {
+	if !h.holds(k) {
+		return 0
+	}
+	return h.ends.UnixMilli()
+}
+
+// open is a password for k: with no check while one holds for it, and a check that passed
+// holding from then; an OS with no check has nothing to hold. done runs on the main thread.
+func (h *checkHold[K]) open(a *App, e engine.Engine, k K, id string, done func(password string, err error)) {
+	ctx := context.Background()
+	held := h.holds(k)
+	if held {
+		ctx = passwords.Checked(ctx)
+	}
+	go func() {
+		password, err := a.Passwords.Password(ctx, id)
+		e.Post(func() {
+			if err == nil && !held && a.System.CanVerifyPerson() {
+				h.at, h.ends = k, time.Now().Add(passwordCheckHolds)
+			}
+			done(password, err)
+		})
+	}()
+}
+
+// passwordWhy is why a password didn't open, as the pages word it.
+func passwordWhy(err error) string {
+	switch {
+	case errors.Is(err, passwords.ErrDenied), errors.Is(err, passwords.ErrCancelled):
+		return "denied"
+	case errors.Is(err, passwords.ErrNoScreenLock):
+		return "noScreenLock"
+	case errors.Is(err, passwords.ErrNotHere):
+		return "notHere"
+	case errors.Is(err, keys.ErrKeyring):
+		return "keyring"
+	case errors.Is(err, passwords.ErrNone):
+		return "gone"
+	}
+	timeline.Errorf("passwords: %v", err)
+	return "failed"
+}
+
 // passwordRow is one row of Settings' Passwords.
 type passwordRow struct {
 	ID string `json:"id"`
@@ -127,43 +192,8 @@ func (a *App) passwordSettingsPart(e engine.Engine) settings.Part {
 		list()
 	})
 	recount()
-	// The check that holds: for the page in one tab, until a time. Read and set on the main
-	// thread alone. A tab's id is never another tab's, so a closed tab's hold opens nothing.
-	var heldTab engine.TabID
-	var heldUntil time.Time
-	holds := func(tab engine.TabID) bool { return tab == heldTab && time.Now().Before(heldUntil) }
-	release := func(tab engine.TabID) {
-		if tab == heldTab {
-			heldUntil = time.Time{}
-		}
-	}
-	// opened is a password for the page in tab: with no check while one holds for it, and a
-	// check that passed holding from then; an OS with no check has nothing to hold. done
-	// runs on the main thread.
-	opened := func(tab engine.TabID, id string, done func(password string, err error)) {
-		ctx := context.Background()
-		held := holds(tab)
-		if held {
-			ctx = passwords.Checked(ctx)
-		}
-		go func() {
-			password, err := a.Passwords.Password(ctx, id)
-			e.Post(func() {
-				if err == nil && !held && a.System.CanVerifyPerson() {
-					heldTab, heldUntil = tab, time.Now().Add(passwordCheckHolds)
-				}
-				done(password, err)
-			})
-		}()
-	}
-	// until is when the hold for tab ends, Unix milliseconds, for the page to hide what it
-	// shows then; 0 with none.
-	until := func(tab engine.TabID) int64 {
-		if !holds(tab) {
-			return 0
-		}
-		return heldUntil.UnixMilli()
-	}
+	// The check that holds: for the page in one tab, until a time.
+	var hold checkHold[engine.TabID]
 	return settings.Part{
 		Snapshot: func(into map[string]any) {
 			into["passwordCount"] = count
@@ -178,41 +208,24 @@ func (a *App) passwordSettingsPart(e engine.Engine) settings.Part {
 				// Fresh is the page's first asking for the list, as it opens.
 				Fresh bool `json:"fresh"`
 			}
-			// why is an error as the page words it.
-			why := func(err error) string {
-				switch {
-				case errors.Is(err, passwords.ErrDenied), errors.Is(err, passwords.ErrCancelled):
-					return "denied"
-				case errors.Is(err, passwords.ErrNoScreenLock):
-					return "noScreenLock"
-				case errors.Is(err, passwords.ErrNotHere):
-					return "notHere"
-				case errors.Is(err, keys.ErrKeyring):
-					return "keyring"
-				case errors.Is(err, passwords.ErrNone):
-					return "gone"
-				}
-				timeline.Errorf("passwords: %v", err)
-				return "failed"
-			}
 			switch t {
 			case "passwordsList":
 				// A page that opens starts with no check held, whatever its tab held before.
 				json.Unmarshal(msg, &c)
 				if c.Fresh {
-					release(tab)
+					hold.release(tab)
 				}
 				list()
 			case "passwordsClosed":
 				// The page was left: its check holds no more.
-				release(tab)
+				hold.release(tab)
 			case "passwordShow":
 				// The answer goes to the page that asked alone.
 				json.Unmarshal(msg, &c)
-				opened(tab, c.ID, func(password string, err error) {
-					answer := map[string]any{"t": "passwordShown", "id": c.ID, "heldUntil": until(tab)}
+				hold.open(a, e, tab, c.ID, func(password string, err error) {
+					answer := map[string]any{"t": "passwordShown", "id": c.ID, "heldUntil": hold.until(tab)}
 					if err != nil {
-						answer["error"] = why(err)
+						answer["error"] = passwordWhy(err)
 					} else {
 						answer["password"] = password
 					}
@@ -229,7 +242,7 @@ func (a *App) passwordSettingsPart(e engine.Engine) settings.Part {
 						l, err := a.Passwords.Get(c.ID)
 						e.Post(func() {
 							if err != nil {
-								answer["error"] = why(err)
+								answer["error"] = passwordWhy(err)
 							} else {
 								e.WriteClipboard(l.Username)
 							}
@@ -238,10 +251,10 @@ func (a *App) passwordSettingsPart(e engine.Engine) settings.Part {
 					}()
 					break
 				}
-				opened(tab, c.ID, func(password string, err error) {
-					answer["heldUntil"] = until(tab)
+				hold.open(a, e, tab, c.ID, func(password string, err error) {
+					answer["heldUntil"] = hold.until(tab)
 					if err != nil {
-						answer["error"] = why(err)
+						answer["error"] = passwordWhy(err)
 					} else {
 						// A password goes on the clipboard marked as a secret, so what keeps or
 						// shows the clipboard's history leaves it out.

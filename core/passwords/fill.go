@@ -369,13 +369,22 @@ func siteOf(origin string) (scheme, host, site string) {
 // then those saved for another https host of the same site, each said to be saved for its
 // own host. A login saved over https is never offered on a page that isn't.
 func (m *Manager) Matching(origin string) ([]Match, error) {
-	scheme, host, site := siteOf(origin)
-	if host == "" || (scheme != "https" && scheme != "http") {
+	if scheme, host, _ := siteOf(origin); host == "" || (scheme != "https" && scheme != "http") {
 		return nil, nil
 	}
 	all, err := m.List()
 	if err != nil {
 		return nil, err
+	}
+	return MatchingAmong(all, origin), nil
+}
+
+// MatchingAmong is Matching over logins already read, for a caller that keeps the list and
+// asks often, as the count at the address field's key does for each page a tab goes to.
+func MatchingAmong(all []Login, origin string) []Match {
+	scheme, host, site := siteOf(origin)
+	if host == "" || (scheme != "https" && scheme != "http") {
+		return nil
 	}
 	var own, others []Match
 	for _, l := range all {
@@ -399,5 +408,5 @@ func (m *Manager) Matching(origin string) ([]Match, error) {
 	}
 	recent(own)
 	recent(others)
-	return append(own, others...), nil
+	return append(own, others...)
 }

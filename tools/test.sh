@@ -153,6 +153,7 @@ mock() {
     run "filling a saved login on a phone, in the Mobile shell on the mock engine" node shell/e2e/password-fill-mobile.cjs
     run "saving a password, in the Standard shell on the mock engine" node shell/e2e/password-save.cjs
     run "saving a password on a phone, in the Mobile shell on the mock engine" node shell/e2e/password-save-mobile.cjs
+    run "the key with the site's count and its panel of saved passwords, in the Standard shell on the mock engine" node shell/e2e/site-passwords.cjs
     run "the form script, in a page of its own" node shell/e2e/form-script.cjs
     run "the form rules' test bench: pwlab and its extension in a real Chromium" node shell/e2e/form-lab.cjs
     run "a ready release's notice and Settings' About, on the desktop and a phone" node shell/e2e/update-notice.cjs
