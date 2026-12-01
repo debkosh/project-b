@@ -54,18 +54,20 @@ var mail = browserdata.Login{Origin: "https://mail.example.org", Username: "asha
 
 // Logins brought over are listed with no password and no check of the person; a password
 // opens only after the device has checked them, and the store's file never holds it plain.
+// Each of OnChanged's hears that they came.
 func TestImportListAndShow(t *testing.T) {
 	p := open(t, t.TempDir())
-	changes := 0
+	changes, others := 0, 0
 	p.m.OnChanged(func() { changes++ })
+	p.m.OnChanged(func() { others++ })
 	added, already, skipped := p.m.Import([]browserdata.Login{
 		mail,
 		{Origin: "https://shop.example.com/", Username: "asha", Password: "tr0ub4dor"},
 		{Origin: "android://com.example.app", Username: "asha", Password: "x"},
 		{Origin: "https://empty.example.com", Username: "asha"},
 	})
-	if added != 2 || already != 0 || skipped != 2 || changes != 1 {
-		t.Fatalf("brought: %d added, %d already, %d skipped, %d changes heard", added, already, skipped, changes)
+	if added != 2 || already != 0 || skipped != 2 || changes != 1 || others != 1 {
+		t.Fatalf("brought: %d added, %d already, %d skipped, %d and %d changes heard", added, already, skipped, changes, others)
 	}
 	if n, err := p.m.Total(); err != nil || n != 2 {
 		t.Fatalf("the total: %d, %v", n, err)

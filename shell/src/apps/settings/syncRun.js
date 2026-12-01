@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { KEYRING } from './keyring.js';
+import { KEYRING } from '@/ui/keyring.js';
 import { send, state } from './state.js';
 
 // What a failed run was, as the page says it, by the name Go gives it (sync.Problem). A

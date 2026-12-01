@@ -5,7 +5,7 @@ import { siteTile } from '@/ui/tint.js';
 import { useTints } from '@/ui/useTints.js';
 import Row from './Row.vue';
 import SyncBackup from './SyncBackup.vue';
-import { KEYRING } from './keyring.js';
+import { KEYRING } from '@/ui/keyring.js';
 import KeyringHelp from './KeyringHelp.vue';
 import { numbered, send, state, syncAnswers } from './state.js';
 import { useSyncRun } from './syncRun.js';

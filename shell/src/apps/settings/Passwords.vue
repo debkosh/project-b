@@ -8,7 +8,7 @@ import { siteTile } from '@/ui/tint.js';
 import { useTints } from '@/ui/useTints.js';
 import { find } from '@/ui/filter.js';
 import { growing } from '@/ui/growing.js';
-import { KEYRING } from './keyring.js';
+import { PASSWORD_WHY as WHY } from '@/ui/passwordWhy.js';
 import { send, state } from './state.js';
 
 // Passwords (docs/passwords.md): the logins Project B keeps, one row each: its site's mark,
@@ -51,13 +51,6 @@ const { drawn, end } = growing(rows, () => filter.value);
 // press, "Password copied" or why a password didn't open.
 const shown = reactive({});
 const said = reactive({});
-const WHY = {
-  noScreenLock: 'Set a screen lock on this device to show passwords',
-  notHere: "This profile's passwords can't be opened on this device",
-  gone: "This password isn't saved any more",
-  keyring: KEYRING,
-  failed: "Couldn't open this password",
-};
 const show = (l) => (shown[l.id] ? delete shown[l.id] : send({ t: 'passwordShow', id: l.id }));
 const copy = (l, what) => send({ t: 'passwordCopy', id: l.id, what });
 

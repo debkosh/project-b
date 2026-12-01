@@ -104,9 +104,18 @@ research papers).
   - **Tests:** `core/passwords/save_test.go`, `TestSavingALoginSignedInWith` in `core/app`,
     `shell/e2e/password-save.cjs` and `password-save-mobile.cjs` on the mock engine, where
     the test plays the form script.
-- **Not built:** the key in the address field with the site's count; the generator;
-  Android's switch to another service; saving a generated password before its form is
-  sent.
+- **The key counts, and opens the site's saved passwords, 2026-12-01**, on Standard
+  ("The key, its panel and editing" below; Show, Copy and Manage passwords…, no Edit yet):
+  `core/app/password_here.go` counts each tab's site's logins by `Manager.Matching`, answers
+  the panel's list with no password, and opens a password only for a login of the site the
+  tab is on now, in the asking window, behind Settings' check of the person, which holds
+  for the window's panel. `shell/src/ui/SitePasswordsPanel.vue` hangs from the key. The
+  state and the messages are in [shells.md](shells.md) (`sitePasswords`,
+  `sitePasswordsList`, `sitePasswordShow`, `sitePasswordCopy`, `sitePasswordsClosed`).
+  Tests: `TestTheSitesSavedPasswordsAtTheKey` in `core/app`, `shell/e2e/site-passwords.cjs` on
+  the mock engine.
+- **Not built:** the generator; Android's switch to another service; saving a generated
+  password before its form is sent.
 
 ## The key, its panel and editing
 

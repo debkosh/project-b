@@ -158,11 +158,21 @@ export const state = {
   // A tab's session history, as Go answers listHistory (history.js): {tab, entries,
   // current}, or null before any.
   history: null,
+  // How many saved logins each tab's site has, by tab id, only the tabs with one or more:
+  // the key in the address field shows it. sitePasswordsList is the panel of the site's
+  // saved passwords, {tab, site, logins: [{id, username, savedFor}], check}, once the shell
+  // asked for it with sitePasswordsList {tab}, with no password; check is whether Show and
+  // Copy have the device check the person. sitePasswordAnswer is Go's last answer to the
+  // panel's Show or Copy: sitePasswordShown {id, password, heldUntil} or sitePasswordCopied
+  // {id, heldUntil}, either with error in place of what was asked.
+  sitePasswords: {},
+  sitePasswordsList: null,
+  sitePasswordAnswer: null,
 };
 
 // The messages that are only state: each sets the fields it carries, whole. The one
 // exception is tabs, whose tabs carry no favicon: each keeps the one it had (below).
-const updates = new Set(['theme', 'windowColor', 'controls', 'keys', 'workspaces', 'update', 'crashLog', 'tabLayout', 'addressBarPosition', 'extensions', 'profileData', 'contextMenu', 'downloads', 'dialogs', 'prefs', 'find', 'pageFullScreen', 'welcome', 'searchEngine', 'permissionPrompts', 'openSites', 'bookmarks', 'bookmarkPanel', 'pins', 'menu', 'barMenu', 'passwordOffer', 'passwordSave', 'passwordSaveShown', 'bookmarkedTabs']);
+const updates = new Set(['theme', 'windowColor', 'controls', 'keys', 'workspaces', 'update', 'crashLog', 'tabLayout', 'addressBarPosition', 'extensions', 'profileData', 'contextMenu', 'downloads', 'dialogs', 'prefs', 'find', 'pageFullScreen', 'welcome', 'searchEngine', 'permissionPrompts', 'openSites', 'bookmarks', 'bookmarkPanel', 'pins', 'menu', 'barMenu', 'passwordOffer', 'passwordSave', 'passwordSaveShown', 'bookmarkedTabs', 'sitePasswords', 'sitePasswordsList']);
 
 const listeners = [];
 
@@ -351,6 +361,10 @@ export function connect(handlers = {}, drawn = (fn) => fn()) {
         }
         case 'history':
           change({ history: { tab: m.tab, entries: m.entries || [], current: m.current } });
+          break;
+        case 'sitePasswordShown':
+        case 'sitePasswordCopied':
+          change({ sitePasswordAnswer: m });
           break;
         case 'bookmarkFolders':
         case 'bookmarkFolder':

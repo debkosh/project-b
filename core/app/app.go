@@ -385,6 +385,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Settings.AddPart(a.passkeySettingsPart(e))
 	a.Settings.AddPart(a.passwordSettingsPart(e))
 	a.startFilling(e)
+	a.startSitePasswords(e)
 	a.Settings.AddPart(a.keepCookiesSettingsPart())
 	a.Settings.AddPart(a.downloadFolderSettingsPart(e, cfg.DownloadsDir))
 	a.Settings.AddPart(a.secureDNSSettingsPart())
