@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**290 screens, 62 not yet brought up by the runner.**
+**293 screens, 62 not yet brought up by the runner.**
 
 ## Pages
 
@@ -120,6 +120,12 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   Not brought up yet: needs the dev server started with -root=<profiles.json folder> -picker; the page is at /picker/, not in a tab
 - **Splash** `splash` ([doc](shells.md#the-splash)): For a moment as a window opens, before it knows its tabs and layout: the app's name, centred on the window's own colour, which then fades into the shell.
   Not brought up yet: each shell's .splash has no role and is aria-busy only until the first snapshot arrives, a few milliseconds; the welcome's own splash (WelcomeApp.vue) is aria-hidden and plays only on a first start that fills the whole window
+- **Report: a failed load** `report.failed` ([doc](crash-and-error-reports.md#what-a-person-sees)): Someone presses Details on a page that couldn't load: a tab beside it holds everything the app knows about why it failed, from the error to the network's log, with Copy, Save report and Share.
+  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `fail refused ERR_CONNECTION_REFUSED`; click the button **Details**.
+- **Report: a crashed page** `report.crashed` ([doc](crash-and-error-reports.md#what-a-person-sees)): Someone presses Details on a page that crashed: a tab beside it holds the crash report, saying what crashed and where, with Copy, Save report and Share.
+  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `crash `; click the button **Details**.
+- **Crash report** `report.lastRun` ([doc](crash-and-error-reports.md#what-a-person-sees)): The app starts after the last run crashed and someone presses Details on its notice: a tab holds that crash's report, with Copy, Save report and Share.
+  with `crash.log` in the profile; wait 500 ms; click the button **Details**.
 
 ## Bars
 
@@ -131,7 +137,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   Not brought up yet: needs a release server; fxshell only (UpdateBar.vue role=status)
 - **Update failed** `update.failed` ([doc](updates.md#states-and-how-each-ends)): An update didn't download: Fox shows a bar saying why, with Try again when trying again can help; the other shells show it in Settings › About.
   Not brought up yet: needs a failing release server; fxshell only
-- **Crashed last time** `crash.notice` ([doc](daily-driver.md)): The app starts after the last run crashed.
+- **Crashed last time** `crash.notice` ([doc](daily-driver.md)): The app starts after the last run crashed: Details opens its report, Dismiss puts it away.
   with `crash.log` in the profile; wait 500 ms.
 - **Find in page** `find.bar` ([doc](daily-driver.md#find-in-page)): The person presses the find key.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu find.open`.

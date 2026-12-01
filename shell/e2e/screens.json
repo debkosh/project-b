@@ -1614,6 +1614,111 @@
   }
  },
  {
+  "id": "report.failed",
+  "kind": "page",
+  "name": "Report: a failed load",
+  "when": "Someone presses Details on a page that couldn't load: a tab beside it holds everything the app knows about why it failed, from the error to the network's log, with Copy, Save report and Share.",
+  "doc": "docs/crash-and-error-reports.md#what-a-person-sees",
+  "covers": [
+   "msg:report"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "fail",
+     "refused ERR_CONNECTION_REFUSED"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Details"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "/^Report: Can't reach example\\.com/"
+  },
+  "in": "page"
+ },
+ {
+  "id": "report.crashed",
+  "kind": "page",
+  "name": "Report: a crashed page",
+  "when": "Someone presses Details on a page that crashed: a tab beside it holds the crash report, saying what crashed and where, with Copy, Save report and Share.",
+  "doc": "docs/crash-and-error-reports.md#what-a-person-sees",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "crash",
+     ""
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Details"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "Report: page crashed"
+  },
+  "in": "page"
+ },
+ {
+  "id": "report.lastRun",
+  "kind": "page",
+  "name": "Crash report",
+  "when": "The app starts after the last run crashed and someone presses Details on its notice: a tab holds that crash's report, with Copy, Save report and Share.",
+  "doc": "docs/crash-and-error-reports.md#what-a-person-sees",
+  "covers": [
+   "msg:crashDetails"
+  ],
+  "steps": [
+   {
+    "wait": 500
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Details"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "Crash report"
+  },
+  "in": "page",
+  "start": {
+   "files": {
+    "crash.log": "pid 1, started 2026-11-14 09:00:00\npanic: the last run\n"
+   }
+  }
+ },
+ {
   "id": "site.popups-blocked",
   "kind": "bar",
   "name": "Pop-ups blocked indicator",
@@ -1712,7 +1817,7 @@
   "id": "crash.notice",
   "kind": "bar",
   "name": "Crashed last time",
-  "when": "The app starts after the last run crashed.",
+  "when": "The app starts after the last run crashed: Details opens its report, Dismiss puts it away.",
   "doc": "docs/daily-driver.md",
   "covers": [
    "msg:crashLog"
@@ -1724,7 +1829,7 @@
   ],
   "shows": {
    "role": "button",
-   "name": "/^(Share report|Dismiss)$/"
+   "name": "/^(Details|Dismiss)$/"
   },
   "start": {
    "files": {
