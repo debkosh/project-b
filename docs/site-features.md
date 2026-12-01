@@ -162,8 +162,9 @@ feature of ours:
     in its menu, a live one says "Live: can't be saved yet" and a protected one "Protected:
     can't be saved". On a page of episodes the video playing leads, the rest folded under
     it, "Other videos on this page (57)", each named by its episode's number where its
-    address or the page's data gives one; and a heading over a video out of sight names no
-    row. Where the stream's sound is a playlist of its own, or it is DASH, a
+    address or the page's data gives one; a heading over a video out of sight names no
+    row; and a row's address is asked, when its menu opens, whether it still works: a 403
+    or 410 says "Link expired, reload the page", with Reload page. Where the stream's sound is a playlist of its own, or it is DASH, a
     lesser quality in the menu is the same playlist asked for at that height
     (`&q=<height>`, below). With two or more to save, the panel's menu has "Download all
     (4)", which asks once, "Download 4 videos?", and "Select", which puts a tick box on

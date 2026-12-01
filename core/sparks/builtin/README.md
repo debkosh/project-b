@@ -126,6 +126,15 @@ what it says, as on the desktop), and its Download a round icon button.
   (`leadOf`); the panel opens folded again each time. The head counts them all, and
   Download all and Select's All take the folded rows as any. With no such row the list
   is flat, as before.
+- **An expired address.** Several video hosts put a token in a video's address that runs
+  out after some minutes, and a page often hands out one already spent; the server then
+  answers 403 or 410. A row's address is asked, with a HEAD, only when its menu opens,
+  never the whole list up front; a playlist the script reads anyway is known from that
+  read. One that answers 403 or 410 says "Link expired, reload the page", in the open
+  menu at once, with Reload page leading it, and in its row once the menu closes, with
+  no Download; it can't be ticked or saved with the rest. A server that lets no page's
+  script read it says nothing here: Project B's Downloads then says the same when it
+  fails (docs/video-streams.md).
 - **Its data:** one value in the site's own `localStorage`, as Page cleanup keeps its own:
   `video_downloader_quality`, the quality last chosen there for saving several (`1080`,
   `720`, `480` or `360`; removed for Best), so each site keeps its own and can read or
@@ -139,7 +148,7 @@ what it says, as on the desktop), and its Download a round icon button.
 - **Its test:** `node shell/e2e/video-downloader.cjs` runs it in a browser on pages served
   for it, with core/streams' test streams, saving several among them (the links followed,
   their quality, title and spacing), and a drama site's episode page (the one playing
-  first and the rest folded, episode names, hidden videos' headings); the real app's is `tools/drive_first_app.py
+  first and the rest folded, episode names, hidden videos' headings, expired addresses); the real app's is `tools/drive_first_app.py
   videodl streams`.
 
 ## Screen time limit
