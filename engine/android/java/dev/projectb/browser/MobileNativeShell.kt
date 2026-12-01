@@ -438,6 +438,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val tab = activeTab()
         val url = tab?.optString("url") ?: ""
         if (!editing && address.text.toString() != host(url)) address.setText(host(url))
+        address.atRest = !editing
         val page = tab?.optString("page") ?: ""
         if (page.isNotEmpty() && editing) leave()
         ours.visibility = if (page.isNotEmpty()) VISIBLE else GONE
@@ -1412,6 +1413,29 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
      * giving its hint as its text, as an EditText does; the hint stays its hint.
      */
     private class AddressField(context: Context) : EditText(context) {
+        /**
+         * Not being edited: a host too long for the pill ends in an ellipsis, as the web Mobile
+         * shell's does, and the status word beside it stays whole. A TextView ellipsizes only
+         * text it can't edit, so the field draws the cut host itself; its text stays whole, for
+         * TalkBack, Copy and the drivers. While editing, the field scrolls as before.
+         */
+        var atRest = false
+            set(v) { if (field != v) { field = v; invalidate() } }
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val room = (width - compoundPaddingLeft - compoundPaddingRight).toFloat()
+            // Plain words, not the field's own text: its spans would be copied with it, and
+            // the field's watchers among them would ask for another draw from each draw.
+            val words = text.toString()
+            if (atRest && words.isNotEmpty() && room > 0 && paint.measureText(words) > room) {
+                val cut = android.text.TextUtils.ellipsize(words, paint, room, android.text.TextUtils.TruncateAt.END)
+                paint.color = currentTextColor
+                canvas.drawText(cut, 0, cut.length, (scrollX + compoundPaddingLeft).toFloat(), (scrollY + baseline).toFloat(), paint)
+                return
+            }
+            super.onDraw(canvas)
+        }
+
         override fun onInitializeAccessibilityNodeInfo(info: android.view.accessibility.AccessibilityNodeInfo) {
             super.onInitializeAccessibilityNodeInfo(info)
             if (text.isEmpty()) {
