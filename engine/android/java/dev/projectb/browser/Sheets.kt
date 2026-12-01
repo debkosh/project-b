@@ -437,6 +437,7 @@ class PageNotice(context: Context, private val act: (String) -> Unit) : LinearLa
         setPadding(dp(24), 0, dp(24), 0)
         addView(mark, LayoutParams(dp(48), dp(48)))
         said.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
+        said.typeface = semiBold
         said.gravity = Gravity.CENTER
         addView(said, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
         detail.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
