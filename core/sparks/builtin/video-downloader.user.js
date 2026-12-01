@@ -1077,6 +1077,8 @@
     .label, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .label { font-weight: 500; }
     .sub, .note { font-size: 12px; color: var(--muted); }
+    /* An expired row's note is its only news, its Download gone: the red of the menu's line. */
+    .note.expired { color: var(--danger); }
     .btn {
       height: 32px;
       padding: 0 12px;
@@ -1325,6 +1327,11 @@
   // What a row whose address has expired says: Download would only fail.
   const EXPIRED_NOTE = 'Link expired, reload the page';
 
+  // The note under a row's name, red when it says the address expired.
+  function noteEl(row, words) {
+    return el('div', words === EXPIRED_NOTE ? 'note expired' : 'note', words);
+  }
+
   // What a row with no Download says under its name.
   function noteOf(row) {
     if (state.expired.has(row.url) && !state.downloading.has(row.url)) return EXPIRED_NOTE;
@@ -1351,7 +1358,7 @@
     });
     const text = el('div', 'text');
     text.append(el('div', 'label', row.label), el('div', 'sub', row.host));
-    if (noteOf(row)) text.append(el('div', 'note', noteOf(row)));
+    if (noteOf(row)) text.append(noteEl(row, noteOf(row)));
     if (tick.disabled && !state.downloading.has(row.url)) li.classList.add('unsaved');
     pick.append(tick, text);
     li.append(pick);
@@ -1368,7 +1375,7 @@
 
     const saves = row.save || row.url;
     if (!saveable(row) && !state.downloading.has(row.url)) {
-      text.append(el('div', 'note', noteOf(row)));
+      text.append(noteEl(row, noteOf(row)));
       li.classList.add('unsaved');
     } else if (state.downloading.has(row.url)) {
       text.append(el('div', 'note', 'Downloading: see Downloads'));
