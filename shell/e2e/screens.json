@@ -1,0 +1,8242 @@
+[
+ {
+  "id": "page.newtab",
+  "kind": "page",
+  "name": "New tab page",
+  "when": "A tab has no page yet, such as the first tab of a new window or one opened with New tab.",
+  "doc": "docs/daily-driver.md#a-new-tab",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "New tab"
+  }
+ },
+ {
+  "id": "newtab.frequent",
+  "kind": "page",
+  "name": "New tab: Frequently visited",
+  "when": "A new tab opens after some sites have been visited, so they show as tiles at the top.",
+  "doc": "docs/daily-driver.md#a-new-tab",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/one"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "newTab"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "Frequently visited"
+  }
+ },
+ {
+  "id": "newtab.closed",
+  "kind": "page",
+  "name": "New tab: Recently closed",
+  "when": "A new tab shows up to three tabs closed lately, each a row that reopens it.",
+  "doc": "docs/daily-driver.md#tabs-come-back-and-closed-ones-reopen",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/closed"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Tabs"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Close /"
+    }
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "Recently closed"
+  }
+ },
+ {
+  "id": "newtab.bookmarks",
+  "kind": "page",
+  "name": "New tab: Bookmarks",
+  "when": "A new tab shows the top bookmark folder as tiles while the bookmarksNewTab setting is on (it is on by default).",
+  "doc": "docs/bookmark-folders.md#on-the-mobile-web-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "bookmark",
+     "url": "https://shop.example.com/",
+     "title": "Shop"
+    }
+   },
+   {
+    "wait": {
+     "role": "dialog",
+     "name": "Bookmarked"
+    }
+   },
+   {
+    "key": "Escape"
+   }
+  ],
+  "shows": {
+   "role": "list",
+   "name": "Bookmarks"
+  }
+ },
+ {
+  "id": "page.newtab.standard",
+  "kind": "page",
+  "name": "New tab command box",
+  "when": "Someone opens a new tab in Standard and gets its search box for tabs, history, actions or the web.",
+  "doc": "docs/daily-driver.md#a-new-tab",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "tab.new"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "combobox",
+   "name": "Search tabs, history, actions or the web"
+  }
+ },
+ {
+  "id": "page.newtab.bookmarks",
+  "kind": "page",
+  "name": "New tab bookmark tiles",
+  "when": "Someone with bookmarks opens a new tab in Standard and sees them as tiles under the search box.",
+  "doc": "docs/bookmark-folders.md#where-bookmarks-show",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "bookmarks.toggle"
+    ]
+   },
+   {
+    "wait": 500
+   },
+   {
+    "key": "Escape"
+   },
+   {
+    "fire": [
+     "menu",
+     "tab.new"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Bookmarks"
+  }
+ },
+ {
+  "id": "view.split.curve",
+  "kind": "page",
+  "name": "Curve split view",
+  "when": "In Curve, someone puts two tabs side by side in split view.",
+  "doc": "docs/arshell.md#the-model",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "https://example.org/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.splitAdd"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "separator",
+   "name": "Resize"
+  }
+ },
+ {
+  "id": "view.panes.terminal",
+  "kind": "page",
+  "name": "Terminal split panes",
+  "when": "In Terminal, someone splits the window into panes, side by side or stacked.",
+  "doc": "docs/shells.md#the-terminal-shell",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "tmshell.splitRight"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "separator",
+   "name": "Resize"
+  }
+ },
+ {
+  "id": "settings.profile",
+  "kind": "page",
+  "name": "Settings: Profile",
+  "when": "Someone opens Settings, which starts on Profile. With no listed profile, as on the mock, only Import shows.",
+  "doc": "docs/settings.md#sections",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Import"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sync.off",
+  "kind": "page",
+  "name": "Settings: Sync (off)",
+  "when": "Someone opens Sync in Settings before setting it up.",
+  "doc": "docs/sync.md#the-screens",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Sync/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "/^Set up/"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sync.on",
+  "kind": "page",
+  "name": "Settings: Sync (on)",
+  "when": "Someone opens Sync while it's connected: the server row, Sync details, passphrase, backup code, Turn off.",
+  "doc": "docs/sync.md#the-screens",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -sync-server",
+  "shows": {
+   "role": "button",
+   "name": "Sync now"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sync.details",
+  "kind": "page",
+  "name": "Sync details",
+  "when": "Someone opens Sync details from the Sync card.",
+  "doc": "docs/sync-details.md#the-page",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -sync-server (the row shows only while sync is on)",
+  "shows": {
+   "role": "region",
+   "name": "Sync details"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.logins",
+  "kind": "page",
+  "name": "Settings: Passwords (section)",
+  "when": "Someone opens Passwords in Settings: the Passwords and Passkeys rows.",
+  "doc": "docs/passwords.md#settings-privacy-passwords",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Passwords/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Passkeys"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.passwords.empty",
+  "kind": "page",
+  "name": "Passwords, none saved",
+  "when": "Someone opens the Passwords list before saving any.",
+  "doc": "docs/passwords.md#settings-privacy-passwords",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "passwordsManage"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "Passwords"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.passwords",
+  "kind": "page",
+  "name": "Passwords list",
+  "when": "Someone opens the Passwords list with saved logins.",
+  "doc": "docs/passwords.md#settings-privacy-passwords",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "logins",
+     "[{\"Origin\":\"https://mail.example.org\",\"Username\":\"asha@example.org\",\"Password\":\"correct horse battery\"},{\"Origin\":\"https://shop.example.com\",\"Username\":\"asha\",\"Password\":\"tr0ub4dor&3\"}]"
+    ]
+   },
+   {
+    "send": {
+     "t": "passwordsManage"
+    }
+   }
+  ],
+  "shows": {
+   "role": "textbox",
+   "name": "Search passwords"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.passkeys.empty",
+  "kind": "page",
+  "name": "Passkeys, none saved",
+  "when": "Someone opens the Passkeys list before saving any.",
+  "doc": "docs/passkeys.md#seeing-and-deleting-them",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Passwords/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Passkeys"
+    }
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Passkeys"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.passkeys",
+  "kind": "page",
+  "name": "Passkeys list",
+  "when": "Someone opens the Passkeys list with saved passkeys.",
+  "doc": "docs/passkeys.md#seeing-and-deleting-them",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create own user=asha"
+    ]
+   },
+   {
+    "wait": 300
+   },
+   {
+    "send": {
+     "t": "answerPasskey",
+     "id": 1,
+     "action": "own",
+     "text": ""
+    }
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Passwords/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Passkeys"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "/^Delete passkey for/"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.appearance",
+  "kind": "page",
+  "name": "Settings: Appearance",
+  "when": "Someone opens Appearance: theme, frame colour, tab layout or address bar, shell, menu bar.",
+  "doc": "docs/settings.md#sections",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Appearance/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "radiogroup",
+   "name": "Theme"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.start",
+  "kind": "page",
+  "name": "Settings: Start and search",
+  "when": "Someone opens Start and search: what opens at start, and the search engine.",
+  "doc": "docs/daily-driver.md#search-engines-and-one-suggestion-source",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Start and search/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "radiogroup",
+   "name": "On start, open"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.workspaces",
+  "kind": "page",
+  "name": "Settings: Workspaces",
+  "when": "Someone opens Workspaces in Settings, or holds a workspace chip on a phone.",
+  "doc": "docs/workspaces.md",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "openWorkspaceSettings"
+    }
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Workspaces"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.bookmarks",
+  "kind": "page",
+  "name": "Settings: Bookmarks",
+  "when": "Someone opens Bookmarks in Settings: where bookmarks show.",
+  "doc": "docs/bookmark-folders.md#where-bookmarks-show",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Bookmarks/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Bookmarks"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.downloads",
+  "kind": "page",
+  "name": "Settings: Downloads",
+  "when": "Someone opens Downloads in Settings: the folder, Ask where to save, naming.",
+  "doc": "docs/settings.md#downloads",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Downloads/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "combobox",
+   "name": "Name downloads"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.privacy",
+  "kind": "page",
+  "name": "Settings: Privacy and sites",
+  "when": "Someone opens Privacy and sites: Protection, Clear browsing data, Sites, Secure DNS.",
+  "doc": "docs/settings.md#privacy",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Privacy and sites/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Protection"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.blockLists",
+  "kind": "page",
+  "name": "Block lists",
+  "when": "Someone opens Block lists from Protection.",
+  "doc": "docs/blocking.md#the-persons-choices",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Privacy and sites/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Block lists"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "Block lists"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sites.empty",
+  "kind": "page",
+  "name": "Sites, none yet",
+  "when": "Someone opens Sites before any site keeps data or asks for anything.",
+  "doc": "docs/settings.md#privacy",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "openSiteSettings"
+    }
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Site settings"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sites",
+  "kind": "page",
+  "name": "Sites",
+  "when": "Someone opens Sites with sites that keep data.",
+  "doc": "docs/settings.md#privacy",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "siteData",
+     "shop.test 1 120000"
+    ]
+   },
+   {
+    "send": {
+     "t": "openSiteSettings"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "shop.test"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.site",
+  "kind": "page",
+  "name": "A site's settings",
+  "when": "Someone opens Site settings from the site panel, or a site in Sites.",
+  "doc": "docs/site-features.md#the-site-panel",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://meet.test/room"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "siteData",
+     "meet.test 2 3000000"
+    ]
+   },
+   {
+    "send": {
+     "t": "setSiteSetting",
+     "origin": "https://meet.test",
+     "kind": "camera",
+     "value": "allow"
+    }
+   },
+   {
+    "send": {
+     "t": "openSiteSettings"
+    }
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "meet.test"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sparks",
+  "kind": "page",
+  "name": "Settings: Sparks",
+  "when": "Someone opens Sparks, which is labelled Extensions when the Extensions flag is on.",
+  "doc": "docs/site-features.md#sparks",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Sparks/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Sparks"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.extensions",
+  "kind": "page",
+  "name": "Settings: Extensions",
+  "when": "With the Extensions flag on, someone opens Extensions, or Manage from the puzzle menu.",
+  "doc": "docs/extensions.md#the-ui",
+  "covers": [],
+  "steps": [],
+  "todo": "needs flags.json {\"extensions\":\"on\"} before start; then send {\"t\":\"extensionsManage\"}",
+  "shows": {
+   "role": "heading",
+   "name": "Installed"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.keyboard",
+  "kind": "page",
+  "name": "Settings: Keyboard",
+  "when": "Someone opens Keyboard on a desktop: Keys template and every shortcut.",
+  "doc": "docs/menus-shortcuts.md#the-settings-page",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Keyboard/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "radiogroup",
+   "name": "Keys"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.about",
+  "kind": "page",
+  "name": "Settings: About Project B",
+  "when": "Someone opens About: version, updates, channel, release notes, Run setup again.",
+  "doc": "docs/settings.md#about",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^About Project B/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Version"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.about.checking",
+  "kind": "page",
+  "name": "About, checking for updates",
+  "when": "Someone picks Check for Updates… from the menu.",
+  "doc": "docs/updates.md#settings",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "app.checkUpdate"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Version"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.flags",
+  "kind": "page",
+  "name": "Settings: Flags",
+  "when": "Someone opens Flags, below the line in Settings' list.",
+  "doc": "docs/flags.md",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Flags/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Flags"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.webFeatures",
+  "kind": "page",
+  "name": "Settings: Web features",
+  "when": "Someone opens Web features, below the line in Settings' list.",
+  "doc": "docs/web-features.md#in-settings",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Web features/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "textbox",
+   "name": "Filter web features"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.search",
+  "kind": "page",
+  "name": "Settings search results",
+  "when": "Someone types in Search settings.",
+  "doc": "docs/settings.md#search",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "searchbox",
+     "name": "Search settings"
+    }
+   },
+   {
+    "type": "theme"
+   }
+  ],
+  "shows": {
+   "role": "radiogroup",
+   "name": "Theme"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.phone.list",
+  "kind": "page",
+  "name": "Settings on a phone: list of sections",
+  "when": "Someone opens Settings on a phone.",
+  "doc": "docs/settings.md#on-a-phone",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "/^Appearance/"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "history",
+  "kind": "page",
+  "name": "History",
+  "when": "Someone picks Show All History.",
+  "doc": "docs/daily-driver.md#history-and-bookmarks",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://a.test/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "history.show"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "listitem"
+  },
+  "in": "page"
+ },
+ {
+  "id": "history.empty",
+  "kind": "page",
+  "name": "History, empty",
+  "when": "Someone opens History before visiting anything.",
+  "doc": "docs/daily-driver.md#history-and-bookmarks",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "history.show"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "searchbox",
+   "name": "Search history"
+  },
+  "in": "page"
+ },
+ {
+  "id": "bookmarks.empty",
+  "kind": "page",
+  "name": "Bookmarks, empty",
+  "when": "Someone opens Bookmark Manager before bookmarking anything.",
+  "doc": "docs/bookmark-folders.md#what-the-person-sees",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "bookmarks.show"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "searchbox",
+   "name": "Search bookmarks"
+  },
+  "in": "page"
+ },
+ {
+  "id": "bookmarks",
+  "kind": "page",
+  "name": "Bookmark Manager",
+  "when": "Someone opens Bookmark Manager with a bookmark in it.",
+  "doc": "docs/bookmark-folders.md#what-the-person-sees",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/docs"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "bookmarks.toggle"
+    ]
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "menu",
+     "bookmarks.show"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "listitem"
+  },
+  "in": "page"
+ },
+ {
+  "id": "bookmarks.search",
+  "kind": "page",
+  "name": "Bookmark search results",
+  "when": "Someone types in Search bookmarks.",
+  "doc": "docs/bookmark-folders.md#what-the-person-sees",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "bookmarks.show"
+    ]
+   },
+   {
+    "click": {
+     "role": "searchbox",
+     "name": "Search bookmarks"
+    }
+   },
+   {
+    "type": "zzz"
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "Search results"
+  },
+  "in": "page"
+ },
+ {
+  "id": "downloads.empty",
+  "kind": "page",
+  "name": "Downloads, empty",
+  "when": "Someone opens the Downloads page before downloading anything.",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "downloads.show"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "Downloads"
+  },
+  "in": "page"
+ },
+ {
+  "id": "downloads",
+  "kind": "page",
+  "name": "Downloads",
+  "when": "Someone opens the Downloads page after downloading a file.",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "download",
+     "https://example.com/files/report.pdf"
+    ]
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "fire": [
+     "menu",
+     "downloads.show"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "listitem",
+   "name": "report.pdf"
+  },
+  "in": "page"
+ },
+ {
+  "id": "downloads.phone.search",
+  "kind": "page",
+  "name": "Search downloads (phone)",
+  "when": "On a phone, someone presses Search on the Downloads page.",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "menu",
+     "downloads.show"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Search"
+    }
+   }
+  ],
+  "shows": {
+   "role": "searchbox",
+   "name": "Search downloads"
+  },
+  "in": "page"
+ },
+ {
+  "id": "welcome.hello",
+  "kind": "page",
+  "name": "Welcome",
+  "when": "The first start of a new profile, or Run setup again, opens the welcome.",
+  "doc": "docs/onboarding.md#the-pages",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "newTab",
+     "text": "chrome://welcome/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Get started"
+  },
+  "in": "page"
+ },
+ {
+  "id": "welcome.bring",
+  "kind": "page",
+  "name": "Welcome: Bring your things over",
+  "when": "Someone presses Get started on a desktop.",
+  "doc": "docs/onboarding.md#the-pages",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "chrome://welcome/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Get started"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "Bring your things over"
+  },
+  "in": "page"
+ },
+ {
+  "id": "welcome.style",
+  "kind": "page",
+  "name": "Welcome: Pick your style",
+  "when": "The style step: colour, layout, shell.",
+  "doc": "docs/onboarding.md#the-pages",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "chrome://welcome/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Get started"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "Pick your style"
+  },
+  "in": "page"
+ },
+ {
+  "id": "welcome.work",
+  "kind": "page",
+  "name": "Welcome: How you work",
+  "when": "The workspaces and keys step on a desktop.",
+  "doc": "docs/onboarding.md#the-pages",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "chrome://welcome/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Get started"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "How you work"
+  },
+  "in": "page"
+ },
+ {
+  "id": "welcome.protection",
+  "kind": "page",
+  "name": "Welcome: Protection",
+  "when": "The Block ads, Warn before dangerous sites and Automatic updates step.",
+  "doc": "docs/onboarding.md#the-pages",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "chrome://welcome/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Get started"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "Protection"
+  },
+  "in": "page"
+ },
+ {
+  "id": "welcome.done",
+  "kind": "page",
+  "name": "Welcome: You're set",
+  "when": "The last step: make default browser, then Start browsing.",
+  "doc": "docs/onboarding.md#the-pages",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "chrome://welcome/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Get started"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "You're set"
+  },
+  "in": "page"
+ },
+ {
+  "id": "welcome.phone.style",
+  "kind": "page",
+  "name": "Welcome: Pick your style (phone)",
+  "when": "On a phone, someone presses Get started.",
+  "doc": "docs/onboarding.md#the-pages",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "chrome://welcome/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Get started"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "Pick your style"
+  },
+  "in": "page"
+ },
+ {
+  "id": "welcome.phone.extras",
+  "kind": "page",
+  "name": "Welcome: Extras for any page (phone)",
+  "when": "The phone's step that turns the built-in sparks on or off.",
+  "doc": "docs/onboarding.md#the-pages",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "chrome://welcome/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Get started"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "Extras for any page"
+  },
+  "in": "page"
+ },
+ {
+  "id": "welcome.phone.protection",
+  "kind": "page",
+  "name": "Welcome: Protection (phone)",
+  "when": "The phone's Protection step.",
+  "doc": "docs/onboarding.md#the-pages",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "chrome://welcome/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Get started"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "Protection"
+  },
+  "in": "page"
+ },
+ {
+  "id": "welcome.phone.done",
+  "kind": "page",
+  "name": "Welcome: You're set (phone)",
+  "when": "The phone's last step.",
+  "doc": "docs/onboarding.md#the-pages",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "newTab",
+     "text": "chrome://welcome/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Get started"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Continue"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "You're set"
+  },
+  "in": "page"
+ },
+ {
+  "id": "picker",
+  "kind": "page",
+  "name": "Profiles picker",
+  "when": "Someone picks Profiles…, or a start with --picker, which opens a window of its own that lists the profiles.",
+  "doc": "docs/profiles.md#profiles",
+  "covers": [],
+  "steps": [],
+  "todo": "needs the dev server started with -root=<profiles.json folder> -picker; the page is at /picker/, not in a tab",
+  "shows": {
+   "role": "list",
+   "name": "Profiles"
+  },
+  "in": "page"
+ },
+ {
+  "id": "site.popups-blocked",
+  "kind": "bar",
+  "name": "Pop-ups blocked indicator",
+  "when": "Go closed a pop-up the page opened without a tap.",
+  "doc": "docs/site-features.md#pop-ups",
+  "covers": [
+   "tabField:popupsBlocked"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "popup",
+     "https://example.com/popup"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "/^\\d+ pop-ups? blocked$/"
+  }
+ },
+ {
+  "id": "downloads.bar.failed",
+  "kind": "bar",
+  "name": "Download bar: failed",
+  "when": "On a phone, a download fails (\"Couldn't download …\", Retry).",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [
+   "downloadNews:failed",
+   "downloadNews:gone"
+  ],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "download",
+     "https://example.com/files/broken.zip"
+    ]
+   },
+   {
+    "fire": [
+     "downloadsFail",
+     ""
+    ]
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "Download"
+  }
+ },
+ {
+  "id": "update.downloading",
+  "kind": "bar",
+  "name": "Update downloading",
+  "when": "A release is downloading (only the fox shell shows a bar).",
+  "doc": "docs/updates.md#states-and-how-each-ends",
+  "covers": [
+   "updatePhase:downloading"
+  ],
+  "steps": [],
+  "todo": "needs a release server; fxshell only (UpdateBar.vue role=status)",
+  "shows": {
+   "role": "status",
+   "name": "/^Downloading .*%$/"
+  }
+ },
+ {
+  "id": "update.failed",
+  "kind": "bar",
+  "name": "Update failed",
+  "when": "An update download or check failed (fox shell bar; Settings About elsewhere).",
+  "doc": "docs/updates.md#states-and-how-each-ends",
+  "covers": [
+   "updatePhase:failed"
+  ],
+  "steps": [],
+  "todo": "needs a failing release server; fxshell only",
+  "shows": {
+   "role": "status",
+   "name": "/^Update.* failed: /"
+  }
+ },
+ {
+  "id": "crash.notice",
+  "kind": "bar",
+  "name": "Crashed last time",
+  "when": "The app starts after the last run crashed.",
+  "doc": "docs/daily-driver.md",
+  "covers": [
+   "msg:crashLog"
+  ],
+  "steps": [
+   {
+    "wait": 500
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "/^(Share report|Dismiss)$/"
+  },
+  "start": {
+   "files": {
+    "crash.log": "pid 1, started 2026-11-14 09:00:00\npanic: the last run\n"
+   }
+  }
+ },
+ {
+  "id": "find.bar",
+  "kind": "bar",
+  "name": "Find in page",
+  "when": "The person presses the find key.",
+  "doc": "docs/daily-driver.md#find-in-page",
+  "covers": [
+   "msg:find",
+   "msg:focusFind"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "find.open"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "textbox",
+   "name": "Find in page"
+  }
+ },
+ {
+  "id": "bar.toolbar",
+  "kind": "bar",
+  "name": "Toolbar",
+  "when": "Always at the foot of a phone window: the address pill, the tab count and the ⋯ menu button.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "Toolbar"
+  }
+ },
+ {
+  "id": "bar.toolbar.top",
+  "kind": "bar",
+  "name": "Toolbar on top",
+  "when": "The address bar setting is Top, so the bar sits under the status bar and the group strip stays at the foot.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "setPref",
+     "name": "addressBarPosition",
+     "value": "top"
+    }
+   },
+   {
+    "wait": 500
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "Toolbar"
+  }
+ },
+ {
+  "id": "bar.toolbar.ours",
+  "kind": "bar",
+  "name": "Toolbar on one of our pages",
+  "when": "One of our own pages is showing, such as History or Downloads, so the pill shows that page's title with a close button.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "menu",
+     "history.show"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Close History"
+  }
+ },
+ {
+  "id": "bar.groupStrip",
+  "kind": "bar",
+  "name": "Group strip",
+  "when": "The active tab is in a group: a strip over the toolbar with the group's dot, its tabs' favicons and +.",
+  "doc": "docs/groups.md#tab-groups",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/article"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "https://example.com/linked/one"
+    ]
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "In group"
+    }
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "/^Group /"
+  }
+ },
+ {
+  "id": "bar.marks",
+  "kind": "bar",
+  "name": "Bookmarks bar",
+  "when": "While bookmarksBar is on, the chosen folder's bookmarks show as chips over the toolbar (or under it when the address bar is on top).",
+  "doc": "docs/bookmark-folders.md#on-the-mobile-web-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "bookmark",
+     "url": "https://shop.example.com/",
+     "title": "Shop"
+    }
+   },
+   {
+    "wait": {
+     "role": "dialog",
+     "name": "Bookmarked"
+    }
+   },
+   {
+    "key": "Escape"
+   },
+   {
+    "send": {
+     "t": "setPref",
+     "name": "bookmarksBar",
+     "value": "true"
+    }
+   }
+  ],
+  "shows": {
+   "role": "toolbar",
+   "name": "Bookmarks bar"
+  }
+ },
+ {
+  "id": "bar.download.offer",
+  "kind": "bar",
+  "name": "Download bar: notifications offer",
+  "when": "The first download, while notifications are off, shows its name and a line asking to show progress in notifications, with Allow.",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "download",
+     "https://example.com/files/offered.zip"
+    ]
+   },
+   {
+    "fire": [
+     "downloadsStall",
+     ""
+    ]
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Allow"
+  }
+ },
+ {
+  "id": "bar.download.running",
+  "kind": "bar",
+  "name": "Download bar: running",
+  "when": "A download is running: its name, plus round Pause and Cancel buttons (a failed one shows the warning mark and Retry instead).",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "download",
+     "https://example.com/files/offered.zip"
+    ]
+   },
+   {
+    "fire": [
+     "downloadsStall",
+     ""
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Allow"
+    }
+   },
+   {
+    "fire": [
+     "download",
+     "https://example.com/files/big.zip"
+    ]
+   },
+   {
+    "fire": [
+     "downloadsStall",
+     ""
+    ]
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Pause"
+  }
+ },
+ {
+  "id": "bar.download.done",
+  "kind": "bar",
+  "name": "Download bar: done",
+  "when": "A download has just finished: \"name downloaded\" with Open; the crash report's \"saved to Downloads\" looks the same.",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "download",
+     "https://example.com/files/offered.zip"
+    ]
+   },
+   {
+    "fire": [
+     "downloadsStall",
+     ""
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Allow"
+    }
+   },
+   {
+    "fire": [
+     "download",
+     "https://example.com/files/big.zip"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Open"
+  }
+ },
+ {
+  "id": "bar.password",
+  "kind": "bar",
+  "name": "Saved passwords bar",
+  "when": "A press on a sign-in field of a site with saved logins shows them as chips over the foot of the page, with Manage.",
+  "doc": "docs/password-autofill.md#the-ui",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "logins",
+     "[{\"Origin\":\"https://shop.example\",\"Username\":\"asha@example.org\",\"Password\":\"correct horse battery\"}]"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example/login"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"fields\",\"payload\":{\"fields\":[{\"ref\":\"f1\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"email\",\"name\":\"email\",\"guess\":\"username\",\"visible\":true,\"focusable\":true,\"empty\":true},{\"ref\":\"f2\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"password\",\"guess\":\"password\",\"visible\":true,\"focusable\":true,\"empty\":true}]}}"
+    ]
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"pressed\",\"payload\":{\"ref\":\"f2\",\"box\":{\"x\":40,\"y\":300,\"w\":300,\"h\":44}}}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "Saved passwords for shop.example"
+  }
+ },
+ {
+  "id": "bar.bookmarks",
+  "kind": "bar",
+  "name": "Bookmarks bar",
+  "when": "The Bookmarks bar is turned on and shows across the top of the page (Standard).",
+  "doc": "docs/bookmark-folders.md#where-bookmarks-show",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "setPref",
+     "name": "bookmarksBar",
+     "value": "true"
+    }
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   }
+  ],
+  "shows": {
+   "role": "toolbar",
+   "name": "Bookmarks bar"
+  }
+ },
+ {
+  "id": "bar.bookmarks.sidebar",
+  "kind": "bar",
+  "name": "Bookmarks in the sidebar",
+  "when": "Bookmarks in the sidebar is turned on and there is a bookmark, so they show under the tabs (Standard, tabs on the side).",
+  "doc": "docs/bookmark-folders.md#where-bookmarks-show",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "setPref",
+     "name": "bookmarksSidebar",
+     "value": "true"
+    }
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "bookmarks.toggle"
+    ]
+   },
+   {
+    "wait": 500
+   },
+   {
+    "key": "Escape"
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Bookmarks"
+  }
+ },
+ {
+  "id": "bar.prompt.terminal",
+  "kind": "bar",
+  "name": "Terminal prompt line",
+  "when": "In Terminal, the prompt line at the bottom holds the address, after a > mark.",
+  "doc": "docs/shells.md#the-terminal-shell",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   }
+  ],
+  "shows": {
+   "role": "combobox",
+   "name": "Address"
+  },
+  "todo": "Fox, Minimal and Standard also have a combobox named Address, so this can't tell the shells apart. The prompt line's footer needs a role and name of its own, e.g. toolbar 'Prompt line'."
+ },
+ {
+  "id": "bar.windows.terminal",
+  "kind": "bar",
+  "name": "Terminal window strip",
+  "when": "In Terminal, the strip along the top lists the open windows (tabs) as chips.",
+  "doc": "docs/shells.md#the-terminal-shell",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   }
+  ],
+  "shows": {
+   "role": "tablist",
+   "name": "Windows"
+  }
+ },
+ {
+  "id": "menu.page.link",
+  "kind": "menu",
+  "name": "Link menu",
+  "when": "Someone right-clicks a link on a web page.",
+  "doc": "docs/daily-driver.md#right-click",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "{\"x\":60,\"y\":60,\"link\":\"https://example.com/next\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "Link"
+  }
+ },
+ {
+  "id": "menu.page.image",
+  "kind": "menu",
+  "name": "Image menu",
+  "when": "Someone right-clicks an image on a web page.",
+  "doc": "docs/daily-driver.md#right-click",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "{\"x\":60,\"y\":60,\"src\":\"https://example.com/cat.png\",\"media\":\"image\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "Image"
+  }
+ },
+ {
+  "id": "menu.page.field",
+  "kind": "menu",
+  "name": "Text field menu",
+  "when": "Someone right-clicks in a text field on a web page.",
+  "doc": "docs/daily-driver.md#right-click",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "{\"x\":60,\"y\":60,\"editable\":true}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "Text field"
+  }
+ },
+ {
+  "id": "menu.page.selection",
+  "kind": "menu",
+  "name": "Selection menu",
+  "when": "Someone right-clicks text they selected on a web page.",
+  "doc": "docs/daily-driver.md#right-click",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "{\"x\":60,\"y\":60,\"selection\":\"some words\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "Selection"
+  }
+ },
+ {
+  "id": "menu.page",
+  "kind": "menu",
+  "name": "Page menu",
+  "when": "Someone right-clicks an empty part of a web page.",
+  "doc": "docs/daily-driver.md#right-click",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "{\"x\":60,\"y\":60}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "Page"
+  }
+ },
+ {
+  "id": "menu.app",
+  "kind": "menu",
+  "name": "App menu",
+  "when": "Someone clicks the ☰ Menu button in the toolbar (Standard, Fox).",
+  "doc": "docs/menus-shortcuts.md#the-shells-menu",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Menu"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "Menu"
+  }
+ },
+ {
+  "id": "menu.bar",
+  "kind": "menu",
+  "name": "Menu bar (off the Mac)",
+  "when": "On Linux or Windows, someone presses F10 or Alt to bring up the window's own menu bar.",
+  "doc": "docs/research/linux.md#2-the-window",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "key",
+     "f10"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "File"
+  },
+  "start": {
+   "args": [
+    "-platform=linux"
+   ]
+  }
+ },
+ {
+  "id": "menu.tab",
+  "kind": "menu",
+  "name": "Tab menu",
+  "when": "Someone right-clicks a tab in the tab list (Standard, Curve).",
+  "doc": "docs/groups.md#what-the-shells-hear-and-say",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "hold": {
+     "role": "tab",
+     "name": "/./"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menu"
+  }
+ },
+ {
+  "id": "menu.group",
+  "kind": "menu",
+  "name": "Tab group editor",
+  "when": "Someone right-clicks a tab group's header to name it, colour it, fold it, ungroup it or close it (Standard).",
+  "doc": "docs/groups.md#what-the-shells-hear-and-say",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "hold": {
+     "role": "tab",
+     "name": "/./"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "/^Add Tab to Group/"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "New Group"
+    }
+   },
+   {
+    "wait": {
+     "role": "button",
+     "name": "1 tab"
+    }
+   },
+   {
+    "hold": {
+     "role": "button",
+     "name": "1 tab"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "Group 1 tab"
+  }
+ },
+ {
+  "id": "menu.workspaces",
+  "kind": "menu",
+  "name": "Workspace switcher",
+  "when": "With two or more workspaces, someone clicks the workspace button at the foot of the sidebar or in the tab strip (Standard).",
+  "doc": "docs/workspaces.md",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "createWorkspace",
+     "text": "Work",
+     "color": "#d03434"
+    }
+   },
+   {
+    "wait": {
+     "role": "button",
+     "name": "/^Workspace: /"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Workspace: /"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "Workspaces"
+  }
+ },
+ {
+  "id": "menu.extensions",
+  "kind": "menu",
+  "name": "Extensions menu",
+  "when": "With extensions on, someone clicks the puzzle-piece Extensions button in the toolbar.",
+  "doc": "docs/extensions.md#the-ui",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Extensions"
+    }
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "Extensions menu"
+  },
+  "start": {
+   "files": {
+    "flags.json": {
+     "extensions": "on"
+    }
+   }
+  }
+ },
+ {
+  "id": "menu.space.curve",
+  "kind": "menu",
+  "name": "Curve Space menu",
+  "when": "In Curve, someone clicks the … beside the Space's name at the top of the sidebar.",
+  "doc": "docs/arshell.md#the-model",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Space menu"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "/ menu$/"
+  }
+ },
+ {
+  "id": "menu.folder.curve",
+  "kind": "menu",
+  "name": "Curve folder menu",
+  "when": "In Curve, someone right-clicks a tab folder in the sidebar.",
+  "doc": "docs/groups.md#what-the-shells-hear-and-say",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "hold": {
+     "role": "tab",
+     "name": "/./"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "/^Add to New Folder/"
+    }
+   },
+   {
+    "wait": {
+     "role": "button",
+     "name": "Folder"
+    }
+   },
+   {
+    "hold": {
+     "role": "button",
+     "name": "Folder"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "Folder"
+  }
+ },
+ {
+  "id": "menu.favorite.curve",
+  "kind": "menu",
+  "name": "Curve favourite menu",
+  "when": "In Curve, someone right-clicks one of the favourites at the top of the sidebar.",
+  "doc": "docs/arshell.md#the-model",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.favorite"
+    ]
+   },
+   {
+    "wait": {
+     "role": "button",
+     "name": "/^Favorite /"
+    }
+   },
+   {
+    "hold": {
+     "role": "button",
+     "name": "/^Favorite /"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menu"
+  }
+ },
+ {
+  "id": "menu.alltabs.fox",
+  "kind": "menu",
+  "name": "Fox all-tabs list",
+  "when": "In Fox, someone clicks List all tabs at the end of the tab strip.",
+  "doc": "docs/shells.md#the-fox-shell",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "List all tabs"
+    }
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "All tabs"
+  }
+ },
+ {
+  "id": "permission.os.android",
+  "kind": "sheet",
+  "name": "Android refused camera/mic",
+  "when": "The site is allowed, but Android hasn't let Project B use the camera or microphone.",
+  "doc": "docs/media-permissions.md",
+  "covers": [
+   "permissionOS:android"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://os.test/call"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "camera"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Always allow"
+    }
+   },
+   {
+    "fire": [
+     "mediaOS",
+     "refuse camera"
+    ]
+   },
+   {
+    "fire": [
+     "permission",
+     "camera"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Android hasn't let Project B use your camera"
+  },
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  }
+ },
+ {
+  "id": "page.fullscreen",
+  "kind": "sheet",
+  "name": "Page full screen",
+  "when": "A page, such as a video, asks to fill the screen; the shell draws nothing.",
+  "doc": "docs/daily-driver.md#video-full-screen",
+  "covers": [
+   "msg:pageFullScreen"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "pageFullscreen",
+     ""
+    ]
+   }
+  ],
+  "todo": "no shell element: check /mock/regions visible rect covers window",
+  "shows": {
+   "role": "",
+   "name": ""
+  }
+ },
+ {
+  "id": "menu.mobile",
+  "kind": "sheet",
+  "name": "Menu",
+  "when": "A tap on ⋯ in the Mobile bar.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Menu"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Menu"
+  }
+ },
+ {
+  "id": "menu.mobile.workspaces",
+  "kind": "sheet",
+  "name": "Menu: Workspaces",
+  "when": "Workspaces in the ⋯ menu, which shows when there are two or more workspaces, lists them so new tabs can open in another.",
+  "doc": "docs/workspaces.md",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "createWorkspace",
+     "text": "Work"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Menu"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Workspaces"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "Workspaces"
+  }
+ },
+ {
+  "id": "menu.more",
+  "kind": "sheet",
+  "name": "Menu: More",
+  "when": "More at the bottom of the ⋯ menu shows the menu bar's menus (and their submenus) inside the sheet, with a row to go back.",
+  "doc": "docs/menus-shortcuts.md#the-shells-menu",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Menu"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "More"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "Menu bar"
+  }
+ },
+ {
+  "id": "sheet.bookmark",
+  "kind": "sheet",
+  "name": "Bookmarked",
+  "when": "The menu's star bookmarks the page and its sheet opens in the menu's place to change the name or folder; a second tap opens the same sheet as Edit bookmark.",
+  "doc": "docs/bookmark-folders.md",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/docs"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Menu"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Bookmark"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Bookmarked"
+  }
+ },
+ {
+  "id": "sheet.site",
+  "kind": "sheet",
+  "name": "Site settings",
+  "when": "A tap on the lock (or on Not secure) at the start of the address pill.",
+  "doc": "docs/site-features.md#the-site-panel",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Site settings"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "/^Site settings for /"
+  }
+ },
+ {
+  "id": "switcher",
+  "kind": "sheet",
+  "name": "Tab switcher",
+  "when": "A tap on the tab count, or a swipe up along the bar, shows a card per tab in two columns over the page.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Tabs"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Tabs"
+  }
+ },
+ {
+  "id": "switcher.search",
+  "kind": "sheet",
+  "name": "Switcher search",
+  "when": "The switcher's search button, or four or more tabs, shows a field that filters the cards.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Tabs"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Search tabs"
+    }
+   }
+  ],
+  "shows": {
+   "role": "search",
+   "name": "Search tabs"
+  }
+ },
+ {
+  "id": "switcher.bookmarks",
+  "kind": "sheet",
+  "name": "Switcher: Bookmarks view",
+  "when": "While bookmarksSidebar is on, Bookmarks at the top of the switcher shows the bookmark folders instead of the cards.",
+  "doc": "docs/bookmark-folders.md#on-the-mobile-web-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "bookmark",
+     "url": "https://shop.example.com/",
+     "title": "Shop"
+    }
+   },
+   {
+    "wait": {
+     "role": "dialog",
+     "name": "Bookmarked"
+    }
+   },
+   {
+    "key": "Escape"
+   },
+   {
+    "send": {
+     "t": "setPref",
+     "name": "bookmarksSidebar",
+     "value": "true"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Tabs"
+    }
+   },
+   {
+    "click": {
+     "role": "radio",
+     "name": "Bookmarks"
+    }
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Bookmarks"
+  }
+ },
+ {
+  "id": "sheet.card",
+  "kind": "sheet",
+  "name": "Tab card menu",
+  "when": "A long press on a tab's card in the switcher, or on a favicon in the group strip.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Tabs"
+    }
+   },
+   {
+    "hold": {
+     "role": "tab"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Tab"
+  }
+ },
+ {
+  "id": "sheet.card.addToGroup",
+  "kind": "sheet",
+  "name": "Tab card menu: Add to group",
+  "when": "Add to group in a card's menu lists the workspace's groups and New group.",
+  "doc": "docs/groups.md#tab-groups",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Tabs"
+    }
+   },
+   {
+    "hold": {
+     "role": "tab"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Add to group"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menuitem",
+   "name": "New group"
+  }
+ },
+ {
+  "id": "sheet.group",
+  "kind": "sheet",
+  "name": "Group sheet",
+  "when": "A tap on the group's dot in the strip, or on a group's card in the switcher: its name, colours, tabs, New tab, Ungroup and Close group.",
+  "doc": "docs/groups.md#tab-groups",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/article"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "https://example.com/linked/one"
+    ]
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "In group"
+    }
+   },
+   {
+    "wait": {
+     "role": "group",
+     "name": "/^Group /"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Group /"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Group"
+  }
+ },
+ {
+  "id": "sheet.customColour",
+  "kind": "sheet",
+  "name": "Custom colour",
+  "when": "The + after the swatches in a group's sheet opens a hue slider, five shades and a hex field over the group's sheet.",
+  "doc": "docs/design-system.md#on-a-phone",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/article"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "https://example.com/linked/one"
+    ]
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "In group"
+    }
+   },
+   {
+    "wait": {
+     "role": "group",
+     "name": "/^Group /"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Group /"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Custom colour"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Custom colour"
+  }
+ },
+ {
+  "id": "hold.count",
+  "kind": "sheet",
+  "name": "Tab actions",
+  "when": "A hold on the tab count: New tab, New tab in group (only while in a group), and Close this tab.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "hold": {
+     "role": "button",
+     "name": "Tabs"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Tab actions"
+  }
+ },
+ {
+  "id": "hold.address",
+  "kind": "sheet",
+  "name": "Address actions",
+  "when": "A hold on the address in the Mobile bar, while a page shows.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/docs"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "hold": {
+     "role": "textbox",
+     "name": "Address"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Address actions"
+  }
+ },
+ {
+  "id": "hold.suggestion",
+  "kind": "sheet",
+  "name": "Held suggestion",
+  "when": "A hold on a suggestion that is a page: the link sheet, plus Remove from history for a page from history.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/one"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "textbox",
+     "name": "Address"
+    }
+   },
+   {
+    "type": "example.com/one"
+   },
+   {
+    "wait": {
+     "role": "list",
+     "name": "Suggestions"
+    }
+   },
+   {
+    "hold": {
+     "role": "button",
+     "name": "/^(?!.*Search)(?!Edit ).*example\\.com\\/one/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Link"
+  }
+ },
+ {
+  "id": "hold.site",
+  "kind": "sheet",
+  "name": "Held frequent site",
+  "when": "A hold on a Frequently visited tile on the new tab page: the link sheet, then Remove.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/one"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "newTab"
+    }
+   },
+   {
+    "wait": {
+     "role": "heading",
+     "name": "Frequently visited"
+    }
+   },
+   {
+    "hold": {
+     "role": "button",
+     "name": "/example\\.com/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menuitem",
+   "name": "Remove"
+  }
+ },
+ {
+  "id": "hold.closed",
+  "kind": "sheet",
+  "name": "Held closed tab",
+  "when": "A hold on a Recently closed row on the new tab page: the link sheet, then Remove from list.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/closed"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Tabs"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Close /"
+    }
+   },
+   {
+    "wait": {
+     "role": "group",
+     "name": "Recently closed"
+    }
+   },
+   {
+    "hold": {
+     "role": "group",
+     "name": "Recently closed"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menuitem",
+   "name": "Remove from list"
+  }
+ },
+ {
+  "id": "hold.bookmark",
+  "kind": "sheet",
+  "name": "Held bookmark",
+  "when": "A hold on a bookmark tile on the new tab page: the link sheet, then Edit bookmark and Delete.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "bookmark",
+     "url": "https://shop.example.com/",
+     "title": "Shop"
+    }
+   },
+   {
+    "wait": {
+     "role": "dialog",
+     "name": "Bookmarked"
+    }
+   },
+   {
+    "key": "Escape"
+   },
+   {
+    "wait": {
+     "role": "list",
+     "name": "Bookmarks"
+    }
+   },
+   {
+    "hold": {
+     "role": "button",
+     "name": "Shop"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menuitem",
+   "name": "Edit bookmark"
+  }
+ },
+ {
+  "id": "hold.folder",
+  "kind": "sheet",
+  "name": "Folder actions",
+  "when": "A hold on a folder tile on the new tab page: Open all, Open all in a group, Rename and Delete.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [],
+  "todo": "needs a bookmark folder, and only the Bookmarks page can make one (newFolder); after that: hold {role:button,name:<folder>} on the new tab page",
+  "shows": {
+   "role": "dialog",
+   "name": "Folder actions"
+  }
+ },
+ {
+  "id": "hold.group",
+  "kind": "sheet",
+  "name": "Group actions",
+  "when": "A hold on a group's card in the switcher: Rename, Colour, Ungroup and Close group.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/article"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "https://example.com/linked/one"
+    ]
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "In group"
+    }
+   },
+   {
+    "wait": {
+     "role": "group",
+     "name": "/^Group /"
+    }
+   },
+   {
+    "send": {
+     "t": "newTab"
+    }
+   },
+   {
+    "wait": {
+     "role": "region",
+     "name": "New tab"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Tabs"
+    }
+   },
+   {
+    "hold": {
+     "role": "button",
+     "name": "/^Group /"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Group actions"
+  }
+ },
+ {
+  "id": "hold.colour",
+  "kind": "sheet",
+  "name": "Colour",
+  "when": "Colour in a held group's or workspace's sheet lists the colours, with the current one ticked.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "createWorkspace",
+     "text": "Work"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Tabs"
+    }
+   },
+   {
+    "hold": {
+     "role": "radio",
+     "name": "Work"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Colour"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Colour"
+  }
+ },
+ {
+  "id": "hold.rename",
+  "kind": "sheet",
+  "name": "Rename in a held sheet",
+  "when": "Rename in a held group's, workspace's or folder's sheet turns the sheet into a name field with Cancel and Save.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "createWorkspace",
+     "text": "Work"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Tabs"
+    }
+   },
+   {
+    "hold": {
+     "role": "radio",
+     "name": "Work"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Rename"
+    }
+   }
+  ],
+  "shows": {
+   "role": "textbox",
+   "name": "Rename"
+  }
+ },
+ {
+  "id": "hold.workspace",
+  "kind": "sheet",
+  "name": "Workspace actions",
+  "when": "A hold on a workspace chip in the switcher: Rename, Colour and Workspace settings.",
+  "doc": "docs/workspaces.md",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "createWorkspace",
+     "text": "Work"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Tabs"
+    }
+   },
+   {
+    "hold": {
+     "role": "radio",
+     "name": "Work"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Workspace actions"
+  }
+ },
+ {
+  "id": "sheet.link",
+  "kind": "sheet",
+  "name": "Link sheet",
+  "when": "A long press on a link in the page: New tab, In group, Copy link, Download and Share as tiles, then Copy link text.",
+  "doc": "docs/daily-driver.md#right-click",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/article"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "https://example.com/linked/one"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Link"
+  }
+ },
+ {
+  "id": "sheet.link.workspaces",
+  "kind": "sheet",
+  "name": "Link sheet: Open in workspace",
+  "when": "With two or more workspaces, Open in workspace in the link sheet lists them in the sheet's place.",
+  "doc": "docs/daily-driver.md#right-click",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "createWorkspace",
+     "text": "Work"
+    }
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/article"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "https://example.com/linked/one"
+    ]
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Open in workspace"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menuitem",
+   "name": "Work"
+  }
+ },
+ {
+  "id": "sheet.image",
+  "kind": "sheet",
+  "name": "Image sheet",
+  "when": "A long press on an image in the page: its picture in the head, then New tab, Copy image, Download and Share, then Copy image address.",
+  "doc": "docs/daily-driver.md#right-click",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/article"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "{\"x\":40,\"y\":60,\"src\":\"https://example.com/photo.png\",\"media\":\"image\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Image"
+  }
+ },
+ {
+  "id": "sheet.linkedImage",
+  "kind": "sheet",
+  "name": "Linked image sheet",
+  "when": "A long press on an image that is a link: the link's tiles and then the image's, each row under its own heading.",
+  "doc": "docs/daily-driver.md#right-click",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/article"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "{\"x\":40,\"y\":60,\"link\":\"https://example.com/files/press.zip\",\"linkText\":\"The press file\",\"src\":\"https://example.com/photo.png\",\"media\":\"image\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "Image"
+  }
+ },
+ {
+  "id": "sheet.marksFolder",
+  "kind": "sheet",
+  "name": "Bookmarks bar folder",
+  "when": "A tap on a folder chip in the bookmarks bar opens a sheet listing what it holds, with its path.",
+  "doc": "docs/bookmark-folders.md#on-the-mobile-web-shell",
+  "covers": [],
+  "steps": [],
+  "todo": "needs a bookmark folder (only the Bookmarks page can make one); then setPref bookmarksBar true and click the folder's chip",
+  "shows": {
+   "role": "navigation",
+   "name": "Path"
+  }
+ },
+ {
+  "id": "sheet.extensions",
+  "kind": "sheet",
+  "name": "Extensions",
+  "when": "The Extensions tile in the ⋯ menu (only in builds with extensions) lists each extension with its pin, then Manage extensions.",
+  "doc": "docs/extensions.md#the-ui",
+  "covers": [],
+  "steps": [],
+  "todo": "needs the extensions build tag (core/app/extensions.go) and an installed extension; the mock run has neither",
+  "shows": {
+   "role": "dialog",
+   "name": "Extensions"
+  }
+ },
+ {
+  "id": "settings.workspaces.customColour",
+  "kind": "sheet",
+  "name": "Custom colour",
+  "when": "On a phone, someone presses + among a workspace's colours.",
+  "doc": "docs/workspaces.md",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "openWorkspaceSettings"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "New workspace…"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Custom colour"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Custom colour"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "history.phone.clear",
+  "kind": "sheet",
+  "name": "Clear history (phone)",
+  "when": "On a phone, someone presses ⋯ on History.",
+  "doc": "docs/daily-driver.md#history-and-bookmarks",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "menu",
+     "history.show"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "More"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Clear history"
+  },
+  "in": "page"
+ },
+ {
+  "id": "history.phone.item",
+  "kind": "sheet",
+  "name": "A visit's actions (phone)",
+  "when": "On a phone, someone holds a row in History.",
+  "doc": "docs/daily-driver.md#history-and-bookmarks",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://a.test/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "history.show"
+    ]
+   },
+   {
+    "hold": {
+     "role": "listitem"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog"
+  },
+  "in": "page"
+ },
+ {
+  "id": "downloads.phone.more",
+  "kind": "sheet",
+  "name": "Downloads actions (phone)",
+  "when": "On a phone, someone presses ⋯ on the Downloads page.",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "download",
+     "https://example.com/files/report.pdf"
+    ]
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "fire": [
+     "menu",
+     "downloads.show"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "More"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Downloads"
+  },
+  "in": "page"
+ },
+ {
+  "id": "downloads.phone.item",
+  "kind": "sheet",
+  "name": "A download's actions (phone)",
+  "when": "On a phone, someone presses ⋯ on a download.",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "download",
+     "https://example.com/files/report.pdf"
+    ]
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "fire": [
+     "menu",
+     "downloads.show"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Actions for report.pdf"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "report.pdf"
+  },
+  "in": "page"
+ },
+ {
+  "id": "permission.camera",
+  "kind": "popup",
+  "name": "Camera permission prompt",
+  "when": "A site asks to use the camera.",
+  "doc": "docs/daily-driver.md#permissions",
+  "covers": [
+   "permission:camera",
+   "msg:permissionPrompts"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "camera"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "/^example\\.com wants to use your camera$/"
+  }
+ },
+ {
+  "id": "permission.microphone",
+  "kind": "popup",
+  "name": "Microphone permission prompt",
+  "when": "A site asks to use the microphone.",
+  "doc": "docs/daily-driver.md#permissions",
+  "covers": [
+   "permission:microphone"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "microphone"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "/^example\\.com wants to use your microphone$/"
+  }
+ },
+ {
+  "id": "permission.camera-microphone",
+  "kind": "popup",
+  "name": "Camera and microphone prompt",
+  "when": "A site asks for the camera and the microphone at once.",
+  "doc": "docs/daily-driver.md#permissions",
+  "covers": [
+   "permission:camera",
+   "permission:microphone"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "camera,microphone"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "/^example\\.com wants to use your camera and microphone$/"
+  }
+ },
+ {
+  "id": "permission.notifications",
+  "kind": "popup",
+  "name": "Notifications permission prompt",
+  "when": "After a press, a site asks to show notifications.",
+  "doc": "docs/daily-driver.md#permissions",
+  "covers": [
+   "permission:notifications"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "notifications"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "/^example\\.com wants to show notifications$/"
+  }
+ },
+ {
+  "id": "permission.automatic-downloads",
+  "kind": "popup",
+  "name": "Download several files prompt",
+  "when": "Without a click, a page starts a second download.",
+  "doc": "docs/video-streams.md#a-page-starting-downloads",
+  "covers": [
+   "permission:automatic-downloads"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://files.test/list"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permissionQuiet",
+     "automatic-downloads"
+    ]
+   },
+   {
+    "fire": [
+     "permissionQuiet",
+     "automatic-downloads"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "/^files\\.test wants to download several files$/"
+  }
+ },
+ {
+  "id": "permission.clipboard-write",
+  "kind": "popup",
+  "name": "Clipboard write (no prompt)",
+  "when": "Never: clipboard-write is granted by default and never asks.",
+  "doc": "docs/daily-driver.md#permissions",
+  "covers": [
+   "permission:clipboard-write"
+  ],
+  "steps": [],
+  "todo": "intentionally no UI (Default Granted, not Askable)",
+  "shows": {
+   "role": "",
+   "name": ""
+  }
+ },
+ {
+  "id": "permission.os.macos",
+  "kind": "popup",
+  "name": "macOS refused camera/mic",
+  "when": "The site is allowed, but macOS hasn't let Project B use the camera or microphone.",
+  "doc": "docs/media-permissions.md",
+  "covers": [
+   "permissionOS:macos"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://os.test/call"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "camera"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Always allow"
+    }
+   },
+   {
+    "fire": [
+     "mediaOS",
+     "refuse camera"
+    ]
+   },
+   {
+    "fire": [
+     "permission",
+     "camera"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "macOS hasn't let Project B use your camera"
+  }
+ },
+ {
+  "id": "password.fill",
+  "kind": "popup",
+  "name": "Saved passwords list",
+  "when": "The person presses a sign-in field on a site that has saved logins.",
+  "doc": "docs/password-autofill.md#the-ui",
+  "covers": [
+   "msg:passwordOffer"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "logins",
+     "[{\"Origin\":\"https://shop.example\",\"Username\":\"asha@example.org\",\"Password\":\"correct horse battery\"}]"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example/login"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"fields\",\"payload\":{\"fields\":[{\"ref\":\"f1\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"email\",\"name\":\"email\",\"guess\":\"username\",\"visible\":true,\"focusable\":true,\"empty\":true},{\"ref\":\"f2\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"password\",\"guess\":\"password\",\"visible\":true,\"focusable\":true,\"empty\":true}]}}"
+    ]
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"pressed\",\"payload\":{\"ref\":\"f2\",\"box\":{\"x\":120,\"y\":160,\"w\":280,\"h\":36}}}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "Saved passwords for shop.example"
+  }
+ },
+ {
+  "id": "password.save",
+  "kind": "popup",
+  "name": "Save password?",
+  "when": "The person signed in with a new login and the tab went on to another page.",
+  "doc": "docs/password-autofill.md#the-ui",
+  "covers": [
+   "msg:passwordSave",
+   "msg:passwordSaveShown",
+   "passwordSave:save"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example/login"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"fields\",\"payload\":{\"fields\":[{\"ref\":\"f1\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"email\",\"name\":\"email\",\"guess\":\"username\",\"visible\":true,\"focusable\":true,\"empty\":true},{\"ref\":\"f2\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"password\",\"guess\":\"password\",\"visible\":true,\"focusable\":true,\"empty\":true}]}}"
+    ]
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"submitted\",\"payload\":{\"form\":\"F1\",\"values\":{\"f1\":\"work\",\"f2\":\"second-one\"}}}"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example/account"
+    }
+   },
+   {
+    "wait": {
+     "role": "dialog",
+     "name": "Save password?"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Save password?"
+  }
+ },
+ {
+  "id": "password.update",
+  "kind": "popup",
+  "name": "Update password?",
+  "when": "The person signed in to a saved username with a different password.",
+  "doc": "docs/password-autofill.md#the-ui",
+  "covers": [
+   "passwordSave:update"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "logins",
+     "[{\"Origin\":\"https://shop.example\",\"Username\":\"asha@example.org\",\"Password\":\"correct horse battery\"}]"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example/login"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"fields\",\"payload\":{\"fields\":[{\"ref\":\"f1\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"email\",\"name\":\"email\",\"guess\":\"username\",\"visible\":true,\"focusable\":true,\"empty\":true},{\"ref\":\"f2\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"password\",\"guess\":\"password\",\"visible\":true,\"focusable\":true,\"empty\":true}]}}"
+    ]
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"submitted\",\"payload\":{\"form\":\"F1\",\"values\":{\"f1\":\"asha@example.org\",\"f2\":\"a-new-one\"}}}"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example/account"
+    }
+   },
+   {
+    "wait": {
+     "role": "dialog",
+     "name": "Update password?"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Update password?"
+  }
+ },
+ {
+  "id": "downloads.panel",
+  "kind": "popup",
+  "name": "Downloads panel",
+  "when": "A download starts and the person opens Downloads.",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [
+   "msg:downloads",
+   "msg:downloadStarted",
+   "downloadState:progress",
+   "downloadState:done",
+   "downloadState:cancelled"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "download",
+     "https://example.com/files/quarterly-report.zip"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Downloads"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Downloads"
+  }
+ },
+ {
+  "id": "page.contextmenu",
+  "kind": "popup",
+  "name": "Right-click menu / Link sheet",
+  "when": "The person right-clicks or long-presses in a page.",
+  "doc": "docs/daily-driver.md#right-click",
+  "covers": [
+   "msg:contextMenu"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "https://example.com/linked"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "/.*/"
+  }
+ },
+ {
+  "id": "bookmark.panel",
+  "kind": "popup",
+  "name": "Bookmarked panel",
+  "when": "The person bookmarks the page with the star or Cmd+D.",
+  "doc": "docs/daily-driver.md#history-and-bookmarks",
+  "covers": [
+   "msg:bookmarkPanel"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "bookmarks.toggle"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "/^(Bookmarked|Edit bookmark)$/"
+  }
+ },
+ {
+  "id": "extensions.popup",
+  "kind": "popup",
+  "name": "Extension popup",
+  "when": "The person presses an extension's button; the engine draws its popup.",
+  "doc": "docs/extensions.md#the-ui",
+  "covers": [
+   "extensionPopup:open"
+  ],
+  "steps": [],
+  "todo": "engine-drawn view; Extensions flag plus an installed extension needed",
+  "shows": {
+   "role": "",
+   "name": ""
+  }
+ },
+ {
+  "id": "address.thispage",
+  "kind": "popup",
+  "name": "Address: this page's row",
+  "when": "A tap on the address while a page shows, before anything is typed: the page's own row with Copy, Share and Edit.",
+  "doc": "docs/daily-driver.md#what-the-address-field-suggests-and-when",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/docs"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "textbox",
+     "name": "Address"
+    }
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "This page"
+  }
+ },
+ {
+  "id": "address.bookmarks",
+  "kind": "popup",
+  "name": "Address: bookmarks row",
+  "when": "The address is tapped on a page while there are bookmarks and bookmarksCommandBox is on, so every bookmark shows as one row of tiles next to the page's row.",
+  "doc": "docs/bookmark-folders.md#on-the-mobile-web-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "bookmark",
+     "url": "https://shop.example.com/",
+     "title": "Shop"
+    }
+   },
+   {
+    "wait": {
+     "role": "dialog",
+     "name": "Bookmarked"
+    }
+   },
+   {
+    "key": "Escape"
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/docs"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "textbox",
+     "name": "Address"
+    }
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Bookmarks"
+  }
+ },
+ {
+  "id": "address.suggestions",
+  "kind": "popup",
+  "name": "Address suggestions",
+  "when": "Typing in the address lists suggestions over the field, the closest one nearest to it.",
+  "doc": "docs/daily-driver.md#what-the-address-field-suggests-and-when",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/docs/release"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "textbox",
+     "name": "Address"
+    }
+   },
+   {
+    "type": "example.com/docs"
+   }
+  ],
+  "shows": {
+   "role": "list",
+   "name": "Suggestions"
+  }
+ },
+ {
+  "id": "popup.holdName",
+  "kind": "popup",
+  "name": "Held button's name",
+  "when": "Holding an icon button such as the download bar's Pause for half a second shows its name in a small dark label above it.",
+  "doc": "docs/design-system.md#on-a-phone",
+  "covers": [],
+  "steps": [],
+  "todo": "needs a primary-button press held 500ms without moving; the hold verb is a right click (button 2), which holdName ignores",
+  "shows": {
+   "role": "tooltip",
+   "name": "Pause"
+  }
+ },
+ {
+  "id": "popup.downloads.peek",
+  "kind": "popup",
+  "name": "Downloads list, opened by itself",
+  "when": "A download starts, and the list opens by itself for a few seconds to show it (Standard).",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "download",
+     "https://example.com/files/report.pdf"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Downloads"
+  }
+ },
+ {
+  "id": "popup.suggestions",
+  "kind": "popup",
+  "name": "Address suggestions",
+  "when": "Someone types into the address field and suggestions drop down under it.",
+  "doc": "docs/daily-driver.md#what-the-address-field-suggests-and-when",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "key",
+     "focusAddressBar"
+    ]
+   },
+   {
+    "type": "exa"
+   }
+  ],
+  "shows": {
+   "role": "listbox"
+  },
+  "todo": "The listbox's name differs by shell: none in Standard, Fox and Terminal, Suggestions in Minimal, Results in Curve's command bar. Curve's shows inside the Command Bar."
+ },
+ {
+  "id": "popup.site",
+  "kind": "popup",
+  "name": "Site settings panel",
+  "when": "Someone clicks the site button at the start of the address field on a web page.",
+  "doc": "docs/site-features.md#the-site-panel",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Site settings"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Site settings for example.com"
+  }
+ },
+ {
+  "id": "popup.site.popups",
+  "kind": "popup",
+  "name": "Site panel after a blocked pop-up",
+  "when": "A page opens a pop-up without a click, it's blocked, and someone clicks the address field's '1 pop-up blocked' count.",
+  "doc": "docs/site-features.md#pop-ups",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "popup",
+     "https://example.com/popup"
+    ]
+   },
+   {
+    "wait": {
+     "role": "button",
+     "name": "1 pop-up blocked"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "1 pop-up blocked"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Site settings for example.com"
+  }
+ },
+ {
+  "id": "popup.bookmark.added",
+  "kind": "popup",
+  "name": "Bookmarked",
+  "when": "Someone clicks the star or presses ⌘D, and the page is bookmarked with a panel to rename it or pick its folder (Standard).",
+  "doc": "docs/bookmark-folders.md#where-bookmarks-show",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "bookmarks.toggle"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Bookmarked"
+  }
+ },
+ {
+  "id": "popup.bookmark.edit",
+  "kind": "popup",
+  "name": "Edit bookmark",
+  "when": "Someone clicks the star on a page that is already bookmarked (Standard).",
+  "doc": "docs/bookmark-folders.md#where-bookmarks-show",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "bookmarks.toggle"
+    ]
+   },
+   {
+    "wait": {
+     "role": "dialog",
+     "name": "Bookmarked"
+    }
+   },
+   {
+    "key": "Escape"
+   },
+   {
+    "wait": 300
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Edit bookmark"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Edit bookmark"
+  }
+ },
+ {
+  "id": "popup.newtab.bookmarkfinder",
+  "kind": "popup",
+  "name": "Bookmark finder",
+  "when": "In Standard's new tab box, someone types * first to search their bookmarks by folder.",
+  "doc": "docs/bookmark-folders.md#where-bookmarks-show",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "tab.new"
+    ]
+   },
+   {
+    "wait": {
+     "role": "combobox",
+     "name": "Search tabs, history, actions or the web"
+    }
+   },
+   {
+    "type": "*"
+   }
+  ],
+  "shows": {
+   "role": "listbox",
+   "name": "Folders"
+  }
+ },
+ {
+  "id": "settings.passwords.menu",
+  "kind": "popup",
+  "name": "A password's menu",
+  "when": "Someone presses ⋯ at the end of a saved login.",
+  "doc": "docs/passwords.md#settings-privacy-passwords",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "logins",
+     "[{\"Origin\":\"https://mail.example.org\",\"Username\":\"asha@example.org\",\"Password\":\"correct horse battery\"}]"
+    ]
+   },
+   {
+    "send": {
+     "t": "passwordsManage"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "More for mail.example.org, asha@example.org"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menuitem",
+   "name": "Delete…"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.workspaces.menu",
+  "kind": "popup",
+  "name": "A workspace's menu",
+  "when": "Someone presses ⋯ on a workspace's row.",
+  "doc": "docs/workspaces.md",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "openWorkspaceSettings"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Actions for Main"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menuitem",
+   "name": "New tab in workspace"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "history.clear",
+  "kind": "popup",
+  "name": "Clear history choices",
+  "when": "On a desktop, someone presses Clear history….",
+  "doc": "docs/daily-driver.md#history-and-bookmarks",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "history.show"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Clear history…"
+    }
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "Clear history"
+  },
+  "in": "page"
+ },
+ {
+  "id": "bookmarks.menu",
+  "kind": "popup",
+  "name": "A bookmark's menu",
+  "when": "Someone presses ⋯ on a folder or bookmark.",
+  "doc": "docs/bookmark-folders.md#what-the-person-sees",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "bookmarks.show"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "New folder"
+    }
+   },
+   {
+    "click": {
+     "role": "textbox",
+     "name": "New folder name"
+    }
+   },
+   {
+    "type": "Reading"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Make"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Actions for Reading"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menuitem",
+   "name": "Move to…"
+  },
+  "in": "page"
+ },
+ {
+  "id": "downloads.details",
+  "kind": "card",
+  "name": "Download details",
+  "when": "The person opens a download row's details: source address, Copy link, folder.",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "download",
+     "https://example.com/files/quarterly-report.zip"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Downloads"
+    }
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Details of quarterly-report.zip"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Copy link"
+  }
+ },
+ {
+  "id": "downloads.failed",
+  "kind": "card",
+  "name": "Failed download row",
+  "when": "A running download fails and its row says why, with Retry.",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [
+   "downloadState:failed"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "download",
+     "https://example.com/files/broken.zip"
+    ]
+   },
+   {
+    "fire": [
+     "downloadsStall",
+     ""
+    ]
+   },
+   {
+    "fire": [
+     "downloadsFail",
+     ""
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Downloads"
+    }
+   }
+  ],
+  "shows": {
+   "role": "listitem",
+   "name": "broken.zip"
+  }
+ },
+ {
+  "id": "update.ready",
+  "kind": "card",
+  "name": "Update ready",
+  "when": "A downloaded release is ready to relaunch into.",
+  "doc": "docs/updates.md#the-notice",
+  "covers": [
+   "msg:update",
+   "updatePhase:ready"
+  ],
+  "steps": [],
+  "todo": "needs launch with -version=0.3.6 -releases=<server> -app=<path> as in shell/e2e/update-notice.cjs",
+  "shows": {
+   "role": "dialog",
+   "name": "Update ready"
+  }
+ },
+ {
+  "id": "newtab.folder",
+  "kind": "card",
+  "name": "New tab: open folder card",
+  "when": "A tap on a folder's tile on the new tab page opens a card under its row with what the folder holds and Open all.",
+  "doc": "docs/bookmark-folders.md#on-the-mobile-web-shell",
+  "covers": [],
+  "steps": [],
+  "todo": "needs a bookmark folder: newFolder is only a message of the Bookmarks page (its iframe), not a shell message, and the runner's ui can't reach that frame",
+  "shows": {
+   "role": "button",
+   "name": "Open all"
+  }
+ },
+ {
+  "id": "settings.profile.rows",
+  "kind": "card",
+  "name": "Profile name and template",
+  "when": "A copy that runs on a listed profile opens Settings at Profile.",
+  "doc": "docs/profiles.md#profiles",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -root and -id (a profiles.json) at start",
+  "shows": {
+   "role": "textbox",
+   "name": "Profile name"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.import",
+  "kind": "card",
+  "name": "Import: Bring your things over",
+  "when": "Someone opens Settings' Profile on a desktop, where the import wizard lists the browsers it found.",
+  "doc": "docs/onboarding.md#the-pages",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "From another browser"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.import.browser",
+  "kind": "card",
+  "name": "Import: a browser's profiles and choices",
+  "when": "Someone picks a browser in the import wizard.",
+  "doc": "docs/import.md",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -browsers=<browserdata/testdata/home>, which lib.start sets to an empty folder; then click 'From Chrome'",
+  "shows": {
+   "role": "radiogroup",
+   "name": "Profile"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.import.progress",
+  "kind": "card",
+  "name": "Import: importing / imported",
+  "when": "An import from a browser or a file runs and finishes.",
+  "doc": "docs/onboarding.md#the-importer-a-module-of-its-own",
+  "covers": [],
+  "steps": [],
+  "todo": "needs browsers in -browsers or a file chosen in an <input type=file>",
+  "shows": {
+   "role": "list",
+   "name": "/^From /"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.passwords.never",
+  "kind": "card",
+  "name": "Never saved",
+  "when": "The Passwords list once someone has answered Never for a site.",
+  "doc": "docs/passwords.md#settings-privacy-passwords",
+  "covers": [],
+  "steps": [],
+  "todo": "needs a site's save offer answered Never (password-save.cjs form steps)",
+  "shows": {
+   "role": "heading",
+   "name": "Never saved"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.privacy.secureDns",
+  "kind": "card",
+  "name": "Secure DNS with a provider",
+  "when": "Someone turns Secure DNS on and the provider row appears.",
+  "doc": "docs/secure-dns.md#what-a-person-sees",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Privacy and sites/"
+    }
+   },
+   {
+    "click": {
+     "role": "radio",
+     "name": "Automatic"
+    }
+   }
+  ],
+  "shows": {
+   "role": "combobox",
+   "name": "Provider"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sparks.new",
+  "kind": "card",
+  "name": "New spark editor",
+  "when": "Someone presses New in Sparks.",
+  "doc": "docs/site-features.md#sparks",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Sparks/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "New"
+    }
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "New spark"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sparks.view",
+  "kind": "card",
+  "name": "View spark (built in)",
+  "when": "Someone picks View source on a built-in spark.",
+  "doc": "docs/site-features.md#the-built-in-sparks",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Sparks/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Actions for Video downloader"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "View source"
+    }
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "View spark"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.keyboard.editor",
+  "kind": "card",
+  "name": "A shortcut's editor",
+  "when": "Someone clicks an action in the shortcuts list.",
+  "doc": "docs/menus-shortcuts.md#the-settings-page",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Keyboard/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^New Tab/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Add key"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.about.update",
+  "kind": "card",
+  "name": "About, update downloading / ready",
+  "when": "An update is downloading or ready to apply at the next start.",
+  "doc": "docs/updates.md#states-and-how-each-ends",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -version and -releases pointing at a manifest with a newer release (settings.cjs)",
+  "shows": {
+   "role": "progressbar",
+   "name": "Update download"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "bookmarks.newFolder",
+  "kind": "card",
+  "name": "New folder field",
+  "when": "Someone presses New folder in Bookmark Manager.",
+  "doc": "docs/bookmark-folders.md#what-the-person-sees",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "bookmarks.show"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "New folder"
+    }
+   }
+  ],
+  "shows": {
+   "role": "textbox",
+   "name": "New folder name"
+  },
+  "in": "page"
+ },
+ {
+  "id": "bookmarks.rename",
+  "kind": "card",
+  "name": "Rename in place",
+  "when": "Someone picks Rename… or Edit… on an entry.",
+  "doc": "docs/bookmark-folders.md#what-the-person-sees",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "bookmarks.show"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "New folder"
+    }
+   },
+   {
+    "click": {
+     "role": "textbox",
+     "name": "New folder name"
+    }
+   },
+   {
+    "type": "Reading"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Make"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Actions for Reading"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Rename…"
+    }
+   }
+  ],
+  "shows": {
+   "role": "textbox",
+   "name": "Name"
+  },
+  "in": "page"
+ },
+ {
+  "id": "picker.new",
+  "kind": "card",
+  "name": "New profile",
+  "when": "Someone presses New Profile in the picker.",
+  "doc": "docs/profiles.md#profiles",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -root and -picker; then click button 'New Profile'",
+  "shows": {
+   "role": "form",
+   "name": "New profile"
+  },
+  "in": "page"
+ },
+ {
+  "id": "page.dialog.alert",
+  "kind": "dialog",
+  "name": "Page alert",
+  "when": "A page calls alert() and waits for OK.",
+  "doc": "docs/daily-driver.md#javascript-dialogs",
+  "covers": [
+   "dialog:alert",
+   "msg:dialogs"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "alert",
+     "Saved."
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "mock.test says"
+  }
+ },
+ {
+  "id": "page.dialog.confirm",
+  "kind": "dialog",
+  "name": "Page confirm",
+  "when": "A page calls confirm() and waits for OK or Cancel.",
+  "doc": "docs/daily-driver.md#javascript-dialogs",
+  "covers": [
+   "dialog:confirm"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "confirm",
+     "Go on?"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "mock.test says"
+  }
+ },
+ {
+  "id": "page.dialog.prompt",
+  "kind": "dialog",
+  "name": "Page prompt",
+  "when": "A page calls prompt() and waits for typed text.",
+  "doc": "docs/daily-driver.md#javascript-dialogs",
+  "covers": [
+   "dialog:prompt"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "prompt",
+     "Name?"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "mock.test says"
+  }
+ },
+ {
+  "id": "page.dialog.beforeunload",
+  "kind": "dialog",
+  "name": "Leave site?",
+  "when": "A page with unsaved changes asks before it is left.",
+  "doc": "docs/daily-driver.md#javascript-dialogs",
+  "covers": [
+   "dialog:beforeunload"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "beforeunload",
+     ""
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Leave site?"
+  }
+ },
+ {
+  "id": "page.dialog.beforeunload.reload",
+  "kind": "dialog",
+  "name": "Reload site?",
+  "when": "A page with unsaved changes asks before it is reloaded.",
+  "doc": "docs/daily-driver.md#javascript-dialogs",
+  "covers": [
+   "dialogVariant:reload"
+  ],
+  "steps": [],
+  "todo": "mock openDialog never sets Reload (core/mockengine/dialogs.go:38)",
+  "shows": {
+   "role": "alertdialog",
+   "name": "Reload site?"
+  }
+ },
+ {
+  "id": "page.dialog.signin",
+  "kind": "dialog",
+  "name": "HTTP sign-in",
+  "when": "A site asks for a username and password (HTTP auth).",
+  "doc": "docs/daily-driver.md#sign-in-to-a-site",
+  "covers": [
+   "dialog:signin"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "signin",
+     "Staff only"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Sign in"
+  }
+ },
+ {
+  "id": "page.dialog.signin.insecure",
+  "kind": "dialog",
+  "name": "HTTP sign-in over plain http",
+  "when": "A site asks for a password over a connection that isn't secure.",
+  "doc": "docs/daily-driver.md#sign-in-to-a-site",
+  "covers": [
+   "dialogVariant:insecure"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "signin",
+     "http:Staff only"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Sign in"
+  }
+ },
+ {
+  "id": "page.dialog.signin.proxy",
+  "kind": "dialog",
+  "name": "Proxy sign-in",
+  "when": "A proxy asks for a username and password.",
+  "doc": "docs/daily-driver.md#sign-in-to-a-site",
+  "covers": [
+   "dialogVariant:proxy"
+  ],
+  "steps": [],
+  "todo": "mock never sets Dialog.Reload for signin",
+  "shows": {
+   "role": "alertdialog",
+   "name": "Sign in"
+  }
+ },
+ {
+  "id": "passkey.key.create",
+  "kind": "dialog",
+  "name": "Create a passkey (security key)",
+  "when": "A page asks to make a passkey and the person must plug in and touch a key.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "dialog:passkey",
+   "passkeyStep:key"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Create a passkey"
+  }
+ },
+ {
+  "id": "passkey.key.get",
+  "kind": "dialog",
+  "name": "Sign in with a passkey",
+  "when": "A page asks to sign in with a passkey on a security key.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyStep:key"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "get"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Sign in with a passkey"
+  }
+ },
+ {
+  "id": "passkey.pin.enter",
+  "kind": "dialog",
+  "name": "Enter security key PIN",
+  "when": "The key needs its PIN, or the last one was wrong.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyStep:pin",
+   "passkeyPin:enter",
+   "passkeyPinError:wrong",
+   "passkeyPinError:uv-locked",
+   "passkeyPinError:short",
+   "passkeyPinError:invalid",
+   "passkeyPinError:same"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "pin {\"reason\":\"enter\",\"error\":\"\",\"attempts\":8,\"minLength\":4}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Enter your security key's PIN"
+  }
+ },
+ {
+  "id": "passkey.pin.set",
+  "kind": "dialog",
+  "name": "Set a PIN",
+  "when": "A key with no PIN must get one before the site can use it.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyPin:set"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "pin {\"reason\":\"set\",\"error\":\"\",\"minLength\":4}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Set a PIN for your security key"
+  }
+ },
+ {
+  "id": "passkey.pin.change",
+  "kind": "dialog",
+  "name": "Change PIN",
+  "when": "The key demands a new PIN before it can be used.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyPin:change"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "pin {\"reason\":\"change\",\"error\":\"\",\"minLength\":4}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Change your security key's PIN"
+  }
+ },
+ {
+  "id": "passkey.touch",
+  "kind": "dialog",
+  "name": "Touch your security key",
+  "when": "The key wants a second touch, or a fingerprint retry, to finish.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyStep:touch"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "touch"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Touch your security key"
+  }
+ },
+ {
+  "id": "passkey.account",
+  "kind": "dialog",
+  "name": "Choose an account",
+  "when": "The key holds several accounts for the site and one must be picked.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyStep:account"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "get"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "account {\"accounts\":[{\"name\":\"ada@example.com\",\"displayName\":\"Ada Lovelace\"},{\"name\":\"grace@example.com\",\"displayName\":\"\"}]}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Choose an account"
+  }
+ },
+ {
+  "id": "passkey.phone",
+  "kind": "dialog",
+  "name": "Use your phone (QR)",
+  "when": "The person chose a phone, and the card shows a QR code to scan.",
+  "doc": "docs/passkeys.md#the-qr-code",
+  "covers": [
+   "passkeyStep:phone"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Use a phone"
+    }
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Use your phone"
+  }
+ },
+ {
+  "id": "passkey.phone.bluetooth-off",
+  "kind": "dialog",
+  "name": "Use your phone, Bluetooth off",
+  "when": "The phone step shows while Bluetooth is off, offering to turn it on.",
+  "doc": "docs/passkeys.md#phone-as-key-on-the-mac",
+  "covers": [
+   "passkeyBluetooth:off"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "phone {\"link\":\"FIDO:/0123456789012345678901234567890123456789\",\"bluetooth\":\"off\",\"canTurnOn\":true}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Use your phone"
+  }
+ },
+ {
+  "id": "passkey.phone.bluetooth-denied",
+  "kind": "dialog",
+  "name": "Use your phone, Bluetooth refused",
+  "when": "The phone step shows while the OS refuses the app Bluetooth.",
+  "doc": "docs/passkeys.md#phone-as-key-on-the-mac",
+  "covers": [
+   "passkeyBluetooth:denied"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "phone {\"link\":\"FIDO:/0123456789012345678901234567890123456789\",\"bluetooth\":\"denied\",\"canTurnOn\":false}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Use your phone"
+  }
+ },
+ {
+  "id": "passkey.phoneBusy",
+  "kind": "dialog",
+  "name": "Check your phone",
+  "when": "The phone has the request and the person follows it there.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyStep:phoneBusy"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "phoneBusy"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Check your phone"
+  }
+ },
+ {
+  "id": "passkey.error.timeout",
+  "kind": "dialog",
+  "name": "Passkey: took too long",
+  "when": "The site stopped waiting for the key or phone.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyStep:error",
+   "passkeyError:timeout"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "error {\"reason\":\"timeout\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "That took too long"
+  }
+ },
+ {
+  "id": "passkey.error.not-registered",
+  "kind": "dialog",
+  "name": "No passkey on this key",
+  "when": "The key has no passkey for the site.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyError:not-registered"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "get"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "error {\"reason\":\"not-registered\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "No passkey on this key"
+  }
+ },
+ {
+  "id": "passkey.error.already-registered",
+  "kind": "dialog",
+  "name": "Already saved (key)",
+  "when": "The key already has a passkey for the site.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyError:already-registered"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "error {\"reason\":\"already-registered\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Already saved"
+  }
+ },
+ {
+  "id": "passkey.error.pin-soft-blocked",
+  "kind": "dialog",
+  "name": "Too many wrong PINs",
+  "when": "The key needs re-plugging after several wrong PINs.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyError:pin-soft-blocked"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "error {\"reason\":\"pin-soft-blocked\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Too many wrong PINs"
+  }
+ },
+ {
+  "id": "passkey.error.pin-hard-blocked",
+  "kind": "dialog",
+  "name": "Security key locked",
+  "when": "The key is locked for good after too many wrong PINs.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyError:pin-hard-blocked"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "error {\"reason\":\"pin-hard-blocked\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Your security key is locked"
+  }
+ },
+ {
+  "id": "passkey.error.key-removed",
+  "kind": "dialog",
+  "name": "Security key unplugged",
+  "when": "The key was pulled out mid-request.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyError:key-removed"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "error {\"reason\":\"key-removed\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Your security key was unplugged"
+  }
+ },
+ {
+  "id": "passkey.error.unsupported",
+  "kind": "dialog",
+  "name": "Use another key",
+  "when": "The key can't do what the site asks.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyError:no-passkey-support",
+   "passkeyError:no-uv",
+   "passkeyError:no-large-blob",
+   "passkeyError:no-algorithm"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "error {\"reason\":\"no-uv\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Use another key"
+  }
+ },
+ {
+  "id": "passkey.error.full",
+  "kind": "dialog",
+  "name": "Security key full",
+  "when": "The key has no room for another passkey.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyError:full"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "error {\"reason\":\"full\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Your security key is full"
+  }
+ },
+ {
+  "id": "passkey.error.phone-failed",
+  "kind": "dialog",
+  "name": "Couldn't reach your phone",
+  "when": "The phone couldn't be reached over Bluetooth.",
+  "doc": "docs/passkeys.md#phone-as-key-on-the-mac",
+  "covers": [
+   "passkeyError:phone-failed"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "error {\"reason\":\"phone-failed\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Couldn't reach your phone"
+  }
+ },
+ {
+  "id": "passkey.error.other",
+  "kind": "dialog",
+  "name": "Passkey: something went wrong",
+  "when": "The request failed for a reason the app has no words for.",
+  "doc": "docs/passkeys.md#the-steps-as-the-person-sees-them",
+  "covers": [
+   "passkeyError:other"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create"
+    ]
+   },
+   {
+    "fire": [
+     "passkeyStep",
+     "error {\"reason\":\"mystery\"}"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Something went wrong"
+  }
+ },
+ {
+  "id": "passkey.own.save",
+  "kind": "dialog",
+  "name": "Save a passkey in Project B",
+  "when": "A page makes a passkey and Project B offers to keep it itself.",
+  "doc": "docs/passkeys.md#the-card",
+  "covers": [
+   "passkeyStep:save"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create own"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Create a passkey"
+  }
+ },
+ {
+  "id": "passkey.own.list",
+  "kind": "dialog",
+  "name": "Sign in with a saved passkey",
+  "when": "A page asks to sign in and Project B has passkeys for the site.",
+  "doc": "docs/passkeys.md#the-card",
+  "covers": [
+   "passkeyStep:own"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create own"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Save"
+    }
+   },
+   {
+    "wait": 1000
+   },
+   {
+    "fire": [
+     "passkey",
+     "get own"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "/^Sign in to example\\.com$/"
+  }
+ },
+ {
+  "id": "passkey.own.locked",
+  "kind": "dialog",
+  "name": "Passkeys locked",
+  "when": "A sign-in finds the profile's passkeys locked by Profile Lock.",
+  "doc": "docs/passkeys.md#the-card",
+  "covers": [
+   "passkeyStep:ownLocked"
+  ],
+  "steps": [],
+  "todo": "needs a locked profile (passkeys.ErrLocked); no mock fire locks it",
+  "shows": {
+   "role": "alertdialog",
+   "name": "/^Sign in to .+/"
+  }
+ },
+ {
+  "id": "passkey.own.error.excluded",
+  "kind": "dialog",
+  "name": "Already saved (Project B)",
+  "when": "Project B already has a passkey for this account on the site.",
+  "doc": "docs/passkeys.md#the-card",
+  "covers": [
+   "passkeyStep:ownError",
+   "passkeyOwnError:excluded"
+  ],
+  "steps": [],
+  "todo": "needs fire passkey 'create own exclude=<credentialId>' with an ID read from /mock/regions passkeyAnswers",
+  "shows": {
+   "role": "alertdialog",
+   "name": "Already saved"
+  }
+ },
+ {
+  "id": "passkey.own.error.not-here",
+  "kind": "dialog",
+  "name": "Can't save a passkey here",
+  "when": "The profile was copied from another device and its keys don't open here.",
+  "doc": "docs/passkeys.md#the-card",
+  "covers": [
+   "passkeyOwnError:not-here"
+  ],
+  "steps": [],
+  "todo": "needs a profile whose keys don't open here (passkeys.ErrNotHere)",
+  "shows": {
+   "role": "alertdialog",
+   "name": "Can't save a passkey here"
+  }
+ },
+ {
+  "id": "passkey.own.error.no-screen-lock",
+  "kind": "dialog",
+  "name": "Set a password / screen lock first",
+  "when": "The OS has no password or screen lock to check the person with.",
+  "doc": "docs/passkeys.md#the-card",
+  "covers": [
+   "passkeyOwnError:no-screen-lock"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "personCheck",
+     "noScreenLock"
+    ]
+   },
+   {
+    "fire": [
+     "passkey",
+     "create own"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Save"
+    }
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "/^Set a (password|screen lock) first$/"
+  }
+ },
+ {
+  "id": "passkey.own.error.keyring",
+  "kind": "dialog",
+  "name": "Keyring locked",
+  "when": "On Linux, the keyring gave no key when a passkey was saved.",
+  "doc": "docs/passkeys.md#the-card",
+  "covers": [
+   "passkeyOwnError:keyring"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create own"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Save"
+    }
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Your keyring is locked"
+  },
+  "start": {
+   "args": [
+    "-platform=linux",
+    "-keyring-locked"
+   ]
+  }
+ },
+ {
+  "id": "passkey.own.error.other",
+  "kind": "dialog",
+  "name": "Passkey (ours): something went wrong",
+  "when": "Saving or using a Project B passkey failed for another reason.",
+  "doc": "docs/passkeys.md#the-card",
+  "covers": [
+   "passkeyOwnError:other"
+  ],
+  "steps": [],
+  "todo": "no mock fire makes Passkeys.Make or Sign fail with an unknown error",
+  "shows": {
+   "role": "alertdialog",
+   "name": "Something went wrong"
+  }
+ },
+ {
+  "id": "downloads.ask-where",
+  "kind": "dialog",
+  "name": "Save panel (Ask where to save)",
+  "when": "Ask where to save is on and a download starts.",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [
+   "system:savePanel"
+  ],
+  "steps": [],
+  "todo": "system Save panel drawn by the engine/OS, not the shell (core/app/app.go:867)",
+  "shows": {
+   "role": "",
+   "name": ""
+  }
+ },
+ {
+  "id": "file.chooser",
+  "kind": "dialog",
+  "name": "File chooser",
+  "when": "A page asks for a file to upload; the system panel opens.",
+  "doc": "docs/daily-driver.md#file-upload",
+  "covers": [
+   "system:fileChooser"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "chooseFile",
+     "/tmp"
+    ]
+   }
+  ],
+  "todo": "system panel, no shell UI",
+  "shows": {
+   "role": "",
+   "name": ""
+  }
+ },
+ {
+  "id": "print.panel",
+  "kind": "dialog",
+  "name": "Print panel",
+  "when": "A page calls window.print(); the engine's print panel opens.",
+  "doc": "docs/daily-driver.md#printing",
+  "covers": [
+   "system:print"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "print",
+     ""
+    ]
+   }
+  ],
+  "todo": "engine/OS panel, no shell UI",
+  "shows": {
+   "role": "",
+   "name": ""
+  }
+ },
+ {
+  "id": "extensions.install",
+  "kind": "dialog",
+  "name": "Add extension",
+  "when": "An extension install, from the store or a package, waits for the person's yes.",
+  "doc": "docs/extensions.md#the-ui",
+  "covers": [
+   "msg:extensions",
+   "extensionPrompt:install"
+  ],
+  "steps": [],
+  "todo": "needs the Extensions flag, the mock store (tools/fetch-extensions.sh), and /mock/extensions/fire choose plus Settings › Install package…",
+  "shows": {
+   "role": "dialog",
+   "name": "/^Add .+/"
+  }
+ },
+ {
+  "id": "extensions.remove",
+  "kind": "dialog",
+  "name": "Remove extension",
+  "when": "An extension asks to remove itself, or a removal waits for an answer in the shell.",
+  "doc": "docs/extensions.md#the-ui",
+  "covers": [
+   "extensionPrompt:remove"
+  ],
+  "steps": [],
+  "todo": "Extensions flag and an installed extension needed",
+  "shows": {
+   "role": "dialog",
+   "name": "/^Remove .+/"
+  }
+ },
+ {
+  "id": "sync.link",
+  "kind": "dialog",
+  "name": "Sync with host? (from a link)",
+  "when": "The person opens a project-b://sync link; Settings opens at Sync with the set-up Dialog.",
+  "doc": "docs/sync.md",
+  "covers": [
+   "msg:syncLink"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "link",
+     "project-b://sync?address=https%3A%2F%2Fsync.example.com"
+    ]
+   }
+  ],
+  "todo": "drawn in the settings page iframe, not the shell",
+  "shows": {
+   "role": "dialog",
+   "name": "/^Sync with .+\\?$/"
+  }
+ },
+ {
+  "id": "dialog.closeGroup",
+  "kind": "dialog",
+  "name": "Close group?",
+  "when": "Closing a group of more than one tab (Close group… in its sheet, its card's ×, a swipe, or Close group when held) asks first: Close N tabs?",
+  "doc": "docs/groups.md#tab-groups",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/article"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "https://example.com/linked/one"
+    ]
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "In group"
+    }
+   },
+   {
+    "wait": {
+     "role": "group",
+     "name": "/^Group /"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Group /"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Close group…"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Close group"
+  }
+ },
+ {
+  "id": "dialog.deleteFolder",
+  "kind": "dialog",
+  "name": "Delete folder?",
+  "when": "Delete in a held folder's sheet asks first while the folder holds anything: Delete <folder> and all it holds?",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [],
+  "todo": "needs a bookmark folder with something in it (see hold.folder), then click menuitem Delete",
+  "shows": {
+   "role": "dialog",
+   "name": "Delete"
+  }
+ },
+ {
+  "id": "native.osCheck.passkey",
+  "kind": "dialog",
+  "name": "OS check: Save your passkey (Android)",
+  "when": "Save on a passkey card asks the phone's screen lock or biometric to confirm it is the person: Save your passkey, with the site under it.",
+  "doc": "docs/passkeys.md#the-device-check-coresystem",
+  "covers": [],
+  "steps": [],
+  "todo": "Android BiometricPrompt (GoSystem.java); on the mock the check is played by fire personCheck and draws nothing",
+  "shows": {
+   "role": "dialog",
+   "name": "Save your passkey"
+  }
+ },
+ {
+  "id": "bar.command.curve",
+  "kind": "dialog",
+  "name": "Curve command bar",
+  "when": "In Curve, someone presses ⌘T or ⌘L, or clicks the address, and the command bar opens for addresses, tabs and actions.",
+  "doc": "docs/arshell.md#what-it-is",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.commandBar"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Command Bar"
+  }
+ },
+ {
+  "id": "dialog.space.new.curve",
+  "kind": "dialog",
+  "name": "New Space",
+  "when": "In Curve, someone makes a new Space and names and colours it.",
+  "doc": "docs/arshell.md#the-model",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.newSpace"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "New Space"
+  }
+ },
+ {
+  "id": "dialog.space.edit.curve",
+  "kind": "dialog",
+  "name": "Edit Space",
+  "when": "In Curve, someone picks Edit Space… from the Space menu to rename or recolour it.",
+  "doc": "docs/arshell.md#the-model",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Space menu"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "/^Edit Space/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Space"
+  }
+ },
+ {
+  "id": "dialog.folder.curve",
+  "kind": "dialog",
+  "name": "Rename folder",
+  "when": "In Curve, someone picks Rename Folder… to name and colour a tab folder.",
+  "doc": "docs/groups.md#what-the-shells-hear-and-say",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "hold": {
+     "role": "tab",
+     "name": "/./"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "/^Add to New Folder/"
+    }
+   },
+   {
+    "wait": {
+     "role": "button",
+     "name": "Folder"
+    }
+   },
+   {
+    "hold": {
+     "role": "button",
+     "name": "Folder"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "/^Rename Folder/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Folder"
+  }
+ },
+ {
+  "id": "settings.profile.reset",
+  "kind": "dialog",
+  "name": "Reset this profile's settings?",
+  "when": "Someone presses Reset to template… on a listed profile.",
+  "doc": "docs/profiles.md#profiles",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -root and -id; then click button 'Reset to template…'",
+  "shows": {
+   "role": "dialog",
+   "name": "Reset this profile's settings?"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sync.setup",
+  "kind": "dialog",
+  "name": "Set up sync",
+  "when": "Someone presses Set up… in Settings' Sync.",
+  "doc": "docs/sync.md#turning-it-on",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Sync/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Set up/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Set up sync"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sync.link",
+  "kind": "dialog",
+  "name": "Sync with <host>?",
+  "when": "Someone opens a project-b://sync link, from a page or another app.",
+  "doc": "docs/sync.md#the-link",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "link",
+     "project-b://sync?address=https%3A%2F%2Fmemd.example.com%2Fsync%2F7kq2mx9pab4c"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Sync with memd.example.com?"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sync.choose",
+  "kind": "dialog",
+  "name": "Choose a sync passphrase",
+  "when": "The first device connects to an empty bucket.",
+  "doc": "docs/sync.md#turning-it-on",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -sync-server (sync.cjs)",
+  "shows": {
+   "role": "dialog",
+   "name": "Choose a sync passphrase"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sync.enter",
+  "kind": "dialog",
+  "name": "Enter your sync passphrase / backup code",
+  "when": "A device connects to a bucket that's already in use.",
+  "doc": "docs/sync.md#turning-it-on",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -sync-server and a bucket already in use",
+  "shows": {
+   "role": "dialog",
+   "name": "Enter your sync passphrase"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sync.change",
+  "kind": "dialog",
+  "name": "Change sync passphrase",
+  "when": "Someone presses Change… while sync is on.",
+  "doc": "docs/sync.md#the-screens",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -sync-server",
+  "shows": {
+   "role": "dialog",
+   "name": "Change sync passphrase"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sync.turnOff",
+  "kind": "dialog",
+  "name": "Turn off sync on this device?",
+  "when": "Someone presses Turn off… while sync is on.",
+  "doc": "docs/sync.md#the-screens",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -sync-server",
+  "shows": {
+   "role": "dialog",
+   "name": "Turn off sync on this device?"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sync.backup.confirm",
+  "kind": "dialog",
+  "name": "Make a new backup code?",
+  "when": "Someone asks for a new backup code while sync is on.",
+  "doc": "docs/sync.md#backup-code",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -sync-server",
+  "shows": {
+   "role": "dialog",
+   "name": "Make a new backup code?"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sync.backup.code",
+  "kind": "dialog",
+  "name": "Save your backup code",
+  "when": "A bucket was just made, or a new backup code was asked for.",
+  "doc": "docs/sync.md#backup-code",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -sync-server",
+  "shows": {
+   "role": "dialog",
+   "name": "Save your backup code"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sync.backup.check",
+  "kind": "dialog",
+  "name": "Check your backup code",
+  "when": "Someone checks the backup code they saved.",
+  "doc": "docs/sync.md#backup-code",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -sync-server",
+  "shows": {
+   "role": "dialog",
+   "name": "Check your backup code"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sync.keyringHelp",
+  "kind": "dialog",
+  "name": "Why is my keyring locked?",
+  "when": "On Linux with a locked keyring, someone presses Learn more under a failed sync.",
+  "doc": "docs/sync.md#the-keys",
+  "covers": [],
+  "steps": [],
+  "todo": "needs -platform=linux -keyring-locked and sync on",
+  "shows": {
+   "role": "dialog",
+   "name": "Why is my keyring locked?"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.passwords.delete",
+  "kind": "dialog",
+  "name": "Delete this password?",
+  "when": "Someone picks Delete… on a saved login.",
+  "doc": "docs/passwords.md#settings-privacy-passwords",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "logins",
+     "[{\"Origin\":\"https://mail.example.org\",\"Username\":\"asha@example.org\",\"Password\":\"correct horse battery\"}]"
+    ]
+   },
+   {
+    "send": {
+     "t": "passwordsManage"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "More for mail.example.org, asha@example.org"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Delete…"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Delete this password?"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.passkeys.delete",
+  "kind": "dialog",
+  "name": "Delete this passkey?",
+  "when": "Someone presses Delete… on a saved passkey.",
+  "doc": "docs/passkeys.md#seeing-and-deleting-them",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "passkey",
+     "create own user=asha"
+    ]
+   },
+   {
+    "wait": 300
+   },
+   {
+    "send": {
+     "t": "answerPasskey",
+     "id": 1,
+     "action": "own",
+     "text": ""
+    }
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Passwords/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Passkeys"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Delete passkey for/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Delete this passkey?"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.workspaces.new",
+  "kind": "dialog",
+  "name": "New workspace",
+  "when": "Someone presses New workspace….",
+  "doc": "docs/workspaces.md",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "openWorkspaceSettings"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "New workspace…"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "New workspace"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.workspaces.edit",
+  "kind": "dialog",
+  "name": "Edit workspace",
+  "when": "Someone picks Edit… on a workspace.",
+  "doc": "docs/workspaces.md",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "openWorkspaceSettings"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Actions for Main"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Edit…"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Edit workspace"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.workspaces.delete",
+  "kind": "dialog",
+  "name": "Delete <workspace>?",
+  "when": "Someone picks Delete… on a workspace, which needs at least two.",
+  "doc": "docs/workspaces.md",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "openWorkspaceSettings"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "New workspace…"
+    }
+   },
+   {
+    "click": {
+     "role": "textbox",
+     "name": "Name"
+    }
+   },
+   {
+    "type": "Work"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Create"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Actions for Work"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Delete…"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Delete Work?"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.privacy.clearData",
+  "kind": "dialog",
+  "name": "Clear browsing data",
+  "when": "Someone presses Clear… under Clear browsing data.",
+  "doc": "docs/settings.md#privacy",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Privacy and sites/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Clear…"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Clear browsing data"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sites.clearSite",
+  "kind": "dialog",
+  "name": "Clear data for <site>?",
+  "when": "Someone picks Clear data… on a site's row.",
+  "doc": "docs/settings.md#privacy",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "siteData",
+     "shop.test 1 120000"
+    ]
+   },
+   {
+    "send": {
+     "t": "openSiteSettings"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Actions for shop.test"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Clear data…"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Clear data for shop.test?"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sites.clearAll",
+  "kind": "dialog",
+  "name": "Clear all site data?",
+  "when": "Someone presses Clear all site data… under the list of sites.",
+  "doc": "docs/settings.md#privacy",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "siteData",
+     "shop.test 1 120000"
+    ]
+   },
+   {
+    "send": {
+     "t": "openSiteSettings"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Clear all site data…"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Clear all site data?"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.site.removeAll",
+  "kind": "dialog",
+  "name": "Remove all for <site>?",
+  "when": "Someone presses Remove all for this site… on a site's page.",
+  "doc": "docs/settings.md#privacy",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://meet.test/room"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "setSiteSetting",
+     "origin": "https://meet.test",
+     "kind": "camera",
+     "value": "allow"
+    }
+   },
+   {
+    "send": {
+     "t": "openSiteSettings"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Remove all for this site…"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Remove all for meet.test?"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sparks.export",
+  "kind": "dialog",
+  "name": "Export sparks",
+  "when": "Someone picks Export… from Sparks' ⋯ menu.",
+  "doc": "docs/site-features.md#sparks",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Sparks/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "More for sparks"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Export…"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Export sparks"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.sparks.import",
+  "kind": "dialog",
+  "name": "Importing sparks / You already have this spark",
+  "when": "Someone imports sparks from a .js or .zip file, possibly with clashes.",
+  "doc": "docs/site-features.md#sparks",
+  "covers": [],
+  "steps": [],
+  "todo": "needs files set on the hidden <input type=file> 'Sparks to import'",
+  "shows": {
+   "role": "dialog",
+   "name": "/^(Importing…|You already have|Added )/"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.extensions.remove",
+  "kind": "dialog",
+  "name": "Remove <extension>?",
+  "when": "Someone picks Remove on an installed extension.",
+  "doc": "docs/extensions.md#the-ui",
+  "covers": [],
+  "steps": [],
+  "todo": "needs the Extensions flag and an extension installed (extensions.cjs, .tools/extensions store)",
+  "shows": {
+   "role": "dialog",
+   "name": "/^Remove .*\\?$/"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.keyboard.discard",
+  "kind": "dialog",
+  "name": "Discard changed shortcuts?",
+  "when": "Someone picks another Keys template after changing a shortcut.",
+  "doc": "docs/menus-shortcuts.md#the-settings-page",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Keyboard/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^New Tab/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Add key"
+    }
+   },
+   {
+    "key": "Meta+Shift+KeyK"
+   },
+   {
+    "wait": 300
+   },
+   {
+    "click": {
+     "role": "radio",
+     "name": "Chrome"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "/^Discard 1 changed shortcut/"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "bookmarks.move",
+  "kind": "dialog",
+  "name": "Move “…” to",
+  "when": "Someone picks Move to… on an entry.",
+  "doc": "docs/bookmark-folders.md#what-the-person-sees",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "bookmarks.show"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "New folder"
+    }
+   },
+   {
+    "click": {
+     "role": "textbox",
+     "name": "New folder name"
+    }
+   },
+   {
+    "type": "Reading"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Make"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Actions for Reading"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Move to…"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Move “Reading” to"
+  },
+  "in": "page"
+ },
+ {
+  "id": "bookmarks.deleteFolder",
+  "kind": "dialog",
+  "name": "Delete “<folder>”?",
+  "when": "Someone deletes a folder that has something in it.",
+  "doc": "docs/bookmark-folders.md#what-the-person-sees",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "bookmarks.show"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "New folder"
+    }
+   },
+   {
+    "click": {
+     "role": "textbox",
+     "name": "New folder name"
+    }
+   },
+   {
+    "type": "Reading"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Make"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Reading \\d+$/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "New folder"
+    }
+   },
+   {
+    "click": {
+     "role": "textbox",
+     "name": "New folder name"
+    }
+   },
+   {
+    "type": "Later"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Make"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Bookmarks"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Actions for Reading"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Delete"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Delete “Reading”?"
+  },
+  "in": "page"
+ },
+ {
+  "id": "downloads.phone.delete",
+  "kind": "dialog",
+  "name": "Delete <file>?",
+  "when": "On a phone, someone picks Delete on a finished download.",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "download",
+     "https://example.com/files/report.pdf"
+    ]
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "fire": [
+     "menu",
+     "downloads.show"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Actions for report.pdf"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Delete"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Delete report.pdf?"
+  },
+  "in": "page"
+ },
+ {
+  "id": "notice.failed.not-found",
+  "kind": "notice",
+  "name": "Can't find host",
+  "when": "The site's name doesn't resolve.",
+  "doc": "docs/daily-driver.md#error-pages-and-certificate-warnings",
+  "covers": [
+   "notice:failed",
+   "failure:not-found"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "fail",
+     "not-found ERR_NAME_NOT_RESOLVED"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/Can't find example\\.com/"
+  }
+ },
+ {
+  "id": "notice.failed.offline",
+  "kind": "notice",
+  "name": "No internet connection",
+  "when": "A load fails because there is no network.",
+  "doc": "docs/daily-driver.md#error-pages-and-certificate-warnings",
+  "covers": [
+   "failure:offline"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "fail",
+     "offline ERR_INTERNET_DISCONNECTED"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/No internet connection/"
+  }
+ },
+ {
+  "id": "notice.failed.timeout",
+  "kind": "notice",
+  "name": "Took too long",
+  "when": "The site took too long to answer.",
+  "doc": "docs/daily-driver.md#error-pages-and-certificate-warnings",
+  "covers": [
+   "failure:timeout"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "fail",
+     "timeout ERR_TIMED_OUT"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/example\\.com took too long to answer/"
+  }
+ },
+ {
+  "id": "notice.failed.proxy",
+  "kind": "notice",
+  "name": "Proxy not answering",
+  "when": "The proxy failed.",
+  "doc": "docs/daily-driver.md#error-pages-and-certificate-warnings",
+  "covers": [
+   "failure:proxy"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "fail",
+     "proxy ERR_PROXY_CONNECTION_FAILED"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/The proxy isn't answering/"
+  }
+ },
+ {
+  "id": "notice.failed.tls",
+  "kind": "notice",
+  "name": "Can't connect securely",
+  "when": "The TLS handshake failed.",
+  "doc": "docs/daily-driver.md#error-pages-and-certificate-warnings",
+  "covers": [
+   "failure:tls"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "fail",
+     "tls ERR_SSL_PROTOCOL_ERROR"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/Can't connect securely to example\\.com/"
+  }
+ },
+ {
+  "id": "notice.failed.other",
+  "kind": "notice",
+  "name": "Can't reach host",
+  "when": "A load fails for any other reason (refused, unreachable, too many redirects, bad response, blocked port, missing file).",
+  "doc": "docs/daily-driver.md#error-pages-and-certificate-warnings",
+  "covers": [
+   "failure:refused",
+   "failure:unreachable",
+   "failure:redirects",
+   "failure:bad-response",
+   "failure:blocked",
+   "failure:file",
+   "failure:other"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "fail",
+     "refused ERR_CONNECTION_REFUSED"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/Can't reach example\\.com/"
+  }
+ },
+ {
+  "id": "notice.crashed",
+  "kind": "notice",
+  "name": "Page crashed",
+  "when": "The page's renderer crashed.",
+  "doc": "docs/daily-driver.md#error-pages-and-certificate-warnings",
+  "covers": [
+   "notice:crashed"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "crash",
+     ""
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/This page crashed/"
+  }
+ },
+ {
+  "id": "notice.blocked",
+  "kind": "notice",
+  "name": "Site blocked by policy",
+  "when": "The person goes to a host that policy blocks.",
+  "doc": "docs/daily-driver.md#error-pages-and-certificate-warnings",
+  "covers": [
+   "notice:blocked"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://www.blocked.test/secret"
+    }
+   },
+   {
+    "wait": 500
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/blocked\\.test is blocked/"
+  },
+  "start": {
+   "args": [
+    "-block=blocked.test"
+   ]
+  }
+ },
+ {
+  "id": "notice.certificate.expired",
+  "kind": "notice",
+  "name": "Certificate expired",
+  "when": "A site's certificate has expired.",
+  "doc": "docs/daily-driver.md#error-pages-and-certificate-warnings",
+  "covers": [
+   "notice:certificate",
+   "certReason:expired"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "certificate",
+     "https://old.test/"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/old\\.test's certificate has expired/"
+  }
+ },
+ {
+  "id": "notice.certificate.other",
+  "kind": "notice",
+  "name": "Certificate untrusted / wrong host / revoked / invalid",
+  "when": "A site's certificate is untrusted, for another host, revoked or otherwise invalid.",
+  "doc": "docs/daily-driver.md#error-pages-and-certificate-warnings",
+  "covers": [
+   "certReason:untrusted",
+   "certReason:wrong-host",
+   "certReason:revoked",
+   "certReason:invalid"
+  ],
+  "steps": [],
+  "todo": "mock always reports Reason \"expired\" (core/mockengine/mockengine.go:1242); needs a reason in the certificate fire",
+  "shows": {
+   "role": "alert",
+   "name": "/'s certificate (isn't from an authority|is for another site|was revoked|isn't valid)/"
+  }
+ },
+ {
+  "id": "notice.unsafe.phishing",
+  "kind": "notice",
+  "name": "Dangerous site: phishing",
+  "when": "Safe Browsing lists the site as phishing.",
+  "doc": "docs/blocking.md#3-safe-browsing",
+  "covers": [
+   "notice:unsafe",
+   "danger:phishing",
+   "tabField:danger"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://phishing.blocking.test/login"
+    }
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/phishing\\.blocking\\.test may be trying to steal your information/"
+  }
+ },
+ {
+  "id": "notice.unsafe.malware",
+  "kind": "notice",
+  "name": "Dangerous site: malware",
+  "when": "Safe Browsing lists the site as malware.",
+  "doc": "docs/blocking.md#3-safe-browsing",
+  "covers": [
+   "danger:malware"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://malware.blocking.test/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/malware\\.blocking\\.test may harm your device/"
+  }
+ },
+ {
+  "id": "notification.system",
+  "kind": "notice",
+  "name": "Site notification (system)",
+  "when": "A site allowed to notify shows a notification; the OS draws it.",
+  "doc": "docs/daily-driver.md#permissions",
+  "covers": [
+   "system:notification"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "notifications"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Allow"
+    }
+   },
+   {
+    "fire": [
+     "notification",
+     "n1"
+    ]
+   }
+  ],
+  "todo": "OS-drawn; check /mock/regions notifications",
+  "shows": {
+   "role": "",
+   "name": ""
+  }
+ },
+ {
+  "id": "note.copied",
+  "kind": "notice",
+  "name": "Link copied note",
+  "when": "A short note over the foot of the page after Copy link, which goes after two seconds.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/docs"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "hold": {
+     "role": "textbox",
+     "name": "Address"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Copy link"
+    }
+   }
+  ],
+  "shows": {
+   "role": "status"
+  }
+ },
+ {
+  "id": "native.toast.copied",
+  "kind": "notice",
+  "name": "Link copied toast (native)",
+  "when": "Native Mobile shell on Android 12 and earlier: a system toast after Copy link (Android 13 and later show the system's own clipboard note).",
+  "doc": "docs/native-shell.md#building-the-native-mobile-shell",
+  "covers": [],
+  "steps": [],
+  "todo": "native only (MobileNativeShell.kt:1051, android.widget.Toast); the web runner can't see it, and drive_android.py would need a toast reader",
+  "shows": {
+   "role": "status",
+   "name": "Link copied"
+  }
+ },
+ {
+  "id": "native.notification.downloadRunning",
+  "kind": "notice",
+  "name": "Download notification: running (Android)",
+  "when": "A download runs after notifications were allowed: the file name, its size and time left, and Pause/Resume and Cancel, in the phone's notification shade.",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [],
+  "steps": [],
+  "todo": "Android system notification (Downloads.java); the runner can't open the notification shade",
+  "shows": {
+   "role": "status",
+   "name": "Downloads in progress"
+  }
+ },
+ {
+  "id": "native.notification.downloadDone",
+  "kind": "notice",
+  "name": "Download notification: done or failed (Android)",
+  "when": "A download ends: the file name with Downloaded · size, or Download failed, in the notification shade.",
+  "doc": "docs/daily-driver.md#downloads",
+  "covers": [],
+  "steps": [],
+  "todo": "Android system notification (Downloads.java, Completed downloads channel); not reachable by the runner",
+  "shows": {
+   "role": "status",
+   "name": "Completed downloads"
+  }
+ },
+ {
+  "id": "notice.toast.curve",
+  "kind": "notice",
+  "name": "Curve 'Copied' toast",
+  "when": "In Curve, someone copies the page's address and a brief Copied message shows.",
+  "doc": "docs/arshell.md",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "arshell.copyAddress"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "status",
+   "name": "/Copied/"
+  },
+  "todo": "The toast's status has no aria-label, so it matches by its text only if the runner takes text as the name for status."
+ }
+]
