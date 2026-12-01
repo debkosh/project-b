@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { send, state } from '@/sdk/vue.js';
 import { pageRect } from '@/sdk/regions.js';
 import { pushEscape } from '@/ui/escape.js';
+import LineIcon from '@/ui/LineIcon.vue';
 
 // The saved logins Go offers at a field of the page the person pressed
 // (docs/password-autofill.md): the design system's floating menu, drawn by the shell
@@ -13,6 +14,13 @@ import { pushEscape } from '@/ui/escape.js';
 // The page keeps the keyboard while the list shows: the arrow keys, Enter and Escape
 // pressed in the field reach Go through the form script, and Go says which login they
 // are at (offer.at), fills it on Enter and takes the list away on Escape.
+
+// At a field for a new password the list offers Generate password, under any logins
+// (docs/password-autofill.md, recommendation 7). It opens in place: a heading row with
+// Shorter, the length, Longer and New passwords, then a row per kind Go made, the password
+// in monospace with its tag. The keys go round those rows as round the logins, Enter fills
+// the current one, and Escape goes back to the list. Go fills only what it made: a pick
+// names the kind.
 
 // The offer, when its tab's page shows in this window.
 const offer = computed(() => {
@@ -59,7 +67,7 @@ watch(
     pop = null;
     if (!id) return;
     since = performance.now();
-    pop = pushEscape(dismiss);
+    pop = pushEscape(escape);
     place();
   },
   { immediate: true },
@@ -67,6 +75,24 @@ watch(
 
 function dismiss() {
   if (offer.value) send({ t: 'passwordDismiss', offer: offer.value.id });
+}
+// Escape in the generated passwords goes back to the list; in the list, it takes it away.
+function escape() {
+  if (offer.value?.generating) send({ t: 'passwordGenerateBack', offer: offer.value.id });
+  else dismiss();
+}
+
+// What Go generated for this offer, while the list shows it. Each new set has its own
+// half second before a press on it picks, as the list has.
+const generated = computed(() => (offer.value?.generating && state.passwordGenerated?.offer === offer.value.id ? state.passwordGenerated : null));
+watch(generated, (g) => {
+  if (g) since = performance.now();
+  place();
+});
+const generate = (length = 0) => send({ t: 'passwordGenerate', offer: offer.value.id, length });
+function pickKind(k) {
+  if (performance.now() - since < 500) return;
+  send({ t: 'passwordGeneratePick', offer: offer.value.id, kind: k.kind });
 }
 function pick(login) {
   if (performance.now() - since < 500) return;
@@ -134,8 +160,31 @@ function onKey(e) {
       <span class="dots" aria-hidden="true">••••••••</span>
       <span v-if="l.savedFor" class="secondary for" :title="l.savedFor">saved for {{ short(l.savedFor) }}</span>
     </button>
-    <div class="ui-menu-separator" role="separator"></div>
-    <button type="button" role="menuitem" class="ui-menu-item" @click="manage">Manage passwords…</button>
+    <!-- Generate password, under any logins: the key with a small +, a new key. -->
+    <button v-if="offer.generate && !generated" type="button" role="menuitem" class="ui-menu-item login" :class="{ at: offer.at === offer.logins.length }" :aria-current="offer.at === offer.logins.length || undefined" @pointermove="over(offer.logins.length)" @click="generate()">
+      <svg class="key" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="5.25" cy="10.75" r="3.25" />
+        <path d="M7.6 8.4 11 5M9.25 6.75l1.25 1.25M12.75 1.25v4M10.75 3.25h4" />
+      </svg>
+      <span class="name">Generate password</span>
+    </button>
+    <template v-if="generated">
+      <div class="generate-head">
+        <span class="generate-title">Generate</span>
+        <button type="button" class="icon-button step" aria-label="Shorter" title="Shorter" :disabled="generated.length <= generated.min" @click="generate(generated.length - 1)">−</button>
+        <span class="generate-length" role="status" :aria-label="`Length, ${generated.length} characters`">{{ generated.length }}</span>
+        <button type="button" class="icon-button step" aria-label="Longer" title="Longer" :disabled="generated.length >= generated.max" @click="generate(generated.length + 1)">+</button>
+        <button type="button" class="icon-button step" aria-label="New passwords" title="New passwords" @click="generate(generated.length)"><LineIcon name="retry" :size="16" /></button>
+      </div>
+      <button v-for="(k, i) in generated.kinds" :key="k.kind" type="button" role="menuitem" class="ui-menu-item made" :class="{ at: offer.at === i }" :aria-current="offer.at === i || undefined" @pointermove="over(i)" @click="pickKind(k)">
+        <span class="made-password">{{ k.password }}</span>
+        <span class="made-tag">{{ k.tag }}</span>
+      </button>
+    </template>
+    <template v-else>
+      <div class="ui-menu-separator" role="separator"></div>
+      <button type="button" role="menuitem" class="ui-menu-item" @click="manage">Manage passwords…</button>
+    </template>
   </div>
 </template>
 
@@ -202,5 +251,67 @@ function onKey(e) {
 .none,
 .dots {
   color: var(--muted);
+}
+
+/* The generated passwords' heading: Generate, then − length + and ↻ at its end. */
+.generate-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px 2px 12px;
+  color: var(--muted);
+  font-size: calc(12rem / 16);
+}
+
+.generate-title {
+  flex: 1;
+}
+
+.step {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+  font: inherit;
+  font-size: calc(15rem / 16);
+}
+
+.generate-length {
+  min-width: 2ch;
+  color: var(--text);
+  font-size: calc(13rem / 16);
+  text-align: center;
+}
+
+/* A kind: 32px, the password in monospace so l, 1, I, 0 and O differ, all of it there,
+   and its tag muted at the end. */
+.made {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: auto;
+  min-height: 32px;
+  text-align: left;
+}
+
+.made:hover:not(.at) {
+  background: none;
+}
+
+.made.at {
+  background: var(--accent-tint);
+}
+
+.made-password {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: calc(13rem / 16);
+}
+
+.made-tag {
+  flex: none;
+  color: var(--muted);
+  font-size: calc(12rem / 16);
 }
 </style>

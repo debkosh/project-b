@@ -48,9 +48,15 @@ type Offer struct {
 	// Field is the role of the field pressed: "username" or "current-password".
 	Field  forms.Role `json:"field"`
 	Logins []Match    `json:"logins"`
-	// At is the login the arrow keys are at, from the page's field: its place in Logins, or
-	// -1 for none.
+	// At is the row the arrow keys are at, from the page's field: a login's place in Logins,
+	// len(Logins) for Generate password, or, while Generating, a kind's place in the set
+	// generated; -1 for none.
 	At int `json:"at"`
+	// Generate is the list offering Generate password, at a field for a new password; and
+	// Generating, the list showing what was generated in its place (generate.go), which the
+	// shell is told apart, to its window alone.
+	Generate   bool `json:"generate,omitempty"`
+	Generating bool `json:"generating,omitempty"`
 }
 
 // Carrier sends a message of the page protocol to the form script of the document a stamp
@@ -66,6 +72,8 @@ type Filler struct {
 
 	// saving is told each offer to save, and nil when it is no more (save.go).
 	saving func(*SaveOffer)
+	// generated is told each set of passwords generated for an offer.
+	generated func(offer int64, tab string, set *GeneratedSet)
 
 	mu    sync.Mutex
 	next  int64
@@ -77,6 +85,16 @@ type Filler struct {
 	usernames map[string]typed
 	// where is the site each tab is on, as its last address said.
 	where map[string]string
+	// made is the generated password each tab last filled, until the tab closes: the form it
+	// was made for, sent, is saved without an offer (save.go's wentThrough).
+	made map[string]madeLogin
+}
+
+// madeLogin is a generated password filled: id, the login it was saved as at once, a new
+// one; or, "" when it waits for its form to go through, update, the login it is then to
+// change, "" for the one the site's saved logins say.
+type madeLogin struct {
+	id, update, username, password string
 }
 
 // page is what a frame's document has told.
@@ -93,13 +111,17 @@ type showing struct {
 	stamp forms.Stamp
 	ref   string
 	found forms.Found
+	// field is the field pressed, whose rules narrow what is generated; set the passwords
+	// generated for it last, the only ones a pick of a kind fills.
+	field forms.Field
+	set   *GeneratedSet
 }
 
 // NewFiller is filling over m's logins. carry reaches a frame's form script; offered is told
 // each offer to show, and nil when the one showing is no more. Both are called on whatever
 // thread the Filler's own call came on, or a worker's: the caller posts where it must.
 func NewFiller(m *Manager, carry Carrier, offered func(*Offer)) *Filler {
-	return &Filler{m: m, carry: carry, offered: offered, pages: map[string]*page{}, sent: map[string]*sent{}, usernames: map[string]typed{}, where: map[string]string{}}
+	return &Filler{m: m, carry: carry, offered: offered, pages: map[string]*page{}, sent: map[string]*sent{}, usernames: map[string]typed{}, where: map[string]string{}, made: map[string]madeLogin{}}
 }
 
 func key(s forms.Stamp) string { return s.Tab + "\x00" + s.Frame }
@@ -158,7 +180,7 @@ func (f *Filler) keyed(stamp forms.Stamp, k forms.Key) {
 		f.mu.Unlock()
 		return
 	}
-	n := len(o.offer.Logins)
+	n := o.rows()
 	switch k.Key {
 	case "ArrowDown":
 		o.offer.At = (o.offer.At + 1) % n
@@ -169,33 +191,71 @@ func (f *Filler) keyed(stamp forms.Stamp, k forms.Key) {
 		}
 	}
 	offer := o.offer
+	var kind string
+	if offer.Generating && offer.At >= 0 {
+		kind = o.set.Kinds[offer.At].Kind
+	}
 	f.mu.Unlock()
 	switch k.Key {
 	case "ArrowDown", "ArrowUp":
 		f.offered(&offer)
 	case "Escape":
-		f.Dismiss(offer.ID)
+		// Escape in the generated passwords goes back to the list.
+		if offer.Generating {
+			f.Back(offer.ID)
+		} else {
+			f.Dismiss(offer.ID)
+		}
 	case "Enter":
-		if offer.At >= 0 {
-			if err := f.Pick(offer.ID, offer.Logins[offer.At].ID); err != nil && !errors.Is(err, ErrNoOffer) {
-				timeline.Errorf("passwords: filling: %v", err)
-			}
+		var err error
+		switch {
+		case offer.At < 0:
+		case offer.Generating:
+			err = f.PickGenerated(offer.ID, kind)
+		case offer.At == len(offer.Logins):
+			err = f.Generate(offer.ID, 0)
+		default:
+			err = f.Pick(offer.ID, offer.Logins[offer.At].ID)
+		}
+		if err != nil && !errors.Is(err, ErrNoOffer) {
+			timeline.Errorf("passwords: filling: %v", err)
 		}
 	}
 }
 
+// rows is how many rows the arrow keys go round: the logins and Generate password, or the
+// passwords generated.
+func (o *showing) rows() int {
+	if o.offer.Generating {
+		return len(o.set.Kinds)
+	}
+	if o.offer.Generate {
+		return len(o.offer.Logins) + 1
+	}
+	return len(o.offer.Logins)
+}
+
 // pressed offers the frame's logins when the field pressed is a sign-in's username or
-// password, and takes the offer away when it is anything else.
+// password, and Generate password when it is one for a new password, of a sign-up, a change
+// or a reset; it takes the offer away when it is anything else.
 func (f *Filler) pressed(stamp forms.Stamp, p forms.Pressed) {
 	f.mu.Lock()
 	pg := f.pages[key(stamp)]
 	var found forms.Found
 	var role forms.Role
+	var field forms.Field
 	if pg != nil && pg.stamp.Document == stamp.Document {
 		for _, fd := range pg.found {
-			// A new password is never filled from what is saved.
-			if r := fd.Roles[p.Ref]; (r == forms.Username || r == forms.CurrentPassword) && fd.Kind != forms.SignUp && fd.Kind != forms.Reset {
+			switch r := fd.Roles[p.Ref]; {
+			// A new password is never filled from what is saved: it is generated, if asked.
+			case (r == forms.Username || r == forms.CurrentPassword) && fd.Kind != forms.SignUp && fd.Kind != forms.Reset,
+				r == forms.NewPassword, r == forms.ConfirmPassword:
 				found, role = fd, r
+			}
+		}
+		for _, fl := range pg.fields.Fields {
+			if fl.Ref == p.Ref {
+				field = fl
 			}
 		}
 	}
@@ -204,11 +264,18 @@ func (f *Filler) pressed(stamp forms.Stamp, p forms.Pressed) {
 		f.close(func(o *showing) bool { return o.stamp.Tab == stamp.Tab })
 		return
 	}
-	logins, err := f.m.Matching(stamp.Origin)
-	if err != nil {
-		timeline.Errorf("passwords: the logins for %s: %v", stamp.Origin, err)
+	var logins []Match
+	generate := role == forms.NewPassword || role == forms.ConfirmPassword
+	if !generate {
+		var err error
+		logins, err = f.m.Matching(stamp.Origin)
+		if err != nil {
+			timeline.Errorf("passwords: the logins for %s: %v", stamp.Origin, err)
+		}
 	}
-	if len(logins) == 0 {
+	// Generate is offered where the field's rules leave a kind to make.
+	generate = generate && len(GenerateFor(field, 0).Kinds) > 0
+	if len(logins) == 0 && !generate {
 		f.close(func(o *showing) bool { return o.stamp.Tab == stamp.Tab })
 		return
 	}
@@ -219,8 +286,11 @@ func (f *Filler) pressed(stamp forms.Stamp, p forms.Pressed) {
 		site = u.Host
 	}
 	was := f.open
-	o := &showing{stamp: stamp, ref: p.Ref, found: found, offer: Offer{
-		ID: f.next, Tab: stamp.Tab, Site: site, Framed: stamp.CrossOrigin, Insecure: !stamp.Secure, Field: role, Logins: logins, At: -1,
+	if logins == nil {
+		logins = []Match{}
+	}
+	o := &showing{stamp: stamp, ref: p.Ref, found: found, field: field, offer: Offer{
+		ID: f.next, Tab: stamp.Tab, Site: site, Framed: stamp.CrossOrigin, Insecure: !stamp.Secure, Field: role, Logins: logins, At: -1, Generate: generate,
 		Box: forms.Box{X: p.Box.X, Y: p.Box.Y, W: p.Box.W, H: p.Box.H},
 	}}
 	f.open = o
@@ -255,7 +325,7 @@ func (f *Filler) close(gone func(*showing) bool) {
 func (f *Filler) At(offer int64, at int) {
 	f.mu.Lock()
 	o := f.open
-	if o == nil || o.offer.ID != offer || at < -1 || at >= len(o.offer.Logins) || o.offer.At == at {
+	if o == nil || o.offer.ID != offer || at < -1 || at >= o.rows() || o.offer.At == at {
 		f.mu.Unlock()
 		return
 	}
@@ -291,6 +361,7 @@ func (f *Filler) Left(tab, frame string) {
 	if frame == "" {
 		delete(f.sent, tab)
 		delete(f.where, tab)
+		delete(f.made, tab)
 		for k := range f.usernames {
 			if strings.HasPrefix(k, tab+"\x00") {
 				delete(f.usernames, k)

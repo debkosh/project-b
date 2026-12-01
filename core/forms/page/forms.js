@@ -127,6 +127,13 @@
         put('ariaLabel', clip(el.getAttribute('aria-label')));
         if (!f.label && !f.ariaLabel) put('nearby', nearby(el));
         if (el.maxLength > 0) f.maxLength = el.maxLength;
+        // What a password for it must be, for Go's generator: only a password field's.
+        if (f.type === 'password' || wasPassword.has(el)) {
+          if (el.minLength > 0) f.minLength = el.minLength;
+          put('pattern', (el.getAttribute('pattern') || '').slice(0, 200));
+          put('passwordRules', (el.getAttribute('passwordrules') || '').slice(0, 200));
+          put('inputMode', el.getAttribute('inputmode') || '');
+        }
         if (f.type !== 'password' && wasPassword.has(el)) f.wasPassword = true;
         if (el.readOnly) f.readOnly = true;
         return f;

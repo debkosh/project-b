@@ -139,8 +139,8 @@ The snapshot has `passwordCount`, and `passwordCount {passwordCount}` follows ea
 
 ## Not in it yet
 
-- A generator.
-- Adding or editing one by hand, and exporting them.
+- Adding one by hand, and exporting them. Editing one is built, from the key's panel in the
+  address field ([password-autofill.md](password-autofill.md)), not yet from Settings.
 - Clearing the clipboard a while after a password was copied.
 - Profile Lock, a passphrase over them: designed, on hold.
 

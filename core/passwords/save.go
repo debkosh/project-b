@@ -2,6 +2,7 @@ package passwords
 
 import (
 	"database/sql"
+	"errors"
 	"slices"
 	"sort"
 	"strings"
@@ -412,6 +413,22 @@ func (f *Filler) wentThrough(tab string, id int64) {
 		drop()
 		return
 	}
+	// A password generated and saved from this tab is that login, sent: nothing to offer.
+	// Saved with no username, it takes the one the form was sent with. One that waited for
+	// its form, below, is saved now without asking.
+	f.mu.Lock()
+	made, ok := f.made[tab]
+	f.mu.Unlock()
+	ok = ok && made.password == s.password
+	if ok && made.id != "" {
+		if made.username == "" && s.username != "" {
+			if err := f.m.Edit(made.id, s.username, s.password); err != nil && !errors.Is(err, ErrTaken) {
+				timeline.Errorf("passwords: naming a generated login: %v", err)
+			}
+		}
+		drop()
+		return
+	}
 	saved, err := f.m.heldFor(origin)
 	if err != nil {
 		timeline.Errorf("passwords: the logins for %s: %v", origin, err)
@@ -437,6 +454,24 @@ func (f *Filler) wentThrough(tab string, id int64) {
 			update = h.ID
 			s.username = h.Username
 		}
+	}
+	// A generated password for a login the site has, picked by the person, gone through:
+	// that login has it, or, for none, it is added. Nothing is asked.
+	if ok {
+		if made.update != "" {
+			update = made.update
+		}
+		var err error
+		if update != "" {
+			err = f.m.Change(update, s.password)
+		} else {
+			_, err = f.m.Add(origin, s.username, s.password)
+		}
+		if err != nil {
+			timeline.Errorf("passwords: saving a generated password: %v", err)
+		}
+		drop()
+		return
 	}
 	if never, _ := f.m.IsNever(origin); never && update == "" {
 		drop()
