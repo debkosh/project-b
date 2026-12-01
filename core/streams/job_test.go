@@ -778,7 +778,9 @@ func TestAPieceThatFailsWaitsLongerEachTime(t *testing.T) {
 }
 
 // A server that is busy or can't reach its own (503, Cloudflare's 525) is asked again; one
-// that says the piece isn't there (404, 403, 410) fails the job at once, saying why.
+// that says the piece isn't there (404) fails the job at once, saying why, and one that
+// forbids it or says it is gone (403, 410), as a video host does once the token in its
+// address has run out, fails at once as expired, which trying again can't mend.
 func TestABusyServerIsAskedAgainAndAMissingPieceFailsAtOnce(t *testing.T) {
 	for _, status := range []int{503, 525, 429, 502} {
 		r := newRig(t)
@@ -794,10 +796,14 @@ func TestABusyServerIsAskedAgainAndAMissingPieceFailsAtOnce(t *testing.T) {
 	}
 	for _, status := range []int{404, 403, 410} {
 		r := newRig(t)
-		r.fail["/ts/piece2.ts"], r.status["/ts/piece2.ts"] = 1, status
+		r.fail["/ts/piece2.ts"], r.status["/ts/piece2.ts"] = tries, status
 		s := r.save("/ts/index.m3u8", engine.SpaceLoopback)
 		var failed *FetchError
-		if reason, again := Reason(s.err); !errors.As(s.err, &failed) || reason != "server" || !again || s.stopped != nil {
+		want, retry := "server", true
+		if status != 404 {
+			want, retry = "expired", false
+		}
+		if reason, again := Reason(s.err); !errors.As(s.err, &failed) || reason != want || again != retry || s.stopped != nil {
 			t.Fatalf("%d: %v, stopped %v", status, s.err, s.stopped)
 		}
 		if len(r.waits) != 0 || r.count("/ts/piece2.ts") != 1 {
@@ -807,6 +813,21 @@ func TestABusyServerIsAskedAgainAndAMissingPieceFailsAtOnce(t *testing.T) {
 		if left, _ := filepath.Glob(filepath.Join(r.dir, "*")); len(left) != 0 {
 			t.Fatalf("%d: failed, it left %v", status, left)
 		}
+	}
+}
+
+// A playlist whose server answers 403, as when a Retry fetches it again after its token has
+// run out, fails at once as expired too: asked for once, with no wait.
+func TestAnExpiredPlaylistFailsAtOnce(t *testing.T) {
+	r := newRig(t)
+	r.fail["/ts/index.m3u8"], r.status["/ts/index.m3u8"] = tries, 403
+	s := r.start("/ts/index.m3u8", engine.SpaceLoopback, true)
+	r.run(func() bool { return s.done })
+	if reason, again := Reason(s.err); reason != "expired" || again || s.stopped != nil {
+		t.Fatalf("%v, stopped %v", s.err, s.stopped)
+	}
+	if len(r.waits) != 0 || r.count("/ts/index.m3u8") != 1 {
+		t.Errorf("waited %v, asked %d times", r.waits, r.count("/ts/index.m3u8"))
 	}
 }
 

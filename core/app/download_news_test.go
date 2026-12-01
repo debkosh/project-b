@@ -63,6 +63,15 @@ func TestDownloadNews(t *testing.T) {
 	if len(news) != 1 || wordsOf(news[0]) != "Couldn't download film.mp4: this video is protected" || fmt.Sprint(news[0]["actions"]) != "[]" {
 		t.Fatalf("a protected stream said %v", news)
 	}
+	// One whose link expired, its server answering 403 or 410, says to reload the page, and
+	// has no Retry: the same address can't work again.
+	film.State = "progress"
+	said([]downloads.Item{film, small, big, old}, false)
+	film.State, film.Reason, film.NoRetry = "failed", "expired", true
+	news = n.changed([]downloads.Item{film, small, big, old}, false)
+	if len(news) != 1 || wordsOf(news[0]) != "Couldn't download film.mp4: link expired, reload the page" || fmt.Sprint(news[0]["actions"]) != "[]" {
+		t.Fatalf("an expired stream said %v", news)
+	}
 	report := downloads.Item{ID: 4, Name: "crash.log", From: "Crash report", State: "done"}
 	if got := said([]downloads.Item{report, small, big, old}, false); len(got) != 1 || got[0] != "done: Crash report saved to Downloads" {
 		t.Fatalf("a file the app kept said %q", got)

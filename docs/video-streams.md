@@ -232,8 +232,11 @@ fails or drops, or whose server answers with a status that may pass, is asked fo
 after a wait: 1 second, then 2, 4, 8, 16, then 30, 8 tries in all. The statuses that may
 pass are 408, 425, 429, 500, 502, 503, 504 and Cloudflare's 520 to 527 and 530 (its edge
 couldn't reach the site's own server, as a site behind a Cloudflare proxy gives now and
-then). Any other error status, as 403, 404 or 410, fails the stream at once, "the server
-refused it". The engine's fetch tells Go the status and not the headers, so a server's
+then). Any other error status fails the stream at once: 404 and the rest "the server
+refused it", and 403 or 410 "link expired, reload the page", with no Retry. Many video
+hosts put a token in a stream's addresses that runs out after some minutes, and a page often
+hands out one already spent; the same address never works again, so only the page, loaded
+again, can give a new one. The engine's fetch tells Go the status and not the headers, so a server's
 `Retry-After` isn't known and the waits are the job's own. While parts fail, fewer are
 fetched at once: one after a failure, then one more after each that comes in, back up to
 4. Pause or Cancel during a wait stops it, and a Resume asks for the part at once. A

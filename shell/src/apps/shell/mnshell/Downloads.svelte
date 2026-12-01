@@ -38,6 +38,8 @@
     format: "Failed: this video's format can't be saved yet",
     refused: "Failed: part of this video is at an address that can't be fetched",
     empty: 'Failed: this video has nothing in it to save',
+    // Its server answered 403 or 410: the token in its address has run out.
+    expired: 'Failed: link expired, reload the page',
   };
 
   function status(d) {
