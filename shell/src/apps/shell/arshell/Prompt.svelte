@@ -1,6 +1,6 @@
 <script>
   import { shell, state as go } from '@/sdk/svelte.svelte.js';
-  import { answerPermission, osLine, osTitle, permissionAsk, permissionGlyph, permissionHost, promptFor } from '@/sdk/sites.js';
+  import { againButtons, againTitle, answerPermission, osLine, osTitle, permissionAsk, permissionGlyph, permissionHost, promptFor, promptQuestion } from '@/sdk/sites.js';
   import { pushEscape } from '@/ui/escape.js';
 
   // A site asking to use its camera, microphone or notifications (docs/daily-driver.md), over
@@ -8,12 +8,13 @@
   // PermissionPrompt.vue is in the Vue shells. A glyph of what is asked, the question, then
   // Block and Allow, or Block, Always allow and Allow this time where Go offers this time.
   // With prompt.os the OS refused what the site is allowed (docs/media-permissions.md): its
-  // words, then Not now and Open settings. A dialog named by its question; it takes no focus,
+  // words, then Not now and Open settings. With prompt.again, a page's download of a file the
+  // list has already, held: its title, then Download again and Open (or Show). A dialog named by its question; it takes no focus,
   // and Escape dismisses it while its tab is the active one. tab: the card's tab.
   let { tab } = $props();
 
   const prompt = $derived(promptFor(go, tab));
-  const question = $derived(prompt ? (prompt.os ? osTitle(prompt) : `${permissionHost(prompt)} wants to ${permissionAsk(prompt)}`) : '');
+  const question = $derived(prompt ? promptQuestion(prompt) : '');
   const glyph = $derived(prompt ? permissionGlyph(prompt) : 'bell');
 
   $effect(() => {
@@ -38,14 +39,20 @@
           <path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3zM6.5 14h3" />
         {/if}
       </svg>
-      {#if prompt.os}
+      {#if prompt.again}
+        <span><strong>{againTitle(prompt)}</strong></span>
+      {:else if prompt.os}
         <span><strong>{osTitle(prompt)}</strong><span class="line">{osLine(prompt)}</span></span>
       {:else}
         <span><strong>{permissionHost(prompt)}</strong> wants to {permissionAsk(prompt)}</span>
       {/if}
     </p>
     <div class="buttons">
-      {#if prompt.os}
+      {#if prompt.again}
+        {#each againButtons(prompt) as b, i (b.choice)}
+          <button type="button" class="text-button" class:primary={i === 1} onclick={() => answerPermission(prompt, b.choice)}>{b.label}</button>
+        {/each}
+      {:else if prompt.os}
         <button type="button" class="text-button" onclick={() => answerPermission(prompt, 'dismiss')}>Not now</button>
         <button type="button" class="text-button primary" onclick={() => answerPermission(prompt, 'settings')}>Open settings</button>
       {:else}

@@ -201,6 +201,8 @@ type App struct {
 	// startedIn is the window in front that each new download began in, by the engine's
 	// number for it, until its first report says the list has it.
 	startedIn map[engine.DownloadID]engine.WindowID
+	// again holds a page's download of a file the list has already (download_again.go).
+	again *downloadAgain
 	// pages are the History and Bookmarks pages shown in tabs.
 	pages *ourPages
 	// welcome is the first start's welcome page (welcome.go).
@@ -858,10 +860,20 @@ func (a *App) ProcessCrashed(p engine.ProcessCrash) { a.Crash.ProcessCrashed(p) 
 // DownloadTarget refuses a download from an address policy blocks; the list says where
 // the rest go, through the Save panel when Settings' Ask where to save is on. One a tab of
 // the window in front began is noted, so that window's shell hears it start.
+// A page's download of a file the list already has waits while the person is asked.
 func (a *App) DownloadTarget(r engine.DownloadRequest) engine.DownloadTarget {
 	if !a.Policy.IsAllowedURL(r.URL) {
 		return engine.DownloadTarget{}
 	}
+	if a.holdRepeat(r) {
+		return engine.DownloadTarget{Hold: true}
+	}
+	return a.downloadTarget(r)
+}
+
+// downloadTarget is where a download goes, now or once the person has said to download it
+// again.
+func (a *App) downloadTarget(r engine.DownloadRequest) engine.DownloadTarget {
 	t := a.Downloads.Target(r)
 	// A stream's playlist is the app's to read, wherever its MP4 goes: no panel asks of it.
 	t.Prompt = !a.Downloads.IsStream(r.ID) && (t.Prompt || t.Path != "" && a.Prefs.All().AskWhereToSave)

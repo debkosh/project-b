@@ -4,7 +4,7 @@ Every action a person can take, where the app offers it, and the tests that do i
 `tools/action_coverage.py` from the code; `tools/test.sh mock` fails while an action has no
 test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 
-**245 actions and messages, 238 with a test, 7 exempt with a reason, 0 with none; 28 of Go's actions done by no test of the real app.**
+**246 actions and messages, 239 with a test, 7 exempt with a reason, 0 with none; 28 of Go's actions done by no test of the real app.**
 
 ## Go's actions: the menu bar, keys and the shells' own menus
 
@@ -40,7 +40,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `bookmarks.show` Bookmark Manager | menu bar, keys (arshell, chrome, firefox, project-b), mwshell, pbshell, page:welcome | yes | `pages_test.go`, `font-scale.cjs`, `pages.cjs`, `mwshell-holds.cjs` and 2 more |
 | `bookmarks.toggle` Bookmark This Page… | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `pages_test.go`, `pages.cjs` |
 | `dev.viewSource` View Source | menu bar, keys (arshell, chrome, firefox, project-b), page:welcome | yes | `app_test.go`, `drive_first_app.py` |
-| `downloads.show` Downloads | menu bar, keys (arshell, chrome, firefox, project-b), mwshell, page:welcome, mkshell | yes | `download_folder_settings_test.go`, `menu_test.go`, `pages_test.go`, `welcome_test.go` and 10 more |
+| `downloads.show` Downloads | menu bar, keys (arshell, chrome, firefox, project-b), mwshell, page:welcome, mkshell | yes | `download_folder_settings_test.go`, `menu_test.go`, `pages_test.go`, `welcome_test.go` and 11 more |
 | `edit.copy` Copy | menu bar, keys (arshell, chrome, firefox, project-b), mnshell, ui | yes | `contextmenu_test.go`, `menu_test.go`, `barmenu_test.go`, `shellmenu_test.go` and 3 more |
 | `edit.cut` Cut | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `contextmenu_test.go`, `pbshell.cjs` |
 | `edit.delete` Delete | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `download-details.cjs`, `pages.cjs`, `passkey-settings.cjs`, `password-settings.cjs` and 5 more |
@@ -147,6 +147,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `dismissMissing` | page:settings | **no** | `settings_messages_test.go` |
 | `done` | page:welcome | **no** | `welcome_test.go` |
 | `downloadAction` | mkshell, page:downloads | **no** | `downloads_test.go`, `pages_test.go` |
+| `downloadAgain` | mkshell | **no** | `download_again_test.go` |
 | `editBookmark` | page:bookmarks | **no** | `pages_test.go` |
 | `editGroup` | arshell, mkshell, mwshell, pbshell | **no** | `app_test.go`, `tmshell.cjs` |
 | `editWorkspace` | arshell, mkshell, mwshell, page:settings | **no** | `app_test.go` |

@@ -10,9 +10,34 @@ export function promptFor(state, tab) {
 }
 
 // answerPermission answers a prompt: 'allow', 'once' (offered when prompt.once), 'block',
-// or 'dismiss' when it was closed without an answer.
+// or 'dismiss' when it was closed without an answer. A download asked about again
+// (prompt.again) answers 'open', 'show', 'again' or 'dismiss'.
 export function answerPermission(prompt, choice) {
-  send({ t: 'permissionAnswer', id: prompt.id, choice });
+  if (prompt.again) send({ t: 'downloadAgain', id: prompt.id, choice });
+  else send({ t: 'permissionAnswer', id: prompt.id, choice });
+}
+
+// A prompt with again set is not a site's: a page's download of a file the Downloads list
+// has already, held while the person is asked (docs/daily-driver.md, "Downloaded
+// already"). again.name is that file's name, and again.running says it is still
+// downloading. Its buttons are againButtons, the last the primary; Escape dismisses it, which
+// saves nothing.
+export function againTitle(prompt) {
+  return prompt.again.running ? `${prompt.again.name} is already downloading` : `${prompt.again.name} is already downloaded`;
+}
+
+export function againButtons(prompt) {
+  return [
+    { choice: 'again', label: 'Download again' },
+    prompt.again.running ? { choice: 'show', label: 'Show' } : { choice: 'open', label: 'Open' },
+  ];
+}
+
+// promptQuestion is a prompt's name as a dialog: what the site asks, or the title.
+export function promptQuestion(prompt) {
+  if (prompt.again) return againTitle(prompt);
+  if (prompt.os) return osTitle(prompt);
+  return `${permissionHost(prompt)} wants to ${permissionAsk(prompt)}`;
 }
 
 // permissionHost is the site as a prompt names it: the origin, without https://.
@@ -38,6 +63,7 @@ export function permissionAsk(prompt) {
 // bell.
 export function permissionGlyph(prompt) {
   const k = prompt.kinds;
+  if (k.includes('download-again')) return 'download';
   if (k.includes('camera')) return 'camera';
   if (k.includes('microphone')) return 'microphone';
   if (k.includes('automatic-downloads')) return 'download';
