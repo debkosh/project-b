@@ -42,7 +42,7 @@ const rules = {
   30: 'A site asking for its camera, microphone or notifications in the active tab brings a dialog named by its question, with Block and Allow, or Block, Always allow and Allow this time; an Allow grants it, Block denies it, Escape dismisses it',
   31: 'On a web page, a control named Site settings opens settings on that site, at once or from its panel\'s Details',
   33: 'The Site settings control opens a panel over the page, a dialog named Site settings for the site\'s host, with a switch named Ad blocker, a switch named Sparks with the names of the sparks that run on the page, and a choice of Links to other sites, Allow or Block, each Go\'s and each changing Go\'s setting; a change that applies when the page loads again says so, with a Reload button; Escape closes it; a popup Links to other sites closed shows in the address field as a button named by its count, which opens the panel; a pop-up opened with no tap closes and counts too, under the panel\'s choice of Pop-ups, Block by default or Allow, beside Open it, which opens the last one in a tab',
-  32: 'A page that failed to load, has a bad certificate or is a dangerous site\'s is covered by an alert with Go\'s sentence and its actions as buttons; Try again loads it again, Go back leaves a dangerous site, and Open anyway opens it, a dangerous one with a control named Dangerous · Site settings',
+  32: 'A page that failed to load, has a bad certificate or is a dangerous site\'s is covered by an alert with Go\'s sentence and its actions as buttons; Try again loads it again, Go back leaves a dangerous site, and Open anyway opens it, a dangerous one with a control named Dangerous · Site settings, or, in a shell with no site control yet, an address field named Dangerous',
 };
 
 // The desktop shells that don't draw the right-click menu yet, and who brings it to each
@@ -108,7 +108,6 @@ const noPanelYet = {
 // The shells that don't draw Go's notice over a page yet, and who brings it to each
 // (docs/daily-driver.md). Rule 32 holds every other shell to it.
 const noNoticeYet = {
-  arshell: 'the daily driver session brings it',
   mkshell: 'it draws a notice of its own; the native mobile shell session moves it to Go\'s',
 };
 
@@ -906,10 +905,14 @@ const noNoticeYet = {
         await unsafe.getByRole('button', { name: 'Open anyway' }).click();
         rule(32, 'Open anyway opens a dangerous site', (await loaded('https://phishing.blocking.test/login')) && (await until(async () => (await ui.getByRole('alert').count()) === 0)));
         // Opened anyway, the site's control says Dangerous, as Not secure stays after a
-        // certificate is passed.
+        // certificate is passed; a shell with no site control yet says it in its address
+        // field's name.
         await fire('focusTab', '', { tab });
-        rule(32, 'and the address field\'s site control is named Dangerous · Site settings', await until(async () => (await tabNow()).danger?.list === 'Project B test: phishing' &&
-          (await ui.getByRole('button', { name: 'Dangerous · Site settings' }).first().isVisible())));
+        const dangerous = noSiteControlYet[id]
+          ? ui.getByRole('button', { name: /^Address bar, Dangerous, phishing\.blocking\.test/ })
+          : ui.getByRole('button', { name: 'Dangerous · Site settings' });
+        rule(32, noSiteControlYet[id] ? 'and the address field is named Dangerous, then the site' : 'and the address field\'s site control is named Dangerous · Site settings',
+          await until(async () => (await tabNow()).danger?.list === 'Project B test: phishing' && (await dangerous.first().isVisible())));
         await settle(page);
         await page.screenshot({ path: path.join(__dirname, `../../build/e2e/dangerous-${id}.png`) });
       } catch (e) {

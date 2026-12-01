@@ -2,6 +2,7 @@
   import WindowButtons from '@/ui/WindowButtons.svelte';
   import { extensionsBuilt } from '@extensions';
   import { activeTab, controlSpace, drag, openPin, send, shell, state, tabLabel, unpin } from '@/sdk/svelte.svelte.js';
+  import { siteMark } from '@/sdk/sites.js';
   import Extensions from './Extensions.svelte';
   import Favicon from './Favicon.svelte';
   import Downloads from './Downloads.svelte';
@@ -21,6 +22,9 @@
 
   const tab = $derived(activeTab(state));
   const host = $derived(g.hostOf(tab.url) || tab.url);
+  // Dangerous for a site the dangerous sites' lists name, opened anyway, or Not secure: in
+  // words at the field's start, in --danger with the warning, and in the field's name.
+  const marked = $derived(siteMark(tab));
   const space = $derived(g.space());
   const favorites = $derived(g.favorites());
   const pins = $derived(g.pins());
@@ -111,7 +115,8 @@
   </div>
 
   <div class="address">
-    <button class="field" aria-haspopup="dialog" aria-label="Address bar, {host || 'empty'}" title={hint('Search or enter an address', 'address.focus')} onclick={onaddress}>
+    <button class="field" aria-haspopup="dialog" aria-label="Address bar, {marked ? `${marked}, ` : ''}{host || 'empty'}" title={hint('Search or enter an address', 'address.focus')} onclick={onaddress}>
+      {#if marked}<span class="marked"><Icon name="warn" size={14} />{marked}</span>{/if}
       <span class="host">{host || 'Search or enter an address'}</span>
     </button>
     {#if tab.url}
@@ -262,8 +267,23 @@
     box-shadow: var(--focus-ring);
   }
 
+  .field:has(.marked) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .marked {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--danger);
+  }
+
   .host {
     display: block;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
