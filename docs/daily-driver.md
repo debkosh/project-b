@@ -112,6 +112,23 @@ panel). The engine then reports each change
 (`PB_EVENT_DOWNLOAD_UPDATED`: progress, done, cancelled, failed, paused), and Go keeps the
 list.
 
+**Downloaded already.** A page's download of a file the list has already is held while the
+person is asked, as Chromium on Android asks, so a second press or a page loaded again doesn't
+make a copy nobody wanted. It is one whose address, the part after `#` aside, is that of a
+download still running, or done with its file still there (a phone's shared copy counts as
+there); a failed or cancelled one, or one whose file was deleted, downloads with no question.
+Not asked: a download with no tab (an extension's, a Retry), Save Link As, and a `blob:` or
+`data:` address. Go answers the engine `{"hold": true}` and nothing is saved meanwhile; the
+answer comes later with `target_download` (`engine/abi/pb_abi.h`). The question is the tab's
+prompt card, the one a site's permission uses, so every shell draws it where it draws those: a
+prompt in `state.permissionPrompts` of kind `download-again`, with `again {name, running}`,
+one per tab and after any site's. "annual-report.zip is already downloaded", then Download
+again and Open, the primary; "…is already downloading", Download again and Show, which opens
+the Downloads page. The answer is `downloadAgain {id, choice}`: `again` saves a numbered
+copy, as before; `open` opens the file there; `show`; `dismiss`, Escape, the back key or the
+tab closing, saves nothing. Tests: `core/downloads/earlier_test.go`,
+`core/app/download_again_test.go`, `shell/e2e/download-again.cjs` in every shell.
+
 **The list.** `state.downloads` is this profile's, newest first, each `{id, name, url,
 path, state, received, total, paused, reason}`, `state` being `progress`, `done`, `cancelled`
 or `failed`, and `reason` why a failed one failed, from content's interrupt reason

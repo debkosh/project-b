@@ -144,6 +144,7 @@ mock() {
     run "a download's details, on the desktop and a phone" node shell/e2e/download-details.cjs
     run "the Video downloader spark finds a page's streams (docs/video-streams.md)" node shell/e2e/video-downloader.cjs
     run "a page's camera and microphone when the OS says no, in Standard, Curve and a phone" node shell/e2e/media-permissions.cjs
+    run "a download of a file the list has already asks first, in every shell" node shell/e2e/download-again.cjs
     run "a passkey request's steps, on every desktop shell" node shell/e2e/passkeys.cjs
     run "Settings' Passkeys, on the mock engine" node shell/e2e/passkey-settings.cjs
     run "Settings' Passwords, on the mock engine" node shell/e2e/password-settings.cjs

@@ -49,7 +49,7 @@ func (a *App) startSites(e engine.Engine, dir string) {
 	// sendOpen sends every shell the settings of each site a tab is open on, set below.
 	var sendOpen func()
 	a.Sites.OnPromptsChanged(func() {
-		a.Shell.Send(map[string]any{"t": "permissionPrompts", "permissionPrompts": a.Sites.Prompts()})
+		a.sendPrompts()
 		// What the OS lets the app use may have changed with it, which the site panel says.
 		sendOpen()
 	})
@@ -97,10 +97,11 @@ func (a *App) startSites(e engine.Engine, dir string) {
 				a.Sites.TabClosed(p.Tab)
 			}
 		}
+		a.againClosed()
 	})
 	a.Shell.AddPart(shell.Part{
 		Snapshot: func(into map[string]any) {
-			into["permissionPrompts"] = a.Sites.Prompts()
+			into["permissionPrompts"] = a.permissionPrompts()
 			into["openSites"] = a.openSites()
 		},
 		Handle: func(w engine.WindowID, t string, msg []byte) bool {

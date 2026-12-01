@@ -12,6 +12,7 @@ import (
 // downloadsShellPart gives every shell the profile's downloads, in its snapshot and on
 // each change, and takes what a shell asks of one (docs/daily-driver.md).
 func (a *App) downloadsShellPart(e engine.Engine) shell.Part {
+	a.again = &downloadAgain{e: e}
 	a.Downloads.OnChanged(func() { a.Shell.Send(map[string]any{"t": "downloads", "downloads": a.Downloads.List()}) })
 	news := newDownloadNews(a.Downloads.List())
 	a.Downloads.OnChanged(func() {
@@ -30,6 +31,14 @@ func (a *App) downloadsShellPart(e engine.Engine) shell.Part {
 				}
 				json.Unmarshal(msg, &r)
 				a.Downloads.Act(r.ID, r.Action)
+			case "downloadAgain":
+				// The answer to a download of a file the list has already (download_again.go).
+				var r struct {
+					ID     engine.DownloadID `json:"id"`
+					Choice string            `json:"choice"`
+				}
+				json.Unmarshal(msg, &r)
+				a.answerAgain(r.ID, r.Choice)
 			case "notificationsOffered":
 				// The bar showed its offer: it never comes again, taken up or not.
 				a.Downloads.SetOffered()
