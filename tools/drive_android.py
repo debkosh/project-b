@@ -378,6 +378,13 @@ PAGES["/onward"] = ("<title>A login form that goes on</title><style>input,button
                        "<form onsubmit=\"event.preventDefault(); location.href='/signed-in'\"><button id=go>Go on</button>"
                        "<input id=e name=email type=email><input id=p name=password type=password></form>")
 PAGES["/signed-in"] = "<title>Signed in</title><p>signed in"
+# A sign-up, for a generated password (docs/password-autofill.md, recommendation 7): an email,
+# a new password and its confirm field. The server is told the length of what the two hold
+# once they hold the same, which a pick of a generated password does.
+PAGES["/create-account"] = ("<title>Create an account</title><style>input{display:block;width:90%;height:9vh;font-size:40px;margin:3vh auto}</style>"
+                            "<h1>Create an account</h1><form onsubmit='event.preventDefault()'><input id=e name=email type=email autocomplete=username>"
+                            "<input id=p name=new-password type=password autocomplete=new-password><input id=c name=confirm-password type=password autocomplete=new-password></form><script>"
+                            "document.addEventListener('input', () => p.value && p.value === c.value && fetch('/said?generated=' + p.value.length));</script>")
 
 
 # A page's camera (docs/media-permissions.md): a tap asks for it, and the page tells the server
@@ -2857,6 +2864,49 @@ def passwords_on_the_phone():
         finger(middle(chip))
         check("and fills with the password that was saved", asked("/said?filled=" + urllib.parse.quote(save_user + " " + save_password)), str(served))
         shot("passwords-saved-filled")
+
+        # The site's saved passwords from the site sheet (docs/password-autofill.md, "The key,
+        # its panel and editing"): this site has two now. The site button is "Not secure ·
+        # Site settings" on the test server's http page.
+        shell_words = lambda: [w for n in screen_parts().get("shell", ET.Element("none")).iter("node") for w in (n.get("text"), n.get("content-desc")) if w]
+        shell_node = lambda test: next((n for n in screen_parts().get("shell", ET.Element("none")).iter("node") if test(n.get("text") or "") or test(n.get("content-desc") or "")), None)
+        key(4)
+        until(lambda: not keyboard_shown(), 10)
+        tap(middle(see("shell", label=lambda label: (label or "").endswith("Site settings"))))
+        passwords_row = until(lambda: shell_node(starts("Passwords")), 20)
+        check("the site sheet has a Passwords row with the site's count", passwords_row is not None and "Passwords 2" in shell_words(), shell_words()[:40])
+        shot("passwords-site-sheet")
+        tap(middle(passwords_row))  # does: sitePasswordsList
+        listed = until(lambda: named("shell", "Passwords for " + BASE), 20)
+        said = shell_words()
+        check("which opens the site's passwords as a sheet, a row each, with no password",
+              listed is not None and fill_user in said and save_user in said and not any(fill_password in w or save_password in w for w in said), said[:40])
+        shot("passwords-site-list")
+        tap(middle(see_named("shell", "Show the password for " + fill_user)))  # does: sitePasswordShow
+        check("Show there brings Android's own check", check_person())
+        check("and the PIN shows the password on its row", until(lambda: fill_password in shell_words(), 20) is not None, shell_words()[:40])
+        shot("passwords-site-shown")
+        key(4)
+        check("the back key closes the sheet", until(lambda: named("shell", "Passwords for " + BASE) is None, 10) is not None)
+
+        # A generated password at a sign-up: the Generate chip at its new password grows the
+        # bar into the kinds, and a tap on one fills the password and its confirm field.
+        go(BASE + "/create-account")
+        asked("/create-account")
+        served.clear()
+        tap(middle(fields()[1]))
+        chip = until(lambda: named("shell", "Generate password"), 20)
+        check("a tap on a sign-up's new password brings a Generate chip", chip is not None, shell_words()[:40])
+        time.sleep(0.8)
+        finger(middle(still(lambda: named("shell", "Generate password"))))  # does: passwordGenerate
+        kind = until(lambda: shell_node(lambda t: t.endswith("abc 123")), 20)
+        check("a tap on it grows the bar into the kinds, each with its tag", kind is not None and any(w.endswith("easy") for w in shell_words()), shell_words()[:40])
+        shot("passwords-generate")
+        time.sleep(0.8)
+        finger(middle(still(lambda: shell_node(lambda t: t.endswith("abc 123")))))  # does: passwordGeneratePick
+        check("a tap on a kind fills the new password and its confirm field with it", asked("/said?generated=20"), str(served))
+        check("and nothing asked for the PIN", system_node(text="Show your password") is None)
+        shot("passwords-generated")
     except TimeoutError:
         stopped_here("passwords_on_the_phone")
         raise
