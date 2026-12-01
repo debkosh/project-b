@@ -1191,6 +1191,8 @@
     .fold[aria-expanded="true"] svg { transform: rotate(180deg); }
     .fold-row + .row { border-top: 1px solid var(--line); }
     .menu button:focus-visible, .menu a:focus-visible { background: var(--hover); outline: none; }
+    /* The menu itself holds focus after a press or a tap (moveFocus): no ring of its own. */
+    .menu:focus-visible { outline: none; }
 
     /* A phone (docs/design-system.md, On a phone): a sheet beside the page, which it leaves
        undimmed; a one-line head; a 56px row per video with one muted line, its Download a
@@ -1281,7 +1283,7 @@
         <ul class="list"></ul>
         <a class="batch-link" tabindex="-1" aria-hidden="true" hidden></a>
       </div>
-      <div class="menu" role="menu" hidden></div>
+      <div class="menu" role="menu" tabindex="-1" hidden></div>
     </div>
   `;
 
@@ -1397,7 +1399,7 @@
         setTimeout(() => {
           const next = renderRow(row);
           li.replaceWith(next);
-          next.querySelector('.row-more').focus();
+          moveFocus(next.querySelector('.row-more'));
         }, 0);
       });
       li.append(link);
@@ -1618,13 +1620,25 @@
     return list.querySelector('a, button') || shadow.querySelector('.panel-close');
   }
 
+  // Whether the widget was last used by a pointer's press or a tap, rather than the keys.
+  let byPointer = false;
+
+  // Moves focus where someone using the keys goes next, as when the panel or a menu opens.
+  // After a press or a tap it stays where it is, or goes to instead, so no button looks
+  // focused, or pressed, that the person reached by pointer: a ring is for the keys only
+  // (:focus-visible, ux 2026-12-01).
+  function moveFocus(to, instead) {
+    if (!byPointer) to.focus();
+    else instead?.focus({ preventScroll: true });
+  }
+
   function openPanel() {
     // Which video is in use may have changed since the page was last read.
     collectSources();
     state.open = true;
     panel.hidden = false;
     fab.setAttribute('aria-expanded', 'true');
-    firstControl().focus();
+    moveFocus(firstControl());
   }
 
   function closePanel(returnFocus) {
@@ -1660,7 +1674,9 @@
 
     state.menu = { trigger };
     trigger.setAttribute('aria-expanded', 'true');
-    menu.querySelector('button, a').focus();
+    // After a press or a tap the menu itself takes focus, so its arrows still work and no
+    // item is drawn as focused.
+    moveFocus(menu.querySelector('button, a'), menu);
   }
 
   // An item of a menu: one with an address is a plain link, so the browser follows it
@@ -1692,6 +1708,9 @@
       trigger.focus();
     }
   }
+
+  shadow.addEventListener('pointerdown', () => { byPointer = true; }, true);
+  shadow.addEventListener('keydown', () => { byPointer = false; }, true);
 
   fab.addEventListener('click', () => {
     if (state.open) closePanel(true);
@@ -1756,7 +1775,8 @@
     const items = [...menu.querySelectorAll('button, a')];
     const at = items.indexOf(shadow.activeElement);
     const step = event.key === 'ArrowDown' ? 1 : -1;
-    items[(at + step + items.length) % items.length].focus();
+    // From the menu itself, Down is the first item and Up the last.
+    items[at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length].focus();
   });
 
   // A click outside the widget closes it, as the original's popup.

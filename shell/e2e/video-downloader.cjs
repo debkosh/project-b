@@ -7,7 +7,8 @@
 // streams whose server lets no script read them; and a page of episodes, whose one in use
 // takes the page's title; and a drama site's episode page: the video playing first with the
 // rest folded under it, each named by its episode, no name from a heading over a hidden
-// video, and an expired address found when its row's menu opens.
+// video, and an expired address found when its row's menu opens; and a focus ring only for
+// the keys, never after a press or a tap.
 // Run: node shell/e2e/video-downloader.cjs   (from the repo root)
 
 const fs = require('fs');
@@ -719,6 +720,43 @@ function serve(handler) {
   await new Promise((done) => setTimeout(done, 200));
   check('a row whose server answers otherwise (here 404) isn\'t called expired', !(await menuNote()).note && items.map((i) => i.words).join('|') === 'Copy link|Open in new tab', { items, menu: await menuNote() });
   await page.keyboard.press('Escape');
+
+  // A focus ring is for the keys only: a press or a tap that opens the panel or a menu
+  // leaves nothing drawn as focused (ux, 2026-12-01).
+  const focusShown = (where) => where.evaluate(() => {
+    const root = document.getElementById('custom-video-downloader-widget').shadowRoot;
+    const at = root.activeElement;
+    return { at: at ? at.className : '', ring: at ? getComputedStyle(at).outlineStyle : 'none', visible: [...root.querySelectorAll(':focus-visible')].map((node) => node.className) };
+  });
+  const unringed = (f) => f.ring === 'none' && f.visible.length === 0;
+  await open('/drama');
+  await settled(8);
+  await page.locator('#custom-video-downloader-widget .fab').click();
+  let f = await focusShown(page);
+  check('a click that opens the panel leaves no focus ring, on Download or anywhere', !(await page.evaluate(() => widget().querySelector('.panel').hidden)) && unringed(f), f);
+  await page.locator('#custom-video-downloader-widget .row-more').first().click();
+  f = await focusShown(page);
+  check('nor does a click that opens a row\'s menu, which holds focus itself', !(await page.evaluate(() => widget().querySelector('.menu').hidden)) && f.at === 'menu' && unringed(f), f);
+  await page.keyboard.press('ArrowDown');
+  f = await focusShown(page);
+  check('and Down from there goes to its first item, now with focus shown', f.at === '' && f.visible.length === 1, f);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  f = await focusShown(page);
+  check('the panel opened by the keys focuses its first Download, with the ring', f.at === 'btn quiet' && f.ring === 'solid' && f.visible.join() === 'btn quiet', f);
+  const phone = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
+  const tapped = await phone.newPage();
+  await tapped.goto(site + '/drama');
+  await tapped.addScriptTag({ path: spark });
+  await until(() => tapped.evaluate(() => !document.getElementById('custom-video-downloader-widget').shadowRoot.querySelector('.fab').hidden));
+  await tapped.locator('#custom-video-downloader-widget .fab').tap();
+  f = await focusShown(tapped);
+  check('on a phone a tap that opens the sheet leaves no ring on Download\'s circle', unringed(f), f);
+  await tapped.locator('#custom-video-downloader-widget .row-more').first().tap();
+  f = await focusShown(tapped);
+  check('nor a tap that opens a row\'s menu', unringed(f), f);
+  await phone.close();
 
   check('no errors in the pages', errors.length === 0, errors);
   await browser.close();
