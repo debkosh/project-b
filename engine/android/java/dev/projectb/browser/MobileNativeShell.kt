@@ -149,10 +149,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val findBar = FindBar(context, { send(it) }) { focusPage() }
     // Where a page's dialog goes, over everything, sheets and bars too: the page waits on it.
     private val dialogLayer = FrameLayout(context)
-    private val notice = PageNotice(context, again = {
-        send(JSONObject().put("t", "reload"))
-        focusPage()
-    }) { id -> send(JSONObject().put("t", "noticeAction").put("id", id).put("action", "details")) }
+    private val notice = PageNotice(context, act = { action ->
+        send(JSONObject().put("t", "noticeAction").put("id", active).put("action", action))
+        if (action != "back") focusPage()
+    })
     // The bars: the address bar on top, when the setting has it there; and at the foot the
     // crash notice, the group strip, and the address bar.
     private val topStack = LinearLayout(context)
@@ -188,7 +188,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 override fun afterTextChanged(s: Editable?) { if (editing) typed() }
             })
         }
+        // The word is never cut: the host before it gives way.
         status.apply {
+            setSingleLine(true)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setPadding(0, 0, dp(14), 0)
             visibility = GONE
@@ -450,12 +452,16 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             tab.optBoolean("blocked") -> "Blocked"
             tab.optBoolean("crashed") -> "Crashed"
             tab.optString("error").isNotEmpty() -> "Failed"
+            // A site the dangerous sites' lists name, refused or opened anyway, or a page whose
+            // connection isn't secure: said in words, as the web shells' siteMark says it.
+            tab.optJSONObject("danger") != null -> "Dangerous"
+            tab.optString("connection").let { it.isNotEmpty() && it != "secure" } -> "Not secure"
             else -> ""
         }
         status.text = state
         status.visibility = if (state.isNotEmpty() && !editing) VISIBLE else GONE
-        // The lock, or a warning on plain http; and the warning beside Failed, Crashed or
-        // Blocked, never the lock.
+        // The lock, or a warning on plain http; and the warning beside Failed, Crashed,
+        // Blocked, Dangerous or Not secure, never the lock.
         val secure = when {
             state.isNotEmpty() -> "warn"
             url.startsWith("https:") -> "lock"
@@ -464,7 +470,11 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
         mark.visibility = if (secure.isNotEmpty() && !editing) VISIBLE else GONE
         mark.icon = secure
-        mark.color = palette.icon
+        // Dangerous or Not secure: the warning in --danger, so the pill's start says it before
+        // the host, and the address's name says it first to TalkBack, as the web shells' do.
+        val marked = state == "Dangerous" || state == "Not secure"
+        mark.color = if (marked) palette.danger else palette.icon
+        address.contentDescription = if (marked) "Address, $state, ${hostOf(url)}" else "Address"
         clear.visibility = if (editing && address.text.isNotEmpty()) VISIBLE else GONE
         val loading = tab?.optBoolean("loading") == true && !editing
         progress.visibility = if (loading) VISIBLE else GONE
@@ -500,10 +510,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             findBar.focus()
         }
         showDialog()
-        val failed = !full() && tab != null && url.isNotEmpty() && !tab.optBoolean("loading") &&
-            (tab.optBoolean("crashed") || tab.optString("error").isNotEmpty() || tab.optBoolean("blocked"))
-        notice.visibility = if (failed) VISIBLE else GONE
-        if (failed) notice.show(palette, tab!!)
+        // Go's notice, over a page that has nothing to show.
+        val said = if (full()) null else tab?.optJSONObject("notice")
+        notice.visibility = if (said != null) VISIBLE else GONE
+        if (said != null) notice.show(palette, said)
         if (newsHidden()) hideNews()
         placeBar()
         if (sheet == "switcher") {

@@ -418,18 +418,17 @@ private fun hairline(context: Context, palette: Palette) = View(context).apply {
 }
 
 /**
- * Over a page that crashed, failed to load or was blocked, which otherwise shows blank: one
- * plain sentence, the error's own name under it, and Try again or Reload.
+ * Over a page that has nothing to show, because it failed to load, crashed, was blocked, has
+ * a bad certificate or is a dangerous site's: Go's notice (docs/daily-driver.md,
+ * docs/blocking.md), its sentence, its second line under it, and its actions as buttons, the
+ * primary one first and filled. act runs one by its id; a failed or crashed page's Details is
+ * one of Go's actions too, opening its report (docs/crash-and-error-reports.md).
  */
-class PageNotice(context: Context, private val again: () -> Unit, private val details: (Long) -> Unit) : LinearLayout(context) {
+class PageNotice(context: Context, private val act: (String) -> Unit) : LinearLayout(context) {
     private val mark = IconView(context, "warn", 0, 32f)
     private val said = TextView(context)
-    private val code = TextView(context)
-    private val button = TextView(context)
-    // Details opens the failed load's or the crash's report in a tab, to read before
-    // choosing to share it (docs/crash-and-error-reports.md).
-    private val detailsButton = TextView(context)
-    private var tabId = 0L
+    private val detail = TextView(context)
+    private val actions = LinearLayout(context)
 
     init {
         orientation = VERTICAL
@@ -440,53 +439,48 @@ class PageNotice(context: Context, private val again: () -> Unit, private val de
         said.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
         said.gravity = Gravity.CENTER
         addView(said, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
-        code.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
-        addView(code, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
-        button.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
-        button.gravity = Gravity.CENTER
-        button.setPadding(dp(20), 0, dp(20), 0)
-        button.isClickable = true
-        button.setOnClickListener { again() }
-        addView(button, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { topMargin = dp(20) })
-        detailsButton.text = "Details"
-        detailsButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
-        detailsButton.gravity = Gravity.CENTER
-        detailsButton.setPadding(dp(20), 0, dp(20), 0)
-        detailsButton.isClickable = true
-        detailsButton.setOnClickListener { details(tabId) }
-        asButton(detailsButton, "Details")
-        addView(detailsButton, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { topMargin = dp(8) })
+        detail.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
+        detail.gravity = Gravity.CENTER
+        addView(detail, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
+        actions.orientation = HORIZONTAL
+        actions.gravity = Gravity.CENTER
+        addView(actions, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })
     }
 
-    fun show(palette: Palette, tab: JSONObject) {
+    /** Draws notice, the tab's, as Go sends it: {kind, title, detail, actions}. */
+    fun show(palette: Palette, notice: JSONObject) {
         setBackgroundColor(palette.bar)
-        tabId = tab.optLong("id")
-        val host = hostOf(tab.optString("url"))
-        // Go says why as a kind (engine.Failure); the engine's own name for it goes under.
-        val kind = tab.optString("error")
-        val err = tab.optString("errorCode")
-        val crashed = tab.optBoolean("crashed")
-        val blocked = tab.optBoolean("blocked")
+        val kind = notice.optString("kind")
+        val crashed = kind == "crashed"
         mark.icon = if (crashed) "reload" else "warn"
-        mark.color = palette.icon
+        // The warning is in --danger for a bad certificate or a dangerous site.
+        mark.color = if (kind == "certificate" || kind == "unsafe") palette.danger else palette.icon
         said.setTextColor(palette.text)
-        said.text = when {
-            blocked -> "$host is blocked"
-            crashed -> "This page crashed"
-            kind == "not-found" -> "Can't find $host"
-            kind == "offline" -> "No internet connection"
-            else -> "Can't reach $host"
+        said.text = notice.optString("title")
+        detail.setTextColor(palette.muted)
+        detail.text = notice.optString("detail")
+        detail.visibility = if (detail.text.isNotEmpty()) VISIBLE else GONE
+        actions.removeAllViews()
+        val list = notice.optJSONArray("actions")
+        for (i in 0 until (list?.length() ?: 0)) {
+            val a = list!!.getJSONObject(i)
+            val primary = a.optBoolean("primary")
+            val b = TextView(context).apply {
+                text = a.optString("title")
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+                gravity = Gravity.CENTER
+                setPadding(dp(20), 0, dp(20), 0)
+                isClickable = true
+                setTextColor(if (primary) palette.onAccent else palette.text)
+                background = if (primary) rounded(palette.accent, dpf(8)) else android.graphics.drawable.StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_pressed), rounded(palette.press, dpf(8)))
+                }
+                val id = a.optString("id")
+                setOnClickListener { act(id) }
+            }
+            asButton(b, b.text.toString())
+            actions.addView(b, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { if (i > 0) leftMargin = dp(8) })
         }
-        detailsButton.setTextColor(palette.muted)
-        detailsButton.visibility = if (blocked) GONE else VISIBLE
-        code.setTextColor(palette.muted)
-        code.text = err
-        code.visibility = if (err.isNotEmpty() && !crashed && !blocked) VISIBLE else GONE
-        button.text = if (crashed) "Reload" else "Try again"
-        button.setTextColor(palette.onAccent)
-        button.background = rounded(palette.accent, dpf(8))
-        asButton(button, button.text.toString())
-        button.visibility = if (blocked) GONE else VISIBLE
     }
 }
 
