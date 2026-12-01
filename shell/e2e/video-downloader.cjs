@@ -8,7 +8,8 @@
 // takes the page's title; and a drama site's episode page: the video playing first with the
 // rest folded under it, each named by its episode, no name from a heading over a hidden
 // video, and an expired address found when its row's menu opens; and a focus ring only for
-// the keys, never after a press or a tap.
+// the keys, never after a press or a tap; and each row's whole address under its name, two
+// lines on the desktop, one on a phone that a tap opens.
 // Run: node shell/e2e/video-downloader.cjs   (from the repo root)
 
 const fs = require('fs');
@@ -228,6 +229,7 @@ function serve(handler) {
       hidden: row.hidden,
       label: row.querySelector('.label')?.textContent,
       host: row.querySelector('.sub')?.textContent,
+      title: row.querySelector('.sub')?.title || '',
       note: row.querySelector('.note')?.textContent || '',
       noteColour: row.querySelector('.note') ? getComputedStyle(row.querySelector('.note')).color : '',
       hostColour: row.querySelector('.sub') ? getComputedStyle(row.querySelector('.sub')).color : '',
@@ -270,7 +272,19 @@ function serve(handler) {
   await open('/player', "document.title === 'loaded'");
   check('a stream the player loaded, named nowhere in the page, is found from the page\'s resource timing', await settled(1), await rows());
   let r = (await rows()) || [];
-  check('one row for the stream, by its best quality, not one for each playlist it names', r.length === 1 && r[0].label === 'Video · 90p' && r[0].host === new URL(cdn).host, r);
+  check('one row for the stream, by its best quality, not one for each playlist it names', r.length === 1 && r[0].label === 'Video · 90p' && r[0].host.startsWith(new URL(cdn).host + '/'), r);
+  check('its line under the name is its whole address, with no scheme, and the address is its title too',
+    !!r[0]?.title && r[0].host === r[0].title.replace(/^https?:\/\//, '').replace(/#.*/, ''), r[0]);
+  const line = () => page.evaluate(() => {
+    const sub = widget().querySelector('.row .sub.address');
+    const site = sub.querySelector('.site');
+    const rest = sub.querySelector('.rest');
+    return { clamp: getComputedStyle(sub).webkitLineClamp, wrap: getComputedStyle(sub).whiteSpace, role: sub.getAttribute('role'),
+      site: site.textContent, siteColour: getComputedStyle(site).color, restColour: getComputedStyle(rest).color };
+  });
+  const desk = await line();
+  check('on the desktop the address wraps to two lines at most, with no tap to open it', desk.clamp === '2' && desk.wrap === 'normal' && desk.role === null, desk);
+  check('its site in the text\'s colour, the rest muted', desk.site === new URL(cdn).host && desk.siteColour !== desk.restColour, desk);
   check('its sound is a playlist of its own, so Download is the whole stream\'s playlist, which the browser saves at its best with its sound', r[0]?.download === `${cdn}/split/master.m3u8#pb-download`, r[0]?.download);
   let items = await menuOf(0);
   check('and its menu lists each quality, the best the playlist alone and a lesser one the playlist asked for at its height, which the browser saves with its sound',
@@ -774,6 +788,20 @@ function serve(handler) {
   await tapped.locator('#custom-video-downloader-widget .row-more').first().tap();
   f = await focusShown(tapped);
   check('nor a tap that opens a row\'s menu', unringed(f), f);
+  await tapped.keyboard.press('Escape');
+  const phoneLine = () => tapped.evaluate(() => {
+    const sub = document.getElementById('custom-video-downloader-widget').shadowRoot.querySelector('.row .sub.address');
+    return { role: sub.getAttribute('role'), name: sub.getAttribute('aria-label'), expanded: sub.getAttribute('aria-expanded'), wrap: getComputedStyle(sub).whiteSpace };
+  });
+  let pl = await phoneLine();
+  check('on a phone the address is one line, a button named "Show the whole address", closed',
+    pl.role === 'button' && pl.name === 'Show the whole address' && pl.expanded === 'false' && pl.wrap === 'nowrap', pl);
+  await tapped.locator('#custom-video-downloader-widget .row .sub.address').first().tap();
+  pl = await phoneLine();
+  check('a tap on it opens it to the whole address', pl.expanded === 'true' && pl.wrap === 'normal', pl);
+  await tapped.locator('#custom-video-downloader-widget .row .sub.address').first().tap();
+  pl = await phoneLine();
+  check('and another folds it again', pl.expanded === 'false' && pl.wrap === 'nowrap', pl);
   // On a phone's width the menu of a row found expired grows by its line, and is placed
   // again inside the window.
   const narrow = await phone.newPage();

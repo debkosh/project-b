@@ -53,6 +53,7 @@
     // 'select' while rows are ticked to save several, 'confirm' while Download all asks.
     mode: null,
     picked: new Set(), // the ticked rows' addresses
+    opened: new Set(), // on a phone, the rows whose whole address is shown, by address
     batch: [], // the timers of downloads still to start
     // Addresses whose server answered 403 or 410: the token in them has run out (expired).
     expired: new Set(),
@@ -749,14 +750,6 @@
     }
   }
 
-  function hostOf(url) {
-    try {
-      return new URL(url).host;
-    } catch {
-      return '';
-    }
-  }
-
   // Heights the page states for a URL: a <source>'s size or label, or a
   // playing video's own height.
   function qualityHints() {
@@ -809,7 +802,6 @@
       const row = {
         url: source.url,
         label: quality && quality !== 'Video' ? `${name} · ${quality}` : name,
-        host: hostOf(source.url),
         stream,
         title: source.title,
         episode: source.episode,
@@ -1077,6 +1069,16 @@
     .label, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .label { font-weight: 500; }
     .sub, .note { font-size: 12px; color: var(--muted); }
+    /* A row's whole address, its site in the text's colour, so an ad's beside an episode's
+       reads at a glance: two lines at most, the rest in its title. */
+    .sub.address {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    .address .site { color: var(--text); }
     /* An expired row's note is its only news, its Download gone: the red of the menu's line. */
     .note.expired { color: var(--danger); }
     .btn {
@@ -1227,6 +1229,10 @@
       /* One muted line: what the row says in place of its host, but for a row that can't
          be saved, which keeps its host as on the desktop. */
       .row:not(.unsaved) .text:has(.note) .sub { display: none; }
+      /* One line, which a tap opens to the whole address and folds again. */
+      .sub.address { display: block; white-space: nowrap; cursor: pointer; }
+      .sub.address.open { white-space: normal; }
+      .sub.address:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
       .row .btn {
         width: 48px;
         height: 48px;
@@ -1324,6 +1330,63 @@
     return button;
   }
 
+  // A phone's sheet, as the styles' own query says: its rows' addresses open on a tap.
+  const PHONE = '(pointer: coarse), (max-width: 599px)';
+
+  // The address a row shows: its site, then the rest, with no scheme and no fragment.
+  function shownAddress(url) {
+    try {
+      const u = new URL(url);
+      return { site: u.host, rest: u.pathname + u.search };
+    } catch {
+      return { site: url, rest: '' };
+    }
+  }
+
+  // The line under a row's name: its whole address, which a person reads to tell an ad's
+  // video from the page's own (his ask). The desktop shows two lines and the whole one as
+  // its title; a phone shows one, and a tap on it opens it to the whole address and folds
+  // it again.
+  function addressEl(row, opens) {
+    const line = el('div', 'sub address');
+    const fill = () => {
+      const { site, rest } = shownAddress(row.url);
+      // A break is offered after each / - ? & = and so on, so the line wraps there and
+      // splits a long token only where it must.
+      const tail = el('span', 'rest');
+      rest.split(/(?<=[\/\-?&=._~])/).forEach((part, i) => {
+        if (i) tail.append(document.createElement('wbr'));
+        tail.append(part);
+      });
+      line.replaceChildren(el('span', 'site', site), tail);
+    };
+    fill();
+    line.title = row.url;
+    line.fill = fill;
+    if (!opens || !window.matchMedia?.(PHONE).matches) return line;
+    const draw = () => {
+      const open = state.opened.has(row.url);
+      line.classList.toggle('open', open);
+      line.setAttribute('aria-expanded', String(open));
+    };
+    line.setAttribute('role', 'button');
+    line.tabIndex = 0;
+    line.setAttribute('aria-label', 'Show the whole address');
+    const toggle = () => {
+      if (state.opened.has(row.url)) state.opened.delete(row.url);
+      else state.opened.add(row.url);
+      draw();
+    };
+    line.addEventListener('click', toggle);
+    line.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      toggle();
+    });
+    draw();
+    return line;
+  }
+
   // What a row whose address has expired says: Download would only fail.
   const EXPIRED_NOTE = 'Link expired, reload the page';
 
@@ -1357,7 +1420,8 @@
       drawHead();
     });
     const text = el('div', 'text');
-    text.append(el('div', 'label', row.label), el('div', 'sub', row.host));
+    // The tick's label is the row: a tap there ticks it, so the address doesn't open here.
+    text.append(el('div', 'label', row.label), addressEl(row, false));
     if (noteOf(row)) text.append(noteEl(row, noteOf(row)));
     if (tick.disabled && !state.downloading.has(row.url)) li.classList.add('unsaved');
     pick.append(tick, text);
@@ -1369,7 +1433,7 @@
     if (state.mode === 'select') return renderPick(row);
     const li = el('li', 'row');
     const text = el('div', 'text');
-    const sub = el('div', 'sub', row.host);
+    const sub = addressEl(row, true);
     text.append(el('div', 'label', row.label), sub);
     li.append(text);
 
@@ -1444,7 +1508,7 @@
           run: () => {
             copyText(row.url);
             sub.textContent = 'Link copied';
-            setTimeout(() => { sub.textContent = row.host; }, 1500);
+            setTimeout(() => sub.fill(), 1500);
           },
         },
         {

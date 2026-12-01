@@ -21,8 +21,8 @@ little higher, clear of a site's own bottom bar). The button opens "Videos on th
 headed with how many it found ("2 videos on this page"): a small panel above the button on
 the desktop; on a phone, a sheet along the bottom that leaves the page undimmed, as a panel
 used beside the page does (docs/design-system.md, On a phone), with a 56px row per video, its
-one muted line the host or what the row says (a row that can't be saved keeps its host over
-what it says, as on the desktop), and its Download a round icon button.
+one muted line its address or what the row says (a row that can't be saved keeps its address
+over what it says, as on the desktop), and its Download a round icon button.
 
 - **What it finds**, as the owner's original does: the page's `<video>` and `<source>`
   elements (first the players it knows, such as Fluid Player), links and media attributes
@@ -49,8 +49,11 @@ what it says, as on the desktop), and its Download a round icon button.
   script's own fetch of a playlist it found in a link shows in the page's timing too, and
   doesn't count as the page loading it.
 - **Each row** is one video: its type and height where the page says them ("MP4 · 720p"),
-  else "Video 1", or its episode where one is known ("Episode 12 · 720p", below), and the
-  host it comes from. Download is a plain link to the file with
+  else "Video 1", or its episode where one is known ("Episode 12 · 720p", below), and under
+  it its whole address, with no scheme, its site in the text's colour and the rest muted, so
+  an ad's video beside the page's own reads at a glance (his ask): on the desktop two lines
+  at most, the whole one in its title; on a phone one line, which a tap opens to the whole
+  address and folds again ("Show the whole address", a button with its state). Download is a plain link to the file with
   `#pb-download` on its end, which Project B saves as a download from the page, another
   site's file too, so the browser's own Downloads takes it over, with its Pause, Cancel and
   Retry; a right click or a long press on it has the browser's link menu. A tap turns it to
