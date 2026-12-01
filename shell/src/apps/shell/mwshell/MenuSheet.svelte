@@ -7,7 +7,8 @@
 
   // The ⋯ sheet, shaped for a phone as Firefox's is (docs/shells.md, "The menu sheet"):
   // 1. a row of the page's actions: Back while there is somewhere to go back to (the
-  //    phone's back key does it too), Forward, Bookmark, Reload or Stop, and New tab;
+  //    phone's back key does it too), Forward, Bookmark, Reload or Stop, and New tab; a
+  //    hold on Back or Forward lists the pages that way (onholdhistory);
   // 2. a flat list: what Go's menu lifts to its top (Print…), New tab in group while the
   //    tab is in one, Find in page, and Workspaces, where new tabs open, while there are
   //    two or more;
@@ -17,7 +18,7 @@
   // 5. More, the menu bar's whole tree as Go gives it, so nothing in it is out of reach.
   // Each acts and closes the sheet, but Bookmark, which shows its star filled, and
   // Workspaces, Extensions and More, which open their own.
-  let { tab, group, workspace, onclose, onnewtab, onsheet, onworkspace } = $props();
+  let { tab, group, workspace, onclose, onnewtab, onsheet, onworkspace, onholdhistory = () => {} } = $props();
   // What the sheet shows: '' its own rows, 'workspaces', or 'more', the menu bar's tree.
   let list = $state('');
 
@@ -110,9 +111,9 @@
   {:else}
     <div class="actions">
       {#if tab.canGoBack}
-        <button aria-label="Back" onclick={() => act({ t: 'back' })}><Icon name="back" /><span aria-hidden="true">Back</span></button>
+        <button aria-label="Back" onclick={() => act({ t: 'back' })} oncontextmenu={(e) => { e.preventDefault(); onholdhistory('back'); }}><Icon name="back" /><span aria-hidden="true">Back</span></button>
       {/if}
-      <button aria-label="Forward" disabled={!tab.canGoForward} onclick={() => act({ t: 'forward' })}><Icon name="forward" /><span aria-hidden="true">Forward</span></button>
+      <button aria-label="Forward" disabled={!tab.canGoForward} onclick={() => act({ t: 'forward' })} oncontextmenu={(e) => { e.preventDefault(); onholdhistory('forward'); }}><Icon name="forward" /><span aria-hidden="true">Forward</span></button>
       <button class:on={starred} aria-label={starred ? 'Edit bookmark' : 'Bookmark'} disabled={!web} onclick={() => bookmark(tab.url, tab.title)}><Icon name="star" filled={starred} /><span aria-hidden="true">{starred ? 'Bookmarked' : 'Bookmark'}</span></button>
       {#if tab.loading}
         <button aria-label="Stop" onclick={() => run('nav.stop')}><Icon name="stop" /><span aria-hidden="true">Stop</span></button>

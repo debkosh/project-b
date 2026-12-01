@@ -57,11 +57,11 @@
     </form>
   {:else}
     <div class="rows" role="menu" aria-label={head || label}>
-      {#each rows as row (row.label)}
+      {#each rows as row (row.key ?? row.label)}
         <button class="row" class:danger={row.danger} role="menuitem" aria-current={row.current ? 'page' : undefined} onclick={() => run(row)}>
-          {#if row.icon}<Icon name={row.icon} />{:else if row.dot}<span class="dot" style:background={row.dot}></span>{:else}<span class="blank"></span>{/if}
+          {#if row.icon}<Icon name={row.icon} />{:else if row.dot}<span class="dot" style:background={row.dot}></span>{:else if !row.flush}<span class="blank"></span>{/if}
           <span class="name">{row.label}</span>
-          {#if row.detail}<span class="detail">{row.detail}</span>{/if}
+          {#if row.detail}<span class="detail" class:whole={row.flush}>{row.detail}</span>{/if}
           {#if row.current}<span class="tick" aria-hidden="true">✓</span>{/if}
         </button>
       {/each}
@@ -152,6 +152,11 @@
 
   .blank {
     width: 20px;
+  }
+
+  /* A flush row's detail, as a history row's host, shows whole: the name gives way. */
+  .detail.whole {
+    max-width: none;
   }
 
   .tick {

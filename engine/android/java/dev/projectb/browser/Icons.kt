@@ -18,6 +18,7 @@ object Icons {
     val paths = mapOf(
         "back" to "M15 5l-7 7 7 7",
         "forward" to "M9 5l7 7-7 7",
+        "history" to "M12 20a8 8 0 1 0-8-8M4 7v5h5M12 8v4l3 2",
         "reload" to "M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5",
         "stop" to "M6 6l12 12M18 6L6 18",
         "plus" to "M12 5v14M5 12h14",

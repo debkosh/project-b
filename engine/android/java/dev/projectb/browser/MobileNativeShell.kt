@@ -328,6 +328,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             // download's every step drawing the shell again kept Android's tree from ever
             // settling, so uiautomator, and a screen reader, read nothing while one ran.
             "downloads" -> take(m)
+            "history" -> showHistory(m)
             "tab" -> {
                 val tab = m.getJSONObject("tab")
                 val id = tab.getLong("id")
@@ -839,13 +840,14 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             setPadding(dp(8), dp(4), dp(8), dp(8))
         }
         fun action(icon: String, name: String, words: String, enabled: Boolean = true, filled: Boolean = false,
-                   closes: Boolean = true, run: () -> Unit) {
+                   closes: Boolean = true, held: (() -> Unit)? = null, run: () -> Unit) {
             val b = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
                 isClickable = enabled
                 isEnabled = enabled
                 setOnClickListener { run(); if (closes && sheet == "menu") open("") }
+                if (held != null) setOnLongClickListener { held(); true }
                 background = android.graphics.drawable.StateListDrawable().apply {
                     addState(intArrayOf(android.R.attr.state_pressed), rounded(palette.press, dpf(12)))
                 }
@@ -857,8 +859,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             b.addView(label(context, 12f, wordsInk).apply { text = words; gravity = Gravity.CENTER })
             actions.addView(b, LinearLayout.LayoutParams(0, dp(64), 1f))
         }
-        if (tab?.optBoolean("canGoBack") == true) action("back", "Back", "Back") { send(JSONObject().put("t", "back")) }
-        action("forward", "Forward", "Forward", tab?.optBoolean("canGoForward") == true) { send(JSONObject().put("t", "forward")) }
+        // A hold on Back or Forward lists the pages that way (holdHistory).
+        if (tab?.optBoolean("canGoBack") == true) action("back", "Back", "Back", held = { holdHistory("back") }) { send(JSONObject().put("t", "back")) }
+        action("forward", "Forward", "Forward", tab?.optBoolean("canGoForward") == true, held = { holdHistory("forward") }) { send(JSONObject().put("t", "forward")) }
         // The star bookmarks the page shown, into the folder last saved in, or finds its
         // bookmark: a web page's, not one of ours.
         val url = tab?.optString("url") ?: ""
@@ -1075,6 +1078,37 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             if (activeGroup() != null) HeldRow("group", "New tab in group") { newTab(active) } else null,
             HeldRow("close", "Close this tab") { open(""); closeTabs(listOf(active)) },
         ))
+    }
+
+    // A hold on Back or Forward in the menu: Go lists the tab's history (receive's
+    // "history"), and the pages that way show nearest first, each going there in one step,
+    // then the whole of History.
+    private var historySide = ""
+    private fun holdHistory(side: String) {
+        historySide = side
+        send(JSONObject().put("t", "listHistory"))
+    }
+
+    private fun showHistory(m: JSONObject) {
+        val side = historySide
+        val id = m.optLong("tab")
+        if (side.isEmpty() || id != active) return
+        historySide = ""
+        val entries = m.optJSONArray("entries") ?: JSONArray()
+        val current = m.optInt("current")
+        // At most 12, as the web shell's (HISTORY_ROWS): Show full history has the rest.
+        val indexes = (if (side == "back") (current - 1 downTo 0) else (current + 1 until entries.length())).take(12)
+        val host = { u: String -> u.replace(Regex("^https?://(www\\.)?"), "").trimEnd('/') }
+        val rows = indexes.map { i ->
+            val e = entries.getJSONObject(i)
+            val url = e.optString("url")
+            val title = e.optString("title")
+            HeldRow(null, title.ifEmpty { host(url) }, note = if (title.isNotEmpty()) host(url).substringBefore('/') else null) {
+                open(""); send(JSONObject().put("t", "goToHistory").put("id", id).put("index", i))
+            }
+        } + HeldRow("history", "Show full history") { open(""); send(JSONObject().put("t", "run").put("text", "history.show")) }
+        val name = if (side == "back") "Back history" else "Forward history"
+        hold(name) { s -> rowsSheet(s, palette, name, rows) }
     }
 
     // The address's, at rest: Copy link, Share, and Paste and go, which goes where the

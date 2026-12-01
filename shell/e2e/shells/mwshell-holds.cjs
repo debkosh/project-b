@@ -410,6 +410,31 @@ const H = 915;
   check('with none, it says to bookmark a page from the ⋮ menu', await until(async () => (await bookmarksPage.locator('.empty').innerText().catch(() => '')) === 'Bookmark a page from the ⋮ menu, and it shows here.'),
     await bookmarksPage.locator('.empty').innerText().catch(() => ''));
 
+  // A hold on Back in the menu lists the tab's history, nearest first, and a row goes
+  // there in one step; a hold on Forward then lists the pages ahead.
+  await lib.closeTab(pageTab);
+  for (const host of ['one', 'two', 'three']) await visit(`${host}.example.com`, `https://${host}.example.com/`);
+  const menuButton = ui.getByRole('button', { name: 'Menu', exact: true });
+  await menuButton.tap();
+  // does: listHistory
+  await sheet('Menu').getByRole('button', { name: 'Back', exact: true }).click({ button: 'right' });
+  const backRows = async () => rowsOf('Back history');
+  check('a held Back lists the pages back, nearest first, then Show full history', await until(async () => {
+    const rows = await backRows();
+    return rows[0]?.startsWith('Mock two.example.com') && rows[1]?.startsWith('Mock one.example.com') && rows.at(-1) === 'Show full history';
+  }), await backRows().catch(() => []));
+  await shot('back-history');
+  // does: goToHistory
+  await sheet('Back history').getByRole('menuitem', { name: /^Mock one\.example\.com/ }).tap();
+  check('its row goes there in one step', await until(async () => (await active()).url.replace(/\/$/, '') === 'https://one.example.com' && !(await active()).loading), (await active()).url);
+  await menuButton.tap();
+  await sheet('Menu').getByRole('button', { name: 'Forward', exact: true }).click({ button: 'right' });
+  check('a held Forward lists the pages ahead, nearest first', await until(async () => {
+    const rows = await rowsOf('Forward history');
+    return rows[0]?.startsWith('Mock two.example.com') && rows[1]?.startsWith('Mock three.example.com');
+  }), await rowsOf('Forward history').catch(() => []));
+  await page.keyboard.press('Escape');
+
   check('it logged no errors', w.errors.length === 0, w.errors.join(' | '));
   await browser.close();
   await lib.done();

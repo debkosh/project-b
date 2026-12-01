@@ -276,11 +276,11 @@ fun linkSheet(s: Sheet, palette: Palette, menu: JSONObject, workspaces: List<JSO
  */
 class HeldRow(val icon: String?, val label: String, val danger: Boolean = false, val dot: String? = null,
               val current: Boolean = false, val ask: String? = null, val name: String? = null,
-              val run: (String) -> Unit)
+              val note: String? = null, val run: (String) -> Unit)
 
 private fun heldRow(s: Sheet, palette: Palette, r: HeldRow): View {
     val context = s.context
-    val row = sheetRow(context, palette, r.icon, r.label, nameColor = if (r.danger) palette.danger else palette.text) {
+    val row = sheetRow(context, palette, r.icon, r.label, nameColor = if (r.danger) palette.danger else palette.text, note = r.note) {
         when {
             r.ask != null -> AlertDialog.Builder(context)
                 .setTitle(r.ask)

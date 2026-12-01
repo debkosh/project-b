@@ -11,7 +11,8 @@ import { pushEscape } from './escape.js';
 // every press outside, over the page too: it is the root, for the caller to mark as the
 // shell's. A menu bar's menu hears move, -1 or 1, for ← and → where they open or close no
 // submenu, and close carries the press that closed it, to open the title under it.
-const props = defineProps({ items: Array, x: Number, y: Number, label: String, keyboard: Boolean });
+// maxWidth, when given, caps the menu's width, its labels cut short with an ellipsis.
+const props = defineProps({ items: Array, x: Number, y: Number, label: String, keyboard: Boolean, maxWidth: Number });
 const emit = defineEmits(['close', 'move']);
 
 const menu = ref(null);
@@ -150,7 +151,7 @@ function onKey(e, inSub) {
     role="menu"
     tabindex="-1"
     :aria-label="label"
-    :style="{ left: at.left + 'px', top: at.top + 'px' }"
+    :style="{ left: at.left + 'px', top: at.top + 'px', maxWidth: maxWidth ? maxWidth + 'px' : undefined }"
     @keydown="onKey($event, false)"
     @contextmenu.prevent
   >
