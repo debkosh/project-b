@@ -151,9 +151,9 @@ const pages = (cdn) => ({
   // videos kept out of sight, one under "Up next", one of no size, one off the page; two
   // playlists whose number only the page's data says; a link whose address has expired
   // (403), and a playlist whose has (410).
-  '/drama': `<!doctype html><title>A show: episode 1 - Films</title><meta property="og:site_name" content="Films"><meta property="og:title" content="A show">
+  '/drama': `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>A show: episode 1 - Films</title><meta property="og:site_name" content="Films"><meta property="og:title" content="A show">
     <h1>A show</h1>
-    <video id=main src="${cdn}/show/ep1.mp4" style="width:640px;height:360px"></video>
+    <video id=main src="${cdn}/show/ep1.mp4" style="width:640px;max-width:100%;height:360px"></video>
     <div style="display:none"><h3>Up next</h3><video src="${cdn}/show/ep2.mp4"></video></div>
     <h3>Up next too</h3><video src="${cdn}/show/ep-3.mp4" style="width:0;height:0"></video>
     <section style="position:absolute;left:-9999px;top:0"><h3>Up next as well</h3><video src="${cdn}/show/ep_4.mp4"></video></section>
@@ -680,7 +680,7 @@ function serve(handler) {
     const button = widget().querySelector('.fold');
     return button && { words: button.textContent, open: button.getAttribute('aria-expanded'), after: button.parentElement.previousElementSibling === widget().querySelector('.row') };
   });
-  check('the rest are folded under it, "Other videos on this page (7)", closed', JSON.stringify(await fold()) === JSON.stringify({ words: 'Other videos on this page (7)', open: 'false', after: true }), await fold());
+  check('the rest are folded under it, "Other videos (7)", closed', JSON.stringify(await fold()) === JSON.stringify({ words: 'Other videos (7)', open: 'false', after: true }), await fold());
   check('so only the one playing shows, and the head counts them all', r.slice(1).every((row) => row.hidden) && (await ui()).title === '8 videos on this page', { rows: r, ui: await ui() });
   await press('.fold');
   check('a tap on it shows the others', (await fold()).open === 'true' && ((await rows()) || []).every((row) => !row.hidden), await rows());
