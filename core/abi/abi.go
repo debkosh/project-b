@@ -6,9 +6,11 @@
 package abi
 
 import (
+	"encoding/json"
 	"runtime"
 
 	"projectb/engine"
+	"projectb/timeline"
 )
 
 // Value is one value as it crosses: an integer, a float or a string, by layout.
@@ -51,6 +53,7 @@ const (
 	DownloadPublished Event = 84
 	SecureDNSChecked  Event = 85
 	Fetched           Event = 86
+	HistoryListed     Event = 87
 )
 
 var names = map[Event]string{
@@ -58,6 +61,7 @@ var names = map[Event]string{
 	NavigationFinished:     "engine.NavigationFinished",
 	NavigationFailed:       "engine.NavigationFailed",
 	HistoryChanged:         "engine.HistoryChanged",
+	HistoryListed:          "engine.HistoryListed",
 	TitleChanged:           "engine.TitleChanged",
 	LoadingChanged:         "engine.LoadingChanged",
 	LoadProgressChanged:    "engine.LoadProgressChanged",
@@ -127,6 +131,15 @@ func (e *Events) Dispatch(id Event, args []Value) (Value, bool) {
 		l.NavigationFailed(engine.TabID(r.int()), r.int(), r.str(), engine.Failure(r.str()), r.str())
 	case HistoryChanged:
 		l.HistoryChanged(engine.TabID(r.int()), r.bool(), r.bool())
+	case HistoryListed:
+		tab := engine.TabID(r.int())
+		current := int(r.int())
+		var entries []engine.HistoryEntry
+		if err := json.Unmarshal([]byte(r.str()), &entries); err != nil {
+			timeline.Warnf("abi: bad history: %v", err)
+			return Value{}, false
+		}
+		l.HistoryListed(tab, entries, current)
 	case TitleChanged:
 		l.TitleChanged(engine.TabID(r.int()), r.str())
 	case LoadingChanged:

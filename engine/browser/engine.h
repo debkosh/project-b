@@ -202,6 +202,9 @@ class Engine {
   void LoadURL(int64_t tab, const char* url);
   void GoBack(int64_t tab);
   void GoForward(int64_t tab);
+  // The tab's session history, for PB_EVENT_HISTORY_LISTED; a move to one entry of it.
+  void ListHistory(int64_t tab);
+  void GoToHistory(int64_t tab, int index);
   void Reload(int64_t tab);
   void ReloadBypassingCache(int64_t tab);
   void Stop(int64_t tab);

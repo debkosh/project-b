@@ -701,6 +701,14 @@ func (a *App) NavigationFailed(tab engine.TabID, nav int64, url string, why engi
 	a.Tabs.HandleNavigationFailed(tab, nav, url, why, code)
 }
 
+// HistoryListed gives the tab's window's shell the history it asked for with
+// listHistory: the entries, oldest first, and the one shown.
+func (a *App) HistoryListed(tab engine.TabID, entries []engine.HistoryEntry, current int) {
+	if w := a.Tabs.WindowOf(tab); w != 0 {
+		a.Shell.SendTo(w, map[string]any{"t": "history", "tab": tab, "entries": entries, "current": current})
+	}
+}
+
 func (a *App) HistoryChanged(tab engine.TabID, canGoBack, canGoForward bool) {
 	a.Tabs.HandleHistoryChanged(tab, canGoBack, canGoForward)
 }

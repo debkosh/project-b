@@ -9,6 +9,8 @@
 #include "base/barrier_closure.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/json/json_writer.h"
+#include "base/values.h"
 #include "base/location.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
@@ -22,6 +24,7 @@
 #include "content/public/browser/browsing_data_remover.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/reload_type.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -234,6 +237,16 @@ void CallLoadURL(int64_t tab, const char* url) {
 void CallGoBack(int64_t tab) {
   CheckMainThread();
   g_engine->GoBack(tab);
+}
+
+void CallListHistory(int64_t tab) {
+  CheckMainThread();
+  g_engine->ListHistory(tab);
+}
+
+void CallGoToHistory(int64_t tab, int32_t index) {
+  CheckMainThread();
+  g_engine->GoToHistory(tab, index);
 }
 
 void CallGoForward(int64_t tab) {
@@ -788,6 +801,8 @@ const PBEngineCalls* Engine::Calls() {
       .load_url = CallLoadURL,
       .go_back = CallGoBack,
       .go_forward = CallGoForward,
+      .list_history = CallListHistory,
+      .go_to_history = CallGoToHistory,
       .reload = CallReload,
       .reload_bypassing_cache = CallReloadBypassingCache,
       .stop = CallStop,
@@ -1419,6 +1434,48 @@ void Engine::GoForward(int64_t tab) {
   if (it != tabs_.end() &&
       it->second->contents()->GetController().CanGoForward()) {
     it->second->contents()->GetController().GoForward();
+  }
+}
+
+// The entries as the controller has them now; the event goes on a later task, so Go,
+// which asked, is never called back inside its own call.
+void Engine::ListHistory(int64_t tab) {
+  auto it = tabs_.find(tab);
+  if (it == tabs_.end()) {
+    return;
+  }
+  content::NavigationController& controller = it->second->contents()->GetController();
+  base::ListValue entries;
+  for (int i = 0; i < controller.GetEntryCount(); ++i) {
+    content::NavigationEntry* entry = controller.GetEntryAtIndex(i);
+    base::DictValue item;
+    item.Set("url", entry->GetVirtualURL().spec());
+    item.Set("title", base::UTF16ToUTF8(entry->GetTitle()));
+    entries.Append(std::move(item));
+  }
+  int current = controller.GetCurrentEntryIndex();
+  std::string json = base::WriteJson(entries).value_or("[]");
+  content::GetUIThreadTaskRunner({})->PostTask(
+      FROM_HERE, base::BindOnce(
+                     [](int64_t id, int shown, std::string list) {
+                       hooks::Args args;
+                       args.Int(id);
+                       args.Int(shown);
+                       args.Str(list);
+                       hooks::Fire(PB_EVENT_HISTORY_LISTED, args);
+                     },
+                     tab, current, std::move(json)));
+}
+
+void Engine::GoToHistory(int64_t tab, int index) {
+  auto it = tabs_.find(tab);
+  if (it == tabs_.end()) {
+    return;
+  }
+  content::NavigationController& controller = it->second->contents()->GetController();
+  if (index >= 0 && index < controller.GetEntryCount() &&
+      index != controller.GetCurrentEntryIndex()) {
+    controller.GoToIndex(index);
   }
 }
 

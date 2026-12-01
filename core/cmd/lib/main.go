@@ -33,6 +33,8 @@ static inline void call_request_window(const PBEngineCalls* c, int64_t window, i
 static inline void call_load_url(const PBEngineCalls* c, int64_t tab, const char* url) { c->load_url(tab, url); }
 static inline void call_go_back(const PBEngineCalls* c, int64_t tab) { c->go_back(tab); }
 static inline void call_go_forward(const PBEngineCalls* c, int64_t tab) { c->go_forward(tab); }
+static inline void call_list_history(const PBEngineCalls* c, int64_t tab) { c->list_history(tab); }
+static inline void call_go_to_history(const PBEngineCalls* c, int64_t tab, int32_t index) { c->go_to_history(tab, index); }
 static inline void call_reload(const PBEngineCalls* c, int64_t tab) { c->reload(tab); }
 static inline void call_reload_bypassing_cache(const PBEngineCalls* c, int64_t tab) { c->reload_bypassing_cache(tab); }
 static inline void call_stop(const PBEngineCalls* c, int64_t tab) { c->stop(tab); }
@@ -212,6 +214,12 @@ func (e *nativeEngine) LoadURL(tab engine.TabID, url string) {
 func (e *nativeEngine) GoBack(tab engine.TabID) { C.call_go_back(e.calls, C.int64_t(tab)) }
 
 func (e *nativeEngine) GoForward(tab engine.TabID) { C.call_go_forward(e.calls, C.int64_t(tab)) }
+
+func (e *nativeEngine) ListHistory(tab engine.TabID) { C.call_list_history(e.calls, C.int64_t(tab)) }
+
+func (e *nativeEngine) GoToHistory(tab engine.TabID, index int) {
+	C.call_go_to_history(e.calls, C.int64_t(tab), C.int32_t(index))
+}
 
 func (e *nativeEngine) Reload(tab engine.TabID) { C.call_reload(e.calls, C.int64_t(tab)) }
 

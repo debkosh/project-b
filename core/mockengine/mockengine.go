@@ -501,6 +501,27 @@ func (e *Engine) GoForward(id engine.TabID) {
 	}
 }
 
+// ListHistory answers on a later task, as content would, with the tab's committed
+// addresses and their titles.
+func (e *Engine) ListHistory(id engine.TabID) {
+	t := e.tabs[id]
+	if t == nil {
+		return
+	}
+	entries := make([]engine.HistoryEntry, len(t.history))
+	for i, u := range t.history {
+		entries[i] = engine.HistoryEntry{URL: u, Title: titleOf(u)}
+	}
+	current := t.pos
+	e.Post(func() { e.listener.HistoryListed(id, entries, current) })
+}
+
+func (e *Engine) GoToHistory(id engine.TabID, index int) {
+	if t := e.tabs[id]; t != nil && index >= 0 && index < len(t.history) && index != t.pos {
+		e.moveTo(id, index)
+	}
+}
+
 func (e *Engine) Reload(id engine.TabID) {
 	if t := e.tabs[id]; t != nil && t.pos >= 0 {
 		e.moveTo(id, t.pos)
