@@ -1,8 +1,9 @@
-// The crash report on the desktop's shell, Standard: the last run's crash notice offers
-// Share report, which writes one text report in the profile, holding the last run's crash
-// log, and hands it to the system's share sheet (on the mock, it says what it was given);
-// and Save report, which keeps the same report as a finished download, in Downloads and the
-// Downloads list, whose panel opens by itself to show it.
+// The crash report on the desktop's shell, Standard (docs/crash-and-error-reports.md): the
+// last run's crash notice offers Details, which opens the Report tab beside the page: the
+// whole report, the last run's crash log in it, to read before choosing what to do with it.
+// Copy puts it on the clipboard, Share hands it to the system's share sheet (on the mock,
+// it says what it was given), and Save report keeps it as a finished download, in
+// Downloads and the Downloads list, whose panel opens by itself to show it.
 // In every shell, the notice is a strip of its own and covers nothing of the page.
 // Run: node shell/e2e/crash-report.cjs   (from the repo root, after `npm run build` in shell/)
 
@@ -17,18 +18,32 @@ const { check, regions, settle, until } = lib;
   await lib.start(['-use=pbshell']);
   const browser = await chromium.launch();
   const w = await lib.openWindow(browser);
-  const share = w.ui.getByRole('button', { name: 'Share report' });
-  check('the last run\'s crash notice offers Share report', await until(() => share.isVisible(), 10000));
+  const details = w.ui.getByRole('button', { name: 'Details' });
+  check('the last run\'s crash notice offers Details', await until(() => details.isVisible(), 10000));
+  check('and no longer Share report or Save report, which are on the Report page', (await w.ui.getByRole('button', { name: /^(Share|Save) report$/ }).count()) === 0);
   const said = () => w.ui.getByRole('status').filter({ hasText: 'crashed last time' }).textContent();
   check('on the Mac it names the log and macOS\'s reports by name, not by path', /The log is crash-[^/]*\.log, macOS's report/.test(await said()), await said());
   const paths = await w.ui.getByRole('status').filter({ hasText: 'crashed last time' }).locator('[title]').first().getAttribute('title').catch(() => '');
   check('with the whole paths in its tooltip', paths.includes(lib.profile) && paths.includes('/crash-'), paths);
-  await share.click(); // does: shareReport
-  const shared = await until(async () => (await regions()).shared);
-  const report = shared ? fs.readFileSync((await regions()).shared, 'utf8') : '';
-  check('it hands the system one text report in the profile, with the last run\'s crash log in it',
-    /reports\/project-b-report-.*Z\.txt$/.test((await regions()).shared) && report.includes('panic: the last run'), (await regions()).shared);
-  await w.ui.getByRole('button', { name: 'Save report' }).click();
+  await details.click(); // does: crashDetails
+  check('Details opens the Report tab, and it is the active one', await until(async () => {
+    const r = await regions();
+    return r.report > 0 && r.active === r.report;
+  }), JSON.stringify((await regions()).report));
+  const report = await browser.newPage();
+  await report.goto(`${lib.base}/report/?tab=${(await regions()).report}`);
+  const text = report.locator('pre');
+  check('the Report page shows the whole crash report, the last run\'s crash log in it',
+    await until(async () => (await text.textContent().catch(() => '')).includes('panic: the last run')), await text.textContent().catch(() => ''));
+  check('it says nothing has been sent', (await report.getByText('Nothing has been sent').count()) === 1);
+  check('the tab is titled by what it is about', (await report.title()) === 'Crash report', await report.title());
+  const heading = await report.getByRole('heading', { name: 'Crash report' }).boundingBox();
+  check('and on the desktop the page repeats it only to screen readers, its heading drawn nowhere', !!heading && heading.width <= 1 && heading.height <= 1, JSON.stringify(heading));
+  await report.getByRole('button', { name: 'Copy' }).click(); // does: copy
+  check('Copy puts the report on the clipboard', await until(async () => ((await regions()).clipboard || '').includes('panic: the last run')));
+  await report.getByRole('button', { name: 'Share' }).click(); // does: share
+  check('Share hands the system the report as text', await until(async () => ((await regions()).sharedText || '').includes('panic: the last run')));
+  await report.getByRole('button', { name: 'Save report' }).click(); // does: save
   await until(async () => (await regions()).published);
   const saved = (await regions()).published;
   check('Save report keeps a report in Downloads as a finished download, with the crash log in it',
@@ -37,15 +52,16 @@ const { check, regions, settle, until } = lib;
   check('the Downloads panel opens by itself with the report in it, as the app\'s own',
     await until(async () => (await panel.getByRole('listitem').first().textContent().catch(() => '')).includes(path.basename(saved))),
     await panel.textContent().catch(() => ''));
+  await report.close();
   // Its Close takes the notice away, and Go forgets the crash: a reload of the shell brings no notice.
   await w.page.keyboard.press('Escape');
   const notice = w.ui.getByRole('status').filter({ hasText: 'crashed last time' });
   await notice.getByRole('button', { name: 'Close' }).click(); // does: dismissCrash
-  check('its Close takes the crash notice away', await until(async () => !(await share.isVisible())));
+  check('its Close takes the crash notice away', await until(async () => !(await details.isVisible())));
   await w.page.reload();
   await settle(w.page);
   check('and it stays away when the shell loads again, as Go has forgotten the crash',
-    await until(async () => (await notice.count()) === 0) && !(await share.isVisible()));
+    await until(async () => (await notice.count()) === 0) && !(await details.isVisible()));
   check('no errors in the page', w.errors.length === 0, w.errors.join(' | '));
   await w.page.close();
   await lib.stop();
@@ -57,7 +73,7 @@ const { check, regions, settle, until } = lib;
   const linuxNotice = lw.ui.getByRole('status').filter({ hasText: 'crashed last time' });
   check('on Linux the notice names the log and no macOS report', await until(async () => {
     const t = (await linuxNotice.textContent().catch(() => '')) || '';
-    return /The log is crash-[^/]*\.log$/.test(t.trim().split('\n')[0].replace(/(Share|Save) report.*/, '').trim()) && !t.includes('macOS');
+    return /The log is crash-[^/]*\.log$/.test(t.trim().split('\n')[0].replace(/Details.*/, '').trim()) && !t.includes('macOS');
   }, 10000), await linuxNotice.textContent().catch(() => ''));
   await lw.page.close();
   await lib.stop();

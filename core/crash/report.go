@@ -15,18 +15,14 @@ type Section struct {
 	Title, Text string
 }
 
-// WriteReport writes one plain-text report the user can hand on, in the profile's
-// reports folder, and returns its path. It holds what the platform says of itself
-// (System: the version, the OS and the device, and on Android the app's own log), the
-// last run's crash log and the system's report of it, the child processes that crashed,
-// and the ends of this run's and the last run's timelines. Nothing leaves the device
-// unless the user shares the file.
-func (m *Manager) WriteReport() (string, error) {
+// Text is the crash report, plain text the user can read and then hand on: what the
+// platform says of itself (System: the version, the OS and the device, and on Android the
+// app's own log), the last run's crash log and the system's report of it, the child
+// processes that crashed, what More adds (the newest failed loads and crash dumps), and
+// the ends of this run's and the last run's timelines. Nothing leaves the device unless
+// the user shares it.
+func (m *Manager) Text() string {
 	dir := filepath.Dir(m.current)
-	var b strings.Builder
-	// UTC, said so: Go on Android has no time zone, and a report goes to other people.
-	now := time.Now().UTC()
-	fmt.Fprintf(&b, "Project B crash report, %s UTC\n", now.Format(time.DateTime))
 	var sections []Section
 	if m.System != nil {
 		sections = append(sections, m.System()...)
@@ -37,11 +33,22 @@ func (m *Manager) WriteReport() (string, error) {
 			sections = append(sections, Section{"The system's report of it, " + m.report, tail(m.report, 200)})
 		}
 	}
+	sections = append(sections, Section{"Processes that crashed (crashes.log)", tail(m.children, 50)})
+	if m.More != nil {
+		sections = append(sections, m.More()...)
+	}
 	sections = append(sections,
-		Section{"Processes that crashed (crashes.log)", tail(m.children, 50)},
 		Section{"This run's timeline, its end", tail(filepath.Join(dir, "timeline.log"), 300)},
 		Section{"The last run's timeline, its end", tail(filepath.Join(dir, "timeline.previous.log"), 200)},
 	)
+	return Format("crash report", sections)
+}
+
+// Format is a report: its heading, with the time in UTC, then each section under its
+// title. Go on Android has no time zone, and a report goes to other people.
+func Format(what string, sections []Section) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Project B %s, %s UTC\n", what, time.Now().UTC().Format(time.DateTime))
 	for _, s := range sections {
 		text := strings.TrimRight(s.Text, "\n")
 		if text == "" {
@@ -49,12 +56,22 @@ func (m *Manager) WriteReport() (string, error) {
 		}
 		fmt.Fprintf(&b, "\n== %s\n%s\n", s.Title, text)
 	}
-	reports := filepath.Join(dir, "reports")
+	return b.String()
+}
+
+// WriteReport writes the crash report to a file in the profile's reports folder, and
+// returns its path.
+func (m *Manager) WriteReport() (string, error) { return m.Save(m.Text()) }
+
+// Save writes a report's text to a new file in the profile's reports folder, and returns
+// its path.
+func (m *Manager) Save(text string) (string, error) {
+	reports := filepath.Join(filepath.Dir(m.current), "reports")
 	if err := os.MkdirAll(reports, 0o700); err != nil {
 		return "", err
 	}
-	path := filepath.Join(reports, "project-b-report-"+now.Format("2006-01-02-150405")+"Z.txt")
-	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+	path := filepath.Join(reports, "project-b-report-"+time.Now().UTC().Format("2006-01-02-150405.000")+"Z.txt")
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		return "", err
 	}
 	timeline.Mark("crash.report")

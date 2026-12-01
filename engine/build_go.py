@@ -31,7 +31,7 @@ RUST_TRIPLE = {
 # What Android serves of the shell's built pages, under shell/dist: our pages, the phone's
 # web shell for a narrow window, and the desktop shells it lists for a wide one, the
 # registry's "android": true (docs/large-screens.md). Android loads no other shell.
-ANDROID_PAGES = ("settings", "downloads", "history", "bookmarks", "welcome", "shell/mwshell", "shell/pbshell")
+ANDROID_PAGES = ("settings", "downloads", "history", "bookmarks", "welcome", "report", "shell/mwshell", "shell/pbshell")
 
 
 def build_libunwind(clang, sysroot, min_sdk, src, build_dir):

@@ -418,13 +418,15 @@ private fun hairline(context: Context, palette: Palette) = View(context).apply {
  * Over a page that crashed, failed to load or was blocked, which otherwise shows blank: one
  * plain sentence, the error's own name under it, and Try again or Reload.
  */
-class PageNotice(context: Context, private val again: () -> Unit, private val share: (View) -> Unit) : LinearLayout(context) {
+class PageNotice(context: Context, private val again: () -> Unit, private val details: (Long) -> Unit) : LinearLayout(context) {
     private val mark = IconView(context, "warn", 0, 32f)
     private val said = TextView(context)
     private val code = TextView(context)
     private val button = TextView(context)
-    // A crashed page offers Share report too, to hand on what the app knows of the crash.
-    private val shareButton = TextView(context)
+    // Details opens the failed load's or the crash's report in a tab, to read before
+    // choosing to share it (docs/crash-and-error-reports.md).
+    private val detailsButton = TextView(context)
+    private var tabId = 0L
 
     init {
         orientation = VERTICAL
@@ -443,18 +445,19 @@ class PageNotice(context: Context, private val again: () -> Unit, private val sh
         button.isClickable = true
         button.setOnClickListener { again() }
         addView(button, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { topMargin = dp(20) })
-        shareButton.text = "Share report"
-        shareButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
-        shareButton.gravity = Gravity.CENTER
-        shareButton.setPadding(dp(20), 0, dp(20), 0)
-        shareButton.isClickable = true
-        shareButton.setOnClickListener { share(it) }
-        asButton(shareButton, "Share report")
-        addView(shareButton, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { topMargin = dp(8) })
+        detailsButton.text = "Details"
+        detailsButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+        detailsButton.gravity = Gravity.CENTER
+        detailsButton.setPadding(dp(20), 0, dp(20), 0)
+        detailsButton.isClickable = true
+        detailsButton.setOnClickListener { details(tabId) }
+        asButton(detailsButton, "Details")
+        addView(detailsButton, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { topMargin = dp(8) })
     }
 
     fun show(palette: Palette, tab: JSONObject) {
         setBackgroundColor(palette.bar)
+        tabId = tab.optLong("id")
         val host = hostOf(tab.optString("url"))
         // Go says why as a kind (engine.Failure); the engine's own name for it goes under.
         val kind = tab.optString("error")
@@ -471,8 +474,8 @@ class PageNotice(context: Context, private val again: () -> Unit, private val sh
             kind == "offline" -> "No internet connection"
             else -> "Can't reach $host"
         }
-        shareButton.setTextColor(palette.muted)
-        shareButton.visibility = if (crashed) VISIBLE else GONE
+        detailsButton.setTextColor(palette.muted)
+        detailsButton.visibility = if (blocked) GONE else VISIBLE
         code.setTextColor(palette.muted)
         code.text = err
         code.visibility = if (err.isNotEmpty() && !crashed && !blocked) VISIBLE else GONE

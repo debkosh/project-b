@@ -1,6 +1,8 @@
 #include "project_b/engine/browser/engine.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <cstring>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -39,7 +41,9 @@
 #include "project_b/engine/browser/dialogs.h"
 #include "project_b/engine/browser/downloads.h"
 #include "project_b/engine/browser/exit_reason.h"
+#include "project_b/engine/browser/crash_dumps.h"
 #include "project_b/engine/browser/fetch.h"
+#include "project_b/engine/browser/net_log.h"
 #include "project_b/engine/browser/forms.h"
 #include "project_b/engine/browser/go.h"
 #include "base/strings/string_split.h"
@@ -658,6 +662,19 @@ void CallCancelFetch(int64_t fetch) {
   CancelFetch(fetch);
 }
 
+void CallFinishNetLog() {
+  CheckMainThread();
+  FinishNetLog();
+}
+
+char* CallCrashDumps(int32_t newest) {
+  return strdup(CrashDumpsText(newest).c_str());
+}
+
+void CallFreeString(char* s) {
+  free(s);
+}
+
 void CallCopyImage(const char* path) {
   CheckMainThread();
   CopyImageFile(path);
@@ -872,6 +889,9 @@ const PBEngineCalls* Engine::Calls() {
       .form_send = CallFormSend,
       .fetch = CallFetch,
       .cancel_fetch = CallCancelFetch,
+      .finish_net_log = CallFinishNetLog,
+      .crash_dumps = CallCrashDumps,
+      .free_string = CallFreeString,
   };
   return &calls;
 }
@@ -1040,6 +1060,7 @@ void Engine::UpdateTitle(AppWindow* window) {
 void Engine::OpenProfile(const char* dir) {
   CHECK(!browser_context_);
   browser_context_ = open_profile_.Run(base::FilePath(dir));
+  StartNetLog(browser_context_);
 }
 
 void Engine::CreateWindow(int64_t id,

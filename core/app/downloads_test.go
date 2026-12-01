@@ -331,9 +331,10 @@ func TestADownloadBegunInTheWindowInFrontIsAnnounced(t *testing.T) {
 	}
 }
 
-// Save report keeps a crash report as a finished download: copied into the folder, listed
-// as the app's own with no address, shown by the system as a finished download, handed on
-// to be published, and told to the window as a download that began there.
+// The Report page's Save report keeps a crash report as a finished download: copied into the
+// folder, listed as the app's own with no address, shown by the system as a finished
+// download, handed on to be published, and told to the window as a download that began
+// there.
 func TestASavedReportIsAFinishedDownload(t *testing.T) {
 	profile, dir := t.TempDir(), t.TempDir()
 	r := startDownloading(t, profile, dir)
@@ -341,7 +342,14 @@ func TestASavedReportIsAFinishedDownload(t *testing.T) {
 	r.visit("https://a.test/")
 	r.show(1)
 
-	r.shell(`{"t":"saveReport"}`)
+	r.shell(`{"t":"crashDetails"}`)
+	var report engine.TabID
+	waitUntil(t, "the Report tab", func() bool {
+		r.e.Post(func() { report = r.a.Tabs.PageIn(1, "report") })
+		r.e.Settle()
+		return report != 0
+	})
+	r.e.Post(func() { r.a.PageMessage(report, "report", []byte(`{"t":"save"}`)) })
 	list := r.downloads(func(l []any) bool { return len(l) == 1 })
 	d := first(list)
 	name, _ := d["name"].(string)

@@ -5,6 +5,7 @@
 #include <string>
 
 #include "base/base64.h"
+#include "base/json/json_writer.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -22,6 +23,7 @@
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/navigation_handle_timing.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -30,6 +32,10 @@
 #include "content/public/browser/web_ui.h"
 #include "net/cert/cert_status_flags.h"
 #include "net/base/net_errors.h"
+#include "net/base/ip_endpoint.h"
+#include "net/dns/public/resolve_error_info.h"
+#include "net/http/http_connection_info.h"
+#include "net/ssl/ssl_info.h"
 #include "project_b/engine/browser/engine.h"
 #include "project_b/engine/browser/events.h"
 #include "project_b/engine/browser/hooks.h"
@@ -136,6 +142,62 @@ const char* FailureOf(net::Error error) {
     default:
       return "other";
   }
+}
+
+// DetailOf is what content knows of a failed navigation, as engine.LoadDetail's JSON, for
+// the failed load's report (docs/crash-and-error-reports.md): the error, every address on
+// the way, the protocol and the address it connected to, the name lookup's own error, the
+// certificate's, and when each step came, in ms from the navigation's start. The proxy and
+// the retries are the net log's to tell.
+std::string DetailOf(content::NavigationHandle* handle, net::Error error) {
+  base::DictValue d;
+  d.Set("error", net::ErrorToShortString(error));
+  d.Set("code", static_cast<int>(error));
+  base::ListValue chain;
+  for (const GURL& url : handle->GetRedirectChain()) {
+    chain.Append(url.spec());
+  }
+  d.Set("chain", std::move(chain));
+  if (handle->GetConnectionInfo() != net::HttpConnectionInfo::kUNKNOWN) {
+    d.Set("connection", net::HttpConnectionInfoToString(handle->GetConnectionInfo()));
+  }
+  if (net::IPEndPoint socket = handle->GetSocketAddress(); socket.address().IsValid()) {
+    d.Set("socket", socket.ToString());
+  }
+  const net::ResolveErrorInfo dns = handle->GetResolveErrorInfo();
+  if (dns.error != net::OK) {
+    d.Set("dnsError", net::ErrorToShortString(dns.error));
+    d.Set("dnsSecure", dns.is_secure_network_error);
+  }
+  if (const std::optional<net::SSLInfo>& ssl = handle->GetSSLInfo();
+      ssl && net::IsCertStatusError(ssl->cert_status)) {
+    base::ListValue certificate;
+    certificate.Append(net::ErrorToShortString(net::MapCertStatusToNetError(ssl->cert_status)));
+    d.Set("certificate", std::move(certificate));
+  }
+  const base::TimeTicks start = handle->NavigationStart();
+  const content::NavigationHandleTiming& t = handle->GetNavigationHandleTiming();
+  base::ListValue steps;
+  auto step = [&](const char* name, base::TimeTicks at) {
+    if (at.is_null() || start.is_null()) {
+      return;
+    }
+    base::DictValue s;
+    s.Set("name", name);
+    s.Set("ms", (at - start).InMillisecondsF());
+    steps.Append(std::move(s));
+  };
+  step("request sent", t.first_request_start_time);
+  step("name lookup started", t.first_request_domain_lookup_start_time);
+  step("name lookup ended", t.first_request_domain_lookup_end_time);
+  step("connect started", t.first_request_connect_start_time);
+  step("TLS started", t.first_request_ssl_start_time);
+  step("connected", t.first_request_connect_end_time);
+  step("first response", t.first_response_start_time);
+  step("last request sent", t.final_request_start_time);
+  step("failed", t.request_failed_time);
+  d.Set("steps", std::move(steps));
+  return base::WriteJson(d).value_or(std::string());
 }
 
 }  // namespace
@@ -314,6 +376,7 @@ void PageTab::ReportNavigation(content::NavigationHandle* handle) {
     args.Str(ShownURL(handle));
     args.Str(FailureOf(error));
     args.Str(net::ErrorToShortString(error));
+    args.Str(DetailOf(handle, error));
     hooks::Fire(PB_EVENT_NAVIGATION_FAILED, args);
   }
 }
