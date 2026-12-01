@@ -880,12 +880,20 @@ func (m *Manager) Active() Tab {
 	return Tab{}
 }
 
-// Navigate turns what the user typed into a URL and loads it in window w's active tab.
+// Navigate turns what the user typed into a URL and loads it in window w's active tab. The
+// tab's own address again, a tap in the field and Enter, reloads it: loaded as a new
+// address, a page with a #part only scrolled there, and any other lost its scroll.
 func (m *Manager) Navigate(w engine.WindowID, text string) {
 	u := m.Normalize(text)
-	if id := m.ActiveIn(w); u != "" && id != 0 {
-		m.loadURL(id, u)
+	id := m.ActiveIn(w)
+	if u == "" || id == 0 {
+		return
 	}
+	if t := m.tabs[id]; t != nil && t.URL == u {
+		m.eng.Reload(id)
+		return
+	}
+	m.loadURL(id, u)
 }
 
 // Back moves the active tab back in its history.
