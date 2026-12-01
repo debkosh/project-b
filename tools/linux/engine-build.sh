@@ -74,6 +74,8 @@ blink_symbol_level = 0
 use_remoteexec = false
 dcheck_always_on = false
 root_extra_deps = [ "//project_b/engine" ]
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
 project_b_without = "$WITHOUT"
 ARGS
 if ! cmp -s "$OUT/args.gn.new" "$OUT/args.gn"; then

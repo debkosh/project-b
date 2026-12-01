@@ -57,7 +57,7 @@ camera, all of which work.
 | fullscreen | quiet / quiet | works / works / works | basics 18; the probe's click on the Mac and Linux; Android `page_full_screen` |
 | beforeunload | quiet / quiet | **partly** everywhere | Leaving a page asks; **closing a tab doesn't** (basics 1 fails: "the tab closed without asking") |
 | print | quiet / quiet | works / **quiet** / works | Mac panel and Android sheet; on Linux `ShowPanel` only logs |
-| codecs-h264 | absent / absent | works / **absent** / works | canPlayType "probably", basics 41 plays an MP4. On Linux canPlayType answers "" for H.264 **and AAC**: the build leaves the codecs out, so most MP4 video and audio won't play |
+| codecs-h264 | absent / absent | works / works / works | canPlayType "probably", basics 41 plays an MP4. Linux had neither H.264 nor AAC until its build took the Mac's and Android's codec args (docs/research/linux.md, "Codecs") |
 | eme | absent / absent | partly everywhere | ClearKey answers, Widevine is refused (`absent` means the call throws, and it doesn't) |
 | autofill | absent / absent | partly everywhere | Saved passwords fill and save; no addresses or cards |
 | context-menu | partly / works | works / works / works | Every right-click gets Go's menu; the row was never right |
@@ -108,7 +108,7 @@ changes, so each carries a Notes line.
 **4. Product bugs the audit found**, each his call, each its own branch:
 1. Closing a tab skips the page's "Leave site?", so unsaved work is lost.
 2. Android: a page allowed notifications shows none.
-3. Linux: print does nothing; no H.264 or AAC, so most MP4 video and audio; no camera.
+3. Linux: print does nothing; no camera. (H.264 and AAC: built in since.)
 4. PDFs: no viewer; check what a PDF link and Open do.
 5. The address bar shows a URL's password.
 6. The Mac and Linux expose content's echo model as built-in AI. Turn it off, as its row says.

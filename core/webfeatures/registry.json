@@ -739,8 +739,8 @@
     "id": "codecs-h264",
     "name": "H.264, AAC and MP4",
     "api": "<video src=x.mp4>, canPlayType('video/mp4')",
-    "status": {"mac": "works", "linux": "absent", "android": "works"},
-    "why": "H.264 and AAC play on the Mac and Android; the Linux build leaves them out, so most MP4 video and audio does not play there",
+    "status": {"mac": "works", "linux": "works", "android": "works"},
+    "why": "H.264 and AAC play everywhere: each build has Chromium's own decoders for them",
     "needs": ["build"],
     "test": ["basics:41"]
   },
