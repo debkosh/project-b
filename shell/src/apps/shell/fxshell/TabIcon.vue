@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { refused, siteMark } from '@/sdk/sites.js';
 
 // What stands before a tab's title, in the strip and in the list of all tabs: what went
 // wrong with it, else a spinner while it loads, else its favicon, else a blank page. The
@@ -9,6 +10,8 @@ const props = defineProps({ tab: { type: Object, required: true } });
 const status = computed(() => {
   if (props.tab.blocked) return 'Blocked';
   if (props.tab.crashed) return 'Crashed';
+  // A page refused for its site failed at nothing: the warning says why.
+  if (refused(props.tab)) return siteMark(props.tab);
   if (props.tab.error) return 'Failed';
   return '';
 });

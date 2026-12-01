@@ -451,10 +451,12 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             tab == null -> ""
             tab.optBoolean("blocked") -> "Blocked"
             tab.optBoolean("crashed") -> "Crashed"
-            tab.optString("error").isNotEmpty() -> "Failed"
-            // A site the dangerous sites' lists name, refused or opened anyway, or a page whose
-            // connection isn't secure: said in words, as the web shells' siteMark says it.
+            // A site the dangerous sites' lists name, refused or opened anyway, a page refused
+            // for its bad certificate, or one whose connection isn't secure: said in words, as
+            // the web shells' siteMark says it. A refused page failed at nothing, so never Failed.
             tab.optJSONObject("danger") != null -> "Dangerous"
+            tab.optJSONObject("notice")?.optString("kind") == "certificate" -> "Not secure"
+            tab.optString("error").isNotEmpty() -> "Failed"
             tab.optString("connection").let { it.isNotEmpty() && it != "secure" } -> "Not secure"
             else -> ""
         }

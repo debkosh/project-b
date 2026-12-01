@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { activeTab, bookmark, chooseSuggestion, focusPage, isBookmarked, send, showingFolders, state, suggest, tabLabel, typedFirst } from '@/sdk/vue.js';
 import { byId, hasFolder } from '@/ui/bookmarks.js';
 import SuggestionList from './SuggestionList.vue';
-import { hasSite, openSite, popupsWord, promptFor, siteMark } from '@/sdk/sites.js';
+import { hasSite, openSite, popupsWord, promptFor, refused, siteMark } from '@/sdk/sites.js';
 import PermissionPrompt from '@/ui/PermissionPrompt.vue';
 import { pushEscape } from '@/ui/escape.js';
 import SitePanel from '@/ui/SitePanel.vue';
@@ -73,7 +73,8 @@ const status = computed(() => {
   const t = activeTab.value;
   if (t.blocked) return 'Blocked';
   if (t.crashed) return 'Crashed';
-  if (t.error) return 'Failed';
+  // A page refused for its site failed at nothing: the slot's mark says why.
+  if (t.error && !refused(t)) return 'Failed';
   return '';
 });
 
