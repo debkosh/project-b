@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { send, state } from '@/sdk/vue.js';
 import LineIcon from './LineIcon.vue';
 import { pushEscape } from './escape.js';
@@ -12,8 +12,10 @@ import { PASSWORD_WHY as WHY } from './passwordWhy.js';
 // brings a password to its row until it is hidden again, the panel closes, or the check
 // that showed it holds no more; Copy never brings it here, Go puts it on the clipboard. The
 // device checks the person at the first of them, and Go holds that check for this panel:
-// its opening and its closing tell Go, which ends it. Nothing here fills the page. It hangs
-// from the key, as the save panel does: the caller marks it the shell's and places it.
+// its opening and its closing tell Go, which ends it. Edit, after the same check, turns a row
+// into its Username and Password, with Cancel and Save; one row at a time, and Escape is
+// Cancel while one is open. Nothing here fills the page. It hangs from the key, as the save
+// panel does: the caller marks it the shell's and places it.
 const props = defineProps({ tab: Object });
 const emit = defineEmits(['close']);
 
@@ -48,8 +50,25 @@ function say(id, text, bad) {
   clearTimeout(saidFor[id]);
   if (!bad) saidFor[id] = setTimeout(() => delete said[id], 2000);
 }
-// A password shown goes back to dots when the check that showed it holds no more.
-const hideShown = () => Object.keys(shown).forEach((id) => delete shown[id]);
+// The row being edited, {id, username, password}, or null. Its Escape is Cancel.
+const editing = ref(null);
+let popEdit = null;
+const edit = (l) => send({ t: 'sitePasswordEdit', tab: props.tab.id, login: l.id });
+function stopEditing() {
+  editing.value = null;
+  popEdit?.();
+  popEdit = null;
+}
+function saveEdit() {
+  const e = editing.value;
+  if (e.password) send({ t: 'sitePasswordSave', tab: props.tab.id, login: e.id, username: e.username, password: e.password });
+}
+// A password shown goes back to dots, and a row being edited closes unsaved, when the check
+// that opened it holds no more.
+function hideShown() {
+  Object.keys(shown).forEach((id) => delete shown[id]);
+  stopEditing();
+}
 let heldFor = 0;
 function heldUntil(ms) {
   clearTimeout(heldFor);
@@ -61,7 +80,19 @@ watch(
     if (!m) return;
     if (m.heldUntil !== undefined) heldUntil(m.heldUntil);
     if (m.error) {
+      // A name another login has, or no password, leaves the row open to be put right.
+      if (m.t === 'sitePasswordSaved' && m.error !== 'taken' && m.error !== 'empty') stopEditing();
       if (m.error !== 'denied') say(m.id, WHY[m.error] || WHY.failed, true);
+    } else if (m.t === 'sitePasswordEditing') {
+      delete said[m.id];
+      delete shown[m.id];
+      stopEditing();
+      editing.value = { id: m.id, username: m.username, password: m.password };
+      popEdit = pushEscape(stopEditing);
+      nextTick(() => root.value?.querySelector('.ui-site-passwords-edit input')?.focus());
+    } else if (m.t === 'sitePasswordSaved') {
+      stopEditing();
+      say(m.id, 'Saved', false);
     } else if (m.t === 'sitePasswordShown') {
       delete said[m.id];
       shown[m.id] = m.password;
@@ -96,6 +127,7 @@ onMounted(() => {
   root.value?.focus();
 });
 onUnmounted(() => {
+  popEdit?.();
   pop();
   document.removeEventListener('pointerdown', outside, true);
   Object.values(saidFor).forEach(clearTimeout);
@@ -110,21 +142,41 @@ onUnmounted(() => {
     <h2 class="ui-site-passwords-head">{{ heading }}</h2>
     <p v-if="list?.check" class="ui-site-passwords-note">Showing or copying one asks for Touch ID or your password.</p>
     <template v-if="list">
-      <div v-for="l in list.logins" :key="l.id" class="ui-site-passwords-row">
-        <span class="ui-site-passwords-who">
-          <span class="ui-site-passwords-name" :class="{ none: !l.username }" :title="l.username">{{ l.username || 'No username' }}</span>
-          <span v-if="shown[l.id]" class="ui-site-passwords-secret">{{ shown[l.id] }}</span>
-          <span v-else class="ui-site-passwords-dots" aria-hidden="true">••••••••••</span>
-          <span v-if="l.savedFor" class="secondary ui-site-passwords-name" :title="l.savedFor">saved for {{ short(l.savedFor) }}</span>
+      <template v-for="l in list.logins" :key="l.id">
+        <form v-if="editing?.id === l.id" class="ui-site-passwords-edit" :aria-label="`Edit ${who(l)}`" @submit.prevent="saveEdit">
+          <label class="ui-site-passwords-label">
+            <span>Username</span>
+            <input v-model="editing.username" class="text-field" type="text" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" />
+          </label>
+          <label class="ui-site-passwords-label">
+            <span>Password</span>
+            <input v-model="editing.password" class="text-field ui-site-passwords-mono" type="text" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" />
+          </label>
           <span v-if="said[l.id]" class="secondary" :class="{ 'ui-site-passwords-err': said[l.id].bad }" role="status">{{ said[l.id].text }}</span>
-        </span>
-        <button type="button" class="icon-button" :aria-label="`${shown[l.id] ? 'Hide' : 'Show'} the password for ${who(l)}`" :title="shown[l.id] ? 'Hide password' : 'Show password'" :aria-pressed="!!shown[l.id]" @click="show(l)">
-          <LineIcon :name="shown[l.id] ? 'eyeOff' : 'eye'" />
-        </button>
-        <button type="button" class="icon-button" :aria-label="`Copy the password for ${who(l)}`" title="Copy password" @click="copy(l)">
-          <LineIcon name="copy" />
-        </button>
-      </div>
+          <div class="ui-site-passwords-buttons">
+            <button type="button" class="text-button" @click="stopEditing">Cancel</button>
+            <button type="submit" class="text-button primary" :disabled="!editing.password">Save</button>
+          </div>
+        </form>
+        <div v-else class="ui-site-passwords-row">
+          <span class="ui-site-passwords-who">
+            <span class="ui-site-passwords-name" :class="{ none: !l.username }" :title="l.username">{{ l.username || 'No username' }}</span>
+            <span v-if="shown[l.id]" class="ui-site-passwords-secret">{{ shown[l.id] }}</span>
+            <span v-else class="ui-site-passwords-dots" aria-hidden="true">••••••••••</span>
+            <span v-if="l.savedFor" class="secondary ui-site-passwords-name" :title="l.savedFor">saved for {{ short(l.savedFor) }}</span>
+            <span v-if="said[l.id]" class="secondary" :class="{ 'ui-site-passwords-err': said[l.id].bad }" role="status">{{ said[l.id].text }}</span>
+          </span>
+          <button type="button" class="icon-button" :aria-label="`${shown[l.id] ? 'Hide' : 'Show'} the password for ${who(l)}`" :title="shown[l.id] ? 'Hide password' : 'Show password'" :aria-pressed="!!shown[l.id]" @click="show(l)">
+            <LineIcon :name="shown[l.id] ? 'eyeOff' : 'eye'" />
+          </button>
+          <button type="button" class="icon-button" :aria-label="`Copy the password for ${who(l)}`" title="Copy password" @click="copy(l)">
+            <LineIcon name="copy" />
+          </button>
+          <button type="button" class="icon-button" :aria-label="`Edit ${who(l)}`" title="Edit password" @click="edit(l)">
+            <LineIcon name="edit" />
+          </button>
+        </div>
+      </template>
     </template>
     <hr class="ui-site-passwords-rule" />
     <button type="button" class="link ui-site-passwords-manage" @click="manage">Manage passwords…</button>
@@ -204,6 +256,43 @@ onUnmounted(() => {
     SFMono-Regular,
     Menlo,
     monospace;
+}
+
+/* A row being edited: its two fields, and Cancel and Save, on a tint that marks it as the
+   mock draws it. */
+.ui-site-passwords-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 -8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--accent-tint);
+}
+
+.ui-site-passwords-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ui-site-passwords-label > span {
+  color: var(--muted);
+  font-size: calc(12rem / 16);
+}
+
+.ui-site-passwords-label > .text-field {
+  width: 100%;
+}
+
+.ui-site-passwords-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.ui-site-passwords-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .ui-site-passwords-err {

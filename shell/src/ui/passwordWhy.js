@@ -9,4 +9,7 @@ export const PASSWORD_WHY = {
   gone: "This password isn't saved any more",
   keyring: KEYRING,
   failed: "Couldn't open this password",
+  // Only from saving an edited login: Save is off while its password is empty.
+  taken: 'Another password is saved for that username',
+  empty: 'Type a password',
 };

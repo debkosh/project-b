@@ -92,6 +92,10 @@ func passwordWhy(err error) string {
 		return "keyring"
 	case errors.Is(err, passwords.ErrNone):
 		return "gone"
+	case errors.Is(err, passwords.ErrTaken):
+		return "taken"
+	case errors.Is(err, passwords.ErrNoPassword):
+		return "empty"
 	}
 	timeline.Errorf("passwords: %v", err)
 	return "failed"

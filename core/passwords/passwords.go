@@ -31,6 +31,11 @@ var (
 	ErrNoScreenLock = errors.New("passwords: the device has no screen lock")
 	// ErrCancelled: the caller's context ended while the check waited.
 	ErrCancelled = errors.New("passwords: cancelled")
+	// ErrTaken: another login of the same site's origin has the username a login was to be
+	// given.
+	ErrTaken = errors.New("passwords: another login of the site has that username")
+	// ErrNoPassword: a login was to be given an empty password.
+	ErrNoPassword = errors.New("passwords: a login needs a password")
 )
 
 // Login is a saved login, without its password.

@@ -24,7 +24,12 @@ import (
 // {tab, site, logins: [{id, username, savedFor}], check}}, with no password; sitePasswordShow
 // {tab, login}, answered with sitePasswordShown {id, password | error, heldUntil};
 // sitePasswordCopy {tab, login}, which puts the password on the clipboard here and is answered
-// with sitePasswordCopied {id, error?, heldUntil}; and sitePasswordsClosed, the panel closed.
+// with sitePasswordCopied {id, error?, heldUntil}; sitePasswordEdit {tab, login}, answered,
+// after the same check, with sitePasswordEditing {id, username, password | error, heldUntil},
+// for the row to turn into fields; sitePasswordSave {tab, login, username, password},
+// refused unless the check holds for the window, answered with sitePasswordSaved {id,
+// error?} and, saved, the list again, which ends no hold; and sitePasswordsClosed, the panel
+// closed.
 
 // sitePasswordRow is one login of the panel: no password.
 type sitePasswordRow struct {
@@ -109,6 +114,33 @@ func (a *App) startSitePasswords(e engine.Engine) {
 			e.Post(func() { done(origin, logins) })
 		}()
 	}
+	// list sends window w the tab's site's logins, with no password.
+	list := func(w engine.WindowID, tab engine.TabID) {
+		matching(w, tab, func(origin string, logins []passwords.Match) {
+			if origin == "" {
+				return
+			}
+			rows := []sitePasswordRow{}
+			for _, l := range logins {
+				rows = append(rows, sitePasswordRow{ID: l.ID, Username: l.Username, SavedFor: l.SavedFor})
+			}
+			a.Shell.SendTo(w, map[string]any{"t": "sitePasswordsList", "sitePasswordsList": map[string]any{
+				"tab": tab, "site": siteOfOrigin(origin), "logins": rows, "check": a.System.CanVerifyPerson()}})
+		})
+	}
+	// ofSite is the login id among the tab's site's logins, when the tab is in window w;
+	// done runs on the main thread, with nil when it isn't one of them.
+	ofSite := func(w engine.WindowID, tab engine.TabID, id string, done func(l *passwords.Match)) {
+		matching(w, tab, func(_ string, logins []passwords.Match) {
+			for i := range logins {
+				if logins[i].ID == id {
+					done(&logins[i])
+					return
+				}
+			}
+			done(nil)
+		})
+	}
 	a.Shell.AddPart(shell.Part{
 		Snapshot: func(into map[string]any) { into["sitePasswords"] = counts },
 		Handle: func(w engine.WindowID, t string, msg []byte) bool {
@@ -116,23 +148,16 @@ func (a *App) startSitePasswords(e engine.Engine) {
 				Tab engine.TabID `json:"tab"`
 				// Login is a login's id: the shell's own commands take "id" as a number.
 				Login string `json:"login"`
+				// What an edited login is saved as.
+				Username string `json:"username"`
+				Password string `json:"password"`
 			}
 			switch t {
 			case "sitePasswordsList":
 				// The panel opening, or asking again: it starts with no check held.
 				json.Unmarshal(msg, &c)
 				hold.release(w)
-				matching(w, c.Tab, func(origin string, logins []passwords.Match) {
-					if origin == "" {
-						return
-					}
-					rows := []sitePasswordRow{}
-					for _, l := range logins {
-						rows = append(rows, sitePasswordRow{ID: l.ID, Username: l.Username, SavedFor: l.SavedFor})
-					}
-					a.Shell.SendTo(w, map[string]any{"t": "sitePasswordsList", "sitePasswordsList": map[string]any{
-						"tab": c.Tab, "site": siteOfOrigin(origin), "logins": rows, "check": a.System.CanVerifyPerson()}})
-				})
+				list(w, c.Tab)
 			case "sitePasswordsClosed":
 				hold.release(w)
 			case "sitePasswordShow", "sitePasswordCopy":
@@ -164,6 +189,59 @@ func (a *App) startSitePasswords(e engine.Engine) {
 						}
 					}
 					reply("", passwords.ErrNone)
+				})
+			case "sitePasswordEdit":
+				// A row to edit: its username and password, after the check, as Show has it.
+				json.Unmarshal(msg, &c)
+				answer := map[string]any{"t": "sitePasswordEditing", "id": c.Login}
+				reply := func(username, password string, err error) {
+					answer["heldUntil"] = hold.until(w)
+					if err != nil {
+						answer["error"] = passwordWhy(err)
+					} else {
+						answer["username"], answer["password"] = username, password
+					}
+					a.Shell.SendTo(w, answer)
+				}
+				ofSite(w, c.Tab, c.Login, func(l *passwords.Match) {
+					if l == nil {
+						reply("", "", passwords.ErrNone)
+						return
+					}
+					username := l.Username
+					hold.open(a, e, w, c.Login, func(password string, err error) { reply(username, password, err) })
+				})
+			case "sitePasswordSave":
+				// An edited row saved: only a login of the tab's site, from its own window, while
+				// the check that opened it holds; where the OS checks nobody, nothing holds and
+				// none is needed. Saved, the list comes again, holding on.
+				json.Unmarshal(msg, &c)
+				reply := func(err error) {
+					answer := map[string]any{"t": "sitePasswordSaved", "id": c.Login}
+					if err != nil {
+						answer["error"] = passwordWhy(err)
+					}
+					a.Shell.SendTo(w, answer)
+				}
+				ofSite(w, c.Tab, c.Login, func(l *passwords.Match) {
+					switch {
+					case l == nil:
+						reply(passwords.ErrNone)
+					case a.System.CanVerifyPerson() && !hold.holds(w):
+						reply(passwords.ErrDenied)
+					case c.Password == "":
+						reply(passwords.ErrNoPassword)
+					default:
+						go func() {
+							err := a.Passwords.Edit(c.Login, c.Username, c.Password)
+							e.Post(func() {
+								reply(err)
+								if err == nil {
+									list(w, c.Tab)
+								}
+							})
+						}()
+					}
 				})
 			default:
 				return false
