@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Passwords: the key, its panel and the username at save</title>
+<style>
+:root{--frame:#cfe3e0;--accent:#0f766e;--on-accent:#fff;--accent-tint:rgba(15,118,110,.08);--accent-soft:rgba(15,118,110,.18);--bar:#f4f8f7;--surface:#fff;--text:#1f1f1f;--muted:#5c6270;--icon:#4a4f58;--line:rgba(15,20,25,.12);--danger:#b3261e;--page:#f1f2f4;--shadow:0 8px 28px rgba(16,24,40,.14),0 1px 3px rgba(16,24,40,.08)}
+.dark{--frame:#17403c;--accent:#5fd4c8;--on-accent:#06201d;--accent-tint:rgba(95,212,200,.1);--accent-soft:rgba(95,212,200,.22);--bar:#1b2423;--surface:#242b2a;--text:#ececec;--muted:#a4abb3;--icon:#c2c7cd;--line:rgba(255,255,255,.14);--danger:#f2b8b5;--page:#111514;--shadow:0 8px 28px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.4)}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 -apple-system,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;background:#f1f2f4}
+.mock{display:none;padding:24px;background:var(--page);color:var(--text)}.mock.on{display:inline-block}
+.win{width:760px;height:430px;border:4px solid var(--frame);border-radius:14px;background:var(--bar);overflow:hidden;display:flex;flex-direction:column}
+.top{height:48px;display:flex;align-items:center;gap:8px;padding:0 12px;flex:none}
+.dots{display:flex;gap:8px;width:64px}.dots i{width:12px;height:12px;border-radius:50%;background:#ec6a5e}.dots i:nth-child(2){background:#f4bf4f}.dots i:nth-child(3){background:#61c554}
+.field{flex:1;height:32px;border:1px solid var(--line);background:var(--surface);border-radius:8px;display:flex;align-items:center;gap:4px;padding:0 6px 0 12px;font-size:13px;position:relative}
+.field .url{flex:1;color:var(--text)}.field .url span{color:var(--muted)}
+.ib{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:var(--icon);position:relative;flex:none}
+.ib.open{background:var(--accent-tint);color:var(--accent)}
+.ib svg,.ic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.badge{position:absolute;right:-5px;bottom:-4px;min-width:13px;height:13px;padding:0 3px;border-radius:7px;background:var(--accent);color:var(--on-accent);font-size:9px;font-weight:700;line-height:13px;text-align:center;box-shadow:0 0 0 1.5px var(--surface)}
+.page{flex:1;margin:0 4px 4px;background:var(--surface);border-radius:8px;box-shadow:inset 0 0 0 1px var(--line);padding:40px 48px;color:var(--muted)}
+.page h1{font-size:20px;margin:0 0 16px;color:var(--text)}
+.page .f{width:260px;height:34px;border:1px solid var(--line);border-radius:6px;margin-bottom:10px}
+.panel{position:absolute;right:0;top:38px;width:340px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:8px;color:var(--text);z-index:2}
+.panel h2{margin:0;font-size:14px;font-weight:600}
+.panel .site{margin:0 0 4px;color:var(--muted);font-size:12px}.panel .site b{color:var(--text)}
+.row{display:flex;align-items:center;gap:8px;min-height:32px}
+.row .who{flex:1;min-width:0;display:flex;flex-direction:column}
+.row .u{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .p{font-size:12px;color:var(--muted);letter-spacing:1px}
+.row .p.mono{font-family:ui-monospace,Menlo,monospace;letter-spacing:0;color:var(--text)}
+.ic{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;color:var(--icon);flex:none}
+.ic.lead{width:16px;height:16px}
+.sep{border:0;border-top:1px solid var(--line);margin:4px -16px}
+.foot{font-size:13px;color:var(--accent);height:28px;display:flex;align-items:center}
+.inp{height:32px;border:1px solid var(--line);border-radius:6px;padding:0 10px;display:flex;align-items:center;font-size:13px;flex:1;background:var(--surface)}
+.inp.focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.lab{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px;flex:1}
+.btns{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:4px}
+.btn{height:32px;padding:0 12px;border-radius:6px;display:inline-flex;align-items:center;font-size:13px;border:1px solid var(--line)}
+.btn.p{background:var(--accent);color:var(--on-accent);border-color:transparent}.btn.q{color:var(--muted);border-color:transparent;padding:0 4px}
+.btn.l{margin-right:auto}
+.edit{display:flex;flex-direction:column;gap:8px;padding:8px;margin:0 -8px;border-radius:8px;background:var(--accent-tint)}
+.note{font:12px/1.4 -apple-system,sans-serif;color:var(--muted);margin:0 0 12px;max-width:760px}
+.phone{width:360px;height:640px;border:4px solid var(--frame);border-radius:28px;background:var(--bar);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.phone .pg{flex:1;background:var(--surface);padding:24px;color:var(--muted)}
+.phone .pill{height:44px;margin:8px 12px;border-radius:22px;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 16px;font-size:14px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.32)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:16px 16px 0 0;padding:8px 0 16px;color:var(--text)}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 8px}
+.sheet h2{font-size:16px;margin:8px 20px 2px}.sheet .sub{font-size:13px;color:var(--muted);margin:0 20px 8px}
+.srow{min-height:52px;display:flex;align-items:center;gap:14px;padding:0 20px;font-size:15px}
+.srow .n{margin-left:auto;color:var(--muted);font-size:14px}
+.srow .who{flex:1;min-width:0;display:flex;flex-direction:column}.srow .u{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.srow .p{font-size:13px;color:var(--muted);letter-spacing:1px}
+.srow .ic{width:44px;height:44px}.srow .ic.lead{width:20px;height:20px}
+</style>
+</head>
+<body>
+<template id="key"><svg viewBox="0 0 16 16"><circle cx="5.25" cy="10.75" r="3.25"/><path d="M7.6 8.4 13.75 2.25M11 5l1.75 1.75M13 3l1.5 1.5"/></svg></template>
+<template id="star"><svg viewBox="0 0 16 16"><path d="m8 2 1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1L2 6.3l4.2-.5z"/></svg></template>
+<template id="eye"><svg viewBox="0 0 16 16"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></template>
+<template id="eyeoff"><svg viewBox="0 0 16 16"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path d="M2.5 13.5l11-11"/></svg></template>
+<template id="copy"><svg viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg></template>
+<template id="pen"><svg viewBox="0 0 16 16"><path d="M2.5 13.5l.6-3L10.6 3a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L5.5 12.9z"/><path d="M9.5 4.1l2.4 2.4"/></svg></template>
+<template id="person"><svg viewBox="0 0 16 16"><circle cx="8" cy="5.25" r="2.75"/><path d="M2.75 14a5.25 5.25 0 0 1 10.5 0"/></svg></template>
+<template id="lock"><svg viewBox="0 0 16 16"><path d="M5 7V5a3 3 0 0 1 6 0v2M3.75 7h8.5v6.5h-8.5z"/></svg></template>
+
+<template id="winstart"><div class="top"><div class="dots"><i></i><i></i><i></i></div><div class="field"><span class="url">shop.example.com<span>/account/sign-in</span></span></div></div></template>
+
+<!-- k1: the key with its count, closed -->
+<div class="mock" id="k1"><p class="note">1. The key at the address field's right end, when this site has saved passwords: a badge with how many, from 1, "9+" past nine.</p>
+<div class="win"><div class="top"><div class="dots"><i></i><i></i><i></i></div><div class="field"><span class="url">shop.example.com<span>/account/sign-in</span></span><span class="ib" data-i="key"><span class="badge">2</span></span><span class="ib" data-i="star"></span></div></div>
+<div class="page"><h1>Sign in</h1><div class="f"></div><div class="f"></div></div></div></div>
+
+<!-- k2: the panel open -->
+<div class="mock" id="k2"><p class="note">2. A click on the key opens the site's saved passwords. Show and Copy ask for the device's check, as in Settings. Nothing here fills the page.</p>
+<div class="win"><div class="top"><div class="dots"><i></i><i></i><i></i></div><div class="field"><span class="url">shop.example.com<span>/account/sign-in</span></span><span class="ib open" data-i="key"><span class="badge">2</span></span><span class="ib" data-i="star"></span>
+<div class="panel"><h2>Passwords for shop.example.com</h2><p class="site">Showing or copying one asks for Touch ID or your password.</p>
+<div class="row"><span class="who"><span class="u">asha@example.org</span><span class="p">••••••••••</span></span><span class="ic" data-i="eye"></span><span class="ic" data-i="copy"></span><span class="ic" data-i="pen"></span></div>
+<div class="row"><span class="who"><span class="u">asha.work</span><span class="p mono">tulip-Harbor-42-violet</span></span><span class="ic" data-i="eyeoff"></span><span class="ic" data-i="copy"></span><span class="ic" data-i="pen"></span></div>
+<hr class="sep"><span class="foot">Manage passwords…</span></div></div></div>
+<div class="page"><h1>Sign in</h1><div class="f"></div><div class="f"></div></div></div></div>
+
+<!-- k3: a row in Edit -->
+<div class="mock" id="k3"><p class="note">3. If you meant changing a saved one: the pencil turns its row into fields, after the device's check. Save keeps it; Cancel or Escape leaves it as it was.</p>
+<div class="win"><div class="top"><div class="dots"><i></i><i></i><i></i></div><div class="field"><span class="url">shop.example.com<span>/account/sign-in</span></span><span class="ib open" data-i="key"><span class="badge">2</span></span><span class="ib" data-i="star"></span>
+<div class="panel"><h2>Passwords for shop.example.com</h2><p class="site">Showing or copying one asks for Touch ID or your password.</p>
+<div class="edit"><label class="lab">Username<span class="inp focus">asha@example.org</span></label><label class="lab">Password<span class="inp" style="font-family:ui-monospace,Menlo,monospace">correct-horse-7-staple</span></label><div class="btns"><span class="btn">Cancel</span><span class="btn p">Save</span></div></div>
+<div class="row"><span class="who"><span class="u">asha.work</span><span class="p">••••••••••</span></span><span class="ic" data-i="eye"></span><span class="ic" data-i="copy"></span><span class="ic" data-i="pen"></span></div>
+<hr class="sep"><span class="foot">Manage passwords…</span></div></div></div>
+<div class="page"><h1>Sign in</h1><div class="f"></div><div class="f"></div></div></div></div>
+
+<!-- k4: the save panel with the username as a field -->
+<div class="mock" id="k4"><p class="note">4. If you meant the name at save time: the offer's username is a field you can correct before Save. Enter still saves at once. A name already saved for the site turns Save into Update.</p>
+<div class="win"><div class="top"><div class="dots"><i></i><i></i><i></i></div><div class="field"><span class="url">shop.example.com<span>/account</span></span><span class="ib open" data-i="key"></span><span class="ib" data-i="star"></span>
+<div class="panel"><h2>Save password?</h2><p class="site">For <b>shop.example.com</b></p>
+<label class="lab">Username<span class="inp">asha@example.org</span></label>
+<div class="row"><span class="ic lead" data-i="lock"></span><span class="who"><span class="p">••••••••</span></span><span class="btn q">Show</span></div>
+<div class="btns"><span class="btn q l">Never for this site</span><span class="btn">Not now</span><span class="btn p">Save</span></div></div></div></div>
+<div class="page"><h1>Welcome back, Asha</h1></div></div></div>
+
+<!-- p1: the phone's site sheet with a Passwords row -->
+<div class="mock" id="p1"><p class="note" style="max-width:360px">5. On a phone: the site sheet, from a tap on the lock, has a Passwords row with the count. The two rows under it stand in for the sheet's own.</p>
+<div class="phone"><div class="pg">Sign in</div><div class="pill"><span class="ic lead" data-i="lock"></span>shop.example.com</div><div class="scrim"></div>
+<div class="sheet"><div class="grab"></div><h2>shop.example.com</h2><p class="sub">Connection is secure</p>
+<div class="srow"><span class="ic lead" data-i="key"></span>Passwords<span class="n">2 ›</span></div>
+<div class="srow"><span class="ic lead" data-i="eye"></span>Permissions<span class="n">›</span></div>
+<div class="srow"><span class="ic lead" data-i="copy"></span>Site settings<span class="n">›</span></div></div></div></div>
+
+<!-- p2: the phone's list -->
+<div class="mock" id="p2"><p class="note" style="max-width:360px">6. It opens the same list as a sheet.</p>
+<div class="phone"><div class="pg">Sign in</div><div class="pill"><span class="ic lead" data-i="lock"></span>shop.example.com</div><div class="scrim"></div>
+<div class="sheet"><div class="grab"></div><h2>Passwords for shop.example.com</h2><p class="sub">Showing or copying one asks for your screen lock.</p>
+<div class="srow"><span class="who"><span class="u">asha.raghunathan.personal@example.org</span><span class="p">••••••••••</span></span><span class="ic" data-i="eye"></span><span class="ic" data-i="copy"></span><span class="ic" data-i="pen"></span></div>
+<div class="srow"><span class="who"><span class="u">asha.work</span><span class="p">••••••••••</span></span><span class="ic" data-i="eye"></span><span class="ic" data-i="copy"></span><span class="ic" data-i="pen"></span></div>
+<div class="srow" style="color:var(--accent)">Manage passwords…</div></div></div></div>
+
+<script>
+for (const el of document.querySelectorAll('[data-i]')) el.prepend(document.getElementById(el.dataset.i).content.cloneNode(true));
+const q = new URLSearchParams(location.search);
+document.getElementById(q.get('m') || 'k1').classList.add('on');
+if (q.get('dark')) document.getElementById(q.get('m') || 'k1').classList.add('dark');
+</script>
+</body>
+</html>
