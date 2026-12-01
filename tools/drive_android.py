@@ -3468,6 +3468,52 @@ def blocking():
         clear_data()
 
 
+def unsafe_in_native():
+    """A dangerous site in the native Mobile shell, as blocking checks it in the web one: with
+    our test lists on, malware.blocking.test is refused before it is asked, under Go's notice
+    with Go back and Open anyway; opened anyway, the address says Dangerous with the warning,
+    never the lock."""
+    if adb("shell", "settings", "get", "secure", "enabled_accessibility_services").strip() not in ("", "null"):
+        talkback(False)
+    clear_data()
+    try:
+        adb("shell", "settings", "put", "global", "http_proxy", "127.0.0.1:%d" % PORT)
+        profile_file("prefs.json", TEST_LISTS)
+        use_shell("mkshell")
+        launch()
+        lists_ready(TEST_UNITS, 180)
+        go(BASE + "/a")
+        until(lambda: "localhost/a" in seen)
+        del seen[:]
+        unsafe = "malware.%s" % LISTED
+        go("http://%s/unsafe" % unsafe)
+        said = until(lambda: find("shell", text=lambda t: bool(t) and (unsafe + " may harm your device") in t), 15)
+        back, anyway = named("shell", "Go back"), named("shell", "Open anyway")
+        shot("native-unsafe-notice")
+        reached = [s for s in seen if s.startswith(unsafe)]
+        check("in the native shell, %s is refused before it is asked, under Go's notice with Go back and Open anyway" % unsafe,
+              said is not None and back is not None and anyway is not None and not reached,
+              "notice %s, Go back %s, Open anyway %s, the server was asked for %s; the shell says %s"
+              % (said is not None, back is not None, anyway is not None, reached, shown_words("shell")[:240]))
+        if anyway is None:
+            return
+        tap(middle(anyway))
+        opened = until(lambda: any(s.startswith(unsafe + "/unsafe") for s in seen) and named("shell", "Open anyway") is None
+                       and find("page", text=lambda t: bool(t) and "test lists name" in t) is not None, 15)
+        marked = until(lambda: named("shell", "Dangerous"), 10)
+        shot("native-opened-anyway")
+        check("in the native shell, Open anyway opens it, and the address says Dangerous", opened and marked is not None,
+              "opened %s; the shell says %s" % (bool(opened), shown_words("shell")[:240]))
+    except TimeoutError:
+        STOPPED["unsafe_in_native"] = keep_evidence("stopped-unsafe-in-native", "unsafe_in_native")
+        raise
+    finally:
+        adb("shell", "settings", "put", "global", "http_proxy", ":0")
+        adb("shell", "cmd", "statusbar", "collapse")
+        use_shell("")
+        clear_data()
+
+
 def test_lists_on_the_phone():
     profile_file("prefs.json", TEST_LISTS)
     launch()
@@ -4325,7 +4371,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_failed_load_has_details, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print("--- part " + part.__name__, flush=True)
