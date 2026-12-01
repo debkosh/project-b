@@ -44,8 +44,14 @@ async function inShell(browser, id, viewport, hasTouch) {
   await fire('download', url, { tab });
   check(`${id}: the first download saves with no question`, await until(async () => first.test(await saved()), 10000), await saved());
 
+  // A shell whose Downloads list peeks as a download starts has put it away again, by itself,
+  // before the question: the held one has not started, so it must not peek for it.
+  const list = w.ui.getByRole('dialog', { name: 'Downloads' });
+  await until(async () => !(await list.isVisible()), 10000);
   const card = w.ui.getByRole('dialog', { name: question });
   await fire('download', `${url}#pb-download=Annual%20report`, { tab });
+  await settle(w.page);
+  check(`${id}: and the held download doesn't open the Downloads list`, !(await list.isVisible()));
   check(`${id}: the same address again asks first, with Download again and Open`,
     (await until(() => card.isVisible())) &&
       JSON.stringify(await card.getByRole('button').allInnerTexts()) === JSON.stringify(['Download again', 'Open']),
@@ -69,6 +75,24 @@ async function inShell(browser, id, viewport, hasTouch) {
   await w.page.keyboard.press('Escape');
   await settle(w.page);
   check(`${id}: Escape saves nothing`, await until(async () => !(await card.isVisible())) && copy.test(await saved()), await saved());
+
+  // One still downloading: asked too, with Show, which opens the Downloads page.
+  const running = 'https://files.example/q/raw-footage.mov';
+  await fire('download', running, { tab });
+  await fire('downloadsStall');
+  await until(async () => !(await list.isVisible()), 10000);
+  const runningCard = w.ui.getByRole('dialog', { name: 'raw-footage.mov is already downloading' });
+  await fire('download', running, { tab });
+  check(`${id}: one still downloading asks with Download again and Show`,
+    (await until(() => runningCard.isVisible())) &&
+      JSON.stringify(await runningCard.getByRole('button').allInnerTexts()) === JSON.stringify(['Download again', 'Show']),
+    JSON.stringify(await runningCard.getByRole('button').allInnerTexts()));
+  await settle(w.page);
+  check(`${id}: and doesn't open the Downloads list either`, !(await list.isVisible()));
+  await shots(w.page, `${id}-running`);
+  await runningCard.getByRole('button', { name: 'Show' }).click();
+  check(`${id}: Show opens the Downloads page`, await until(async () => !(await runningCard.isVisible()) &&
+    (await regions()).tabs.some((t) => /downloads/.test(t.url || '') || t.page === 'downloads')), JSON.stringify((await regions()).tabs.map((t) => t.url)));
   check(`${id}: no errors in the page`, w.errors.length === 0, w.errors.join(' | '));
   await w.page.close();
   await lib.stop();
