@@ -790,8 +790,8 @@
     "id": "safe-browsing",
     "name": "Safe Browsing",
     "api": "Malware and phishing warnings",
-    "status": {"mac": "works", "linux": "absent", "android": "absent"},
-    "why": "Our own, from open lists checked on the device (docs/blocking.md); Linux and Android until their runs pass",
+    "status": {"mac": "works", "linux": "works", "android": "absent"},
+    "why": "Our own, from open lists checked on the device (docs/blocking.md); Android until its run passes",
     "needs": ["build"],
     "test": ["basics:28", "basics:42"]
   }
