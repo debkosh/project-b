@@ -1468,7 +1468,7 @@
     const button = el('button', 'fold');
     button.type = 'button';
     button.setAttribute('aria-expanded', String(state.unfolded));
-    button.append(el('span', 'fold-text', `Other videos on this page (${count})`));
+    button.append(el('span', 'fold-text', `Other videos (${count})`));
     button.insertAdjacentHTML('beforeend', icon('chevron'));
     button.addEventListener('click', () => {
       state.unfolded = !state.unfolded;

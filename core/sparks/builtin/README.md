@@ -122,7 +122,7 @@ what it says, as on the desktop), and its Download a round icon button.
   `"ep_no": "12"`, or such words) (`episodeOf`, `episodeNear`).
 - **The one playing first.** A page of episodes names some 60 videos and plays one. The
   row in use (above), else the row of the page's largest video in sight, leads the list,
-  and the rest fold under it, "Other videos on this page (57)", closed until a tap
+  and the rest fold under it, "Other videos (57)", closed until a tap
   (`leadOf`); the panel opens folded again each time. The head counts them all, and
   Download all and Select's All take the folded rows as any. With no such row the list
   is flat, as before.
