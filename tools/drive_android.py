@@ -2876,6 +2876,24 @@ def the_page_renderer_dies():
     # holds the killed renderer's own lines, and its app sections the app's alone. Granted
     # before the start: Android ends an app that gets READ_LOGS, which gives it the log group.
     adb("shell", "pm", "grant", PACKAGE, "android.permission.READ_LOGS")
+    try:
+        page_renderer_dies()
+    finally:
+        # Taken back whatever the steps did, as a later part would otherwise meet Android's
+        # question about the log, over its own screen (both emulators, 2026-12-02).
+        adb("shell", "pm", "revoke", PACKAGE, "android.permission.READ_LOGS")
+
+
+def allow_every_log(timeout):
+    """From Android 13 an app that reads every app's log asks the person first, once a run:
+    the report gathers the log as it is made, when Details opens it."""
+    if int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0) >= 33:
+        consent = system_button("Allow one-time access", timeout)
+        if consent is not None:
+            tap(middle(consent))
+
+
+def page_renderer_dies():
     launch()
     go(BASE + "/a")
     asked("/a")
@@ -2893,22 +2911,25 @@ def the_page_renderer_dies():
           "marked %s, alive %s, renderers %s killed %s now %s" % (bool(marked), alive(), before, before[1:], renderers()))
     shot("16-after-page-renderer-kill")
     # Its report says how it ended: content's word for a renderer that died while in use, and
-    # the page's origin, not its address. Before, it said "exited abnormally", next to the
-    # whole address (Sudipta's page crash on Google, 2026-11-26).
-    reports = lambda: set(re.findall(r"project-b-report-[\w-]+\.txt", adb("shell", "ls", "/sdcard/Download/")))
+    # the page's whole address, as the person reads a report before choosing whom to send it
+    # to. Before, it said "exited abnormally" (Sudipta's page crash on Google, 2026-11-26).
+    # The notice's Details opens it in the Report tab, whose Save report keeps it in Downloads
+    # (docs/crash-and-error-reports.md).
+    reports = lambda: set(re.findall(r"project-b-report-[\w.-]+\.txt", adb("shell", "ls", "/sdcard/Download/")))
     had = reports()
-    tap(middle(see("shell", text="Save report")))
-    # From Android 13 an app that reads every app's log asks the person first, once a run.
-    sdk = int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0)
-    if sdk >= 33:
-        consent = system_button("Allow one-time access", 10)
-        if consent is not None:
-            tap(middle(consent))
+    tap(middle(first(lambda: find("shell", text="Details"), lambda: find("shell", label="Details"))))
+    allow_every_log(10)
+    in_report = lambda words: first(lambda: find("page", text=words), lambda: find("page", label=words))
+    check("the crashed page's Details opens the Report tab, which says nothing has been sent",
+          until(lambda: in_report("This is everything the report holds. Nothing has been sent."), 20) is not None)
+    tap(middle(until(lambda: in_report("Save report"), 10)))
+    # Saved, the report is made again, and the log read again if Android asks once more.
+    allow_every_log(3)
     saved = until(lambda: (reports() - had) or None, 20)
     report = until(lambda: adb("shell", "cat", "/sdcard/Download/" + sorted(saved)[-1]) or None, 10) if saved else None
     children = (report or "").split("== Processes that crashed (crashes.log)")[-1].split("\n==")[0]
-    check("a page crash's report says the renderer ended while in use, with its page's origin only",
-          any("renderer ended while in use" in l and l.endswith(", " + url("/a").rsplit("/", 1)[0]) for l in children.splitlines()),
+    check("a page crash's report says the renderer ended while in use, with its page's address",
+          any("renderer ended while in use" in l and l.endswith(", " + url("/a")) for l in children.splitlines()),
           children.strip()[-400:] or "no report saved")
     section = lambda title: (report or "").split("== " + title)[-1].split("\n==")[0] if "== " + title in (report or "") else ""
     ended = section("The children that crashed in this run")
@@ -2919,11 +2940,58 @@ def the_page_renderer_dies():
     own = section("The app's log, its end")
     check("and its app's log holds the app's lines alone, none of Android's own",
           own.strip() != "" and system != "" and not re.search(r"\(\s*%s\):" % system, own), "system_server is %s" % system)
+    # The Report tab's ← brings the crashed page back.
+    tap(middle(first(lambda: find("page", label="Back"), lambda: find("page", text="Back"))))
+    status(url("/a"), "Crashed")
     served.clear()
     menu("Reload")
     check("reload recovers after a crash", asked("/a"), str(served))
     shot("17-reloaded-after-crash")
-    adb("shell", "pm", "revoke", PACKAGE, "android.permission.READ_LOGS")
+
+
+def a_failed_load_has_details():
+    """A page that can't load, a port nothing listens on, gets Details on its notice, which
+    opens its report: the error, and the net log's own account of the request
+    (docs/crash-and-error-reports.md)."""
+    launch()
+    # Port 81, on which nothing listens: Chromium blocks 9, as it does other well-known ports,
+    # and its error is then ERR_UNSAFE_PORT, not a refused connection.
+    go("http://127.0.0.1:81/refused")
+    check("a refused load shows its notice, with Details",
+          until(lambda: first(lambda: find("shell", text="Details"), lambda: find("shell", label="Details")), 20) is not None)
+    tap(middle(first(lambda: find("shell", text="Details"), lambda: find("shell", label="Details"))))
+    in_report = lambda words: first(lambda: find("page", text=lambda t: words in (t or "")), lambda: find("page", label=lambda t: words in (t or "")))
+    check("its report names the error, and has the net log's account of the request",
+          until(lambda: (in_report("ERR_CONNECTION_REFUSED") is not None and in_report("URL_REQUEST") is not None) or None, 30) is not None)
+    shot("16a-failed-load-report")
+
+
+def a_renderer_check_fails():
+    """A page's renderer that fails a CHECK, as content's chrome://checkcrash makes it, leaves a
+    crash dump (crashpad, docs/crash-and-error-reports.md), and the crashed page's Details shows
+    the dump's process, Chromium's message and the frames of the thread that crashed. Run once
+    without crashpad, the dump's checks fail."""
+    launch()
+    go(BASE + "/a")
+    asked("/a")
+    see("page", label="to b")
+    go("chrome://checkcrash")
+    check("a page whose renderer fails a CHECK is marked Crashed, and the app lives",
+          status(url("/a"), "Crashed") and alive())
+    tap(middle(first(lambda: find("shell", text="Details"), lambda: find("shell", label="Details"))))
+    in_report = lambda words: first(lambda: find("page", text=words), lambda: find("page", label=words))
+    until(lambda: in_report("Save report"), 20)
+    reports = lambda: set(re.findall(r"project-b-report-[\w.-]+\.txt", adb("shell", "ls", "/sdcard/Download/")))
+    had = reports()
+    tap(middle(in_report("Save report")))
+    saved = until(lambda: (reports() - had) or None, 20)
+    report = until(lambda: adb("shell", "cat", "/sdcard/Download/" + sorted(saved)[-1]) or None, 10) if saved else ""
+    dumps = (report or "").split("== Crash dumps")[-1].split("\n==")[0] if "== Crash dumps" in (report or "") else ""
+    check("its report has the crash dump, from the renderer, with Chromium's message",
+          "Process: renderer" in dumps and "Check failed" in dumps, dumps.strip()[:600] or "no dump section")
+    check("and the frames of the thread that crashed, each as module and offset",
+          re.search(r"#00 0x[0-9a-f]+ \S+\.so\+0x[0-9a-f]+", dumps) is not None, dumps.strip()[:600])
+    shot("16b-renderer-check-report")
 
 
 def the_shell_renderer_dies():
@@ -4178,7 +4246,7 @@ def main():
     clear_data()
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_failed_load_has_details, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
