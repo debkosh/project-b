@@ -64,6 +64,14 @@ agreed.
 - **Rosetta.** Clang under Rosetta crashes now and then; `build-content-shell.sh` retries
   those steps.
 - **amd64 in step 7, in `pb` too.** The same scripts, into `out/linux-x64`.
+- **Codecs.** H.264 and AAC are built in, as on the Mac and Android: `engine-build.sh` sets
+  `proprietary_codecs = true` and `ffmpeg_branding = "Chrome"`, so Chromium's own ffmpeg,
+  linked into the engine, decodes them. Chromium's own Flathub Flatpak builds its codecs the
+  same way, as its own extension. Flathub's `org.freedesktop.Platform.ffmpeg-full`, which
+  ships no codec with the app, serves apps that link the runtime's libavcodec, which
+  Chromium's media code doesn't by default (an unbundled build would, and would break as the
+  two versions drift). His call, 2026-12-01: build them in, and check the licensing later
+  (Open, 3).
 
 ## 2. The window
 
@@ -713,6 +721,8 @@ Pictures come from Tart's VNC server (`vm.sh vnc capture`), so no window opens o
    from the sandbox; the choice needs our engine, since content_shell has no dialog.
 2. **The GPU process's sandbox under zypak**: no Chromium seccomp in the spike's VM, on
    software GL. Check on real hardware whether Chrome's Flatpak is the same.
+3. **Codec licensing**: H.264 and AAC are built into the Linux build (1, "Codecs"). Check
+   their licensing before wider Linux distribution.
 
 ## Sources
 
