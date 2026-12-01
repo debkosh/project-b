@@ -273,17 +273,20 @@ function serve(handler) {
   check('a stream the player loaded, named nowhere in the page, is found from the page\'s resource timing', await settled(1), await rows());
   let r = (await rows()) || [];
   check('one row for the stream, by its best quality, not one for each playlist it names', r.length === 1 && r[0].label === 'Video · 90p' && r[0].host.startsWith(new URL(cdn).host + '/'), r);
-  check('its line under the name is its whole address, with no scheme, and the address is its title too',
-    !!r[0]?.title && r[0].host === r[0].title.replace(/^https?:\/\//, '').replace(/#.*/, ''), r[0]);
+  check('its line under the name is its address, with no scheme or query, and the whole address is its title',
+    !!r[0]?.title && r[0].host === r[0].title.replace(/^https?:\/\//, '').replace(/[?#].*/, ''), r[0]);
   const line = () => page.evaluate(() => {
     const sub = widget().querySelector('.row .sub.address');
     const site = sub.querySelector('.site');
-    const rest = sub.querySelector('.rest');
-    return { clamp: getComputedStyle(sub).webkitLineClamp, wrap: getComputedStyle(sub).whiteSpace, role: sub.getAttribute('role'),
-      site: site.textContent, siteColour: getComputedStyle(site).color, restColour: getComputedStyle(rest).color };
+    const start = sub.querySelector('.start');
+    const end = sub.querySelector('.end');
+    return { display: getComputedStyle(sub).display, wrap: getComputedStyle(sub).whiteSpace, role: sub.getAttribute('role'),
+      site: site.textContent, end: end?.textContent, path: new URL(sub.title).pathname, cut: start ? getComputedStyle(start).textOverflow : '',
+      siteColour: getComputedStyle(site).color, restColour: getComputedStyle(start).color };
   });
   const desk = await line();
-  check('on the desktop the address wraps to two lines at most, with no tap to open it', desk.clamp === '2' && desk.wrap === 'normal' && desk.role === null, desk);
+  check('on the desktop the address is one line, its path cut in the middle so its end shows whole, with no tap to open it',
+    desk.display === 'flex' && desk.wrap === 'nowrap' && desk.cut === 'ellipsis' && desk.end === desk.path.slice(-14) && desk.role === null, desk);
   check('its site in the text\'s colour, the rest muted', desk.site === new URL(cdn).host && desk.siteColour !== desk.restColour, desk);
   check('its sound is a playlist of its own, so Download is the whole stream\'s playlist, which the browser saves at its best with its sound', r[0]?.download === `${cdn}/split/master.m3u8#pb-download`, r[0]?.download);
   let items = await menuOf(0);

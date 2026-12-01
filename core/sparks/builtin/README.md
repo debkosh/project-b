@@ -50,10 +50,12 @@ over what it says, as on the desktop), and its Download a round icon button.
   doesn't count as the page loading it.
 - **Each row** is one video: its type and height where the page says them ("MP4 · 720p"),
   else "Video 1", or its episode where one is known ("Episode 12 · 720p", below), and under
-  it its whole address, with no scheme, its site in the text's colour and the rest muted, so
-  an ad's video beside the page's own reads at a glance (his ask): on the desktop two lines
-  at most, the whole one in its title; on a phone one line, which a tap opens to the whole
-  address and folds again ("Show the whole address", a button with its state). Download is a plain link to the file with
+  it its address, with no scheme, its site in the text's colour and the rest muted, so an
+  ad's video beside the page's own reads at a glance (his ask): one line, cut in the middle,
+  the site whole, the path's start to an ellipsis and its last 14 characters, the file's
+  name, whole, its query left out; the whole address is its title, and on a phone a tap
+  opens the line to the whole address and folds it again ("Show the whole address", a button
+  with its state). The desktop's panel is 460px wide for it. Download is a plain link to the file with
   `#pb-download` on its end, which Project B saves as a download from the page, another
   site's file too, so the browser's own Downloads takes it over, with its Pause, Cancel and
   Retry; a right click or a long press on it has the browser's link menu. A tap turns it to

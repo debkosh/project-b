@@ -1021,7 +1021,9 @@
       position: fixed;
       right: 20px;
       bottom: 68px;
-      width: min(360px, calc(100vw - 40px));
+      /* Wide enough for an address on one line beside a row's Download, cut in the middle
+         (ux, for his full addresses). */
+      width: min(460px, calc(100vw - 40px));
       max-height: min(480px, calc(100vh - 96px));
       display: flex;
       flex-direction: column;
@@ -1069,16 +1071,14 @@
     .label, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .label { font-weight: 500; }
     .sub, .note { font-size: 12px; color: var(--muted); }
-    /* A row's whole address, its site in the text's colour, so an ad's beside an episode's
-       reads at a glance: two lines at most, the rest in its title. */
-    .sub.address {
-      white-space: normal;
-      overflow-wrap: anywhere;
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-    }
+    /* A row's address on one line, its site in the text's colour, so an ad's beside an
+       episode's reads at a glance: the site whole, the path's start cut where it must be,
+       and its end, the file's name, whole. Opened, the whole address, wrapping. */
+    .sub.address { display: flex; }
+    .address .site, .address .end { flex: none; }
+    .address .start { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .address .site { color: var(--text); }
+    .sub.address.open { display: block; white-space: normal; }
     /* An expired row's note is its only news, its Download gone: the red of the menu's line. */
     .note.expired { color: var(--danger); }
     .btn {
@@ -1230,8 +1230,7 @@
          be saved, which keeps its host as on the desktop. */
       .row:not(.unsaved) .text:has(.note) .sub { display: none; }
       /* One line, which a tap opens to the whole address and folds again. */
-      .sub.address { display: block; white-space: nowrap; cursor: pointer; }
-      .sub.address.open { white-space: normal; }
+      .sub.address { cursor: pointer; }
       .sub.address:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
       .row .btn {
         width: 48px;
@@ -1333,32 +1332,42 @@
   // A phone's sheet, as the styles' own query says: its rows' addresses open on a tap.
   const PHONE = '(pointer: coarse), (max-width: 599px)';
 
-  // The address a row shows: its site, then the rest, with no scheme and no fragment.
+  // The address a row shows: its site, then its path and its query, with no scheme and no
+  // fragment.
   function shownAddress(url) {
     try {
       const u = new URL(url);
-      return { site: u.host, rest: u.pathname + u.search };
+      return { site: u.host, path: u.pathname, query: u.search };
     } catch {
-      return { site: url, rest: '' };
+      return { site: url, path: '', query: '' };
     }
   }
 
-  // The line under a row's name: its whole address, which a person reads to tell an ad's
-  // video from the page's own (his ask). The desktop shows two lines and the whole one as
-  // its title; a phone shows one, and a tap on it opens it to the whole address and folds
-  // it again.
+  // How much of a path's end a cut line keeps whole: enough for a file's name.
+  const ADDRESS_END = 14;
+
+  // The line under a row's name: its address, which a person reads to tell an ad's video
+  // from the page's own (his ask). One line, cut in the middle, so the site and the file's
+  // name show on every row: the site, the path's start up to an ellipsis where it must be
+  // cut, and the path's last ADDRESS_END characters, its query left out. The whole address
+  // is its title; on a phone a tap opens it to the whole address and folds it again.
   function addressEl(row, opens) {
     const line = el('div', 'sub address');
     const fill = () => {
-      const { site, rest } = shownAddress(row.url);
-      // A break is offered after each / - ? & = and so on, so the line wraps there and
-      // splits a long token only where it must.
-      const tail = el('span', 'rest');
-      rest.split(/(?<=[\/\-?&=._~])/).forEach((part, i) => {
-        if (i) tail.append(document.createElement('wbr'));
-        tail.append(part);
-      });
-      line.replaceChildren(el('span', 'site', site), tail);
+      const { site, path, query } = shownAddress(row.url);
+      if (line.classList.contains('open')) {
+        // A break is offered after each / - ? & = and so on, so the line wraps there and
+        // splits a long token only where it must.
+        const tail = el('span', 'rest');
+        (path + query).split(/(?<=[\/\-?&=._~])/).forEach((part, i) => {
+          if (i) tail.append(document.createElement('wbr'));
+          tail.append(part);
+        });
+        line.replaceChildren(el('span', 'site', site), tail);
+        return;
+      }
+      const cut = Math.max(0, path.length - ADDRESS_END);
+      line.replaceChildren(el('span', 'site', site), el('span', 'start', path.slice(0, cut)), el('span', 'end', path.slice(cut)));
     };
     fill();
     line.title = row.url;
@@ -1368,6 +1377,7 @@
       const open = state.opened.has(row.url);
       line.classList.toggle('open', open);
       line.setAttribute('aria-expanded', String(open));
+      fill();
     };
     line.setAttribute('role', 'button');
     line.tabIndex = 0;
