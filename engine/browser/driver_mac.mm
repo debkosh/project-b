@@ -466,20 +466,32 @@ bool ChooseMenu(const std::string& title, const std::string& path) {
 
 // The colour at the middle of the Dock icon's dot, or of where it goes: a tenth in from
 // the right and the bottom, and half the dot's quarter across. The bitmap counts y down
-// from the top. Its pixels are sRGB already, so they are read as they are.
+// from the top. The icon is drawn here into a bitmap of our own in sRGB, the dot's own
+// colour space, and its bytes are read as they are. Drawn for the main display instead, its
+// pixels were in that display's colours (a DELL P2217H's #4973cc for #5b7fd6, gate-ol), and
+// colorAtX, which reads a bitmap as Generic RGB whatever profile it carries, made that
+// #5a89d6 even when asked for sRGB (gate-nx, 2026-12-01).
 std::string DockDot() {
-  NSRect rect = NSMakeRect(0, 0, 200, 200);
-  NSBitmapImageRep* rep = [[NSBitmapImageRep alloc]
-      initWithCGImage:[NSApp.applicationIconImage CGImageForProposedRect:&rect
-                                                                 context:nil
-                                                                   hints:nil]];
-  // The icon is drawn for the main display, so its pixels are in that display's colours: on
-  // a DELL P2217H the profile's #5b7fd6 read #4973cc (gate-ol, 2026-11-30). Read in sRGB.
-  NSColor* c = [[rep colorAtX:rep.pixelsWide * 155 / 200 y:rep.pixelsHigh * 155 / 200]
-      colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-  return base::StringPrintf("#%02x%02x%02x", int(c.redComponent * 255 + 0.5),
-                            int(c.greenComponent * 255 + 0.5),
-                            int(c.blueComponent * 255 + 0.5));
+  NSBitmapImageRep* rep = [[[NSBitmapImageRep alloc]
+      initWithBitmapDataPlanes:nullptr
+                    pixelsWide:200
+                    pixelsHigh:200
+                 bitsPerSample:8
+               samplesPerPixel:4
+                      hasAlpha:YES
+                      isPlanar:NO
+                colorSpaceName:NSCalibratedRGBColorSpace
+                   bytesPerRow:0
+                  bitsPerPixel:0]
+      bitmapImageRepByRetaggingWithColorSpace:NSColorSpace.sRGBColorSpace];
+  [NSGraphicsContext saveGraphicsState];
+  NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+  [NSApp.applicationIconImage drawInRect:NSMakeRect(0, 0, 200, 200)];
+  [NSGraphicsContext restoreGraphicsState];
+  NSUInteger px[4] = {0};
+  [rep getPixel:px atX:155 y:155];
+  return base::StringPrintf("#%02lx%02lx%02lx", static_cast<unsigned long>(px[0]),
+                            static_cast<unsigned long>(px[1]), static_cast<unsigned long>(px[2]));
 }
 
 }  // namespace project_b::driver
