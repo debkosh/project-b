@@ -6,8 +6,8 @@
 // saving several at once: Select and its tick boxes, Download all, and the quality chosen;
 // streams whose server lets no script read them; and a page of episodes, whose one in use
 // takes the page's title; and a drama site's episode page: the video playing first with the
-// rest folded under it, each named by its episode, and no name from a heading over a hidden
-// video.
+// rest folded under it, each named by its episode, no name from a heading over a hidden
+// video, and an expired address found when its row's menu opens.
 // Run: node shell/e2e/video-downloader.cjs   (from the repo root)
 
 const fs = require('fs');
@@ -147,14 +147,17 @@ const pages = (cdn) => ({
     <script>Object.defineProperty(document.getElementById('second'), 'currentTime', { get: () => 12 });</script>`,
   '/tie': `<!doctype html><title>Tie</title><a href="${cdn}/tie.m3u8">A tie</a><a href="${cdn}/split/master.m3u8">Sound apart</a>`,
   // A drama site's episode page: the one it plays, episode 1, in sight; the next ones'
-  // videos kept out of sight, one under "Up next", one of no size, one off the page; and two
-  // playlists whose number only the page's data says.
+  // videos kept out of sight, one under "Up next", one of no size, one off the page; two
+  // playlists whose number only the page's data says; a link whose address has expired
+  // (403), and a playlist whose has (410).
   '/drama': `<!doctype html><title>A show: episode 1 - Films</title><meta property="og:site_name" content="Films"><meta property="og:title" content="A show">
     <h1>A show</h1>
     <video id=main src="${cdn}/show/ep1.mp4" style="width:640px;height:360px"></video>
     <div style="display:none"><h3>Up next</h3><video src="${cdn}/show/ep2.mp4"></video></div>
     <h3>Up next too</h3><video src="${cdn}/show/ep-3.mp4" style="width:0;height:0"></video>
     <section style="position:absolute;left:-9999px;top:0"><h3>Up next as well</h3><video src="${cdn}/show/ep_4.mp4"></video></section>
+    <a href="${cdn}/expired/episode-7.mp4">Episode 7</a>
+    <a href="${cdn}/expired/ep8.m3u8">Eight</a>
     <script>var settings = {"list":[{"episode":5,"name":"Next","url":"${cdn}/vod/abc/index.m3u8"},{"ep_no":"6","url":"${cdn}/vod/def/index.m3u8"}]};</script>
     <script>Object.defineProperty(document.getElementById('main'), 'currentTime', { get: () => 30 });</script>`,
   '/unsaved': `<!doctype html><title>Unsaved</title><a href="${cdn}/live.m3u8">live</a><a href="${cdn}/locked.m3u8">locked</a><a href="${cdn}/live-master.m3u8">live, by its master</a><a href="${cdn}/gone.m3u8">gone</a>`,
@@ -171,10 +174,19 @@ function serve(handler) {
   // The streams' server, another site than the page's as a video host is, which lets any
   // page's script read it, as one a player fetches from does.
   const asked = [];
+  // Every HEAD asked, by path.
+  const heads = [];
   const cdnServer = await serve((req, res) => {
     const url = new URL(req.url, 'http://x');
     asked.push(url.pathname);
+    if (req.method === 'HEAD') heads.push(url.pathname);
     if (!url.pathname.startsWith('/closed/')) res.setHeader('Access-Control-Allow-Origin', '*');
+    // An address whose token has run out: forbidden, or gone.
+    if (url.pathname.startsWith('/expired/')) {
+      res.statusCode = url.pathname.endsWith('.m3u8') ? 410 : 403;
+      res.end();
+      return;
+    }
     if (lists[url.pathname]) {
       res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
       res.end(lists[url.pathname]);
@@ -656,8 +668,10 @@ function serve(handler) {
   check('of two files, the one that is the played video\'s own source takes the page\'s title', same(names, { '/ep-one.mp4': 'A show', '/ep-two.mp4': 'A show: episode 2' }), names);
 
   // A drama site's episode page: some 60 videos named, one playing.
+  heads.length = 0;
+  asked.length = 0;
   await open('/drama');
-  check('a page of episodes: every video it names is a row', await settled(6), await rows());
+  check('a page of episodes: every video it names is a row', await settled(8), await rows());
   r = (await rows()) || [];
   const pathOf = (row) => new URL(row.download || 'http://x/').pathname;
   check('the one it plays comes first, named by its episode, and is shown', r[0]?.label === 'Episode 1' && pathOf(r[0]) === '/show/ep1.mp4' && !r[0].hidden, r[0]);
@@ -665,8 +679,8 @@ function serve(handler) {
     const button = widget().querySelector('.fold');
     return button && { words: button.textContent, open: button.getAttribute('aria-expanded'), after: button.parentElement.previousElementSibling === widget().querySelector('.row') };
   });
-  check('the rest are folded under it, "Other videos on this page (5)", closed', JSON.stringify(await fold()) === JSON.stringify({ words: 'Other videos on this page (5)', open: 'false', after: true }), await fold());
-  check('so only the one playing shows, and the head counts them all', r.slice(1).every((row) => row.hidden) && (await ui()).title === '6 videos on this page', { rows: r, ui: await ui() });
+  check('the rest are folded under it, "Other videos on this page (7)", closed', JSON.stringify(await fold()) === JSON.stringify({ words: 'Other videos on this page (7)', open: 'false', after: true }), await fold());
+  check('so only the one playing shows, and the head counts them all', r.slice(1).every((row) => row.hidden) && (await ui()).title === '8 videos on this page', { rows: r, ui: await ui() });
   await press('.fold');
   check('a tap on it shows the others', (await fold()).open === 'true' && ((await rows()) || []).every((row) => !row.hidden), await rows());
   await press('.fold');
@@ -675,14 +689,35 @@ function serve(handler) {
   check('each is named by its episode, from its address or the page\'s data, and the one playing by the page\'s title',
     JSON.stringify(titles) === JSON.stringify(Object.fromEntries(Object.keys(titles).map((label) => [label, ({
       'Episode 1': 'A show: episode 1', 'Episode 2': 'A show · Episode 2', 'Episode 3': 'A show · Episode 3', 'Episode 4': 'A show · Episode 4',
-      'Episode 5': 'A show · Episode 5', 'Episode 6': 'A show · Episode 6' })[label]]))) &&
-    Object.keys(titles).sort().join('|') === 'Episode 1|Episode 2|Episode 3|Episode 4|Episode 5|Episode 6', titles);
+      'Episode 5': 'A show · Episode 5', 'Episode 6': 'A show · Episode 6', 'Episode 7': 'Episode 7', 'Episode 8': '' })[label]]))) &&
+    Object.keys(titles).sort().join('|') === 'Episode 1|Episode 2|Episode 3|Episode 4|Episode 5|Episode 6|Episode 7|Episode 8', titles);
   check('no row takes a name from a heading over a video out of sight', !r.some((row) => decodeURIComponent(row.download).includes('Up next')), r);
-  check('Download all counts the folded rows too', (await panelMenu()).join('|') === 'Download all (6)|Select|Look again|Hide on this page', await panelMenu());
+  const eight = r.find((row) => row.label === 'Episode 8');
+  check('a playlist the script read whose server answers 410 says the link expired, with no Download', eight?.note === 'Link expired, reload the page' && !eight.download, eight);
+  check('Download all counts the folded rows too, but not the expired one', (await panelMenu()).join('|') === 'Download all (7)|Select|Look again|Hide on this page', await panelMenu());
   await page.keyboard.press('Escape');
   await pick('Select');
   await press('.pick-every');
-  check('and Select\'s All ticks every row, folded or not', (await ui()).title === '6 selected', await ui());
+  check('and Select\'s All ticks every row, folded or not', (await ui()).title === '7 selected', await ui());
+  await page.keyboard.press('Escape');
+  check('no address is checked before its menu opens', heads.length === 0 && !asked.includes('/expired/episode-7.mp4'), { heads, asked });
+  const seven = () => ((rows()).then((all) => (all || []).findIndex((row) => row.label === 'Episode 7')));
+  items = await menuOf(await seven());
+  const menuNote = () => page.evaluate(() => {
+    const menu = widget().querySelector('.menu');
+    return { hidden: menu.hidden, note: menu.querySelector('.menu-note')?.textContent || '', items: [...menu.querySelectorAll('[role=menuitem]')].map((item) => item.textContent) };
+  });
+  check('opening a row\'s menu asks its server whether the address still works', await until(async () => heads.includes('/expired/episode-7.mp4')), heads);
+  check('a 403 says so in the open menu, with Reload page', await until(async () => (await menuNote()).note === 'Link expired, reload the page'), await menuNote());
+  check('Reload page leads the menu', (await menuNote()).items.join('|') === 'Reload page|Copy link|Open in new tab', await menuNote());
+  check('only that row\'s address was asked', heads.join(' ') === '/expired/episode-7.mp4', heads);
+  await page.keyboard.press('Escape');
+  const seventh = ((await rows()) || []).find((row) => row.label === 'Episode 7');
+  check('once the menu closes, its row says the link expired, with no Download', seventh?.note === 'Link expired, reload the page' && !seventh.download, seventh);
+  items = await menuOf(((await rows()) || []).findIndex((row) => row.label === 'Episode 2'));
+  await until(async () => heads.includes('/show/ep2.mp4'));
+  await new Promise((done) => setTimeout(done, 200));
+  check('a row whose server answers otherwise (here 404) isn\'t called expired', !(await menuNote()).note && items.map((i) => i.words).join('|') === 'Copy link|Open in new tab', { items, menu: await menuNote() });
   await page.keyboard.press('Escape');
 
   check('no errors in the pages', errors.length === 0, errors);

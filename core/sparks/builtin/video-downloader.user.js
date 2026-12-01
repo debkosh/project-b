@@ -54,6 +54,8 @@
     mode: null,
     picked: new Set(), // the ticked rows' addresses
     batch: [], // the timers of downloads still to start
+    // Addresses whose server answered 403 or 410: the token in them has run out (expired).
+    expired: new Set(),
     // Whether the page's other videos, folded under the one it plays, are shown.
     unfolded: false,
   };
@@ -645,6 +647,11 @@
       return fetch(address, { signal: AbortSignal.timeout?.(8000) });
     };
     const readList = (address) => read(address).then((response) => {
+      // A 403 or 410: the token in its address has run out, so it can't be saved from here.
+      if (response.status === 403 || response.status === 410) {
+        state.expired.add(url);
+        return { expired: true };
+      }
       if (!response.ok) throw new Error(String(response.status));
       return response.text().then((text) => parsePlaylist(text, response.url || address) || parseManifest(text));
     });
@@ -654,6 +661,7 @@
     };
     readList(url).then((list) => {
       if (!list) return settle('unknown');
+      if (list.expired) return settle('unknown');
       if (list.protected) return settle('protected');
       if (list.whole) {
         // DASH: one playlist for every quality, which the browser saves at its best, or at
@@ -681,6 +689,23 @@
         settle(media && media.protected ? 'protected' : media && media.live ? 'live' : 'ok');
       }, () => settle('ok'));
     }).catch(() => settle('unknown'));
+  }
+
+  // checkLink asks a row's server, once its menu opens, whether its address still works: a
+  // HEAD, which fetches nothing of the video. A 403 or 410 says the token in the address
+  // has run out (state.expired); anything else, a server that lets no page's script read
+  // it among them, says nothing. Only a row whose menu is opened is asked, never the whole
+  // list: a page of episodes names some 60. Resolves true when it has expired.
+  function checkLink(row) {
+    const address = row.save || row.url;
+    if (state.expired.has(row.url)) return Promise.resolve(true);
+    // The script's own fetch shows in the page's timing too: not the page loading it.
+    state.own.set(address, (state.own.get(address) || 0) + 1);
+    return fetch(address, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout?.(8000) }).then((response) => {
+      if (response.status !== 403 && response.status !== 410) return false;
+      state.expired.add(row.url);
+      return true;
+    }, () => false);
   }
 
   function copyText(text) {
@@ -888,6 +913,7 @@
   // still being read, or one already downloading.
   function saveable(row) {
     if (row.stream && !row.status) return false;
+    if (state.expired.has(row.url)) return false;
     return !STREAM_NOTES[row.status] && !state.downloading.has(row.url);
   }
 
@@ -1142,6 +1168,7 @@
       cursor: pointer;
     }
     .menu button svg, .menu a svg { color: var(--muted); }
+    .menu-note { margin: 0; padding: 6px 10px; color: var(--danger); white-space: nowrap; }
 
     /* The page's other videos, folded under the one it plays. */
     .fold {
@@ -1293,8 +1320,12 @@
     return button;
   }
 
+  // What a row whose address has expired says: Download would only fail.
+  const EXPIRED_NOTE = 'Link expired, reload the page';
+
   // What a row with no Download says under its name.
   function noteOf(row) {
+    if (state.expired.has(row.url) && !state.downloading.has(row.url)) return EXPIRED_NOTE;
     // A stream whose address isn't a playlist's the script reads.
     if (row.stream && !row.status) return "This video can't be saved";
     if (row.status && STREAM_NOTES[row.status]) return STREAM_NOTES[row.status];
@@ -1374,10 +1405,12 @@
 
     const more = moreButton(`Actions for ${row.label}`);
     more.addEventListener('click', () => {
+      const opening = !(state.menu && state.menu.trigger === more);
       // A stream's qualities, each a plain link as Download is.
-      const qualities = row.status === 'ok' && !state.downloading.has(row.url) && row.qualities.length > 1 ? row.qualities : [];
+      const qualities = row.status === 'ok' && saveable(row) && row.qualities.length > 1 ? row.qualities : [];
       // (A stream whose playlist couldn't be read has none to list.)
       toggleMenu(more, [
+        ...(state.expired.has(row.url) ? [reloadItem] : []),
         ...qualities.map((quality) => ({
           icon: 'download',
           label: `Download ${quality.label}`,
@@ -1405,10 +1438,26 @@
           run: () => window.open(row.url, '_blank', 'noopener'),
         },
       ]);
+      // Its address is asked whether it still works now its menu is open; one that has
+      // expired says so in the menu at once, with Reload page, and in its row once the
+      // menu closes.
+      if (!opening || state.expired.has(row.url) || !saveable(row)) return;
+      checkLink(row).then((gone) => {
+        if (!gone) return;
+        if (state.menu && state.menu.trigger === more) {
+          menu.prepend(menuItem(reloadItem));
+          menu.prepend(el('p', 'menu-note', EXPIRED_NOTE));
+          menu.querySelectorAll('.menu-note ~ a[href*="#pb-download"]').forEach((link) => link.remove());
+        }
+        redraw();
+      });
     });
     li.append(more);
     return li;
   }
+
+  // An expired row's way on: the page, loaded again, gives its videos new addresses.
+  const reloadItem = { icon: 'refresh', label: 'Reload page', run: () => location.reload() };
 
   // The list's head of the page's other videos, folded under the one it plays: a tap shows
   // or hides them.
@@ -1470,7 +1519,7 @@
     });
     if (!left.size) state.mode = null;
     drawHead();
-    const key = JSON.stringify([state.mode, rows.map((row) => [row.url, row.label, row.status, row.save, row.qualities, row.title, !!row.lead])]);
+    const key = JSON.stringify([state.mode, rows.map((row) => [row.url, row.label, row.status, row.save, row.qualities, row.title, !!row.lead, state.expired.has(row.url)])]);
     if (key === state.shownKey) return;
     state.shownKey = key;
     // Don't pull a row out from under an open menu: show the new list when it closes.
@@ -1597,21 +1646,7 @@
 
     menu.replaceChildren();
     menu.setAttribute('aria-label', trigger.getAttribute('aria-label'));
-    items.forEach((item) => {
-      // An item with an address is a plain link, so the browser follows it itself, and a
-      // right click or a long press has the browser's own menu for it.
-      const button = el(item.href ? 'a' : 'button');
-      if (item.href) button.href = item.href;
-      else button.type = 'button';
-      button.setAttribute('role', 'menuitem');
-      button.innerHTML = icon(item.icon);
-      button.append(item.label);
-      button.addEventListener('click', () => {
-        closeMenu(true);
-        item.run();
-      });
-      menu.append(button);
-    });
+    items.forEach((item) => menu.append(menuItem(item)));
 
     menu.hidden = false;
     const rect = trigger.getBoundingClientRect();
@@ -1626,6 +1661,22 @@
     state.menu = { trigger };
     trigger.setAttribute('aria-expanded', 'true');
     menu.querySelector('button, a').focus();
+  }
+
+  // An item of a menu: one with an address is a plain link, so the browser follows it
+  // itself, and a right click or a long press has the browser's own menu for it.
+  function menuItem(item) {
+    const button = el(item.href ? 'a' : 'button');
+    if (item.href) button.href = item.href;
+    else button.type = 'button';
+    button.setAttribute('role', 'menuitem');
+    button.innerHTML = icon(item.icon);
+    button.append(item.label);
+    button.addEventListener('click', () => {
+      closeMenu(true);
+      item.run();
+    });
+    return button;
   }
 
   function closeMenu(returnFocus) {
