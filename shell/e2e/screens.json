@@ -3171,6 +3171,47 @@
   }
  },
  {
+  "id": "menu.back.history",
+  "kind": "menu",
+  "name": "Back history menu",
+  "when": "A right-click or a long press on Back or Forward in Standard or Fox: the pages that way in this tab, nearest first, then Show Full History.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://one.example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://two.example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "hold": {
+     "role": "button",
+     "name": "Back"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "History"
+  }
+ },
+ {
   "id": "permission.os.android",
   "kind": "sheet",
   "name": "Android refused camera/mic",
@@ -4477,6 +4518,55 @@
    "name": "report.pdf"
   },
   "in": "page"
+ },
+ {
+  "id": "hold.back",
+  "kind": "sheet",
+  "name": "Back history",
+  "when": "A hold on Back in the Mobile menu: the pages back in this tab, nearest first, each its title with its site, then Show full history. A hold on Forward gives Forward history.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [
+   "msg:history"
+  ],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://one.example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://two.example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Menu"
+    }
+   },
+   {
+    "hold": {
+     "role": "button",
+     "name": "Back"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Back history"
+  }
  },
  {
   "id": "permission.camera",
