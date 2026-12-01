@@ -13,6 +13,7 @@ export { chooseContextItem, closeContextMenu, contextMenuPoint } from './context
 export { clearDownloads, downloadAction } from './downloads.js';
 export { answerDialog, answerPasskey, dialogFor } from './dialogs.js';
 export { closeFind, findNext, findText } from './find.js';
+export { goToHistory, historyRows, listHistory } from './history.js';
 export { openPin, pinTab, unpin } from './pins.js';
 export { requestBarMenu, requestMenu, runMenuItem } from './menu.js';
 export { chooseSuggestion, suggest, suggestionKinds, typedFirst } from './suggest.js';

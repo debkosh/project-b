@@ -477,6 +477,48 @@ const { check, fire, regions, settle, until } = lib;
   check('a press on it opens the site\'s panel', await until(() => ui.getByRole('dialog', { name: 'Site settings for plain.test' }).isVisible()));
   await page.keyboard.press('Escape');
 
+  // A right-click on Back lists the tab's history, nearest first, then Show full history;
+  // a row goes there in one step. A long press on Forward lists the pages ahead.
+  for (const host of ['one', 'two', 'three']) {
+    await send({ t: 'navigate', text: `https://${host}.example.com/` });
+    await until(async () => {
+      const r = await regions();
+      const t = r.tabs.find((x) => x.id === r.active);
+      return t?.url === `https://${host}.example.com/` && !t.loading;
+    });
+  }
+  const back = ui.getByRole('button', { name: 'Back', exact: true });
+  // does: listHistory
+  await back.click({ button: 'right' });
+  const historyMenu = ui.getByRole('menu', { name: 'History' });
+  const historyItems = () => historyMenu.getByRole('menuitem').allInnerTexts().then((l) => l.map((t) => t.trim()));
+  check('a right-click on Back lists the pages back, nearest first', await until(async () => {
+    const rows = await historyItems().catch(() => []);
+    return rows[0] === 'Mock two.example.com' && rows[1] === 'Mock one.example.com' && rows.at(-1) === 'Show full history';
+  }), await historyItems().catch(() => []));
+  await shoot('back-history');
+  // does: goToHistory
+  await historyMenu.getByRole('menuitem', { name: 'Mock one.example.com' }).click();
+  check('an entry goes there in one step', await until(async () => {
+    const r = await regions();
+    return r.tabs.find((x) => x.id === r.active)?.url === 'https://one.example.com/';
+  }));
+  const stillOn = async (url) => {
+    const r = await regions();
+    return r.tabs.find((x) => x.id === r.active)?.url === url;
+  };
+  const forward = ui.getByRole('button', { name: 'Forward', exact: true });
+  const fwd = await forward.boundingBox();
+  await page.mouse.move(fwd.x + fwd.width / 2, fwd.y + fwd.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  check('a long press on Forward lists the pages ahead, and goes nowhere itself', await until(async () => {
+    const rows = await historyItems().catch(() => []);
+    return rows[0] === 'Mock two.example.com' && rows[1] === 'Mock three.example.com';
+  }) && await stillOn('https://one.example.com/'), await historyItems().catch(() => []));
+  await page.keyboard.press('Escape');
+
   check('no errors', w.errors.length === 0, w.errors.join(' | '));
   await browser.close();
   await lib.done();

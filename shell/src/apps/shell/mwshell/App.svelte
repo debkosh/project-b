@@ -1,7 +1,7 @@
 <script>
   import { closeInnermost } from '@/ui/escape.js';
   import { tick } from 'svelte';
-  import { activeTab, connect, drag, focusPage, foldersAtATime, page, searchBookmarks, send, setFrame, shell, showingFolders, state as go } from '@/sdk/svelte.svelte.js';
+  import { activeTab, connect, drag, focusPage, foldersAtATime, goToHistory, historyRows, listHistory, page, searchBookmarks, send, setFrame, shell, showingFolders, state as go } from '@/sdk/svelte.svelte.js';
   import { bookmarksUnder, byId, hasFolder } from '@/ui/bookmarks.js';
   import { untrack } from 'svelte';
   import { chooseSuggestion } from '@/sdk/suggest.js';
@@ -106,6 +106,29 @@
   function holdLink(url, title, rows = []) {
     hold({ link: { url, title, rows } });
   }
+  // A hold on Back or Forward in the menu: the pages that way, nearest first, as Go lists
+  // the tab's history, each going there in one step; then the whole of History.
+  // The answer is a history newer than the one there was at the hold: an earlier answer
+  // for the same tab would show pages since gone.
+  let historySide = $state('');
+  let historyBefore = null;
+  function holdHistory(side) {
+    historyBefore = go.history;
+    historySide = side;
+    listHistory();
+  }
+  $effect(() => {
+    const side = historySide;
+    if (!side || go.history === historyBefore || go.history?.tab !== go.active) return;
+    const id = go.active;
+    const host = (url) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+    const rows = historyRows(go.history, id, side).map((e) => ({ key: e.index, flush: true, label: e.title || host(e.url), detail: e.title ? host(e.url).split('/')[0] : '', run: () => goToHistory(id, e.index) }));
+    untrack(() => {
+      historySide = '';
+      const name = side === 'back' ? 'Back history' : 'Forward history';
+      hold({ label: name, head: name, rows: [...rows, { key: 'all', icon: 'history', label: 'Show full history', run: () => send({ t: 'run', text: 'history.show' }) }] });
+    });
+  });
 
   // A short note over the foot of the page, as Link copied, gone after a moment.
   let note = $state('');
@@ -620,7 +643,7 @@
     {/if}
   </div>
   {#if sheet === 'menu'}
-    <MenuSheet {tab} {group} {workspace} onclose={() => (sheet = '')} onnewtab={(inGroup) => newTab(inGroup ? go.active : 0)} {onsheet} onworkspace={(id) => (workspace = id)} />
+    <MenuSheet {tab} {group} {workspace} onholdhistory={holdHistory} onclose={() => (sheet = '')} onnewtab={(inGroup) => newTab(inGroup ? go.active : 0)} {onsheet} onworkspace={(id) => (workspace = id)} />
   {:else if sheet === 'site' && /^https?:/.test(tab.url || '')}
     <SiteSheet {tab} onclose={() => (sheet = '')} />
   {:else if !sheet && permission}

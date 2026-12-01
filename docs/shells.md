@@ -1002,7 +1002,15 @@ address field, and a menu button at the far right, in our tones.
   group strip a favicon gives its card's menu. On our pages a History row gives New tab,
   Copy link and Share (`copyLink`, `shareLink`, as a page of ours may not write the
   clipboard from a sheet's tap), then Remove; it has no In group, as it is no tab's page,
-  and a Downloads row gives its ⋮ sheet.
+  and a Downloads row gives its ⋮ sheet. In the menu sheet, Back gives Back history and
+  Forward Forward history: the tab's own pages that way, nearest first, each its title
+  with its host under it, a press going there in one step, then Show full history. Go
+  asks the engine for the list as the hold comes (`listHistory`, then `history`), so it
+  is the engine's own, with redirects and in-page moves as Back would take them, and a
+  row moves there by its place in it (`goToHistory`). The desktop shells' Back and
+  Forward give the same list as a menu, on a right-click or a long press (Standard and
+  Fox, `ui/historyMenu.js`). There is no pull on the page to reload: Chromium's own is in
+  Chrome's UI, which we don't have; the bar on top reloads on a drag down along it.
 - **The bookmarks bar,** while `bookmarksBar` is on, is one of the bars: over the group
   strip and the toolbar, or under the toolbar on top
   ([bookmark-folders.md](bookmark-folders.md#on-the-mobile-web-shell)).

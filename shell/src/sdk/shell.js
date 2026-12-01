@@ -155,6 +155,9 @@ export const state = {
   // for them to look at; null otherwise.
   passwordSave: null,
   passwordSaveShown: null,
+  // A tab's session history, as Go answers listHistory (history.js): {tab, entries,
+  // current}, or null before any.
+  history: null,
 };
 
 // The messages that are only state: each sets the fields it carries, whole. The one
@@ -346,6 +349,9 @@ export function connect(handlers = {}, drawn = (fn) => fn()) {
           change(fields);
           break;
         }
+        case 'history':
+          change({ history: { tab: m.tab, entries: m.entries || [], current: m.current } });
+          break;
         case 'bookmarkFolders':
         case 'bookmarkFolder':
         case 'bookmarkSearch':
