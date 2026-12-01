@@ -3592,6 +3592,36 @@ def holds():
             use_shell("")
 
 
+def back_history():
+    """A hold on Back in the menu lists the tab's history in both Mobile shells, the pages
+    back nearest first, from the engine's own list; a row goes there in one step, as Back
+    pressed twice would."""
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        try:
+            launch()
+            for page in ("/a", "/b", "/c"):
+                served.clear()
+                go(BASE + page)
+                asked(page)
+            starts = lambda prefix: lambda v: (v or "").startswith(prefix)
+            row = lambda prefix: first(lambda: find("shell", label=starts(prefix)), lambda: find("shell", text=starts(prefix)))
+            press("Menu")
+            long_press(middle(see("shell", label="Back")))
+            listed = until(lambda: row("Page B") is not None and row("Page A") is not None and row("Show full history") is not None)
+            order = until(lambda: (lambda b, a: b is not None and a is not None and box(b)[1] < box(a)[1])(row("Page B"), row("Page A")))
+            check(shell + ": a held Back lists the pages back, nearest first, then Show full history", listed is not None and order is not None)
+            shot("65-back-history-" + shell)
+            served.clear()
+            tap(middle(row("Page A")))
+            check(shell + ": a row goes there in one step", asked("/a") and not any(x.startswith("/b") for x in served), str(served))
+        except TimeoutError:
+            stopped_here("back_history", "back-history-" + shell)
+            raise
+        finally:
+            use_shell("")
+
+
 def keyboard_shown():
     """Whether the soft keyboard is up, as the input method service says."""
     return "mInputShown=true" in adb("shell", "dumpsys", "input_method")
@@ -4127,7 +4157,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print("--- part " + part.__name__, flush=True)
