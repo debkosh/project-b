@@ -214,8 +214,11 @@ remembered, plus the check:
   navigation and shows the tab's notice, as for a bad certificate: kind `unsafe`, "example.com
   may harm your device" or "example.com may be trying to steal your information", which list
   said so, and Go back (primary) and Open anyway. Open anyway lets that host through until
-  the app quits, kept nowhere, as the certificate warning does. **The engine changes not at
-  all for this.**
+  the app quits, kept nowhere, as the certificate warning does. Refused or opened anyway, the
+  address says Dangerous with the warning (a bad certificate's, Not secure), never Failed:
+  nothing failed, and Failed would read as the network's fault (`siteMark` and `refused` in
+  `shell/src/sdk/sites.js`, and the native shell's pill). **The engine changes not at all for
+  this.**
 - **Not checked:** frames inside a page and a page's requests. The badware lists' hosts also
   sit in the network rules (uBO's badware list is in the standard set), so a page's request
   to one is blocked there.

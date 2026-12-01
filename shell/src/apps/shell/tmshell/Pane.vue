@@ -6,7 +6,7 @@ import FindBar from '@/ui/FindBar.vue';
 import PageDialog from '@/ui/PageDialog.vue';
 import PageNotice from '@/ui/PageNotice.vue';
 import PermissionPrompt from '@/ui/PermissionPrompt.vue';
-import { promptFor } from '@/sdk/sites.js';
+import { promptFor, refused, siteMark } from '@/sdk/sites.js';
 
 // One pane: a title bar over the place its tab's page shows. A press on the bar makes the
 // pane active.
@@ -21,6 +21,8 @@ const status = computed(() => {
   const t = tab.value;
   if (t.blocked) return 'Blocked';
   if (t.crashed) return 'Crashed';
+  // A page refused for its site failed at nothing: say why, Dangerous or Not secure.
+  if (refused(t)) return siteMark(t);
   if (t.error) return 'Failed';
   return '';
 });

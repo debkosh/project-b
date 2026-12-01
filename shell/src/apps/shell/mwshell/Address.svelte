@@ -4,7 +4,7 @@
   import { bookmarksUnder, inFolder } from '@/ui/bookmarks.js';
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
-  import { popupsWord, siteMark } from '@/sdk/sites.js';
+  import { popupsWord, refused, siteMark } from '@/sdk/sites.js';
   import { nextQuery } from './queries.js';
 
   // The address pill. At rest it shows the host and the page's lock; a tap turns it into
@@ -117,8 +117,9 @@
     }
   });
   const bareURL = (u) => u.replace(/^https?:\/\/(www\.)?/, '');
-  // What went wrong with the page, said at the pill's end.
-  const status = $derived(tab.blocked ? 'Blocked' : tab.crashed ? 'Crashed' : tab.error ? 'Failed' : '');
+  // What went wrong with the page, said at the pill's end. A page refused for its site
+  // failed at nothing: its mark below says why.
+  const status = $derived(tab.blocked ? 'Blocked' : tab.crashed ? 'Crashed' : tab.error && !refused(tab) ? 'Failed' : '');
   // The lock only for a page that shows: one that failed, crashed or was blocked has the
   // warning, beside the pill's word for what went wrong.
   const secure = $derived(status ? 'warn' : tab.url.startsWith('https:') ? 'lock' : tab.url.startsWith('http:') ? 'warn' : '');
