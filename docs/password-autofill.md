@@ -130,8 +130,31 @@ research papers).
   Copy and Edit as on the desktop, with the same messages and the same hold, the back key
   being an open row's Cancel first. Go needed nothing new. Tests:
   `shell/e2e/site-passwords-mobile.cjs` on the mock engine.
-- **Not built:** the generator; Android's switch to another service; saving a generated
-  password before its form is sent.
+- **The generator, 2026-12-01**, on both shells (recommendation 7 below): `core/passwords/generate.go`
+  makes letters and numbers, with symbols, easy (three groups of six with hyphens, no l, 1,
+  I, 0 or O) and, where the field asks for digits, numbers only, from `crypto/rand`, 20 long
+  to start and from 8 to 64, each with one of every class its kind names. The form script
+  now reports a password field's `minlength`, `pattern`, `passwordrules` and `inputmode`
+  beside its `maxlength`; Go narrows the length and leaves out a kind they rule out, reading
+  the part of `passwordrules` a password needs (required, allowed, minlength, maxlength,
+  max-consecutive) itself, as nothing in the repo parses it, and a `pattern` its regexp
+  reads. Apple's site rules aren't in: no copy of them is in the repo. Generate password is
+  offered at a field Go took for a new password or its confirm field (a sign-up, a change, a
+  reset), never at a sign-in's, and only when a kind fits. It opens in the list's place
+  (`Filler.Generate`), the passwords going to the tab's window alone (`passwordGenerated`);
+  a pick names the kind, and Go fills the one it made into the field and the form's new and
+  confirm fields. A new login is saved at once, under a username sent alone a moment before
+  or with none, which then takes the one the sign-up is sent with, and that sign-up offers
+  nothing more to save. A generated password for a login already saved is kept only once the
+  site took it, the form gone through, and then without asking: saved at the pick, a change
+  the site refused would leave no password that works (`Filler.PickGenerated`,
+  `wentThrough`). Standard draws it in
+  `PasswordOffer.vue`, the Mobile shell in its logins bar (`PasswordBar.svelte`). The
+  messages are in [shells.md](shells.md). Tests: `core/passwords/generate_test.go`,
+  `TestGeneratingAPasswordAtASignUp` in `core/app`, `shell/e2e/password-generate.cjs` and
+  `password-generate-mobile.cjs`.
+- **Not built:** the Generate item in the right-click menu (the menu has no passwords in it
+  yet); Android's switch to another service.
 
 ## The key, its panel and editing
 

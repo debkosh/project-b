@@ -146,8 +146,14 @@ export const state = {
   // The saved logins offered at a field of a tab's page the person pressed, or null:
   // {id, tab, box, site, framed, field, logins: [{id, username, savedFor}]}, the box in
   // the tab's page. A shell lists them beside the field and answers passwordPick or
-  // passwordDismiss (docs/password-autofill.md). It holds no password.
+  // passwordDismiss (docs/password-autofill.md). It holds no password. generate says it
+  // offers Generate password, which the shell asks for with passwordGenerate {offer,
+  // length}; generating, that the list shows what was generated in its place.
   passwordOffer: null,
+  // What Go generated for the offer showing, {offer, length, min, max, kinds: [{kind, tag,
+  // password}]}, to this window alone, or null: it goes as the offer stops generating. A
+  // pick sends passwordGeneratePick {offer, kind}, never the password.
+  passwordGenerated: null,
   // The offer to save a login the person just signed in with, or to update a saved one's
   // password, or null: {id, tab, site, username, update, usernames}, usernames those the
   // site has saved already, for the shell to say Update while the name its field holds is one
@@ -364,6 +370,13 @@ export function connect(handlers = {}, drawn = (fn) => fn()) {
         }
         case 'history':
           change({ history: { tab: m.tab, entries: m.entries || [], current: m.current } });
+          break;
+        // The passwords generated go as soon as the list no longer shows them.
+        case 'passwordOffer':
+          change(m.passwordOffer?.generating ? { passwordOffer: m.passwordOffer } : { passwordOffer: m.passwordOffer, passwordGenerated: null });
+          break;
+        case 'passwordGenerated':
+          change({ passwordGenerated: m });
           break;
         case 'sitePasswordShown':
         case 'sitePasswordCopied':

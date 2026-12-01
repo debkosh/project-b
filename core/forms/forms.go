@@ -50,6 +50,12 @@ type Field struct {
 	// Nearby is the text just before it, for a field with no label.
 	Nearby    string `json:"nearby,omitempty"`
 	MaxLength int    `json:"maxLength,omitempty"`
+	// What it says a password for it must be, for the generator (core/passwords): its
+	// minlength, its pattern and its passwordrules attribute as written, and inputmode.
+	MinLength     int    `json:"minLength,omitempty"`
+	Pattern       string `json:"pattern,omitempty"`
+	PasswordRules string `json:"passwordRules,omitempty"`
+	InputMode     string `json:"inputMode,omitempty"`
 	// WasPassword is a field that was type=password once and is text now, as a field with
 	// its password shown is.
 	WasPassword bool `json:"wasPassword,omitempty"`

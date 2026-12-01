@@ -153,6 +153,8 @@ mock() {
     run "filling a saved login on a phone, in the Mobile shell on the mock engine" node shell/e2e/password-fill-mobile.cjs
     run "saving a password, in the Standard shell on the mock engine" node shell/e2e/password-save.cjs
     run "saving a password on a phone, in the Mobile shell on the mock engine" node shell/e2e/password-save-mobile.cjs
+    run "generating a password, in the Standard shell on the mock engine" node shell/e2e/password-generate.cjs
+    run "generating a password on a phone, in the Mobile shell on the mock engine" node shell/e2e/password-generate-mobile.cjs
     run "the key with the site's count and its panel of saved passwords, in the Standard shell on the mock engine" node shell/e2e/site-passwords.cjs
     run "the site's saved passwords on a phone, from the site sheet, in the Mobile shell on the mock engine" node shell/e2e/site-passwords-mobile.cjs
     run "the form script, in a page of its own" node shell/e2e/form-script.cjs

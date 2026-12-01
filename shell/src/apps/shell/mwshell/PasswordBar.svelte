@@ -1,5 +1,7 @@
 <script>
   import { send, shell, state } from '@/sdk/svelte.svelte.js';
+  import { pushEscape } from '@/ui/escape.js';
+  import Icon from './Icon.svelte';
 
   // The saved logins Go offers at a field of the page the person pressed
   // (docs/password-autofill.md), as a phone has them: chips in a bar over the foot of the
@@ -7,6 +9,10 @@
   // aside then. It is the shell's, outside the page. A tap on a chip fills that login;
   // nothing is filled before. Manage, at its end, opens Settings at Passwords. For a field
   // in a frame of another site, a line over the chips says whose logins they are.
+  // At a field for a new password a Generate chip joins them (docs/password-autofill.md,
+  // recommendation 7), and grows the bar into the generated passwords, above the keyboard:
+  // a heading row with Shorter, the length, Longer and New passwords, then a row per kind,
+  // 44px each. A tap on one fills it; the back key goes back to the chips.
   let { tab, hidden } = $props();
 
   const offer = $derived(!hidden && state.passwordOffer && Number(state.passwordOffer.tab) === tab ? state.passwordOffer : null);
@@ -37,6 +43,21 @@
   function manage() {
     send({ t: 'passwordDismiss', offer: offer.id });
     send({ t: 'passwordsManage' });
+  }
+
+  // What Go generated for this offer, while the bar shows it; each new set has its own half
+  // second before a tap on it picks.
+  const generated = $derived(offer?.generating && state.passwordGenerated?.offer === offer.id ? state.passwordGenerated : null);
+  $effect(() => {
+    if (generated) since = performance.now();
+  });
+  $effect(() => {
+    if (offer?.generating) return pushEscape(() => send({ t: 'passwordGenerateBack', offer: offer.id }));
+  });
+  const generate = (length = 0) => send({ t: 'passwordGenerate', offer: offer.id, length });
+  function pickKind(k) {
+    if (performance.now() - since < 500) return;
+    send({ t: 'passwordGeneratePick', offer: offer.id, kind: k.kind });
   }
 
   // A tap on the bar takes the keyboard down, as a touch on the shell does, and the bar
@@ -91,21 +112,48 @@
     {#if offer.insecure}
       <div class="whose">This page isn't secure: what you fill could be read on the way.</div>
     {/if}
-    <div class="bar">
-      <div class="chips">
-        {#each offer.logins as l, i (l.id)}
-          <button class="chip" class:at={offer.at === i} aria-current={offer.at === i || undefined} use:tap={() => pick(l)}>
-            <svg class="key" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="5.25" cy="10.75" r="3.25" />
-              <path d="M7.6 8.4 13.75 2.25M11 5l1.75 1.75M13 3l1.5 1.5" />
-            </svg>
-            <span class="name" class:none={!l.username}>{l.username || 'No username'}</span>
-            {#if l.savedFor}<span class="for" title={l.savedFor}>saved for {short(l.savedFor)}</span>{/if}
+    {#if generated}
+      <div class="generated">
+        <div class="head">
+          <span class="title">Generate</span>
+          <button class="step" aria-label="Shorter" disabled={generated.length <= generated.min} use:tap={() => generate(generated.length - 1)}>−</button>
+          <span class="length" role="status" aria-label="Length, {generated.length} characters">{generated.length}</span>
+          <button class="step" aria-label="Longer" disabled={generated.length >= generated.max} use:tap={() => generate(generated.length + 1)}>+</button>
+          <button class="step" aria-label="New passwords" use:tap={() => generate(generated.length)}><Icon name="retry" /></button>
+        </div>
+        {#each generated.kinds as k, i (k.kind)}
+          <button class="made" class:at={offer.at === i} aria-current={offer.at === i || undefined} use:tap={() => pickKind(k)}>
+            <span class="password">{k.password}</span>
+            <span class="kind-tag">{k.tag}</span>
           </button>
         {/each}
       </div>
-      <button class="text-button quiet manage" aria-label="Manage passwords" use:tap={manage}>Manage</button>
-    </div>
+    {:else}
+      <div class="bar">
+        <div class="chips">
+          {#each offer.logins as l, i (l.id)}
+            <button class="chip" class:at={offer.at === i} aria-current={offer.at === i || undefined} use:tap={() => pick(l)}>
+              <svg class="key" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="5.25" cy="10.75" r="3.25" />
+                <path d="M7.6 8.4 13.75 2.25M11 5l1.75 1.75M13 3l1.5 1.5" />
+              </svg>
+              <span class="name" class:none={!l.username}>{l.username || 'No username'}</span>
+              {#if l.savedFor}<span class="for" title={l.savedFor}>saved for {short(l.savedFor)}</span>{/if}
+            </button>
+          {/each}
+          {#if offer.generate}
+            <button class="chip" class:at={offer.at === offer.logins.length} aria-current={offer.at === offer.logins.length || undefined} aria-label="Generate password" use:tap={() => generate()}>
+              <svg class="key" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="5.25" cy="10.75" r="3.25" />
+                <path d="M7.6 8.4 11 5M9.25 6.75l1.25 1.25M12.75 1.25v4M10.75 3.25h4" />
+              </svg>
+              <span class="name">Generate</span>
+            </button>
+          {/if}
+        </div>
+        <button class="text-button quiet manage" aria-label="Manage passwords" use:tap={manage}>Manage</button>
+      </div>
+    {/if}
   </div>
 {/if}
 
@@ -193,6 +241,78 @@
 
   .none {
     color: var(--muted);
+  }
+
+  /* The generated passwords, in the bar's place: 44px rows, the password in monospace so
+     l, 1, I, 0 and O differ, its tag muted at the end; the heading's buttons 44px targets. */
+  .head {
+    display: flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 4px 0 16px;
+    color: var(--muted);
+    font-size: calc(13 * var(--capped-rem) / 16);
+  }
+
+  .title {
+    flex: 1;
+  }
+
+  .step {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: calc(18 * var(--capped-rem) / 16);
+  }
+
+  .step:disabled {
+    opacity: 0.4;
+  }
+
+  .length {
+    min-width: 2ch;
+    color: var(--text);
+    text-align: center;
+  }
+
+  .made {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 4px 16px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+  }
+
+  .made.at {
+    background: var(--accent-tint);
+  }
+
+  .password {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: calc(15 * var(--capped-rem) / 16);
+  }
+
+  /* The kind's tag: muted words, as the desktop's, not the design system's boxed .tag. */
+  .kind-tag {
+    flex: none;
+    color: var(--muted);
+    font-size: calc(12 * var(--capped-rem) / 16);
   }
 
   /* Apart from the logins, after a hairline: words, so it never reads as one more login. */

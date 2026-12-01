@@ -256,6 +256,76 @@ func TestTheUsernameCorrectedAsALoginIsSaved(t *testing.T) {
 	saved("asha:a new one|work@example.org:typo one|")
 }
 
+// Generating at a sign-up: a press on its new password field offers Generate password with
+// no login; passwordGenerate answers the shell with a password of each kind, apart from the
+// offer, which says it shows them, and passwordGenerateBack goes back to the list;
+// passwordGeneratePick fills the new password and its
+// confirm field with the one Go made of that kind, saves it at once, and a kind Go didn't
+// make fills nothing.
+func TestGeneratingAPasswordAtASignUp(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.visit("https://shop.example/join")
+	tab := r.activeTab()
+	from := engine.FormFrame{Tab: tab, Frame: "frame-1", Document: "doc-1", Origin: "https://shop.example", Top: true, Secure: true}
+	tell := func(kind, payload string) { r.e.Post(func() { r.e.FormMessage(from, kind, payload) }) }
+	tell("fields", `{"fields":[{"ref":"e","form":"F1","tag":"input","type":"email","name":"email","guess":"email","visible":true,"focusable":true,"empty":true},
+		{"ref":"n","form":"F1","tag":"input","type":"password","name":"new","guess":"password.new","maxLength":24,"visible":true,"focusable":true,"empty":true},
+		{"ref":"c","form":"F1","tag":"input","type":"password","name":"confirm","guess":"password.new","visible":true,"focusable":true,"empty":true}]}`)
+	tell("pressed", `{"ref":"n","box":{"x":10,"y":20,"w":200,"h":30}}`)
+	o := r.waitFor(func(m map[string]any) bool { return m["t"] == "passwordOffer" && m["passwordOffer"] != nil })["passwordOffer"].(map[string]any)
+	if o["generate"] != true || len(o["logins"].([]any)) != 0 || o["generating"] != nil {
+		t.Fatalf("the offer: %v", o)
+	}
+	id := toJSON(o["id"])
+	// Opened, and back to the list, as Escape does.
+	r.shell(`{"t":"passwordGenerate","offer":` + id + `}`)
+	r.waitFor(func(m map[string]any) bool { return m["t"] == "passwordGenerated" })
+	r.shell(`{"t":"passwordGenerateBack","offer":` + id + `}`)
+	r.waitFor(func(m map[string]any) bool {
+		o, _ := m["passwordOffer"].(map[string]any)
+		return m["t"] == "passwordOffer" && o != nil && o["generating"] == nil && o["generate"] == true
+	})
+	r.shell(`{"t":"passwordGenerate","offer":` + id + `}`)
+	set := r.waitFor(func(m map[string]any) bool { return m["t"] == "passwordGenerated" })
+	kinds := set["kinds"].([]any)
+	if set["offer"] != o["id"] || set["length"] != float64(20) || set["max"] != float64(24) || len(kinds) != 3 {
+		t.Fatalf("generated: %v", set)
+	}
+	if now := r.waitFor(func(m map[string]any) bool { return m["t"] == "passwordOffer" && m["passwordOffer"] != nil })["passwordOffer"].(map[string]any); now["generating"] != true || strings.Contains(toJSON(now), "password\":") {
+		t.Fatalf("the offer while generating: %v", now)
+	}
+	r.shell(`{"t":"passwordGeneratePick","offer":` + id + `,"kind":"mine"}`)
+	r.shell(`{"t":"passwordGeneratePick","offer":` + id + `,"kind":"symbols"}`)
+	r.waitFor(func(m map[string]any) bool { return m["t"] == "passwordOffer" && m["passwordOffer"] == nil })
+	made := ""
+	for _, k := range kinds {
+		if k.(map[string]any)["kind"] == "symbols" {
+			made = k.(map[string]any)["password"].(string)
+		}
+	}
+	var fills []mockengine.FormSent
+	for _, s := range r.e.FormsSent() {
+		if s.Kind == "fill" {
+			fills = append(fills, s)
+		}
+	}
+	if len(fills) != 1 || fills[0].Payload != `{"values":{"c":`+toJSON(made)+`,"n":`+toJSON(made)+`}}` {
+		t.Fatalf("the fills: %+v, want %q in both", fills, made)
+	}
+	var got string
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		list, _ := r.a.Passwords.List()
+		if len(list) == 1 {
+			got, _ = r.a.Passwords.Password(passwords.Checked(context.Background()), list[0].ID)
+			break
+		}
+	}
+	if got != made || len(r.sys.Checks()) != 0 {
+		t.Fatalf("saved at once: %q, %d checks", got, len(r.sys.Checks()))
+	}
+}
+
 func toJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)

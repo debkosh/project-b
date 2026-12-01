@@ -24,6 +24,13 @@ import (
 // passwordPick {offer, login}, passwordAt {offer, at}, the login the pointer is over,
 // passwordDismiss {offer}, and passwordsManage, which opens Settings at Passwords.
 //
+// Generating: an offer at a field for a new password says generate, and the shell asks with
+// passwordGenerate {offer, length}, 0 for the length the last set had; it hears
+// passwordGenerated {offer, length, min, max, kinds: [{kind, tag, password}]} to its window
+// alone, and the offer says generating. passwordGeneratePick {offer, kind} fills the one Go
+// made of that kind, saving a new login at once; passwordGenerateBack {offer} goes back to
+// the list.
+//
 // Saving: passwordSave {passwordSave}, the offer to save a login a person just signed in
 // with, or to update a saved one's password, with the usernames the site has saved, or
 // null; the snapshot has it too. The shell says passwordSaveAnswer {offer, choice,
@@ -84,6 +91,13 @@ func (a *App) startFilling(e engine.Engine) {
 	}
 	a.Fill = passwords.NewFiller(a.Passwords, carry, offered)
 	a.fillWork = work
+	// What was generated for an offer: to the window of its tab alone, never in a snapshot.
+	a.Fill.OnGenerated(func(offer int64, tab string, set *passwords.GeneratedSet) {
+		e.Post(func() {
+			a.Shell.SendTo(a.Tabs.WindowOf(tabOf(forms.Stamp{Tab: tab})), map[string]any{
+				"t": "passwordGenerated", "offer": offer, "length": set.Length, "min": set.Min, "max": set.Max, "kinds": set.Kinds})
+		})
+	})
 	// The offer to save, as the list's offer: to the window of its tab.
 	var saving *passwords.SaveOffer
 	a.Fill.OnSave(func(o *passwords.SaveOffer) {
@@ -134,6 +148,9 @@ func (a *App) startFilling(e engine.Engine) {
 				Choice string `json:"choice"`
 				// Username is the name the person corrected the offer's to, when they did.
 				Username *string `json:"username"`
+				// What to generate, and the kind of what was generated to fill.
+				Length int    `json:"length"`
+				Kind   string `json:"kind"`
 			}
 			switch t {
 			case "passwordPick":
@@ -149,6 +166,19 @@ func (a *App) startFilling(e engine.Engine) {
 			case "passwordDismiss":
 				json.Unmarshal(msg, &c)
 				work <- func() { a.Fill.Dismiss(c.Offer) }
+			case "passwordGenerate":
+				json.Unmarshal(msg, &c)
+				work <- func() { a.Fill.Generate(c.Offer, c.Length) }
+			case "passwordGenerateBack":
+				json.Unmarshal(msg, &c)
+				work <- func() { a.Fill.Back(c.Offer) }
+			case "passwordGeneratePick":
+				json.Unmarshal(msg, &c)
+				work <- func() {
+					if err := a.Fill.PickGenerated(c.Offer, c.Kind); err != nil && !errors.Is(err, passwords.ErrNoOffer) {
+						timeline.Errorf("passwords: filling a generated password: %v", err)
+					}
+				}
 			case "passwordsManage":
 				a.Settings.OpenSection(w, "passwords")
 			case "passwordSaveAnswer":
