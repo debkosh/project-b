@@ -25,8 +25,9 @@ import (
 // passwordDismiss {offer}, and passwordsManage, which opens Settings at Passwords.
 //
 // Saving: passwordSave {passwordSave}, the offer to save a login a person just signed in
-// with, or to update a saved one's password, or null; the snapshot has it too. The shell
-// says passwordSaveAnswer {offer, choice}, "save", "never" or "dismiss", and
+// with, or to update a saved one's password, with the usernames the site has saved, or
+// null; the snapshot has it too. The shell says passwordSaveAnswer {offer, choice,
+// username}, "save", "never" or "dismiss", username only when the person corrected it, and
 // passwordSaveShow {offer}, which is answered to it alone with passwordSaveShown
 // {passwordSaveShown: {offer, password}}: what the person typed a moment ago, for them to
 // look at before they agree. It is null again once the offer has gone.
@@ -131,6 +132,8 @@ func (a *App) startFilling(e engine.Engine) {
 				Login  string `json:"login"`
 				At     int    `json:"at"`
 				Choice string `json:"choice"`
+				// Username is the name the person corrected the offer's to, when they did.
+				Username *string `json:"username"`
 			}
 			switch t {
 			case "passwordPick":
@@ -151,7 +154,7 @@ func (a *App) startFilling(e engine.Engine) {
 			case "passwordSaveAnswer":
 				json.Unmarshal(msg, &c)
 				work <- func() {
-					if err := a.Fill.Answer(c.Offer, c.Choice); err != nil && !errors.Is(err, passwords.ErrNoOffer) {
+					if err := a.Fill.Answer(c.Offer, c.Choice, c.Username); err != nil && !errors.Is(err, passwords.ErrNoOffer) {
 						timeline.Errorf("passwords: saving: %v", err)
 					}
 				}

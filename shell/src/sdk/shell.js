@@ -149,8 +149,10 @@ export const state = {
   // passwordDismiss (docs/password-autofill.md). It holds no password.
   passwordOffer: null,
   // The offer to save a login the person just signed in with, or to update a saved one's
-  // password, or null: {id, tab, site, username, update}. A shell asks and answers
-  // passwordSaveAnswer {offer, choice}: "save", "never" or "dismiss". passwordSaveShown is
+  // password, or null: {id, tab, site, username, update, usernames}, usernames those the
+  // site has saved already, for the shell to say Update while the name its field holds is one
+  // of them. A shell asks and answers passwordSaveAnswer {offer, choice, username}: "save",
+  // "never" or "dismiss", username the name to save under. passwordSaveShown is
   // what they typed, {offer, password}, once the shell asked for it with passwordSaveShow,
   // for them to look at; null otherwise.
   passwordSave: null,

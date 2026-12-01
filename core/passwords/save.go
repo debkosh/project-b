@@ -2,6 +2,7 @@ package passwords
 
 import (
 	"database/sql"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -160,6 +161,20 @@ func (m *Manager) heldFor(origin string) ([]held, error) {
 	return out, err
 }
 
+// loginFor is the login saved for an origin under a username, the one used last when there
+// are two, or "" for none. It reads no sealed column.
+func (m *Manager) loginFor(origin, username string) (string, error) {
+	id := ""
+	err := m.st.Wait(func(tx *store.Tx) error {
+		err := tx.QueryRow(`SELECT id FROM logins WHERE origin = ? AND username = ? ORDER BY used DESC, created DESC LIMIT 1`, origin, username).Scan(&id)
+		if err == sql.ErrNoRows {
+			return nil
+		}
+		return err
+	})
+	return id, err
+}
+
 // SaveOffer is the offer to save a login a person just signed in with, or to update a saved
 // one's password, for the shell to ask. It holds no password.
 type SaveOffer struct {
@@ -170,6 +185,9 @@ type SaveOffer struct {
 	Username string `json:"username"`
 	// Update is an offer to change the password of a login saved for that username.
 	Update bool `json:"update,omitempty"`
+	// Usernames is those of the logins already saved for the site, each once, for the shell
+	// to say Update while the name in its field is one of them. No password.
+	Usernames []string `json:"usernames"`
 }
 
 // Settle is how long a page a tab went on to has, once it is loaded, to show a sign-in
@@ -403,7 +421,13 @@ func (f *Filler) wentThrough(tab string, id int64) {
 		return
 	}
 	s.offered, s.update, s.at = true, update, f.where[tab]
-	offer := SaveOffer{ID: s.id, Tab: tab, Site: host, Username: s.username, Update: update != ""}
+	usernames := []string{}
+	for _, h := range saved {
+		if !slices.Contains(usernames, h.Username) {
+			usernames = append(usernames, h.Username)
+		}
+	}
+	offer := SaveOffer{ID: s.id, Tab: tab, Site: host, Username: s.username, Update: update != "", Usernames: usernames}
 	f.mu.Unlock()
 	if f.saving != nil {
 		f.saving(&offer)
@@ -425,8 +449,11 @@ func (f *Filler) Typed(offer int64) string {
 
 // Answer is the person's answer to a save offer: "save" saves the login, or gives the
 // saved one its new password; "never" has the site never offered on again; anything else
-// only takes the offer away. Not on the main thread.
-func (f *Filler) Answer(offer int64, choice string) error {
+// only takes the offer away. username is the name the person corrected the offer's to, or
+// nil when they left it: a login under a name the site already has a login for has that
+// login's password changed, and under any other name it is added, "" saving it with none.
+// Not on the main thread.
+func (f *Filler) Answer(offer int64, choice string, username *string) error {
 	f.mu.Lock()
 	var s *sent
 	for tab, x := range f.sent {
@@ -444,6 +471,14 @@ func (f *Filler) Answer(offer int64, choice string) error {
 	}
 	switch choice {
 	case "save":
+		if username != nil && strings.TrimSpace(*username) != s.username {
+			s.username = strings.TrimSpace(*username)
+			id, err := f.m.loginFor(s.stamp.Origin, s.username)
+			if err != nil {
+				return err
+			}
+			s.update = id
+		}
 		if s.update != "" {
 			return f.m.Change(s.update, s.password)
 		}

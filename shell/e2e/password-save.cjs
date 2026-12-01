@@ -2,8 +2,9 @@
 // The mock runs no page, so this test plays the form script of a page's frame: its fields,
 // then its form sent with what it held. A form sent offers nothing by itself; a sign-in that
 // comes back to a sign-in offers nothing; once the tab has gone on and stayed there, a key
-// shows in the address field with its panel open: the site, the username, the password as
-// dots, which Show shows. Escape closes the panel and the key brings it back. Save keeps the
+// shows in the address field with its panel open: the site, the username in a field to
+// correct, a name the site has turning it into Update, the password as dots, which Show
+// shows. Escape closes the panel and the key brings it back. Save keeps the
 // login, which the fill list then offers; a saved username with another password asks to
 // update it; Never for this site has the site not offered on again, until Settings'
 // Passwords takes it off its Never saved list.
@@ -61,7 +62,10 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   const text = (await save.innerText()).replace(/\s+/g, ' ').trim();
   const colours = await key.evaluate((k) => { const probe = document.createElement('i'); probe.style.color = 'var(--accent)'; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove(); return [getComputedStyle(k).color, accent]; });
   check('the key is in the accent colour while its offer waits', colours[0] === colours[1], JSON.stringify(colours));
-  check('the panel names the site and the username, the password as dots, and Never for this site, Not now, Save', text === 'Save password? For shop.example work •••••••• Show Never for this site Not now Save', text);
+  check('the panel names the site, the username in its field, the password as dots, and Never for this site, Not now, Save', text === 'Save password? For shop.example Username Password •••••••• Show Never for this site Not now Save', text);
+  const name = (panel) => panel.getByRole('textbox', { name: 'Username' });
+  const field = await name(save).evaluate((i) => ({ value: i.value, spell: i.spellcheck, caps: i.getAttribute('autocapitalize'), correct: i.getAttribute('autocorrect') }));
+  check('the username is a field labelled Username, holding what was found, with spellcheck, autocapitalise and autocorrect off', field.value === 'work' && !field.spell && field.caps === 'off' && field.correct === 'off', JSON.stringify(field));
   check('no password is in the shell', !(await html()).includes('second-one'));
   check('Save has the focus, so Enter saves', await save.getByRole('button', { name: 'Save', exact: true }).evaluate((b) => b === document.activeElement));
   const at = await save.boundingBox();
@@ -107,7 +111,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await go('https://shop.example/account?changed');
   check('a saved username with another password asks: Update password?', await until(() => update.isVisible(), 6000) && (await key.getAttribute('aria-label')) === 'Update password');
   const asks = (await update.innerText()).replace(/\s+/g, ' ').trim();
-  check('with Update as its button', asks === 'Update password? For shop.example asha@example.org •••••••• Show Never for this site Not now Update', asks);
+  check('with the username in its field and Update as its button', asks === 'Update password? For shop.example Username Password •••••••• Show Never for this site Not now Update' && (await name(update).inputValue()) === 'asha@example.org', asks);
   await shot('update');
   await update.getByRole('button', { name: 'Update', exact: true }).click();
   await until(async () => (await update.count()) === 0);
@@ -123,11 +127,23 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await signIn('third', 'third-one');
   await go('https://shop.example/account?third');
   await until(() => save.isVisible(), 6000);
+  // The name corrected: one the site has a login for is Update, and back again is Save.
+  await name(save).fill('asha@example.org');
+  check('a name the site has a login for turns the panel into Update password?, with Update', await until(() => update.isVisible()) && (await update.getByRole('button', { name: 'Update', exact: true }).isVisible()));
+  await name(update).fill('third');
+  check('and a name it hasn\'t back into Save password?, with Save', await until(() => save.isVisible()) && (await save.getByRole('button', { name: 'Save', exact: true }).isVisible()));
   await save.getByRole('button', { name: 'Not now' }).click();
   check('Not now takes the panel and the key away', await until(async () => (await save.count()) === 0 && (await key.count()) === 0));
   await signIn('third', 'third-one');
   await go('https://shop.example/account?third-again');
   check('and the next sign-in is offered again', await until(() => save.isVisible(), 6000));
+  // Enter in the field saves, under the name typed there.
+  await name(save).fill('third.person');
+  await name(save).press('Enter');
+  check('Enter in the username field saves, and takes the panel and the key away', await until(async () => (await save.count()) === 0 && (await key.count()) === 0));
+  await signIn('fourth', 'fourth-one');
+  await go('https://shop.example/account?fourth');
+  await until(() => save.isVisible(), 6000);
   await save.getByRole('button', { name: 'Never for this site' }).click();
   check('Never for this site takes the panel and the key away', await until(async () => (await save.count()) === 0 && (await key.count()) === 0));
   await signIn('third', 'third-one');
@@ -135,8 +151,11 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await w.page.waitForTimeout(2600);
   check('after Never for this site, a sign-in there offers nothing', (await save.count()) === 0 && (await key.count()) === 0);
 
-  // Never can be undone: Settings' Passwords lists the site, with Remove.
+  // Never can be undone: Settings' Passwords lists the site, with Remove. Its list has the
+  // login saved under the name corrected in the panel.
   await fetch(`${lib.base}/shell/send`, { method: 'POST', body: JSON.stringify({ t: 'passwordsManage' }) });
+  const saved = w.settings.getByRole('region', { name: 'Passwords', exact: true }).locator('.row.login .who');
+  check('the login was saved under the name corrected in the panel', await until(async () => (await saved.allInnerTexts()).some((t) => t.replace(/\s+/g, ' ').trim() === 'shop.example third.person'), 10000), JSON.stringify(await saved.allInnerTexts().catch(() => [])));
   const never = w.settings.getByLabel('Never saved', { exact: true });
   check('Settings\' Passwords lists the site under Never saved', await until(() => never.isVisible(), 10000) && (await never.locator('.row').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).join('|') === 'shop.example Remove', JSON.stringify(await never.locator('.row').allInnerTexts().catch(() => [])));
   await w.settings.locator('.never-title').scrollIntoViewIfNeeded();

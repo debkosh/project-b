@@ -207,6 +207,55 @@ func TestSavingALoginSignedInWith(t *testing.T) {
 	}
 }
 
+// The username corrected as a login is saved: the offer lists the usernames the site has
+// saved and no password, and passwordSaveAnswer's username saves under that name, or, for
+// one the site has, changes that login's password and adds none.
+func TestTheUsernameCorrectedAsALoginIsSaved(t *testing.T) {
+	defer app.SetPasswordSettle(30 * time.Millisecond)()
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.a.Passwords.Import([]browserdata.Login{{Origin: "https://shop.example", Username: "asha", Password: "correct horse"}})
+	r.visit("https://shop.example/login")
+	tab := r.activeTab()
+	fields := `{"fields":[{"ref":"f1","form":"F1","tag":"input","type":"email","name":"email","guess":"username","visible":true,"focusable":true,"empty":true},
+		{"ref":"f2","form":"F1","tag":"input","type":"password","name":"password","guess":"password","visible":true,"focusable":true,"empty":true}]}`
+	offered := func(doc, username, password, next string) map[string]any {
+		t.Helper()
+		from := engine.FormFrame{Tab: tab, Frame: "frame-1", Document: doc, Origin: "https://shop.example", Top: true, Secure: true}
+		r.e.Post(func() { r.e.FormMessage(from, "fields", fields) })
+		r.e.Post(func() {
+			r.e.FormMessage(from, "submitted", `{"form":"F1","values":{"f1":`+toJSON(username)+`,"f2":`+toJSON(password)+`}}`)
+		})
+		r.shell(`{"t":"navigate","text":"` + next + `"}`)
+		return r.waitFor(func(m map[string]any) bool { return m["t"] == "passwordSave" && m["passwordSave"] != nil })["passwordSave"].(map[string]any)
+	}
+	saved := func(want string) {
+		t.Helper()
+		got := ""
+		for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+			list, _ := r.a.Passwords.List()
+			got = ""
+			for _, l := range list {
+				p, _ := r.a.Passwords.Password(passwords.Checked(context.Background()), l.ID)
+				got += l.Username + ":" + p + "|"
+			}
+			if got == want {
+				return
+			}
+		}
+		t.Fatalf("saved %q, want %q", got, want)
+	}
+	o := offered("doc-1", "ahsa", "typo one", "https://shop.example/account")
+	if names, _ := o["usernames"].([]any); len(names) != 1 || names[0] != "asha" || strings.Contains(toJSON(o), "correct horse") || strings.Contains(toJSON(o), "typo one") {
+		t.Fatalf("the offer: %v", o)
+	}
+	r.shell(`{"t":"passwordSaveAnswer","offer":` + toJSON(o["id"]) + `,"choice":"save","username":"work@example.org"}`)
+	saved("asha:correct horse|work@example.org:typo one|")
+	o = offered("doc-2", "ahsa", "a new one", "https://shop.example/again")
+	r.shell(`{"t":"passwordSaveAnswer","offer":` + toJSON(o["id"]) + `,"choice":"save","username":"asha"}`)
+	saved("asha:a new one|work@example.org:typo one|")
+}
+
 func toJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
