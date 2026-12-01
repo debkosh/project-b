@@ -123,6 +123,19 @@ func TestLinksToOtherSitesHoldThePagesOwnNavigations(t *testing.T) {
 		r.a.Tabs.Activate(1)
 	})
 
+	// A link the engine saves as a download (#pb-download), as the Video downloader's
+	// Download is, is let through: the engine saves it and the page stays, where the mock
+	// engine, which saves nothing, goes to it.
+	saved := "https://video.example/ep1.mp4#pb-download=Ep%201"
+	r.e.Fire(1, 1, "navigate", saved)
+	r.waitForTab(func(tab map[string]any) bool { return tab["url"] == saved })
+	r.visit("https://shop.test/")
+	r.e.Fire(1, 1, "open", saved)
+	settle()
+	if _, n, _ := tabNow(); n != 1 {
+		t.Fatalf("a tab the page opened for a #pb-download link under Block: %d tabs", n)
+	}
+
 	// The person's own way goes anywhere.
 	r.visit("https://elsewhere.test/")
 
