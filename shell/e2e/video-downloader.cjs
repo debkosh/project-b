@@ -5,7 +5,9 @@
 // playlist's qualities, live and protected streams, which have no Download, and DASH; and
 // saving several at once: Select and its tick boxes, Download all, and the quality chosen;
 // streams whose server lets no script read them; and a page of episodes, whose one in use
-// takes the page's title.
+// takes the page's title; and a drama site's episode page: the video playing first with the
+// rest folded under it, each named by its episode, and no name from a heading over a hidden
+// video.
 // Run: node shell/e2e/video-downloader.cjs   (from the repo root)
 
 const fs = require('fs');
@@ -54,6 +56,9 @@ const lists = {
   // Episodes, each in a folder of its own, and two in one folder.
   ...Object.fromEntries(['/eps/1/index.m3u8', '/eps/2/index.m3u8', '/eps/3/index.m3u8', '/flat/ep1.m3u8', '/flat/ep2.m3u8'].map((name) => [name, head + piece + '#EXT-X-ENDLIST\n'])),
   ...Object.fromEntries(['/eps/2/seg1.ts', '/eps/3/seg1.ts', '/flat/ep1-1.ts'].map((name) => [name, 'a piece'])),
+  // A drama site's episodes, named by number only in the page's data.
+  '/vod/abc/index.m3u8': head + piece + '#EXT-X-ENDLIST\n',
+  '/vod/def/index.m3u8': head + piece + '#EXT-X-ENDLIST\n',
   '/live-master.m3u8': '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=60000,RESOLUTION=160x90\nlive-best.m3u8\n',
   '/live-best.m3u8': head + piece,
   '/live.mpd': '<?xml version="1.0"?><MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="dynamic"><Period id="0"><AdaptationSet contentType="video"><Representation id="0" mimeType="video/mp4" bandwidth="30000" height="90"/></AdaptationSet></Period></MPD>',
@@ -141,6 +146,17 @@ const pages = (cdn) => ({
     <video src="${cdn}/ep-one.mp4"></video><video id=second src="${cdn}/ep-two.mp4"></video>
     <script>Object.defineProperty(document.getElementById('second'), 'currentTime', { get: () => 12 });</script>`,
   '/tie': `<!doctype html><title>Tie</title><a href="${cdn}/tie.m3u8">A tie</a><a href="${cdn}/split/master.m3u8">Sound apart</a>`,
+  // A drama site's episode page: the one it plays, episode 1, in sight; the next ones'
+  // videos kept out of sight, one under "Up next", one of no size, one off the page; and two
+  // playlists whose number only the page's data says.
+  '/drama': `<!doctype html><title>A show: episode 1 - Films</title><meta property="og:site_name" content="Films"><meta property="og:title" content="A show">
+    <h1>A show</h1>
+    <video id=main src="${cdn}/show/ep1.mp4" style="width:640px;height:360px"></video>
+    <div style="display:none"><h3>Up next</h3><video src="${cdn}/show/ep2.mp4"></video></div>
+    <h3>Up next too</h3><video src="${cdn}/show/ep-3.mp4" style="width:0;height:0"></video>
+    <section style="position:absolute;left:-9999px;top:0"><h3>Up next as well</h3><video src="${cdn}/show/ep_4.mp4"></video></section>
+    <script>var settings = {"list":[{"episode":5,"name":"Next","url":"${cdn}/vod/abc/index.m3u8"},{"ep_no":"6","url":"${cdn}/vod/def/index.m3u8"}]};</script>
+    <script>Object.defineProperty(document.getElementById('main'), 'currentTime', { get: () => 30 });</script>`,
   '/unsaved': `<!doctype html><title>Unsaved</title><a href="${cdn}/live.m3u8">live</a><a href="${cdn}/locked.m3u8">locked</a><a href="${cdn}/live-master.m3u8">live, by its master</a><a href="${cdn}/gone.m3u8">gone</a>`,
 });
 
@@ -196,6 +212,7 @@ function serve(handler) {
     const root = document.getElementById('custom-video-downloader-widget')?.shadowRoot;
     if (!root) return null;
     return [...root.querySelectorAll('.row')].map((row) => ({
+      hidden: row.hidden,
       label: row.querySelector('.label')?.textContent,
       host: row.querySelector('.sub')?.textContent,
       note: row.querySelector('.note')?.textContent || '',
@@ -616,27 +633,57 @@ function serve(handler) {
   const same = (got, want) => JSON.stringify(Object.entries(got).sort()) === JSON.stringify(Object.entries(want).sort());
   await open('/episodes', "document.body.dataset.played === 'yes'");
   let names = await named(3);
-  check('of the episodes a page names, the one whose pieces its player is fetching takes the page\'s title, without the site\'s name, and the rest the show\'s, one loaded ahead too',
-    same(names, { '/eps/1/index.m3u8': 'A show', '/eps/2/index.m3u8': 'A show: episode 2', '/eps/3/index.m3u8': 'A show' }), names);
+  check('of the episodes a page names, the one whose pieces its player is fetching takes the page\'s title, without the site\'s name, and the rest the show\'s with the episode their address names, one loaded ahead too',
+    same(names, { '/eps/1/index.m3u8': 'A show · Episode 1', '/eps/2/index.m3u8': 'A show: episode 2', '/eps/3/index.m3u8': 'A show · Episode 3' }), names);
   await page.click('#next');
   await page.waitForFunction("document.body.dataset.played === 'next'");
   await until(async () => (await named(3))['/eps/3/index.m3u8'] === 'A show: episode 3');
   names = await named(3);
   check('when the player goes on to the next, that one takes the page\'s new title and the last is the show\'s again',
-    same(names, { '/eps/1/index.m3u8': 'A show', '/eps/2/index.m3u8': 'A show', '/eps/3/index.m3u8': 'A show: episode 3' }), names);
+    same(names, { '/eps/1/index.m3u8': 'A show · Episode 1', '/eps/2/index.m3u8': 'A show · Episode 2', '/eps/3/index.m3u8': 'A show: episode 3' }), names);
   await open('/episodes-one', "document.body.dataset.played === 'yes'");
   names = await named(3);
   check('with no piece fetched yet, the one playlist the page loaded is the one in use; a title\'s last part that isn\'t the site\'s name stays',
-    same(names, { '/eps/1/index.m3u8': 'A show, episode 1 | Watch it free', '/eps/2/index.m3u8': 'A show', '/eps/3/index.m3u8': 'A show' }), names);
+    same(names, { '/eps/1/index.m3u8': 'A show, episode 1 | Watch it free', '/eps/2/index.m3u8': 'A show · Episode 2', '/eps/3/index.m3u8': 'A show · Episode 3' }), names);
   await open('/episodes-idle', "document.body.dataset.played === 'yes'");
   names = await named(3);
-  check('with nothing loaded, nothing says which is in use, and each keeps the show\'s title', same(names, { '/eps/1/index.m3u8': 'A show', '/eps/2/index.m3u8': 'A show', '/eps/3/index.m3u8': 'A show' }), names);
+  check('with nothing loaded, nothing says which is in use, and each keeps the show\'s title with its episode', same(names, { '/eps/1/index.m3u8': 'A show · Episode 1', '/eps/2/index.m3u8': 'A show · Episode 2', '/eps/3/index.m3u8': 'A show · Episode 3' }), names);
   await open('/episodes-flat', "document.body.dataset.played === 'yes'");
   names = await named(2);
-  check('two episodes in one folder: a piece from it says nothing, and each keeps the show\'s title', same(names, { '/flat/ep1.m3u8': 'A show', '/flat/ep2.m3u8': 'A show' }), names);
+  check('two episodes in one folder: a piece from it says nothing, and each keeps the show\'s title with its episode', same(names, { '/flat/ep1.m3u8': 'A show · Episode 1', '/flat/ep2.m3u8': 'A show · Episode 2' }), names);
   await open('/episodes-files');
   names = await named(2);
   check('of two files, the one that is the played video\'s own source takes the page\'s title', same(names, { '/ep-one.mp4': 'A show', '/ep-two.mp4': 'A show: episode 2' }), names);
+
+  // A drama site's episode page: some 60 videos named, one playing.
+  await open('/drama');
+  check('a page of episodes: every video it names is a row', await settled(6), await rows());
+  r = (await rows()) || [];
+  const pathOf = (row) => new URL(row.download || 'http://x/').pathname;
+  check('the one it plays comes first, named by its episode, and is shown', r[0]?.label === 'Episode 1' && pathOf(r[0]) === '/show/ep1.mp4' && !r[0].hidden, r[0]);
+  const fold = () => page.evaluate(() => {
+    const button = widget().querySelector('.fold');
+    return button && { words: button.textContent, open: button.getAttribute('aria-expanded'), after: button.parentElement.previousElementSibling === widget().querySelector('.row') };
+  });
+  check('the rest are folded under it, "Other videos on this page (5)", closed', JSON.stringify(await fold()) === JSON.stringify({ words: 'Other videos on this page (5)', open: 'false', after: true }), await fold());
+  check('so only the one playing shows, and the head counts them all', r.slice(1).every((row) => row.hidden) && (await ui()).title === '6 videos on this page', { rows: r, ui: await ui() });
+  await press('.fold');
+  check('a tap on it shows the others', (await fold()).open === 'true' && ((await rows()) || []).every((row) => !row.hidden), await rows());
+  await press('.fold');
+  check('and another folds them again', (await fold()).open === 'false' && ((await rows()) || []).slice(1).every((row) => row.hidden), await rows());
+  const titles = Object.fromEntries(r.map((row) => [row.label, decodeURIComponent((row.download || '').split('#pb-download=')[1] || '')]));
+  check('each is named by its episode, from its address or the page\'s data, and the one playing by the page\'s title',
+    JSON.stringify(titles) === JSON.stringify(Object.fromEntries(Object.keys(titles).map((label) => [label, ({
+      'Episode 1': 'A show: episode 1', 'Episode 2': 'A show · Episode 2', 'Episode 3': 'A show · Episode 3', 'Episode 4': 'A show · Episode 4',
+      'Episode 5': 'A show · Episode 5', 'Episode 6': 'A show · Episode 6' })[label]]))) &&
+    Object.keys(titles).sort().join('|') === 'Episode 1|Episode 2|Episode 3|Episode 4|Episode 5|Episode 6', titles);
+  check('no row takes a name from a heading over a video out of sight', !r.some((row) => decodeURIComponent(row.download).includes('Up next')), r);
+  check('Download all counts the folded rows too', (await panelMenu()).join('|') === 'Download all (6)|Select|Look again|Hide on this page', await panelMenu());
+  await page.keyboard.press('Escape');
+  await pick('Select');
+  await press('.pick-every');
+  check('and Select\'s All ticks every row, folded or not', (await ui()).title === '6 selected', await ui());
+  await page.keyboard.press('Escape');
 
   check('no errors in the pages', errors.length === 0, errors);
   await browser.close();

@@ -49,7 +49,8 @@ what it says, as on the desktop), and its Download a round icon button.
   script's own fetch of a playlist it found in a link shows in the page's timing too, and
   doesn't count as the page loading it.
 - **Each row** is one video: its type and height where the page says them ("MP4 · 720p"),
-  else "Video 1", and the host it comes from. Download is a plain link to the file with
+  else "Video 1", or its episode where one is known ("Episode 12 · 720p", below), and the
+  host it comes from. Download is a plain link to the file with
   `#pb-download` on its end, which Project B saves as a download from the page, another
   site's file too, so the browser's own Downloads takes it over, with its Pause, Cancel and
   Retry; a right click or a long press on it has the browser's link menu. A tap turns it to
@@ -92,7 +93,10 @@ what it says, as on the desktop), and its Download a round icon button.
 - **A video's title** rides in its link, `#pb-download=<title>`, for Project B to name the
   file after when the file's own name says nothing, an id or `master` (its ending stays the
   file's own): the video's `aria-label` or `title`, then its `figcaption`, then the nearest
-  heading above it, then the page's `og:title` (`titleNear`). A stream its player loaded,
+  heading above it, then the page's `og:title` (`titleNear`). A video out of sight, not
+  drawn (`display:none`), of no size, invisible or placed off the page's top or left, as
+  a player keeps the next episode ready, takes no heading: an "Up next" over a hidden
+  player named its row (`outOfSight`). A stream its player loaded,
   which no element names, goes by the page's largest video's; one the page only links, by
   the link's own words, which are nearer. With none, the link is the
   plain `#pb-download`.
@@ -110,6 +114,18 @@ what it says, as on the desktop), and its Download a round icon button.
   its title. The page's title loses its site's name where that ends it after a dash or
   a bar, matched to `og:site_name` or the host; any other last part stays. The panel
   reads the page again each time it opens.
+- **An episode's number**, where one is known, is in each other row's title, "Show ·
+  Episode 12" (unless the title says that number already), and its label: from its
+  address (`ep12`, `ep-12`, `eps/12`, `episode-12`, `?ep=12`), an element's
+  `data-episode`, a link's words ("Episode 12", "Ep. 12", "एपिसोड 12"), or the page's
+  own data beside the address in a script, within the object it is in (`"episode": 12`,
+  `"ep_no": "12"`, or such words) (`episodeOf`, `episodeNear`).
+- **The one playing first.** A page of episodes names some 60 videos and plays one. The
+  row in use (above), else the row of the page's largest video in sight, leads the list,
+  and the rest fold under it, "Other videos on this page (57)", closed until a tap
+  (`leadOf`); the panel opens folded again each time. The head counts them all, and
+  Download all and Select's All take the folded rows as any. With no such row the list
+  is flat, as before.
 - **Its data:** one value in the site's own `localStorage`, as Page cleanup keeps its own:
   `video_downloader_quality`, the quality last chosen there for saving several (`1080`,
   `720`, `480` or `360`; removed for Best), so each site keeps its own and can read or
@@ -118,11 +134,12 @@ what it says, as on the desktop), and its Download a round icon button.
 - **To change:** the `@match` line (which sites it runs on), the lists of player selectors
   and attributes in `collectSources`, `looksVideoLike` (what counts as a video URL),
   `STREAM_NOTES` (what a stream with no Download says), `QUALITIES` (the heights offered
-  for several) and `BATCH_GAP` (the wait between their starts), and the colours at the top
-  of `STYLES`.
+  for several) and `BATCH_GAP` (the wait between their starts), the `EPISODE_*` patterns
+  (how an episode's number is read), and the colours at the top of `STYLES`.
 - **Its test:** `node shell/e2e/video-downloader.cjs` runs it in a browser on pages served
   for it, with core/streams' test streams, saving several among them (the links followed,
-  their quality, title and spacing); the real app's is `tools/drive_first_app.py
+  their quality, title and spacing), and a drama site's episode page (the one playing
+  first and the rest folded, episode names, hidden videos' headings); the real app's is `tools/drive_first_app.py
   videodl streams`.
 
 ## Screen time limit

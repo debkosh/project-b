@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Video downloader
 // @description  Finds the videos on a page so you can save one
-// @version      1.4
+// @version      1.5
 // @namespace    https://github.com/sudiptadeb/project-b
 // @match        https://*/*
 // @run-at       document-end
@@ -54,6 +54,8 @@
     mode: null,
     picked: new Set(), // the ticked rows' addresses
     batch: [], // the timers of downloads still to start
+    // Whether the page's other videos, folded under the one it plays, are shown.
+    unfolded: false,
   };
 
   // The qualities several videos can be saved at, as heights: 0 is each one's best.
@@ -165,9 +167,22 @@
     return '';
   }
 
+  // Whether an element is out of sight: not drawn (display:none, or in something that is),
+  // of no size, invisible, or placed off the page's top or left, as a player keeps the
+  // next episode's video ready out of view. A heading above such a video is no name of
+  // its: an "Up next" over a hidden player named the row it held.
+  function outOfSight(el) {
+    if (!el.getClientRects().length) return true;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return true;
+    if (rect.right + scrollX <= 0 || rect.bottom + scrollY <= 0) return true;
+    return getComputedStyle(el).visibility === 'hidden';
+  }
+
   // The title a video goes by on its page: its own label or title, then its caption, then
   // the nearest heading above it, then the page's og:title. '' when the page gives none.
-  // A link's own words are its title: nearer than anything about the page's video.
+  // A link's own words are its title: nearer than anything about the page's video. A
+  // video out of sight takes no heading (outOfSight).
   function titleNear(video) {
     const tries = [];
     if (video && video.tagName === 'A') {
@@ -177,7 +192,7 @@
       const by = video.getAttribute('aria-labelledby');
       if (by) tries.push(by.split(/\s+/).map((id) => textOf(document.getElementById(id))).join(' '));
       tries.push(textOf(video.closest('figure')?.querySelector('figcaption')));
-      tries.push(headingAbove(video));
+      if (!outOfSight(video)) tries.push(headingAbove(video));
     }
     tries.push(document.querySelector('meta[property="og:title"], meta[name="og:title"]')?.getAttribute('content'));
     for (const text of tries) {
@@ -187,13 +202,13 @@
     return '';
   }
 
-  // The page's main video: the largest on it, for a source no element names, as a stream
-  // its player loaded.
+  // The page's main video: the largest in sight on it, for a source no element names, as a
+  // stream its player loaded; null where none is in sight.
   function mainVideo() {
     let best = null;
-    let size = -1;
+    let size = 0;
     document.querySelectorAll('video').forEach((video) => {
-      if (video.closest?.(`#${ROOT_ID}`)) return;
+      if (video.closest?.(`#${ROOT_ID}`) || outOfSight(video)) return;
       const rect = video.getBoundingClientRect();
       if (rect.width * rect.height > size) {
         best = video;
@@ -201,6 +216,58 @@
       }
     });
     return best;
+  }
+
+  // ---- Episodes ----
+
+  // An episode's number in words: "Episode 12", "Ep. 12", "EP12", Hindi's "एपिसोड 12".
+  const EPISODE_WORDS_RE = /(?:^|[^\p{L}])(?:episode|episodio|ep\.?|एपिसोड)\s*[-#:]?\s*0*(\d{1,4})(?!\d)/iu;
+  // An episode's number in an address's path or query: ep12, ep-12, ep_12, eps/12,
+  // episode-12, episode/12, ?ep=12, ?episode=12.
+  const EPISODE_PATH_RE = /(?:^|[^a-z])(?:episode|eps|ep)[-_ .\/=]?0*(\d{1,4})(?![0-9])/i;
+  // The same number in a page's data beside an address: "episode": 12, "ep_no": "12".
+  const EPISODE_KEY_RE = /(?:^|[^a-z])(?:episode|ep)_?(?:no|num|number)?["']?\s*:\s*["']?0*(\d{1,4})(?![0-9])/i;
+  // Data attributes an element may carry it in.
+  const EPISODE_ATTRS = ['data-episode', 'data-ep', 'data-episode-number'];
+
+  // The episode a number in words names, or ''.
+  function episodeIn(text) {
+    const m = (text || '').match(EPISODE_WORDS_RE);
+    return m ? String(Number(m[1])) : '';
+  }
+
+  // The episode an address names in its path or query, or ''.
+  function episodeOf(url) {
+    try {
+      const u = new URL(url);
+      const m = decodeURIComponent(u.pathname + u.search).match(EPISODE_PATH_RE);
+      return m ? String(Number(m[1])) : '';
+    } catch {
+      return '';
+    }
+  }
+
+  // The episode an element names: in an attribute of its, or, for a link, in its words.
+  function episodeOfElement(el) {
+    if (!el) return '';
+    for (const attr of EPISODE_ATTRS) {
+      const n = (el.getAttribute(attr) || '').match(/\d{1,4}/);
+      if (n) return String(Number(n[0]));
+    }
+    return el.tagName === 'A' ? episodeIn(textOf(el)) : '';
+  }
+
+  // The episode a page's script says an address is, by what stands beside it in its own
+  // object: a key such as "episode": 12, or words such as "Episode 12". Only the object
+  // the address is in is read, up to its nearest braces, the address itself left out.
+  function episodeNear(text, at, length) {
+    const open = text.lastIndexOf('{', at);
+    const close = text.indexOf('}', at + length);
+    if (open < 0 || close < 0 || at - open > 600 || close - at > 600) return '';
+    if (text.slice(open + 1, at).includes('}') || text.slice(at + length, close).includes('{')) return '';
+    const around = text.slice(open + 1, at) + ' ' + text.slice(at + length, close);
+    const m = around.match(EPISODE_KEY_RE);
+    return m ? String(Number(m[1])) : episodeIn(around);
   }
 
   function guessFilename(url) {
@@ -214,7 +281,8 @@
   }
 
   // video is the element the source is of, when one is: its video, or the link to it.
-  function addSource(map, rawUrl, label, priority, requireVideoLike = true, video = null) {
+  // episode is the episode the page's data says it is, when it says.
+  function addSource(map, rawUrl, label, priority, requireVideoLike = true, video = null, episode = '') {
     const url = normalizeUrl(rawUrl);
 
     if (!url) return;
@@ -228,12 +296,14 @@
         labels: new Set([label]),
         priority,
         video,
+        episode,
       });
     } else {
       const existing = map.get(key);
       existing.labels.add(label);
       existing.priority = Math.max(existing.priority, priority);
       existing.video = existing.video || video;
+      existing.episode = existing.episode || episode;
     }
   }
 
@@ -324,11 +394,10 @@
     // 5. Inline scripts / player configs.
     document.querySelectorAll('script').forEach((script) => {
       const text = script.textContent || '';
-      const matches = text.match(URL_LIKE_RE) || [];
-
-      matches.forEach((url) => {
-        addSource(map, url, 'inline script/player config', 35, true);
-      });
+      // Each with the episode its object says it is, if it says.
+      for (const m of text.matchAll(URL_LIKE_RE)) {
+        addSource(map, m[0], 'inline script/player config', 35, true, null, episodeNear(text, m.index, m[0].length));
+      }
     });
 
     // 6. The page's own description of its video: og:video, and a VideoObject's contentUrl.
@@ -377,6 +446,9 @@
         labels: [...item.labels],
         priority: item.priority,
         title: titleNear(item.video || main),
+        // The episode its address, its element or the page's data names, or ''.
+        episode: episodeOf(item.url) || episodeOfElement(item.video) || item.episode,
+        video: item.video,
       }))
       .sort((a, b) => b.priority - a.priority);
 
@@ -707,13 +779,16 @@
       const type = stream ? 'Video' : typeName(source.url);
       const info = state.streams.get(source.url);
       const quality = info && info.qualities.length ? info.qualities[0].short : qualityOf(source.url, hints);
-      const name = type || `Video ${index + 1}`;
+      // An episode goes by its number, the one thing that tells a show's episodes apart.
+      const name = source.episode ? `Episode ${source.episode}` : type || `Video ${index + 1}`;
       const row = {
         url: source.url,
         label: quality && quality !== 'Video' ? `${name} · ${quality}` : name,
         host: hostOf(source.url),
         stream,
         title: source.title,
+        episode: source.episode,
+        video: source.video,
       };
       if (info) {
         // A playlist (HLS or DASH), which the browser saves as one MP4: its Download saves
@@ -732,8 +807,35 @@
     const used = inUse(rows);
     const page = used ? pageTitle() : '';
     const row = page && rows.find((r) => r.url === used);
-    if (row && rows.some((other) => other !== row && other.title === row.title)) row.title = page;
+    const renamed = row && rows.some((other) => other !== row && other.title === row.title) ? row : null;
+    if (renamed) renamed.title = page;
+    // Every other row whose address or the page's data says its episode says it in its
+    // title too, "Show · Episode 12", unless its title says that number already.
+    rows.forEach((r) => {
+      if (r === renamed || !r.episode || episodeIn(r.title) === r.episode) return;
+      r.title = r.title ? `${r.title} · Episode ${r.episode}` : `Episode ${r.episode}`;
+    });
+    // The video the page plays leads the list, the rest folded under it (leadOf).
+    const lead = leadOf(rows, used);
+    if (lead) {
+      rows.splice(rows.indexOf(lead), 1);
+      rows.unshift(lead);
+      lead.lead = true;
+    }
     return rows;
+  }
+
+  // The row of the video the page is playing, to lead the list: the one in use (inUse),
+  // else the row of the page's largest video in sight (mainVideo); null where neither is a
+  // row's. A page of episodes names some 60 videos and plays one: that one comes first, and
+  // the rest fold under it.
+  function leadOf(rows, used) {
+    const row = used && rows.find((r) => r.url === used);
+    if (row) return row;
+    const main = mainVideo();
+    if (!main) return null;
+    const source = normalizeUrl(main.currentSrc || main.src);
+    return rows.find((r) => r.video === main || (source && r.url === source)) || null;
   }
 
   // The address of the row whose video the page is playing, or '' where that can't be told.
@@ -937,6 +1039,7 @@
     /* Only where a pointer hovers: a finger's tap leaves :hover on what it touched. */
     @media (hover: hover) {
       .icon-btn:hover { background: var(--hover); color: var(--text); }
+      .fold:hover { background: var(--hover); color: var(--text); }
       .btn.quiet:hover { background: var(--hover); }
       .menu button:hover, .menu a:hover { background: var(--hover); }
     }
@@ -1039,6 +1142,27 @@
       cursor: pointer;
     }
     .menu button svg, .menu a svg { color: var(--muted); }
+
+    /* The page's other videos, folded under the one it plays. */
+    .fold {
+      width: 100%;
+      min-height: 40px;
+      padding: 0 14px 0 16px;
+      border: 0;
+      border-top: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+    }
+    .fold-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fold svg { transition: transform 150ms ease-out; }
+    .fold[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .fold-row + .row { border-top: 1px solid var(--line); }
     .menu button:focus-visible, .menu a:focus-visible { background: var(--hover); outline: none; }
 
     /* A phone (docs/design-system.md, On a phone): a sheet beside the page, which it leaves
@@ -1087,6 +1211,9 @@
       .row .btn.started { background: transparent; color: var(--accent); }
       .row .btn .btn-text { display: none; }
       .menu button, .menu a { height: 44px; padding: 0 12px; }
+      .fold { min-height: 48px; padding-right: 16px; }
+      .fold-row + .row { border-top: 0; }
+      .fold:active { background: var(--hover); }
     }
     @media (prefers-reduced-motion: reduce) {
       .panel { animation: none; }
@@ -1283,6 +1410,24 @@
     return li;
   }
 
+  // The list's head of the page's other videos, folded under the one it plays: a tap shows
+  // or hides them.
+  function renderFold(count) {
+    const li = el('li', 'fold-row');
+    const button = el('button', 'fold');
+    button.type = 'button';
+    button.setAttribute('aria-expanded', String(state.unfolded));
+    button.append(el('span', 'fold-text', `Other videos on this page (${count})`));
+    button.insertAdjacentHTML('beforeend', icon('chevron'));
+    button.addEventListener('click', () => {
+      state.unfolded = !state.unfolded;
+      button.setAttribute('aria-expanded', String(state.unfolded));
+      list.querySelectorAll('.row.folded').forEach((row) => { row.hidden = !state.unfolded; });
+    });
+    li.append(button);
+    return li;
+  }
+
   function renderList(rows) {
     list.replaceChildren();
     if (!rows.length) {
@@ -1295,6 +1440,16 @@
       again.addEventListener('click', () => collectSources());
       li.append(again);
       list.append(li);
+    } else if (rows[0].lead && rows.length > 1) {
+      // The video the page plays first, and the rest folded under it, there to tick or
+      // save all the same.
+      list.append(renderRow(rows[0]), renderFold(rows.length - 1));
+      rows.slice(1).forEach((row) => {
+        const li = renderRow(row);
+        li.classList.add('folded');
+        li.hidden = !state.unfolded;
+        list.append(li);
+      });
     } else {
       rows.forEach((row) => list.append(renderRow(row)));
     }
@@ -1315,7 +1470,7 @@
     });
     if (!left.size) state.mode = null;
     drawHead();
-    const key = JSON.stringify([state.mode, rows.map((row) => [row.url, row.label, row.status, row.save, row.qualities, row.title])]);
+    const key = JSON.stringify([state.mode, rows.map((row) => [row.url, row.label, row.status, row.save, row.qualities, row.title, !!row.lead])]);
     if (key === state.shownKey) return;
     state.shownKey = key;
     // Don't pull a row out from under an open menu: show the new list when it closes.
@@ -1428,6 +1583,7 @@
     closeMenu(false);
     if (state.mode) setMode(null);
     state.open = false;
+    state.unfolded = false;
     panel.hidden = true;
     fab.setAttribute('aria-expanded', 'false');
     fab.hidden = !state.sources.length;
