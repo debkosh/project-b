@@ -191,6 +191,16 @@ async function phoneRows(page, w) {
   check("a playlist's row goes by its MP4's name, and one that can't be saved says why, as a failed download does",
     await until(async () => (await film.innerText().catch(() => '')).includes("Failed: this video's format can't be saved yet")), await film.innerText().catch(() => 'no row'));
   check("with no Retry, as trying again can't help", (await film.getByRole('button', { name: /^Retry/ }).count()) === 0);
+  // Why it failed is in --danger, as on the Downloads page, under its name struck through (ux).
+  const look = await film.evaluate((li) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--danger)';
+    li.appendChild(probe);
+    const danger = getComputedStyle(probe).color;
+    probe.remove();
+    return { status: getComputedStyle(li.querySelector('.status')).color, danger, name: getComputedStyle(li.querySelector('.name')).textDecorationLine };
+  });
+  check('its line saying why is in --danger, its name struck through', look.status === look.danger && look.name === 'line-through', JSON.stringify(look));
   // A download whose name says nothing is named after its page, and its details keep the
   // name its server gave it (docs/daily-driver.md, "Naming downloads").
   const tab = (await regions()).active;
