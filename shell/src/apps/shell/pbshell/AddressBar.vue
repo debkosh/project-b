@@ -418,6 +418,7 @@ function closeMarked() {
       v-if="saveOffer && !focused"
       type="button"
       class="star key on"
+      :class="{ open: saveOpen }"
       data-password-key
       :aria-label="saveOffer.update ? 'Update password' : 'Save password'"
       :aria-expanded="saveOpen"

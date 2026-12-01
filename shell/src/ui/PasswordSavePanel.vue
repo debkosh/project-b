@@ -4,10 +4,12 @@ import { send, state } from '@/sdk/vue.js';
 import { pushEscape } from './escape.js';
 
 // The offer to save a password (docs/password-autofill.md), after a sign-in went through:
-// the username, the password as dots, which Show shows as the person typed it a moment
-// ago, and Save or Update, Not now, and Never for this site. Enter saves. Escape or a
-// press outside only closes it: the offer waits at the key in the address field, which
-// brings it back, until it is answered. It hangs from that key, as the star's panel hangs
+// the username, in a field the person may correct, the password as dots, which Show shows
+// as the person typed it a moment ago, and Save or Update, Not now, and Never for this site.
+// The field doesn't take the focus, Save keeps it, so Enter saves at once; Enter in the
+// field saves too. A name the site already has a login for (offer.usernames) is Update.
+// Escape or a press outside only closes it: the offer waits at the key in the address
+// field, which brings it back, until it is answered. It hangs from that key, as the star's panel hangs
 // from the star: the caller marks it the shell's and places it.
 const props = defineProps({ offer: Object });
 const emit = defineEmits(['close']);
@@ -16,9 +18,13 @@ const root = ref(null);
 const primary = ref(null);
 const shown = computed(() => (state.passwordSaveShown?.offer === props.offer.id ? state.passwordSaveShown.password : ''));
 const showing = ref(false);
+const username = ref(props.offer.username);
+const update = computed(() => (props.offer.usernames || []).includes(username.value.trim()));
+const title = computed(() => (update.value ? 'Update password?' : 'Save password?'));
 
+// The answer carries the name in the field, which Save saves under, changed or not.
 function answer(choice) {
-  send({ t: 'passwordSaveAnswer', offer: props.offer.id, choice });
+  send({ t: 'passwordSaveAnswer', offer: props.offer.id, choice, username: username.value });
   emit('close');
 }
 function show() {
@@ -42,27 +48,27 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <form ref="root" class="ui-password-save" role="dialog" :aria-label="offer.update ? 'Update password?' : 'Save password?'" @submit.prevent.stop="answer('save')">
-    <h2 class="ui-password-save-head">{{ offer.update ? 'Update password?' : 'Save password?' }}</h2>
+  <form ref="root" class="ui-password-save" role="dialog" :aria-label="title" @submit.prevent.stop="answer('save')">
+    <h2 class="ui-password-save-head">{{ title }}</h2>
     <p class="ui-password-save-site">For <b>{{ offer.site }}</b></p>
-    <div class="ui-password-save-row">
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="8" cy="5.25" r="2.75" />
-        <path d="M2.75 14a5.25 5.25 0 0 1 10.5 0" />
-      </svg>
-      <span class="ui-password-save-value" :class="{ none: !offer.username }">{{ offer.username || 'No username' }}</span>
-    </div>
-    <div class="ui-password-save-row">
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M5 7V5a3 3 0 0 1 6 0v2M3.75 7h8.5v6.5h-8.5z" />
-      </svg>
-      <span class="ui-password-save-value" :class="{ secret: showing && shown }">{{ showing && shown ? shown : '••••••••' }}</span>
-      <button type="button" class="text-button quiet" :aria-label="showing ? 'Hide the password' : 'Show the password'" @click="show">{{ showing ? 'Hide' : 'Show' }}</button>
+    <label class="ui-password-save-label">
+      <span>Username</span>
+      <input v-model="username" class="text-field" type="text" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" />
+    </label>
+    <div class="ui-password-save-label">
+      <span>Password</span>
+      <div class="ui-password-save-row">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 7V5a3 3 0 0 1 6 0v2M3.75 7h8.5v6.5h-8.5z" />
+        </svg>
+        <span class="ui-password-save-value" :class="{ secret: showing && shown }">{{ showing && shown ? shown : '••••••••' }}</span>
+        <button type="button" class="text-button quiet ui-password-save-show" :aria-label="showing ? 'Hide the password' : 'Show the password'" @click="show">{{ showing ? 'Hide' : 'Show' }}</button>
+      </div>
     </div>
     <div class="ui-password-save-buttons">
       <button type="button" class="text-button quiet never" @click="answer('never')">Never for this site</button>
       <button type="button" class="text-button" @click="answer('dismiss')">Not now</button>
-      <button ref="primary" type="submit" class="text-button primary">{{ offer.update ? 'Update' : 'Save' }}</button>
+      <button ref="primary" type="submit" class="text-button primary">{{ update ? 'Update' : 'Save' }}</button>
     </div>
   </form>
 </template>
@@ -100,6 +106,21 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
+.ui-password-save-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ui-password-save-label > span {
+  color: var(--muted);
+  font-size: calc(12rem / 16);
+}
+
+.ui-password-save-label > .text-field {
+  width: 100%;
+}
+
 .ui-password-save-row {
   display: flex;
   align-items: center;
@@ -112,16 +133,18 @@ onUnmounted(() => {
   color: var(--icon);
 }
 
+/* Show is an action, in the accent as the phone's is, not the quiet grey that reads as off. */
+.ui-password-save-show.text-button.quiet,
+.ui-password-save-show.text-button.quiet:hover:not(:disabled) {
+  color: var(--accent);
+}
+
 .ui-password-save-value {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.ui-password-save-value.none {
-  color: var(--muted);
 }
 
 .ui-password-save-value.secret {

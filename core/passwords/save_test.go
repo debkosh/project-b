@@ -92,13 +92,13 @@ func TestSavingIsOfferedOnceASignInGoesThrough(t *testing.T) {
 	if s.f.Typed(o.ID) != "correct horse" || s.f.Typed(o.ID+99) != "" {
 		t.Fatal("the password of the offer, for the person to look at")
 	}
-	if err := s.f.Answer(o.ID, "save"); err != nil {
+	if err := s.f.Answer(o.ID, "save", nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.passwords(); len(got) != 1 || got[0] != "asha:correct horse" || s.offers[len(s.offers)-1] != nil {
 		t.Fatalf("after Save: %v, the offer %+v", got, s.offers[len(s.offers)-1])
 	}
-	if err := s.f.Answer(o.ID, "save"); !errors.Is(err, ErrNoOffer) || s.f.Typed(o.ID) != "" {
+	if err := s.f.Answer(o.ID, "save", nil); !errors.Is(err, ErrNoOffer) || s.f.Typed(o.ID) != "" {
 		t.Fatalf("an offer answered once: %v", err)
 	}
 
@@ -141,7 +141,7 @@ func TestSavingIsOfferedOnceASignInGoesThrough(t *testing.T) {
 	if last := s.offers[len(s.offers)-1]; waiting == nil || last != nil {
 		t.Fatalf("an offer stayed after another sign-in was sent: %+v, %+v", waiting, last)
 	}
-	if err := s.f.Answer(waiting.ID, "save"); !errors.Is(err, ErrNoOffer) || len(s.passwords()) != 1 {
+	if err := s.f.Answer(waiting.ID, "save", nil); !errors.Is(err, ErrNoOffer) || len(s.passwords()) != 1 {
 		t.Fatalf("the offer of a sign-in another took the place of: %v, %v", err, s.passwords())
 	}
 
@@ -175,7 +175,7 @@ func TestUpdateNotNowAndNever(t *testing.T) {
 	if o == nil || !o.Update || o.Username != "asha" {
 		t.Fatalf("a saved username with another password: %+v", o)
 	}
-	if err := s.f.Answer(o.ID, "save"); err != nil {
+	if err := s.f.Answer(o.ID, "save", nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.passwords(); len(got) != 1 || got[0] != "asha:a new one" {
@@ -183,14 +183,14 @@ func TestUpdateNotNowAndNever(t *testing.T) {
 	}
 	// Not now: the offer goes, nothing is kept, and the next sign-in is offered again.
 	o = went("d3", "work", "second one")
-	if err := s.f.Answer(o.ID, "dismiss"); err != nil || len(s.passwords()) != 1 {
+	if err := s.f.Answer(o.ID, "dismiss", nil); err != nil || len(s.passwords()) != 1 {
 		t.Fatalf("after Not now: %v, %v", err, s.passwords())
 	}
 	if o = went("d4", "work", "second one"); o == nil {
 		t.Fatal("after Not now the next sign-in wasn't offered")
 	}
 	// Never: not offered on this site again, though a saved login's new password still is.
-	if err := s.f.Answer(o.ID, "never"); err != nil {
+	if err := s.f.Answer(o.ID, "never", nil); err != nil {
 		t.Fatal(err)
 	}
 	if o := went("d5", "work", "second one"); o != nil {
@@ -258,5 +258,63 @@ func TestTwoStepsAndWhereNothingIsSaved(t *testing.T) {
 		if s.offer(); len(s.offers) != n {
 			t.Errorf("%s was offered to save: %+v", name, s.offers[len(s.offers)-1])
 		}
+	}
+}
+
+// The username corrected as a password is saved: the offer lists the usernames the site has
+// saved, and no password; a name the site has no login for saves under it; one it has
+// changes that login's password and adds none; and a name emptied saves with none.
+func TestTheUsernameCorrectedAsItIsSaved(t *testing.T) {
+	s := newSaving(t, browserdata.Login{Origin: "https://shop.example", Username: "asha", Password: "correct horse"})
+	went := func(doc, username, password string) *SaveOffer {
+		t.Helper()
+		s.signIn(doc, username, password)
+		s.goesOn("7")
+		o := s.offer()
+		if o == nil {
+			t.Fatalf("%s's sign-in wasn't offered", username)
+		}
+		return o
+	}
+	as := func(name string) *string { return &name }
+	o := went("d1", "ahsa", "typo one")
+	if o.Update || len(o.Usernames) != 1 || o.Usernames[0] != "asha" {
+		t.Fatalf("the offer: %+v", o)
+	}
+	if b, _ := json.Marshal(o); strings.Contains(string(b), "correct horse") || strings.Contains(string(b), "typo one") {
+		t.Fatalf("the offer holds a password: %s", b)
+	}
+	if err := s.f.Answer(o.ID, "save", as(" work@example.org ")); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(s.passwords(), "|"); got != "work@example.org:typo one|asha:correct horse" {
+		t.Fatalf("a name corrected to one the site hasn't: %s", got)
+	}
+
+	o = went("d2", "ahsa", "a new one")
+	if len(o.Usernames) != 2 {
+		t.Fatalf("the offer's usernames: %v", o.Usernames)
+	}
+	if err := s.f.Answer(o.ID, "save", as("asha")); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(s.passwords(), "|"); got != "asha:a new one|work@example.org:typo one" {
+		t.Fatalf("a name corrected to one the site has: %s", got)
+	}
+
+	o = went("d3", "someone", "no name one")
+	if err := s.f.Answer(o.ID, "save", as("")); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.passwords(); len(got) != 3 || got[0] != ":no name one" {
+		t.Fatalf("a name emptied: %v", got)
+	}
+	// Left as it was, as the shell sends it, it saves as before.
+	o = went("d4", "work@example.org", "changed once")
+	if !o.Update {
+		t.Fatalf("a saved name's new password: %+v", o)
+	}
+	if err := s.f.Answer(o.ID, "save", as("work@example.org")); err != nil || len(s.passwords()) != 3 {
+		t.Fatalf("a name left as it was: %v, %v", err, s.passwords())
 	}
 }

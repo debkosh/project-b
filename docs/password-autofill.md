@@ -92,6 +92,12 @@ research papers).
     to the asking shell alone. An offer stays while its tab stays on the site it was made
     on, and goes when it is answered, another sign-in is sent in the tab, the tab goes to
     another site, or closes; Go then forgets what was typed.
+  - **The username corrected, 2026-12-01.** The offer's username is a field, and the offer
+    carries the usernames the site's origin has saved, no password, so the shell says Update
+    while the name typed is one of them. Save sends the name in the field: a name the origin
+    has a login for changes that login's password, any other is added, an emptied one with no
+    username (`Filler.Answer`). Tests: `TestTheUsernameCorrectedAsItIsSaved` in
+    `core/passwords`, `TestTheUsernameCorrectedAsALoginIsSaved` in `core/app`.
   - **Never, undone.** Settings' Passwords lists the sites under Never saved, each with
     Remove (`Manager.NeverSites`, `Allow`; `passwordNeverRemove`). The list stays on the
     device: it doesn't sync.
