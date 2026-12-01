@@ -40,7 +40,8 @@ var (
 )
 
 // FetchError is a piece, a key or a playlist that couldn't be fetched: Reason is why, as a
-// download's is, "connection" or "server".
+// download's is, "connection" or "server", or "expired" when its server answered 403 or
+// 410, as a video host does once the token in its address has run out.
 type FetchError struct {
 	Reason string
 	URL    string

@@ -121,13 +121,14 @@ shell says it in plain words: "Failed: the connection stopped", "Failed: the ser
 refused it", "Failed: not enough disk space", or "Failed" for any other reason; Mobile's
 download bar, "Couldn't download x.zip: the connection stopped" and so on. A streamed
 video that can't be saved (docs/video-streams.md), whose row is a download like any other,
-marked `stream`, has reasons of its own, `live`, `protected`, `format`, `refused` and
-`empty`: "Failed: live videos can't be saved yet", "Failed: this video is protected",
-"Failed: this video's format can't be saved yet". A stream whose pieces kept failing at
+marked `stream`, has reasons of its own, `live`, `protected`, `format`, `refused`,
+`empty` and `expired`: "Failed: live videos can't be saved yet", "Failed: this video is protected",
+"Failed: this video's format can't be saved yet", "Failed: link expired, reload the page"
+(its server answered 403 or 410, the token in its address spent). A stream whose pieces kept failing at
 the connection or at a busy server fails as `connection` or `server`, and its Retry goes on
 where it stopped, keeping the pieces already in, until the app restarts
-(docs/video-streams.md, When pieces fail). One marked `noRetry`, a protected video
-or a format the app can't repack, has no Retry: trying again can't help. A file the app made itself and kept as a finished download, a saved crash report,
+(docs/video-streams.md, When pieces fail). One marked `noRetry`, a protected video,
+a format the app can't repack or a link that has expired, has no Retry: trying again can't help. A file the app made itself and kept as a finished download, a saved crash report,
 has no `url` and says what it is in `from` instead. Go keeps the finished ones in the profile's `downloads.json`, the last 100, so the
 list is there after a restart; one still running when the app quit comes back `failed`.
 The shell asks for one action at a time, `downloadAction {id, action}`: `open` the file,

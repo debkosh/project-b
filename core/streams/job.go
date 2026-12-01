@@ -85,7 +85,8 @@ func wait(tried int) time.Duration {
 // passing says a server's answer may be different soon: it timed out (408), it wasn't
 // ready (425), too many were asked (429), it or the server behind it failed or is busy
 // (500, 502, 503, 504), or Cloudflare couldn't reach the server it stands in front of
-// (520 to 527, 530). Any other, as 403, 404 or 410, fails at once. The engine's fetch tells
+// (520 to 527, 530). Any other, as 403, 404 or 410, fails at once: 403 and 410 as a link
+// that has expired (expired). The engine's fetch tells
 // the status alone, not the headers, so a Retry-After isn't known: the waits are the job's.
 func passing(status int) bool {
 	switch status {
@@ -93,6 +94,15 @@ func passing(status int) bool {
 		return true
 	}
 	return status >= 520 && status <= 527
+}
+
+// expired says a server's answer is the one a video host gives an address whose token has
+// run out: forbidden (403) or gone (410). Many hosts put in a stream's addresses a token that
+// lasts some minutes, and a page often hands out one already spent; the same address never
+// works again, so the job fails at once and its row has no Retry: only the page, loaded
+// again, gives a new one.
+func expired(status int) bool {
+	return status == 403 || status == 410
 }
 
 // Job saves one stream. Every method is for the main thread; the repacking runs on a
@@ -267,6 +277,8 @@ func (j *Job) fetch(address, span, name string, from engine.AddressSpace, again 
 				done(path, got)
 			case got.Outcome == engine.FetchRefused:
 				j.fail(ErrRefused)
+			case got.Outcome == engine.FetchServer && expired(got.Status):
+				j.fail(&FetchError{Reason: "expired", URL: address})
 			case got.Outcome == engine.FetchServer && !passing(got.Status):
 				j.fail(&FetchError{Reason: reason, URL: address})
 			default:
@@ -686,14 +698,15 @@ func (j *Job) repacked(size int64, err error) {
 // Reason is why a job failed, as a download's reason says it (downloads.Item.Reason): for a
 // stream that can't be saved, "live", "protected", "format", "refused" (a part at an address
 // that may not be fetched) or "empty"; for a fetch that failed, a download's own,
-// "connection" or "server"; for a file that couldn't be written, "disk"; else "". again
-// says trying again could go another way: not for a protected stream or one of a format the
-// app can't repack.
+// "connection" or "server", or "expired" for an address whose server answered 403 or 410;
+// for a file that couldn't be written, "disk"; else "". again says trying again could go
+// another way: not for a protected stream, one of a format the app can't repack, or one
+// whose address has expired, which the same address can't mend.
 func Reason(err error) (reason string, again bool) {
 	var fetch *FetchError
 	switch {
 	case errors.As(err, &fetch):
-		return fetch.Reason, true
+		return fetch.Reason, fetch.Reason != "expired"
 	case errors.Is(err, ErrLive):
 		return "live", true
 	case errors.Is(err, ErrProtected):

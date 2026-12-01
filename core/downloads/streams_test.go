@@ -1,6 +1,7 @@
 package downloads
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -38,15 +39,16 @@ type streamRig struct {
 	// playlist, so they come in one at a time, in order.
 	slow  time.Duration
 	extra map[string]string
-	// fail answers a path with 503 this many times.
-	fail map[string]int
-	live map[engine.FetchID]context.CancelFunc
-	asks []engine.FetchRequest
+	// fail answers a path with 503, or the status status gives it, this many times.
+	fail   map[string]int
+	status map[string]int
+	live   map[engine.FetchID]context.CancelFunc
+	asks   []engine.FetchRequest
 }
 
 func newStreamRig(t *testing.T) *streamRig {
 	t.Helper()
-	r := &streamRig{t: t, e: mockengine.New(), profile: t.TempDir(), dir: t.TempDir(), extra: map[string]string{}, fail: map[string]int{}, live: map[engine.FetchID]context.CancelFunc{}}
+	r := &streamRig{t: t, e: mockengine.New(), profile: t.TempDir(), dir: t.TempDir(), extra: map[string]string{}, fail: map[string]int{}, status: map[string]int{}, live: map[engine.FetchID]context.CancelFunc{}}
 	files := http.FileServer(http.Dir("../streams/testdata"))
 	r.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		r.mu.Lock()
@@ -60,9 +62,10 @@ func newStreamRig(t *testing.T) *streamRig {
 		if failing {
 			r.fail[q.URL.Path]--
 		}
+		status := cmp.Or(r.status[q.URL.Path], http.StatusServiceUnavailable)
 		r.mu.Unlock()
 		if failing {
-			http.Error(w, "busy", http.StatusServiceUnavailable)
+			http.Error(w, "busy", status)
 			return
 		}
 		if written {
@@ -552,6 +555,46 @@ func TestARetryOfAFailedStreamGoesOnWhereItStopped(t *testing.T) {
 		}
 	}
 	sameFrames(t, filepath.Join(r.dir, "clip.mp4"), "fmp4")
+}
+
+// A stream whose server answers 403 or 410, as a video host does once the token in its
+// address has run out, fails at once saying the link expired, with no Retry: the same
+// address can't work again, so the piece is asked for once, not 8 times, and a Retry asked
+// for anyway fetches nothing.
+func TestAStreamWhoseLinkExpiredSaysSoWithNoRetry(t *testing.T) {
+	for i, status := range []int{403, 410} {
+		r := newStreamRig(t)
+		r.fail["/ts/piece2.ts"], r.status["/ts/piece2.ts"] = 8, status
+		id := engine.DownloadID(i + 1)
+		r.download(id, "/ts/index.m3u8", "index.m3u8", "application/vnd.apple.mpegurl")
+		it := r.until("failed", func(it Item) bool { return it.State == "failed" })
+		if it.Reason != "expired" || !it.NoRetry {
+			t.Fatalf("%d: %+v", status, it)
+		}
+		r.mu.Lock()
+		asked := strings.Join(r.asked, " ")
+		r.asked = nil
+		r.mu.Unlock()
+		if n := strings.Count(asked, "/ts/piece2.ts"); n != 1 {
+			t.Fatalf("%d: piece2 asked for %d times: %s", status, n, asked)
+		}
+		r.on(func() { r.m.Act(it.ID, "retry") })
+		time.Sleep(200 * time.Millisecond)
+		r.mu.Lock()
+		again := r.asked
+		r.mu.Unlock()
+		if got := r.row(); got.State != "failed" || got.Reason != "expired" || len(again) != 0 {
+			t.Fatalf("%d: Retry of an expired link asked for %v: %+v", status, again, got)
+		}
+		for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+			if left, _ := filepath.Glob(filepath.Join(r.profile, "streams", "job-*")); len(left) == 0 {
+				break
+			}
+		}
+		if left, _ := filepath.Glob(filepath.Join(r.profile, "streams", "job-*")); len(left) != 0 {
+			t.Fatalf("%d: it left %v", status, left)
+		}
+	}
 }
 
 // sameFrames holds the MP4 at path to core/streams' expect.json for the stream named: a
