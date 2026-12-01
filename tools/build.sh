@@ -151,7 +151,7 @@ fi
 OUT=${OUT:-out/pb}
 RELEASE=${RELEASE:-0}
 export WITHOUT=${WITHOUT:-}
-TARGETS=${TARGETS:-project_b project_b_helper}
+TARGETS=${TARGETS:-project_b project_b_helper chrome_crashpad_handler}
 PB_REMOTE=${PB_REMOTE:-localhost:8980}
 # How many compiles wait at the server at once. Siso's own default suits a fleet of
 # thousands of workers; against one Mac, steps at the back of the queue time out.
@@ -360,6 +360,10 @@ cp -c "$OUT/project_b" "$OUT/project_b_helper" "$OUT/libproject_b_content.dylib"
       "$OUT/project_b.pak" "$OUT/icudtl.dat" "$OUT/snapshot_blob.bin" "$OUT"/v8_context_snapshot.*.bin \
       "$OUT/libEGL.dylib" "$OUT/libGLESv2.dylib" "$OUT/libvk_swiftshader.dylib" "$OUT/libvulkan.dylib" \
       "$OUT/vk_swiftshader_icd.json" "$APP_COPY/" || { echo "RESULT=failed copy to $APP_COPY"; exit 1; }
+# Chromium's crash reporter's handler, in Helpers beside the binary, where crashpad looks for it
+# when the app runs from a build folder (docs/crash-and-error-reports.md).
+mkdir -p "$APP_COPY/Helpers" && cp -c "$OUT/chrome_crashpad_handler" "$APP_COPY/Helpers/" ||
+  { echo "RESULT=failed copy of the crash handler to $APP_COPY"; exit 1; }
 # The commit it was built from, which tools/package.sh checks against the checkout's.
 git -C "$ROOT" rev-parse HEAD > "$APP_COPY/commit"
 echo "=== the app is $APP_COPY/project_b"

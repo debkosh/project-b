@@ -39,5 +39,12 @@
     "description": "Open the welcome over the whole window at every start, as on a first start",
     "switch": "pb-show-welcome",
     "type": "boolean"
+  },
+  {
+    "id": "noNetLog",
+    "name": "No net log",
+    "description": "Keep no log of the network's requests, which a failed page's Details shows",
+    "switch": "pb-no-net-log",
+    "type": "boolean"
   }
 ]

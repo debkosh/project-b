@@ -735,7 +735,9 @@ one plain sentence ("Can't reach example.com", "This page crashed", "example.com
 certificate has expired"); `detail` a second line where there is one, the error's own name
 or what a certificate warning means; and `actions`, each `{id, title, primary}`, what the
 person can do: `reload` (Try again, or Reload after a crash), `back` (Go back, when there
-is a page to go back to) and `proceed` (Open anyway). The shell draws it over the tab's
+is a page to go back to), `proceed` (Open anyway) and, last, on a failed or crashed page,
+`details` (Details), which opens its report in the Report tab
+([crash-and-error-reports.md](crash-and-error-reports.md)). The shell draws it over the tab's
 page and sends `noticeAction {id, action}`, the tab's id; Go does it. The notice goes when
 the tab loads anything.
 
@@ -754,7 +756,7 @@ the title, the detail in the muted colour, and the actions as buttons, the prima
 first. It is an `alert`, its buttons by Go's titles. The contract's rule 32 checks it on the
 mock: a load that fails brings an alert with Try again, which loads the page again, and a bad
 certificate one with Open anyway. In the Mobile web shell it is the same, sized for a thumb:
-48 px buttons in a row, the others quiet, and Share report beside Reload after a crash. Curve
+48 px buttons in a row, the others quiet. Curve
 and the native Mobile shell are still to take it.
 
 **Android.** The same messages; the certificate question comes with the Mac's, as the

@@ -54,6 +54,7 @@ const (
 	SecureDNSChecked  Event = 85
 	Fetched           Event = 86
 	HistoryListed     Event = 87
+	NetLogFinished    Event = 88
 )
 
 var names = map[Event]string{
@@ -83,6 +84,7 @@ var names = map[Event]string{
 	DownloadPublished:      "engine.DownloadPublished",
 	SecureDNSChecked:       "engine.SecureDNSChecked",
 	Fetched:                "engine.Fetched",
+	NetLogFinished:         "engine.NetLogFinished",
 }
 
 // linksAndImagesOnly is a phone's way: only a long press on a link or an image is the
@@ -128,7 +130,16 @@ func (e *Events) Dispatch(id Event, args []Value) (Value, bool) {
 	case NavigationFinished:
 		l.NavigationFinished(engine.TabID(r.int()), r.int(), r.str())
 	case NavigationFailed:
-		l.NavigationFailed(engine.TabID(r.int()), r.int(), r.str(), engine.Failure(r.str()), r.str())
+		tab, nav, u, why, code := engine.TabID(r.int()), r.int(), r.str(), engine.Failure(r.str()), r.str()
+		// The detail crosses as JSON; one that doesn't read is no detail, and the failure is
+		// still told.
+		var detail engine.LoadDetail
+		if s := r.str(); s != "" {
+			json.Unmarshal([]byte(s), &detail)
+		}
+		l.NavigationFailed(tab, nav, u, why, code, detail)
+	case NetLogFinished:
+		l.NetLogFinished(r.str())
 	case HistoryChanged:
 		l.HistoryChanged(engine.TabID(r.int()), r.bool(), r.bool())
 	case HistoryListed:

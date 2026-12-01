@@ -6,15 +6,22 @@ device, and goes no further unless the person shares or saves the report.
 
 ## What a person sees
 
-- **A failed load's page.** The notice over the page keeps its sentence and its error
-  line ("ERR_QUIC_PROTOCOL_ERROR"), and gains **Details**. Details opens the load's
-  report as plain text, with **Copy** and **Save report**.
-- **A crashed page.** Its notice keeps **Share report** and **Save report** and gains
-  **Details**, which shows the crash's own part of the report.
-- **Save report** holds everything it holds today, and now also the last few failed
-  loads and the newest crash dumps, read as text.
-
-ux decides where Details sits in each shell's notice and how the text view looks.
+- **A failed load's or a crashed page's notice** keeps its sentence and its error line
+  ("ERR_QUIC_PROTOCOL_ERROR") and gains **Details**, a quiet button after Try again or
+  Reload and Go back: one of Go's notice actions (`details`), so every shell that draws
+  Go's actions has it.
+- **The last run's crash notice** offers **Details** and **Dismiss**: Details replaces
+  Share report and Save report, which move to the Report page, so the person reads the
+  report before choosing what to do with it (ux, 2026-12-01).
+- **Details opens the Report page,** a page of ours in a tab beside the one it is about,
+  titled by what it is about: "Report: Can't reach example.com", "Report: page crashed",
+  "Crash report". One line says it is everything the report holds and that nothing has
+  been sent; then **Copy**, **Save report** and, where the system has a share sheet (the
+  phone and the Mac), **Share**; then the report, monospace, wrapping. On a phone its bar
+  has ←, which leaves it as the back key does. A window has one Report tab, showing the
+  report last asked for.
+- **A crash's report** holds everything the crash report held before, and now also the
+  newest failed loads and crashpad's newest crash dumps, read as text.
 
 ## Crashes: Chromium's crash reporter
 
@@ -50,10 +57,13 @@ The engine reads each dump with crashpad's own minidump reader and turns it into
 - the other crash keys Chromium sets, such as the renderer's site.
 
 Frames name modules and offsets, not functions: the libraries we ship are stripped, and
-Chromium's symbols run to gigabytes. Each release keeps its symbol files (breakpad's
-`dump_syms`, run by the release build) on the build Mac, next to the release's other
-outputs and outside the repo. `tools/symbolize.py <report>` turns a report's frames into
-function, file and line from them. On most crashes the message alone names the cause.
+Chromium's symbols run to gigabytes. The frames are walked by frame pointers, which
+Chromium keeps on arm64 and x86-64, so a frame a function without one skipped is missing.
+`tools/symbolize.py <report> <build folders>` turns a report's frames into function, file
+and line from that build's own unstripped libraries (an Android build's `lib.unstripped`,
+the Mac's or Linux's out folder), and says so when a library is another build than the
+frame's. Release keeps each release's build folder until the next. On most crashes the
+message alone names the cause.
 
 ## Failed loads: the network's account
 
@@ -97,8 +107,8 @@ Everything the app knows of the failure or the crash, full addresses included: t
 reads it first and chooses whom to send it to. Details and Save report hold the same text.
 Cookies, credentials and form contents stay out, as the net log's default capture leaves
 them out. The timeline itself keeps its rule ([logging.md](logging.md)): no addresses
-are written to `timeline.log`. The Android report's log sections stop cutting addresses to
-their origin (`crash.Origins` goes) for the same reason.
+are written to `timeline.log`. The Android report's log sections and `crashes.log` keep
+addresses whole for the same reason.
 
 ## Platforms
 
@@ -106,14 +116,21 @@ Android, the Mac and Linux. Windows and iOS take it up when they ship.
 
 ## How it is tested
 
-- **Go:** the net-log excerpt from a recorded net log of a QUIC failure, a connection
-  reset and a DNS failure; the report's sections; addresses cut to origins.
-- **Drivers**, on Android and the Mac, each run once without the change and once with it:
-  - a page whose renderer is killed by a forced CHECK writes a dump, and the report shows
-    the CHECK's message and frames;
-  - a recovered Go panic writes no dump;
-  - a load refused by the test server, a name that doesn't resolve, and a QUIC server that
-    breaks each show Details with the right error, protocol and excerpt.
+- **Go** (`core/report`, `core/app/report_page_test.go`): a failed load's text, every part;
+  the net log excerpt from a net log of a QUIC failure, following the request to its stream
+  job, name lookup and QUIC session and leaving another request out; Details opening the
+  Report tab, its Copy and Save report; a crashed page's Details opening the crash report
+  with the failed loads and the engine's dumps.
+- **The shells on the mock** (`crash-report.cjs`, `download-details.cjs`, `mwshell.cjs`):
+  the crash notice's Details, the Report page's words, title, Copy, Share and Save report.
+- **The real app**, each check run once without the change and once with it:
+  - `drive_first_app.py` (the Mac, Linux): a Go panic from a bad access is still
+    recovered and leaves no dump; a page whose renderer fails a CHECK leaves a dump, and
+    its Details shows the renderer, the CHECK's message and frames;
+  - `drive_android.py`: `the_page_renderer_dies` through Details and the Report page;
+    `a_failed_load_has_details`, a refused load's report with its net log account;
+    `a_renderer_check_fails`, a renderer's CHECK's dump in the saved report.
+- A QUIC failure on a real server is not driven: the test servers speak no QUIC.
 
 ## Not in this
 

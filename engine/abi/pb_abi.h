@@ -159,10 +159,12 @@ typedef enum PBEvent {
                                         // now the tab's
   PB_EVENT_NAVIGATION_FAILED = 62,      // i: tab, i: navigation, s: url, s: why, in
                                         // engine.Failure's words; s: the engine's own
-                                        // name for it, to show. Not for one a newer
-                                        // navigation replaced. With why and the name "",
-                                        // nothing showed instead (a download, a stop, a
-                                        // 204), and url is the page the tab still shows
+                                        // name for it, to show; s: engine.LoadDetail as
+                                        // JSON, for the failed load's report. Not for
+                                        // one a newer navigation replaced. With why and
+                                        // the name "", nothing showed instead (a
+                                        // download, a stop, a 204), and url is the page
+                                        // the tab still shows
   PB_EVENT_HISTORY_CHANGED = 63,        // i: tab, i: can go back, i: can go forward
   PB_EVENT_TITLE_CHANGED = 64,          // i: tab, s: the page's own title, "" for none
   PB_EVENT_LOADING_CHANGED = 65,        // i: tab, i: loading
@@ -224,8 +226,10 @@ typedef enum PBEvent {
   PB_EVENT_HISTORY_LISTED = 87,         // i: tab, i: the index of the entry it shows,
                                         // s: json, [{"url", "title"}]: what list_history
                                         // found, the tab's session history, oldest first
+  PB_EVENT_NET_LOG_FINISHED = 88,       // s: the net log finish_net_log closed, complete,
+                                        // or "" when none was running
   PB_EVENT_PAGE_MESSAGE = 23,           // i: tab, s: the page's name ("settings",
-                                        // "history", "bookmarks", "downloads",
+                                        // "history", "bookmarks", "downloads", "report",
                                         // "welcome"), s: json, from the page of ours
                                         // the tab shows
 } PBEvent;
@@ -715,6 +719,19 @@ typedef struct PBEngineCalls {
                 int32_t from);
   // Stops a fetch, whose file goes; nothing is told of it after.
   void (*cancel_fetch)(int64_t fetch);
+
+  // Closes the net log that is running, so its file is complete, and starts the next at
+  // once; PB_EVENT_NET_LOG_FINISHED hands over the closed one
+  // (docs/crash-and-error-reports.md).
+  void (*finish_net_log)(void);
+  // The newest crash dumps, up to newest of them, read as text: each one's process, time,
+  // signal, Chromium's message and the crashing thread's frames. Never NULL; the caller
+  // frees it with free_string.
+  char* (*crash_dumps)(int32_t newest);
+  // Frees a string the adapter returned, with the allocator that made it: the content
+  // library's, which on Android is Chromium's own and not the C library's, whose free
+  // aborts on it.
+  void (*free_string)(char* s);
 } PBEngineCalls;
 
 // What the adapter can tell the Go core, once PBInit (pb_exports.h) has said this copy runs.
