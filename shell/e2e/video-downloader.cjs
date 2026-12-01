@@ -711,6 +711,8 @@ function serve(handler) {
   check('opening a row\'s menu asks its server whether the address still works', await until(async () => heads.includes('/expired/episode-7.mp4')), heads);
   check('a 403 says so in the open menu, with Reload page', await until(async () => (await menuNote()).note === 'Link expired, reload the page'), await menuNote());
   check('Reload page leads the menu', (await menuNote()).items.join('|') === 'Reload page|Copy link|Open in new tab', await menuNote());
+  const inside = () => page.evaluate(() => { const r = widget().querySelector('.menu').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; });
+  check('and the menu, grown by the line, is placed again inside the window', await inside());
   check('only that row\'s address was asked', heads.join(' ') === '/expired/episode-7.mp4', heads);
   await page.keyboard.press('Escape');
   const seventh = ((await rows()) || []).find((row) => row.label === 'Episode 7');
@@ -756,6 +758,18 @@ function serve(handler) {
   await tapped.locator('#custom-video-downloader-widget .row-more').first().tap();
   f = await focusShown(tapped);
   check('nor a tap that opens a row\'s menu', unringed(f), f);
+  // On a phone's width the menu of a row found expired grows by its line, and is placed
+  // again inside the window.
+  const narrow = await phone.newPage();
+  await narrow.goto(site + '/drama');
+  await narrow.addScriptTag({ path: spark });
+  await until(() => narrow.evaluate(() => !document.getElementById('custom-video-downloader-widget').shadowRoot.querySelector('.fab').hidden));
+  await narrow.locator('#custom-video-downloader-widget .fab').tap();
+  await narrow.locator('#custom-video-downloader-widget .fold').tap();
+  await narrow.locator('#custom-video-downloader-widget .row:has-text("Episode 7") .row-more').tap();
+  await narrow.locator('#custom-video-downloader-widget .menu-note').waitFor({ timeout: 8000 });
+  const box = await narrow.evaluate(() => { const r = document.getElementById('custom-video-downloader-widget').shadowRoot.querySelector('.menu').getBoundingClientRect(); return { left: r.left, right: r.right, width: innerWidth }; });
+  check('on a phone the menu of a row found expired stays inside the window, its line and all', box.left >= 0 && box.right <= box.width, box);
   await phone.close();
 
   check('no errors in the pages', errors.length === 0, errors);

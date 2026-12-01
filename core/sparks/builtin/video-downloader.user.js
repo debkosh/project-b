@@ -1450,6 +1450,7 @@
           menu.prepend(menuItem(reloadItem));
           menu.prepend(el('p', 'menu-note', EXPIRED_NOTE));
           menu.querySelectorAll('.menu-note ~ a[href*="#pb-download"]').forEach((link) => link.remove());
+          placeMenu(more);
         }
         redraw();
       });
@@ -1663,6 +1664,18 @@
     items.forEach((item) => menu.append(menuItem(item)));
 
     menu.hidden = false;
+    placeMenu(trigger);
+
+    state.menu = { trigger };
+    trigger.setAttribute('aria-expanded', 'true');
+    // After a press or a tap the menu itself takes focus, so its arrows still work and no
+    // item is drawn as focused.
+    moveFocus(menu.querySelector('button, a'), menu);
+  }
+
+  // Places the open menu by its trigger, inside the window: again whenever what it holds
+  // changes, as when a row's address is found expired while it is open.
+  function placeMenu(trigger) {
     const rect = trigger.getBoundingClientRect();
     const width = menu.offsetWidth;
     const height = menu.offsetHeight;
@@ -1671,12 +1684,6 @@
     if (top + height > innerHeight - 8) top = Math.max(8, rect.top - height - 4);
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
-
-    state.menu = { trigger };
-    trigger.setAttribute('aria-expanded', 'true');
-    // After a press or a tap the menu itself takes focus, so its arrows still work and no
-    // item is drawn as focused.
-    moveFocus(menu.querySelector('button, a'), menu);
   }
 
   // An item of a menu: one with an address is a plain link, so the browser follows it
