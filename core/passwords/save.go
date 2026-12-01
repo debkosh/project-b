@@ -44,8 +44,23 @@ func (m *Manager) Add(origin, username, password string) (string, error) {
 	return id, err
 }
 
-// Change gives a saved login a new password.
-func (m *Manager) Change(id, password string) error {
+// Change gives a saved login a new password, as a sign-in that used it does.
+func (m *Manager) Change(id, password string) error { return m.rewrite(id, nil, password) }
+
+// Edit gives a saved login the username and password a person changed it to by hand:
+// ErrTaken when another login of its site's origin has that username, ErrNoPassword for an
+// empty password. It syncs as Change does, the row's edited time saying it is the newer.
+func (m *Manager) Edit(id, username, password string) error {
+	if password == "" {
+		return ErrNoPassword
+	}
+	username = strings.TrimSpace(username)
+	return m.rewrite(id, &username, password)
+}
+
+// rewrite seals a login's new password, and gives it a new username when one is given;
+// a new password alone is a sign-in that used it, so it counts as used.
+func (m *Manager) rewrite(id string, username *string, password string) error {
 	if err := m.ready(); err != nil {
 		return err
 	}
@@ -57,12 +72,25 @@ func (m *Manager) Change(id, password string) error {
 			}
 			return err
 		}
+		if username != nil {
+			taken := 0
+			if err := tx.QueryRow(`SELECT count(*) FROM logins WHERE origin = ? AND username = ? AND id <> ?`, origin, *username, id).Scan(&taken); err != nil {
+				return err
+			}
+			if taken > 0 {
+				return ErrTaken
+			}
+		}
 		sealed, err := m.keys.Seal("logins", id, "password", []byte(password), origin)
 		if err != nil {
 			return err
 		}
 		now := store.Now()
-		_, err = tx.Exec(`UPDATE logins SET password = ?, edited = ?, used = ? WHERE id = ?`, sealed, now, now, id)
+		if username != nil {
+			_, err = tx.Exec(`UPDATE logins SET username = ?, password = ?, edited = ? WHERE id = ?`, *username, sealed, now, id)
+		} else {
+			_, err = tx.Exec(`UPDATE logins SET password = ?, edited = ?, used = ? WHERE id = ?`, sealed, now, now, id)
+		}
 		return err
 	})
 	if err == nil {

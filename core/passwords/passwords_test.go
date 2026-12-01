@@ -221,6 +221,7 @@ func TestTheDeviceKeyIsAskedOutsideTheStore(t *testing.T) {
 			return err
 		}},
 		{"changing a password", func(m *Manager, id string) error { return m.Change(id, "another") }},
+		{"editing a login", func(m *Manager, id string) error { return m.Edit(id, "bobby", "another") }},
 		{"bringing logins over", func(m *Manager, _ string) error {
 			if added, _, _ := m.Import([]browserdata.Login{mail}); added != 1 {
 				return errors.New("nothing came")
@@ -280,5 +281,66 @@ func TestTheDeviceKeyIsAskedOutsideTheStore(t *testing.T) {
 			t.Fatalf("%s, once the OS answered: %v", c.name, err)
 		}
 		st.Close()
+	}
+}
+
+// Edit gives a login the username and password a person typed, sealed as any password is,
+// and tells each of OnChanged's; onto another login's username of the same origin, or with
+// no password, it refuses and changes nothing. A login of another origin may share the name.
+func TestEditingALogin(t *testing.T) {
+	p := open(t, t.TempDir())
+	p.m.Import([]browserdata.Login{
+		{Origin: "https://shop.example.com", Username: "asha", Password: "correct horse"},
+		{Origin: "https://shop.example.com", Username: "work", Password: "second one"},
+		{Origin: "https://mail.example.org", Username: "asha.work", Password: "elsewhere"},
+	})
+	list, _ := p.m.List()
+	var asha, work string
+	for _, l := range list {
+		switch {
+		case l.Origin == "https://shop.example.com" && l.Username == "asha":
+			asha = l.ID
+		case l.Username == "work":
+			work = l.ID
+		}
+	}
+	changes := 0
+	p.m.OnChanged(func() { changes++ })
+	logins := func() string {
+		t.Helper()
+		out := ""
+		all, _ := p.m.List()
+		for _, l := range all {
+			pw, err := p.m.Password(Checked(context.Background()), l.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out += l.Origin + " " + l.Username + " " + pw + "|"
+		}
+		return out
+	}
+	before := logins()
+	if err := p.m.Edit(asha, "work", "x"); !errors.Is(err, ErrTaken) {
+		t.Fatalf("onto another login's username: %v", err)
+	}
+	if err := p.m.Edit(asha, "asha", ""); !errors.Is(err, ErrNoPassword) {
+		t.Fatalf("with no password: %v", err)
+	}
+	if err := p.m.Edit("none", "asha", "x"); !errors.Is(err, ErrNone) {
+		t.Fatalf("a login that isn't there: %v", err)
+	}
+	if got := logins(); got != before || changes != 0 {
+		t.Fatalf("refused edits changed %q to %q, %d changes heard", before, got, changes)
+	}
+	if err := p.m.Edit(asha, " asha.work ", "tulip-Harbor-42-violet"); err != nil {
+		t.Fatal(err)
+	}
+	want := "https://mail.example.org asha.work elsewhere|https://shop.example.com asha.work tulip-Harbor-42-violet|https://shop.example.com work second one|"
+	if got := logins(); got != want || changes != 1 {
+		t.Fatalf("after Edit: %q, %d changes heard", got, changes)
+	}
+	// Its own username, unchanged, is no clash.
+	if err := p.m.Edit(work, "work", "third one"); err != nil {
+		t.Fatal(err)
 	}
 }

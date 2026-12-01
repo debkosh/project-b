@@ -111,14 +111,18 @@ research papers).
     `shell/e2e/password-save.cjs` and `password-save-mobile.cjs` on the mock engine, where
     the test plays the form script.
 - **The key counts, and opens the site's saved passwords, 2026-12-01**, on Standard
-  ("The key, its panel and editing" below; Show, Copy and Manage passwords…, no Edit yet):
+  ("The key, its panel and editing" below; Show, Copy, Edit and Manage passwords…):
   `core/app/password_here.go` counts each tab's site's logins by `Manager.Matching`, answers
   the panel's list with no password, and opens a password only for a login of the site the
   tab is on now, in the asking window, behind Settings' check of the person, which holds
-  for the window's panel. `shell/src/ui/SitePasswordsPanel.vue` hangs from the key. The
-  state and the messages are in [shells.md](shells.md) (`sitePasswords`,
-  `sitePasswordsList`, `sitePasswordShow`, `sitePasswordCopy`, `sitePasswordsClosed`).
-  Tests: `TestTheSitesSavedPasswordsAtTheKey` in `core/app`, `shell/e2e/site-passwords.cjs` on
+  for the window's panel. Edit saves only while that check holds (`Manager.Edit`, which
+  changes the row as an update does, so it syncs the same way), refuses a username another
+  login of the same origin has, and the list sent again after a save ends no hold.
+  `shell/src/ui/SitePasswordsPanel.vue` hangs from the key. The state and the messages are in
+  [shells.md](shells.md) (`sitePasswords`, `sitePasswordsList`, `sitePasswordShow`,
+  `sitePasswordCopy`, `sitePasswordEdit`, `sitePasswordSave`, `sitePasswordsClosed`).
+  Tests: `TestTheSitesSavedPasswordsAtTheKey` and `TestEditingASavedPasswordFromTheKeysPanel`
+  in `core/app`, `TestEditingALogin` in `core/passwords`, `shell/e2e/site-passwords.cjs` on
   the mock engine.
 - **Not built:** the generator; Android's switch to another service; saving a generated
   password before its form is sent.
@@ -144,7 +148,8 @@ sync that list for now... profile lock later". Shown the pictures below, with bo
   does that.
 - **Edit changes a saved one** ([picture](screenshots/passwords/follow-up-k3.png)). The pencil,
   after the device's check, turns the row into a Username and a Password field with Cancel and
-  Save. Escape is Cancel.
+  Save. Escape is Cancel. One row edits at a time; it closes unsaved when the check stops
+  holding, as a shown password hides; a username another login of the site has is refused.
 - **The username can be corrected as a password is saved**
   ([picture](screenshots/passwords/follow-up-k4.png)): the offer's username is a field, labelled
   Username, holding what was found. It doesn't take the focus, so Enter still saves at once. A

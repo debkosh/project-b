@@ -172,6 +172,8 @@ gives the page the same two.
 | `sitePasswordsList` | `sitePasswordsList`: `{tab, site, logins: [{id, username, savedFor}], check}`, the logins of a tab's site for the key's panel, to the shell that asked with `sitePasswordsList` alone; `check` says whether Show and Copy have the device check the person. It holds no password | A shell asked for it |
 | `sitePasswordShown` | `id`, then `password` or `error`, and `heldUntil`: the answer to `sitePasswordShow`, to the asking shell alone. `error` is one of Settings' Passwords' words (`denied`, `noScreenLock`, `notHere`, `keyring`, `gone`, `failed`); `heldUntil` is when the device's check stops holding for the panel, Unix milliseconds, 0 for none | A shell asked to show a password |
 | `sitePasswordCopied` | `id`, `heldUntil`, and `error` when it didn't open: the answer to `sitePasswordCopy`. The password went on the clipboard as a secret, never to the shell | A shell asked to copy a password |
+| `sitePasswordEditing` | `id`, then `username` and `password`, or `error`, and `heldUntil`: the answer to `sitePasswordEdit`, to the asking shell alone, after the same check as Show, for the row to turn into its fields | A shell asked to edit a login |
+| `sitePasswordSaved` | `id`, and `error` when it wasn't saved: `taken`, another login of the site's origin has that username; `empty`, no password; `denied`, the check holds no more; `gone`, not a login of the tab's site. Saved, `sitePasswordsList` comes again after it, to the same shell, and the check still holds | A shell saved an edited login |
 | `sync` | `sync`: sync's status, `{on, syncing, host, lastSynced, error, problem, locked}`; the snapshot carries it too ([sync.md](sync.md#the-functions-coresync)) | It changed: sync turned on or off, a run began or ended, or the profile's keys don't open |
 
 The snapshot's `profileData` is what this shell last saved for the profile, `null` when
@@ -310,6 +312,8 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `sitePasswordsList` | `tab` | Asks for the logins of the tab's site, for the key's panel, as it opens; answered with `sitePasswordsList`. The device's check held for the window's panel ends |
 | `sitePasswordShow` | `tab`, `login` | Asks for a login's password to show, after the device's check, which then holds for the window's panel for five minutes; answered with `sitePasswordShown`. Only a login of the site the tab is on now, and a tab of the asking window: any other is answered `gone` |
 | `sitePasswordCopy` | `tab`, `login` | Puts a login's password on the clipboard as a secret, after the same check, with the same rule; answered with `sitePasswordCopied` |
+| `sitePasswordEdit` | `tab`, `login` | Asks for a login's username and password to edit, after the device's check, with the same rule and hold as `sitePasswordShow`; answered with `sitePasswordEditing` |
+| `sitePasswordSave` | `tab`, `login`, `username`, `password` | Gives a login of the tab's site the username and password typed, while the check holds for the window's panel (where the OS checks nobody, with none); answered with `sitePasswordSaved`. It syncs as an updated password does |
 | `sitePasswordsClosed` | | The key's panel closed: the device's check held for it ends |
 | `openSiteSettings` | | Opens settings at the site of the window's active tab |
 | `noticeAction` | `id`: the tab, `action`: one of its notice's actions' ids | Does what the person chose on a tab's notice: `reload`, `back` or `proceed` |

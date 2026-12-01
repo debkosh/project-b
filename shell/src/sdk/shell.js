@@ -165,8 +165,9 @@ export const state = {
   // saved passwords, {tab, site, logins: [{id, username, savedFor}], check}, once the shell
   // asked for it with sitePasswordsList {tab}, with no password; check is whether Show and
   // Copy have the device check the person. sitePasswordAnswer is Go's last answer to the
-  // panel's Show or Copy: sitePasswordShown {id, password, heldUntil} or sitePasswordCopied
-  // {id, heldUntil}, either with error in place of what was asked.
+  // panel's Show, Copy, Edit or Save: sitePasswordShown {id, password, heldUntil},
+  // sitePasswordCopied {id, heldUntil}, sitePasswordEditing {id, username, password,
+  // heldUntil} or sitePasswordSaved {id}, each with error in place of what was asked.
   sitePasswords: {},
   sitePasswordsList: null,
   sitePasswordAnswer: null,
@@ -366,6 +367,8 @@ export function connect(handlers = {}, drawn = (fn) => fn()) {
           break;
         case 'sitePasswordShown':
         case 'sitePasswordCopied':
+        case 'sitePasswordEditing':
+        case 'sitePasswordSaved':
           change({ sitePasswordAnswer: m });
           break;
         case 'bookmarkFolders':

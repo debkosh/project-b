@@ -3,10 +3,11 @@
 // panel and editing"). A site with no saved login has no key; one with some has the key with a
 // badge saying how many, "9+" past nine. A press opens the panel: the site's logins, a row each
 // with no password, Show and Copy behind the device's check, which holds for the panel until
-// it closes, and Manage passwords… at its foot. Escape gives the keyboard back to the key;
-// another tab closes it; a waiting offer to save takes the key, with no badge. The logins are
-// brought as an import brings them, through the mock's own request; the mock plays the
-// device's check (personCheck) and keeps what was copied as a secret.
+// it closes, Edit, which after the same check turns a row into its Username and Password,
+// with Cancel and Save, and Manage passwords… at its foot. Escape gives the keyboard back to
+// the key; another tab closes it; a waiting offer to save takes the key, with no badge. The
+// logins are brought as an import brings them, through the mock's own request; the mock
+// plays the device's check (personCheck) and keeps what was copied as a secret.
 // It leaves screenshots in build/e2e/site-passwords-<name>-<light|dark>.png.
 // Run: node shell/e2e/site-passwords.cjs   (from the repo root, after `npm run build` in shell/)
 
@@ -127,6 +128,49 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await lib.fire('personCheck', 'verified');
   await first.getByRole('button', { name: 'Show the password for asha@example.org' }).click();
   check('a check passed after it shows the password', await until(async () => (await first.locator('.ui-site-passwords-secret').innerText().catch(() => '')) === 'correct horse battery') && (await checks()) === 3, String(await checks()));
+
+  // Edit, in a panel opened afresh: the device's check, then the row's Username and Password.
+  await w.ui.locator('body').press('Escape');
+  await until(async () => (await panel.count()) === 0);
+  await key.click();
+  await until(async () => (await rows.count()) === 2);
+  const pencil = (username) => row(username).getByRole('button', { name: `Edit ${username}`, exact: true });
+  const editor = (username) => panel.getByRole('form', { name: `Edit ${username}` });
+  const work = editor('asha.work');
+  const user = work.getByRole('textbox', { name: 'Username' });
+  const typed = work.getByRole('textbox', { name: 'Password' });
+  const asked = await checks();
+  check('each row has a pencil after Copy, named Edit and its username', (await pencil('asha.work').isVisible()) && (await pencil('asha@example.org').isVisible()) && (await row('asha.work').locator('.icon-button').count()) === 3);
+  await pencil('asha.work').click(); // does: sitePasswordEdit
+  check('Edit asks the device\'s check, then turns the row into its Username and Password, with the username focused', await until(() => work.isVisible()) && (await checks()) === asked + 1 &&
+    (await user.inputValue()) === 'asha.work' && (await typed.inputValue()) === 'tulip-Harbor-42-violet' && (await user.evaluate((i) => i === document.activeElement)), `${await checks()} ${await user.inputValue().catch(() => '')}`);
+  const look = await typed.evaluate((i) => ({ type: i.type, font: getComputedStyle(i).fontFamily }));
+  check('the password is plain text, in monospace', look.type === 'text' && /monospace|Menlo|SFMono/.test(look.font), JSON.stringify(look));
+  check('with Cancel and Save', (await work.getByRole('button', { name: 'Cancel' }).isVisible()) && (await work.getByRole('button', { name: 'Save', exact: true }).isVisible()));
+  await shoot('edit');
+  await user.press('Escape');
+  check('Escape is Cancel: the row is back as it was, and the panel stays open', await until(async () => (await work.count()) === 0) && (await panel.isVisible()) && (await rows.count()) === 2 && !(await html()).includes('tulip-Harbor-42-violet'));
+  await pencil('asha.work').click();
+  check('Edit again, while the check holds, asks no second check', await until(() => work.isVisible()) && (await checks()) === asked + 1, String(await checks()));
+  await pencil('asha@example.org').click();
+  check('one row edits at a time: another\'s Edit closes the first', await until(() => editor('asha@example.org').isVisible()) && (await work.count()) === 0);
+  await editor('asha@example.org').getByRole('button', { name: 'Cancel' }).click();
+  check('Cancel puts the row back', await until(async () => (await editor('asha@example.org').count()) === 0) && (await rows.count()) === 2);
+  await pencil('asha.work').click();
+  await until(() => work.isVisible());
+  await typed.fill('');
+  check('Save is off while the password is empty', await work.getByRole('button', { name: 'Save', exact: true }).isDisabled());
+  await user.fill('asha@example.org');
+  await typed.fill('new-Harbor-7');
+  await work.getByRole('button', { name: 'Save', exact: true }).click(); // does: sitePasswordSave
+  check('a username another login of the site has is refused, the row staying open to say so', await until(async () => (await work.innerText().catch(() => '')).includes('Another password is saved for that username')) && (await work.isVisible()), await work.innerText().catch(() => ''));
+  await user.fill('asha.home');
+  await work.getByRole('button', { name: 'Save', exact: true }).click();
+  const home = row('asha.home');
+  check('Save keeps it: the row is back, under its new name, as dots, saying Saved', await until(async () => (await home.count()) === 1 && (await home.innerText()).includes('Saved')) && (await home.innerText()).includes('••••••••••') && (await panel.getByRole('form').count()) === 0, await panel.innerText().catch(() => ''));
+  check('and the line goes after a moment', await until(async () => !(await home.innerText()).includes('Saved'), 4000));
+  await home.getByRole('button', { name: 'Show the password for asha.home' }).click();
+  check('the list came again with the check still holding: Show shows the new password asking none', await until(async () => (await home.locator('.ui-site-passwords-secret').innerText().catch(() => '')) === 'new-Harbor-7') && (await checks()) === asked + 1, String(await checks()));
 
   // Another tab closes it.
   const shopTab = (await regions()).active;
