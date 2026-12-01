@@ -1,14 +1,17 @@
 <script>
   import { state as go } from '@/sdk/svelte.svelte.js';
   import { linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSite, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, sparkNames } from '@/sdk/sites.js';
+  import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
 
   // The site panel as a sheet (docs/site-features.md): the active tab's site and its
   // connection; the ad blocker, with what it kept from this page; whether sparks run on the
   // site; links to other sites; pop-ups, with those blocked on this page and Open it;
   // the permissions the site has set; and Details, to settings. Every change goes to Go,
-  // which answers with the site's settings.
-  let { tab, onclose } = $props();
+  // which answers with the site's settings. Under its name, while the site has saved
+  // passwords, a Passwords row with how many, which opens them (onpasswords).
+  let { tab, onclose, onpasswords } = $props();
+  const saved = $derived(go.sitePasswords?.[tab.id] || 0);
 
   const origin = $derived(siteOrigin(tab));
   const host = $derived(origin.replace(/^https?:\/\//, ''));
@@ -62,6 +65,14 @@
     <h2>{host}</h2>
     <p>{said}</p>
   </div>
+  {#if saved}
+    <button type="button" class="row passwords" onclick={onpasswords}>
+      <Icon name="key" />
+      <span class="text">Passwords</span>
+      <span class="count">{saved}</span>
+      <Icon name="chevron" size={16} />
+    </button>
+  {/if}
   {#if ads}
     <label class="row">
       <span class="text"><span>Ad blocker</span>{#if ads.value === 'on'}<small id="site-ads-note">{tab.adsBlocked || 0} blocked on this page</small>{/if}</span>
@@ -154,6 +165,23 @@
     min-height: 52px;
     padding: 4px 20px;
     font-size: calc(15rem / 16);
+  }
+  /* Passwords: a row that opens a sheet, its count and a chevron at its end. */
+  .passwords {
+    width: 100%;
+    border: 0;
+    background: none;
+    color: var(--icon);
+    font: inherit;
+    font-size: calc(15rem / 16);
+    text-align: left;
+  }
+  .passwords .text {
+    color: var(--text);
+  }
+  .count {
+    font-size: calc(14rem / 16);
+    color: var(--muted);
   }
   .row.stacked {
     flex-wrap: wrap;

@@ -124,6 +124,12 @@ research papers).
   Tests: `TestTheSitesSavedPasswordsAtTheKey` and `TestEditingASavedPasswordFromTheKeysPanel`
   in `core/app`, `TestEditingALogin` in `core/passwords`, `shell/e2e/site-passwords.cjs` on
   the mock engine.
+- **On a phone, 2026-12-01**, in the Mobile shell: the site sheet, from a tap on the lock,
+  has a Passwords row with the site's count while it has some (`SiteSheet.svelte`, from
+  `sitePasswords`), which opens the same list as a sheet, `SitePasswordsSheet.svelte`: Show,
+  Copy and Edit as on the desktop, with the same messages and the same hold, the back key
+  being an open row's Cancel first. Go needed nothing new. Tests:
+  `shell/e2e/site-passwords-mobile.cjs` on the mock engine.
 - **Not built:** the generator; Android's switch to another service; saving a generated
   password before its form is sent.
 
