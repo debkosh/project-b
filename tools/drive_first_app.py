@@ -3728,6 +3728,87 @@ def video_downloader_copy(profile):
         json.dump({"version": 2, "sparks": [{"id": "0000000f", "on": True, "added": 1, "modified": 1}]}, f)
 
 
+def download_again_checks():
+    """A page's download of a file the list has already waits while the tab's card asks
+    (docs/daily-driver.md, "Downloaded already"), in the real engine, which holds it until Go
+    answers: nothing is saved meanwhile; Download again saves a numbered copy; Escape saves
+    nothing, and a download held and dropped doesn't stay running in the engine."""
+    name = "pb-again-%d.zip" % int(time.time())
+    served = []
+
+    class Files(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            served.append(self.path)
+            body = b"Project B download check\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", 'attachment; filename="%s"' % name)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    files = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Files)
+    threading.Thread(target=files.serve_forever, daemon=True).start()
+    link = f"http://127.0.0.1:{files.server_address[1]}/files/{name}"
+    profile = tempfile.mkdtemp(prefix="pb-profile-")
+    app = App(profile)
+    saved = []
+
+    def rows():
+        try:
+            with open(os.path.join(profile, "downloads.json")) as f:
+                return json.load(f)["downloads"]
+        except (OSError, ValueError, KeyError):
+            return []
+
+    def navigate():
+        app.js(f"(chrome.send('shell',[{json.dumps(json.dumps({'t': 'navigate', 'text': link}))}]),1)")
+
+    card = lambda title: f"document.querySelector('[role=dialog][aria-label={json.dumps(title)}]')"
+    try:
+        visit(app, PAGES + "first")
+        navigate()
+        deadline = time.time() + 20
+        while time.time() < deadline and not [r for r in rows() if r["state"] == "done"]:
+            time.sleep(0.3)
+        saved = [r["path"] for r in rows()]
+        check("the first download saves with no question", len(saved) == 1 and os.path.isfile(saved[0]), rows())
+        title = name + " is already downloaded"
+        navigate()
+        asked = holds(app, f"!!{card(title)}", 20)
+        time.sleep(1.5)
+        check("the same address again asks first, on the tab's card, and saves nothing meanwhile",
+              asked and len(rows()) == 1, app.js("document.body.innerText"))
+        check("with Download again and Open", asked and app.js(f"[...{card(title)}.querySelectorAll('button')].map((b)=>b.textContent.trim()).join(',')") == "Download again,Open")
+        print(app.cmd("capture", os.path.join(OUT, "download-again.png"), timeout=10), flush=True)
+        if asked:
+            app.js(f"([...{card(title)}.querySelectorAll('button')].find((b)=>b.textContent.trim()==='Download again').click(),1)")
+        deadline = time.time() + 20
+        while time.time() < deadline and len([r for r in rows() if r["state"] == "done"]) < 2:
+            time.sleep(0.3)
+        saved = [r["path"] for r in rows()]
+        copy = name[:-4] + " (1).zip"
+        check("Download again saves a numbered copy", any(p.endswith("/" + copy) and os.path.isfile(p) for p in saved), rows())
+        title = copy + " is already downloaded"
+        navigate()
+        asked = holds(app, f"!!{card(title)}", 20)
+        app.js("(window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})),1)")
+        gone = holds(app, f"!{card(title)}", 10)
+        time.sleep(1.5)
+        check("asked again, about the newest copy, Escape closes it and saves nothing", asked and gone and len(rows()) == 2, rows())
+    finally:
+        app.close()
+        files.shutdown()
+        for p in saved:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+
+
 def video_download_checks():
     """The built-in Video downloader's Download saves another site's video from the page, as
     a download, where a site serves its files only to its own pages: a video host's file,
@@ -4575,12 +4656,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "driver": [driver_checks], "browsing": [browsing_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "videodl": [video_download_checks], "streams": [stream_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "driver": [driver_checks], "browsing": [browsing_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, action_checks, settings_checks, filling_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, client_cert_checks, secure_dns_checks, video_download_checks, stream_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, action_checks, settings_checks, filling_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)
