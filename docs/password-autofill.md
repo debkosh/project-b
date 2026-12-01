@@ -108,6 +108,39 @@ research papers).
   Android's switch to another service; saving a generated password before its form is
   sent.
 
+## The key, its panel and editing
+
+Sudipta, 2026-12-01, asked which follow-ups to build: "yes generator and edit saved passwords
+open on click... icon shows the nimber of passwords available"; and of one-time codes, syncing
+the Never list and the profile lock: "one time code should not be pur concerns now...leys not
+sync that list for now... profile lock later". Shown the pictures below, with both readings of
+"edit" drawn: "all images look fine". So both are built. Reviewed by ux the same day.
+
+- **The key counts** ([picture](screenshots/passwords/follow-up-k1.png)). Standard's address
+  field shows the key at its right end while the tab's site has a saved login, with a badge at
+  the button's lower right corner saying how many, from 1, "9+" past nine. An offer to save
+  takes the key, as before, and the badge goes while it waits.
+- **A click opens the site's saved passwords**
+  ([picture](screenshots/passwords/follow-up-k2.png)): a panel hanging from the key, where the
+  save panel hangs, headed "Passwords for site", then "Showing or copying one asks for Touch ID
+  or your password." in each device's words, a row per login as Settings' Passwords draws it,
+  with Show, Copy and Edit, and "Manage passwords…" at its foot. Show and Copy are Settings'
+  own, behind the same check of the person. Nothing in it fills the page: a press in the field
+  does that.
+- **Edit changes a saved one** ([picture](screenshots/passwords/follow-up-k3.png)). The pencil,
+  after the device's check, turns the row into a Username and a Password field with Cancel and
+  Save. Escape is Cancel.
+- **The username can be corrected as a password is saved**
+  ([picture](screenshots/passwords/follow-up-k4.png)): the offer's username is a field, labelled
+  Username, holding what was found. It doesn't take the focus, so Enter still saves at once. A
+  name the site already has a login for turns Save into Update.
+- **On a phone** ([the row](screenshots/passwords/follow-up-p1.png),
+  [the list](screenshots/passwords/follow-up-p2.png)) the site sheet, from a tap on the lock,
+  has a Passwords row with the count, which opens the same list as a sheet. The address pill
+  gets nothing new.
+
+The pictures are drawn from [follow-up-mocks.html](screenshots/passwords/follow-up-mocks.html).
+
 ## Detection
 
 Decided 2026-11-22 and 23, the owner: asked "did we do any research on available libraries
