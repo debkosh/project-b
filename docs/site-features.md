@@ -160,7 +160,10 @@ feature of ours:
     and the row's Download is a plain link to it, which the app saves as one MP4
     ([video-streams.md](video-streams.md)): a master playlist is one row with its qualities
     in its menu, a live one says "Live: can't be saved yet" and a protected one "Protected:
-    can't be saved". Where the stream's sound is a playlist of its own, or it is DASH, a
+    can't be saved". On a page of episodes the video playing leads, the rest folded under
+    it, "Other videos on this page (57)", each named by its episode's number where its
+    address or the page's data gives one; and a heading over a video out of sight names no
+    row. Where the stream's sound is a playlist of its own, or it is DASH, a
     lesser quality in the menu is the same playlist asked for at that height
     (`&q=<height>`, below). With two or more to save, the panel's menu has "Download all
     (4)", which asks once, "Download 4 videos?", and "Select", which puts a tick box on
