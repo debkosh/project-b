@@ -1098,7 +1098,7 @@
     .btn.quiet { background: transparent; color: var(--text); border: 1px solid var(--line); }
     .btn { transition: background-color 150ms ease-out, color 150ms ease-out; }
     .btn.quiet:active { background: var(--accent); color: var(--on-accent); border-color: transparent; }
-    /* A status, not a button: the quiet button's outline, its tick and word in the accent. */
+    /* Started: news, not a button: the quiet button's outline, its tick and word in the accent. */
     .btn.started { background: transparent; color: var(--accent); border: 1px solid var(--accent); cursor: default; }
     .btn:disabled { opacity: 0.5; cursor: default; }
     .head { min-height: 45px; }
@@ -1379,10 +1379,16 @@
       li.classList.add('unsaved');
     } else if (state.downloading.has(row.url)) {
       text.append(el('div', 'note', 'Downloading: see Downloads'));
-      // The button turns to a tick in the accent, a status rather than a button, so the tap
-      // is seen to have taken.
-      const started = el('span', 'btn started');
-      started.setAttribute('role', 'img');
+      // The button turns to a tick in the accent, so the tap is seen to have taken: news,
+      // not a button. It stays the same plain link, so a long press still has the
+      // browser's own menu for it, Download link among it; a tap by mistake had left the row
+      // no way to its file. A tap on it saves nothing again: a person tapping to see what it
+      // means, or Download twice, would get a copy they didn't ask for (ux's review). The
+      // long press's menu is an event of its own, which this leaves alone.
+      const started = el('a', 'btn started');
+      started.href = savedFrom(saves, row.title);
+      started.download = guessFilename(saves);
+      started.addEventListener('click', (event) => event.preventDefault());
       started.setAttribute('aria-label', `Downloading ${row.label}`);
       started.innerHTML = icon('check');
       started.append(el('span', 'btn-text', 'Downloading'));
