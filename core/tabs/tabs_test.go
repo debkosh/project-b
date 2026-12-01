@@ -15,8 +15,9 @@ type fakeEngine struct {
 	engine.Engine
 	next   engine.TabID
 	closed []engine.TabID
-	// reloads counts the reloads asked for.
+	// reloads counts the reloads asked for; loads are the addresses loaded.
 	reloads int
+	loads   []string
 	// in is the workspace each tab was made in, by its id.
 	in map[engine.TabID]string
 	// ours are the tabs made in our pages' context.
@@ -71,9 +72,9 @@ func (f *fakeEngine) AskToCloseTab(id engine.TabID) bool {
 	f.asked = append(f.asked, id)
 	return true
 }
-func (f *fakeEngine) LoadURL(engine.TabID, string) {}
-func (f *fakeEngine) Reload(engine.TabID)          { f.reloads++ }
-func (f *fakeEngine) GoBack(engine.TabID)          {}
+func (f *fakeEngine) LoadURL(_ engine.TabID, u string) { f.loads = append(f.loads, u) }
+func (f *fakeEngine) Reload(engine.TabID)              { f.reloads++ }
+func (f *fakeEngine) GoBack(engine.TabID)              {}
 
 // work is the first workspace in the tests' list.
 const work = "0a1b2c3d"
@@ -814,5 +815,23 @@ func TestABatchTellsTheListOnce(t *testing.T) {
 	m.Restore(1, "", "https://after.test/", "", false)
 	if told != 2 {
 		t.Fatalf("a tab after the batch told %d times in all, want 2", told)
+	}
+}
+
+// A tap in the address field and Enter, the address unchanged, reloads the page: loaded as a
+// new address, a page with a #part only scrolled there. Another address still loads.
+func TestEnterOnTheSameAddressReloads(t *testing.T) {
+	e := &fakeEngine{}
+	m := oneWindow(e)
+	id := m.Create(1)
+	m.HandleNavigationStarting(id, 1, "https://a.test/doc#part")
+	m.HandleNavigationFinished(id, 1, "https://a.test/doc#part")
+	m.Navigate(1, "https://a.test/doc#part")
+	if e.reloads != 1 || len(e.loads) != 0 {
+		t.Fatalf("the same address: %d reloads, loads %v; want a reload alone", e.reloads, e.loads)
+	}
+	m.Navigate(1, "https://a.test/doc")
+	if e.reloads != 1 || strings.Join(e.loads, " ") != "https://a.test/doc" {
+		t.Fatalf("another address: %d reloads, loads %v; want it loaded", e.reloads, e.loads)
 	}
 }
