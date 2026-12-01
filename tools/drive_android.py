@@ -3615,6 +3615,9 @@ def back_history():
     back nearest first, from the engine's own list; a row goes there in one step, as Back
     pressed twice would."""
     for shell in ("mwshell", "mkshell"):
+        # A new profile: the address field completes a typed path to the page of history
+        # visited most that starts so, and /b went to a_page_spins's /busy (gate-hx).
+        clear_data()
         use_shell(shell)
         try:
             launch()
@@ -3628,7 +3631,8 @@ def back_history():
             long_press(middle(see("shell", label="Back")))
             listed = until(lambda: row("Page B") is not None and row("Page A") is not None and row("Show full history") is not None)
             order = until(lambda: (lambda b, a: b is not None and a is not None and box(b)[1] < box(a)[1])(row("Page B"), row("Page A")))
-            check(shell + ": a held Back lists the pages back, nearest first, then Show full history", listed is not None and order is not None)
+            check(shell + ": a held Back lists the pages back, nearest first, then Show full history", listed is not None and order is not None,
+                  "the shell says %s" % shown_words("shell")[:300])
             shot("65-back-history-" + shell)
             served.clear()
             tap(middle(row("Page A")))
