@@ -72,6 +72,9 @@ func (r *adapterRecorder) HistoryChanged(tab engine.TabID, back, fwd bool) {
 		r.note("canGoBack")
 	}
 }
+func (r *adapterRecorder) HistoryListed(tab engine.TabID, entries []engine.HistoryEntry, current int) {
+	r.note(fmt.Sprintf("history %d %v at %d", tab, entries, current))
+}
 func (r *adapterRecorder) TitleChanged(tab engine.TabID, title string) { r.note("title " + title) }
 func (r *adapterRecorder) LoadingChanged(tab engine.TabID, loading bool) {
 	if loading {
@@ -364,6 +367,16 @@ func TestAFormScriptsMessageComesStamped(t *testing.T) {
 	h.Dispatch(FormMessage, pack(3, "frame-9", "doc-4", "https://pay.test", 2|8, 40, 300, "pressed", `{"ref":"f1"}`))
 	want := `form {Tab:3 Frame:frame-9 Document:doc-4 Origin:https://pay.test Top:false CrossOrigin:true Opaque:false Secure:true X:40 Y:300} pressed {"ref":"f1"}`
 	if !reflect.DeepEqual(r.got, []string{want}) {
+		t.Fatalf("got %v", r.got)
+	}
+}
+
+// A tab's history, as list_history answers it: the tab, the entry shown, and the entries,
+// oldest first.
+func TestATabsHistoryReachesTheListener(t *testing.T) {
+	h, r := wired(t)
+	h.Dispatch(HistoryListed, pack(3, 1, `[{"url":"https://a.test/","title":"A"},{"url":"https://b.test/","title":""}]`))
+	if want := []string{"history 3 [{https://a.test/ A} {https://b.test/ }] at 1"}; !reflect.DeepEqual(r.got, want) {
 		t.Fatalf("got %v", r.got)
 	}
 }

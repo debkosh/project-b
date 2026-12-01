@@ -902,6 +902,21 @@ func (m *Manager) Forward() {
 	}
 }
 
+// ListHistory asks the engine for window w's active tab's session history, which comes
+// back as HistoryListed.
+func (m *Manager) ListHistory(w engine.WindowID) {
+	if id := m.ActiveIn(w); id != 0 {
+		m.eng.ListHistory(id)
+	}
+}
+
+// GoToHistory moves tab id to the entry at index of the history the engine listed.
+func (m *Manager) GoToHistory(id engine.TabID, index int) {
+	if t := m.tabs[id]; t != nil {
+		m.eng.GoToHistory(id, index)
+	}
+}
+
 // Reload reloads the active tab.
 func (m *Manager) Reload() {
 	if t := m.tabs[m.ActiveID()]; t != nil && t.URL != "" {

@@ -257,6 +257,11 @@ type Engine interface {
 	GoBack(tab TabID)
 	GoForward(tab TabID)
 	Reload(tab TabID)
+	// ListHistory asks for the tab's session history, its entries back and forward;
+	// HistoryListed answers. GoToHistory moves the tab to one of them, by its index in
+	// that answer, in one step, as Back pressed several times would land.
+	ListHistory(tab TabID)
+	GoToHistory(tab TabID, index int)
 	// ReloadBypassingCache reloads without the cache; Stop stops loading.
 	ReloadBypassingCache(tab TabID)
 	Stop(tab TabID)
@@ -484,6 +489,9 @@ type Listener interface {
 	NavigationFailed(tab TabID, nav int64, url string, why Failure, code string)
 	// HistoryChanged says whether the tab can currently go back and forward.
 	HistoryChanged(tab TabID, canGoBack, canGoForward bool)
+	// HistoryListed answers ListHistory: the tab's session history, oldest first, and the
+	// index of the entry it shows.
+	HistoryListed(tab TabID, entries []HistoryEntry, current int)
 	TitleChanged(tab TabID, title string)
 	LoadingChanged(tab TabID, loading bool)
 	// LoadProgressChanged says how far the page's load has got, 0 to 1.
@@ -1064,4 +1072,11 @@ type ContextMenu struct {
 	Selection string  `json:"selection"`
 	// Editable says the press was in a field.
 	Editable bool `json:"editable"`
+}
+
+// HistoryEntry is one entry of a tab's session history: the address it shows and the
+// page's title, "" when it had none.
+type HistoryEntry struct {
+	URL   string `json:"url"`
+	Title string `json:"title"`
 }

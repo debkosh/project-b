@@ -185,6 +185,7 @@ func (p *Picker) NavigationStarting(engine.TabID, int64, string) engine.Navigati
 func (p *Picker) NavigationFinished(engine.TabID, int64, string)                         {}
 func (p *Picker) AppLink(engine.TabID, string)                                           {}
 func (p *Picker) NavigationFailed(engine.TabID, int64, string, engine.Failure, string)   {}
+func (p *Picker) HistoryListed(engine.TabID, []engine.HistoryEntry, int)                 {}
 func (p *Picker) HistoryChanged(engine.TabID, bool, bool)                                {}
 func (p *Picker) TitleChanged(engine.TabID, string)                                      {}
 func (p *Picker) LoadingChanged(engine.TabID, bool)                                      {}

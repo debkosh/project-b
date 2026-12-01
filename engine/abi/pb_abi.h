@@ -221,6 +221,9 @@ typedef enum PBEvent {
                                         // type, s: the file name the server gave it, or
                                         // "". How a fetch ended, its file whole at its
                                         // path when it is PB_FETCH_OK and gone otherwise
+  PB_EVENT_HISTORY_LISTED = 87,         // i: tab, i: the index of the entry it shows,
+                                        // s: json, [{"url", "title"}]: what list_history
+                                        // found, the tab's session history, oldest first
   PB_EVENT_PAGE_MESSAGE = 23,           // i: tab, s: the page's name ("settings",
                                         // "history", "bookmarks", "downloads",
                                         // "welcome"), s: json, from the page of ours
@@ -500,6 +503,10 @@ typedef struct PBEngineCalls {
   void (*load_url)(int64_t tab, const char* url);
   void (*go_back)(int64_t tab);
   void (*go_forward)(int64_t tab);
+  // Lists the tab's session history in PB_EVENT_HISTORY_LISTED, on a later task.
+  void (*list_history)(int64_t tab);
+  // Moves the tab to the entry at index of that list, in one step.
+  void (*go_to_history)(int64_t tab, int32_t index);
   void (*reload)(int64_t tab);
   void (*reload_bypassing_cache)(int64_t tab);
   void (*stop)(int64_t tab);

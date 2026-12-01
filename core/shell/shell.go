@@ -248,6 +248,11 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 		m.tabs.Forward()
 	case "reload":
 		m.tabs.Reload()
+	case "listHistory":
+		// A hold on Back or Forward: the tab's history comes back as "history".
+		m.tabs.ListHistory(w)
+	case "goToHistory":
+		m.tabs.GoToHistory(engine.TabID(c.ID), c.Index)
 	case "newTab":
 		m.Interaction(w, "tab.new", func() {
 			// An address of one of our pages shows the window's tab of it.
