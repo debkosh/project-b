@@ -1163,6 +1163,17 @@ def see_named(part, name, timeout=20):
     return node
 
 
+def again_if_asked():
+    """Taps Download again on the question a download of an address the app's list has
+    already asks (docs/daily-driver.md, "Downloaded already"), if it shows, and answers None,
+    for an until() waiting on a download that may repeat an earlier part's: a phone's shared
+    copy always counts as still there."""
+    node = named("shell", "Download again")
+    if node is not None:
+        tap(middle(node))
+    return None
+
+
 def bookmark_star():
     """The phone's star, in both Mobile shells, the web one and the native one
     (docs/bookmark-folders.md): the menu's Bookmark bookmarks the page into the folder last
@@ -1582,7 +1593,8 @@ def page_downloads_ask():
         try:
             launch()
             go(BASE + "/two-files")
-            first = until(lambda: has("pb-ask-one"), 20)
+            # The other shell's run, or an earlier drive's, has the same addresses in the list.
+            first = until(lambda: has("pb-ask-one") or again_if_asked(), 20)
             check(shell + ": a page's first download with no tap goes", first is not None, files()[-6:])
             asks = until(lambda: find("shell", text=lambda t: "wants to download several files" in (t or "")) or
                          find("shell", label=lambda t: "wants to download several files" in (t or "")), 20)
@@ -1591,7 +1603,7 @@ def page_downloads_ask():
             shot("28-downloads-ask-" + shell)
             if asks is not None:
                 tap(middle(see_named("shell", "Allow")))
-            second = until(lambda: has("pb-ask-two"), 20)
+            second = until(lambda: has("pb-ask-two") or again_if_asked(), 20)
             check(shell + ": Allow lets it go, and the sheet goes",
                   second is not None and until(lambda: find("shell", text=lambda t: "wants to download several files" in (t or "")) is None, 10) is not None, files()[-6:])
         finally:
@@ -1722,6 +1734,12 @@ def downloads():
     until(lambda: "BrowserActivity" in in_front_now(), 10)
     go(BASE + "/dl/" + name)
     again = name.replace(".zip", " (1).zip")
+    # The app asks first, as its list has that address: Download again.
+    title = name + " is already downloaded"
+    question = until(lambda: find("shell", text=lambda t: title in (t or "")) or find("shell", label=lambda t: title in (t or "")), 20)
+    check("the same address again asks first", question is not None)
+    if question is not None:
+        tap(middle(see_named("shell", "Download again")))
     stored = until(lambda: again in adb("shell", "ls", "/sdcard/Download/"), 20)
     check("the same name again reaches the phone's Downloads as name (1), and the app keeps running",
           stored is not None and alive(), adb("shell", "ls", "/sdcard/Download/")[-200:])
@@ -3443,7 +3461,7 @@ def long_press_menu():
             shot("47-long-press-link-" + shell)
             tap(middle(see_named("shell", "Download")))
             check(shell + ": Download puts the file in the phone's Downloads at once, from its page, as a site that serves its files only to its own pages wants",
-                  until(lambda: landed("pb-press-link", "txt"), 20) is not None, "refused: %s" % refused)
+                  until(lambda: landed("pb-press-link", "txt") or again_if_asked(), 20) is not None, "refused: %s" % refused)
             held("The press file")
             tap(middle(see_named("shell", "Share")))
             check(shell + ": Share opens Android's chooser",
@@ -3470,7 +3488,7 @@ def long_press_menu():
             held("A picture")
             tap(middle(see_named("shell", "Download")))
             check(shell + ": the picture's Download puts it in the phone's Downloads, from its page",
-                  until(lambda: landed("pb-press-pic", "png"), 20) is not None, "refused: %s" % refused)
+                  until(lambda: landed("pb-press-pic", "png") or again_if_asked(), 20) is not None, "refused: %s" % refused)
             held("A picture")
             tap(middle(see_named("shell", "Share")))
             check(shell + ": the picture's Share opens Android's chooser",
