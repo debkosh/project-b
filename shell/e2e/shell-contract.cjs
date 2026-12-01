@@ -873,6 +873,13 @@ const noNoticeYet = {
           return t?.url === url && !t.loading && !t.notice;
         });
         const alert = (text) => ui.getByRole('alert').filter({ hasText: text });
+        // A page refused for its site failed at nothing: while its alert is up, the shell's
+        // word for it is the site's, Not secure or Dangerous, never Failed, which reads as the
+        // network's fault and hides the reason.
+        const markOf = (word, host) => noSiteControlYet[id]
+          ? ui.getByRole('button', { name: new RegExp(`^Address bar, ${word}, ${host.replace(/\./g, '\\.')}`) })
+          : ui.getByRole('button', { name: `${word} · Site settings` });
+        const saysFailed = async () => (await ui.getByText('Failed', { exact: true }).count()) > 0;
         await fire('navigate', 'https://contract.test/down', { tab });
         await loaded('https://contract.test/down');
         await fire('fail', 'refused ERR_CONNECTION_REFUSED', { tab });
@@ -883,6 +890,7 @@ const noNoticeYet = {
         await fire('certificate', 'https://old.test/', { tab });
         const warning = alert("old.test's certificate has expired");
         rule(32, 'a bad certificate brings an alert that says what is wrong with it', await until(() => warning.isVisible()));
+        rule(32, 'and meanwhile the address says Not secure, not Failed', (await until(() => markOf('Not secure', 'old.test').first().isVisible())) && !(await saysFailed()));
         await warning.getByRole('button', { name: 'Open anyway' }).click();
         rule(32, 'Open anyway opens the page, which is then not secure', (await loaded('https://old.test/')) && (await tabNow()).connection === 'insecure' && (await until(async () => (await ui.getByRole('alert').count()) === 0)));
         // A site the dangerous sites' lists name (the dev app's test hosts, as
@@ -895,6 +903,7 @@ const noNoticeYet = {
         const openAnyway = unsafe.getByRole('button', { name: 'Open anyway' });
         rule(32, 'with Go back first, then Open anyway', (await goBack.isVisible()) && (await openAnyway.isVisible()) &&
           (await unsafe.getByRole('button').evaluateAll((bs) => bs.map((b) => b.textContent.trim()))).join(',') === 'Go back,Open anyway');
+        rule(32, 'and meanwhile the address says Dangerous, not Failed', (await until(() => markOf('Dangerous', 'phishing.blocking.test').first().isVisible())) && !(await saysFailed()));
         await goBack.click();
         rule(32, 'Go back leaves it, and the alert goes', await until(async () => {
           const t = await tabNow();
@@ -908,9 +917,7 @@ const noNoticeYet = {
         // certificate is passed; a shell with no site control yet says it in its address
         // field's name.
         await fire('focusTab', '', { tab });
-        const dangerous = noSiteControlYet[id]
-          ? ui.getByRole('button', { name: /^Address bar, Dangerous, phishing\.blocking\.test/ })
-          : ui.getByRole('button', { name: 'Dangerous · Site settings' });
+        const dangerous = markOf('Dangerous', 'phishing.blocking.test');
         rule(32, noSiteControlYet[id] ? 'and the address field is named Dangerous, then the site' : 'and the address field\'s site control is named Dangerous · Site settings',
           await until(async () => (await tabNow()).danger?.list === 'Project B test: phishing' && (await dangerous.first().isVisible())));
         await settle(page);

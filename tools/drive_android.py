@@ -3489,12 +3489,16 @@ def unsafe_in_native():
         go("http://%s/unsafe" % unsafe)
         said = until(lambda: find("shell", text=lambda t: bool(t) and (unsafe + " may harm your device") in t), 15)
         back, anyway = named("shell", "Go back"), named("shell", "Open anyway")
+        # Refused for its site, the page failed at nothing: the address says why, Dangerous,
+        # never Failed.
+        refused_mark = until(lambda: named("shell", "Dangerous"), 10)
         shot("native-unsafe-notice")
         reached = [s for s in seen if s.startswith(unsafe)]
-        check("in the native shell, %s is refused before it is asked, under Go's notice with Go back and Open anyway" % unsafe,
-              said is not None and back is not None and anyway is not None and not reached,
-              "notice %s, Go back %s, Open anyway %s, the server was asked for %s; the shell says %s"
-              % (said is not None, back is not None, anyway is not None, reached, shown_words("shell")[:240]))
+        words = shown_words("shell")
+        check("in the native shell, %s is refused before it is asked, under Go's notice with Go back and Open anyway, the address saying Dangerous, not Failed" % unsafe,
+              said is not None and back is not None and anyway is not None and not reached and refused_mark is not None and "Failed" not in words.split(" | "),
+              "notice %s, Go back %s, Open anyway %s, Dangerous %s, the server was asked for %s; the shell says %s"
+              % (said is not None, back is not None, anyway is not None, refused_mark is not None, reached, words[:240]))
         if anyway is None:
             return
         tap(middle(anyway))
@@ -3557,12 +3561,15 @@ def test_lists_on_the_phone():
     go("http://%s/unsafe" % unsafe)
     said = until(lambda: find("shell", text=lambda t: bool(t) and (unsafe + " may harm your device") in t), 15)
     back, anyway = named("shell", "Go back"), named("shell", "Open anyway")
+    # Refused for its site, the page failed at nothing: the address says Dangerous, never Failed.
+    refused_mark = until(lambda: named("shell", "Dangerous · Site settings"), 10)
     shot("blocking-unsafe-notice")
     reached = [s for s in seen if s.startswith(unsafe)]
-    check("%s is refused before it is asked, with the unsafe notice, Go back and Open anyway" % unsafe,
-          said is not None and back is not None and anyway is not None and not reached,
-          "notice %s, Go back %s, Open anyway %s, the server was asked for %s; the shell says %s"
-          % (said is not None, back is not None, anyway is not None, reached, shown_words("shell")[:240]))
+    words = shown_words("shell")
+    check("%s is refused before it is asked, with the unsafe notice, Go back and Open anyway, the address saying Dangerous, not Failed" % unsafe,
+          said is not None and back is not None and anyway is not None and not reached and refused_mark is not None and "Failed" not in words.split(" | "),
+          "notice %s, Go back %s, Open anyway %s, Dangerous %s, the server was asked for %s; the shell says %s"
+          % (said is not None, back is not None, anyway is not None, refused_mark is not None, reached, words[:240]))
     if anyway is None:
         return
     tap(middle(anyway))
