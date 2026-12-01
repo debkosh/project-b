@@ -3,6 +3,7 @@
   import * as g from './arshell.svelte.js';
   import FindBar from './FindBar.svelte';
   import PageDialog from './PageDialog.svelte';
+  import PageNotice from './PageNotice.svelte';
   import Prompt from './Prompt.svelte';
 
   // The pages: the active tab as a card inset in the frame, or the tabs of its split side
@@ -18,6 +19,7 @@
   const radius = $derived(Math.max(go.cornerRadius - 8, 8));
 
   const ids = $derived(g.shown());
+  const tabOf = (id) => go.tabs.find((t) => t.id === id);
   const split = $derived(g.splitOf(go.active));
   const sizes = $derived(split ? split.sizes : [1]);
 
@@ -59,9 +61,12 @@
       {/if}
       <div class="card" style:flex="{sizes[i] ?? 1} 1 0" class:focused={ids.length > 1 && id === go.active}>
         <main use:page={id}></main>
-        <!-- A new tab loads nothing, so no page shows here: a backdrop in the page's colour. A
-             press on it makes its card active, as a press in a page does. -->
-        {#if isNewTab(go.tabs.find((t) => t.id === id))}
+        <!-- Go's notice over a page that has nothing to show. A new tab loads nothing, so no
+             page shows here: a backdrop in the page's colour. A press on it makes its card
+             active, as a press in a page does. -->
+        {#if tabOf(id)?.notice}
+          <PageNotice tab={tabOf(id)} />
+        {:else if isNewTab(tabOf(id))}
           <div class="blank" use:shell role="presentation" onpointerdown={() => id !== go.active && send({ t: 'activateTab', id })}></div>
         {/if}
         <PageDialog tab={id} />
