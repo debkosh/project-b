@@ -53,6 +53,7 @@
     // 'select' while rows are ticked to save several, 'confirm' while Download all asks.
     mode: null,
     picked: new Set(), // the ticked rows' addresses
+    opened: new Set(), // on a phone, the rows whose whole address is shown, by address
     batch: [], // the timers of downloads still to start
     // Addresses whose server answered 403 or 410: the token in them has run out (expired).
     expired: new Set(),
@@ -749,14 +750,6 @@
     }
   }
 
-  function hostOf(url) {
-    try {
-      return new URL(url).host;
-    } catch {
-      return '';
-    }
-  }
-
   // Heights the page states for a URL: a <source>'s size or label, or a
   // playing video's own height.
   function qualityHints() {
@@ -809,7 +802,6 @@
       const row = {
         url: source.url,
         label: quality && quality !== 'Video' ? `${name} · ${quality}` : name,
-        host: hostOf(source.url),
         stream,
         title: source.title,
         episode: source.episode,
@@ -1029,7 +1021,9 @@
       position: fixed;
       right: 20px;
       bottom: 68px;
-      width: min(360px, calc(100vw - 40px));
+      /* Wide enough for an address on one line beside a row's Download, cut in the middle
+         (ux, for his full addresses). */
+      width: min(460px, calc(100vw - 40px));
       max-height: min(480px, calc(100vh - 96px));
       display: flex;
       flex-direction: column;
@@ -1077,6 +1071,18 @@
     .label, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .label { font-weight: 500; }
     .sub, .note { font-size: 12px; color: var(--muted); }
+    /* A row's address on one line, its site in the text's colour, so an ad's beside an
+       episode's reads at a glance: the site whole, the path's start cut where it must be,
+       and its end, the file's name, whole. Opened, the whole address, wrapping. */
+    .sub.address { display: flex; }
+    .address .site, .address .end { flex: none; }
+    /* The start is clipped under a short fade, and the end begins with the ellipsis when
+       the start is cut, so the join is the same on every row (ux). */
+    .address .start { min-width: 0; overflow: hidden; text-overflow: clip; }
+    .address.cut .start { -webkit-mask-image: linear-gradient(to left, transparent, #000 1.5em); mask-image: linear-gradient(to left, transparent, #000 1.5em); }
+    .address.cut .end::before { content: '…'; }
+    .address .site { color: var(--text); }
+    .sub.address.open { display: block; white-space: normal; }
     /* An expired row's note is its only news, its Download gone: the red of the menu's line. */
     .note.expired { color: var(--danger); }
     .btn {
@@ -1227,6 +1233,9 @@
       /* One muted line: what the row says in place of its host, but for a row that can't
          be saved, which keeps its host as on the desktop. */
       .row:not(.unsaved) .text:has(.note) .sub { display: none; }
+      /* One line, which a tap opens to the whole address and folds again. */
+      .sub.address { cursor: pointer; }
+      .sub.address:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
       .row .btn {
         width: 48px;
         height: 48px;
@@ -1324,6 +1333,79 @@
     return button;
   }
 
+  // A phone's sheet, as the styles' own query says: its rows' addresses open on a tap.
+  const PHONE = '(pointer: coarse), (max-width: 599px)';
+
+  // The address a row shows: its site, then its path and its query, with no scheme and no
+  // fragment.
+  function shownAddress(url) {
+    try {
+      const u = new URL(url);
+      return { site: u.host, path: u.pathname, query: u.search };
+    } catch {
+      return { site: url, path: '', query: '' };
+    }
+  }
+
+  // How much of a path's end a cut line keeps whole: enough for a file's name.
+  const ADDRESS_END = 14;
+
+  // The line under a row's name: its address, which a person reads to tell an ad's video
+  // from the page's own (his ask). One line, cut in the middle, so the site and the file's
+  // name show on every row: the site, the path's start up to an ellipsis where it must be
+  // cut, and the path's last ADDRESS_END characters, its query left out. The whole address
+  // is its title; on a phone a tap opens it to the whole address and folds it again.
+  function addressEl(row, opens) {
+    const line = el('div', 'sub address');
+    const fill = () => {
+      const { site, path, query } = shownAddress(row.url);
+      if (line.classList.contains('open')) {
+        // A break is offered after each / - ? & = and so on, so the line wraps there and
+        // splits a long token only where it must.
+        const tail = el('span', 'rest');
+        (path + query).split(/(?<=[\/\-?&=._~])/).forEach((part, i) => {
+          if (i) tail.append(document.createElement('wbr'));
+          tail.append(part);
+        });
+        line.replaceChildren(el('span', 'site', site), tail);
+        return;
+      }
+      const cut = Math.max(0, path.length - ADDRESS_END);
+      const start = el('span', 'start', path.slice(0, cut));
+      line.replaceChildren(el('span', 'site', site), start, el('span', 'end', path.slice(cut)));
+      // Whether the start is cut is known once it is laid out, which may be only when the
+      // panel opens, and again whenever its width changes.
+      line.classList.remove('cut');
+      new ResizeObserver(() => line.classList.toggle('cut', start.scrollWidth > start.clientWidth)).observe(start);
+    };
+    fill();
+    line.title = row.url;
+    line.fill = fill;
+    if (!opens || !window.matchMedia?.(PHONE).matches) return line;
+    const draw = () => {
+      const open = state.opened.has(row.url);
+      line.classList.toggle('open', open);
+      line.setAttribute('aria-expanded', String(open));
+      fill();
+    };
+    line.setAttribute('role', 'button');
+    line.tabIndex = 0;
+    line.setAttribute('aria-label', 'Show the whole address');
+    const toggle = () => {
+      if (state.opened.has(row.url)) state.opened.delete(row.url);
+      else state.opened.add(row.url);
+      draw();
+    };
+    line.addEventListener('click', toggle);
+    line.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      toggle();
+    });
+    draw();
+    return line;
+  }
+
   // What a row whose address has expired says: Download would only fail.
   const EXPIRED_NOTE = 'Link expired, reload the page';
 
@@ -1357,7 +1439,8 @@
       drawHead();
     });
     const text = el('div', 'text');
-    text.append(el('div', 'label', row.label), el('div', 'sub', row.host));
+    // The tick's label is the row: a tap there ticks it, so the address doesn't open here.
+    text.append(el('div', 'label', row.label), addressEl(row, false));
     if (noteOf(row)) text.append(noteEl(row, noteOf(row)));
     if (tick.disabled && !state.downloading.has(row.url)) li.classList.add('unsaved');
     pick.append(tick, text);
@@ -1369,7 +1452,7 @@
     if (state.mode === 'select') return renderPick(row);
     const li = el('li', 'row');
     const text = el('div', 'text');
-    const sub = el('div', 'sub', row.host);
+    const sub = addressEl(row, true);
     text.append(el('div', 'label', row.label), sub);
     li.append(text);
 
@@ -1444,7 +1527,7 @@
           run: () => {
             copyText(row.url);
             sub.textContent = 'Link copied';
-            setTimeout(() => { sub.textContent = row.host; }, 1500);
+            setTimeout(() => sub.fill(), 1500);
           },
         },
         {
