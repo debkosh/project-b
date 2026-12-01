@@ -2475,10 +2475,17 @@
     ]
    }
   ],
-  "shows": {
-   "role": "button",
-   "name": "Not secure · Site settings"
-  }
+  "shows": [
+   {
+    "role": "button",
+    "name": "Not secure · Site settings"
+   },
+   {
+    "role": "button",
+    "name": "/^Address bar, Not secure, /"
+   }
+  ],
+  "note": "A shell with no site control yet (Curve) says it in its address field's name."
  },
  {
   "id": "address.dangerous",
@@ -2519,10 +2526,17 @@
     ]
    }
   ],
-  "shows": {
-   "role": "button",
-   "name": "Dangerous · Site settings"
-  }
+  "shows": [
+   {
+    "role": "button",
+    "name": "Dangerous · Site settings"
+   },
+   {
+    "role": "button",
+    "name": "/^Address bar, Dangerous, /"
+   }
+  ],
+  "note": "A shell with no site control yet (Curve) says it in its address field's name."
  },
  {
   "id": "address.passwordKey",
