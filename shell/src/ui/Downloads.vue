@@ -432,6 +432,11 @@ li.failed .name {
   font-size: calc(12rem / 16);
 }
 
+/* Why one failed, in --danger, as the Downloads page says it; its name stays struck through. */
+li.failed .status {
+  color: var(--danger);
+}
+
 .actions {
   display: flex;
   grid-column: 3;
