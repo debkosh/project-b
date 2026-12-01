@@ -36,7 +36,9 @@ type downloads struct {
 	telling   int
 	reentrant []engine.DownloadCommand
 	notices   []engine.Download // What ShowDownload was asked to show, in order.
-	started   []engine.Download // Each download as it started, in order.
+	// held are the downloads the app held while it asks the person, until TargetDownload.
+	held    map[engine.DownloadID]heldDownload
+	started []engine.Download // Each download as it started, in order.
 }
 
 func (e *Engine) dl() *downloads {
@@ -46,6 +48,12 @@ func (e *Engine) dl() *downloads {
 		e.downloads.running = map[engine.DownloadID]*mockDownload{}
 	}
 	return &e.downloads
+}
+
+// heldDownload is a download the app held: what it goes on with.
+type heldDownload struct {
+	tab           engine.TabID
+	url, referrer string
 }
 
 func (e *Engine) DownloadURL(tab engine.TabID, u, referrer string, saveAs bool) {
@@ -71,9 +79,36 @@ func (e *Engine) download(tab engine.TabID, u, referrer string, saveAs bool) {
 		name = path.Base(p.Path)
 	}
 	t := e.listener.DownloadTarget(engine.DownloadRequest{ID: id, Tab: tab, URL: u, Name: name, Mime: "application/octet-stream", SaveAs: saveAs})
+	if t.Hold {
+		d.mu.Lock()
+		if d.held == nil {
+			d.held = map[engine.DownloadID]heldDownload{}
+		}
+		d.held[id] = heldDownload{tab, u, referrer}
+		d.mu.Unlock()
+		return
+	}
+	e.begin(id, tab, u, referrer, t)
+}
+
+// TargetDownload goes on with a download the app held.
+func (e *Engine) TargetDownload(id engine.DownloadID, t engine.DownloadTarget) {
+	d := e.dl()
+	d.mu.Lock()
+	h, ok := d.held[id]
+	delete(d.held, id)
+	d.mu.Unlock()
+	if ok {
+		e.begin(id, h.tab, h.url, h.referrer, t)
+	}
+}
+
+// begin starts a download where the app said it goes; no path refuses it.
+func (e *Engine) begin(id engine.DownloadID, tab engine.TabID, u, referrer string, t engine.DownloadTarget) {
 	if t.Path == "" {
 		return
 	}
+	d := e.dl()
 	m := &mockDownload{tab: tab, d: engine.Download{ID: id, Path: t.Path, URL: u, Mime: "application/octet-stream", Total: downloadSize, Referrer: referrer}}
 	d.mu.Lock()
 	d.running[id] = m

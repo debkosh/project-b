@@ -69,7 +69,9 @@ typedef enum PBEvent {
   PB_EVENT_DOWNLOAD_TARGET = 17,        // i: download, i: its tab or 0, s: url, s: the
                                         // file name content suggests, s: mime type, i: it
                                         // asked for the Save panel; answers s: json,
-                                        // {"path", "prompt"}, or no path to refuse it
+                                        // {"path", "prompt"}, or no path to refuse it,
+                                        // or {"hold": true}: it waits, nothing saved,
+                                        // until target_download gives the answer
   PB_EVENT_DOWNLOAD_UPDATED = 18,       // i: download, s: path, s: url, s: mime type,
                                         // i: PBDownloadState, i: bytes received, i: total
                                         // bytes or -1, i: paused, s: why a failed one
@@ -516,6 +518,9 @@ typedef struct PBEngineCalls {
   void (*download_url)(int64_t tab, const char* url, const char* referrer, int save_as);
   // Runs a PBDownloadCommand on a running download.
   void (*download_command)(uint32_t download, int32_t command);
+  // Gives a download PB_EVENT_DOWNLOAD_TARGET held its answer, json as that event's would
+  // be: {"path", "prompt"}, or no path to refuse it. One not held, or gone, is ignored.
+  void (*target_download)(uint32_t download, const char* json);
   // Answers a page's dialog: OK or not, and a prompt's text.
   void (*answer_dialog)(int64_t dialog, int ok, const char* text);
   // Answers a sign-in dialog: the username and password, or no to cancel.

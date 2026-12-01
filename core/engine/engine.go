@@ -280,6 +280,9 @@ type Engine interface {
 	DownloadURL(tab TabID, url, referrer string, saveAs bool)
 	// DownloadCommand acts on a running download.
 	DownloadCommand(id DownloadID, c DownloadCommand)
+	// TargetDownload answers a download whose DownloadTarget held it: where it goes, as
+	// DownloadTarget would have said, or no path to refuse it. One not held is ignored.
+	TargetDownload(id DownloadID, t DownloadTarget)
 	// ShowDownload shows how a download stands where the system shows such things: on a
 	// phone, its notification, with its progress while it runs and, once done, a tap that
 	// opens the file. id is Go's, the same for the download's whole life. An engine with
@@ -771,10 +774,12 @@ type DownloadRequest struct {
 }
 
 // DownloadTarget is where a download goes, and whether the Save panel shows first,
-// starting there.
+// starting there. Hold keeps it waiting, nothing saved, while the person is asked, until
+// TargetDownload says where it goes.
 type DownloadTarget struct {
 	Path   string `json:"path"`
 	Prompt bool   `json:"prompt"`
+	Hold   bool   `json:"hold,omitempty"`
 }
 
 // DownloadState is where a download is.

@@ -133,6 +133,7 @@ void Downloads::Shutdown() {
 
 void Downloads::OnDownloadDestroyed(download::DownloadItem* item) {
   heard_.erase(item->GetId());
+  held_.erase(item->GetId());
   item->RemoveObserver(this);
 }
 
@@ -271,28 +272,56 @@ bool Downloads::DetermineDownloadTarget(download::DownloadItem* item,
   args.Str(item->GetMimeType());
   args.Bool(item->GetTargetDisposition() ==
             download::DownloadItem::TARGET_DISPOSITION_PROMPT);
-  // Go's answer is {"path", "prompt"}; none, or no path, refuses the download.
+  // Go's answer is {"path", "prompt"}; none, or no path, refuses the download, and
+  // {"hold": true} keeps it waiting, nothing saved, until Target.
   PBValue result;
+  std::string json;
+  if (hooks::Ask(PB_EVENT_DOWNLOAD_TARGET, args, &result)) {
+    json = hooks::TakeString(result);
+  }
+  std::optional<base::Value> answer = base::JSONReader::Read(json, 0);
+  if (answer && answer->is_dict() && answer->GetDict().FindBool("hold").value_or(false)) {
+    held_[item->GetId()] = std::move(*callback);
+    return true;
+  }
+  Answered(item, std::move(*callback), json);
+  return true;
+}
+
+void Downloads::Target(uint32_t id, const std::string& json) {
+  auto it = held_.find(id);
+  if (it == held_.end()) {
+    return;
+  }
+  download::DownloadTargetCallback callback = std::move(it->second);
+  held_.erase(it);
+  download::DownloadItem* item = manager_ ? manager_->GetDownload(id) : nullptr;
+  if (!item) {
+    return;
+  }
+  Answered(item, std::move(callback), json);
+}
+
+void Downloads::Answered(download::DownloadItem* item,
+                         download::DownloadTargetCallback callback,
+                         const std::string& json) {
   base::FilePath path;
   bool prompt = false;
-  if (hooks::Ask(PB_EVENT_DOWNLOAD_TARGET, args, &result)) {
-    std::optional<base::Value> answer =
-        base::JSONReader::Read(hooks::TakeString(result), 0);
-    if (answer && answer->is_dict()) {
-      if (const std::string* p = answer->GetDict().FindString("path")) {
-        path = base::FilePath::FromUTF8Unsafe(*p);
-      }
-      prompt = answer->GetDict().FindBool("prompt").value_or(false);
+  std::optional<base::Value> answer = base::JSONReader::Read(json, 0);
+  if (answer && answer->is_dict()) {
+    if (const std::string* p = answer->GetDict().FindString("path")) {
+      path = base::FilePath::FromUTF8Unsafe(*p);
     }
+    prompt = answer->GetDict().FindBool("prompt").value_or(false);
   }
+  content::WebContents* contents = content::DownloadItemUtils::GetWebContents(item);
   auto targeted = base::BindOnce(&Downloads::Targeted, weak_factory_.GetWeakPtr(),
-                                 item->GetId(), std::move(*callback));
+                                 item->GetId(), std::move(callback));
   if (prompt && !path.empty() && contents) {
     project_b::ChooseSavePath(contents, path, std::move(targeted));
   } else {
     std::move(targeted).Run(path);
   }
-  return true;
 }
 
 void Downloads::Targeted(uint32_t id,

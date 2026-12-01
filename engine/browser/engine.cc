@@ -310,6 +310,13 @@ void CallDownloadCommand(uint32_t download, int32_t command) {
   }
 }
 
+void CallTargetDownload(uint32_t download, const char* json) {
+  CheckMainThread();
+  if (Downloads* downloads = Downloads::Get()) {
+    downloads->Target(download, json);
+  }
+}
+
 void CallPublishFile(const char* path, const char* mime_type) {
   CheckMainThread();
   PublishFile(base::FilePath::FromUTF8Unsafe(path), mime_type);
@@ -791,6 +798,7 @@ const PBEngineCalls* Engine::Calls() {
       .write_clipboard = CallWriteClipboard,
       .download_url = CallDownloadURL,
       .download_command = CallDownloadCommand,
+      .target_download = CallTargetDownload,
       .answer_dialog = CallAnswerDialog,
       .answer_sign_in = CallAnswerSignIn,
       .answer_passkey = CallAnswerPasskey,
