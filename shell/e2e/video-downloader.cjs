@@ -229,6 +229,8 @@ function serve(handler) {
       label: row.querySelector('.label')?.textContent,
       host: row.querySelector('.sub')?.textContent,
       note: row.querySelector('.note')?.textContent || '',
+      noteColour: row.querySelector('.note') ? getComputedStyle(row.querySelector('.note')).color : '',
+      hostColour: row.querySelector('.sub') ? getComputedStyle(row.querySelector('.sub')).color : '',
       download: row.querySelector('a.btn')?.href || '',
     }));
   });
@@ -717,6 +719,8 @@ function serve(handler) {
   await page.keyboard.press('Escape');
   const seventh = ((await rows()) || []).find((row) => row.label === 'Episode 7');
   check('once the menu closes, its row says the link expired, with no Download', seventh?.note === 'Link expired, reload the page' && !seventh.download, seventh);
+  const danger = await page.evaluate(() => { const m = widget().querySelector('.menu-note'); return m ? getComputedStyle(m).color : ''; });
+  check('in the red of the menu\'s line, not the grey of the address under it', seventh?.noteColour === danger && danger !== '' && seventh.noteColour !== seventh.hostColour, [seventh?.noteColour, danger, seventh?.hostColour]);
   items = await menuOf(((await rows()) || []).findIndex((row) => row.label === 'Episode 2'));
   await until(async () => heads.includes('/show/ep2.mp4'));
   await new Promise((done) => setTimeout(done, 200));
