@@ -284,6 +284,13 @@ class Pages(http.server.BaseHTTPRequestHandler):
             "/signin-go": b'<!doctype html><title>Sign in and go</title><body style="margin:40px"><h1 id=aside style="margin:0 0 20px">Sign in</h1>'
                           b'<form onsubmit="event.preventDefault(); location.href=\'/clicks\'"><input id=email name=email type=email style="display:block;width:300px;height:30px;margin-bottom:20px">'
                           b'<input id=password name=password type=password style="display:block;width:300px;height:30px"><button id=go style="position:absolute;left:400px;top:40px">Sign in</button></form>',
+            # A sign-up whose form goes through: an email, a new password and its confirm field,
+            # for a generated password to fill (docs/password-autofill.md, recommendation 7).
+            "/create-account": b'<!doctype html><title>Create an account</title><body style="margin:40px"><h1 id=aside style="margin:0 0 20px">Create an account</h1>'
+                               b'<form onsubmit="event.preventDefault(); location.href=\'/clicks\'"><input id=email name=email type=email autocomplete=username style="display:block;width:300px;height:30px;margin-bottom:20px">'
+                               b'<input id=password name=new-password type=password autocomplete=new-password style="display:block;width:300px;height:30px;margin-bottom:20px">'
+                               b'<input id=confirm name=confirm-password type=password autocomplete=new-password style="display:block;width:300px;height:30px">'
+                               b'<button id=go style="position:absolute;left:400px;top:40px">Create account</button></form>',
             "/copy": b'<!doctype html><title>Copy</title><button id=copy style="width:300px;height:100px" onclick="navigator.clipboard.writeText(\'copied\').then(()=>document.title=\'copied\',e=>document.title=\'refused \'+e.name)">Copy</button>',
             # Passkeys (docs/passkeys.md): make(name, exclude, attachment) saves one for a
             # user, on a key that remembers it, or only on the kind of key attachment names;
@@ -4633,6 +4640,73 @@ def filling_checks():
         filled = app.js("[document.querySelector('#email').value, document.querySelector('#password').value]", page=True)
         time.sleep(0.1)
     check("and fills with the password that was saved", filled == ["work@example.org", fresh], [filled[0], len(filled[1]) if len(filled) > 1 else None])
+
+    # The key with the site's count (docs/password-autofill.md, "The key, its panel and
+    # editing"): two logins saved for this site now. A press opens them.
+    site = urllib.parse.urlparse(PAGES).netloc
+    COUNT = "document.querySelector('[data-site-passwords-key]')"
+    PASSWORDS = "document.querySelector('[role=dialog][aria-label=\"Passwords for %s\"]')" % site
+    row = lambda user: "[...(%s?.querySelectorAll('.ui-site-passwords-row') || [])].find(r => r.textContent.includes(%s))" % (PASSWORDS, json.dumps(user))
+    page_click(app, "#aside")
+    app.wait(f"{COUNT}?.getAttribute('aria-label') === '2 saved passwords for this site'", 10)
+    check("the key in the address field says the site has two saved passwords", app.js(f"{COUNT}.querySelector('.badge').textContent.trim()") == "2", app.js(f"{COUNT}?.getAttribute('aria-label')"))
+    click(app, "[data-site-passwords-key]")  # does: sitePasswordsList
+    app.wait(f"!!{PASSWORDS} && {PASSWORDS}.querySelectorAll('.ui-site-passwords-row').length === 2", 10)
+    check("a press on it opens the site's passwords, a row each, with no password", app.js(f"!!{row('asha@example.org')} && !!{row('work@example.org')}") and secret not in app.js("document.documentElement.outerHTML"))
+    print(app.cmd("capture", os.path.join(OUT, "filling-site-passwords.png")), flush=True)
+    # Copy and Edit have the OS check the person first: on the Mac its sheet waits for a
+    # person, which a run has none of; Linux has no check, the keyring being what is unlocked.
+    if MAC:
+        print("skip Copy and Edit in the key's panel: macOS checks the person, and a run has none", flush=True)
+    else:
+        click(app, "[aria-label=\"Copy the password for asha@example.org\"]")  # does: sitePasswordCopy
+        app.wait(f"{row('asha@example.org')}?.textContent.includes('Password copied')", 10)
+        check("Copy puts the password on the clipboard, and the row says so", True)
+        click(app, "[aria-label=\"Edit work@example.org\"]")  # does: sitePasswordEdit
+        FORM = "document.querySelector('form[aria-label=\"Edit work@example.org\"]')"
+        app.wait(f"!!{FORM} && {FORM}.querySelectorAll('input')[1].value === {json.dumps(fresh)}", 10)
+        check("Edit turns the row into its username and password", True)
+        app.js(f"(() => {{ const i = {FORM}.querySelector('input'); i.value = 'work.renamed@example.org'; i.dispatchEvent(new Event('input')); return 1; }})()")
+        click(app, "form[aria-label=\"Edit work@example.org\"] button[type=submit]")  # does: sitePasswordSave
+        app.wait(f"!!{row('work.renamed@example.org')} && {row('work.renamed@example.org')}.textContent.includes('Saved')", 10)
+        check("Save keeps the new username, which the list shows", not app.js(f"!!{row('work@example.org')}"))
+    app.cmd("key", "escape")
+    app.wait(f"!{PASSWORDS}", 10)
+
+    # Generating, at a sign-up with a real form: Generate password at its new password, a
+    # pick filling the password and its confirm field alike, and the login in Settings'
+    # Passwords once the sign-up has gone through, under the name it was sent with.
+    new_tab(app, PAGES + "create-account")
+    page_click(app, "#email")
+    app.cmd("type", "alex@example.org")
+    page_click(app, "#password")
+    app.wait(f"!!{LIST}", 10)
+    check("a press on a sign-up's new password lists Generate password, and Manage passwords…", rows() == ["Generate password", "Manage passwords…"], rows())
+    click_menu_item(app, "Generate password")  # does: passwordGenerate
+    app.wait(f"{LIST}?.querySelectorAll('.made').length >= 3", 10)
+    print(app.cmd("capture", os.path.join(OUT, "filling-generate.png")), flush=True)
+    time.sleep(0.7)
+    click(app, "[role=menu] .made")  # does: passwordGeneratePick
+    deadline = time.time() + 10
+    both = ["", ""]
+    while not (both[0] and both[0] == both[1]) and time.time() < deadline:
+        both = app.js("[document.querySelector('#password').value, document.querySelector('#confirm').value]", page=True)
+        time.sleep(0.1)
+    check("a pick fills the new password and its confirm field with the same password", both[0] != "" and both[0] == both[1] and len(both[0]) == 20, [len(both[0]), both[0] == both[1]])
+    check("which isn't in the shell once picked", both[0] not in app.js("document.documentElement.outerHTML"))
+    page_click(app, "#go")
+    loaded(app, PAGES + "clicks")
+    time.sleep(3)
+    check("the sign-up, gone through, asks nothing more", not app.js("!!document.querySelector('[role=dialog][aria-label$=\"password?\"]')"))
+    click(app, "[data-site-passwords-key]")
+    app.wait(f"!!{PASSWORDS}", 10)
+    click(app, ".ui-site-passwords-manage")  # does: passwordsManage
+    deadline = time.time() + 15
+    listed = []
+    while not any("alex@example.org" in t for t in listed) and time.time() < deadline:
+        listed = settings("[...document.querySelectorAll('.row.login .who')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())") or []
+        time.sleep(0.2)
+    check("Settings' Passwords has the generated login, under the name the sign-up was sent with", any("alex@example.org" in t for t in listed), listed)
     app.close()
 
 
