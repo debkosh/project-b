@@ -18,6 +18,7 @@
   import MarksBar from './MarksBar.svelte';
   import MenuSheet from './MenuSheet.svelte';
   import SiteSheet from './SiteSheet.svelte';
+  import SitePasswordsSheet from './SitePasswordsSheet.svelte';
   import PageDialog from './PageDialog.svelte';
   import PageNotice from './PageNotice.svelte';
   import PasswordBar from './PasswordBar.svelte';
@@ -645,7 +646,12 @@
   {#if sheet === 'menu'}
     <MenuSheet {tab} {group} {workspace} onholdhistory={holdHistory} onclose={() => (sheet = '')} onnewtab={(inGroup) => newTab(inGroup ? go.active : 0)} {onsheet} onworkspace={(id) => (workspace = id)} />
   {:else if sheet === 'site' && /^https?:/.test(tab.url || '')}
-    <SiteSheet {tab} onclose={() => (sheet = '')} />
+    <SiteSheet {tab} onclose={() => (sheet = '')} onpasswords={() => (sheet = 'passwords')} />
+  {:else if sheet === 'passwords' && /^https?:/.test(tab.url || '')}
+    <!-- The site's saved passwords, from the site sheet's Passwords row. -->
+    {#key tab.id}
+      <SitePasswordsSheet {tab} onclose={() => (sheet = '')} />
+    {/key}
   {:else if !sheet && permission}
     <!-- A site's question about its camera, microphone or notifications, or the OS's no. -->
     <PermissionSheet prompt={permission} />
