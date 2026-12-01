@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**266 screens, 46 not yet brought up by the runner.**
+**288 screens, 62 not yet brought up by the runner.**
 
 ## Pages
 
@@ -16,17 +16,15 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/one"}`; wait for the page to load; the shell sends `{"t": "newTab"}`.
 - **New tab: Recently closed** `newtab.closed` ([doc](daily-driver.md#tabs-come-back-and-closed-ones-reopen)): A new tab shows up to three tabs closed lately, each a row that reopens it.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/closed"}`; wait for the page to load; click the button **Tabs**; click the button **/^Close /**.
-- **New tab: Bookmarks** `newtab.bookmarks` ([doc](bookmark-folders.md#on-the-mobile-web-shell)): A new tab shows the top bookmark folder as tiles while the bookmarksNewTab setting is on (it is on by default).
-  on a phone; the shell sends `{"t": "bookmark", "url": "https://shop.example.com/", "title": "Shop"}`; wait for the dialog **Bookmarked**; press Escape.
+- **New tab: Bookmarks** `newtab.bookmarks` ([doc](bookmark-folders.md#on-the-mobile-web-shell)): A new tab shows the bookmarks as tiles while Bookmarks › On the new tab page is on, as it is from the start.
+  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu bookmarks.toggle`; wait 500 ms; press Escape; fire `menu tab.new`.
 - **New tab command box** `page.newtab.standard` ([doc](daily-driver.md#a-new-tab)): Someone opens a new tab in Standard and gets its search box for tabs, history, actions or the web.
   on a desktop; fire `menu tab.new`.
-- **New tab bookmark tiles** `page.newtab.bookmarks` ([doc](bookmark-folders.md#where-bookmarks-show)): Someone with bookmarks opens a new tab in Standard and sees them as tiles under the search box.
-  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu bookmarks.toggle`; wait 500 ms; press Escape; fire `menu tab.new`.
 - **Curve split view** `view.split.curve` ([doc](arshell.md#the-model)): In Curve, someone puts two tabs side by side in split view.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; the shell sends `{"t": "newTab", "text": "https://example.org/"}`; wait for the page to load; fire `menu arshell.splitAdd`.
 - **Terminal split panes** `view.panes.terminal` ([doc](shells.md#the-terminal-shell)): In Terminal, someone splits the window into panes, side by side or stacked.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu tmshell.splitRight`.
-- **Settings: Profile** `settings.profile` ([doc](settings.md#sections)): Someone opens Settings, which starts on Profile. With no listed profile, as on the mock, only Import shows.
+- **Settings: Profile** `settings.profile` ([doc](settings.md#sections)): Someone opens Settings, which starts on Profile.
   on a desktop; fire `menu app.settings`.
 - **Settings: Sync (off)** `settings.sync.off` ([doc](sync.md#the-screens)): Someone opens Sync in Settings before setting it up.
   fire `menu app.settings`; click the button **/^Sync/**.
@@ -64,9 +62,9 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   fire `siteData shop.test 1 120000`; the shell sends `{"t": "openSiteSettings"}`.
 - **A site's settings** `settings.site` ([doc](site-features.md#the-site-panel)): Someone opens Site settings from the site panel, or a site in Sites.
   the shell sends `{"t": "navigate", "text": "https://meet.test/room"}`; wait for the page to load; fire `siteData meet.test 2 3000000`; the shell sends `{"t": "setSiteSetting", "origin": "https://meet.test", "kind": "camera", "value": "allow"}`; the shell sends `{"t": "openSiteSettings"}`.
-- **Settings: Sparks** `settings.sparks` ([doc](site-features.md#sparks)): Someone opens Sparks, which is labelled Extensions when the Extensions flag is on.
+- **Settings: Sparks** `settings.sparks` ([doc](site-features.md#sparks)): Someone opens Sparks in Settings; it is called Extensions while Flags › Extensions is on.
   fire `menu app.settings`; click the button **/^Sparks/**.
-- **Settings: Extensions** `settings.extensions` ([doc](extensions.md#the-ui)): With the Extensions flag on, someone opens Extensions, or Manage from the puzzle menu.
+- **Settings: Extensions** `settings.extensions` ([doc](extensions.md#the-ui)): While Flags › Extensions is on, someone opens Extensions in Settings, or Manage extensions from the puzzle menu.
   Not brought up yet: needs flags.json {"extensions":"on"} before start; then send {"t":"extensionsManage"}
 - **Settings: Keyboard** `settings.keyboard` ([doc](menus-shortcuts.md#the-settings-page)): Someone opens Keyboard on a desktop: Keys template and every shortcut.
   on a desktop; fire `menu app.settings`; click the button **/^Keyboard/**.
@@ -120,16 +118,18 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; the shell sends `{"t": "newTab", "text": "chrome://welcome/"}`; click the button **Get started**; click the button **Continue**; click the button **Continue**; click the button **Continue**.
 - **Profiles picker** `picker` ([doc](profiles.md#profiles)): Someone picks Profiles…, or a start with --picker, which opens a window of its own that lists the profiles.
   Not brought up yet: needs the dev server started with -root=<profiles.json folder> -picker; the page is at /picker/, not in a tab
+- **Splash** `splash` ([doc](shells.md#the-splash)): For a moment as a window opens, before it knows its tabs and layout: the app's name, centred on the window's own colour, which then fades into the shell.
+  Not brought up yet: each shell's .splash has no role and is aria-busy only until the first snapshot arrives, a few milliseconds; the welcome's own splash (WelcomeApp.vue) is aria-hidden and plays only on a first start that fills the whole window
 
 ## Bars
 
-- **Pop-ups blocked indicator** `site.popups-blocked` ([doc](site-features.md#pop-ups)): Go closed a pop-up the page opened without a tap.
+- **Pop-ups blocked indicator** `site.popups-blocked` ([doc](site-features.md#pop-ups)): Project B blocked a pop-up the page opened without a tap, and the address field counts it.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `popup https://example.com/popup`.
 - **Download bar: failed** `downloads.bar.failed` ([doc](shells.md#the-mobile-shell)): On a phone, a download fails ("Couldn't download …", Retry).
   on a phone; fire `download https://example.com/files/broken.zip`; fire `downloadsFail `.
-- **Update downloading** `update.downloading` ([doc](updates.md#states-and-how-each-ends)): A release is downloading (only the fox shell shows a bar).
+- **Update downloading** `update.downloading` ([doc](updates.md#states-and-how-each-ends)): A new release is downloading: Fox shows a bar with its progress and Cancel; the other shells show nothing until it is ready.
   Not brought up yet: needs a release server; fxshell only (UpdateBar.vue role=status)
-- **Update failed** `update.failed` ([doc](updates.md#states-and-how-each-ends)): An update download or check failed (fox shell bar; Settings About elsewhere).
+- **Update failed** `update.failed` ([doc](updates.md#states-and-how-each-ends)): An update didn't download: Fox shows a bar saying why, with Try again when trying again can help; the other shells show it in Settings › About.
   Not brought up yet: needs a failing release server; fxshell only
 - **Crashed last time** `crash.notice` ([doc](daily-driver.md)): The app starts after the last run crashed.
   with `crash.log` in the profile; wait 500 ms.
@@ -137,14 +137,12 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu find.open`.
 - **Toolbar** `bar.toolbar` ([doc](shells.md#the-mobile-shell)): Always at the foot of a phone window: the address pill, the tab count and the ⋯ menu button.
   on a phone.
-- **Toolbar on top** `bar.toolbar.top` ([doc](shells.md#the-mobile-shell)): The address bar setting is Top, so the bar sits under the status bar and the group strip stays at the foot.
-  on a phone; the shell sends `{"t": "setPref", "name": "addressBarPosition", "value": "top"}`; wait 500 ms.
+- **Toolbar on top** `bar.toolbar.top` ([doc](shells.md#the-mobile-shell)): While Appearance › Address bar is at the top, the bar sits under the phone's status bar, and the group strip stays at the foot.
+  on a phone; the shell sends `{"t": "setAddressBarPosition", "text": "top"}`; wait 500 ms.
 - **Toolbar on one of our pages** `bar.toolbar.ours` ([doc](shells.md#the-mobile-shell)): One of our own pages is showing, such as History or Downloads, so the pill shows that page's title with a close button.
   on a phone; fire `menu history.show`.
 - **Group strip** `bar.groupStrip` ([doc](groups.md#tab-groups)): The active tab is in a group: a strip over the toolbar with the group's dot, its tabs' favicons and +.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**.
-- **Bookmarks bar** `bar.marks` ([doc](bookmark-folders.md#on-the-mobile-web-shell)): While bookmarksBar is on, the chosen folder's bookmarks show as chips over the toolbar (or under it when the address bar is on top).
-  on a phone; the shell sends `{"t": "bookmark", "url": "https://shop.example.com/", "title": "Shop"}`; wait for the dialog **Bookmarked**; press Escape; the shell sends `{"t": "setPref", "name": "bookmarksBar", "value": "true"}`.
 - **Download bar: notifications offer** `bar.download.offer` ([doc](daily-driver.md#downloads)): The first download, while notifications are off, shows its name and a line asking to show progress in notifications, with Allow.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `download https://example.com/files/offered.zip`; fire `downloadsStall `.
 - **Download bar: running** `bar.download.running` ([doc](daily-driver.md#downloads)): A download is running: its name, plus round Pause and Cancel buttons (a failed one shows the warning mark and Retry instead).
@@ -153,14 +151,32 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `download https://example.com/files/offered.zip`; fire `downloadsStall `; click the button **Allow**; fire `download https://example.com/files/big.zip`.
 - **Saved passwords bar** `bar.password` ([doc](password-autofill.md#the-ui)): A press on a sign-in field of a site with saved logins shows them as chips over the foot of the page, with Manage.
   on a phone; fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example/login"}`; wait for the page to load; fire `form …`; fire `form …`.
-- **Bookmarks bar** `bar.bookmarks` ([doc](bookmark-folders.md#where-bookmarks-show)): The Bookmarks bar is turned on and shows across the top of the page (Standard).
-  on a desktop; the shell sends `{"t": "setPref", "name": "bookmarksBar", "value": "true"}`; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load.
+- **Bookmarks bar** `bar.bookmarks` ([doc](bookmark-folders.md#where-bookmarks-show)): While Bookmarks › Bar is on, the chosen folder's bookmarks show as a bar: across the top of the page on a desktop, as chips by the toolbar on a phone.
+  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu bookmarks.toggle`; wait 500 ms; press Escape; the shell sends `{"t": "setPref", "name": "bookmarksBar", "value": true}`.
 - **Bookmarks in the sidebar** `bar.bookmarks.sidebar` ([doc](bookmark-folders.md#where-bookmarks-show)): Bookmarks in the sidebar is turned on and there is a bookmark, so they show under the tabs (Standard, tabs on the side).
   on a desktop; the shell sends `{"t": "setPref", "name": "bookmarksSidebar", "value": "true"}`; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu bookmarks.toggle`; wait 500 ms; press Escape.
 - **Terminal prompt line** `bar.prompt.terminal` ([doc](shells.md#the-terminal-shell)): In Terminal, the prompt line at the bottom holds the address, after a > mark.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load.
 - **Terminal window strip** `bar.windows.terminal` ([doc](shells.md#the-terminal-shell)): In Terminal, the strip along the top lists the open windows (tabs) as chips.
   on a desktop.
+- **Standard sidebar with pinned tabs** `bar.sidebar.standard` ([doc](windows.md#pinned-tabs)): In Standard with the tabs on the side (Settings › Appearance › Tab layout: Vertical), someone pins a tab: it goes to the top of the sidebar with a rule under the pins, then New Tab and the other tabs.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu tab.pin`; the shell sends `{"t": "newTab", "text": "https://example.org/"}`; wait for the page to load.
+- **Standard tabs on top** `bar.tabstrip.standard` ([doc](shells.md#the-reference-shell)): In Standard, someone picks Tabs on Top from the View menu, or the button beside the menu (Settings › Appearance › Tab layout: Horizontal): the tabs run in a strip above the toolbar, pins first.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu tab.pin`; the shell sends `{"t": "newTab", "text": "https://example.org/"}`; wait for the page to load; the shell sends `{"t": "setTabLayout", "text": "horizontal"}`.
+- **Curve sidebar** `bar.sidebar.curve` ([doc](arshell.md#the-model)): In Curve, the sidebar down the left: the address, the Space's Favorites as icons, its name and menu, its pinned tabs over a rule, New Tab and the tabs, and at the foot a dot for each Space, New Space and Settings.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu arshell.favorite`; the shell sends `{"t": "newTab", "text": "https://example.org/"}`; wait for the page to load; fire `menu tab.pin`.
+- **Fox tab strip** `bar.tabstrip.fox` ([doc](shells.md#the-fox-shell)): In Fox, the tabs run along the top of the window, with New Tab after them and List all tabs at the end.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; the shell sends `{"t": "newTab", "text": "https://example.org/"}`; wait for the page to load.
+- **Minimal tab bar** `bar.tabbar.minimal` ([doc](shells.md#choosing-a-shell)): In Minimal with Settings › Appearance › Tab layout set to Horizontal, the tabs sit in a slim bar over the one-line toolbar instead of the list down the side.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; the shell sends `{"t": "newTab", "text": "https://example.org/"}`; wait for the page to load; the shell sends `{"t": "setTabLayout", "text": "horizontal"}`; wait 500 ms.
+- **Tab waiting for an answer** `bar.tab.waiting` ([doc](daily-driver.md#javascript-dialogs)): In Standard, a page asks something (an alert, a confirm, a prompt) and someone switches to another tab before answering: the asking tab's row shows a ringed dot until they go back.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `alert Saved.`; wait for the alertdialog **mock.test says**; the shell sends `{"t": "newTab", "text": "https://example.org/"}`; wait for the page to load.
+- **Address field: Not secure** `address.notSecure` ([doc](design-system.md)): Someone opens a plain http page: the site control at the start of the address field becomes a warning sign followed by the words Not secure.
+  on a desktop; the shell sends `{"t": "navigate", "text": "http://example.com/"}`; wait for the page to load; fire `focusTab `.
+- **Address field: Dangerous** `address.dangerous` ([doc](blocking.md#3-safe-browsing)): Someone opens a site that the dangerous-sites lists name, using Open anyway: the site control at the start of the address field says Dangerous.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://phishing.blocking.test/login"}`; wait for the alert **/phishing\.blocking\.test may be trying to steal your information/**; click the button **Open anyway**; wait for the page to load; fire `focusTab `.
+- **Address field: password key** `address.passwordKey` ([doc](password-autofill.md#the-ui)): After signing in with a new password, someone closes the Save password? panel without answering: a key stays in the address field, and pressing it brings the offer back.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://shop.example/login"}`; wait for the page to load; fire `form …`; fire `form …`; the shell sends `{"t": "navigate", "text": "https://shop.example/account"}`; wait for the dialog **Save password?**; press Escape.
 
 ## Menus
 
@@ -194,6 +210,10 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu arshell.favorite`; wait for the button **/^Favorite /**; hold the button **/^Favorite /**.
 - **Fox all-tabs list** `menu.alltabs.fox` ([doc](shells.md#the-fox-shell)): In Fox, someone clicks List all tabs at the end of the tab strip.
   on a desktop; click the button **List all tabs**.
+- **Curve pin menu** `menu.pin.curve` ([doc](arshell.md#the-model)): In Curve, someone right-clicks a pinned tab whose tab was closed (shown muted at the top of the list): Open, Copy Address, Unpin.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu tab.pin`; the shell sends `{"t": "newTab", "text": "https://example.org/"}`; wait for the page to load; click the tab **/example\.com/**; fire `menu tab.close`; wait for the button **/^Unpin .*example\.com/**; hold the button **/^Unpin .*example\.com/**.
+- **Video downloader: a video's menu** `spark.video.rowMenu` ([doc](site-features.md#the-built-in-sparks)): Someone presses ⋯ on a video in Videos on this page: Download for each quality, Copy link, Open in new tab.
+  Not brought up yet: core/sparks/builtin/video-downloader.user.js runs in a web page; the mock engine's pages run no sparks (video-downloader.cjs drives it in a real browser)
 
 ## Sheets
 
@@ -207,20 +227,18 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; the shell sends `{"t": "createWorkspace", "text": "Work"}`; click the button **Menu**; click the menuitem **Workspaces**.
 - **Menu: More** `menu.more` ([doc](menus-shortcuts.md#the-shells-menu)): More at the bottom of the ⋯ menu shows the menu bar's menus (and their submenus) inside the sheet, with a row to go back.
   on a phone; click the button **Menu**; click the menuitem **More**.
-- **Bookmarked** `sheet.bookmark` ([doc](bookmark-folders.md)): The menu's star bookmarks the page and its sheet opens in the menu's place to change the name or folder; a second tap opens the same sheet as Edit bookmark.
-  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/docs"}`; wait for the page to load; click the button **Menu**; click the button **Bookmark**.
 - **Site settings** `sheet.site` ([doc](site-features.md#the-site-panel)): A tap on the lock (or on Not secure) at the start of the address pill.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**.
 - **Tab switcher** `switcher` ([doc](shells.md#the-mobile-shell)): A tap on the tab count, or a swipe up along the bar, shows a card per tab in two columns over the page.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**.
 - **Switcher search** `switcher.search` ([doc](shells.md#the-mobile-shell)): The switcher's search button, or four or more tabs, shows a field that filters the cards.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**; click the button **Search tabs**.
-- **Switcher: Bookmarks view** `switcher.bookmarks` ([doc](bookmark-folders.md#on-the-mobile-web-shell)): While bookmarksSidebar is on, Bookmarks at the top of the switcher shows the bookmark folders instead of the cards.
+- **Switcher: Bookmarks view** `switcher.bookmarks` ([doc](bookmark-folders.md#on-the-mobile-web-shell)): While Bookmarks › In the tab switcher is on, Bookmarks at the top of the switcher shows the bookmark folders instead of the cards.
   on a phone; the shell sends `{"t": "bookmark", "url": "https://shop.example.com/", "title": "Shop"}`; wait for the dialog **Bookmarked**; press Escape; the shell sends `{"t": "setPref", "name": "bookmarksSidebar", "value": "true"}`; click the button **Tabs**; click the radio **Bookmarks**.
 - **Tab card menu** `sheet.card` ([doc](shells.md#the-mobile-shell)): A long press on a tab's card in the switcher, or on a favicon in the group strip.
-  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**; hold the tab ****.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**; hold the tab.
 - **Tab card menu: Add to group** `sheet.card.addToGroup` ([doc](groups.md#tab-groups)): Add to group in a card's menu lists the workspace's groups and New group.
-  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**; hold the tab ****; click the menuitem **Add to group**.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**; hold the tab; click the menuitem **Add to group**.
 - **Group sheet** `sheet.group` ([doc](groups.md#tab-groups)): A tap on the group's dot in the strip, or on a group's card in the switcher: its name, colours, tabs, New tab, Ungroup and Close group.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**; wait for the group **/^Group /**; click the button **/^Group /**.
 - **Custom colour** `sheet.customColour` ([doc](design-system.md#on-a-phone)): The + after the swatches in a group's sheet opens a hue slider, five shades and a hex field over the group's sheet.
@@ -264,7 +282,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Clear history (phone)** `history.phone.clear` ([doc](daily-driver.md#history-and-bookmarks)): On a phone, someone presses ⋯ on History.
   on a phone; fire `menu history.show`; click the button **More**.
 - **A visit's actions (phone)** `history.phone.item` ([doc](daily-driver.md#history-and-bookmarks)): On a phone, someone holds a row in History.
-  on a phone; the shell sends `{"t": "navigate", "text": "https://a.test/"}`; wait for the page to load; fire `menu history.show`; hold the listitem ****.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://a.test/"}`; wait for the page to load; fire `menu history.show`; hold the listitem.
 - **Downloads actions (phone)** `downloads.phone.more` ([doc](daily-driver.md#downloads)): On a phone, someone presses ⋯ on the Downloads page.
   on a phone; fire `download https://example.com/files/report.pdf`; wait 1500 ms; fire `menu downloads.show`; click the button **More**.
 - **A download's actions (phone)** `downloads.phone.item` ([doc](daily-driver.md#downloads)): On a phone, someone presses ⋯ on a download.
@@ -282,8 +300,6 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `permission notifications`.
 - **Download several files prompt** `permission.automatic-downloads` ([doc](video-streams.md#a-page-starting-downloads)): Without a click, a page starts a second download.
   the shell sends `{"t": "navigate", "text": "https://files.test/list"}`; wait for the page to load; fire `permissionQuiet automatic-downloads`; fire `permissionQuiet automatic-downloads`.
-- **Clipboard write (no prompt)** `permission.clipboard-write` ([doc](daily-driver.md#permissions)): Never: clipboard-write is granted by default and never asks.
-  Not brought up yet: intentionally no UI (Default Granted, not Askable)
 - **macOS refused camera/mic** `permission.os.macos` ([doc](media-permissions.md)): The site is allowed, but macOS hasn't let Project B use the camera or microphone.
   the shell sends `{"t": "navigate", "text": "https://os.test/call"}`; wait for the page to load; fire `permission camera`; click the button **Always allow**; fire `mediaOS refuse camera`; fire `permission camera`.
 - **Saved passwords list** `password.fill` ([doc](password-autofill.md#the-ui)): The person presses a sign-in field on a site that has saved logins.
@@ -294,30 +310,24 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example/login"}`; wait for the page to load; fire `form …`; fire `form …`; the shell sends `{"t": "navigate", "text": "https://shop.example/account"}`; wait for the dialog **Update password?**.
 - **Downloads panel** `downloads.panel` ([doc](daily-driver.md#downloads)): A download starts and the person opens Downloads.
   fire `download https://example.com/files/quarterly-report.zip`; click the button **Downloads**.
-- **Right-click menu / Link sheet** `page.contextmenu` ([doc](daily-driver.md#right-click)): The person right-clicks or long-presses in a page.
-  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `contextMenu https://example.com/linked`.
-- **Bookmarked panel** `bookmark.panel` ([doc](daily-driver.md#history-and-bookmarks)): The person bookmarks the page with the star or Cmd+D.
+- **Bookmarked panel** `bookmark.panel` ([doc](daily-driver.md#history-and-bookmarks)): The star, or Bookmark in the menu, bookmarks the page and opens a panel (a sheet on a phone) to change its name or folder.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu bookmarks.toggle`.
 - **Extension popup** `extensions.popup` ([doc](extensions.md#the-ui)): The person presses an extension's button; the engine draws its popup.
   Not brought up yet: engine-drawn view; Extensions flag plus an installed extension needed
 - **Address: this page's row** `address.thispage` ([doc](daily-driver.md#what-the-address-field-suggests-and-when)): A tap on the address while a page shows, before anything is typed: the page's own row with Copy, Share and Edit.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/docs"}`; wait for the page to load; click the textbox **Address**.
-- **Address: bookmarks row** `address.bookmarks` ([doc](bookmark-folders.md#on-the-mobile-web-shell)): The address is tapped on a page while there are bookmarks and bookmarksCommandBox is on, so every bookmark shows as one row of tiles next to the page's row.
+- **Address: bookmarks row** `address.bookmarks` ([doc](bookmark-folders.md#on-the-mobile-web-shell)): A tap on the address of a page, while Bookmarks › In the address bar is on and there are bookmarks, shows them as one row of tiles beside the page's row.
   on a phone; the shell sends `{"t": "bookmark", "url": "https://shop.example.com/", "title": "Shop"}`; wait for the dialog **Bookmarked**; press Escape; the shell sends `{"t": "navigate", "text": "https://example.com/docs"}`; wait for the page to load; click the textbox **Address**.
-- **Address suggestions** `address.suggestions` ([doc](daily-driver.md#what-the-address-field-suggests-and-when)): Typing in the address lists suggestions over the field, the closest one nearest to it.
-  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/docs/release"}`; wait for the page to load; click the textbox **Address**; type `example.com/docs`.
+- **Address suggestions** `address.suggestions` ([doc](daily-driver.md#what-the-address-field-suggests-and-when)): Typing in the address field lists suggestions next to it: pages, bookmarks, open tabs and a search.
+  the shell sends `{"t": "navigate", "text": "https://example.com/docs/release"}`; wait for the page to load; click the textbox **Address** or the combobox **Address**; type `example.com/docs`.
 - **Held button's name** `popup.holdName` ([doc](design-system.md#on-a-phone)): Holding an icon button such as the download bar's Pause for half a second shows its name in a small dark label above it.
   Not brought up yet: needs a primary-button press held 500ms without moving; the hold verb is a right click (button 2), which holdName ignores
 - **Downloads list, opened by itself** `popup.downloads.peek` ([doc](daily-driver.md#downloads)): A download starts, and the list opens by itself for a few seconds to show it (Standard).
   on a desktop; fire `download https://example.com/files/report.pdf`.
-- **Address suggestions** `popup.suggestions` ([doc](daily-driver.md#what-the-address-field-suggests-and-when)): Someone types into the address field and suggestions drop down under it.
-  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `key focusAddressBar`; type `exa`.
 - **Site settings panel** `popup.site` ([doc](site-features.md#the-site-panel)): Someone clicks the site button at the start of the address field on a web page.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**.
 - **Site panel after a blocked pop-up** `popup.site.popups` ([doc](site-features.md#pop-ups)): A page opens a pop-up without a click, it's blocked, and someone clicks the address field's '1 pop-up blocked' count.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `popup https://example.com/popup`; wait for the button **1 pop-up blocked**; click the button **1 pop-up blocked**.
-- **Bookmarked** `popup.bookmark.added` ([doc](bookmark-folders.md#where-bookmarks-show)): Someone clicks the star or presses ⌘D, and the page is bookmarked with a panel to rename it or pick its folder (Standard).
-  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu bookmarks.toggle`.
 - **Edit bookmark** `popup.bookmark.edit` ([doc](bookmark-folders.md#where-bookmarks-show)): Someone clicks the star on a page that is already bookmarked (Standard).
   on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu bookmarks.toggle`; wait for the dialog **Bookmarked**; press Escape; wait 300 ms; click the button **Edit bookmark**.
 - **Bookmark finder** `popup.newtab.bookmarkfinder` ([doc](bookmark-folders.md#where-bookmarks-show)): In Standard's new tab box, someone types * first to search their bookmarks by folder.
@@ -330,6 +340,14 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a desktop; fire `menu history.show`; click the button **Clear history…**.
 - **A bookmark's menu** `bookmarks.menu` ([doc](bookmark-folders.md#what-the-person-sees)): Someone presses ⋯ on a folder or bookmark.
   fire `menu bookmarks.show`; click the button **New folder**; click the textbox **New folder name**; type `Reading`; click the button **Make**; click the button **Actions for Reading**.
+- **Video downloader: folded** `spark.video.button` ([doc](site-features.md#the-built-in-sparks)): On a page with a video, while the Video downloader spark is on, a round button with a download mark sits at the page's edge.
+  Not brought up yet: core/sparks/builtin/video-downloader.user.js runs in a web page; the mock engine's pages run no sparks (video-downloader.cjs drives it in a real browser)
+- **Video downloader: open** `spark.video.panel` ([doc](site-features.md#the-built-in-sparks)): Someone presses the Video downloader's button: Videos on this page lists each video with its site and Download, and has a menu for more.
+  Not brought up yet: core/sparks/builtin/video-downloader.user.js runs in a web page; the mock engine's pages run no sparks (video-downloader.cjs drives it in a real browser)
+- **Screen time: limit ends soon** `spark.screenTime.soon` ([doc](site-features.md#the-built-in-sparks)): With the Screen time limit spark on, a site's 30 minutes for the day are nearly used up: a pill at the page's edge says so.
+  Not brought up yet: core/sparks/builtin/screen-time-limit.user.js runs in a web page; the mock engine's pages run no sparks
+- **Page cleanup** `spark.pageCleanup` ([doc](site-features.md#the-built-in-sparks)): With the Page cleanup spark on, someone presses its button at the page's edge: Hide parts of this page, and Show hidden parts with how many are hidden.
+  Not brought up yet: core/sparks/builtin/page-cleanup.user.js runs in a web page; the mock engine's pages run no sparks
 
 ## Cards
 
@@ -337,11 +355,11 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   fire `download https://example.com/files/quarterly-report.zip`; click the button **Downloads**; wait 1500 ms; click the button **Details of quarterly-report.zip**.
 - **Failed download row** `downloads.failed` ([doc](daily-driver.md#downloads)): A running download fails and its row says why, with Retry.
   fire `download https://example.com/files/broken.zip`; fire `downloadsStall `; fire `downloadsFail `; click the button **Downloads**.
-- **Update ready** `update.ready` ([doc](updates.md#the-notice)): A downloaded release is ready to relaunch into.
+- **Update ready** `update.ready` ([doc](updates.md#the-notice)): A downloaded release is ready to relaunch into: Standard shows a card over the page's bottom-left corner with Later and Relaunch; Mobile a bar over the toolbar with Later and Install; Minimal a Relaunch to update button; Curve a Relaunch to update row in the sidebar; Terminal "ready" and Relaunch at the end of its prompt line; Fox a bar with Relaunch to update; Mobile (native) an Install update row in its menu.
   Not brought up yet: needs launch with -version=0.3.6 -releases=<server> -app=<path> as in shell/e2e/update-notice.cjs
 - **New tab: open folder card** `newtab.folder` ([doc](bookmark-folders.md#on-the-mobile-web-shell)): A tap on a folder's tile on the new tab page opens a card under its row with what the folder holds and Open all.
   Not brought up yet: needs a bookmark folder: newFolder is only a message of the Bookmarks page (its iframe), not a shell message, and the runner's ui can't reach that frame
-- **Profile name and template** `settings.profile.rows` ([doc](profiles.md#profiles)): A copy that runs on a listed profile opens Settings at Profile.
+- **Profile name and template** `settings.profile.rows` ([doc](profiles.md#profiles)): Someone opens Settings in a profile they made in the profile picker: its name and template show at the top of Profile.
   Not brought up yet: needs -root and -id (a profiles.json) at start
 - **Import: Bring your things over** `settings.import` ([doc](onboarding.md#the-pages)): Someone opens Settings' Profile on a desktop, where the import wizard lists the browsers it found.
   on a desktop; fire `menu app.settings`.
@@ -367,6 +385,14 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   fire `menu bookmarks.show`; click the button **New folder**; click the textbox **New folder name**; type `Reading`; click the button **Make**; click the button **Actions for Reading**; click the menuitem **Rename…**.
 - **New profile** `picker.new` ([doc](profiles.md#profiles)): Someone presses New Profile in the picker.
   Not brought up yet: needs -root and -picker; then click button 'New Profile'
+- **Sync card: a problem** `settings.sync.problem` ([doc](sync.md#the-screens)): Sync can't run and its server row says why: The server signed this device out (with Reconnect…), Couldn't reach the server, The server answered with an error, Stopped: nothing arrived for 30 seconds, the keyring gave no key (with Learn more), or The server has no sync bucket at this address; each with Try again.
+  Not brought up yet: needs -sync-server and a way to make it fail (unreachable, an error, a stall, a refused token, a reset or missing bucket); keyring needs -platform=linux -keyring-locked
+- **Import: Allow Safari's things** `settings.import.allow` ([doc](onboarding.md#the-pages)): On a Mac, someone picks Safari in Import: macOS keeps Safari's files behind Full Disk Access, so the wizard shows where to turn it on and waits for access.
+  Not brought up yet: needs a browser that Go lists as locked (Safari without Full Disk Access) in -browsers, which lib.start sets to an empty folder
+- **Import: waiting for the keychain** `settings.import.keychain` ([doc](onboarding.md#the-importer-a-module-of-its-own)): While passwords import from a browser on a Mac, macOS asks whether Project B may use that browser's key in the keychain; the Passwords line says it is waiting for that answer.
+  Not brought up yet: needs browsers in -browsers and the Mac's own keychain asking (the step's state "asking"); -keychain answers at once
+- **Flags: Relaunch to apply** `settings.flags.relaunch` ([doc](flags.md)): Someone changes a flag in Settings › Flags: a line at the top says Relaunch to apply 1 change, with Relaunch, and the flag is tagged Relaunch to apply.
+  fire `menu app.settings`; click the button **/^Flags/**; click the switch **Show window regions**.
 
 ## Dialogs
 
@@ -454,8 +480,6 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   Not brought up yet: needs the Extensions flag, the mock store (tools/fetch-extensions.sh), and /mock/extensions/fire choose plus Settings › Install package…
 - **Remove extension** `extensions.remove` ([doc](extensions.md#the-ui)): An extension asks to remove itself, or a removal waits for an answer in the shell.
   Not brought up yet: Extensions flag and an installed extension needed
-- **Sync with host? (from a link)** `sync.link` ([doc](sync.md)): The person opens a project-b://sync link; Settings opens at Sync with the set-up Dialog.
-  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `link project-b://sync?address=https%3A%2F%2Fsync.example.com`.
 - **Close group?** `dialog.closeGroup` ([doc](groups.md#tab-groups)): Closing a group of more than one tab (Close group… in its sheet, its card's ×, a swipe, or Close group when held) asks first: Close N tabs?
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**; wait for the group **/^Group /**; click the button **/^Group /**; click the button **Close group…**.
 - **Delete folder?** `dialog.deleteFolder` ([doc](shells.md#the-mobile-shell)): Delete in a held folder's sheet asks first while the folder holds anything: Delete <folder> and all it holds?
@@ -524,6 +548,14 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a desktop; fire `menu bookmarks.show`; click the button **New folder**; click the textbox **New folder name**; type `Reading`; click the button **Make**; click the button **/^Reading \d+$/**; click the button **New folder**; click the textbox **New folder name**; type `Later`; click the button **Make**; click the button **Bookmarks**; click the button **Actions for Reading**; click the menuitem **Delete**.
 - **Delete <file>?** `downloads.phone.delete` ([doc](daily-driver.md#downloads)): On a phone, someone picks Delete on a finished download.
   on a phone; fire `download https://example.com/files/report.pdf`; wait 1500 ms; fire `menu downloads.show`; click the button **Actions for report.pdf**; click the button **Delete**.
+- **Android's package installer** `update.installer.android` ([doc](android.md#updates-on-a-phone)): On a phone, someone taps Install for a ready update: the first time, Android asks to let Project B install apps, then shows its own install dialog.
+  Not brought up yet: Android's own screens (BrowserWindow.installPackage, ACTION_VIEW); only drive_android can reach them
+- **Screen time: limit reached** `spark.screenTime.cover` ([doc](site-features.md#the-built-in-sparks)): A site's time for the day is used up: the page is covered by Daily limit reached (or Limit reached again, or It's late at night), with More time….
+  Not brought up yet: core/sparks/builtin/screen-time-limit.user.js runs in a web page; the mock engine's pages run no sparks
+- **Screen time: more time** `spark.screenTime.more` ([doc](site-features.md#the-built-in-sparks)): Someone presses More time…: a sum to solve, then How much more?.
+  Not brought up yet: core/sparks/builtin/screen-time-limit.user.js runs in a web page; the mock engine's pages run no sparks
+- **Scan the backup code (Android)** `native.scanner.backupCode` ([doc](sync.md#backup-code)): On a phone, someone presses Scan QR code at the end of the backup code's field: the phone's scanner opens over the app with Scan your backup code's QR, asking for the camera the first time.
+  Not brought up yet: Android's ZXing scanner screen (GoSystem.scanCode); on the mock, fire scanner plays it and draws nothing
 
 ## Notices
 
@@ -563,3 +595,15 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   Not brought up yet: Android system notification (Downloads.java, Completed downloads channel); not reachable by the runner
 - **Curve 'Copied' toast** `notice.toast.curve` ([doc](arshell.md)): In Curve, someone copies the page's address and a brief Copied message shows.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu arshell.copyAddress`.
+- **Curve 'Favorites hold 12' toast** `notice.toast.favoritesFull.curve` ([doc](arshell.md#the-model)): In Curve, someone adds a thirteenth Favorite to a Space that has twelve, and a brief message says Favorites hold 12.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/1"}`; wait for the page to load; fire `menu arshell.favorite`; the shell sends `{"t": "navigate", "text": "https://example.com/2"}`; wait for the page to load; fire `menu arshell.favorite`; the shell sends `{"t": "navigate", "text": "https://example.com/3"}`; wait for the page to load; fire `menu arshell.favorite`; the shell sends `{"t": "navigate", "text": "https://example.com/4"}`; wait for the page to load; fire `menu arshell.favorite`; the shell sends `{"t": "navigate", "text": "https://example.com/5"}`; wait for the page to load; fire `menu arshell.favorite`; the shell sends `{"t": "navigate", "text": "https://example.com/6"}`; wait for the page to load; fire `menu arshell.favorite`; the shell sends `{"t": "navigate", "text": "https://example.com/7"}`; wait for the page to load; fire `menu arshell.favorite`; the shell sends `{"t": "navigate", "text": "https://example.com/8"}`; wait for the page to load; fire `menu arshell.favorite`; the shell sends `{"t": "navigate", "text": "https://example.com/9"}`; wait for the page to load; fire `menu arshell.favorite`; the shell sends `{"t": "navigate", "text": "https://example.com/10"}`; wait for the page to load; fire `menu arshell.favorite`; the shell sends `{"t": "navigate", "text": "https://example.com/11"}`; wait for the page to load; fire `menu arshell.favorite`; the shell sends `{"t": "navigate", "text": "https://example.com/12"}`; wait for the page to load; fire `menu arshell.favorite`; the shell sends `{"t": "navigate", "text": "https://example.com/13"}`; wait for the page to load; fire `menu arshell.favorite`.
+- **Curve 'A split holds 4' toast** `notice.toast.splitFull.curve` ([doc](arshell.md#the-model)): In Curve, someone adds a fifth tab to a split view of four, and a brief message says A split holds 4.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/1"}`; wait for the page to load; the shell sends `{"t": "newTab", "text": "https://example.com/2"}`; wait for the page to load; the shell sends `{"t": "newTab", "text": "https://example.com/3"}`; wait for the page to load; the shell sends `{"t": "newTab", "text": "https://example.com/4"}`; wait for the page to load; the shell sends `{"t": "newTab", "text": "https://example.com/5"}`; wait for the page to load; fire `menu arshell.splitAdd`; fire `menu arshell.splitAdd`; fire `menu arshell.splitAdd`; fire `menu arshell.splitAdd`.
+- **Update notification: downloading (system)** `update.notification.downloading` ([doc](update-notifications.md)): On a phone, a new release is downloading: the phone's notification shows Downloading Project B and the version, its progress, and Cancel.
+  Not brought up yet: Android system notification (core/update/notes.go over oskit/notify); the runner can't open the notification shade; needs a release server
+- **Update notification: ready (system)** `update.notification.ready` ([doc](update-notifications.md)): A downloaded release is ready: the system notification says Project B and the version are ready, with Relaunch (on a phone, Install and "Install it when you're ready.").
+  Not brought up yet: OS-drawn notification (core/update/notes.go); needs a release server
+- **Update notification: failed (system)** `update.notification.failed` ([doc](update-notifications.md)): On a phone, a release didn't download: the phone's notification says so, with Try again.
+  Not brought up yet: Android system notification (core/update/notes.go); needs a failing release server
+- **Page cleanup: hidden, with Undo** `spark.pageCleanup.hidden` ([doc](site-features.md#the-built-in-sparks)): Someone picks Hide parts of this page and taps a part: it disappears at once, and a message offers Undo.
+  Not brought up yet: core/sparks/builtin/page-cleanup.user.js runs in a web page; the mock engine's pages run no sparks
