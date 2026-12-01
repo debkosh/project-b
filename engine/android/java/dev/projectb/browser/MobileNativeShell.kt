@@ -764,14 +764,16 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // asks, as it asks for a site's camera, with a prompt of kind automatic-downloads on the
     // page's tab. The active tab's shows as a sheet, "site wants to download several files"
     // with Block and Allow, as the Mobile shell's does; unanswered, the download never
-    // starts. A site's other questions aren't drawn by this shell yet.
+    // starts. So does a download of a file the list has already, which Go holds while it asks
+    // (kind download-again, docs/daily-driver.md "Downloaded already"). A site's other
+    // questions aren't drawn by this shell yet.
     private fun ask() {
         val p = prompts.firstOrNull {
             it.optLong("tab") == active && it.optString("os").isEmpty() &&
-                (it.optJSONArray("kinds")?.let { k -> (0 until k.length()).any { i -> k.optString(i) == "automatic-downloads" } } ?: false)
+                (it.optJSONArray("kinds")?.let { k -> (0 until k.length()).any { i -> k.optString(i) == "automatic-downloads" || k.optString(i) == "download-again" } } ?: false)
         }
         when {
-            p != null && (sheet != "ask" || asking?.optInt("id") != p.optInt("id")) -> {
+            p != null && (sheet != "ask" || asking?.optLong("id") != p.optLong("id") || asking?.has("again") != p.has("again")) -> {
                 asking = p
                 open("ask")
             }
@@ -783,13 +785,28 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     }
 
     private fun answerAsk(p: JSONObject, choice: String) =
-        send(JSONObject().put("t", "permissionAnswer").put("id", p.optInt("id")).put("choice", choice))
+        if (p.has("again")) send(JSONObject().put("t", "downloadAgain").put("id", p.optLong("id")).put("choice", choice))
+        else send(JSONObject().put("t", "permissionAnswer").put("id", p.optInt("id")).put("choice", choice))
 
     private fun askSheetView(): View? {
         val p = asking ?: return null
-        val host = p.optString("origin").removePrefix("https://")
-        val s = Sheet(context, "$host wants to download several files", palette) { open("") }
-        downloadsAskSheet(s, palette, host) { choice ->
+        val again = p.optJSONObject("again")
+        val question: String
+        val bold: Int
+        val choices: List<Pair<String, String>>
+        if (again != null) {
+            val running = again.optBoolean("running")
+            question = again.optString("name") + if (running) " is already downloading" else " is already downloaded"
+            bold = question.length
+            choices = listOf("Download again" to "again", if (running) "Show" to "show" else "Open" to "open")
+        } else {
+            val host = p.optString("origin").removePrefix("https://")
+            question = "$host wants to download several files"
+            bold = host.length
+            choices = listOf("Block" to "block", "Allow" to "allow")
+        }
+        val s = Sheet(context, question, palette) { open("") }
+        downloadsAskSheet(s, palette, question, bold, choices) { choice ->
             answerAsk(p, choice)
             asking = null
             open("")

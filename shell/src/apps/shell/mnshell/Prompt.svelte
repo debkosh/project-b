@@ -1,14 +1,16 @@
 <script>
   import { activeTab, shell, state } from '@/sdk/svelte.svelte.js';
-  import { answerPermission, osTitle, permissionAsk, permissionHost, promptFor } from '@/sdk/sites.js';
+  import { againButtons, answerPermission, promptFor, promptQuestion } from '@/sdk/sites.js';
   import { pushEscape } from '@/ui/escape.js';
 
   // A site asking to use its camera, microphone or notifications, in one line under the
   // toolbar: its question, then Block and Allow, or Block, Always allow and Allow this
   // time where Go offers this time. A dialog named by its question; Escape dismisses it. With
   // prompt.os the OS refused what the site is allowed: its title, then Not now and Open settings.
+  // With prompt.again, a page's download of a file the list has already, held: its title, then
+  // Download again and Open (or Show).
   const prompt = $derived(promptFor(state, activeTab(state).id));
-  const question = $derived(prompt ? (prompt.os ? osTitle(prompt) : `${permissionHost(prompt)} wants to ${permissionAsk(prompt)}`) : '');
+  const question = $derived(prompt ? promptQuestion(prompt) : '');
 
   $effect(() => {
     const p = prompt;
@@ -19,7 +21,11 @@
 {#if prompt}
   <div class="prompt" use:shell role="dialog" aria-label={question}>
     <span class="question">{question}</span>
-    {#if prompt.os}
+    {#if prompt.again}
+      {#each againButtons(prompt) as b, i (b.choice)}
+        <button class="words" class:primary={i === 1} onclick={() => answerPermission(prompt, b.choice)}>{b.label}</button>
+      {/each}
+    {:else if prompt.os}
       <button class="words" onclick={() => answerPermission(prompt, 'dismiss')}>Not now</button>
       <button class="words primary" onclick={() => answerPermission(prompt, 'settings')}>Open settings</button>
     {:else}

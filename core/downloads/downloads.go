@@ -380,6 +380,52 @@ func (m *Manager) Target(r engine.DownloadRequest) engine.DownloadTarget {
 	return engine.DownloadTarget{Path: place(name), Prompt: prompt}
 }
 
+// Earlier is the download in the list that a page's new one repeats, so the person is
+// asked before a second copy (docs/daily-driver.md, "Downloaded already"): the newest of
+// the same address, its fragment aside, that is running, or done with its file still there.
+// nil for none, and for what isn't a page's plain web download: one with no tab (an
+// extension's, a Retry), one through the Save panel, a blob or data address, a file the app
+// made itself.
+func (m *Manager) Earlier(r engine.DownloadRequest) *Item {
+	if r.Tab == 0 || r.SaveAs {
+		return nil
+	}
+	want := unfragmented(r.URL)
+	if want == "" {
+		return nil
+	}
+	for _, it := range m.list {
+		if it.From != "" || it.retrying || unfragmented(it.URL) != want {
+			continue
+		}
+		switch it.State {
+		case "progress":
+		case "done":
+			// A phone's shared copy can't be looked at from here: it counts as there.
+			if !strings.HasPrefix(it.Path, "content://") {
+				if _, err := os.Stat(it.Path); err != nil {
+					continue
+				}
+			}
+		default:
+			continue
+		}
+		c := *it
+		return &c
+	}
+	return nil
+}
+
+// unfragmented is a web address without its fragment, "" for one that isn't http or https.
+func unfragmented(address string) string {
+	u, err := url.Parse(address)
+	if err != nil || u.Scheme != "http" && u.Scheme != "https" {
+		return ""
+	}
+	u.Fragment, u.RawFragment = "", ""
+	return u.String()
+}
+
 // streamsDir is the folder the streams being saved work in, in the profile.
 func (m *Manager) streamsDir() string { return filepath.Join(filepath.Dir(m.file), "streams") }
 

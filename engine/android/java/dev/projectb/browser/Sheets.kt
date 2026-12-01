@@ -631,19 +631,21 @@ fun bookmarkSheet(s: Sheet, palette: Palette, bookmark: JSONObject, added: Boole
 }
 
 /**
- * A site's question about its downloads (docs/video-streams.md), as the Mobile shell's
- * PermissionSheet has a site's question: a glyph and "site wants to download several files",
- * the site in bold, then the answers as full-width 48dp rows, Block and then Allow, the
- * primary, nearest the thumb. Closing the sheet any other way is no answer.
+ * A question about a page's downloads, as the Mobile shell's PermissionSheet has a site's
+ * question: a glyph and the question, its first bold characters in bold, then the answers,
+ * (label, choice), as full-width 48dp rows, the last the primary, nearest the thumb. Closing
+ * the sheet any other way is no answer. A site's "site wants to download several files"
+ * (docs/video-streams.md), Block and Allow, and a download of a file the list has already
+ * (docs/daily-driver.md, "Downloaded already"), Download again and Open, or Show.
  */
-fun downloadsAskSheet(s: Sheet, palette: Palette, host: String, answer: (String) -> Unit) {
+fun downloadsAskSheet(s: Sheet, palette: Palette, question: String, bold: Int, choices: List<Pair<String, String>>, answer: (String) -> Unit) {
     val context = s.context
     val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
     head.setPadding(head.dp(20), head.dp(4), head.dp(20), head.dp(8))
     head.addView(IconView(context, "download", palette.icon), LinearLayout.LayoutParams(head.dp(24), head.dp(24)).apply { marginEnd = head.dp(12) })
     head.addView(label(context, 15f, palette.text).apply {
-        text = android.text.SpannableString("$host wants to download several files").apply {
-            setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, host.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        text = android.text.SpannableString(question).apply {
+            setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, bold, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
     s.content.addView(head)
@@ -663,7 +665,6 @@ fun downloadsAskSheet(s: Sheet, palette: Palette, host: String, answer: (String)
         asButton(b, text)
         buttons.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, buttons.dp(48)).apply { topMargin = buttons.dp(8) })
     }
-    button("Block", "block", false)
-    button("Allow", "allow", true)
+    choices.forEachIndexed { i, (label, choice) -> button(label, choice, i == choices.lastIndex) }
     s.content.addView(buttons)
 }

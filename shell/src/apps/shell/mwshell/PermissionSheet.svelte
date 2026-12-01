@@ -1,5 +1,5 @@
 <script>
-  import { answerPermission, osLine, osTitle, permissionAsk, permissionGlyph, permissionHost } from '@/sdk/sites.js';
+  import { againButtons, againTitle, answerPermission, osLine, osTitle, permissionAsk, permissionGlyph, permissionHost, promptQuestion } from '@/sdk/sites.js';
   import Sheet from './Sheet.svelte';
 
   // A site asking to use its camera, microphone or notifications, on a phone
@@ -7,10 +7,11 @@
   // the top, then the answers as full-width rows, the primary last, nearest the thumb: Block,
   // Always allow and Allow this time, or Block and Allow. With prompt.os the OS refused what
   // the site is allowed (docs/media-permissions.md): its words, then Not now and Open
-  // settings. The back key, a swipe down or a tap outside is Dismiss, not Block, so the site
+  // settings. With prompt.again, a page's download of a file the list has already, held: its
+  // title, then Download again and Open (or Show), which save nothing again. The back key, a swipe down or a tap outside is Dismiss, not Block, so the site
   // may ask again; the page stays usable behind it.
   let { prompt } = $props();
-  const question = $derived(prompt.os ? osTitle(prompt) : `${permissionHost(prompt)} wants to ${permissionAsk(prompt)}`);
+  const question = $derived(promptQuestion(prompt));
   const glyph = $derived(permissionGlyph(prompt));
   const answer = (choice) => answerPermission(prompt, choice);
 </script>
@@ -31,14 +32,20 @@
         <path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3zM6.5 14h3" />
       {/if}
     </svg>
-    {#if prompt.os}
+    {#if prompt.again}
+      <p><b>{againTitle(prompt)}</b></p>
+    {:else if prompt.os}
       <p><b>{osTitle(prompt)}</b><span class="line">{osLine(prompt)}</span></p>
     {:else}
       <p><b>{permissionHost(prompt)}</b> wants to {permissionAsk(prompt)}</p>
     {/if}
   </div>
   <div class="buttons">
-    {#if prompt.os}
+    {#if prompt.again}
+      {#each againButtons(prompt) as b, i (b.choice)}
+        <button type="button" class:primary={i === 1} onclick={() => answer(b.choice)}>{b.label}</button>
+      {/each}
+    {:else if prompt.os}
       <button type="button" onclick={() => answer('dismiss')}>Not now</button>
       <button type="button" class="primary" onclick={() => answer('settings')}>Open settings</button>
     {:else}

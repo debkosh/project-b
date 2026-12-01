@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted } from 'vue';
-import { answerPermission, osLine, osTitle, permissionAsk, permissionGlyph, permissionHost } from '@/sdk/sites.js';
+import { againButtons, againTitle, answerPermission, osLine, osTitle, permissionAsk, permissionGlyph, permissionHost, promptQuestion } from '@/sdk/sites.js';
 import { pushEscape } from './escape.js';
 
 // A site asking to use its camera, microphone or notifications (docs/daily-driver.md): the
@@ -11,11 +11,11 @@ import { pushEscape } from './escape.js';
 // root floats over the page: the caller marks it the shell's and places it. With prompt.os,
 // the site is allowed but the OS refused its camera or microphone (docs/media-permissions.md):
 // the OS's words, then Not now and Open settings, the primary; the page's request waits.
+// With prompt.again it is a page's download of a file the list has already, held: its
+// title, then Download again and Open (or Show), the primary; Escape saves nothing.
 const props = defineProps({ prompt: Object });
 
-const question = computed(() =>
-  props.prompt.os ? osTitle(props.prompt) : `${permissionHost(props.prompt)} wants to ${permissionAsk(props.prompt)}`,
-);
+const question = computed(() => promptQuestion(props.prompt));
 const answer = (choice) => answerPermission(props.prompt, choice);
 
 // The glyph: a camera, a microphone, a download or a bell.
@@ -47,10 +47,14 @@ onUnmounted(() => pop());
           <path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3zM6.5 14h3" />
         </template>
       </svg>
-      <span v-if="prompt.os"><strong>{{ osTitle(prompt) }}</strong><span class="ui-permission-line">{{ osLine(prompt) }}</span></span>
+      <span v-if="prompt.again"><strong>{{ againTitle(prompt) }}</strong></span>
+      <span v-else-if="prompt.os"><strong>{{ osTitle(prompt) }}</strong><span class="ui-permission-line">{{ osLine(prompt) }}</span></span>
       <span v-else><strong>{{ permissionHost(prompt) }}</strong> wants to {{ permissionAsk(prompt) }}</span>
     </p>
-    <div v-if="prompt.os" class="ui-permission-buttons">
+    <div v-if="prompt.again" class="ui-permission-buttons">
+      <button v-for="(b, i) in againButtons(prompt)" :key="b.choice" type="button" class="text-button" :class="{ primary: i === 1 }" @click="answer(b.choice)">{{ b.label }}</button>
+    </div>
+    <div v-else-if="prompt.os" class="ui-permission-buttons">
       <button type="button" class="text-button" @click="answer('dismiss')">Not now</button>
       <button type="button" class="text-button primary" @click="answer('settings')">Open settings</button>
     </div>
