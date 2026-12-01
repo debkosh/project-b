@@ -279,6 +279,11 @@ guard, `App.pageMay` (`core/app/sites.go`), which says go or not:
 | Allow | go | go |
 | Block | go | refused |
 
+- **A link saved as a download** (`#pb-download`, below), in the page's own tab, goes under
+  Block too: the engine saves its file and the page stays, so nothing leaves. The Video
+  downloader's Download is one, and its video is often on another site: under Block a tap
+  on it did nothing, while the long press's Download link, the person's own, saved it. A tab
+  the page opens for one still goes by the table.
 - **The parent site.** In its own tab, the page the tab shows. A tab the page opened goes
   by its opener's page until it has a page of its own (event 2, `TAB_OPENED`, names the
   opener); the blank page a popup opens on isn't one.

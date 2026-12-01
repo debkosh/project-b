@@ -147,6 +147,18 @@ func reads(run string) bool {
 	return vowels >= 2
 }
 
+// Forced reports whether an address ends in #pb-download, or #pb-download=<a title>: one the
+// engine saves as a download from the page it is on, whatever its type, so following it
+// never leaves the page (engine/browser/content_browser_client.cc, ShouldForceDownloadResource).
+func Forced(address string) bool {
+	u, err := url.Parse(address)
+	if err != nil {
+		return false
+	}
+	f := u.EscapedFragment()
+	return f == "pb-download" || strings.HasPrefix(f, "pb-download=")
+}
+
 // LinkedTitle is the title a download's address carries for it after #pb-download=, as a
 // page's video downloader writes it, or "".
 func LinkedTitle(address string) string {
