@@ -822,22 +822,25 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
     }
 
-    // The ⋯ sheet: a row of the page's actions, Back while there is somewhere to go back to
-    // (the phone's back key does it too), Forward, Bookmark, Reload or Stop, New tab, and New
-    // tab in group while the tab is in one; then Workspaces, where new tabs open, while there
-    // are two or more, the update while one is ready, and Settings. Each acts and closes the
-    // sheet, but Bookmark, which shows its star filled on a bookmarked page: Go answers it
-    // with the star's panel, which takes the sheet's place.
+    // The ⋯ sheet: a row of the page's actions, Back and Forward, each greyed out while there
+    // is nowhere to go, so the row keeps its places, Bookmark, Reload or Stop, New tab, and New
+    // tab in group while the tab is in one; then a second row as the first (docs/design-system.md,
+    // On a phone): History, Bookmarks, Downloads, with how many are running, Find and Print; then
+    // Workspaces, where new tabs open, while there are two or more, the update while one is
+    // ready, and Settings. Each acts and closes the sheet, but Bookmark, which shows its star
+    // filled on a bookmarked page: Go answers it with the star's panel, which takes the sheet's
+    // place.
     private fun menuSheet(): View {
         // Settings is a tap away: Go starts its page out of sight now, so the tap shows it drawn.
         send(JSONObject().put("t", "menuOpened"))
         val s = Sheet(context, "Menu", palette) { open("") }
         val tab = activeTab()
         val group = groups.firstOrNull { Switcher.inGroup(it, active) }
-        val actions = LinearLayout(context).apply {
+        fun tileRow() = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(8), dp(4), dp(8), dp(8))
         }
+        var actions = tileRow()
         fun action(icon: String, name: String, words: String, enabled: Boolean = true, filled: Boolean = false,
                    closes: Boolean = true, held: (() -> Unit)? = null, run: () -> Unit) {
             val b = LinearLayout(context).apply {
@@ -859,7 +862,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             actions.addView(b, LinearLayout.LayoutParams(0, dp(64), 1f))
         }
         // A hold on Back or Forward lists the pages that way (holdHistory).
-        if (tab?.optBoolean("canGoBack") == true) action("back", "Back", "Back", held = { holdHistory("back") }) { send(JSONObject().put("t", "back")) }
+        action("back", "Back", "Back", tab?.optBoolean("canGoBack") == true, held = { holdHistory("back") }) { send(JSONObject().put("t", "back")) }
         action("forward", "Forward", "Forward", tab?.optBoolean("canGoForward") == true, held = { holdHistory("forward") }) { send(JSONObject().put("t", "forward")) }
         // The star bookmarks the page shown, into the folder last saved in, or finds its
         // bookmark: a web page's, not one of ours.
@@ -878,20 +881,21 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (group != null) action("group", "New tab in group", "In group") { newTab(active) }
         s.content.addView(actions)
         s.content.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 1))
+        // The second row: short words under the icons, their whole names for TalkBack.
+        actions = tileRow().apply { setPadding(dp(8), dp(8), dp(8), dp(8)) }
+        val run = { action: String -> send(JSONObject().put("t", "run").put("text", action)) }
+        val page = !tab?.optString("url").isNullOrEmpty()
+        val running = downloads.count { it.optString("state") == "progress" }
+        action("history", "History", "History") { run("history.show") }
+        action("star", "Bookmarks", "Bookmarks") { run("bookmarks.show") }
+        action("download", if (running > 0) "Downloads, $running in progress" else "Downloads", if (running > 0) "Downloads · $running" else "Downloads") { run("downloads.show") }
+        action("find", "Find in page", "Find", page) { run("find.open") }
+        action("print", "Print…", "Print", web) { run("page.print") }
+        s.content.addView(actions)
+        s.content.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 1))
         if (workspaces.size > 1) {
             s.content.addView(sheetRow(context, palette, "workspace", "Workspaces", "chevron") { workspaceList(s) })
         }
-        s.content.addView(sheetRow(context, palette, "find", "Find in page", enabled = !tab?.optString("url").isNullOrEmpty()) {
-            open("")
-            send(JSONObject().put("t", "run").put("text", "find.open"))
-        })
-        // Downloads, the page of ours, always here, with how many are running.
-        val running = downloads.count { it.optString("state") == "progress" }
-        s.content.addView(sheetRow(context, palette, "download", "Downloads",
-            note = if (running > 0) "$running in progress" else null) {
-            open("")
-            send(JSONObject().put("t", "run").put("text", "downloads.show"))
-        })
         if (update?.optString("phase") == "ready") {
             s.content.addView(sheetRow(context, palette, "update", "Install update to ${update?.optString("version")}") {
                 send(JSONObject().put("t", "relaunch")); open("")
