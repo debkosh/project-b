@@ -96,20 +96,17 @@ func (s *System) Report(version string, ended []int) []crash.Section {
 		out, _ := run("/system/bin/getprop", name)
 		return strings.TrimSpace(out)
 	}
-	// The app's own lines: once the app may read every app's log (READ_LOGS, which only adb
-	// grants), logcat would give the whole phone's.
-	// logcat's -t counts lines before --uid keeps the app's, so the end is cut here.
-	own := "--uid=" + strconv.Itoa(os.Getuid())
+	sdk, _ := strconv.Atoi(prop("ro.build.version.sdk"))
 	// Every line whole: the person reads the report first and chooses whom to send it to
 	// (docs/crash-and-error-reports.md).
-	mine := lastLines(logcat("-b", "main,system", own), 600)
+	mine := lastLines(ownLog(sdk, "main,system"), 600)
 	return []crash.Section{
 		{Title: "Version", Text: "Project B " + version + ", " + runtime.GOOS + "/" + runtime.GOARCH + ", pid " + strconv.Itoa(os.Getpid())},
 		{Title: "Android", Text: "Android " + prop("ro.build.version.release") + " (API " + prop("ro.build.version.sdk") + "), " +
 			prop("ro.build.fingerprint")},
 		{Title: "Device", Text: prop("ro.product.manufacturer") + " " + prop("ro.product.model") + ", page size " + strconv.Itoa(os.Getpagesize())},
 		{Title: "The app's log, its end (logcat)", Text: mine},
-		{Title: "The app's last crashes Android kept, newest last (logcat crash buffer)", Text: lastLines(logcat("-b", "crash", own), 50)},
+		{Title: "The app's last crashes Android kept, newest last (logcat crash buffer)", Text: lastLines(ownLog(sdk, "crash"), 50)},
 		{Title: "The children that crashed in this run, their own lines, the newest three (logcat, by pid)", Text: childLines(ended)},
 		{Title: "How Android says the app's processes ended, newest first (ApplicationExitInfo)", Text: processEnds()},
 	}
@@ -122,6 +119,37 @@ func logcat(args ...string) string {
 		out += "\n(logcat: " + err.Error() + ")"
 	}
 	return out
+}
+
+// ownLog is the app's own lines of the log's buffers: once the app may read every app's log
+// (READ_LOGS, which only adb grants), logcat would give the whole phone's. logcat keeps them
+// by --uid from Android 11 (API 30); Android 10's logcat has no --uid and printed its usage,
+// so there each line carries its uid (-v uid, "I/tag     (10110:  525): " in the time format) and the
+// app's are kept here. logcat's -t would count lines before either, so callers cut the end.
+func ownLog(sdk int, buffers string) string {
+	uid := strconv.Itoa(os.Getuid())
+	if sdk >= 30 {
+		return logcat("-b", buffers, "--uid="+uid)
+	}
+	return ownLines(logcat("-v", "uid", "-b", buffers), uid)
+}
+
+// ownLines is text's lines whose uid, as -v uid prints it in the time format, is uid.
+func ownLines(text, uid string) string {
+	var b strings.Builder
+	for _, line := range strings.Split(text, "\n") {
+		// The "(" is the last before the "): " that ends the prefix, as a tag may hold one.
+		end := strings.Index(line, "): ")
+		if end < 0 {
+			continue
+		}
+		open := strings.LastIndex(line[:end], "(")
+		if open >= 0 && strings.HasPrefix(strings.TrimLeft(line[open+1:end], " "), uid+":") {
+			b.WriteString(line)
+			b.WriteByte('\n')
+		}
+	}
+	return b.String()
 }
 
 // lastLines is text's last n lines.
