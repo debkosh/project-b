@@ -22,6 +22,11 @@ void StartNetLog(content::BrowserContext* context);
 // was running.
 void FinishNetLog();
 
+// Stops the net log for good and lets go of the profile, before the profile is destroyed:
+// the log's state outlives it, and a pointer to it left there fails PartitionAlloc's
+// dangling-pointer check at exit.
+void StopNetLog();
+
 }  // namespace project_b
 
 #endif  // PROJECT_B_ENGINE_BROWSER_NET_LOG_H_
