@@ -642,6 +642,10 @@ const H = 915;
   check('every tile is 36px, spaced evenly', JSON.parse(tilesAt).every((b) => b.width === 36 && b.height === 36) &&
     (() => { const b = JSON.parse(tilesAt); return Math.abs((b[1].x - b[0].x) - (b[2].x - b[1].x)) < 1; })(), tilesAt);
   check('only the active one has a × on it', (await strip.getByRole('button', { name: /^Close / }).count()) === 1);
+  check('a tile with no favicon shows its site\'s letter, not its title\'s', await until(async () => {
+    const letters = await strip.locator('.mark').allInnerTexts();
+    return letters.length > 0 && letters.every((l) => l === 'E');
+  }), JSON.stringify(await strip.locator('.mark').allInnerTexts()));
   await stripTabs.nth(0).tap();
   await until(async () => (await regions()).active === g1);
   check('a switch moves nothing', JSON.stringify(await tileBoxes()) === tilesAt, JSON.stringify(await tileBoxes()));
