@@ -12,7 +12,7 @@
   // A group's sheet: its name, saved on Enter or on leaving the field; its colour, one of
   // gulal's seven hues or any from the Custom colour sheet behind the +; its tabs, a tap on
   // one going there, its × closing it; then New tab in it, Ungroup, and Close group, which
-  // asks first.
+  // asks first: the three alike, the red only on the ask's Close.
   let { group, tabs, ask = false, onclose, onchange, onpick, onclosetab, onnewtab, onungroup, onclosegroup } = $props();
   // What the sheet opens with: it is made again for another group.
   // svelte-ignore state_referenced_locally
@@ -86,9 +86,9 @@
     <button class="text-button" onclick={onungroup}>Ungroup</button>
     {#if tabs.length === 1}
       <!-- A group of one: closing it is closing its tab, which never asks. -->
-      <button class="text-button danger-text" onclick={onclosegroup}>Close group</button>
+      <button class="text-button" onclick={onclosegroup}>Close group</button>
     {:else}
-      <button class="text-button danger-text" onclick={() => (asking = true)}>Close group…</button>
+      <button class="text-button" onclick={() => (asking = true)}>Close group…</button>
     {/if}
   </div>
 </Sheet>
@@ -238,10 +238,6 @@
     height: 48px;
     padding: 0 16px;
     border-radius: 8px;
-  }
-
-  .danger-text {
-    color: var(--danger);
   }
 
   dialog {
