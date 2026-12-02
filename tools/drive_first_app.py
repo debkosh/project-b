@@ -57,6 +57,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from go_panics import crashes  # noqa: E402
 import links_page  # noqa: E402
 import mp4_length  # noqa: E402
 from server_kinds import SERVER_KINDS  # noqa: E402
@@ -402,6 +403,7 @@ READY = re.compile(r" mark +go +app\.ready$")
 
 class App:
     running = []  # Every app started and not yet closed.
+    started = []  # Every app started.
 
     def __init__(self, profile, extra=(), bin=None, welcome=False):
         """Starts the app on the folder profile, as it is, or with profile None on whatever
@@ -412,7 +414,9 @@ class App:
             extra = [f"--root={tempfile.mkdtemp(prefix='pb-root-')}", *extra]
         self.fifo = os.path.join(tempfile.mkdtemp(prefix="pb-driver-"), "fifo")
         os.mkfifo(self.fifo)
-        self.log = open(os.path.join(OUT, "app.log"), "a")
+        path = os.path.join(OUT, "app.log")
+        LOG_FROM.setdefault(path, os.path.getsize(path) if os.path.exists(path) else 0)
+        self.log = open(path, "a")
         self.replies = {}
         self.cond = threading.Condition()
         self.next = 0
@@ -428,6 +432,7 @@ class App:
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", bufsize=1,
         )
         App.running.append(self)
+        App.started.append(self)
         self.open_streams = 2
         self.log_lock = threading.Lock()
         threading.Thread(target=self._read, args=(self.proc.stdout,), daemon=True).start()
@@ -857,6 +862,28 @@ def keep_stopped(app):
         print(f"no picture of {PART}'s app: {shot}", flush=True)
 
 
+# Each app log's size before this run first wrote to it: a log gathers every run's starts.
+LOG_FROM = {}
+
+
+def check_app_logs():
+    """Fails the run on a Go panic or a Chromium FATAL anywhere in the app's output, quits
+    included, but those tools/go_panics.py names as asked for or known: every check passed
+    in gate-sy while its log had a nil pointer at quit. Each app started has gone by now;
+    its last lines are in once its pipes have closed."""
+    for app in App.started:
+        with app.cond:
+            app.cond.wait_for(lambda: app.open_streams == 0, 10)
+    for path, start in LOG_FROM.items():
+        with open(path, errors="replace") as f:
+            f.seek(start)
+            found = crashes(f.read().splitlines())
+        for stack in found:
+            print(stack, flush=True)
+        check(f"no Go panic or Chromium FATAL in {os.path.basename(os.path.dirname(path))}/app.log", not found,
+              "; ".join(s.splitlines()[0] for s in found))
+
+
 def run_parts(parts):
     """Runs each part and exits with the result. A part that stops early, because the app
     exited or a wait ran out, is one failure, and the app it left open is stopped."""
@@ -875,6 +902,7 @@ def run_parts(parts):
         for app in App.running[:]:
             app.proc.kill()
             App.running.remove(app)
+    check_app_logs()
     print("\nall passed" if failures == 0 else f"\n{failures} FAILED", flush=True)
     sys.exit(1 if failures else 0)
 
