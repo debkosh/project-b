@@ -631,6 +631,9 @@ const H = 915;
   await page.keyboard.press('Escape');
   await tabsButton.tap();
   await switcher.getByRole('button', { name: 'Grid' }).tap();
+  // Go has the grid before the reload below, which would otherwise bring back the List it
+  // last saved, where a group's card has no × of its own.
+  check('and Grid puts the switcher back, kept by Go', await until(() => { try { return JSON.parse(fs.readFileSync(path.join(lib.profile, 'prefs.json'), 'utf8')).switcherView === 'grid'; } catch { return false; } }));
   await page.keyboard.press('Escape');
 
   // Reloaded, the shell draws the groups Go keeps.
