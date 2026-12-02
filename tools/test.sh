@@ -114,6 +114,7 @@ mock() {
     run "the blocking lists' publisher (tools/lists, docs/blocking.md)" go -C tools/lists test ./...
     run "the blocking lists against Brave's catalogue (tools/lists-vs-brave.py)" python3 -I tools/lists/lists_vs_brave_test.py
     [ -n "$BUILT" ] && run "Go managers, with $BUILT" go -C core test -tags "sqlite_fts5,$BUILT" ./...
+    run "Go's core passes go vet as Android builds it (tools/vet-android.sh)" tools/vet-android.sh "sqlite_fts5${BUILT:+,$BUILT}"
     run "every action a person can take has a test (docs/action-coverage.md)" python3 tools/action_coverage.py --check
     run "the Chromium bump tools read every platform's #if (docs/chromium-upgrade.md)" python3 tools/platform_methods_test.py
     run "Go's code is gofmt-clean in core, oskit and browserdata" sh -c 'f=$(gofmt -l core oskit browserdata | grep -v /vendor/); [ -z "$f" ] && echo "ok   gofmt is clean" || { echo "FAIL gofmt would change:"; echo "$f"; exit 1; }'
