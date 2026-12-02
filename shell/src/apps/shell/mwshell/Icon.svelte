@@ -49,6 +49,9 @@
     retry: 'M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5',
     // The choice made, in a sheet of choices.
     check: 'M5 12.5l4.5 4.5L19 7.5',
+    // The switcher's two views: a grid of cards, or a list of rows.
+    grid: 'M5 5h5.5v5.5H5zM13.5 5H19v5.5h-5.5zM5 13.5h5.5V19H5zM13.5 13.5H19V19h-5.5z',
+    list: 'M5 7h14M5 12h14M5 17h14',
   };
 </script>
 
