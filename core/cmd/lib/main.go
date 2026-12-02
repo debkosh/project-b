@@ -46,6 +46,7 @@ static inline void call_edit(const PBEngineCalls* c, int32_t command) { c->edit(
 static inline void call_write_clipboard(const PBEngineCalls* c, const char* text, size_t length) { c->write_clipboard(text, length); }
 static inline void call_finish_net_log(const PBEngineCalls* c) { c->finish_net_log(); }
 static inline char* call_crash_dumps(const PBEngineCalls* c, int32_t newest) { return c->crash_dumps(newest); }
+static inline char* call_site_name(const PBEngineCalls* c, const char* host) { return c->site_name(host); }
 static inline void call_free_string(const PBEngineCalls* c, char* s) { c->free_string(s); }
 static inline void call_download_url(const PBEngineCalls* c, int64_t tab, const char* url, const char* referrer, int save_as) { c->download_url(tab, url, referrer, save_as); }
 static inline void call_download_command(const PBEngineCalls* c, uint32_t download, int32_t command) { c->download_command(download, command); }
@@ -260,6 +261,14 @@ func (e *nativeEngine) CrashDumps(newest int) string {
 	// Freed by the adapter, whose allocator made it: on Android, C.free aborted the app.
 	defer C.call_free_string(e.calls, text)
 	return C.GoString(text)
+}
+
+func (e *nativeEngine) SiteName(host string) string {
+	ch := C.CString(host)
+	defer C.free(unsafe.Pointer(ch))
+	name := C.call_site_name(e.calls, ch)
+	defer C.call_free_string(e.calls, name)
+	return C.GoString(name)
 }
 
 func (e *nativeEngine) DownloadURL(tab engine.TabID, url, referrer string, saveAs bool) {

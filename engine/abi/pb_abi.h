@@ -733,6 +733,12 @@ typedef struct PBEngineCalls {
   // signal, Chromium's message and the crashing thread's frames. Never NULL; the caller
   // frees it with free_string.
   char* (*crash_dumps)(int32_t newest);
+  // The name a site's host shows by (docs/ux-guide.md, "Site names"): host, as an address
+  // has it (ASCII, its xn-- form for a name in other letters), in its own letters when
+  // Chromium's IDN spoof check passes (url_formatter's IDNToUnicode), else unchanged, so a
+  // lookalike keeps its xn-- form. UTF-8, any thread, never NULL; the caller frees it with
+  // free_string.
+  char* (*site_name)(const char* host);
   // Frees a string the adapter returned, crash_dumps' and the extensions' list, with the
   // allocator that made it: the content library's, which on Android is Chromium's own and
   // not the C library's, whose free aborts on it. tools/abi_frees.py checks that Go frees

@@ -318,6 +318,7 @@ source_set("browser") {
     "//components/client_hints/browser:in_memory",
     "//components/input",
     "//components/version_info:version_info_with_user_agent",
+    "//components/url_formatter",
     "//components/viz/common",
     "//content/public/app",
     "//content/public/browser",
