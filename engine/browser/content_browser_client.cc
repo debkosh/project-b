@@ -3,6 +3,7 @@
 #include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/path_service.h"
+#include "build/build_config.h"
 #include "components/embedder_support/user_agent_utils.h"
 #include "components/version_info/version_info_with_user_agent.h"
 #include "content/public/browser/browser_context.h"
@@ -17,12 +18,20 @@
 #include "net/ssl/ssl_private_key.h"
 #include "net/cert/x509_certificate.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/content_descriptors.h"
 #include "mojo/public/cpp/bindings/binder_map.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_request_headers.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/mojom/websocket.mojom.h"
 #include "third_party/blink/public/common/loader/url_loader_throttle.h"
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
+#include "components/crash/core/app/crashpad.h"
+#include "content/public/browser/posix_file_descriptor_info.h"
+#endif
+#if BUILDFLAG(IS_ANDROID)
+#include "components/crash/content/browser/crash_handler_host_linux.h"
+#endif
 #include "project_b/engine/browser/blocker.h"
 #include "project_b/engine/browser/forms.h"
 #include "project_b/engine/browser/printing.h"
@@ -71,16 +80,45 @@ ContentBrowserClient::CreateBrowserMainParts(bool is_integration_test) {
   return std::make_unique<BrowserMainParts>();
 }
 
+namespace {
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
+// A child's crash reaches the browser's crashpad handler through this socket, which every
+// child gets, as content_shell hands it on (docs/crash-and-error-reports.md).
+void ShareCrashSignal(content::PosixFileDescriptorInfo* mappings) {
 #if BUILDFLAG(IS_ANDROID)
-// A renderer can't open the APK, so the pak goes along as an open file.
+  const int fd = crashpad::CrashHandlerHost::Get()->GetDeathSignalSocket();
+#else
+  int fd = -1;
+  pid_t pid;
+  if (!crash_reporter::GetHandlerSocket(&fd, &pid)) {
+    fd = -1;
+  }
+#endif
+  if (fd >= 0) {
+    mappings->Share(kCrashDumpSignal, fd);
+  }
+}
+#endif
+
+}  // namespace
+
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+// A renderer can't open the APK, so the pak goes along as an open file; and every child
+// gets the crash handler's socket.
 void ContentBrowserClient::GetAdditionalMappedFilesForChildProcess(
     const base::CommandLine& command_line,
     int child_process_id,
     content::PosixFileDescriptorInfo* mappings) {
+#if BUILDFLAG(IS_ANDROID)
   auto* descriptors = base::GlobalDescriptors::GetInstance();
   mappings->ShareWithRegion(kPakDescriptor, descriptors->Get(kPakDescriptor),
                             descriptors->GetRegion(kPakDescriptor));
+#endif
+  ShareCrashSignal(mappings);
 }
+#endif
+#if BUILDFLAG(IS_ANDROID)
 
 // A content:// address opens in a tab, as Open does for a download in the phone's Downloads,
 // except one of the app's own providers that it doesn't export, which no other app could

@@ -295,8 +295,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `answerPasskey` | `id`, `action`, `text` | What the person did at a passkey request's step: `cancel`, `pin` with the PIN, `account` with the row's index, `phone`, `key`, `bluetoothOn`, `bluetoothSettings` or `retry` ([passkeys.md](passkeys.md)). The card stays until Go sends the next step or drops the dialog |
 | `downloadAction` | `id`, `action`: `open`, `reveal`, `cancel`, `pause`, `resume` or `remove` | Acts on one download; `remove` takes it off the list and leaves the file |
 | `clearDownloads` | | Takes every finished download off the list |
-| `shareReport` | `rect`: where the control that asked is | Writes a crash report in the profile (core/crash/report.go) and hands it to the system's share sheet, anchored there. Nothing leaves the device unless the user sends it |
-| `saveReport` | | Writes the same report and keeps it as a finished download (`downloads.Keep`): copied into the downloads folder, listed with `from` "Crash report" and no `url`, shown by the system as a finished download (on a phone its notification, whose tap opens it), published (engine `PublishFile`: on a phone, into the shared Downloads), and told to the window as `downloadStarted`, so a shell shows it as it shows a download begin. Android's share sheet may have nowhere to save a file |
+| `crashDetails` | | The last run's crash notice's Details: Go opens the crash report in the window's Report tab ([crash-and-error-reports.md](crash-and-error-reports.md)), where the person can copy, save or share it. Nothing leaves the device unless the user sends it |
 | `backCloses` | `on` | While on, the phone's back key comes to the shell as `backKey`, before the page's history: the shell has a sheet open, or the address in edit |
 | `extensionClick` | `extension`, `rect` | A press on an extension's button at `rect`: Go opens its popup under it, closes it when it is the one open, or tells the extension it was clicked |
 | `extensionPin` | `extension`, `on` | Puts the extension's button on the toolbar, or takes it off |
@@ -1083,9 +1082,10 @@ address field, and a menu button at the far right, in our tones.
   error's own name under it, and Try again or Reload. A dangerous site's (`unsafe`) says
   what it may do and which list named it, its mark in `--danger`, with Go back first and
   Open anyway.
-- **Share report**, on the last run's crash notice and on a crashed page's notice, hands
-  one text report to the phone's share sheet (`shareReport`); **Save** beside it puts that
-  report in the phone's Downloads (`saveReport`), as the share sheet may offer nowhere to save it.
+- **Details**, on the last run's crash notice (`crashDetails`) and as Go's action on a
+  failed or crashed page's notice, opens the report in the Report tab, which has Copy,
+  Save report, for the phone's Downloads, and Share, for the phone's share sheet
+  ([crash-and-error-reports.md](crash-and-error-reports.md)).
 - **The pill's end** says Blocked, Crashed or Failed when the page is, as the standard
   shell's address bar does.
 - **Not secure** in words at the pill's start, with the warning mark, in `--danger`, when

@@ -64,7 +64,8 @@ func (r *adapterRecorder) NavigationStarting(tab engine.TabID, nav int64, url st
 func (r *adapterRecorder) NavigationFinished(tab engine.TabID, nav int64, url string) {
 	r.note("finished " + url)
 }
-func (r *adapterRecorder) NavigationFailed(tab engine.TabID, nav int64, url string, reason engine.Failure, code string) {
+func (r *adapterRecorder) NetLogFinished(string) {}
+func (r *adapterRecorder) NavigationFailed(tab engine.TabID, nav int64, url string, reason engine.Failure, code string, _ engine.LoadDetail) {
 	r.note("failed " + url + " " + string(reason))
 }
 func (r *adapterRecorder) HistoryChanged(tab engine.TabID, back, fwd bool) {

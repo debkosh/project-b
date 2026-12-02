@@ -6,7 +6,6 @@ import (
 	"projectb/downloads"
 	"projectb/engine"
 	"projectb/shell"
-	"projectb/timeline"
 )
 
 // downloadsShellPart gives every shell the profile's downloads, in its snapshot and on
@@ -47,20 +46,6 @@ func (a *App) downloadsShellPart(e engine.Engine) shell.Part {
 				a.System.AskNotifications(a.notificationsAnswered)
 			case "clearDownloads":
 				a.Downloads.Clear(0)
-			case "saveReport":
-				// A crash report, written now and kept as a finished download, as a phone's
-				// share sheet may have nowhere to save it: in the list, with the system's
-				// notice, and told to the window as a download that began there is.
-				path, err := a.Crash.WriteReport()
-				if err == nil {
-					var id int
-					if id, err = a.Downloads.Keep(path, "Crash report"); err == nil {
-						a.Shell.SendTo(w, map[string]any{"t": "downloadStarted", "id": id})
-					}
-				}
-				if err != nil {
-					timeline.Errorf("crash report: %v", err)
-				}
 			default:
 				return false
 			}

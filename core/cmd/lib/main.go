@@ -43,6 +43,9 @@ static inline double call_get_zoom(const PBEngineCalls* c, int64_t tab) { return
 static inline int64_t call_duplicate_tab(const PBEngineCalls* c, int64_t tab) { return c->duplicate_tab(tab); }
 static inline void call_edit(const PBEngineCalls* c, int32_t command) { c->edit(command); }
 static inline void call_write_clipboard(const PBEngineCalls* c, const char* text, size_t length) { c->write_clipboard(text, length); }
+static inline void call_finish_net_log(const PBEngineCalls* c) { c->finish_net_log(); }
+static inline char* call_crash_dumps(const PBEngineCalls* c, int32_t newest) { return c->crash_dumps(newest); }
+static inline void call_free_string(const PBEngineCalls* c, char* s) { c->free_string(s); }
 static inline void call_download_url(const PBEngineCalls* c, int64_t tab, const char* url, const char* referrer, int save_as) { c->download_url(tab, url, referrer, save_as); }
 static inline void call_download_command(const PBEngineCalls* c, uint32_t download, int32_t command) { c->download_command(download, command); }
 static inline void call_target_download(const PBEngineCalls* c, uint32_t download, const char* json) { c->target_download(download, json); }
@@ -247,6 +250,15 @@ func (e *nativeEngine) WriteClipboard(text string) {
 	cs := C.CString(text)
 	defer C.free(unsafe.Pointer(cs))
 	C.call_write_clipboard(e.calls, cs, C.size_t(len(text)))
+}
+
+func (e *nativeEngine) FinishNetLog() { C.call_finish_net_log(e.calls) }
+
+func (e *nativeEngine) CrashDumps(newest int) string {
+	text := C.call_crash_dumps(e.calls, C.int32_t(newest))
+	// Freed by the adapter, whose allocator made it: on Android, C.free aborted the app.
+	defer C.call_free_string(e.calls, text)
+	return C.GoString(text)
 }
 
 func (e *nativeEngine) DownloadURL(tab engine.TabID, url, referrer string, saveAs bool) {

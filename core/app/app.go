@@ -26,6 +26,7 @@ import (
 	"projectb/prefs"
 	"projectb/profiles"
 	"projectb/relaunch"
+	"projectb/report"
 	"projectb/session"
 	"projectb/settings"
 	"projectb/shell"
@@ -205,6 +206,9 @@ type App struct {
 	again *downloadAgain
 	// pages are the History and Bookmarks pages shown in tabs.
 	pages *ourPages
+	// reports keeps each tab's failed load, and reportPages shows reports.
+	reports     *report.Keeper
+	reportPages *reportPages
 	// welcome is the first start's welcome page (welcome.go).
 	welcome *welcome
 	// wasDefault is whether the app was the default browser when the system last said
@@ -339,6 +343,9 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.fulls = newPageFulls(a, e)
 	a.Shell.OnBack(a.fulls.back)
 	a.pages = newOurPages(a, e)
+	a.reports = report.NewKeeper()
+	a.reportPages = newReportPages(a, e)
+	a.Shell.OnCrashDetails(a.reportPages.crashDetails)
 	a.thumbs = newPageThumbs(a, e)
 	a.Shell.AddPart(a.thumbs.shellPart())
 	a.Shell.AddPart(a.bookmarksShellPart(e))
@@ -698,7 +705,8 @@ func (a *App) NavigationFinished(tab engine.TabID, nav int64, url string) {
 	a.Tabs.HandleNavigationFinished(tab, nav, url)
 }
 
-func (a *App) NavigationFailed(tab engine.TabID, nav int64, url string, why engine.Failure, code string) {
+func (a *App) NavigationFailed(tab engine.TabID, nav int64, url string, why engine.Failure, code string, d engine.LoadDetail) {
+	a.keepFailure(tab, url, why, code, d)
 	a.Tabs.HandleNavigationFailed(tab, nav, url, why, code)
 }
 
@@ -709,6 +717,8 @@ func (a *App) HistoryListed(tab engine.TabID, entries []engine.HistoryEntry, cur
 		a.Shell.SendTo(w, map[string]any{"t": "history", "tab": tab, "entries": entries, "current": current})
 	}
 }
+
+func (a *App) NetLogFinished(path string) { a.reportPages.netLogFinished(path) }
 
 func (a *App) HistoryChanged(tab engine.TabID, canGoBack, canGoForward bool) {
 	a.Tabs.HandleHistoryChanged(tab, canGoBack, canGoForward)
@@ -822,6 +832,8 @@ func (a *App) PageMessage(tab engine.TabID, page engine.Page, msg []byte) {
 		a.Settings.Handle(tab, msg)
 	case "history", "bookmarks", "downloads":
 		a.pages.handle(tab, page, msg)
+	case reportPage:
+		a.reportPages.handle(tab, msg)
 	case welcomePage:
 		a.welcome.handle(tab, msg)
 	default:

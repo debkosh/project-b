@@ -1,19 +1,14 @@
 <script>
-  import { focusPage, send, shell } from '@/sdk/svelte.svelte.js';
+  import { focusPage, shell } from '@/sdk/svelte.svelte.js';
   import { runNotice } from '@/sdk/notice.js';
   import Icon from './Icon.svelte';
 
   // Over a page that failed, crashed, was blocked or has a bad certificate, which otherwise
   // shows blank: Go's notice (docs/daily-driver.md), its sentence, its second line and its
-  // actions as buttons, the primary one first. A crashed page also offers Share report, to
-  // hand on what the app knows of the crash, and Save report, to keep it in Downloads.
+  // actions as buttons, the primary one first. A failed or crashed page's Details is one of
+  // Go's actions, which opens its report in a tab (docs/crash-and-error-reports.md).
   let { tab } = $props();
   const notice = $derived(tab.notice);
-
-  function share(e) {
-    const r = e.currentTarget.getBoundingClientRect();
-    send({ t: 'shareReport', rect: { x: r.x, y: r.y, w: r.width, h: r.height } });
-  }
 
   function run(id) {
     runNotice(tab, id);
@@ -25,15 +20,11 @@
   <span class="mark"><Icon name={notice.kind === 'crashed' ? 'reload' : 'warn'} size={32} /></span>
   <p class="said">{notice.title}</p>
   {#if notice.detail}<p class="code">{notice.detail}</p>{/if}
-  {#if notice.actions.length || notice.kind === 'crashed'}
+  {#if notice.actions.length}
     <div class="actions">
       {#each notice.actions as a (a.id)}
         <button class="text-button" class:primary={a.primary} class:quiet={!a.primary} onclick={() => run(a.id)}>{a.title}</button>
       {/each}
-      {#if notice.kind === 'crashed'}
-        <button class="text-button quiet" onclick={share}>Share report</button>
-        <button class="text-button quiet" onclick={() => send({ t: 'saveReport' })}>Save report</button>
-      {/if}
     </div>
   {/if}
 </div>

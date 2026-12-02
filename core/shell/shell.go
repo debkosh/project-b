@@ -85,14 +85,16 @@ type Manager struct {
 	onBack func(w engine.WindowID) bool
 	// onMenuOpened hears that a shell's menu opened in window w, when set.
 	onMenuOpened func(w engine.WindowID)
-	window       *window.Manager
-	prefs        *prefs.Manager
-	update       *update.Manager
-	crash        *crash.Manager
-	run          func(action string)
-	keys         func() map[string]string
-	os           string
-	parts        []Part
+	// onCrashDetails opens the last run's crash report in window w, when set.
+	onCrashDetails func(w engine.WindowID)
+	window         *window.Manager
+	prefs          *prefs.Manager
+	update         *update.Manager
+	crash          *crash.Manager
+	run            func(action string)
+	keys           func() map[string]string
+	os             string
+	parts          []Part
 	// The windows whose shell page has said it's ready. Until then nothing reaches it:
 	// its script isn't there to take a message, and the snapshot it asks for has it all,
 	// a new window's first tab included.
@@ -341,15 +343,6 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 		m.SwitchTabLayout(c.Text)
 	case "setAddressBarPosition":
 		m.prefs.SetAddressBarPosition(c.Text)
-	case "shareReport":
-		// A crash report, written now, to the system's share sheet: nothing leaves the
-		// device unless the user sends it.
-		path, err := m.crash.WriteReport()
-		if err != nil {
-			timeline.Errorf("crash report: %v", err)
-			return
-		}
-		m.eng.ShareFile(w, path, c.Rect)
 	case "backCloses":
 		m.eng.SetShellBack(w, c.On)
 	case "backKey":
@@ -375,6 +368,12 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 		m.update.Retry()
 	case "cancelUpdate":
 		m.update.Cancel()
+	case "crashDetails":
+		// The app's crash notice's Details: the report opens in a tab, to read before
+		// choosing whom to send it to (docs/crash-and-error-reports.md).
+		if m.onCrashDetails != nil {
+			m.onCrashDetails(w)
+		}
 	case "dismissCrash":
 		m.crash.Dismiss()
 		m.sendAll(map[string]any{"t": "crashLog", "crashLog": "", "crashReport": ""})
@@ -472,6 +471,10 @@ func (m *Manager) OnBack(f func(w engine.WindowID) bool) { m.onBack = f }
 // OnMenuOpened names what hears that a shell's menu opened in a window: a phone's menu
 // sheet says so as it opens, as its Settings is a tap away.
 func (m *Manager) OnMenuOpened(f func(w engine.WindowID)) { m.onMenuOpened = f }
+
+// OnCrashDetails says who opens the last run's crash report, as the crash notice's Details
+// asks.
+func (m *Manager) OnCrashDetails(f func(w engine.WindowID)) { m.onCrashDetails = f }
 
 // OnKeyboard names what hears the soft keyboard come up or go, as the window reports it.
 func (m *Manager) OnKeyboard(f func(up bool)) { m.onKeyboard = f }

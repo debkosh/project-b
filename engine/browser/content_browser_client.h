@@ -68,11 +68,13 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
  private:
   std::unique_ptr<content::BrowserMainParts> CreateBrowserMainParts(
       bool is_integration_test) override;
-#if BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
   void GetAdditionalMappedFilesForChildProcess(
       const base::CommandLine& command_line,
       int child_process_id,
       content::PosixFileDescriptorInfo* mappings) override;
+#endif
+#if BUILDFLAG(IS_ANDROID)
   bool IsContentSchemeURLNavigationAllowed(const GURL& url) override;
 #else
   base::FilePath GetChildProcessPath(int flags,

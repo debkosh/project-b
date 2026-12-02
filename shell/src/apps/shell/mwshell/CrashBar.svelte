@@ -1,20 +1,15 @@
 <script>
   import { crashLine, crashPaths, send, shell, state } from '@/sdk/svelte.svelte.js';
 
-  // The last run's crash, in a line over the toolbar until it is dismissed, with Share
-  // report, which hands one file with all of it to the phone's share sheet, and Save, which
-  // puts that file in the phone's Downloads, as the share sheet may have nowhere to save it.
-  function share(e) {
-    const r = e.currentTarget.getBoundingClientRect();
-    send({ t: 'shareReport', rect: { x: r.x, y: r.y, w: r.width, h: r.height } });
-  }
+  // The last run's crash, in a line over the toolbar until it is dismissed, with Details,
+  // which opens the whole report in a tab, to read before choosing to share or save it
+  // there (docs/crash-and-error-reports.md).
 </script>
 
 {#if state.crashLog}
   <div class="crash" use:shell title={crashPaths(state)}>
     <span role="status">Project B crashed last time. {crashLine(state)}</span>
-    <button class="text-button quiet" onclick={share}>Share report</button>
-    <button class="text-button quiet" onclick={() => send({ t: 'saveReport' })}>Save</button>
+    <button class="text-button quiet" onclick={() => send({ t: 'crashDetails' })}>Details</button>
     <button class="text-button quiet" onclick={() => send({ t: 'dismissCrash' })}>Dismiss</button>
   </div>
 {/if}

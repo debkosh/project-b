@@ -9,10 +9,10 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Nine so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Ten so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
-  empty, dangling pointers at quit on 158.
+  empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -21,8 +21,8 @@ The seams:
   tap and a hold do needs one rule across the shell, not one per control. Four so far: the
   three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Four so far: the mixed package, the emulators' memory, a pushed file another
-  install's, typed keys a Wayland desktop drops.
+  types. Five so far: the mixed package, the emulators' memory, a pushed file another
+  install's, typed keys a Wayland desktop drops, a log permission left to the next part.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -91,6 +91,38 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+
+## A crash report freed by the wrong allocator, 2026-12-02
+
+- **Seen:** in the first phone run of crash and error reports, on Android 14 and 17, the
+  app quit as a crashed page's Details was tapped. Android's log said the C library's free
+  aborted on a pointer whose tag "was truncated", from libcore.so. On the Mac it passed.
+- **Cause:** the adapter made the dumps' text with strdup, and Go freed it with C.free. On
+  Android the content library's malloc is Chromium's own allocator, not the C library's,
+  so the C library's free can't take it back; on the Mac both reach one allocator.
+- **Seam:** engine and adapter: memory that crosses between the content library and Go
+  has to go back to the allocator that made it, as PBGoCalls' free already says the other
+  way round.
+- **Fix:** PBEngineCalls has free_string, the adapter's own free, and Go frees the dumps'
+  text with it.
+- **Guard:** drive_android's the_page_renderer_dies and a_renderer_check_fails, which open
+  a crashed page's report, on Android 14 and 17.
+
+## A log permission left to the next part, 2026-12-02
+
+- **Seen:** in the first phone run of crash and error reports, on Android 14 and 17, the
+  part a_renderer_check_fails stopped under Android's "Allow Project B to access all device
+  logs?" over the home screen, and said a node it needed wasn't on the screen. That part
+  never asks for the log.
+- **Cause:** the_page_renderer_dies grants the app READ_LOGS, which adb allows on a phone we
+  develop on, and took it back only at its last line. A step before it failed, so the grant
+  stayed, and the next part's report read every app's log and Android asked first.
+- **Seam:** tooling and test machines: a part that changes the emulator for itself and
+  leaves the putting back to its own success.
+- **Fix:** the part's steps run inside a try whose finally revokes READ_LOGS, whatever they
+  did.
+- **Guard:** the three crash parts on both emulators after the fix, all passing, the
+  question shown only where the part granted the log.
 
 ## Phone taps and holds that did nothing, or the wrong thing, 2026-11-30
 

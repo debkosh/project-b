@@ -29,6 +29,7 @@
 #include "base/values.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/common/referrer.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -51,6 +52,7 @@
 #include "third_party/skia/include/core/SkImage.h"
 #include "third_party/skia/include/core/SkRect.h"
 #include "ui/gfx/codec/png_codec.h"
+#include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(PB_EXTENSIONS)
@@ -257,7 +259,7 @@ void Run(const std::string& line) {
   // The commands that act on the focused tab's page, which a window with no tabs hasn't.
   static const base::NoDestructor<std::set<std::string>> kNeedTab(
       std::set<std::string>{"evalpage", "tappage", "committed", "bounds", "pids", "pagecolor",
-                            "crashpage", "stats"});
+                            "crashpage", "checkpage", "stats"});
   if (kNeedTab->contains(cmd) && !Focused()) {
     Reply(id, "ERR no tab");
     return;
@@ -577,6 +579,12 @@ void Run(const std::string& line) {
     AskStrayShell(id, 100);
   } else if (cmd == "crashpage") {
     Focused()->contents()->GetPrimaryMainFrame()->GetProcess()->Shutdown(1);
+    Reply(id, "ok");
+  } else if (cmd == "checkpage") {
+    // The page's renderer fails a CHECK, as content's chrome://checkcrash makes it: a crash
+    // that leaves a dump with Chromium's message (docs/crash-and-error-reports.md).
+    Focused()->contents()->GetController().LoadURL(GURL("chrome://checkcrash"), content::Referrer(),
+                                                   ui::PAGE_TRANSITION_TYPED, std::string());
     Reply(id, "ok");
   } else if (cmd == "crashshell") {
     Current()->shell->contents()->GetPrimaryMainFrame()->GetProcess()->Shutdown(1);

@@ -14,20 +14,17 @@
 // nothing in it but its first line.
 //
 // A child process that crashes is one line in crashes.log, which is kept: when, its kind, how
-// it ended, its pid, and for a renderer the origin of its page, not the whole address, which
-// can hold what was searched for, as a report goes to other people.
+// it ended, its pid, and for a renderer its page's address, whole: the person reads a report
+// first and chooses whom to send it to (docs/crash-and-error-reports.md).
 package crash
 
 import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
-	"strings"
 	"time"
 
 	"projectb/engine"
@@ -45,6 +42,9 @@ type Manager struct {
 	// System is what the platform says of itself for a report: the version, the OS and
 	// the device, and on Android the app's own log. Nil says nothing.
 	System func() []Section
+	// More is what the app adds to a report after the processes that crashed: the newest
+	// failed loads and crash dumps. Nil adds nothing.
+	More func() []Section
 }
 
 // crashed are the system's reasons a process ended that are crashes (engine.ExitReason).
@@ -168,48 +168,12 @@ func (m *Manager) ProcessCrashed(p engine.ProcessCrash) {
 	defer f.Close()
 	m.ended = append(m.ended, p.PID)
 	line := fmt.Sprintf("%s %s %s, exit code %d, pid %d", time.Now().Format(time.DateTime), p.Type, p.Status, p.ExitCode, p.PID)
-	if o := origin(p.URL); o != "" {
-		line += ", " + o
+	if p.URL != "" {
+		line += ", " + p.URL
 	}
 	if _, err := fmt.Fprintln(f, line); err != nil {
 		timeline.Errorf("crash: %v", err)
 	}
-}
-
-// addresses are the addresses in a line of text: a scheme, then what follows it up to a
-// space or a quote; a data: address up to a space, as its content may hold anything.
-var addresses = regexp.MustCompile(`\bdata:\S*|\b[a-zA-Z][a-zA-Z0-9+.-]*:(//)?[^\s"'<>()\[\]]+`)
-
-// Origins is text with each address in it cut to its origin, as crashes.log names a page: a
-// process's own lines, a page's renderer's, can name the page's whole address, its search
-// among it, and a report is for sharing. What only looks like a scheme, as "Check failed:"
-// or a time's "12:47:01", is left as it is, as is the punctuation after an address.
-func Origins(text string) string {
-	return addresses.ReplaceAllStringFunc(text, func(a string) string {
-		trimmed := strings.TrimRight(a, ".,;:!?")
-		u, err := url.Parse(trimmed)
-		if err != nil || !knownScheme[strings.ToLower(u.Scheme)] {
-			return a
-		}
-		return origin(trimmed) + a[len(trimmed):]
-	})
-}
-
-// knownScheme are the schemes whose addresses Origins cuts.
-var knownScheme = map[string]bool{"http": true, "https": true, "ws": true, "wss": true, "file": true,
-	"data": true, "blob": true, "filesystem": true, "chrome": true, "about": true, "content": true, "intent": true}
-
-// origin is the scheme and host of address, "" for none; an address with no host, as data:
-// or about:blank, by its scheme alone.
-func origin(address string) string {
-	u, err := url.Parse(address)
-	if err != nil || u.Scheme == "" {
-		return ""
-	}
-	if u.Host == "" {
-		return u.Scheme + ":"
-	}
-	return u.Scheme + "://" + u.Host
 }
 
 // Ended is the pids of this run's newest n children that crashed, oldest first, for a

@@ -48,6 +48,13 @@ source_set("browser") {
               "window_android.cc",
             ]
   deps = [
+    "//components/crash/content/browser",
+    "//components/crash/core/app",
+    "//components/crash/core/common:crash_key",
+    "//third_party/crashpad/crashpad/client",
+    "//third_party/crashpad/crashpad/snapshot",
+    "//third_party/crashpad/crashpad/util",
+    "//v8",
     "//ui/shell_dialogs",
     "//components/download/public/common:public",
     "//components/printing/browser",
@@ -337,6 +344,10 @@ android_apk("project_b_apk") {
     "$root_out_dir/libcore.so",
     "$root_out_dir/libpbblock.so",
     "$root_out_dir/libproject_b_go.so",
+
+    # What starts crashpad's handler at a crash, from the engine's library, which has the
+    # handler's main in it, as Chrome packs it (docs/crash-and-error-reports.md).
+    "$root_out_dir/libcrashpad_handler_trampoline.so",
   ]
   srcjar_deps = [ ":libproject_b_content__jni_registration" ]
   deps = [
@@ -345,6 +356,8 @@ android_apk("project_b_apk") {
     ":java",
     ":project_b_go",
     "//base:base_java",
+    "//components/crash/android:java",
+    "//third_party/crashpad/crashpad/handler:crashpad_handler_trampoline",
     "//content/public/android:content_java",
     "//media/capture/video/android:capture_java",
     "//net/android:net_java",

@@ -40,6 +40,7 @@ The flags today:
 | Chromium features | `strings` | `--enable-features=<list>` |
 | Show window regions | `boolean` | `--pb-show-regions` |
 | Show the welcome at each start | `boolean` | `--pb-show-welcome` |
+| No net log | `boolean` | `--pb-no-net-log` |
 
 ## Build flags
 

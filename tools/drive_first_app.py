@@ -38,6 +38,7 @@ page by the driver. It is not read back from the window.
 """
 
 import errno
+import glob
 import http.server
 import json
 import os
@@ -1133,6 +1134,49 @@ def settings_checks():
     app.cmd("key", "cmd+shift+k")
     check("the added key survives a restart: it goes to a new tab", holds(app, BOX_FOCUSED, 5) and app.js(ROWS) == rows + 1, app.js(ROWS))
     app.close()
+
+
+
+def crash_report_checks():
+    """Chromium's crash reporter (docs/crash-and-error-reports.md), in an app of its own, as a
+    crashed page and a Report tab are left behind. Go's own bad access still becomes a panic
+    Go recovers from, and leaves no dump; a page whose renderer fails a CHECK leaves one, and
+    the crashed page's Details opens its report, with Chromium's message and the frames of
+    the thread that crashed. Run on a build without crashpad, the dump's checks fail."""
+    profile = tempfile.mkdtemp(prefix="pb-profile-")
+    app = App(profile)
+    try:
+        visit(app, URL_A)
+        dumps = lambda: sorted(glob.glob(os.path.join(profile, "crashes", "*", "*.dmp")))
+        before = dumps()
+        check("a Go panic from a bad access is still recovered, with crashpad running", app.cmd("gopanic") == "recovered")
+        time.sleep(1)
+        check("and leaves no crash dump", dumps() == before, dumps())
+        visit(app, URL_A)
+        app.cmd("checkpage")
+        try:
+            app.wait("document.querySelector('.status')&&document.querySelector('.status').innerText==='Crashed'", 10)
+        except TimeoutError:
+            pass
+        deadline = time.time() + 20
+        while time.time() < deadline and len(dumps()) <= len(before):
+            time.sleep(0.3)
+        check("a page whose renderer fails a CHECK leaves a crash dump in the profile", len(dumps()) > len(before), dumps())
+        app.js("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Details').click()")
+        text = ""
+        deadline = time.time() + 15
+        while time.time() < deadline and "Crash dump" not in text:
+            try:
+                text = app.js("(document.querySelector('pre')||{}).textContent||''", page=True) or ""
+            except Exception:
+                pass
+            time.sleep(0.3)
+        check("its Details opens the crash report, with the dump's process and Chromium's message",
+              "Process: renderer" in text and "Check failed" in text, text[-800:])
+        check("and the frames of the thread that crashed, each as module and offset",
+              re.search(r"#00 0x[0-9a-f]+ \S+\+0x[0-9a-f]+", text) is not None, text[-800:])
+    finally:
+        app.close()
 
 
 def browsing_checks():
@@ -4722,12 +4766,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "driver": [driver_checks], "browsing": [browsing_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, action_checks, settings_checks, filling_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, action_checks, settings_checks, filling_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)
