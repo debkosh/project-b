@@ -38,12 +38,14 @@ open class Bar(context: Context) : LinearLayout(context) {
 }
 
 /**
- * The group strip, while the active tab is in a group, as the web shell's Strip.svelte: the
- * group's dot, which opens its sheet; its tabs as favicons, the active one on a pill with its ×
- * beside it, a 48dp target of its own; and + for a new tab in the group. A tap on a favicon goes
- * to its tab, and on the active one does nothing, so a second tap closes nothing; the × closes
- * it, and a long press on any gives its card's menu. Every target 48dp; the strip is 48 and its
- * hairline.
+ * The group strip, while the active tab is in a group, as the web shell's Strip.svelte and
+ * Chromium's: an up arrow that opens the group's sheet; its tabs as the same 36dp tiles spaced
+ * evenly, the active one ringed in the group's colour, so nothing moves on a switch; and + for a
+ * new tab in the group. A tap on a tile goes to its tab, and on the active one does nothing; a
+ * long press on any gives its card's menu. The active tile alone wears a 14dp × badge on its
+ * corner, in the group's colour, a 32dp target that closes it (ux's call: the tile keeps its
+ * size). More tabs than fit scroll sideways, the active one kept in view. Every other target is
+ * 48dp; the strip is 48 and its hairline.
  */
 @SuppressLint("ViewConstructor")
 class Strip(context: Context, private val on: Actions) : Bar(context) {
@@ -55,93 +57,125 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
         fun card(id: Long)
     }
 
-    private val dot = object : IconButton(context, "", "Group") {
-        var color = 0
-        override fun drawIcon(canvas: Canvas, color: Int) {
-            val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            p.color = this.color
-            canvas.drawCircle(width / 2f, height / 2f, dpf(5), p)
-        }
-    }
+    private val open = IconButton(context, "up", "Group")
+    private val add = IconButton(context, "plus", "New tab in group")
     private val row = LinearLayout(context)
     private val scroll = HorizontalScrollView(context)
 
     init {
         setPadding(dp(4), 1, dp(4), 0)
-        dot.setOnClickListener { on.groupSheet() }
-        addView(dot, LayoutParams(dp(48), dp(48)))
+        open.setOnClickListener { on.groupSheet() }
+        addView(open, LayoutParams(dp(48), dp(48)))
         row.orientation = HORIZONTAL
         scroll.isHorizontalScrollBarEnabled = false
+        // While they fit, the tiles spread evenly: a spacer of equal weight before each and after
+        // the last, which take nothing once the tiles fill the strip and it scrolls.
+        scroll.isFillViewport = true
         scroll.addView(row)
         addView(scroll, LayoutParams(0, dp(48), 1f))
+        add.setOnClickListener { on.newTabInGroup() }
+        addView(add, LayoutParams(dp(48), dp(48)))
     }
 
     fun show(palette: Palette, group: JSONObject, members: List<JSONObject>, active: Long) {
         setBackgroundColor(palette.bar)
         line = palette.line
         val name = Switcher.groupLabel(group)
-        dot.color = palette.item(group.optString("color", "#34404f"))
-        dot.press = palette.press
-        dot.contentDescription = "Group $name"
-        dot.invalidate()
+        val ring = palette.item(group.optString("color", "#34404f"))
+        open.ink = palette.icon
+        open.press = palette.press
+        open.contentDescription = "Group $name"
+        open.invalidate()
+        add.ink = palette.icon
+        add.press = palette.press
+        add.invalidate()
         contentDescription = "Group $name"
         row.removeAllViews()
-        var activeView: android.view.View? = null
+        var activeView: View? = null
+        fun spacer() = row.addView(View(context), LayoutParams(0, dp(48), 1f))
         for (tab in members) {
             val id = tab.getLong("id")
             val on = id == active
-            val b = FaviconButton(context, palette, tab)
+            spacer()
+            val slot = FrameLayout(context)
+            val b = Tile(context, palette, tab, if (on) ring else null)
             asButton(b, if (on) tabLabel(tab) else "Go to ${tabLabel(tab)}")
             b.isSelected = on
             b.setOnClickListener { if (!on) this.on.pick(id) }
             b.setOnLongClickListener { this.on.card(id); true }
+            slot.addView(b, FrameLayout.LayoutParams(dp(48), dp(48)))
             if (on) {
-                // The active one and its × on one pill.
-                val slot = LinearLayout(context).apply {
-                    orientation = HORIZONTAL
-                    background = android.graphics.drawable.InsetDrawable(rounded(palette.surface, dpf(12), palette.line, 1), dp(4))
-                }
-                slot.addView(b, LayoutParams(dp(48), dp(48)))
-                slot.addView(IconButton(context, "close", "Close ${tabLabel(tab)}").apply {
-                    ink = palette.icon; press = palette.press; iconSize = 12f
+                slot.addView(Badge(context, ring).apply {
+                    asButton(this, "Close ${tabLabel(tab)}")
                     setOnClickListener { this@Strip.on.closeTab(id) }
-                }, LayoutParams(dp(48), dp(48)))
-                row.addView(slot, LayoutParams(dp(96), dp(48)))
+                }, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.TOP or Gravity.END))
                 activeView = slot
-            } else {
-                row.addView(b, LayoutParams(dp(48), dp(48)))
             }
+            row.addView(slot, LayoutParams(dp(48), dp(48)))
         }
-        row.addView(IconButton(context, "plus", "New tab in group").apply {
-            ink = palette.icon; press = palette.press
-            setOnClickListener { on.newTabInGroup() }
-        }, LayoutParams(dp(48), dp(48)))
+        spacer()
         // The active tab scrolled into view.
         activeView?.let { v -> scroll.post { scroll.requestChildRectangleOnScreen(row, android.graphics.Rect(v.left, 0, v.right, v.height), false) } }
     }
 
-    /** A tab's favicon, 20dp, a press drawn round it. */
-    private class FaviconButton(context: Context, private val palette: Palette, tab: JSONObject) :
+    /** A tab's tile: its favicon, 24dp, in a 36dp square, ringed 1.5dp in ring for the active one. */
+    private class Tile(context: Context, private val palette: Palette, tab: JSONObject, private val ring: Int?) :
         FrameLayout(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
         init {
             setWillNotDraw(false)
             isClickable = true
-            addView(FaviconView(context, palette, 20f).apply { set(tab) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            addView(FaviconView(context, palette, 24f).apply { set(tab) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         }
 
         override fun onDraw(canvas: Canvas) {
+            val l = (width - dpf(36)) / 2
+            val t = (height - dpf(36)) / 2
             if (isPressed) {
                 paint.style = Paint.Style.FILL
                 paint.color = palette.press
-                canvas.drawRoundRect(dpf(4), dpf(4), width - dpf(4), height - dpf(4), dpf(12), dpf(12), paint)
+                canvas.drawRoundRect(l, t, l + dpf(36), t + dpf(36), dpf(8), dpf(8), paint)
+            }
+            if (ring != null) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = dpf(1.5f)
+                paint.color = ring
+                val h = dpf(0.75f)
+                canvas.drawRoundRect(l + h, t + h, l + dpf(36) - h, t + dpf(36) - h, dpf(8), dpf(8), paint)
             }
         }
 
         override fun drawableStateChanged() {
             super.drawableStateChanged()
             invalidate()
+        }
+    }
+
+    /** The active tile's ×: a 14dp circle in the group's colour, a white × on it, half over the
+     *  ring's top-end corner (5dp out each way), in its 32dp target at the slot's top-end. */
+    private class Badge(context: Context, private val color: Int) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        init {
+            isClickable = true
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            // The ring's corner is 6dp in from the slot's top and end; the badge's centre is 2dp
+            // inside that, so its edge reaches 5dp past it.
+            val cx = width - dpf(8)
+            val cy = dpf(8)
+            paint.style = Paint.Style.FILL
+            paint.color = color
+            canvas.drawCircle(cx, cy, dpf(7), paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = dpf(1.5f)
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.color = android.graphics.Color.WHITE
+            val d = dpf(2.5f)
+            canvas.drawLine(cx - d, cy - d, cx + d, cy + d, paint)
+            canvas.drawLine(cx - d, cy + d, cx + d, cy - d, paint)
         }
     }
 }
