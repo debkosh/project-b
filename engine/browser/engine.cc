@@ -777,6 +777,8 @@ Engine::Engine(content::BrowserContext* pages_context,
 }
 
 Engine::~Engine() {
+  // The profile goes after the engine (BrowserMainParts::PostMainMessageLoopRun).
+  StopNetLog();
   g_engine = nullptr;
 }
 
