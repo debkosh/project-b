@@ -14,8 +14,7 @@
   // its menu (oncard), and held and dragged onto another card it joins that one's group or
   // starts one with it (ondrop). A
   // group is one card where its first tab is, with its colour along the top and its tabs'
-  // favicons, a tap on which goes to that tab; a tap elsewhere on it opens the group's
-  // sheet. A group's card lifts and swipes as a tab's does: let go where it is it gives the
+  // favicons as pictures; a tap on it opens the group's sheet, where each tab is a row. A group's card lifts and swipes as a tab's does: let go where it is it gives the
   // group's menu (onholdgroup), dragged onto another card the group moves before it
   // (onmovegroup), swiped away it closes (onclosegroup, which asks first for more than one
   // tab). A held workspace chip gives its menu (onholdworkspace). It stays in the document while closed, so every tab is always an element
@@ -218,7 +217,7 @@
           style:--group={paint(g.color)}
           role="button"
           tabindex="0"
-          aria-label="Group {groupLabel(g)}"
+          aria-label="Group {groupLabel(g)}{g.name ? `, ${tabCount(g)}` : ''}"
           data-group={g.id}
           onclick={() => ongroup(g.id)}
           oncontextmenu={(e) => {
@@ -232,20 +231,11 @@
             <span class="title">{groupLabel(g)}</span>
             <button class="close" aria-label="Close group {groupLabel(g)}" onclick={(e) => { e.stopPropagation(); onclosegroup(g.id); }}><Icon name="close" size={16} /></button>
           </div>
-          <div class="body cluster">
+          <!-- Its tabs' favicons are pictures: the card is one tap, to the group's sheet, where
+               each tab is a whole row. -->
+          <div class="body cluster" aria-hidden="true">
             {#each item.tabs as tab, i (tab.id)}
-              <!-- svelte-ignore a11y_click_events_have_key_events -->
-              <span
-                class="member"
-                hidden={i > 3}
-                role="tab"
-                tabindex="-1"
-                data-tab={tab.id}
-                aria-label={tabLabel(tab)}
-                aria-selected={tab.id === go.active}
-                onclick={(e) => { e.stopPropagation(); onpick(tab.id); }}
-                oncontextmenu={(e) => { e.stopPropagation(); menu(e, tab); }}
-              ><Favicon {tab} size={28} /></span>
+              <span class="member" hidden={i > 3} data-tab={tab.id}><Favicon {tab} size={28} /></span>
             {/each}
           </div>
           <span class="host">{g.name || listed ? tabCount(g) : ''}</span>
