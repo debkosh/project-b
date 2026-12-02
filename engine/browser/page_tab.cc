@@ -1,6 +1,7 @@
 #include "project_b/engine/browser/page_tab.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <string>
 
@@ -883,7 +884,42 @@ void PageTab::DidGetUserInteraction(const blink::WebInputEvent& event) {
   if (event.GetType() != blink::WebInputEvent::Type::kGestureScrollBegin) {
     clicked_ = true;
   }
+  last_input_ = blink::WebInputEvent::GetName(event.GetType());
+  last_input_at_ = base::TimeTicks::Now();
   WebContentsObserverHooks::DidGetUserInteraction(event);
+}
+
+// A page's scale, in the timeline: a line as it leaves 1, as it comes back to 1, and at each
+// half it has moved since the last line, so a pinch writes a few lines and not one a frame.
+// A page of ours has been seen zoomed in by itself on a phone, rarely, and nobody has caught
+// the moment (docs/fragility.md, "Settings zoomed by itself on a phone"); the line says what
+// the tab was doing then: its view's size, whether it was loading, and the last input it took.
+void PageTab::OnPageScaleFactorChanged(float page_scale_factor) {
+  const bool crossed = (logged_scale_ == 1.f) != (page_scale_factor == 1.f);
+  if (crossed || std::abs(page_scale_factor - logged_scale_) >= 0.5f) {
+    gfx::Size view;
+    if (content::RenderWidgetHostView* v =
+            web_contents()->GetRenderWidgetHostView()) {
+      view = v->GetViewBounds().size();
+    }
+    std::string input = "none";
+    if (!last_input_at_.is_null()) {
+      input = base::StringPrintf(
+          "%s,%lldms", last_input_.c_str(),
+          static_cast<long long>(
+              (base::TimeTicks::Now() - last_input_at_).InMilliseconds()));
+    }
+    timeline::Mark(
+        "tab.page_scale",
+        base::StringPrintf("tab=%lld scale=%.2f was=%.2f view=%dx%d loading=%d "
+                           "input=%s",
+                           static_cast<long long>(id_), page_scale_factor,
+                           logged_scale_, view.width(),
+                           view.height(), web_contents()->IsLoading() ? 1 : 0,
+                           input.c_str()));
+    logged_scale_ = page_scale_factor;
+  }
+  WebContentsObserverHooks::OnPageScaleFactorChanged(page_scale_factor);
 }
 
 void PageTab::CanDownload(const GURL& url,

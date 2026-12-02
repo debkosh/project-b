@@ -152,6 +152,37 @@ The seams:
 - **Guard:** the three crash parts on both emulators after the fix, all passing, the
   question shown only where the part granted the log.
 
+## Settings zoomed by itself again, cause still open, 2026-12-02
+
+- **Seen:** once more on the Android 10 emulator, on 2026-12-02, in the phone's passwords
+  run, with three emulators busy side by side. The app had just been started cold by a sync
+  link. Settings stood at four to five times its size, close to the most a page can be
+  zoomed, and a tap on Scan QR code landed on nothing. The run's earlier taps still landed,
+  as the driver taps a thing where the phone says it is, so the page may have been zoomed
+  from its first layout. The part then passed three times of three.
+- **Cause:** not known, and the November entry below read it wrongly. By Chromium's code a
+  field taking focus can zoom a page only until its caret is of a readable height, about
+  once for a field of ours, never four times; and since November's rule no field of ours can
+  be zoomed that way at all. A double tap zooms no further than that either. So the rule
+  fixed nothing that had been seen, which is why the zoom came back.
+- **Tried, none of them zoomed Settings:** a Dialog's step changed 96 times with the keyboard
+  up; six real double taps on a Dialog's title; and Settings first laid out on a display 400
+  wide and then widened, as Android's pages are rescaled when their width changes after
+  the first layout (`RotationViewportAnchor`). The last is not ruled out: a page of ours did
+  not overflow at 400 wide, and the rescale needs one that does.
+- **Seam:** the phone's start, most likely: what a tab's page is told of its size, and when.
+- **Fix:** none yet. A tab now writes a line in the timeline, `tab.page_scale`, as its page
+  leaves a scale of 1, as it comes back, and at each half it moves between, with its view's
+  size, whether it was loading and the last input it took. The next time a run shows a page
+  of ours zoomed, grep its logcat for that line: what stands just before it is the cause.
+- **Why it was missed:** my miss. In November I took the first path in the engine that could
+  zoom a page for the cause, without asking whether it could zoom one this far, and wrote a
+  rule against it that no check had been seen to fail without.
+- **Guard:** none for the zoom. The line is checked by nothing: it is there to be read.
+  November's rule stays for now, as it does close one of the engine's three ways to change a
+  page's scale and costs a pinch only on a field; it goes, in its own change, if the line
+  shows the zoom to come another way and nothing has needed it.
+
 ## Phone taps and holds that did nothing, or the wrong thing, 2026-11-30
 
 - **Seen:** in the ux pass of every tap and hold in the Mobile shell: a hold on a tab in the
@@ -285,6 +316,9 @@ The seams:
   release's version.
 
 ## Settings zoomed by itself on a phone, 2026-11-25
+
+**Its cause is read wrongly: see "Settings zoomed by itself again", 2026-12-02, above.** The
+zoom came back after this fix, and the path named here could never have zoomed a page so far.
 
 - **Seen:** twice on the Android 10 emulator, in the phone's sync and passwords runs, on
   2026-11-24 and 2026-11-25. The keyboard was up, a sync Dialog moved to its next step, and
