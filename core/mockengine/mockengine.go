@@ -114,6 +114,7 @@ type Engine struct {
 	profiles       []string
 	rules          []engine.BlockRules
 	secureDNS      []string
+	http3Off       []string
 	// blocker is the blocker's table the app last set, nil for none; blockerChanges counts
 	// BlockerChanged; blockingOff is the origins last set. Main thread.
 	blocker        unsafe.Pointer
@@ -265,6 +266,15 @@ func (e *Engine) SetBlockRules(r engine.BlockRules) { e.rules = append(e.rules, 
 func (e *Engine) SetSecureDNS(mode, template string) {
 	e.secureDNS = append(e.secureDNS, strings.TrimSpace(mode+" "+template))
 }
+
+// SetHTTP3Off records the port and domains, as "port domain domain". The mock's pages
+// connect nowhere.
+func (e *Engine) SetHTTP3Off(port int, domains []string) {
+	e.http3Off = append(e.http3Off, strings.Join(append([]string{strconv.Itoa(port)}, domains...), " "))
+}
+
+// HTTP3Off is what the app set, in order. On the main thread.
+func (e *Engine) HTTP3Off() []string { return e.http3Off }
 
 // SecureDNS is what the app set, in order. On the main thread.
 func (e *Engine) SecureDNS() []string { return e.secureDNS }

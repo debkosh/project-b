@@ -44,6 +44,7 @@
 #include "project_b/engine/browser/crash_dumps.h"
 #include "project_b/engine/browser/fetch.h"
 #include "project_b/engine/browser/net_log.h"
+#include "project_b/engine/browser/proxy_configs.h"
 #include "project_b/engine/browser/forms.h"
 #include "project_b/engine/browser/go.h"
 #include "base/strings/string_split.h"
@@ -701,6 +702,13 @@ void CallSetSecureDns(int32_t mode, const char* doh_template) {
   secure_dns::Set(mode, doh_template);
 }
 
+void CallSetHttp3Off(int32_t port, const char* domains) {
+  CheckMainThread();
+  ProxyConfigs::Get()->SetHttp3Off(
+      port, base::SplitString(domains ? domains : "", "\n", base::TRIM_WHITESPACE,
+                              base::SPLIT_WANT_NONEMPTY));
+}
+
 void CallCheckSecureDns(const char* doh_template) {
   CheckMainThread();
   secure_dns::Check(g_engine->browser_context(), doh_template);
@@ -867,6 +875,7 @@ const PBEngineCalls* Engine::Calls() {
       .set_blocking_off = CallSetBlockingOff,
       .set_secure_dns = CallSetSecureDns,
       .check_secure_dns = CallCheckSecureDns,
+      .set_http3_off = CallSetHttp3Off,
       .content_hooks = CallContentHooks,
       .post_wakeup = CallPostWakeup,
 #if BUILDFLAG(IS_ANDROID)

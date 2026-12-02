@@ -21,8 +21,9 @@ type Notice struct {
 	Actions []NoticeAction `json:"actions"`
 }
 
-// NoticeAction is one thing the person can do: "reload", "back", "close", "proceed" or
-// "details", the report of a failed load or a crash (docs/crash-and-error-reports.md).
+// NoticeAction is one thing the person can do: "reload", "back", "close", "proceed",
+// "details", the report of a failed load or a crash (docs/crash-and-error-reports.md), or
+// "http3off", HTTP/3 off for the site (docs/http3.md).
 type NoticeAction struct {
 	ID      string `json:"id"`
 	Title   string `json:"title"`
@@ -149,6 +150,11 @@ func (m *Manager) noticeOf(t *Tab) *Notice {
 			n.Title = "Can't reach " + host
 		}
 		n.Actions = append(n.Actions, NoticeAction{ID: "reload", Title: "Try again", Primary: true})
+		// A QUIC failure can be the network's, which HTTP/3 off for the site avoids
+		// (docs/http3.md).
+		if strings.HasPrefix(t.ErrorCode, "ERR_QUIC_") && m.onHTTP3Off != nil && strings.HasPrefix(t.URL, "https://") {
+			n.Actions = append(n.Actions, NoticeAction{ID: "http3off", Title: "Turn off HTTP/3 for this site"})
+		}
 	}
 	if t.CanGoBack {
 		n.Actions = append(n.Actions, back)
@@ -197,6 +203,10 @@ func (m *Manager) NoticeAction(id engine.TabID, action string) {
 		m.onDetails(id, t.Notice.Kind)
 	case "reload":
 		m.eng.Reload(id)
+	case "http3off":
+		// The engine has the new list once onHTTP3Off returns, so the reload goes over TCP.
+		m.onHTTP3Off(t.URL)
+		m.eng.Reload(id)
 	case "back":
 		m.eng.GoBack(id)
 	case "close":
@@ -227,6 +237,10 @@ func (m *Manager) NoticeTitle(id engine.TabID) string {
 // OnDetails says who opens a tab's report, as the person chose Details on its notice: kind
 // is the notice's, "failed" or "crashed". Without it, no notice offers Details.
 func (m *Manager) OnDetails(f func(tab engine.TabID, kind string)) { m.onDetails = f }
+
+// OnHTTP3Off says who turns HTTP/3 off for the site of url, as the person chose on a QUIC
+// failure's notice. Without it, no notice offers it.
+func (m *Manager) OnHTTP3Off(f func(url string)) { m.onHTTP3Off = f }
 
 func slicesHas(actions []NoticeAction, id string) bool {
 	for _, a := range actions {

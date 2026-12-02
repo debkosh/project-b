@@ -202,6 +202,11 @@ type Engine interface {
 	// Automatic or Secure, and template the DNS-over-HTTPS server's, "" when Off. The app
 	// sets it at start, before any tab, and again whenever it changes. docs/secure-dns.md.
 	SetSecureDNS(mode, template string)
+	// SetHTTP3Off says the domains whose sites load without HTTP/3 (docs/http3.md): each
+	// and the hosts under it go through the app's tunnel at 127.0.0.1:port, every other
+	// request as before. The app sets them at start, before any tab, and whenever they
+	// change; none, or port 0, sends nothing through the tunnel.
+	SetHTTP3Off(port int, domains []string)
 	// CheckSecureDNS asks template's server alone, over DNS-over-HTTPS, to look a known
 	// name up; SecureDNSChecked follows with template.
 	CheckSecureDNS(template string)

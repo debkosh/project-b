@@ -7,7 +7,7 @@
   // The site panel as a sheet (docs/site-features.md): the active tab's site and its
   // connection; the ad blocker, with what it kept from this page; whether sparks run on the
   // site; links to other sites; pop-ups, with those blocked on this page and Open it;
-  // the permissions the site has set; and Details, to settings. Every change goes to Go,
+  // the permissions the site has set; HTTP/3; and Details, to settings. Every change goes to Go,
   // which answers with the site's settings. Under its name, while the site has saved
   // passwords, a Passwords row with how many, which opens them (onpasswords).
   let { tab, onclose, onpasswords } = $props();
@@ -21,6 +21,8 @@
   const popups = $derived(siteSetting(site, 'popups'));
   const permissions = $derived((site?.settings || []).filter((s) => !s.choices && s.value));
   const sparksOn = $derived(siteSetting(site, 'sparks'));
+  // HTTP/3, only for an https site, the one kind HTTP/3 reaches (docs/http3.md).
+  const http3 = $derived(origin.startsWith('https://') ? siteSetting(site, 'http3') : null);
   // The sparks that run here while the site's sparks are on, by name.
   const sparks = $derived(site?.sparks || []);
   // A site the dangerous sites' lists name says first which list named it.
@@ -43,6 +45,10 @@
   }
   function setSparks(on) {
     setSiteSetting(origin, 'sparks', on ? 'on' : 'off');
+    reload = true;
+  }
+  function setHttp3(on) {
+    setSiteSetting(origin, 'http3', on ? 'on' : 'off');
     reload = true;
   }
   function reloadNow() {
@@ -134,6 +140,21 @@
         </div>
       {/each}
     </div>
+  {/if}
+  {#if http3}
+    <label class="row">
+      <span class="text"><span>Use HTTP/3</span>{#if http3.value === 'off'}<small id="site-http3-note">This site loads without HTTP/3</small>{/if}</span>
+      <input
+        type="checkbox"
+        role="switch"
+        class="switch"
+        aria-label="Use HTTP/3"
+        aria-describedby={http3.value === 'off' ? 'site-http3-note' : undefined}
+        checked={http3.value === 'on'}
+        aria-checked={String(http3.value === 'on')}
+        onchange={(e) => setHttp3(e.currentTarget.checked)}
+      />
+    </label>
   {/if}
   <div class="foot">
     <span>{reload ? 'Changes apply when the page reloads' : ''}</span>

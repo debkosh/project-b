@@ -187,7 +187,7 @@ const uid = useId();
             <span v-if="connectionOf(o).note" class="secondary">{{ connectionOf(o).note }}</span>
           </span>
         </div>
-        <div v-for="k in kinds" :key="k.kind" class="row">
+        <div v-for="k in kinds.filter((k) => k.kind !== 'http3' || o.startsWith('https://'))" :key="k.kind" class="row">
           <span class="label">{{ k.title }}</span>
           <Segmented :label="k.title" :options="choicesOf(k)" :model-value="valueOf(o, k)" @update:model-value="set(o, k.kind, $event)" />
         </div>
