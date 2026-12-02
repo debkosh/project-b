@@ -4212,8 +4212,12 @@ def quit_checks():
     except subprocess.TimeoutExpired:
         ended = False
     App.running.remove(app)
-    left = sorted(n for n in os.listdir(profile) if n.startswith("crash"))
-    check("a quit from the Dock ends the app and leaves no crash.log", running and ended and left == [], (running, ended, left))
+    # crash.log and crash-* are the app's own; crashes is crashpad's database, always there,
+    # and a dump in its pending folder means the quit crashed.
+    pending = os.path.join(profile, "crashes", "pending")
+    left = sorted(n for n in os.listdir(profile) if n.startswith("crash") and n != "crashes")
+    left += sorted("crashes/pending/" + n for n in (os.listdir(pending) if os.path.isdir(pending) else []))
+    check("a quit from the Dock ends the app and leaves no crash.log or dump", running and ended and left == [], (running, ended, left))
     if not ended:
         app.proc.kill()
         return
