@@ -4,6 +4,7 @@ import App from './App.vue';
 import { connect, foldersAtATime, vDrag, vPage, vShell } from '@/sdk/vue.js';
 import { findBar } from '@/ui/find.js';
 import { downloadsPanel } from '@/ui/downloads.js';
+import { newTabSuggestions } from '@/ui/newTab.js';
 import { addressBar, newTabBox, toNewTab } from './state.js';
 
 createApp(App).directive('shell', vShell).directive('drag', vDrag).directive('page', vPage).mount('#app');
@@ -14,6 +15,7 @@ connect({
   suggestions: (m) => {
     addressBar.suggestions(m.id, m.items || []);
     newTabBox.suggestions(m.id, m.items || []);
+    newTabSuggestions(m);
   },
   focusAddressBar: () => addressBar.focus(),
   focusFind: () => findBar.focus(),

@@ -1,15 +1,15 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { send, showingFolders, state } from '@/sdk/vue.js';
-import { bookmarksUnder, folderSites, hasFolder, inFolder, path, topFolder } from '@/ui/bookmarks.js';
+import { bookmarksUnder, hasFolder, inFolder, path, topFolder } from '@/ui/bookmarks.js';
 import { host, openGroup, openHere } from './bookmarks.js';
 import SiteMark from './SiteMark.vue';
 import { folderTile } from '@/ui/tint.js';
 import { useTints } from '@/ui/useTints.js';
 
 // The new tab's bookmarks, under the command box (docs/bookmark-folders.md, "Where bookmarks
-// show"): the top folder as tiles, its folders first, each folder showing up to four of its
-// sites. A folder opens in place, in a panel under its row, with its own folders and
+// show"), in the Tiles density: the top folder as tiles, its folders first, each folder a
+// tile with a folder mark, as every density's is (docs/design-system.md). A folder opens in place, in a panel under its row, with its own folders and
 // bookmarks and Open all as a group; a bookmark loads where the box's rows do.
 
 const top = computed(() => inFolder(state.bookmarks, ''));
@@ -33,9 +33,6 @@ watch(
 function toggle(f) {
   open.value = at.value = open.value === f.id ? '' : f.id;
 }
-
-// sitesIn is the addresses a folder's tile shows: its own bookmarks first, then its folders'.
-const sitesIn = (id, n = 4) => folderSites(state.bookmarks, id, n);
 
 // The top's tiles, and the open panel's folder.
 showingFolders(() => ['', ...(open.value ? [at.value] : [])]);
@@ -82,9 +79,7 @@ const label = (e) => e.title || (e.kind === 'folder' ? 'Folder' : host(e.url));
           :aria-expanded="e.kind === 'folder' ? open === e.id : undefined"
           @click="e.kind === 'folder' ? toggle(e) : openHere(e.url)"
         >
-          <span v-if="e.kind === 'folder'" class="mark sites" :class="{ one: sitesIn(e.id).length === 1 }" :style="tileOf(e.id, 'bar')" aria-hidden="true">
-            <SiteMark v-for="url in sitesIn(e.id)" :key="url" :url="url" :size="16" on="bar" />
-          </span>
+          <span v-if="e.kind === 'folder'" class="mark sites" :style="tileOf(e.id, 'bar')" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"><path d="M2 4.5h4l1.5 1.5H14v6.5H2z" /></svg></span>
           <SiteMark v-else class="mark" :url="e.url" :size="56" on="bar" />
           <span class="name">{{ label(e) }}</span>
         </button>
@@ -110,9 +105,7 @@ const label = (e) => e.title || (e.kind === 'folder' ? 'Folder' : host(e.url));
               :title="f.kind === 'folder' ? f.title : `${label(f)}\n${f.url}`"
               @click="f.kind === 'folder' ? (at = f.id) : openHere(f.url)"
             >
-              <span v-if="f.kind === 'folder'" class="mark sites" :class="{ one: sitesIn(f.id).length === 1 }" :style="tileOf(f.id, 'surface')" aria-hidden="true">
-                <SiteMark v-for="url in sitesIn(f.id)" :key="url" :url="url" :size="16" />
-              </span>
+              <span v-if="f.kind === 'folder'" class="mark sites" :style="tileOf(f.id, 'surface')" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"><path d="M2 4.5h4l1.5 1.5H14v6.5H2z" /></svg></span>
               <SiteMark v-else class="mark" :url="f.url" :size="56" />
               <span class="name">{{ label(f) }}</span>
             </button>
@@ -126,8 +119,9 @@ const label = (e) => e.title || (e.kind === 'folder' ? 'Folder' : host(e.url));
 
 <style scoped>
 .new-tab-bookmarks {
-  width: min(704px, 92%);
-  margin-top: 32px;
+  /* Seven 88px tiles, as wide as the sections over it (ui/newTab.css). */
+  width: min(616px, 92%);
+  margin-top: 12px;
   padding-bottom: 32px;
 }
 
@@ -204,24 +198,15 @@ h2 {
   border-radius: 8px;
 }
 
-/* A folder: a card of up to four of its sites' marks. */
+/* A folder: a tile with a folder mark. */
 .sites {
   display: grid;
-  grid-template-columns: 16px 16px;
-  grid-auto-rows: 16px;
-  align-content: center;
-  justify-content: center;
-  gap: 6px;
+  place-items: center;
   width: 56px;
   height: 56px;
   border: 1px solid var(--line);
-  background: var(--surface);
+  color: var(--icon);
   box-sizing: border-box;
-}
-
-/* A folder with one site shows it in the middle: two by two only from two. */
-.sites.one {
-  grid-template-columns: 16px;
 }
 
 .name {

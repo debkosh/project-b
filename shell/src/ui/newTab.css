@@ -1,0 +1,213 @@
+/* The desktop new tab's sections (ui/newTab.js), as NewTabSections.vue and .svelte draw
+   them: fixed shapes in each density. Compact is 30px squares seven to a row; Tiles 56px;
+   List one-line rows. */
+.ui-new-tab {
+  --cell: 74px;
+  --mark: 30px;
+  width: calc(var(--cell) * 7);
+  max-width: 92%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--text);
+  font-size: calc(12rem / 16);
+}
+
+.ui-new-tab.tiles {
+  --cell: 88px;
+  --mark: 56px;
+  font-size: calc(13rem / 16);
+}
+
+.ui-new-tab.tiles .ui-new-tab-name {
+  font-size: inherit;
+}
+
+.ui-new-tab.list {
+  width: 518px;
+}
+
+.ui-new-tab-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+  margin-bottom: 4px;
+  color: var(--muted);
+}
+
+.ui-new-tab-heading h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: inherit;
+  font-weight: 500;
+}
+
+.ui-new-tab-heading button {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ui-new-tab-heading button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.ui-new-tab-heading button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ui-new-tab-heading .all {
+  color: var(--accent);
+}
+
+.ui-new-tab-heading .here {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ui-new-tab-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--cell));
+  gap: 8px 0;
+}
+
+.ui-new-tab-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: var(--cell);
+  padding: 4px 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ui-new-tab-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--mark);
+  height: var(--mark);
+  box-sizing: border-box;
+  border-radius: 8px;
+  font-size: calc(var(--mark) * 0.5);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.ui-new-tab-mark.folder {
+  border: 1px solid;
+  color: var(--icon);
+}
+
+.ui-new-tab-tile:hover .ui-new-tab-mark,
+.ui-new-tab-row:hover .ui-new-tab-mark {
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+
+.ui-new-tab-tile:focus-visible,
+.ui-new-tab-row:focus-visible,
+.ui-new-tab-fold:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.ui-new-tab-name {
+  max-width: var(--cell);
+  font-size: calc(11rem / 16);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Recently closed, folded: one line with its count, which opens in place. */
+.ui-new-tab-fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ui-new-tab-fold .count {
+  color: var(--muted);
+}
+
+.ui-new-tab-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A one-line row: a closed tab's, and every entry's in List. */
+.ui-new-tab-row {
+  --mark: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-new-tab-row:hover {
+  background: var(--accent-tint);
+}
+
+.ui-new-tab-row .ui-new-tab-mark {
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.ui-new-tab-row .ui-new-tab-name {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  font-size: inherit;
+}
+
+.ui-new-tab-row .host {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.ui-new-tab-empty {
+  margin: 0;
+  color: var(--muted);
+}
