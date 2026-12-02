@@ -39,7 +39,7 @@ func manager(t testing.TB, visits ...string) *Manager {
 		u, title, _ := strings.Cut(v, " ")
 		h.AddVisit(u, title)
 	}
-	m := New(h)
+	m := New(h, func(f func()) { f() })
 	m.SetSources(Sources{
 		Tabs: func(engine.WindowID) []Tab {
 			return []Tab{{ID: 7, Title: "Mail inbox", URL: "https://mail.test/", Detail: "Work"}, {ID: 8, Title: "", URL: ""}}
@@ -324,7 +324,7 @@ func BenchmarkAKeyOver100000Visits(b *testing.B) {
 		pages[i] = history.Entry{URL: fmt.Sprintf("https://site%d.example.test/Path/%d", i%5000, i), Title: fmt.Sprintf("Page %d of Site %d", i, i%5000), Visits: 1 + i%13, LastVisit: int64(1700000000 + i)}
 	}
 	h.Import(pages)
-	m := New(h)
+	m := New(h, func(f func()) { f() })
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {

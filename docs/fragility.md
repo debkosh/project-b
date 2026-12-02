@@ -1521,3 +1521,28 @@ the item's partition list before and after the update.
   trigger, a release alone, needs root and Android's `uinput` tool for a key device with
   Enter (the emulators have none): a scratch probe in the 2026-12-02 runs, not in the
   driver; on main's code the sheet stayed up, a whole Enter closed it.
+
+## The first address-field search after a bookmark change held the main thread, 2026-12-02
+
+- **Seen:** core/perf's TestABigProfileIsAsQuick failed once in gate-gp's Go step (next87),
+  with the whole suite's packages running side by side: "address field: s", with the years
+  profile, held the main thread 2.157 ms, 36 µs over its 2.121 ms limit. Run alone it
+  passed, though "s" held 1.3 to 1.6 ms on a busy Mac, against about 0.55 ms for "si",
+  the next letter.
+- **Cause:** the first search after start, or after any bookmark change, does two things
+  with every bookmark that later searches find done. It asked for them newest first, which
+  sorted all of them on the main thread: 1.4 to 2.3 ms for 5,000, measured apart. And it
+  lowercased them on a goroutine while history searched, then had the main thread wait for
+  that goroutine before matching. "s" is the first search the test times, so its hold was
+  mostly those two, close enough to the limit that a busy machine went over. Moving the
+  sort alone onto the goroutine didn't help: the main thread waited for it instead.
+- **Seam:** a cost paid once per change, which the medians of five starts keep, beside the
+  matching each letter pays.
+- **Fix:** the first-search-hold branch. `bookmarks.List` gives the bookmarks in no order,
+  with nothing kept, and suggest's `prepare` sorts them newest first on its goroutine. Query
+  no longer waits for that goroutine on the main thread: `whenPrepared` posts the answer
+  back when it is done. A shell shows only its latest ask's answer, so one that comes late
+  is dropped.
+- **Guard:** the same test, whose limit stays. On a busy Mac, "s" held 1.3 to 1.7 ms before
+  and after the sort alone moved, and 0.63 to 0.88 ms with the answer posted back, beside
+  0.52 to 0.56 ms for "si".
