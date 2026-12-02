@@ -15,6 +15,7 @@ import android.text.TextUtils
 import android.util.Base64
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -114,6 +115,22 @@ fun label(context: Context, size: Float, color: Int, bold: Boolean = false) = Te
 }
 
 /** Says a view is a button to a screen reader and the driver, named label. */
+/**
+ * Runs act on Enter in a field: on the keyboard's action (Done, Go, Search), which comes with
+ * no key event, and on a key's Enter when it is let go. Both edges of a key's Enter are taken,
+ * so a release whose press went elsewhere (the soft keyboard took it, as on Android 16) still
+ * acts, and a single line's default, the focus moving on Enter's release, never runs
+ * (docs/fragility.md, Enter in the native Rename field).
+ */
+fun onEnter(field: TextView, act: () -> Unit) {
+    field.setOnEditorActionListener { _, _, e -> if (e == null) act(); true }
+    field.setOnKeyListener { _, code, e ->
+        if (code != KeyEvent.KEYCODE_ENTER && code != KeyEvent.KEYCODE_NUMPAD_ENTER) return@setOnKeyListener false
+        if (e.action == KeyEvent.ACTION_UP) act()
+        true
+    }
+}
+
 fun asButton(v: View, name: String) {
     v.contentDescription = name
     v.accessibilityDelegate = object : View.AccessibilityDelegate() {
