@@ -7,6 +7,7 @@ import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -428,7 +429,10 @@ class PageNotice(context: Context, private val act: (String) -> Unit) : LinearLa
     private val mark = IconView(context, "warn", 0, 32f)
     private val said = TextView(context)
     private val detail = TextView(context)
+    // The primary action on a line of its own, the quiet ones in a row under it that wraps,
+    // as the web Mobile shell's notice has them.
     private val actions = LinearLayout(context)
+    private val quiet = WrapRow(context, dp(8))
 
     init {
         orientation = VERTICAL
@@ -443,9 +447,9 @@ class PageNotice(context: Context, private val act: (String) -> Unit) : LinearLa
         detail.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
         detail.gravity = Gravity.CENTER
         addView(detail, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
-        actions.orientation = HORIZONTAL
-        actions.gravity = Gravity.CENTER
-        addView(actions, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })
+        actions.orientation = VERTICAL
+        actions.gravity = Gravity.CENTER_HORIZONTAL
+        addView(actions, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })
     }
 
     /** Draws notice, the tab's, as Go sends it: {kind, title, detail, actions}. */
@@ -462,6 +466,7 @@ class PageNotice(context: Context, private val act: (String) -> Unit) : LinearLa
         detail.text = notice.optString("detail")
         detail.visibility = if (detail.text.isNotEmpty()) VISIBLE else GONE
         actions.removeAllViews()
+        quiet.removeAllViews()
         val list = notice.optJSONArray("actions")
         for (i in 0 until (list?.length() ?: 0)) {
             val a = list!!.getJSONObject(i)
@@ -470,7 +475,7 @@ class PageNotice(context: Context, private val act: (String) -> Unit) : LinearLa
                 text = a.optString("title")
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
                 gravity = Gravity.CENTER
-                setPadding(dp(20), 0, dp(20), 0)
+                setPadding(dp(12), 0, dp(12), 0)
                 isClickable = true
                 setTextColor(if (primary) palette.onAccent else palette.text)
                 background = if (primary) rounded(palette.accent, dpf(8)) else android.graphics.drawable.StateListDrawable().apply {
@@ -480,8 +485,68 @@ class PageNotice(context: Context, private val act: (String) -> Unit) : LinearLa
                 setOnClickListener { act(id) }
             }
             asButton(b, b.text.toString())
-            actions.addView(b, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { if (i > 0) leftMargin = dp(8) })
+            if (primary) actions.addView(b, LayoutParams(LayoutParams.MATCH_PARENT, dp(48)).apply { bottomMargin = dp(8) })
+            else quiet.addView(b, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
         }
+        if (quiet.childCount > 0) actions.addView(quiet, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        // The actions no wider than a phone's, on a tablet too.
+        val most = dp(360)
+        (actions.layoutParams as LayoutParams).width = if (MeasureSpec.getSize(widthSpec) - paddingLeft - paddingRight > most) most else LayoutParams.MATCH_PARENT
+        super.onMeasure(widthSpec, heightSpec)
+    }
+}
+
+/** Its children in rows, each row centred, starting a new row when the next doesn't fit. */
+class WrapRow(context: Context, private val gap: Int) : ViewGroup(context) {
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val width = MeasureSpec.getSize(widthSpec)
+        var x = 0
+        var y = 0
+        var rowHeight = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c.visibility == GONE) continue
+            measureChild(c, MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), heightSpec)
+            if (x > 0 && x + gap + c.measuredWidth > width) {
+                y += rowHeight + gap
+                x = 0
+                rowHeight = 0
+            }
+            x += (if (x > 0) gap else 0) + c.measuredWidth
+            rowHeight = maxOf(rowHeight, c.measuredHeight)
+        }
+        setMeasuredDimension(width, y + rowHeight)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val width = r - l
+        val row = mutableListOf<View>()
+        var y = 0
+        fun place() {
+            val used = row.sumOf { it.measuredWidth } + gap * (row.size - 1)
+            var x = (width - used) / 2
+            for (c in row) {
+                c.layout(x, y, x + c.measuredWidth, y + c.measuredHeight)
+                x += c.measuredWidth + gap
+            }
+            y += (row.maxOfOrNull { it.measuredHeight } ?: 0) + gap
+            row.clear()
+        }
+        var x = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c.visibility == GONE) continue
+            if (row.isNotEmpty() && x + gap + c.measuredWidth > width) {
+                place()
+                x = 0
+            }
+            x += (if (row.isNotEmpty()) gap else 0) + c.measuredWidth
+            row.add(c)
+        }
+        if (row.isNotEmpty()) place()
     }
 }
 
