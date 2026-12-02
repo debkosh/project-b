@@ -6,10 +6,11 @@ import { reactive, watch } from 'vue';
 import { send, state } from '@/sdk/vue.js';
 import { folders, inFolder, topFolder } from '@/ui/bookmarks.js';
 import { find } from '@/ui/filter.js';
+import { hostName } from '@/names.js';
 
 export function host(url) {
   try {
-    return new URL(url).host.replace(/^www\./, '');
+    return hostName(url).replace(/^www\./, '');
   } catch {
     return url;
   }

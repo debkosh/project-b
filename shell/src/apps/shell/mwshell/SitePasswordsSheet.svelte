@@ -1,4 +1,5 @@
 <script>
+import { hostName } from '@/names.js';
   import { tick, untrack } from 'svelte';
   import { send, state as go } from '@/sdk/svelte.svelte.js';
   import { pushEscape } from '@/ui/escape.js';
@@ -23,7 +24,7 @@
   const site = $derived.by(() => {
     if (list) return list.site;
     try {
-      return new URL(tab.url).host;
+      return hostName(tab.url);
     } catch {
       return '';
     }

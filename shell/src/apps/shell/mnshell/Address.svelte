@@ -1,4 +1,5 @@
 <script>
+  import { addressOf, shownAddress } from '@/names.js';
   import { focusPage, send, shell } from '@/sdk/svelte.svelte.js';
   import { openSiteSettings, siteMark } from '@/sdk/sites.js';
 
@@ -24,7 +25,7 @@
   const open = $derived(items.length > 0);
 
   $effect(() => {
-    if (!edited) text = url;
+    if (!edited) text = shownAddress(url);
   });
 
   function close() {
@@ -60,7 +61,7 @@
 
   function go(value) {
     if (value.trim() === '') return;
-    send({ t: 'navigate', text: value.trim(), typed: true });
+    send({ t: 'navigate', text: addressOf(value.trim(), url), typed: true });
     leave();
   }
 

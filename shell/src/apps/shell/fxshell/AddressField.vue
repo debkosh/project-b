@@ -1,4 +1,5 @@
 <script setup>
+import { addressOf, shownAddress } from '@/names.js';
 import { paint } from '@/ui/hues.js';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { addressField } from './address.js';
@@ -73,7 +74,7 @@ function onKeydown(e) {
         text.value = typed.value;
         close();
       } else {
-        text.value = activeTab.value.url;
+        text.value = shownAddress(activeTab.value.url);
         input.value.blur();
         focusPage();
       }
@@ -86,7 +87,7 @@ function go(target) {
   if (value === '') return;
   text.value = value;
   close();
-  send({ t: 'navigate', text: value, typed: true });
+  send({ t: 'navigate', text: addressOf(value, activeTab.value.url), typed: true });
   input.value.blur();
   focusPage();
 }
@@ -114,7 +115,7 @@ function onMouseUp(e) {
 function onBlur() {
   focused.value = false;
   close();
-  text.value = activeTab.value.url;
+  text.value = shownAddress(activeTab.value.url);
 }
 
 // The shell page has to hold the keyboard before the field can.
@@ -145,7 +146,7 @@ watch(
 // that one counts too.
 function follow() {
   close();
-  text.value = activeTab.value.url;
+  text.value = shownAddress(activeTab.value.url);
   if (activeTab.value.url === '') {
     focusField();
   } else {

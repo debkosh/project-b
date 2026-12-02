@@ -1,4 +1,5 @@
 <script setup>
+import { hostName } from '@/names.js';
 import { computed, nextTick, ref, watch, watchEffect } from 'vue';
 import { paintTheme } from '@/theme.js';
 import Dialog from '@/ui/Dialog.vue';
@@ -216,7 +217,7 @@ function dragEnd() {
 
 const hostOf = (u) => {
   try {
-    return new URL(u).host.replace(/^www\./, '');
+    return hostName(u).replace(/^www\./, '');
   } catch {
     return u;
   }

@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue';
 import { goToHistory, historyRows, listHistory, send, state } from '@/sdk/vue.js';
+import { shownAddress } from '@/names.js';
 
 // The menu under Back or Forward on a desktop shell: a right-click or a long press asks Go
 // for the tab's history, and once it comes the pages that way show, nearest first, each
@@ -13,7 +14,7 @@ export function useHistoryMenu() {
   // The history there was at the press: the menu waits for Go's newer answer, as an
   // earlier one for the same tab would list pages since gone.
   const before = ref(null);
-  const host = (url) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+  const host = (url) => shownAddress(url).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
   const items = computed(() => {
     const id = state.active;
     if (state.history === before.value) return [];

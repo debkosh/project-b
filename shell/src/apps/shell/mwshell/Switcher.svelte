@@ -1,4 +1,5 @@
 <script>
+import { hostName } from '@/names.js';
   import { find } from '@/ui/filter.js';
   import { paint } from '@/ui/hues.js';
   import { send, shell, state as go, tabLabel } from '@/sdk/svelte.svelte.js';
@@ -109,7 +110,7 @@
   const workspaces = $derived(go.workspaces || []);
   const host = (url) => {
     try {
-      return new URL(url).host.replace(/^www\./, '') || url;
+      return hostName(url).replace(/^www\./, '') || url;
     } catch {
       return url;
     }

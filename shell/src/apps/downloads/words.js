@@ -1,5 +1,7 @@
 // What the Downloads page says of a download, in either layout (docs/daily-driver.md).
 
+import { hostName } from '@/names.js';
+
 // A size as a phone or Finder gives it: 1000 to a kilobyte, one decimal place under ten.
 export function size(n) {
   if (n < 1000) return `${n} B`;
@@ -26,7 +28,7 @@ const failedWords = {
 
 export const hostOf = (u) => {
   try {
-    return new URL(u).host.replace(/^www\./, '');
+    return hostName(u).replace(/^www\./, '');
   } catch {
     return '';
   }

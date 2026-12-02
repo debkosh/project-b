@@ -1,4 +1,5 @@
 <script setup>
+import { hostName } from '@/names.js';
 import { computed, ref, watchEffect } from 'vue';
 import { paintTheme } from '@/theme.js';
 import { phone } from '@/phone.js';
@@ -94,7 +95,7 @@ const days = computed(() => {
 const timeOf = (seconds) => new Date(seconds * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 const hostOf = (u) => {
   try {
-    return new URL(u).host.replace(/^www\./, '');
+    return hostName(u).replace(/^www\./, '');
   } catch {
     return u;
   }
