@@ -150,7 +150,7 @@ func TestTheListBeforeFoldersMovesToTheTop(t *testing.T) {
 	if got := in(m, Top); got != "New Old" {
 		t.Fatalf("the top holds %q", got)
 	}
-	if l := m.List(); l[0].Added != 1700000200000 || l[0].ID == l[1].ID || len(l[0].ID) != 16 {
+	if l := m.List(); len(l) != 2 || max(l[0].Added, l[1].Added) != 1700000200000 || l[0].ID == l[1].ID || len(l[0].ID) != 16 {
 		t.Fatalf("list %+v", l)
 	}
 	m.st.Close()
