@@ -192,11 +192,18 @@ const bars = async (w) => (await w.ui.getByRole('tab').first().isVisible()) || (
   await lw.getByRole('button', { name: 'Start browsing' }).click();
   await lib.fire('menu', 'app.settings');
   const status = w.settings.getByRole('region', { name: 'Status' });
-  check('and Settings\' status line does too', await until(async () => ((await status.textContent()) || '').includes('Not your default browser') &&
+  check('and Settings\' card does too', await until(async () => ((await status.textContent().catch(() => '')) || '').includes('Project B isn\'t your default browser') &&
     ((await status.textContent()) || '').includes('Set it in GNOME Settings, under Default Apps. Project B notices the next time it starts.')) &&
-    (await status.getByRole('button', { name: 'Make default browser' }).count()) === 0, await status.textContent().catch((e) => String(e)));
+    (await status.getByRole('button', { name: /^Make default/ }).count()) === 0, await status.textContent().catch((e) => String(e)));
   await settle(w.page);
   await w.page.screenshot({ path: path.join(lib.out, 'settings-linux-default.png') });
+  // The card's × puts it away, and it stays away when Settings opens again.
+  await status.getByRole('button', { name: 'Dismiss' }).click(); // does: setPref
+  check('the card\'s × puts it away', await until(async () => (await status.count()) === 0));
+  await w.page.reload();
+  await settle(w.page);
+  await w.settings.locator('.search-box').waitFor();
+  check('and it stays away when Settings opens again', (await status.count()) === 0, await status.textContent().catch(() => ''));
   check('it logged no errors on Linux', w.errors.length === 0, w.errors.join(' | '));
   await w.page.close();
   await browser.close();

@@ -116,6 +116,10 @@ type Prefs struct {
 	// UpdateNoticed is the release whose one-time notice the person has seen, so the shell
 	// shows a ready release's notice once in a profile, not at every start. docs/updates.md.
 	UpdateNoticed string `json:"updateNoticed,omitempty"`
+	// DefaultNudgeAway is whether the person put away Settings' card that says the app
+	// isn't the default browser: it stays away until the app has been the default and
+	// stopped being it. docs/settings.md.
+	DefaultNudgeAway bool `json:"defaultNudgeAway,omitempty"`
 }
 
 // Defaults are the settings before the user changes any.
@@ -529,6 +533,10 @@ func (m *Manager) SetUpdateNoticed(v string) {
 	m.changed()
 }
 
+// SetDefaultNudgeAway puts away Settings' card about the default browser, or lets it show
+// again.
+func (m *Manager) SetDefaultNudgeAway(away bool) { m.setSwitch(&m.prefs.DefaultNudgeAway, away) }
+
 // SetClearCookiesOnQuit turns on or off erasing cookies and site storage as the app quits.
 func (m *Manager) SetClearCookiesOnQuit(on bool) { m.setSwitch(&m.prefs.ClearCookiesOnQuit, on) }
 
@@ -632,6 +640,10 @@ func (m *Manager) Set(name, value string) bool {
 		}
 	case "updateNoticed":
 		m.SetUpdateNoticed(value)
+	case "defaultNudgeAway":
+		if value == "true" || value == "false" {
+			m.SetDefaultNudgeAway(value == "true")
+		}
 	case "secureDns":
 		m.SetSecureDNS(value, m.prefs.DNSProvider, m.prefs.DNSCustom)
 	case "dnsProvider":
