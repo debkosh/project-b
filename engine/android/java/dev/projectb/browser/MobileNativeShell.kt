@@ -55,6 +55,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var tones: JSONObject? = null
     private var theme = "system"
     private var addressBarPosition = "bottom"
+    // How much the new tab, the bookmarks and the switcher fit (docs/design-system.md, On a
+    // phone), and whether the switcher is a list: Go's prefs density and switcherView.
+    private var fit = "compact"
+    private var switcherView = "list"
     private var snapshotted = false
     private var shown = false
     private var palette = Palette(null)
@@ -308,7 +312,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 draw()
             }
             "theme", "windowColor", "addressBarPosition", "workspaces", "update", "crashLog",
-            "dialogs", "bookmarks", "find", "pageFullScreen" -> {
+            "dialogs", "bookmarks", "find", "pageFullScreen", "prefs" -> {
                 take(m)
                 draw()
             }
@@ -420,6 +424,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         m.optJSONObject("tones")?.let { tones = it }
         if (m.has("theme")) theme = m.getString("theme")
         if (m.has("addressBarPosition")) addressBarPosition = m.getString("addressBarPosition")
+        m.optJSONObject("prefs")?.let { p ->
+            fit = p.optString("density").takeIf { it == "tiles" || it == "list" } ?: "compact"
+            switcherView = if (p.optString("switcherView") == "grid") "grid" else "list"
+        }
         if (m.has("crashLog")) crashLog = m.optString("crashLog")
         list("dialogs")?.let { dialogs = it }
         list("downloads")?.let { downloads = it }
@@ -520,7 +528,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (newsHidden()) hideNews()
         placeBar()
         if (sheet == "switcher") {
-            switcher.show(palette, tabs, active, groups, workspaces, workspace)
+            switcher.show(palette, tabs, active, groups, workspaces, workspace, switcherView == "list")
         }
         // A page that starts loading in the active tab brings the bars back, as Chrome's do.
         val now = if (tab?.optBoolean("loading") == true) url else ""
@@ -929,6 +937,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         override fun pick(id: Long) = this@MobileNativeShell.pick(id)
         override fun closeTab(id: Long) = closeTabs(listOf(id))
         override fun newTab() = this@MobileNativeShell.newTab(0)
+        override fun view(v: String) = send(JSONObject().put("t", "setPref").put("name", "switcherView").put("value", v))
         override fun card(id: Long) {
             cardTab = id
             cardFrom = "switcher"
