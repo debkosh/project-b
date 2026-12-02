@@ -59,6 +59,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // phone), and whether the switcher is a list: Go's prefs density and switcherView.
     private var fit = "compact"
     private var switcherView = "list"
+    private var prefsBookmarksNewTab = true
     private var snapshotted = false
     private var shown = false
     private var palette = Palette(null)
@@ -131,6 +132,12 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val count = CountButton(context)
     private val menu = IconButton(context, "more", "Menu")
     private val suggestions = LinearLayout(context)
+    // Over a new tab, which has no page yet: its sites, closed tabs and bookmarks (NewTab.kt).
+    private val newTabPage = NewTab(context, NewTabActions())
+    // The new tab whose page was last drawn, so a new one starts at its top folder and asks afresh.
+    private var newTabShown = 0L
+    // A new tab left by reopening a closed tab in its place: closed once the reopened one shows.
+    private var leaving = 0L
     private val switcher = Switcher(context, SwitcherActions())
     private val strip = Strip(context, StripActions())
     private val crashBar = CrashBar(context, { send(JSONObject().put("t", "dismissCrash")) }) { send(JSONObject().put("t", "crashDetails")) }
@@ -272,6 +279,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         // In drawing order: the switcher over the group strip, which it hides as the web
         // shell's does, but not over the address bar, which it leaves room for.
         addView(notice, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        newTabPage.visibility = GONE
+        addView(newTabPage, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(topStack, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP))
         addView(bottomStack, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         addView(switcher, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -360,7 +369,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 open("bookmark")
             }
             "downloadNews" -> news(m)
-            "suggestions" -> if (m.optInt("id") == asked && editing) suggest(m.optJSONArray("items") ?: JSONArray())
+            "suggestions" -> if (!newTabPage.answer(m.optInt("id"), m.optJSONArray("items") ?: JSONArray()) && m.optInt("id") == asked && editing) {
+                suggest(m.optJSONArray("items") ?: JSONArray())
+            }
             // The phone's back key, while the shell said it closes something: the sheet open,
             // or the editing.
             "keyboard" -> {
@@ -427,6 +438,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         m.optJSONObject("prefs")?.let { p ->
             fit = p.optString("density").takeIf { it == "tiles" || it == "list" } ?: "compact"
             switcherView = if (p.optString("switcherView") == "grid") "grid" else "list"
+            prefsBookmarksNewTab = p.optBoolean("bookmarksNewTab", true)
         }
         if (m.has("crashLog")) crashLog = m.optString("crashLog")
         list("dialogs")?.let { dialogs = it }
@@ -450,6 +462,21 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val page = tab?.optString("page") ?: ""
         if (page.isNotEmpty() && editing) leave()
         ours.visibility = if (page.isNotEmpty()) VISIBLE else GONE
+        // A tab with nothing in it shows the new tab page, behind what is typed in the address.
+        val blank = tab != null && url.isEmpty() && page.isEmpty() && !tab.optBoolean("loading") && !full()
+        if (blank && newTabShown != tab!!.getLong("id")) {
+            newTabShown = tab.getLong("id")
+            newTabPage.reset()
+            newTabPage.ask()
+        }
+        if (!blank) newTabShown = 0L
+        newTabPage.visibility = if (blank) VISIBLE else GONE
+        if (blank) newTabPage.show(palette, fit, bookmarks, prefsBookmarksNewTab)
+        // The tab left for a closed one reopened, once that one is the active tab.
+        if (leaving != 0L && active != leaving) {
+            if (tabs.any { it.getLong("id") == leaving && it.optString("url").isEmpty() }) send(JSONObject().put("t", "closeTab").put("id", leaving))
+            leaving = 0L
+        }
         (pill.getChildAt(0)).visibility = if (page.isNotEmpty()) GONE else VISIBLE
         if (page.isNotEmpty()) {
             val title = tab!!.optString("title")
@@ -628,6 +655,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             topMargin = h.top
             bottomMargin = h.bottom
         }
+        (newTabPage.layoutParams as LayoutParams).apply {
+            topMargin = h.top
+            bottomMargin = h.bottom
+        }
         (downloadBar.layoutParams as LayoutParams).bottomMargin = h.bottom + dp(8)
         requestLayout()
     }
@@ -645,15 +676,19 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         return Heights(if (top) bar else 0, (if (top) 0 else bar) + strip + crash, strip)
     }
 
-    // A tab that becomes active with nothing in it wants the address; one with a page wants
-    // the page, once the layout shows it.
+    // A tab that becomes active with nothing in it shows the new tab page; one with a page
+    // wants the page, once the layout shows it.
     private fun activated() {
         if (!snapshotted || active == lastActive) return
         lastActive = active
         bars(true)
         workspace = activeTab()?.optString("workspace") ?: ""
         if (activeTab()?.optString("url").isNullOrEmpty()) {
-            focusAddress()
+            // The new tab page, the keyboard down, as the web Mobile shell's: a tap on the
+            // address starts typing.
+            focusWhenShown = false
+            address.clearFocus()
+            focus()
         } else {
             focusWhenShown = false
             address.clearFocus()
@@ -929,6 +964,24 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 (row as LinearLayout).addView(dot, 0, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(16) })
                 if (id == workspace) row.addView(label(context, 14f, palette.accent).apply { text = "✓" })
                 row.isSelected = id == workspace
+            })
+        }
+    }
+
+    private inner class NewTabActions : NewTab.Actions {
+        override fun send(m: JSONObject) = this@MobileNativeShell.send(m)
+        override fun reopen(row: JSONObject) {
+            leaving = active
+            send(JSONObject().put("t", "chooseSuggestion").put("row", row).put("newTab", false))
+        }
+        override fun holdLink(url: String, title: String, extra: List<HeldRow>) = this@MobileNativeShell.holdLink(url, title, extra)
+        // The density, from a section's ⋯: the one choice Settings, Appearance has too.
+        override fun density() = hold("Density") { s ->
+            rowsSheet(s, palette, "Density", listOf("compact" to "Compact", "tiles" to "Tiles", "list" to "List").map { (value, name) ->
+                HeldRow(null, name, current = value == fit) {
+                    open("")
+                    send(JSONObject().put("t", "setPref").put("name", "density").put("value", value))
+                }
             })
         }
     }
@@ -1371,7 +1424,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 val sh = suggestions.height / density.toDouble()
                 shell.put(rect(0.0, if (top) topH else h - bottomH - sh, w, sh))
             }
-            if (notice.visibility == VISIBLE) shell.put(rect(0.0, topH, w, h - topH - bottomH))
+            if (notice.visibility == VISIBLE || newTabPage.visibility == VISIBLE) shell.put(rect(0.0, topH, w, h - topH - bottomH))
             if (downloadBar.visibility == VISIBLE && downloadBar.height > 0) {
                 shell.put(rect(downloadBar.left / density.toDouble(), downloadBar.top / density.toDouble(),
                     downloadBar.width / density.toDouble(), downloadBar.height / density.toDouble()))
