@@ -281,14 +281,17 @@ class IconView(context: Context, icon: String, color: Int, private val size: Flo
  * A tab's favicon, or the first letter of its label on the accent's soft fill while it has none,
  * as the web shell's Favicon.svelte.
  */
-class FaviconView(context: Context, private val palette: Palette, private val sizeDp: Float) : View(context) {
+class FaviconView(context: Context, private val palette: Palette, private val sizeDp: Float, private val onBar: Boolean = false) : View(context) {
     private var bitmap: Bitmap? = null
     private var letter = ""
+    private var host = ""
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     fun set(tab: JSONObject) {
         bitmap = Favicons.of(tab.optString("favicon"))
         letter = tabLabel(tab).take(1).uppercase()
+        host = hostOf(tab.optString("url")).lowercase()
+        SiteTiles.watch(this)
         invalidate()
     }
 
@@ -301,13 +304,77 @@ class FaviconView(context: Context, private val palette: Palette, private val si
             canvas.drawBitmap(b, null, android.graphics.RectF(l, t, l + s, t + s), paint)
             return
         }
-        paint.color = palette.accentSoft
-        canvas.drawRoundRect(l, t, l + s, t + s, dpf(4), dpf(4), paint)
-        paint.color = palette.text
+        // A site's letter tile, in the colours the web shells give it (SiteTiles); the accent's
+        // soft tint until they come, and for a tab with no site.
+        val tile = if (host.isEmpty()) null else SiteTiles.of(host)?.optJSONObject(if (onBar) "bar" else if (sizeDp < 32f) "surface" else "surfaceLarge")
+        val r = if (tile != null) s * 0.28f else dpf(4)
+        paint.style = Paint.Style.FILL
+        paint.color = tile?.let { Palette.parseCss(it.optString("background")) } ?: palette.accentSoft
+        canvas.drawRoundRect(l, t, l + s, t + s, r, r, paint)
+        if (tile != null) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = dpf(1)
+            paint.color = Palette.parseCss(tile.optString("border"))
+            canvas.drawRoundRect(l + dpf(0.5f), t + dpf(0.5f), l + s - dpf(0.5f), t + s - dpf(0.5f), r, r, paint)
+            paint.style = Paint.Style.FILL
+        }
+        paint.color = tile?.let { Palette.parseCss(it.optString("letter")) } ?: palette.text
         paint.textAlign = Paint.Align.CENTER
         paint.textSize = s * 0.6f
         paint.typeface = Typeface.DEFAULT_BOLD
         canvas.drawText(letter, width / 2f, height / 2f - (paint.descent() + paint.ascent()) / 2, paint)
+    }
+}
+
+/**
+ * Sites' letter tiles, as the web shells' tint.js makes them: Go makes them from the same
+ * gulal (tones.SiteTilesOf), for the frame's palette, light or dark, so a site is the same
+ * colour in both phone shells and on the desktop. A host not yet here is asked for, a batch
+ * at a time, and the tiles drawing it are drawn again when its colours come.
+ */
+object SiteTiles {
+    private var key = ""
+    private val tiles = HashMap<String, JSONObject>()
+    private val asked = HashSet<String>()
+    private val waiting = LinkedHashSet<String>()
+    private val views = java.util.WeakHashMap<View, Boolean>()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    /** Sends Go a siteTiles ask for hosts, in the palette's scheme. */
+    var ask: ((List<String>, Boolean) -> Unit)? = null
+    private var dark = false
+
+    /** The palette the tiles are for: a new one forgets the old one's tiles. */
+    fun use(frame: String, isDark: Boolean) {
+        val k = "$frame $isDark"
+        if (k == key) return
+        key = k
+        dark = isDark
+        tiles.clear()
+        asked.clear()
+        for (v in views.keys.toList()) v.invalidate()
+    }
+
+    fun watch(v: View) { views[v] = true }
+
+    fun of(host: String): JSONObject? {
+        tiles[host]?.let { return it }
+        if (asked.add(host)) {
+            if (waiting.isEmpty()) main.post {
+                val hosts = waiting.toList()
+                waiting.clear()
+                if (hosts.isNotEmpty()) ask?.invoke(hosts, dark)
+            }
+            waiting.add(host)
+        }
+        return null
+    }
+
+    /** Go's answer: the tiles, kept if they are for the palette in use. */
+    fun take(m: JSONObject) {
+        if ("${m.optString("frame")} ${m.optBoolean("dark")}" != key) return
+        val got = m.optJSONObject("tiles") ?: return
+        for (h in got.keys()) tiles[h] = got.getJSONObject(h)
+        for (v in views.keys.toList()) v.invalidate()
     }
 }
 

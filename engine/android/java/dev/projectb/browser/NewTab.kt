@@ -219,7 +219,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
         if (item.folder != null) FrameLayout(context).apply {
             background = rounded(palette.accentTint, dpf(square * 0.28f), palette.line, dp(1))
             addView(IconView(context, "folder", palette.icon, if (square > 40) 24f else 18f), FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        } else FaviconView(context, palette, square).apply { set(JSONObject().put("url", item.url).put("title", item.name)) }
+        } else FaviconView(context, palette, square, onBar = true).apply { set(JSONObject().put("url", item.url).put("title", item.name)) }
 
     // A one-line row of 48dp: a mark, the name, then the end words in --muted, and a chevron.
     private fun line(palette: Palette, site: JSONObject?, name: String, end: String, chevron: Boolean = false,
