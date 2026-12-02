@@ -358,9 +358,30 @@ has little room. A phone shows as much page as it can.
   sideways puts it away sooner, and a press keeps it while held. A question (Allow
   notifications) stays until it is answered, or 8 s. News never goes in the address field.
 - **A sheet of actions has a one-line head** (the name, the address under it in `--muted`),
-  then the most used actions, five at most, as a row of tiles 64px high (a 20px icon over an
-  11.5px label), then the rest as 48px rows. It is as tall as what it holds.
-- **A list is one 56px row per item:** an icon or thumbnail, the name, one `--muted` line;
+  then the most used actions as rows of five icon tiles, 64px high (a 20px icon over an
+  11.5px label), two rows at most, then the rest as 48px rows. No other kind of button
+  (big tiles, chips) between them. It is as tall as what it holds. The menu: Back, Forward,
+  Bookmark, Reload, New tab; then History, Bookmarks, Downloads, Find, Print; then
+  Workspaces, Settings and More as rows.
+- **Density: Compact by default, with Tiles and List to choose.** One choice, in Settings,
+  Appearance, and behind the ⋯ of the new tab's sections, sets the new tab, the bookmark
+  pages and the tab switcher together. Compact: icons a fixed 30px square, whatever they
+  stand for (a folder is the same square with a folder mark, not a grid of its contents),
+  five to a row, the name one line under it with an ellipsis; a list row is one line of
+  44px, the name, then the host in `--muted` at its end. Tiles: today's 56px icons, four to
+  a row, and two-line rows. List: every section as one-line rows. The tab switcher in
+  Compact and List is a list of tabs, one 44px row each (icon, title, host, ×), a group one
+  row that opens; Tiles is the grid of page pictures. A switch of the switcher's own, the
+  grid and list icons at its top, changes it alone. 2026-12-02, after "tabs and bookmarks
+  take too much space", from ux's pass he approved.
+- **The new tab's Bookmarks shows the top level,** at most two rows, with All for the rest
+  (the bookmark pages). A folder opens in place: the heading becomes "Bookmarks › Recipes",
+  "Bookmarks" goes back, and nothing else on the page moves.
+- **What is seldom used folds to one line:** the new tab's Recently closed is one row,
+  "Recently closed" with its count, that opens in place; each address in it once.
+- **Segmented switches are 36px high** (Tabs · Bookmarks), their touch area 44px.
+- **A list is one 56px row per item** in Tiles density (one 44px line in Compact and List):
+  an icon or thumbnail, the name, one `--muted` line;
   a tap does the main thing (Open), and everything else is in its ⋮. No row of buttons under
   an item. A failed one carries Retry in its row. Long lists group by day under a 12px
   `--muted` heading.
