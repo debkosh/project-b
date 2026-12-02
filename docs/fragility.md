@@ -106,7 +106,10 @@ The seams:
 - **Fix:** PBEngineCalls has free_string, the adapter's own free, and Go frees the dumps'
   text with it.
 - **Guard:** drive_android's the_page_renderer_dies and a_renderer_check_fails, which open
-  a crashed page's report, on Android 14 and 17.
+  a crashed page's report, on Android 14 and 17; and tools/abi_frees.py in the mock group,
+  which fails on any C.free in Go of what the adapter made, or free() in the adapter of
+  what Go made. It found two more, both on the desktop only, where one allocator served:
+  the extensions' list and the driver's Go stats.
 
 ## A log permission left to the next part, 2026-12-02
 
