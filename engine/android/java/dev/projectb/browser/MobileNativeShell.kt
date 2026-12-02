@@ -53,6 +53,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var workspaces = listOf<JSONObject>()
     private var update: JSONObject? = null
     private var tones: JSONObject? = null
+    // Go's frame colour, "#rrggbb" or "" for None: the palette sites' tiles are made for.
+    private var windowColor = ""
     private var theme = "system"
     private var addressBarPosition = "bottom"
     // How much the new tab, the bookmarks and the switcher fit (docs/design-system.md, On a
@@ -369,6 +371,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 open("bookmark")
             }
             "downloadNews" -> news(m)
+            "siteTiles" -> SiteTiles.take(m)
             "suggestions" -> if (!newTabPage.answer(m.optInt("id"), m.optJSONArray("items") ?: JSONArray()) && m.optInt("id") == asked && editing) {
                 suggest(m.optJSONArray("items") ?: JSONArray())
             }
@@ -433,6 +436,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         list("workspaces")?.let { workspaces = it }
         if (m.has("update")) update = m.optJSONObject("update")
         m.optJSONObject("tones")?.let { tones = it }
+        if (m.has("windowColor")) windowColor = m.optString("windowColor")
         if (m.has("theme")) theme = m.getString("theme")
         if (m.has("addressBarPosition")) addressBarPosition = m.getString("addressBarPosition")
         m.optJSONObject("prefs")?.let { p ->
@@ -455,6 +459,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     private fun draw() {
         palette = Palette(tones?.optJSONObject(if (dark()) "dark" else "light"), tones?.optJSONArray("hues"), dark())
+        SiteTiles.ask = { hosts, dark -> send(JSONObject().put("t", "siteTiles").put("hosts", JSONArray(hosts)).put("on", dark)) }
+        SiteTiles.use(windowColor, dark())
         val tab = activeTab()
         val url = tab?.optString("url") ?: ""
         if (!editing && address.text.toString() != host(url)) address.setText(host(url))
