@@ -157,6 +157,12 @@ func TestTheDensity(t *testing.T) {
 	if n := New(dir); n.Density() != DensityCompact || n.SwitcherView() != SwitcherList {
 		t.Fatalf("values that aren't ones load as %q, %q", n.Density(), n.SwitcherView())
 	}
+	if err := os.WriteFile(filepath.Join(dir, "prefs.json"), []byte(`{"density":"tiles"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if n := New(dir); n.Density() != DensityTiles || n.SwitcherView() != SwitcherGrid {
+		t.Fatalf("a density without a switcher's view loads as %q, %q", n.Density(), n.SwitcherView())
+	}
 }
 
 // The release whose notice was seen is none at first, a version set by name as a shell's
