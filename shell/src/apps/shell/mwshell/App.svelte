@@ -107,6 +107,16 @@
   function holdLink(url, title, rows = []) {
     hold({ link: { url, title, rows } });
   }
+  // The density, from a new tab section's ⋯: the one choice Settings, Appearance has too.
+  const densityNames = { compact: 'Compact', tiles: 'Tiles', list: 'List' };
+  function chooseDensity() {
+    const now = densityNames[go.prefs.density] ? go.prefs.density : 'compact';
+    hold({
+      label: 'Density',
+      head: 'Density',
+      rows: Object.entries(densityNames).map(([value, label]) => ({ label, icon: value === now ? 'check' : '', current: value === now, run: () => send({ t: 'setPref', name: 'density', value }) })),
+    });
+  }
   // A hold on Back or Forward in the menu: the pages that way, nearest first, as Go lists
   // the tab's history, each going there in one step; then the whole of History.
   // The answer is a history newer than the one there was at the hold: an earlier answer
@@ -590,7 +600,7 @@
       {#if !full && tab.notice}
         <PageNotice {tab} />
       {:else if !full && !tab.url && !tab.loading}
-        {#key tab.id}<NewTab bind:this={newTabPage} onopenall={openAll} onreopen={reopen} onholdlink={holdLink} onholdfolder={holdFolder} {bookmarkRows} />{/key}
+        {#key tab.id}<NewTab bind:this={newTabPage} onopenall={openAll} onreopen={reopen} onholdlink={holdLink} onholdfolder={holdFolder} {bookmarkRows} ondensity={chooseDensity} />{/key}
       {/if}
       <!-- A download as it happens, over the foot of the page; never over a sheet, nor over
            the Downloads page, which shows it already. -->
