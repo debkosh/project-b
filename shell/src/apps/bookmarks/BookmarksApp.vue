@@ -7,6 +7,8 @@ import RowMenu from '@/ui/RowMenu.vue';
 import { growing } from '@/ui/growing.js';
 import { bookmarksUnder, byId, folders, hasFolder, inFolder, path, topFolder } from '@/ui/bookmarks.js';
 import { phone } from '@/phone.js';
+import { folderTile, siteTile } from '@/ui/tint.js';
+import { useTints } from '@/ui/useTints.js';
 import { searchBookmarks, send, showFolders, state } from './state.js';
 
 // The Bookmarks page (docs/bookmark-folders.md): the folders on the left, Bookmarks at the
@@ -14,8 +16,20 @@ import { searchBookmarks, send, showFolders, state } from './state.js';
 // the foot; the folder chosen on the right, its folders first, then its bookmarks, a path
 // above it back to the top. Search looks in every folder, in Go. An entry moves by a drag onto a
 // folder, or with its menu's Move to…; its menu also opens, edits and deletes it. A
-// phone has no room for the left: the path and New folder are above the list.
+// phone has no room for the left: the path and New folder are above the list, and the
+// density (docs/design-system.md, On a phone) draws the folder's entries: Compact's 30px
+// squares five to a row, Tiles' 56px four, each a letter tile in its site's colour or a
+// folder's mark over a one-line name, a hold giving its menu; List's one-line rows. Search
+// results are always rows.
 watchEffect(() => paintTheme(state.tones, state.theme));
+const tints = useTints();
+const tiled = computed(() => phone && state.density !== 'list');
+// A tile's square, or a row's mark on a phone: the site's letter tile or the folder's mark
+// everywhere a phone shows one, not a globe.
+const square = computed(() => (!tiled.value || text.value ? 24 : state.density === 'tiles' ? 56 : 30));
+const tileOf = (url) => (tints.value, siteTile(url, 'surface', square.value));
+const folderOf = (id) => (tints.value, folderTile(id, 'surface'));
+const letterOf = (e) => (e.title || hostOf(e.url) || '?').trim()[0].toUpperCase();
 
 // The folder shown: '' is the top. It goes back to the top when the folder is deleted.
 const at = ref('');
@@ -272,7 +286,7 @@ const hostOf = (u) => {
         <!-- On a phone the star is in the ⋮ menu. -->
         <p v-if="none" class="empty">{{ phone ? 'Bookmark a page from the ⋮ menu, and it shows here.' : 'Bookmark a page with the star in the address bar, and it shows here.' }}</p>
         <p v-else-if="came && !shown.length" class="empty">{{ text ? 'No bookmarks match.' : 'This folder is empty.' }}</p>
-        <ul v-if="shown.length" class="card" role="list">
+        <ul v-if="shown.length" class="card" :class="{ tiles: tiled && !text, small: tiled && !text && square < 56 }" role="list">
           <li
             v-for="(e, i) in drawn"
             :key="e.id"
@@ -298,14 +312,18 @@ const hostOf = (u) => {
             </form>
             <template v-else>
               <button v-if="e.kind === 'folder'" type="button" class="link" @click="openFolder(e.id)">
-                <svg class="glyph" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
+                <span v-if="phone" class="square" :class="{ inline: square === 24 }" :style="{ background: folderOf(e.id).background, boxShadow: `inset 0 0 0 1px ${folderOf(e.id).border}` }" aria-hidden="true">
+                  <svg :width="square === 24 ? 14 : 18" :height="square === 24 ? 14 : 18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" /></svg>
+                </span>
+                <svg v-else class="glyph" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
                   <path d="M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />
                 </svg>
                 <span class="title">{{ e.title }}</span>
                 <span class="host">{{ count(e.id) === 1 ? '1 bookmark' : `${count(e.id)} bookmarks` }}</span>
               </button>
               <a v-else class="link" :href="e.url" :title="e.url" draggable="false" @click="open(e, $event)">
-                <svg class="glyph" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+                <span v-if="phone" class="square" :class="{ inline: square === 24 }" :style="{ background: tileOf(e.url).background, boxShadow: `inset 0 0 0 1px ${tileOf(e.url).border}`, color: tileOf(e.url).letter }" aria-hidden="true">{{ letterOf(e) }}</span>
+                <svg v-else class="glyph" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
                   <circle cx="8" cy="8" r="5.75" />
                   <path d="M2.25 8h11.5M8 2.25c1.6 1.6 2.3 3.6 2.3 5.75S9.6 12.15 8 13.75C6.4 12.15 5.7 10.15 5.7 8S6.4 3.85 8 2.25z" />
                 </svg>
@@ -656,9 +674,8 @@ body {
   outline-offset: -2px;
 }
 
-/* A phone: no room for the tree. The path leads back up, New folder is a button by the
-   search, and
-   a row's actions show at once, with no hover to bring them. */
+/* A phone: no room for the tree. The path leads back up, New folder is a button at the
+   heading's end, and a row's actions show at once, with no hover to bring them. */
 .touch .tree {
   display: none;
 }
@@ -668,16 +685,21 @@ body {
   padding: 12px 16px 0;
 }
 
+/* The heading with New folder at its end, as every New … button sits (docs/design-system.md,
+   Lists), and the search under it, the whole width. */
 .touch .where {
-  flex-basis: 100%;
+  flex: 1;
+  min-width: 0;
 }
 
 .touch .new-here {
   display: inline-flex;
+  align-items: center;
+  align-self: center;
 }
 
 .touch .search {
-  flex: 1;
+  flex-basis: 100%;
   width: auto;
 }
 
@@ -691,5 +713,90 @@ body {
 
 .touch .row {
   min-height: 48px;
+}
+
+/* A bookmark's host at its row's end, before ⋯, as the phone's other lists have it; a
+   folder's count stays by its name. */
+.touch a.link .title {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The density's tiles on a phone: a square over a one-line name, five or four to a row;
+   the entry's menu comes with a hold, its button out of sight in the tile's corner. */
+.card.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 8px;
+  padding: 12px 8px;
+  border: 0;
+  background: none;
+}
+
+.card.tiles.small {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px 4px;
+}
+
+.tiles .row {
+  position: relative;
+  min-height: 48px;
+  padding: 0;
+}
+
+.tiles .row:hover,
+.tiles .row:focus-within {
+  background: none;
+}
+
+.tiles .link {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 48px;
+}
+
+.tiles .title {
+  width: 100%;
+  font-size: calc(12rem / 16);
+  text-align: center;
+}
+
+.tiles .host {
+  display: none;
+}
+
+.tiles .act {
+  position: absolute;
+  top: 0;
+  right: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.square {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  color: var(--icon);
+  font-size: calc(20rem / 16);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.small .square {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: calc(17rem / 16);
+}
+
+.square.inline {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-size: calc(14rem / 16);
 }
 </style>
