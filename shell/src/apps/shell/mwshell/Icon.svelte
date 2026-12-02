@@ -47,12 +47,16 @@
     play: 'M8 5.5l10 6.5-10 6.5z',
     square: 'M7 7h10v10H7z',
     retry: 'M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5',
+    // The choice made, in a sheet of choices.
+    check: 'M5 12.5l4.5 4.5L19 7.5',
   };
 </script>
 
 <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   {#if name === 'more'}
     <g fill="currentColor" stroke="none"><circle cx="12" cy="6" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="18" r="1.6" /></g>
+  {:else if name === 'dots'}
+    <g fill="currentColor" stroke="none"><circle cx="6" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="18" cy="12" r="1.6" /></g>
   {:else}
     <path d={paths[name]} />
   {/if}
