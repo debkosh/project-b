@@ -1043,7 +1043,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val g = groups.firstOrNull { it.getString("id") == sheetGroup } ?: return null
         val members = Switcher.memberTabs(g, tabs)
         val s = Sheet(context, "Group", palette) { open("") }
-        groupSheet(s, palette, g, members, askClose,
+        groupSheet(s, palette, g, members, askClose, switcherView == "grid",
             change = { fields -> fields.put("t", "editGroup").put("group", sheetGroup); send(fields) },
             pick = { pick(it) },
             closeTab = { closeTabs(listOf(it)) },
