@@ -227,7 +227,7 @@ void Stats(const std::string& id) {
 
   char* go = Go().go_stats();
   std::string go_stats(go);
-  free(go);
+  Go().free(go);
 
   Reply(id, base::StringPrintf(
                 "{\"cgoCallNs\":%.1f,\"hookOffNs\":%.1f,\"hookOnNs\":%.1f,"

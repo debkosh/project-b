@@ -14,6 +14,7 @@ static inline void ext_load_unpacked(const PBEngineCalls* c, const char* dir) { 
 static inline void ext_uninstall(const PBEngineCalls* c, const char* id) { c->extensions()->uninstall(id); }
 static inline void ext_set_enabled(const PBEngineCalls* c, const char* id, int on) { c->extensions()->set_enabled(id, on); }
 static inline char* ext_list(const PBEngineCalls* c) { return c->extensions()->list(); }
+static inline void ext_free_string(const PBEngineCalls* c, char* s) { c->free_string(s); }
 static inline void ext_dispatch_event(const PBEngineCalls* c, const char* id, const char* event, const char* args) { c->extensions()->dispatch_event(id, event, args); }
 static inline void ext_open_popup(const PBEngineCalls* c, int64_t window, const char* id, const char* url, double x, double y, double w, double h) { c->extensions()->open_popup(window, id, url, x, y, w, h); }
 static inline void ext_close_popup(const PBEngineCalls* c) { c->extensions()->close_popup(); }
@@ -86,7 +87,7 @@ func (e *nativeEngine) SetExtensionEnabled(id string, on bool) {
 
 func (e *nativeEngine) Extensions() []engine.Extension {
 	c := C.ext_list(e.calls)
-	defer C.free(unsafe.Pointer(c))
+	defer C.ext_free_string(e.calls, c)
 	var list []engine.Extension
 	if err := json.Unmarshal([]byte(C.GoString(c)), &list); err != nil {
 		timeline.Warnf("extensions: bad list from the engine: %v", err)
