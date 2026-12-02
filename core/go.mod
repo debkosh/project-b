@@ -36,6 +36,7 @@ require (
 	github.com/ncruces/julianday v1.0.0 // indirect
 	go.etcd.io/bbolt v1.5.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
 )
 
 replace github.com/debkosh/project-b/browserdata => ../browserdata
