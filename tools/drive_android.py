@@ -3472,7 +3472,8 @@ def unsafe_in_native():
     """A dangerous site in the native Mobile shell, as blocking checks it in the web one: with
     our test lists on, malware.blocking.test is refused before it is asked, under Go's notice
     with Go back and Open anyway; opened anyway, the address says Dangerous with the warning,
-    never the lock."""
+    never the lock. Then a host too long for the pill: cut at rest with the shell still, whole
+    while edited."""
     if adb("shell", "settings", "get", "secure", "enabled_accessibility_services").strip() not in ("", "null"):
         talkback(False)
     clear_data()
@@ -3508,6 +3509,28 @@ def unsafe_in_native():
         shot("native-opened-anyway")
         check("in the native shell, Open anyway opens it, and the address says Dangerous", opened and marked is not None,
               "opened %s; the shell says %s" % (bool(opened), shown_words("shell")[:240]))
+        # A host too long for the pill: at rest it ends in an ellipsis the field draws, and
+        # the shell stays still, as a draw that asked for another kept it drawing nonstop and
+        # Android never read the screen; being edited, the field has it whole.
+        wide = "a-rather-long-subdomain-for-the-address-pill.plain-pages.example-test.net"
+        go("http://%s/a" % wide)
+        until(lambda: any(s.startswith(wide) for s in seen) and named("shell", "Not secure"), 15)
+        adb("shell", "sleep", "1")
+        adb("shell", "dumpsys", "gfxinfo", PACKAGE, "reset")
+        adb("shell", "sleep", "3")
+        drawn = re.findall(r"Total frames rendered: (\d+)", adb("shell", "dumpsys", "gfxinfo", PACKAGE))
+        frames = int(drawn[0]) if drawn else -1
+        shot("native-long-host")
+        check("in the native shell, a host too long for the pill says Not secure, and at rest the shell draws nothing more",
+              0 <= frames < 10 and named("shell", "Not secure") is not None,
+              "%d frames in 3 s at rest; the shell says %s" % (frames, shown_words("shell")[:240]))
+        tap(middle(see("shell", kind=FIELD)))
+        field = see("shell", kind=FIELD, focused="true")
+        key(123)
+        shot("native-long-host-editing")
+        whole = (field.get("text") or "").startswith("http://" + wide)
+        check("in the native shell, the address being edited is the whole address", whole, "the field has %s" % field.get("text"))
+        key(4)
     except TimeoutError:
         STOPPED["unsafe_in_native"] = keep_evidence("stopped-unsafe-in-native", "unsafe_in_native")
         raise
