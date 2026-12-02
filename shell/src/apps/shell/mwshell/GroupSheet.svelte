@@ -209,15 +209,17 @@
     flex-direction: column;
   }
 
+  /* 48px with the divider inside, as the switcher's list rows: drawn as an inset shadow, so
+     the row's go and × stay 48 each way. */
   .row {
     display: flex;
     align-items: center;
     height: 48px;
-    border-bottom: 1px solid var(--line);
+    box-shadow: inset 0 -1px var(--line);
   }
 
   .row:last-child {
-    border-bottom: 0;
+    box-shadow: none;
   }
 
   .go {
@@ -258,6 +260,7 @@
   .cards .row {
     position: relative;
     height: auto;
+    box-shadow: none;
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--surface);
