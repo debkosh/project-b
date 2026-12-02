@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"projectb/timeline"
@@ -22,7 +23,14 @@ type Store struct {
 	db   *sql.DB
 	jobs chan func()
 	done chan struct{}
+	// closed says Close has been called: a job asked for after it is not run. The lock is
+	// held to ask and to close, as a send on a closed channel stops the app.
+	mu     sync.RWMutex
+	closed bool
 }
+
+// ErrClosed is Wait's answer for a job asked for after Close.
+var ErrClosed = errors.New("the store is closed")
 
 // Tx is a job's transaction.
 type Tx = sql.Tx
@@ -76,7 +84,19 @@ func openDB(path string) (*sql.DB, error) {
 // when it returns an error, which goes to the timeline. A job's answer goes back to the main
 // thread by whatever the feature posts it with.
 func (s *Store) Do(job func(*Tx) error) {
-	s.jobs <- func() { s.run(job) }
+	s.ask(func() { s.run(job) })
+}
+
+// ask hands the worker a job, and says whether it took it: not once the store is closed, as
+// the app ends, when a goroutine or a timer of a feature's may still ask.
+func (s *Store) ask(job func()) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.closed {
+		return false
+	}
+	s.jobs <- job
+	return true
 }
 
 // Watch, when set, is called by each Wait on the goroutine that waits, before it does:
@@ -90,7 +110,9 @@ func (s *Store) Wait(job func(*Tx) error) error {
 		Watch()
 	}
 	got := make(chan error, 1)
-	s.jobs <- func() { got <- s.run(job) }
+	if !s.ask(func() { got <- s.run(job) }) {
+		return ErrClosed
+	}
 	return <-got
 }
 
@@ -123,7 +145,10 @@ func (s *Store) Schema(feature string, steps ...func(*Tx) error) {
 
 // Close runs the jobs already asked for, then closes the database.
 func (s *Store) Close() {
+	s.mu.Lock()
+	s.closed = true
 	close(s.jobs)
+	s.mu.Unlock()
 	<-s.done
 	if err := s.db.Close(); err != nil {
 		timeline.Errorf("store: %v", err)
