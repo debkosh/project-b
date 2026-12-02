@@ -132,6 +132,15 @@ if [ "$PLATFORM" = android ]; then
   mkdir -p "$ROOT/build/android"
   docker cp pb:/work/chromium/src/out/android/apks/ProjectB.apk "$ROOT/build/android/content-unsigned.apk"
   git -C "$ROOT" rev-parse HEAD > "$ROOT/build/android/commit"
+  # So do the unstripped copies of the APK's own libraries, which tools/symbolize.py reads to
+  # name a crash report's frames: the next build replaces them, and Dev 0.3.15-dev.202612020849
+  # lost its own that way, to a build that took the container after the release's.
+  rm -rf "$ROOT/build/android/lib.unstripped" && mkdir -p "$ROOT/build/android/lib.unstripped"
+  libs=$(unzip -Z1 "$ROOT/build/android/content-unsigned.apk" 'lib/arm64-v8a/*.so' | sed 's#.*/##' | tr '\n' ' ')
+  docker exec pb sh -c "cd /work/chromium/src/out/android/lib.unstripped && for l in $libs; do [ -f \$l ] && echo \$l; done | tar -c -T -" |
+    tar -x -C "$ROOT/build/android/lib.unstripped"
+  [ -f "$ROOT/build/android/lib.unstripped/libproject_b_content.so" ] ||
+    { echo "RESULT=failed no unstripped libproject_b_content.so came out with the APK"; exit 1; }
   echo "=== the APK is $ROOT/build/android/content-unsigned.apk; tools/package.sh android signs it"
   echo "RESULT=ok $(date '+%F %T')"
   exit 0

@@ -144,6 +144,11 @@ tools/package.sh android
 # pattern gives every target, for the updater. An APK is a zip.
 cp build/android/project-b-content.apk "$DIST/Project-B-$VERSION.apk"
 cp build/android/project-b-content.apk "$DIST/Project-B-$VERSION-android-arm64.zip"
+# The symbols for this APK's crash reports, kept by version (tools/symbolize.py): build.sh took
+# them out of the container with the APK, before anything else could build there.
+SYMBOLS=${PB_SYMBOLS_DIR:-$HOME/PW_TOOLS/project-b-release/$VERSION/symbols}/android-arm64
+mkdir -p "$SYMBOLS" && cp build/android/lib.unstripped/*.so "$SYMBOLS/" ||
+  { echo "RESULT=failed the APK's unstripped libraries didn't go to $SYMBOLS; nothing was published"; exit 1; }
 # Nothing goes up that wasn't installed and started first: the exact signed APK, fresh, on each
 # emulator in PB_LAUNCH_EMULATORS (emu-16k and emu-29 by default), up 30 s after its start, and
 # the exact DMG installed in the VM and its window checks run. On 2026-11-26 a Dev APK that

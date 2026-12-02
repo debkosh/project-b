@@ -62,7 +62,10 @@ Chromium keeps on arm64 and x86-64, so a frame a function without one skipped is
 `tools/symbolize.py <report> <build folders>` turns a report's frames into function, file
 and line from that build's own unstripped libraries (an Android build's `lib.unstripped`,
 the Mac's or Linux's out folder), and says so when a library is another build than the
-frame's. Release keeps each release's build folder until the next. On most crashes the
+frame's. An APK build takes the unstripped copies of the APK's libraries out of the
+container with the APK, into `build/android/lib.unstripped`, since the next build there
+replaces them, and `tools/release.sh` keeps a published APK's by version, under
+`~/PW_TOOLS/project-b-release/<version>/symbols`. On most crashes the
 message alone names the cause.
 
 ## Failed loads: the network's account
