@@ -300,7 +300,8 @@ const H = 915;
   // The folder was opened twice, loose and in a group, so the addresses repeat: a failure
   // says the ids, Go's order before and after, and the group's.
   const order = async () => (await regions()).tabs.map((t) => `${t.id} ${t.url}`);
-  const grouped = () => groupCard.getByRole('tab').evaluateAll((l) => l.map((t) => Number(t.dataset.tab)));
+  // The card's favicons are pictures, not tabs of their own: their ids are on .member.
+  const grouped = () => groupCard.locator('.member').evaluateAll((l) => l.map((t) => Number(t.dataset.tab)));
   const orderBefore = await order();
   const groupBefore = await grouped();
   const firstLoose = (await regions()).tabs[0].id;
