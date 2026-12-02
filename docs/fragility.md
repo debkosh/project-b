@@ -93,6 +93,20 @@ The seams:
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
 
+## The store asked after it closed, 2026-12-02
+
+- **Seen:** not in a run. Found by reading, with the entry below.
+- **Cause:** as the app stops, the store closes its worker's queue. A feature's goroutine
+  or timer that outlives that moment, the passwords' and passkeys' lists read off the main
+  thread, an import, the wait after a sign-in was sent, could still ask the store for a
+  job, and a send on a closed queue stops a Go program. The native side's order did not
+  need reading to know it: these run on threads of Go's own, whatever the main thread does.
+- **Seam:** work that takes time: what was started before the app's ending may ask after it.
+- **Fix:** the store takes no job once closed: Do leaves it undone, and Wait says the store
+  is closed.
+- **Guard:** store's TestAJobAfterCloseIsNotRun, which stopped with "send on closed
+  channel" before the fix.
+
 ## A link or a key after the last window closed, 2026-12-02
 
 - **Seen:** not in a run. Found by reading, after a suggestion list answered for a closed
