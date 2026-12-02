@@ -43,8 +43,9 @@
         <span class="tile"><Favicon {tab} size={24} /></span>
       </button>
       {#if tab.id === active}
-        <!-- A 32px target over the ring's corner, smaller than the rule's 48 so the tile
-             keeps its size: ux's call, so the shell's check lets this one through. -->
+        <!-- A 32 by 20px target over the ring's corner, smaller than the rule's 48 so the tile
+             keeps its size: ux's call, so the shell's check lets this one through. It stops
+             short of the tile's centre, so a tap on the tile never closes it. -->
         <button class="x" data-badge aria-label="Close {tabLabel(tab)}" onclick={() => onclosetab(tab.id)}><i><Icon name="close" size={10} /></i></button>
       {/if}
       </span>
@@ -104,16 +105,17 @@
   }
 
   /* The badge: a 14px circle in the group's colour, a white × on it, half over the ring's
-     top-right corner, in a 32px target. */
+     top-right corner, in a target 32px wide and 20 tall that reaches 10px past the slot into
+     the gap after it, so it stays above the tile's centre (ux). */
   .x {
     position: absolute;
     top: 0;
-    right: -4px;
+    left: 26px;
     z-index: 1;
     width: 32px;
-    height: 32px;
-    place-items: start end;
-    padding: 1px 5px 0 0;
+    height: 20px;
+    place-items: start start;
+    padding: 1px 0 0 7px;
     box-sizing: border-box;
   }
 

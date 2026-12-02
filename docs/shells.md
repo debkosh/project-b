@@ -1120,7 +1120,9 @@ address field, and a menu button at the far right, in our tones.
   Colour (the seven hues), Ungroup and Close group, with a confirm.
 - **Every target is 48px or more each way,** Android's least, though what it draws may be
   smaller inside it ([design-system.md](design-system.md)). The one exception is the strip's
-  × badge, a 32px target, so the active tile keeps its size.
+  × badge, a target 32px wide and 20 tall, so the active tile keeps its size; it sits over
+  the tile's top-right corner and reaches into the gap after it, clear of the tile's centre,
+  so a tap on the tile never closes the tab.
   In the switcher a group is one card, its colour along the top and its tabs' favicons in
   it, which are their `role="tab"` elements. A long press on a card opens its menu: Add to
   group (the groups of its workspace, or a new one with a new tab), Remove from group,
