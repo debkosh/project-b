@@ -29,6 +29,10 @@
 #include "components/crash/core/app/crashpad.h"
 #include "content/public/browser/posix_file_descriptor_info.h"
 #endif
+#if BUILDFLAG(IS_LINUX)
+#include "base/strings/number_conversions.h"
+#include "components/crash/core/app/crash_switches.h"
+#endif
 #if BUILDFLAG(IS_ANDROID)
 #include "components/crash/content/browser/crash_handler_host_linux.h"
 #endif
@@ -168,6 +172,17 @@ void ContentBrowserClient::AppendExtraCommandLineSwitches(
     base::CommandLine* command_line,
     int child_process_id) {
   block_rules::AppendTo(command_line);
+#if BUILDFLAG(IS_LINUX)
+  // A child sets the crash handler as the one process that may ptrace it, as Yama's
+  // ptrace_scope 1 asks, so the handler can read it when it crashes; it learns the
+  // handler's pid from this switch, as content_shell hands it on.
+  int fd;
+  pid_t pid;
+  if (crash_reporter::GetHandlerSocket(&fd, &pid)) {
+    command_line->AppendSwitchASCII(crash_reporter::switches::kCrashpadHandlerPid,
+                                    base::NumberToString(pid));
+  }
+#endif
 }
 
 void ContentBrowserClient::ExposeInterfacesToRenderer(

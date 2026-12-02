@@ -77,6 +77,10 @@ void Lost() {
 void Begin() {
   NetLog& s = State();
   s.exporter.reset();
+  if (!s.context) {
+    // Stopped for good.
+    return;
+  }
   s.context->GetDefaultStoragePartition()->GetNetworkContext()->CreateNetLogExporter(
       s.exporter.BindNewPipeAndPassReceiver());
   s.exporter.set_disconnect_handler(base::BindOnce(&Lost));
@@ -135,6 +139,13 @@ void FinishNetLog() {
                      Begin();
                      Finished(error == net::OK ? done : base::FilePath());
                    }));
+}
+
+void StopNetLog() {
+  NetLog& s = State();
+  s.exporter.reset();
+  s.running = s.stopping = false;
+  s.context = nullptr;
 }
 
 }  // namespace project_b
