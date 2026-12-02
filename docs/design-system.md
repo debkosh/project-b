@@ -368,9 +368,9 @@ has little room. A phone shows as much page as it can.
   pages and the tab switcher together. Compact: icons a fixed 30px square, whatever they
   stand for (a folder is the same square with a folder mark, not a grid of its contents),
   five to a row, the name one line under it with an ellipsis; a list row is one line of
-  44px, the name, then the host in `--muted` at its end. Tiles: today's 56px icons, four to
+  48px, the name, then the host in `--muted` at its end. Tiles: today's 56px icons, four to
   a row, and two-line rows. List: every section as one-line rows. The tab switcher in
-  Compact and List is a list of tabs, one 44px row each (icon, title, host, ×), a group one
+  Compact and List is a list of tabs, one 48px row each (icon, title, host, ×), a group one
   row that opens; Tiles is the grid of page pictures. A switch of the switcher's own, the
   grid and list icons at its top, changes it alone. 2026-12-02, after "tabs and bookmarks
   take too much space", from ux's pass he approved.
@@ -383,10 +383,16 @@ has little room. A phone shows as much page as it can.
 - **The new tab's Bookmarks shows the top level,** at most two rows, with All for the rest
   (the bookmark pages). A folder opens in place: the heading becomes "Bookmarks › Recipes",
   "Bookmarks" goes back, and nothing else on the page moves.
+- **A tile's name is the site's name:** the host without www. and its suffix (bank, news);
+  where two would read the same, both keep the suffix. A page's row shows its title, the
+  host `--muted` at the end, never the raw address.
+- **A row of actions never shifts:** an action that can't be used now (Back, Forward) is
+  greyed out in its place, not taken away.
+- **A sheet of choices marks the chosen one with a check** in its row, as a menu does.
 - **What is seldom used folds to one line:** the new tab's Recently closed is one row,
   "Recently closed" with its count, that opens in place; each address in it once.
-- **Segmented switches are 36px high** (Tabs · Bookmarks), their touch area 44px.
-- **A list is one 56px row per item** in Tiles density (one 44px line in Compact and List):
+- **Segmented switches are 36px high** (Tabs · Bookmarks), with 6px above and below so their touch area is 48px, Android's least.
+- **A list is one 56px row per item** in Tiles density (one 48px line in Compact and List):
   an icon or thumbnail, the name, one `--muted` line;
   a tap does the main thing (Open), and everything else is in its ⋮. No row of buttons under
   an item. A failed one carries Retry in its row. Long lists group by day under a 12px
