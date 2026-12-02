@@ -531,7 +531,8 @@ def screen_parts():
             parts["shell"] = view
         elif view.get("class") == "android.webkit.WebView":
             labels = {n.get("content-desc") for n in view.iter("node")} | {n.get("text") for n in view.iter("node")}
-            name = "shell" if view.get("text") == SHELL_TITLE else next(name for name, test in PARTS.items() if test(labels))
+            # Settings is titled so, and stays a page while its own Custom colour sheet shows.
+            name = "shell" if view.get("text") == SHELL_TITLE else "page" if view.get("text") == "Settings" else next(name for name, test in PARTS.items() if test(labels))
             # The shell under a page in full screen draws nothing, so it reads as a page too:
             # the page is the one with words in it, or failing that more in it, as a page with
             # only a field. Words under the view, not its own: its own text is its document's
@@ -1014,11 +1015,11 @@ def long_press(point):
     adb("shell", "input", "swipe", str(point[0]), str(point[1]), str(point[0]), str(point[1]), "1000")
 
 
-def small_targets():
-    """The shell's controls on screen smaller than 48dp either way, Android's least for a
-    finger, by their labels."""
+def small_targets(part="shell"):
+    """A part's controls on screen smaller than 48dp either way, Android's least for a finger,
+    by their labels."""
     density = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
-    view = screen_parts().get("shell")
+    view = screen_parts().get(part)
     small = []
     for node in view.iter("node") if view is not None else ():
         if node.get("clickable") != "true":
@@ -1068,8 +1069,14 @@ def mobile_shell():
           asked("/b") and until(lambda: find("shell", label=lambda l: (l or "").startswith("Group "))) is not None
           and find("page", label="to b") is not None)
     shot("21-strip")
-    small = small_targets()
-    check("every control of the group strip is 48dp or more each way", not small, ", ".join(small))
+    # The active tile's × badge is a 32dp target on purpose, so the tile keeps its size (ux);
+    # every other control of the strip is 48.
+    small = [t for t in small_targets() if not t.startswith("Close ")]
+    check("every control of the group strip is 48dp or more each way, but the active tile's ×", not small, ", ".join(small))
+    badge = find("shell", label=lambda l: (l or "").startswith("Close "))
+    density = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+    check("the active tile's × is a 32dp target", badge is not None and abs((box(badge)[2] - box(badge)[0]) / density - 32) < 2,
+          badge.get("bounds") if badge is not None else "none")
     tap(middle(see("shell", label="Go to Page B \U0001F642")))
     check("a tap on a favicon in the strip shows that tab", until(lambda: find("page", text="b")) is not None)
 
@@ -1090,9 +1097,17 @@ def mobile_shell():
         shot("32-menu-" + scheme)
         key(4)
         tap(middle(see("shell", kind="android.widget.Button", label=lambda l: (l or "").startswith("Group "))))
-        see("shell", text="Ungroup")
+        see("shell", label="Group options")
         shot("33-group-" + scheme)
+        press("Group options")
+        see("shell", text="Ungroup")
+        check(scheme + ": the group sheet's ⋮ gives Rename, Colour, Ungroup and Close group",
+              all(find("shell", text=n) is not None for n in ("Rename", "Colour", "Ungroup")) and find("shell", text=starts("Close group")) is not None)
+        shot("33-group-menu-" + scheme)
+        # The back key closes the menu, or, in the native shell, the sheet with it.
         key(4)
+        if until(lambda: find("shell", text="Ungroup") is None) is not None and find("shell", label="Group options") is not None:
+            key(4)
         type_in_bar("page")
         see("shell", text=lambda shown: (shown or "").startswith("Page"))
         shot("34-suggestions-" + scheme)
@@ -1102,47 +1117,45 @@ def mobile_shell():
     settings_section("Appearance", "Theme")
     tap(middle(see("settings", text="System")))
     close_settings()
-    # The × beside the active favicon in the strip closes its tab; the group keeps its last
+    # The × badge on the active tile in the strip closes its tab; the group keeps its last
     # tab, so the strip stays where it is (docs/groups.md).
     closing = see("shell", label=lambda l: (l or "").startswith("Close Page"), kind="android.widget.Button")
     gone = closing.get("content-desc")
     tap(middle(closing))
-    check("the × beside the active favicon in the strip closes its tab, and the group stays with its last tab",
+    check("the × on the active tile in the strip closes its tab, and the group stays with its last tab",
           until(lambda: find("shell", label=gone) is None) is not None
           and find("shell", label=lambda l: (l or "").startswith("Group ")) is not None, gone)
 
 
 def custom_colour():
-    """The Mobile shell's group sheet on a phone: gulal's seven hues by name, then a +, which
-    opens our Custom colour sheet, not Android's picker; a shade shows at once, and the back
-    key closes the sheet keeping it, the group's sheet still open (docs/design-system.md, On
-    a phone)."""
+    """Settings' frame colours on a phone: their + opens our Custom colour sheet, not Android's
+    picker, with Hue, five shades and Hex; a shade shows at once, and the back key closes the
+    sheet keeping it, Settings still open (docs/design-system.md, On a phone). The group sheet
+    offers the seven hues alone, behind its ⋮ (mobile_shell)."""
     launch()
     go(BASE + "/a")
     asked("/a")
-    long_press(middle(see("page", label="to b")))
-    tap(middle(see_named("shell", "In group")))
-    tap(middle(see("shell", kind="android.widget.Button", label=lambda l: (l or "").startswith("Group "))))
-    see("shell", text="Ungroup")
-    names = ("Rose", "Teal", "Olive", "Indigo", "Green", "Blue", "Purple")
-    check("the group's sheet offers the seven hues by name", all(find("shell", label=n) is not None for n in names),
-          ", ".join(n for n in names if find("shell", label=n) is None))
-    shot("40-group-sheet")
-    tap(middle(see("shell", label="Custom colour")))
+    menu("Settings")
+    settings_section("Appearance", "Theme")
+    # The frame colour it had, to give back after.
+    presets = ("None", "Teal", "Blue", "Amber", "Red", "Slate")
+    had = find("settings", label=lambda l: l in presets, checked="true")
+    tap(middle(see("settings", label="Custom colour")))
     check("its + opens the Custom colour sheet, with Hue, five shades and Hex",
-          until(lambda: named("shell", "Hue")) is not None and named("shell", "Deepest") is not None and named("shell", "Hex") is not None,
-          ", ".join(n for n in ("Hue", "Deepest", "Hex") if named("shell", n) is None))
-    small = small_targets()
+          until(lambda: named("settings", "Hue")) is not None and named("settings", "Deepest") is not None and named("settings", "Hex") is not None,
+          ", ".join(n for n in ("Hue", "Deepest", "Hex") if named("settings", n) is None))
+    small = small_targets("settings")
     check("every control of the Custom colour sheet is 48dp or more each way", not small, ", ".join(small))
     shot("41-custom-colour")
-    tap(middle(see("shell", label="Deep")))
+    tap(middle(see("settings", label="Deep")))
     time.sleep(0.5)
     key(4)
-    check("the back key closes it, and the group's sheet stays",
-          until(lambda: find("shell", label="Hue") is None) is not None and find("shell", text="Ungroup") is not None)
-    shot("42-group-custom")
-    key(4)
-    check("and then closes the group's sheet", until(lambda: find("shell", text="Ungroup") is None) is not None)
+    check("the back key closes it, and Settings stays",
+          until(lambda: find("settings", label="Hue") is None) is not None and find("settings", text="Theme") is not None)
+    shot("42-frame-custom")
+    if had is not None:
+        tap(middle(see("settings", label=had.get("content-desc"))))
+    close_settings()
 
 
 def profile_file(name, data):
