@@ -30,7 +30,7 @@
 #include "content/public/browser/posix_file_descriptor_info.h"
 #endif
 #if BUILDFLAG(IS_LINUX)
-#include "base/strings/number_conversions.h"
+#include "base/strings/string_number_conversions.h"
 #include "components/crash/core/app/crash_switches.h"
 #endif
 #if BUILDFLAG(IS_ANDROID)
