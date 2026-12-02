@@ -70,10 +70,6 @@ type Manager struct {
 	onChanged []func()
 	// edits counts the changes, for a sync's reload to tell one made while it read.
 	edits int
-	// newest is List's answer, made once after each change: the address field asks for it
-	// at every letter typed, and sorting thousands of bookmarks each time showed in its
-	// time (core/perf's big profile).
-	newest []Entry
 	// tree is the tree by folder, made once after each change (index.go).
 	tree *index
 }
@@ -218,20 +214,16 @@ func (m *Manager) Folders() []Entry {
 	return out
 }
 
-// List is every bookmark, in no folder in particular, the newest first. The list is shared
-// until the next change: a caller reads it and doesn't change it.
+// List is every bookmark, in no folder and no order in particular: the address field's
+// list, which sorts them off the main thread (suggest's prepare), where sorting 5,000 held it
+// two milliseconds at the first letter after a change (core/perf's big profile).
 func (m *Manager) List() []Entry {
-	if m.newest != nil {
-		return m.newest
-	}
 	out := []Entry{}
 	for _, e := range m.entries {
 		if e.Kind == KindBookmark {
 			out = append(out, e)
 		}
 	}
-	slices.SortStableFunc(out, func(a, b Entry) int { return cmp.Compare(b.Added, a.Added) })
-	m.newest = out
 	return out
 }
 
@@ -446,7 +438,7 @@ func (m *Manager) find(url string) int {
 // changed tells the subscribers.
 func (m *Manager) changed() {
 	m.edits++
-	m.newest, m.tree = nil, nil
+	m.tree = nil
 	for _, f := range m.onChanged {
 		f()
 	}

@@ -255,7 +255,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	// And the saved logins, likewise.
 	a.Passwords = passwords.New(st, a.Keys, checkForPassword(cfg.System, e.Post))
 	a.Sync = sync.New(st, a.Keys, e.Post, append(history.Synced(), a.Bookmarks.Synced(e.Post), a.Passkeys.Synced(func() { a.passkeysChanged() }), a.Passwords.Synced())...)
-	a.Suggest = suggest.New(a.History)
+	a.Suggest = suggest.New(a.History, e.Post)
 	a.Workspaces = workspaces.New(cfg.ProfileDir)
 	a.Pins = pins.New(cfg.ProfileDir)
 	a.ShellData = shelldata.New(cfg.ProfileDir)

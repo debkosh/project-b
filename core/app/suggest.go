@@ -60,7 +60,7 @@ func (a *App) suggestSources() suggest.Sources {
 				list := a.Bookmarks.List()
 				marks = make([]suggest.Bookmark, len(list))
 				for i, b := range list {
-					marks[i] = suggest.Bookmark{Title: b.Title, URL: b.URL}
+					marks[i] = suggest.Bookmark{Title: b.Title, URL: b.URL, Added: b.Added}
 				}
 			}
 			return marks
