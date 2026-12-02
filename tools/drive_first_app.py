@@ -57,7 +57,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from go_panics import go_panics  # noqa: E402
+from go_panics import crashes  # noqa: E402
 import links_page  # noqa: E402
 import mp4_length  # noqa: E402
 from server_kinds import SERVER_KINDS  # noqa: E402
@@ -867,19 +867,20 @@ LOG_FROM = {}
 
 
 def check_app_logs():
-    """Fails the run on a Go panic anywhere in the app's output, quits included: every check
-    passed in gate-sy while its log had a nil pointer at quit (tools/go_panics.py). Each app
-    started has gone by now; its last lines are in once its pipes have closed."""
+    """Fails the run on a Go panic or a Chromium FATAL anywhere in the app's output, quits
+    included, but those tools/go_panics.py names as asked for or known: every check passed
+    in gate-sy while its log had a nil pointer at quit. Each app started has gone by now;
+    its last lines are in once its pipes have closed."""
     for app in App.started:
         with app.cond:
             app.cond.wait_for(lambda: app.open_streams == 0, 10)
     for path, start in LOG_FROM.items():
         with open(path, errors="replace") as f:
             f.seek(start)
-            found = go_panics(f.read().splitlines())
+            found = crashes(f.read().splitlines())
         for stack in found:
             print(stack, flush=True)
-        check(f"no Go panic in {os.path.basename(os.path.dirname(path))}/app.log", not found,
+        check(f"no Go panic or Chromium FATAL in {os.path.basename(os.path.dirname(path))}/app.log", not found,
               "; ".join(s.splitlines()[0] for s in found))
 
 

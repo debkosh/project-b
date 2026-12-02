@@ -36,7 +36,7 @@ import zipfile
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from go_panics import go_panics  # noqa: E402
+from go_panics import crashes  # noqa: E402
 import links_page  # noqa: E402
 import mp4_length  # noqa: E402
 import web_features  # noqa: E402
@@ -4295,12 +4295,13 @@ def main():
     if "Success" not in install_apk(APK):
         sys.exit("can't install %s" % APK)
     clear_data()
-    # Go writes a panic to Android's log under the tag Go, never to a file the driver reads,
-    # and parts clear the log: the run keeps every Go line from its start, read live through
-    # a pipe, and fails on a panic among them, one at a quit too (tools/go_panics.py).
+    # Go writes a panic to Android's log under the tag Go, and Chromium a FATAL under chromium,
+    # never to a file the driver reads, and parts clear the log: the run keeps every such
+    # line from its start, read live through a pipe, and fails on one, at a quit too, but
+    # those tools/go_panics.py names as asked for or known.
     adb("logcat", "-c")
     go_lines = []
-    go_reader = subprocess.Popen(ADB + ["logcat", "-v", "raw", "-T", "1", "-s", "Go:*"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
+    go_reader = subprocess.Popen(ADB + ["logcat", "-v", "raw", "-T", "1", "-s", "Go:*", "chromium:F"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
     go_thread = threading.Thread(target=lambda: go_lines.extend(line.rstrip("\n") for line in go_reader.stdout), daemon=True)
     go_thread.start()
     atexit.register(go_reader.kill)
@@ -4327,10 +4328,10 @@ def main():
     go_thread.join(5)
     with open(OUT + "/go.log", "w") as f:
         f.write("\n".join(go_lines) + "\n")
-    found = go_panics(go_lines)
+    found = crashes(go_lines)
     for stack in found:
         print(stack, flush=True)
-    check("no Go panic in Android's log", not found, "; ".join(p.splitlines()[0] for p in found))
+    check("no Go panic or Chromium FATAL in Android's log", not found, "; ".join(p.splitlines()[0] for p in found))
 
     failed = [r for r in results if not r[1]]
     print("\n%d checks, %d failed" % (len(results), len(failed)))
