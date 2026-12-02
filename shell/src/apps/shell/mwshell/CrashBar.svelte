@@ -1,14 +1,15 @@
 <script>
-  import { crashLine, crashPaths, send, shell, state } from '@/sdk/svelte.svelte.js';
+  import { crashPaths, send, shell, state } from '@/sdk/svelte.svelte.js';
 
-  // The last run's crash, in a line over the toolbar until it is dismissed, with Details,
-  // which opens the whole report in a tab, to read before choosing to share or save it
-  // there (docs/crash-and-error-reports.md).
+  // The last run's crash, in a line over the toolbar until it is dismissed: a sentence that
+  // fits its line (docs/design-system.md), with Details, which opens the whole report in a
+  // tab, to read before choosing to share or save it there
+  // (docs/crash-and-error-reports.md).
 </script>
 
 {#if state.crashLog}
   <div class="crash" use:shell title={crashPaths(state)}>
-    <span role="status">Project B crashed last time. {crashLine(state)}</span>
+    <span role="status">Project B crashed last time</span>
     <button class="text-button quiet" onclick={() => send({ t: 'crashDetails' })}>Details</button>
     <button class="text-button quiet" onclick={() => send({ t: 'dismissCrash' })}>Dismiss</button>
   </div>

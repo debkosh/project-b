@@ -2,6 +2,7 @@
 import { computed, reactive, watchEffect } from 'vue';
 import { paintTheme } from '@/theme.js';
 import { phone } from '@/phone.js';
+import { nameParts, vCutMiddle } from '@/ui/downloads.js';
 import { act, clear, state } from './state.js';
 import { status } from './words.js';
 import PhoneDownloads from './PhoneDownloads.vue';
@@ -51,11 +52,11 @@ const share = (d) => (d.total > 0 ? Math.min(1, d.received / d.total) : 0);
         <li v-for="d in state.downloads" :key="d.id" class="row" role="listitem" :aria-label="d.name" :class="d.state">
           <svg class="mark" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h6.5L18 8v12.5H7zM13.5 3.5V8H18" /></svg>
           <button v-if="d.state === 'done'" type="button" class="lines go" :title="d.path" @click="act(d.id, 'open')">
-            <span class="name">{{ d.name }}</span>
+            <span v-cut-middle class="name cut-middle"><span>{{ nameParts(d.name)[0] }}</span><span>{{ nameParts(d.name)[1] }}</span></span>
             <span class="status">{{ status(d) }}</span>
           </button>
           <span v-else class="lines">
-            <span class="name">{{ d.name }}</span>
+            <span v-cut-middle class="name cut-middle"><span>{{ nameParts(d.name)[0] }}</span><span>{{ nameParts(d.name)[1] }}</span></span>
             <span class="status">{{ status(d) }}</span>
             <span v-if="d.state === 'progress'" class="bar" :class="{ unknown: d.total <= 0 }"><i :style="{ width: d.total > 0 ? `${share(d) * 100}%` : '' }"></i></span>
           </span>

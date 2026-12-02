@@ -1,27 +1,22 @@
 <script setup>
-import { crashLine, crashPaths, send, state } from '@/sdk/vue.js';
+import { crashPaths, send, state } from '@/sdk/vue.js';
 
-// Says the last run crashed, where its log is and, on the Mac, where macOS's report is, until the user
-// closes it. Go decides whether there is one. Details opens the whole report in a tab, to
-// read before choosing to share or save it there (docs/crash-and-error-reports.md).
-function close() {
-  send({ t: 'dismissCrash' });
-}
+// Says the last run crashed, in a sentence that fits its line, until the user dismisses it;
+// where its log is and, on the Mac, macOS's report, on pointing at it. Go decides whether
+// there is one. Details opens the whole report in a tab, to read before choosing to share
+// or save it there (docs/crash-and-error-reports.md).
 </script>
 
 <template>
   <div v-if="state.crashLog" v-shell class="crash" role="status">
-    <span :title="crashPaths()">Project B crashed last time. {{ crashLine() }}</span>
-    <button class="share" type="button" @click="send({ t: 'crashDetails' })">Details</button>
-    <button class="close" type="button" aria-label="Close" @click="close">
-      <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68"/></svg>
-    </button>
+    <span :title="crashPaths()">Project B crashed last time</span>
+    <button class="word" type="button" @click="send({ t: 'crashDetails' })">Details</button>
+    <button class="word" type="button" @click="send({ t: 'dismissCrash' })">Dismiss</button>
   </div>
 </template>
 
 <style scoped>
-/* A strip of its own above the page, the page's width, with a tab's close button at its
-   end. It wraps, so both paths show whole. */
+/* A strip of its own above the page, the page's width, its sentence on one line. */
 .crash {
   flex: none;
   display: flex;
@@ -40,10 +35,12 @@ function close() {
 .crash span {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.share {
+.word {
   flex: none;
   height: 20px;
   padding: 0 8px;
@@ -55,31 +52,11 @@ function close() {
   font-size: calc(12 * var(--capped-rem) / 16);
 }
 
-.share:hover {
+.word:hover {
   background: var(--accent-tint);
 }
 
-.close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.close:hover {
-  background: var(--press);
-  color: var(--text);
-}
-
-.close:focus-visible {
+.word:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }

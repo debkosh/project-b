@@ -22,9 +22,11 @@ const { check, regions, settle, until } = lib;
   check('the last run\'s crash notice offers Details', await until(() => details.isVisible(), 10000));
   check('and no longer Share report or Save report, which are on the Report page', (await w.ui.getByRole('button', { name: /^(Share|Save) report$/ }).count()) === 0);
   const said = () => w.ui.getByRole('status').filter({ hasText: 'crashed last time' }).textContent();
-  check('on the Mac it names the log and macOS\'s reports by name, not by path', /The log is crash-[^/]*\.log, macOS's report/.test(await said()), await said());
+  check('its sentence fits its line: it says the app crashed last time, with Details and Dismiss, and no path', /^\s*Project B crashed last time\s*Details\s*Dismiss\s*$/.test(await said()), await said());
+  const line = await w.ui.getByRole('status').filter({ hasText: 'crashed last time' }).locator('span').first().evaluate((e) => ({ fits: e.scrollWidth <= e.clientWidth, lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)) }));
+  check('and it is one line, none of it cut', line.fits && line.lines === 1, JSON.stringify(line));
   const paths = await w.ui.getByRole('status').filter({ hasText: 'crashed last time' }).locator('[title]').first().getAttribute('title').catch(() => '');
-  check('with the whole paths in its tooltip', paths.includes(lib.profile) && paths.includes('/crash-'), paths);
+  check('with the whole paths in its tooltip, the log\'s and macOS\'s report\'s', paths.includes(lib.profile) && paths.includes('/crash-') && paths.split('\n').length === 2, paths);
   await details.click(); // does: crashDetails
   check('Details opens the Report tab, and it is the active one', await until(async () => {
     const r = await regions();
@@ -52,12 +54,22 @@ const { check, regions, settle, until } = lib;
   check('the Downloads panel opens by itself with the report in it, as the app\'s own',
     await until(async () => (await panel.getByRole('listitem').first().textContent().catch(() => '')).includes(path.basename(saved))),
     await panel.textContent().catch(() => ''));
+  // A long name is cut in the middle: its end, the last 12 characters with the extension,
+  // shows whole, and the name still reads whole.
+  const cut = await panel.getByRole('listitem').first().locator('.name').evaluate((e) => {
+    const [head, tail] = e.children;
+    const box = e.getBoundingClientRect();
+    const end = tail.getBoundingClientRect();
+    return { whole: e.textContent, tail: tail.textContent, cut: head.scrollWidth > head.clientWidth, shown: end.right <= box.right + 0.5 && end.width > 0, join: getComputedStyle(tail, '::before').content, gap: head.clientWidth - Number.parseFloat(head.style.width) };
+  });
+  check('a long name is cut in the middle, its last 12 characters and extension whole', cut.whole === path.basename(saved) && cut.tail === path.basename(saved).slice(-12) && cut.cut && cut.shown, JSON.stringify(cut));
+  check('joined by an ellipsis with no gap: the start is as wide as its letters that fit', cut.join === '"…"' && Math.abs(cut.gap) < 1, JSON.stringify(cut));
   await report.close();
   // Its Close takes the notice away, and Go forgets the crash: a reload of the shell brings no notice.
   await w.page.keyboard.press('Escape');
   const notice = w.ui.getByRole('status').filter({ hasText: 'crashed last time' });
-  await notice.getByRole('button', { name: 'Close' }).click(); // does: dismissCrash
-  check('its Close takes the crash notice away', await until(async () => !(await details.isVisible())));
+  await notice.getByRole('button', { name: 'Dismiss' }).click(); // does: dismissCrash
+  check('its Dismiss takes the crash notice away', await until(async () => !(await details.isVisible())));
   await w.page.reload();
   await settle(w.page);
   check('and it stays away when the shell loads again, as Go has forgotten the crash',
@@ -71,10 +83,8 @@ const { check, regions, settle, until } = lib;
   await lib.start(['-use=pbshell', '-platform=linux']);
   const lw = await lib.openWindow(browser);
   const linuxNotice = lw.ui.getByRole('status').filter({ hasText: 'crashed last time' });
-  check('on Linux the notice names the log and no macOS report', await until(async () => {
-    const t = (await linuxNotice.textContent().catch(() => '')) || '';
-    return /The log is crash-[^/]*\.log$/.test(t.trim().split('\n')[0].replace(/Details.*/, '').trim()) && !t.includes('macOS');
-  }, 10000), await linuxNotice.textContent().catch(() => ''));
+  const linuxPaths = () => linuxNotice.locator('[title]').first().getAttribute('title').catch(() => '');
+  check('on Linux the notice\'s tooltip names the log alone, no macOS report', await until(async () => /\/crash-[^/]*\.log$/.test((await linuxPaths()) || ''), 10000), await linuxPaths());
   await lw.page.close();
   await lib.stop();
 
