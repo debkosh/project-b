@@ -4749,7 +4749,9 @@ def filling_checks():
     time.sleep(3)
     check("the sign-up, gone through, asks nothing more", not app.js("!!document.querySelector('[role=dialog][aria-label$=\"password?\"]')"))
     click(app, "[data-site-passwords-key]")
-    app.wait(f"!!{PASSWORDS}", 10)
+    # The panel draws Manage passwords… at once and its rows as Go answers, which move it down:
+    # a click aimed before the rows lands on a row.
+    app.wait(f"!!{PASSWORDS} && {PASSWORDS}.querySelectorAll('.ui-site-passwords-row').length >= 2", 10)
     click(app, ".ui-site-passwords-manage")  # does: passwordsManage
     deadline = time.time() + 15
     listed = []
