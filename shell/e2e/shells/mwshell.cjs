@@ -657,8 +657,11 @@ const H = 915;
   await page.waitForTimeout(300);
   check('a tap on the active tile does nothing, so a second tap closes nothing', (await regions()).active === g2 && (await stripTabs.count()) === 3);
   const badge = await strip.getByRole('button', { name: /^Close / }).boundingBox();
-  check('its × is a 32px target over the ring\'s corner', Math.round(badge.width) === 32 && Math.round(badge.height) === 32);
-  await strip.getByRole('button', { name: /^Close / }).tap();
+  const tileAt = await stripTabs.nth(1).boundingBox();
+  check('its × is a target 32px wide and 20 tall over the ring\'s corner, clear of the tile\'s centre',
+    Math.round(badge.width) === 32 && Math.round(badge.height) === 20 && badge.y + badge.height < tileAt.y + tileAt.height / 2, JSON.stringify(badge));
+  // A tap on its circle, 14 by 8 into the target.
+  await strip.getByRole('button', { name: /^Close / }).tap({ position: { x: 14, y: 8 } });
   check('the × closes it, and the strip goes to the next in the group', await until(async () => (await regions()).active === g3 && (await stripTabs.count()) === 2));
   await stripTabs.last().click({ button: 'right' });
   check('a long press on a favicon gives its card\'s menu, closing nothing', await until(() => cardMenu.isVisible()) && (await stripTabs.count()) === 2);
