@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"projectb/engine"
+	"projectb/mockengine"
+	"projectb/sites"
 )
 
 func actionIDs(n *Notice) []string {
@@ -233,6 +235,25 @@ func TestAQUICFailureOffersHTTP3OffForItsSite(t *testing.T) {
 	} {
 		if ids := actionIDs(fail(u, code)); len(ids) != 1 {
 			t.Errorf("%s %s: %v", u, code, ids)
+		}
+	}
+}
+
+// A notice names a site as every shell does, by the engine's name for it: in its own letters,
+// or its xn-- form for a lookalike (docs/ux-guide.md, "Site names").
+func TestANoticeNamesASiteByTheEnginesName(t *testing.T) {
+	sites.SetNamer(mockengine.New().SiteName)
+	defer sites.SetNamer(nil)
+	for address, want := range map[string]string{
+		"https://www.xn--mnchen-3ya.example/": "Can't find münchen.example",
+		"https://xn--exmple-4nf.com/":         "Can't find xn--exmple-4nf.com",
+	} {
+		m := oneWindow(&fakeEngine{})
+		id := m.Create(1)
+		m.HandleNavigationStarting(id, 1, address)
+		m.HandleNavigationFailed(id, 1, address, engine.FailNotFound, "ERR_NAME_NOT_RESOLVED")
+		if tab, _ := m.Get(id); tab.Notice == nil || tab.Notice.Title != want {
+			t.Errorf("%s: notice %+v, want %q", address, tab.Notice, want)
 		}
 	}
 }
