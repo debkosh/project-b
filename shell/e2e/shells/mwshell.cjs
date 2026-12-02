@@ -18,6 +18,9 @@ const H = 915;
 
 (async () => {
   fs.writeFileSync(path.join(lib.profile, 'workspaces.json'), JSON.stringify({ workspaces: [{ id: '0a1b2c3d', name: 'Work', color: '#3470d0' }] }));
+  // Tiles, the density whose new tab and switcher these checks were written for; Compact and
+  // List have their own part.
+  fs.writeFileSync(path.join(lib.profile, 'prefs.json'), JSON.stringify({ density: 'tiles' }));
   await lib.start([`-use=${id}`]);
   const browser = await chromium.launch();
   const w = await lib.openWindow(browser, { viewport: { width: W, height: H }, hasTouch: true });
@@ -179,12 +182,12 @@ const H = 915;
   // Shaped for a phone: the page's actions in a row, a flat list, the places as tiles,
   // Settings, and More last (docs/shells.md, "The menu sheet").
   const menuItem = (name) => menu.getByRole('menuitem', { name, exact: true });
-  const actionRow = () => menu.locator('.actions button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  const actionRow = () => menu.locator('.actions').first().locator('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   check('its row of the page\'s actions: Back, Forward, Bookmark, Reload and New tab', await until(async () => JSON.stringify(await actionRow()) === JSON.stringify(['Back', 'Forward', 'Bookmark', 'Reload', 'New Tab'])), JSON.stringify(await actionRow()));
-  check('then the flat list: Print…, which Go\'s menu lifts to its top, Find in page, and Workspaces, as there are two', await until(async () => JSON.stringify(await menu.getByRole('menu', { name: 'Page' }).getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))) === JSON.stringify(['Print…', 'Find in page', 'Workspaces'])),
+  check('then the flat list: Workspaces, as there are two', await until(async () => JSON.stringify(await menu.getByRole('menu', { name: 'Page' }).getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))) === JSON.stringify(['Workspaces'])),
     JSON.stringify(await menu.getByRole('menu', { name: 'Page' }).getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))));
   const tileRow = menu.getByRole('menu', { name: 'Places' }).getByRole('menuitem');
-  check('then History, Bookmarks and Downloads as tiles in one row', JSON.stringify(await tileRow.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))) === JSON.stringify(['History', 'Bookmarks', 'Downloads']) &&
+  check('History, Bookmarks, Downloads, Find and Print are a second row of icon tiles, named whole', JSON.stringify(await tileRow.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))) === JSON.stringify(['History', 'Bookmarks', 'Downloads', 'Find in page', 'Print…']) &&
     new Set(await tileRow.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))).size === 1);
   check('then Settings, and More last', JSON.stringify(await menu.getByRole('menu', { name: 'App' }).getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))) === JSON.stringify(['Settings', 'More']));
   check('and none of the menu bar\'s menus at its top level', (await menuItem('File').count()) === 0 && (await menuItem('View').count()) === 0);
@@ -467,11 +470,13 @@ const H = 915;
   await cards.first().getByRole('button', { name: /^Close / }).tap();
   check('closing the last tab leaves one new tab, with the new tab page, and shuts the switcher', await until(async () =>
     (await regions()).tabs.length === 1 && (await regions()).active !== lastOne.id && (await active()).url === '' && await newTabPage() && !(await switcher.isVisible())), JSON.stringify((await regions()).tabs));
+  await until(() => ui.getByRole('button', { name: /^Recently closed/ }).isVisible());
+  await ui.getByRole('button', { name: /^Recently closed/ }).tap();
   const closedRows = ui.getByRole('group', { name: 'Recently closed' }).getByRole('button');
-  check('its page lists that tab first under Recently closed, by its title and host', await until(async () =>
+  check('its page lists that tab first under Recently closed, folded to a row that opens in place, by its title and host', await until(async () =>
     (await closedRows.count()) >= 1 && (await closedRows.count()) <= 3 && (await closedRows.first().innerText()).includes(new URL(lastOne.url).host)), await ui.getByRole('region', { name: 'New tab' }).innerText().catch(() => ''));
   const row = await closedRows.first().boundingBox();
-  check('each row 56px high', Math.round(row.height) === 56, JSON.stringify(row));
+  check('each row one line, 48px high', Math.round(row.height) === 48, JSON.stringify(row));
   await shots('new-tab-closed');
   await closedRows.first().tap();
   check('a tap on the row reopens the tab, and the new tab it was chosen on goes', await until(async () =>
@@ -1678,6 +1683,50 @@ const H = 915;
     JSON.stringify({ page: await pageNow(), bar: await box('.marks-bar') }));
   await setPref('bookmarksBar', false);
   check('off, it goes and the page has its room', await until(async () => (await marksBar.count()) === 0 && (await pageNow()).y === topWithMarks.y - 49));
+
+  // Compact and List (docs/design-system.md, On a phone). Compact: the new tab's sites and
+  // bookmarks 30px squares, five to a row, a one-line name under each; a folder opens in
+  // place, its path in the heading, Bookmarks a way back. A section's ⋯ chooses the density;
+  // List makes every section one-line rows of 48px and the switcher a list of 48px rows, and
+  // the switcher's Grid button changes it alone.
+  await setPref('addressBarPosition', 'bottom');
+  await setPref('bookmarksNewTab', true);
+  await fire('menu', 'tab.new');
+  const dense = ui.getByRole('region', { name: 'New tab' });
+  await until(() => dense.isVisible());
+  await setPref('density', 'compact');
+  await until(async () => (await dense.getAttribute('data-density')) === 'compact');
+  const smallMarks = dense.locator('.tiles.five').first().locator('.tile.small .mark');
+  check('Compact: the sites are 30px squares, five to a row at most', await until(async () => (await smallMarks.count()) > 0 && (await smallMarks.count()) <= 5) &&
+    Math.round((await smallMarks.first().boundingBox()).width) === 30, String(await smallMarks.count()));
+  const smallNames = await dense.locator('.tile.small .name').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  check('each name one line', smallNames.length > 0 && smallNames.every((h) => h < 20), JSON.stringify(smallNames));
+  check('the folders are squares with a folder mark', await until(async () => (await dense.locator('.tile.small .folder.small svg').count()) >= 1));
+  await dense.locator('.tile.small').filter({ hasText: 'Recipes' }).tap();
+  check('a folder opens in place, its path in the heading', await until(async () => (await dense.locator('.path').innerText()).replace(/\s+/g, ' ').includes('Bookmarks › Recipes')),
+    await dense.locator('.path').innerText());
+  await dense.locator('.path').getByRole('button', { name: 'Bookmarks' }).tap();
+  check('and Bookmarks in it goes back to the top', await until(async () => !(await dense.locator('.path').innerText()).includes('Recipes')));
+  await dense.getByRole('button', { name: 'Density' }).first().tap();
+  const densitySheet = ui.getByRole('dialog', { name: 'Density' });
+  check('a section\'s ⋯ opens Density, Compact chosen', await until(() => densitySheet.isVisible()) &&
+    (await densitySheet.getByRole('menuitem', { name: 'Compact' }).getAttribute('aria-current')) === 'page');
+  await densitySheet.getByRole('menuitem', { name: 'List' }).tap();
+  check('List there makes every section one-line rows of 48px', await until(async () => (await dense.getAttribute('data-density')) === 'list') &&
+    await until(async () => {
+      const hs = await dense.locator('.row.line').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+      return hs.length > 0 && hs.every((h) => h === 48);
+    }));
+  await tabsButton.tap();
+  await until(() => switcher.isVisible());
+  check('and the switcher a list, one 48px row a tab', await until(async () => Math.round((await cards.first().boundingBox()).height) === 48));
+  await switcher.getByRole('button', { name: 'Grid', exact: true }).tap();
+  const prefsNow = () => JSON.parse(fs.readFileSync(path.join(lib.profile, 'prefs.json'), 'utf8'));
+  check('its Grid button makes it the grid alone, the density still List', await until(() => prefsNow().switcherView === 'grid' && prefsNow().density === 'list') &&
+    await until(async () => Math.round((await cards.first().boundingBox()).height) > 48));
+  await switcher.getByRole('button', { name: 'List', exact: true }).tap();
+  await page.keyboard.press('Escape');
+  await setPref('density', 'tiles');
 
   // A tab's picture is let go as the tab closes, so one on its way then fails to load, and
   // its card, gone or going, shows the favicon: not an error.
