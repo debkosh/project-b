@@ -66,8 +66,8 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
             if (now != group.optString("name")) change(JSONObject().put("name", now))
         }
         setOnFocusChangeListener { _, has -> if (!has) save() }
-        setOnEditorActionListener { v, _, _ -> save(); v.clearFocus(); false }
     }
+    onEnter(name) { name.clearFocus() }
     row.addView(name, LinearLayout.LayoutParams(0, row.dp(48), 1f))
     c.addView(row)
 
@@ -330,11 +330,14 @@ private fun nameField(s: Sheet, palette: Palette, r: HeldRow) {
         background = rounded(palette.surface, dpf(8), palette.line, dp(1))
         setPadding(dp(12), 0, dp(12), 0)
     }
+    var answered = false
     fun save() {
+        if (answered) return
+        answered = true
         val now = field.text.toString().trim()
         if (now.isNotEmpty() && now != r.name) r.run(now) else r.run("")
     }
-    field.setOnEditorActionListener { _, _, _ -> save(); true }
+    onEnter(field) { save() }
     val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     box.setPadding(box.dp(16), box.dp(8), box.dp(16), 0)
     box.addView(field, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, box.dp(48)))
@@ -545,7 +548,7 @@ fun bookmarkSheet(s: Sheet, palette: Palette, bookmark: JSONObject, added: Boole
     }
     fun done() = save(name.text.toString().trim(), parent)
     // Done on the keyboard, or Enter on one plugged in.
-    name.setOnEditorActionListener { _, _, _ -> done(); true }
+    onEnter(name) { done() }
     c.addView(name, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, name.dp(48)).apply {
         marginStart = name.dp(20); marginEnd = name.dp(20); bottomMargin = name.dp(12)
     })

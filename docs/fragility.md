@@ -1385,3 +1385,27 @@ the item's partition list before and after the update.
   wait.
 - **Guard:** the same tests, which pass 40 times in a row under `-race` with three more test
   runs beside them, and failed 7 times in 20 such runs before.
+
+## Enter in the native Rename field saved nothing, 2026-12-02
+
+- **Seen:** drive_android's holds missed "mkshell: its Rename names the group" twice on
+  Android 16 (gate-ol, gate-pw), about 2 in 6 gates' runs there: the Rename sheet stayed up
+  with the typed name in its field, and Cancel drawn pressed. bookmark_star's native Enter
+  in the bookmark's name missed the same way on Android 16 in 0.3.13 (2 in 4).
+- **Cause:** the native shell's fields that act on Enter (Rename, the bookmark's name, a
+  group's name, the address, Find in page, a page's prompt and sign-in) acted only from
+  their editor action, which a TextView calls on Enter's press. When the press didn't reach
+  the field (most likely the soft keyboard took it, to commit the text it was still
+  composing), the release did, and nothing was done. With the soft keyboard up, a
+  single-line field's default on Enter's release also moved the focus to the next view
+  down, Cancel, a clickable TextView and so focusable; with a key device attached (the
+  forced trigger below) the focus stayed.
+- **Seam:** a hardware or injected Enter against the soft keyboard, which sees keys first.
+- **Fix:** the rename-enter branch: `onEnter` in `Ui.kt`, which every such field uses, takes
+  both edges of a key's Enter and acts on the release, and acts on the keyboard's action
+  (Done, Go, Search), which has no key event. The Rename field also acts once only.
+- **Guard:** holds' Rename step and bookmark_star, which press Enter (keyevent 66) and must
+  not tap Save or Done, so a field that doesn't act on Enter still fails there. The forced
+  trigger, a release alone, needs root and Android's `uinput` tool for a key device with
+  Enter (the emulators have none): a scratch probe in the 2026-12-02 runs, not in the
+  driver; on main's code the sheet stayed up, a whole Enter closed it.
