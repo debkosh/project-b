@@ -728,9 +728,10 @@ typedef struct PBEngineCalls {
   // signal, Chromium's message and the crashing thread's frames. Never NULL; the caller
   // frees it with free_string.
   char* (*crash_dumps)(int32_t newest);
-  // Frees a string the adapter returned, with the allocator that made it: the content
-  // library's, which on Android is Chromium's own and not the C library's, whose free
-  // aborts on it.
+  // Frees a string the adapter returned, crash_dumps' and the extensions' list, with the
+  // allocator that made it: the content library's, which on Android is Chromium's own and
+  // not the C library's, whose free aborts on it. tools/abi_frees.py checks that Go frees
+  // nothing of the adapter's with C.free, and the adapter nothing of Go's with free().
   void (*free_string)(char* s);
 } PBEngineCalls;
 
@@ -763,7 +764,7 @@ typedef struct PBGoCalls {
   // thread, 1 a panic there, 2 a nil dereference in a new goroutine, 3 a nil
   // dereference in C called from Go.
   void (*crash)(int32_t kind);
-  // Returns a string the caller frees with free().
+  // Returns a string the caller frees with free below.
   char* (*go_stats)(void);
   // One of the shell's built files, which Go holds (core/shellfiles), by its name under the
   // shell's folder, as "settings/index.html" or "shell/pbshell/pbshell.js": its bytes,

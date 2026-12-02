@@ -40,7 +40,7 @@ typedef struct PBExtensionCalls {
   void (*uninstall)(const char* id);
   void (*set_enabled)(const char* id, int on);
   // Every installed extension, as a JSON list of Go's engine.Extension. The caller frees
-  // it with free().
+  // it with PBEngineCalls' free_string.
   char* (*list)(void);
   void (*dispatch_event)(const char* id, const char* event, const char* args_json);
   // Over a window, under the anchor in its shell's coordinates, y measured down from
