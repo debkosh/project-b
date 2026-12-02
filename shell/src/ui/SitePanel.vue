@@ -8,7 +8,8 @@ import { pushEscape } from './escape.js';
 // page, for the active tab's site. Its host and connection; the ad blocker, with what it
 // kept from this page; whether sparks run on the site; links to other sites; pop-ups, with
 // those blocked on this page and Open it; the permissions; HTTP/3, at the foot;
-// and Details, to settings. Every change goes to Go, which answers with the site's new
+// and Details, to settings. A choice sits on its row's right, and a permission's state is a
+// status word in --muted (docs/design-system.md). Every change goes to Go, which answers with the site's new
 // settings. The root floats over the page: the caller marks it the shell's, places it, and
 // closes it on close (Escape, Details).
 const props = defineProps({ tab: Object, site: Object });
@@ -120,13 +121,13 @@ onUnmounted(() => pop());
           @change="setSparks($event.target.checked)"
         />
       </label>
-      <div v-if="links" class="ui-site-row stacked">
+      <div v-if="links" class="ui-site-row">
         <span class="ui-site-text">
           <span id="ui-site-links">Links to other sites</span>
         </span>
         <Segmented :model-value="links.value" :options="linkChoices" label="Links to other sites" @update:model-value="(v) => setSiteSetting(origin, 'links', v)" />
       </div>
-      <div v-if="popups" class="ui-site-row stacked">
+      <div v-if="popups" class="ui-site-row">
         <span class="ui-site-text">
           <span>Pop-ups</span>
           <small v-if="tab.popupsBlocked" id="ui-site-popups-note">{{ popupsNote(tab) }}</small>
@@ -137,14 +138,13 @@ onUnmounted(() => pop());
     </div>
 
     <div v-if="permissions.length" class="ui-site-group" role="group" aria-label="Permissions">
-      <p class="ui-site-label">Permissions</p>
       <div v-for="p in permissions" :key="p.kind" class="ui-site-row">
         <span class="ui-site-text">
           <span>{{ p.title }}</span>
           <small v-if="osOffNote(p)">{{ osOffNote(p) }}</small>
         </span>
         <button v-if="osOffNote(p)" type="button" class="text-button" @click="openMediaSettings(p.kind)">Open settings</button>
-        <span class="ui-site-value" :class="p.value">{{ permissionWord(p.value) }}</span>
+        <span class="ui-site-value">{{ permissionWord(p.value) }}</span>
       </div>
     </div>
 
@@ -223,16 +223,6 @@ onUnmounted(() => pop());
   padding: 4px 0;
 }
 
-.ui-site-label {
-  margin: 0;
-  padding: 8px 16px 2px;
-  font-size: calc(11rem / 16);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
 .ui-site-row {
   display: flex;
   align-items: center;
@@ -240,12 +230,6 @@ onUnmounted(() => pop());
   min-height: 40px;
   padding: 4px 16px;
   font-size: calc(13rem / 16);
-}
-
-/* A control that doesn't fit beside its label wraps under it, the gap only then. */
-.ui-site-row.stacked {
-  flex-wrap: wrap;
-  row-gap: 8px;
 }
 
 /* An action on a line of its own under a note, in the note's size. */
@@ -275,14 +259,6 @@ onUnmounted(() => pop());
 .ui-site-value {
   font-size: calc(12rem / 16);
   color: var(--muted);
-}
-
-.ui-site-value.allow {
-  color: var(--icon);
-}
-
-.ui-site-value.block {
-  color: var(--danger);
 }
 
 .ui-site-foot {
