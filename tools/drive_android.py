@@ -403,7 +403,8 @@ PAGES["/upload"] = ("<title>Upload</title><input type=file id=f style='position:
                     "f.onchange = () => fetch('/said?file=' + encodeURIComponent([...f.files].map(x => x.name + ':' + x.size).join(',')));"
                     "f.oncancel = () => fetch('/said?cancelled');</script>")
 PAGES["/full"] = ("<title>Full</title><button id=f style='position:fixed;inset:0;width:100%;height:100%;font-size:40px;border:0;background:#2e9d5b;color:#fff'>full</button><script>"
-                  "const size = () => document.fullscreenElement && fetch('/full-size?' + Math.round(visualViewport.width * devicePixelRatio) + 'x' + Math.round(visualViewport.height * devicePixelRatio));"
+                  "let n = 0;"
+                  "const size = () => document.fullscreenElement && fetch('/full-size?' + Math.round(visualViewport.width * devicePixelRatio) + 'x' + Math.round(visualViewport.height * devicePixelRatio) + 'x' + ++n);"
                   "f.onclick = () => document.documentElement.requestFullscreen().then(() => fetch('/full-on')).then(size);"
                   "visualViewport.onresize = size;"
                   "document.onfullscreenchange = () => document.fullscreenElement || fetch('/full-off');</script>")
@@ -2230,7 +2231,11 @@ def page_full_screen():
     # drawn there. The page says its own size, and the screen's top and bottom rows show
     # its colour, not a bar's or the shell's.
     width, height = screen_size()
-    sizes = lambda: [tuple(map(int, s.split("?")[1].split("x"))) for s in served if s.startswith("/full-size?")]
+    # Each size goes in its own fetch, and the fetches can reach us out of order: on Android 10
+    # (gate-gp) 2275, 2401, then 2275 again, an earlier one last. The page numbers them, so the
+    # size it read last is the one with the highest number, whichever came in last.
+    sizes = lambda: [tuple(map(int, s.split("?")[1].split("x")))[:2] for s in
+                     sorted((s for s in served if s.startswith("/full-size?")), key=lambda s: int(s.rsplit("x", 1)[1]))]
     whole = lambda: bool(sizes()) and all(abs(a - b) <= 2 for a, b in zip(sizes()[-1], (width, height)))
     green = lambda c: all(abs(a - b) < 10 for a, b in zip(c, (0x2e, 0x9d, 0x5b)))
     edges = lambda: [pixel_at(x, y) for x in (2, width // 2, width - 3) for y in (2, height - 3)]
