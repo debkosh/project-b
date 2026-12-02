@@ -284,6 +284,9 @@ func Start(e engine.Engine, cfg Config) *App {
 	})
 	// A downloaded page, PDF, image or text opens in a tab here; anything else goes to the OS.
 	a.Downloads.OpenHere(func(address string) {
+		if a.noWindow() {
+			return
+		}
 		a.Window.Request(a.Tabs.Front(), engine.WindowFront)
 		a.Tabs.Open(address)
 	})
@@ -784,6 +787,9 @@ func (a *App) ActivateRequested(tab engine.TabID) {
 // URL opens in a new tab there, but a project-b: link, which OpenAppLink takes.
 func (a *App) Handover(urls []string) {
 	timeline.Infof("a copy started on this profile handed over %d URLs", len(urls))
+	if a.noWindow() {
+		return
+	}
 	a.Window.Request(a.Tabs.Front(), engine.WindowFront)
 	for _, u := range urls {
 		if isAppLink(u) {
@@ -807,6 +813,9 @@ func themeOf(t string) engine.Theme {
 
 // Key hands a key press to the commands manager, which decides what it runs.
 func (a *App) Key(k engine.Key, phase engine.KeyPhase, in engine.Surface) bool {
+	if a.noWindow() {
+		return false
+	}
 	a.keyIn = in
 	// Escape leaves a page's full screen before the page sees it.
 	if phase == engine.KeyBeforePage && a.fulls.key(k) {
@@ -819,7 +828,17 @@ func (a *App) Key(k engine.Key, phase engine.KeyPhase, in engine.Surface) bool {
 
 func (a *App) ModsChanged(m engine.Mods) { a.Commands.ModsChanged(m) }
 
-func (a *App) MenuChosen(action string) { a.Commands.Run(action) }
+func (a *App) MenuChosen(action string) {
+	if a.noWindow() {
+		return
+	}
+	a.Commands.Run(action)
+}
+
+// noWindow says the last window has closed, which quits: the app is ending, and what still
+// arrives on a later turn, a key, a menu's item, a link handed over or a download to open,
+// has no window to act in and is left undone.
+func (a *App) noWindow() bool { return a.Tabs.Front() == 0 }
 
 func (a *App) MenuList(name string) engine.Menu { return a.Commands.ListItems(name) }
 
