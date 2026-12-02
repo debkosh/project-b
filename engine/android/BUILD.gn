@@ -215,6 +215,7 @@ action("native_shells_kotlin") {
     "java/dev/projectb/browser/Icons.kt",
     "java/dev/projectb/browser/MobileNativeShell.kt",
     "java/dev/projectb/browser/NativeShell.kt",
+    "java/dev/projectb/browser/NewTab.kt",
     "java/dev/projectb/browser/Sheets.kt",
     "java/dev/projectb/browser/Switcher.kt",
     "java/dev/projectb/browser/Ui.kt",
