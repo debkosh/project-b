@@ -33,9 +33,10 @@
 # .tools/extensions/. WITHOUT=extensions tests a build made without them (PB_BIN), and app
 # checks that it has no extension code in it.
 #
-# Several groups can be named at once. A group or a test that lacks what it needs says so
-# and ends with exit 2 instead of running. Each test prints ok or FAIL per check; the end is
-# one line per test: passed, FAILED or DID NOT RUN. Exit 1 if any failed. README.md, "Test
+# Several groups can be named at once. A test that lacks what it needs says so and doesn't
+# run; a group that does ends the run there, after the results so far, with exit 2. Each test
+# prints ok or FAIL per check; the end is one line per test: passed, FAILED or DID NOT RUN.
+# Exit 1 if any failed. README.md, "Test
 # it", says how to get each need.
 set -u
 cd "$(dirname "$0")/.."
@@ -76,8 +77,13 @@ run() {
     esac
 }
 
+# A group that can't go on ends the run, but says first how the tests before it went: a
+# mock without the extensions store stopped after the shells' tests and hid a FAILED one
+# (arshell's, 2026-12-02), as its exit 2 skipped the summary.
 cannot() {
     echo "can't run the $1 group: $2" >&2
+    echo "$SUMMARY"$'\n'"DID NOT RUN  the rest of the $1 group: $2"
+    [ $FAILED = 1 ] && exit 1
     exit 2
 }
 
