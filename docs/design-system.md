@@ -374,6 +374,9 @@ has little room. A phone shows as much page as it can.
   row that opens; Tiles is the grid of page pictures. A switch of the switcher's own, the
   grid and list icons at its top, changes it alone. 2026-12-02, after "tabs and bookmarks
   take too much space", from ux's pass he approved.
+- **The desktop's new tab has the phone's sections** under its search: Frequently visited,
+  one row of seven; Recently closed, one folded line; Bookmarks, two rows at most; all in
+  the density chosen, with the same fixed shapes.
 - **The new tab's Bookmarks shows the top level,** at most two rows, with All for the rest
   (the bookmark pages). A folder opens in place: the heading becomes "Bookmarks › Recipes",
   "Bookmarks" goes back, and nothing else on the page moves.
@@ -409,6 +412,20 @@ has little room. A phone shows as much page as it can.
   keeps focus there.
 - **A system error is one plain sentence** in a row of the card it is about, with the
   technical detail in its tooltip. Never a raw Go or system message.
+- **A permission's state is a status word, not an alarm:** Blocked, Allowed and Ask are
+  `--muted`, as the site panel's Notifications row. `--danger` stays for what went wrong or
+  is dangerous (a failed download, Dangerous in the address field).
+- **A choice on a row sits on that row's right,** a small `Segmented` (Allow · Block) or a
+  switch, the row one height with its neighbours; never a full-width bar of its own under
+  its label, and never filled with the accent: the chosen part takes `--accent-tint`.
+- **A nudge is one quiet card** (`--accent-tint`) at the top of the page it belongs to, its
+  sentence, one action and a ×; "Project B isn't your default browser · Make default".
+  Put away, it stays away until the state changes again. Never a loose label with a button.
+- **A file's name is cut in the middle,** keeping its last 12 characters and extension
+  whole (project-b-report-2026-12-…105551.txt), so names that differ only at the end stay
+  told apart; the whole name is its tooltip and TalkBack name.
+- **A bar's sentence fits its line:** "Project B crashed last time" with Details and
+  Dismiss, the rest of the story behind Details. A bar never cuts its own words.
 - **A status that asks the user to act carries that action on its own row.** An update
   that is ready has Relaunch there; one that failed has Try again; a key in use links to
   the action that has it.
