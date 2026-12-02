@@ -30,6 +30,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from go_panics import crashes  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 BIN = os.environ.get("PB_BIN") or os.path.join(ROOT, "build/pb/project_b")
 CHROMEDRIVER = os.environ.get("CHROMEDRIVER") or os.path.join(
@@ -470,6 +473,15 @@ def main():
     defaults(scratch)
 
     shutil.rmtree(scratch, ignore_errors=True)
+    # The app's own output and ChromeDriver's, which has the app's when ChromeDriver starts
+    # it: a Go panic or a Chromium FATAL in either fails the run, at quit too (tools/go_panics.py).
+    for name in ("app.log", "chromedriver.log"):
+        path = os.path.join(OUT, name)
+        with open(path, errors="replace") as f:
+            found = crashes(f.read().splitlines())
+        for stack in found:
+            print(stack, flush=True)
+        check(f"no Go panic or Chromium FATAL in cdp/{name}", not found, "; ".join(s.splitlines()[0] for s in found))
     print("\nall passed" if failures == 0 else f"\n{failures} FAILED", flush=True)
     sys.exit(1 if failures else 0)
 
