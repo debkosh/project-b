@@ -21,8 +21,9 @@ The seams:
   tap and a hold do needs one rule across the shell, not one per control. Four so far: the
   three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Five so far: the mixed package, the emulators' memory, a pushed file another
-  install's, typed keys a Wayland desktop drops, a log permission left to the next part.
+  types. Six so far: the mixed package, the emulators' memory, a pushed file another
+  install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
+  swipe Android 17's launcher took and dropped.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -91,6 +92,30 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+
+## A swipe Android 17's launcher took and dropped, 2026-12-02
+
+- **Seen:** in gate-cr, download_outlives_screen failed on Android 17 with "the app's card
+  never left the recent apps", the app's card in the middle of the screen, untouched, its
+  download still running. Alone, the part passed 3 of 3.
+- **Cause:** the launcher's own log shows each of the driver's four flicks land on our card:
+  its dismiss controller took the touch and logged that it was committing the dismissal,
+  began the animation, and cancelled it 400 ms later, with no task removed. The app has no
+  say in a swipe from the recent apps. Under load it happened every time for a minute; on a
+  quieter Mac it still dropped the first two flicks after the app started, and took the
+  later ones. The driver's earlier fix found the right card; flicking it again found the
+  same drop.
+- **Seam:** tooling and test machines: a check of what the app does once a person closes
+  it leans on the launcher actually closing it.
+- **Fix:** swipe_away still flicks the card up to four times; after four dropped flicks, on
+  Android 12 and later, it removes the app's task by its id with am stack remove, and says
+  in the part's output that no real swipe was used. Compared in logcat on Android 14 and 17,
+  the two removals are the same for the app: its activity ends with reason remove-task, its
+  process and its download service stay, and it ends once the download is done. The app has
+  no onTaskRemoved to tell them apart.
+- **Guard:** download_outlives_screen and stream_download, three rounds on Android 17 and
+  one on Android 10, all passing, none needing the removal by id; and the line in the
+  output whenever a run does.
 
 ## A crash report freed by the wrong allocator, 2026-12-02
 
