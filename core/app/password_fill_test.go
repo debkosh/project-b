@@ -73,6 +73,9 @@ func TestFillingASavedLogin(t *testing.T) {
 		}
 		return out
 	}
+	// A pick takes the offer away and then fills, each on a turn of its own: the fill may
+	// still be on its way when the offer has gone.
+	waitUntil(t, "the fill", func() bool { return len(fills()) > 0 })
 	sent := fills()
 	if len(sent) != 1 || sent[0].To.Tab != tab || sent[0].To.Frame != "frame-1" || sent[0].To.Document != "doc-1" ||
 		sent[0].Payload != `{"values":{"f1":"asha","f2":"correct horse"}}` {
@@ -305,11 +308,16 @@ func TestGeneratingAPasswordAtASignUp(t *testing.T) {
 		}
 	}
 	var fills []mockengine.FormSent
-	for _, s := range r.e.FormsSent() {
-		if s.Kind == "fill" {
-			fills = append(fills, s)
+	// The fill comes on a turn after the offer's going, as in TestFillingASavedLogin.
+	waitUntil(t, "the fill", func() bool {
+		fills = nil
+		for _, s := range r.e.FormsSent() {
+			if s.Kind == "fill" {
+				fills = append(fills, s)
+			}
 		}
-	}
+		return len(fills) > 0
+	})
 	if len(fills) != 1 || fills[0].Payload != `{"values":{"c":`+toJSON(made)+`,"n":`+toJSON(made)+`}}` {
 		t.Fatalf("the fills: %+v, want %q in both", fills, made)
 	}
