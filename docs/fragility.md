@@ -1375,7 +1375,13 @@ the item's partition list before and after the update.
   but its writer may still be putting the piece into the job's folder as the job's goroutine
   removes it, and the removal, finding the folder not empty, gave up.
 - **Fix:** the job's goroutine asks again while the removal fails, 50 ms apart, up to a
-  second; once the folder is gone a late write has nowhere to go. The tests that check the
-  folder poll up to 10 seconds instead of one fixed wait.
+  second. No fetch's writer makes folders: the mock opens its file in the folder it was
+  given, and the engine's SimpleURLLoader writes only where that path already is. So one
+  removal that succeeds ends it, and a write after it fails. Waiting for the cancelled fetch
+  instead would need a word from the engine that it has stopped writing, which it doesn't
+  give: CancelFetch drops the loader, and Chromium closes and deletes its file later on its
+  own thread. A folder still there after a second is said in the timeline, and the start's
+  sweep remains. The tests that check the folder poll up to 10 seconds instead of one fixed
+  wait.
 - **Guard:** the same tests, which pass 40 times in a row under `-race` with three more test
   runs beside them, and failed 7 times in 20 such runs before.
