@@ -843,8 +843,10 @@ def bundle_version():
     return m.group(1) if m else None
 
 
-# What a part stopping early raises; run_parts counts each as one failure.
-STOPS = (RuntimeError, TimeoutError, OSError, subprocess.TimeoutExpired)
+# What a part stopping early raises; run_parts counts each as one failure, and the app it
+# left open is stopped, so the parts after it start clean. Any error, not only a wait or the
+# app's exit: a KeyError ended a whole run before, and no FAIL line named its part.
+STOPS = (Exception,)
 PART = "part"
 STOPPED_SHOTS = 0
 
@@ -898,7 +900,7 @@ def run_parts(parts):
             traceback.print_exc()
             for app in App.running:
                 keep_stopped(app)
-            check(f"{part.__name__} ran to its end", False, e)
+            check(f"{part.__name__} ran to its end", False, f"{type(e).__name__}: {e}")
         for app in App.running[:]:
             app.proc.kill()
             App.running.remove(app)
