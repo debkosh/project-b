@@ -129,7 +129,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val suggestions = LinearLayout(context)
     private val switcher = Switcher(context, SwitcherActions())
     private val strip = Strip(context, StripActions())
-    private val crashBar = CrashBar(context, { send(JSONObject().put("t", "dismissCrash")) }) { shareReport(it) }
+    private val crashBar = CrashBar(context, { send(JSONObject().put("t", "dismissCrash")) }) { send(JSONObject().put("t", "crashDetails")) }
     // Go's download news, said over the foot of the page; it puts itself away after the
     // time the news gives.
     private val downloadBar: DownloadBar = DownloadBar(context, { m, action -> downloadAct(m, action) }, { hideNews() }) { holding ->
@@ -140,17 +140,6 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // A finger is on the bar: it stays until it lifts.
     private var newsHeld = false
     private val newsTimer = Runnable { hideNews() }
-
-    // Share report hands one file with all of it to the phone's share sheet, from the button.
-    private fun shareReport(button: View) {
-        val at = IntArray(2)
-        val me = IntArray(2)
-        button.getLocationInWindow(at)
-        getLocationInWindow(me)
-        send(JSONObject().put("t", "shareReport").put("rect", rect(
-            ((at[0] - me[0]) / density).toDouble(), ((at[1] - me[1]) / density).toDouble(),
-            (button.width / density).toDouble(), (button.height / density).toDouble())))
-    }
 
     // One of our tabs (its page is set, as settings is): its title in the pill's place and a
     // close, with no address to type in (rule 19).
@@ -163,7 +152,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val notice = PageNotice(context, again = {
         send(JSONObject().put("t", "reload"))
         focusPage()
-    }) { shareReport(it) }
+    }) { id -> send(JSONObject().put("t", "noticeAction").put("id", id).put("action", "details")) }
     // The bars: the address bar on top, when the setting has it there; and at the foot the
     // crash notice, the group strip, and the address bar.
     private val topStack = LinearLayout(context)

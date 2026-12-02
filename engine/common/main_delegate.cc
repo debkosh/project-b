@@ -10,9 +10,11 @@
 #include "base/logging/logging_settings.h"
 #include "base/path_service.h"
 #include "build/build_config.h"
+#include "components/crash/core/common/crash_key.h"
 #include "content/public/common/content_switches.h"
 #include "project_b/engine/buildflags/buildflags.h"
 #include "project_b/engine/common/content_client.h"
+#include "project_b/engine/common/crash_reporter.h"
 #include "project_b/engine/common/extensions_on.h"
 #include "project_b/engine/common/renderer_client.h"
 #include "project_b/engine/common/utility_client.h"
@@ -144,6 +146,19 @@ std::optional<int> MainDelegate::BasicStartupComplete() {
 }
 
 void MainDelegate::PreSandboxStartup() {
+  // Crashpad first, as content_shell does, so a crash from here on leaves a dump. A zygote's
+  // children start theirs as they are forked.
+  const std::string process_type =
+      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(switches::kProcessType);
+#if BUILDFLAG(IS_LINUX)
+  if (process_type != switches::kZygoteProcess) {
+    StartCrashReporter(process_type);
+  }
+#else
+  StartCrashReporter(process_type);
+#endif
+  crash_reporter::InitializeCrashKeys();
+
 #if BUILDFLAG(PB_EXTENSIONS)
   // Here, not earlier: the client holds the store's URLs, and a URL can't be made
   // before content has named its schemes.
@@ -176,6 +191,13 @@ void MainDelegate::PreSandboxStartup() {
       pak.Append(FILE_PATH_LITERAL("project_b.pak")));
 #endif
 }
+
+#if BUILDFLAG(IS_LINUX)
+void MainDelegate::ZygoteForked() {
+  StartCrashReporter(
+      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(switches::kProcessType));
+}
+#endif
 
 content::ContentRendererClient* MainDelegate::CreateContentRendererClient() {
 #if BUILDFLAG(PB_EXTENSIONS)

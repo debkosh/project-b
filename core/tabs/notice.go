@@ -21,7 +21,8 @@ type Notice struct {
 	Actions []NoticeAction `json:"actions"`
 }
 
-// NoticeAction is one thing the person can do: "reload", "back", "close" or "proceed".
+// NoticeAction is one thing the person can do: "reload", "back", "close", "proceed" or
+// "details", the report of a failed load or a crash (docs/crash-and-error-reports.md).
 type NoticeAction struct {
 	ID      string `json:"id"`
 	Title   string `json:"title"`
@@ -159,6 +160,9 @@ func (m *Manager) noticeOf(t *Tab) *Notice {
 	if n.Kind == "certificate" && c.passable || n.Kind == "unsafe" {
 		n.Actions = append(n.Actions, NoticeAction{ID: "proceed", Title: "Open anyway"})
 	}
+	if (n.Kind == "failed" || n.Kind == "crashed") && m.onDetails != nil {
+		n.Actions = append(n.Actions, NoticeAction{ID: "details", Title: "Details"})
+	}
 	return n
 }
 
@@ -189,6 +193,8 @@ func (m *Manager) NoticeAction(id engine.TabID, action string) {
 		return
 	}
 	switch action {
+	case "details":
+		m.onDetails(id, t.Notice.Kind)
 	case "reload":
 		m.eng.Reload(id)
 	case "back":
@@ -209,6 +215,18 @@ func (m *Manager) NoticeAction(id engine.TabID, action string) {
 		m.eng.Reload(id)
 	}
 }
+
+// NoticeTitle is the sentence tab's notice says, "" when it shows none.
+func (m *Manager) NoticeTitle(id engine.TabID) string {
+	if t := m.tabs[id]; t != nil && t.Notice != nil {
+		return t.Notice.Title
+	}
+	return ""
+}
+
+// OnDetails says who opens a tab's report, as the person chose Details on its notice: kind
+// is the notice's, "failed" or "crashed". Without it, no notice offers Details.
+func (m *Manager) OnDetails(f func(tab engine.TabID, kind string)) { m.onDetails = f }
 
 func slicesHas(actions []NoticeAction, id string) bool {
 	for _, a := range actions {

@@ -27,9 +27,10 @@ func (r *recorder) NavigationStarting(tab engine.TabID, nav int64, url string) e
 func (r *recorder) NavigationFinished(tab engine.TabID, nav int64, url string) {
 	r.note("finished %d %d %s", tab, nav, url)
 }
-func (r *recorder) NavigationFailed(tab engine.TabID, nav int64, url string, why engine.Failure, code string) {
-	r.note("failed %d %d %s %s %s", tab, nav, url, why, code)
+func (r *recorder) NavigationFailed(tab engine.TabID, nav int64, url string, why engine.Failure, code string, d engine.LoadDetail) {
+	r.note("failed %d %d %s %s %s %s %v", tab, nav, url, why, code, d.Connection, d.Chain)
 }
+func (r *recorder) NetLogFinished(path string) { r.note("netlog %s", path) }
 func (r *recorder) HistoryChanged(tab engine.TabID, back, forward bool) {
 	r.note("history %d %v %v", tab, back, forward)
 }
@@ -102,7 +103,9 @@ func TestEachEventReachesTheListener(t *testing.T) {
 		want string
 	}{
 		{NavigationFinished, []Value{i(3), i(41), s("https://a.test/")}, "finished 3 41 https://a.test/"},
-		{NavigationFailed, []Value{i(3), i(42), s("https://x.test/"), s("not-found"), s("ERR_NAME_NOT_RESOLVED")}, "failed 3 42 https://x.test/ not-found ERR_NAME_NOT_RESOLVED"},
+		{NavigationFailed, []Value{i(3), i(42), s("https://x.test/"), s("not-found"), s("ERR_NAME_NOT_RESOLVED")}, "failed 3 42 https://x.test/ not-found ERR_NAME_NOT_RESOLVED  []"},
+		{NavigationFailed, []Value{i(3), i(43), s("https://x.test/"), s("other"), s("ERR_QUIC_PROTOCOL_ERROR"), s(`{"connection":"h3","chain":["http://x.test/","https://x.test/"]}`)}, "failed 3 43 https://x.test/ other ERR_QUIC_PROTOCOL_ERROR h3 [http://x.test/ https://x.test/]"},
+		{NetLogFinished, []Value{s("/p/netlog.json")}, "netlog /p/netlog.json"},
 		{HistoryChanged, []Value{i(3), i(1), i(0)}, "history 3 true false"},
 		{TitleChanged, []Value{i(3), s("A")}, "title 3 A"},
 		{LoadingChanged, []Value{i(3), i(1)}, "loading 3 true"},

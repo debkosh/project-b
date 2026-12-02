@@ -1,7 +1,7 @@
 // A download's details: on the desktop opened out of its row in Standard's Downloads panel,
 // saying where it came from, its whole address with Copy link, and the folder it is saved
-// in; on a phone in the sheet of the Downloads page's ⋮. A crash report kept by Save report
-// says it is a crash report instead, with no address. Screenshots, light and dark, go to
+// in; on a phone in the sheet of the Downloads page's ⋮. A crash report kept by the Report
+// page's Save report says it is a crash report instead, with no address. Screenshots, light and dark, go to
 // build/e2e/download-details-*.png.
 // Run: node shell/e2e/download-details.cjs   (from the repo root, after `npm run build` in shell/)
 
@@ -167,6 +167,22 @@ async function phoneRows(page, w) {
   check('a tap on Retry tries again', await until(async () => !(await row.innerText()).includes('Failed')), await row.innerText());
 }
 
+// saveCrashReport keeps the crash report, as the crash notice's Details and then the Report
+// page's Save report do.
+async function saveCrashReport() {
+  await fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify({ t: 'crashDetails' }) });
+  await until(async () => (await regions()).report > 0);
+  await fetch(`${lib.base}/report/send?tab=${(await regions()).report}`, { method: 'POST', body: JSON.stringify({ t: 'save' }) });
+  await until(async () => (await regions()).published);
+}
+
+// closeReport is the Report page's ←, which takes the tab used before back, so the page a
+// download is named after is the one it was.
+async function closeReport() {
+  await fetch(`${lib.base}/report/send?tab=${(await regions()).report}`, { method: 'POST', body: JSON.stringify({ t: 'close' }) });
+  await until(async () => (await regions()).report === 0);
+}
+
 (async () => {
   const browser = await chromium.launch();
 
@@ -176,7 +192,7 @@ async function phoneRows(page, w) {
   let w = await lib.openWindow(browser);
   await fire('download', url);
   await until(async () => (await regions()).tabs !== undefined);
-  await w.ui.getByRole('button', { name: 'Save report' }).click();
+  await saveCrashReport();
   await until(async () => (await regions()).published);
   const saved = (await regions()).published;
   const panel = w.ui.getByRole('dialog', { name: 'Downloads' });
@@ -203,6 +219,7 @@ async function phoneRows(page, w) {
   check('its line saying why is in --danger, its name struck through', look.status === look.danger && look.name === 'line-through', JSON.stringify(look));
   // A download whose name says nothing is named after its page, and its details keep the
   // name its server gave it (docs/daily-driver.md, "Naming downloads").
+  await closeReport();
   const tab = (await regions()).active;
   await fire('navigate', 'https://films.example/watch', { tab });
   await until(async () => {
@@ -227,8 +244,8 @@ async function phoneRows(page, w) {
   await lib.start(['-use=mwshell']);
   w = await lib.openWindow(browser, { viewport: { width: 412, height: 915 }, hasTouch: true });
   await fire('download', url);
-  await w.ui.getByRole('button', { name: 'Save', exact: true }).click();
-  await until(async () => (await regions()).published);
+  await saveCrashReport();
+  await closeReport();
   await w.ui.getByRole('button', { name: 'Menu' }).click();
   await w.ui.getByRole('menuitem', { name: 'Downloads' }).click();
   const page = w.page.frameLocator('iframe.our-page[data-page="downloads"]');

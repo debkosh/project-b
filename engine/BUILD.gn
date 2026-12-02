@@ -136,6 +136,9 @@ source_set("common") {
   sources = engine_common_sources + engine_desktop_common_sources
   deps = [
     "//base",
+    "//components/crash/core/app",
+    "//components/crash/core/common:crash_key",
+    "//v8",
     "//components/printing/renderer",
     "//components/services/print_compositor",
     "//components/services/print_compositor/public/mojom",
@@ -293,6 +296,10 @@ source_set("browser") {
   }
   sources += get_target_outputs(":protocol_sources")
   deps = [
+    "//components/crash/core/app",
+    "//third_party/crashpad/crashpad/client",
+    "//third_party/crashpad/crashpad/snapshot",
+    "//third_party/crashpad/crashpad/util",
     "//ui/shell_dialogs",
     "//components/download/public/common:public",
     "//components/printing/browser",
@@ -432,7 +439,14 @@ repack("pak") {
 # The app is three pieces (docs/layers.md): the wrapper, project_b, which starts the other
 # two; the Go core, :core; and the engine, project_b_content.
 group("engine") {
-  deps = [ ":project_b" ]
+  deps = [
+    ":project_b",
+
+    # Chromium's crash reporter's handler (docs/crash-and-error-reports.md): beside the
+    # binary on Linux, where crashpad looks for it; tools/package.sh puts it in the Mac
+    # app's Helpers.
+    "//components/crash/core/app:chrome_crashpad_handler",
+  ]
   if (is_mac) {
     deps += [ ":project_b_helper" ]
   }

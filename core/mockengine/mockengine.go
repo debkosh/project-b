@@ -136,22 +136,23 @@ type Engine struct {
 	perms permissionLog
 
 	// Written on the main thread, read by the dev server's goroutines.
-	mu         sync.Mutex
-	windows    map[engine.WindowID]*window
-	feeds      map[engine.WindowID]*Feeds
-	requests   []engine.WindowRequest
-	modes      []engine.WindowMode
-	closed     []engine.WindowID
-	quit       bool
-	shownColor string
-	menu       engine.Menu
-	edits      []engine.EditCommand
-	clipboard  string
-	downloads  downloads
-	fetches    fetches
-	chooser    []engine.FileChooserAnswer
-	dialogs    dialogs
-	finds      finds
+	mu                 sync.Mutex
+	windows            map[engine.WindowID]*window
+	feeds              map[engine.WindowID]*Feeds
+	requests           []engine.WindowRequest
+	modes              []engine.WindowMode
+	closed             []engine.WindowID
+	quit               bool
+	shownColor         string
+	menu               engine.Menu
+	edits              []engine.EditCommand
+	netLog, crashDumps string
+	clipboard          string
+	downloads          downloads
+	fetches            fetches
+	chooser            []engine.FileChooserAnswer
+	dialogs            dialogs
+	finds              finds
 	// focused is the tab last given the keyboard, by FocusTab or a press in its page.
 	focused engine.TabID
 	// unshownFocus are the tabs FocusTab was asked for while no window showed them.
@@ -738,6 +739,44 @@ func (e *Engine) WriteClipboard(text string) {
 	e.clipboard = text
 }
 
+// mockDetail is what the mock engine knows of a failed load at u: what a real engine
+// would say of one over QUIC, for the report's every line to show.
+func mockDetail(u, code string) engine.LoadDetail {
+	return engine.LoadDetail{
+		Error: code, Code: -356, Chain: []string{u}, Connection: "h3", Socket: "192.0.2.7:443",
+		Steps: []engine.LoadStep{{Name: "lookup", Ms: 4}, {Name: "connect", Ms: 31}, {Name: "failed", Ms: 212}},
+	}
+}
+
+// FinishNetLog hands over the net log SetNetLog named, as an engine's closed one.
+func (e *Engine) FinishNetLog() {
+	e.mu.Lock()
+	path := e.netLog
+	e.mu.Unlock()
+	e.Post(func() { e.listener.NetLogFinished(path) })
+}
+
+// SetNetLog is the net log FinishNetLog hands over from now on, "" for none.
+func (e *Engine) SetNetLog(path string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.netLog = path
+}
+
+// CrashDumps is what SetCrashDumps gave.
+func (e *Engine) CrashDumps(int) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.crashDumps
+}
+
+// SetCrashDumps is what CrashDumps says from now on, as an engine reads its dumps.
+func (e *Engine) SetCrashDumps(text string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.crashDumps = text
+}
+
 // Clipboard is the text the app last put on the clipboard.
 func (e *Engine) Clipboard() string {
 	e.mu.Lock()
@@ -1134,7 +1173,7 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 				t.navSeq++
 				why, code, _ := strings.Cut(value, " ")
 				e.listener.LoadingChanged(shown, false)
-				e.listener.NavigationFailed(shown, t.nav, t.current, engine.Failure(why), code)
+				e.listener.NavigationFailed(shown, t.nav, t.current, engine.Failure(why), code, mockDetail(t.current, code))
 			}
 		case "crash":
 			if t != nil {
@@ -1266,7 +1305,9 @@ func (e *Engine) load(id engine.TabID, u string, commit func(*tab)) {
 					t.state = "failed"
 					e.listener.HistoryChanged(id, t.pos > 0, t.pos < len(t.history)-1)
 					e.listener.LoadingChanged(id, false)
-					e.listener.NavigationFailed(id, nav, u, engine.FailTLS, "ERR_CERT_DATE_INVALID")
+					d := mockDetail(u, "ERR_CERT_DATE_INVALID")
+					d.Certificate = []string{"DATE_INVALID"}
+					e.listener.NavigationFailed(id, nav, u, engine.FailTLS, "ERR_CERT_DATE_INVALID", d)
 					e.showPage(id, t.state, u)
 					return
 				}

@@ -2,13 +2,15 @@
 import { crashLine, crashPaths, send, state } from '@/sdk/vue.js';
 
 // Says the last run crashed, where its log is and, on the Mac, where macOS's report is, until the user
-// closes it. Go decides whether there is one.
+// closes it. Go decides whether there is one. Details opens the whole report in a tab
+// (docs/crash-and-error-reports.md).
 </script>
 
 <template>
   <div v-if="state.crashLog" v-shell class="notice">
     <div class="bar" role="status">
       <span class="text" :title="crashPaths()">Project B crashed last time. {{ crashLine() }}</span>
+      <button class="text-button quiet" type="button" @click="send({ t: 'crashDetails' })">Details</button>
       <button class="icon-button" type="button" aria-label="Close" @click="send({ t: 'dismissCrash' })">
         <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68" /></svg>
       </button>

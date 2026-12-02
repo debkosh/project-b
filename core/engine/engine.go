@@ -277,6 +277,13 @@ type Engine interface {
 	Edit(c EditCommand)
 	// WriteClipboard puts plain text on the system clipboard.
 	WriteClipboard(text string)
+	// FinishNetLog closes the net log that is running, so it is complete, and starts the
+	// next at once; NetLogFinished hands over the closed one.
+	FinishNetLog()
+	// CrashDumps is the newest crash dumps, up to newest of them, read as text: each one's
+	// process, time, signal, Chromium's message and the crashing thread's frames. "" for
+	// none.
+	CrashDumps(newest int) string
 	// DownloadURL downloads url as tab's page would, through the Save panel when saveAs;
 	// tab 0 downloads it as the browser's own. It says it comes from referrer, the page
 	// the download first came from, as Retry has it; "" in a tab is the page of the tab's
@@ -485,8 +492,12 @@ type Listener interface {
 	// reaches an app.
 	AppLink(tab TabID, url string)
 	// NavigationFailed says why, as one of the Failure words, and code is the engine's
-	// own name for it, only to show.
-	NavigationFailed(tab TabID, nav int64, url string, why Failure, code string)
+	// own name for it, only to show. detail is what the engine knows of the failed load,
+	// for its report; empty when nothing showed instead (a download, a stop, a 204).
+	NavigationFailed(tab TabID, nav int64, url string, why Failure, code string, detail LoadDetail)
+	// NetLogFinished hands over the net log FinishNetLog closed, complete, at path; ""
+	// when no net log was running.
+	NetLogFinished(path string)
 	// HistoryChanged says whether the tab can currently go back and forward.
 	HistoryChanged(tab TabID, canGoBack, canGoForward bool)
 	// HistoryListed answers ListHistory: the tab's session history, oldest first, and the
@@ -926,6 +937,34 @@ const (
 	// DownloadOpen is a tap on a phone's notification of a finished download: Open.
 	DownloadOpen
 )
+
+// LoadDetail is what the engine knows of a failed load (docs/crash-and-error-reports.md):
+// the error, the addresses on the way, the connection, the name lookup and the time of each
+// step. A field the engine doesn't know is empty.
+type LoadDetail struct {
+	// Error is the engine's name for it, ERR_QUIC_PROTOCOL_ERROR, and Code its number.
+	Error string `json:"error,omitempty"`
+	Code  int    `json:"code,omitempty"`
+	// Chain is every address the load went to, redirects included, the failed one last.
+	Chain []string `json:"chain,omitempty"`
+	// Connection is the protocol it spoke, as the engine names it: "h3", "http/1.1".
+	Connection string `json:"connection,omitempty"`
+	// Socket is the address and port it connected to.
+	Socket string `json:"socket,omitempty"`
+	// DNSError is the name lookup's own error, and DNSSecure whether secure DNS gave it.
+	DNSError  string `json:"dnsError,omitempty"`
+	DNSSecure bool   `json:"dnsSecure,omitempty"`
+	// Certificate is the certificate's errors, by the engine's names.
+	Certificate []string `json:"certificate,omitempty"`
+	// Steps is each step the load reached and when, in milliseconds from its start.
+	Steps []LoadStep `json:"steps,omitempty"`
+}
+
+// LoadStep is one step of a load and when it came, in milliseconds from the load's start.
+type LoadStep struct {
+	Name string  `json:"name"`
+	Ms   float64 `json:"ms"`
+}
 
 // Failure is why a navigation failed, in words any engine can say. A shell may match on
 // them; the engine's own name for the error comes beside them, only to show.

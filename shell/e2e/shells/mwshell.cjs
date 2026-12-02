@@ -970,20 +970,26 @@ const H = 915;
   check('Try again loads the page again, and the notice goes', await until(async () => !(await notice.isVisible())));
   await fire('crash', '', { tab: nowTab });
   check('a page that crashed says so, with Reload', await until(async () => (await notice.isVisible()) && /crashed/.test(await notice.innerText())));
-  await notice.getByRole('button', { name: 'Share report' }).tap();
-  const shared = await until(async () => (await regions()).shared);
-  const report = shared ? fs.readFileSync((await regions()).shared, 'utf8') : '';
-  check('Share report hands the system one text report, written in the profile', /reports\/project-b-report-.*Z\.txt$/.test((await regions()).shared) &&
-    report.includes('Project B on the mock engine') && report.includes("This run's timeline"), (await regions()).shared);
-  await notice.getByRole('button', { name: 'Save report' }).tap();
+  await notice.getByRole('button', { name: 'Details' }).tap(); // does: noticeAction details
+  check('Details opens the Report tab over it', await until(async () => {
+    const r = await regions();
+    return r.report > 0 && r.active === r.report;
+  }));
+  const reportPage = page.frameLocator('iframe.our-page[data-page="report"]');
+  check('the Report page shows the crash report, and says nothing has been sent', await until(async () =>
+    (await reportPage.locator('pre').textContent().catch(() => '')).includes("This run's timeline") &&
+    (await reportPage.getByText('Nothing has been sent').isVisible().catch(() => false))));
+  await reportPage.getByRole('button', { name: 'Save report' }).tap();
   await until(async () => (await regions()).published);
   const saved = (await regions()).published;
-  check('Save report keeps the same kind of report as a finished download, for the engine to put in the phone\'s Downloads',
+  check('its Save report keeps the report as a finished download, for the engine to put in the phone\'s Downloads',
     /Downloads\/project-b-report-.*Z\.txt$/.test(saved || '') && fs.readFileSync(saved, 'utf8').includes("This run's timeline"), saved);
   const savedBar = ui.getByRole('group', { name: 'Download' });
   check('and the download bar says the crash report is saved to Downloads, with Open', await until(async () =>
     (await savedBar.innerText().catch(() => '')).includes('Crash report saved to Downloads') && (await savedBar.getByRole('button', { name: 'Open' }).isVisible())),
     await savedBar.innerText().catch(() => ''));
+  await reportPage.getByRole('button', { name: 'Back' }).tap(); // does: close
+  check('its ← leaves the Report tab, and the crashed page shows again', await until(async () => (await regions()).report === 0 && (await notice.isVisible())));
   await notice.getByRole('button', { name: 'Reload' }).tap();
   check('Reload brings it back', await until(async () => !(await notice.isVisible()) && !(await active()).crashed));
 

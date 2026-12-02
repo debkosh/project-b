@@ -34,6 +34,10 @@ class MainDelegate : public content::ContentMainDelegate {
  protected:
   std::optional<int> BasicStartupComplete() override;
   void PreSandboxStartup() override;
+#if BUILDFLAG(IS_LINUX)
+  // A zygote's child starts crashpad once it is forked, as content_shell's does.
+  void ZygoteForked() override;
+#endif
   // Every renderer refuses blocked hosts; with extensions it also runs theirs.
   content::ContentRendererClient* CreateContentRendererClient() override;
   // A utility process runs the print compositor, and with extensions their unzipping.

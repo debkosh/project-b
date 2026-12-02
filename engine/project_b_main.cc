@@ -14,6 +14,7 @@
 #include "project_b/engine/browser/go.h"
 #include "project_b/engine/browser/timeline.h"
 #include "project_b/engine/browser_main_delegate.h"
+#include "project_b/engine/common/crash_reporter.h"
 #include "project_b/engine/common/main_delegate.h"
 
 #if BUILDFLAG(IS_MAC)
@@ -34,6 +35,7 @@ int ProjectBMain(const char** argv, const PBGoCalls* go) {
     project_b::SetGo(go);
     char* copy_dir = go->copy_dir();
     project_b::SetCopyDir(base::FilePath(copy_dir));
+    project_b::SetCrashDumpsDir(project_b::CopyDir().Append(FILE_PATH_LITERAL("crashes")));
     go->free(copy_dir);
     project_b::timeline::Start(
         project_b::CopyDir(),

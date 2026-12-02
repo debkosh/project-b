@@ -96,6 +96,10 @@ mkdir -p "$MACOS" "$RESOURCES" "$LIBRARIES" "$FRAMEWORKS" "$HELPER_APP/Contents/
 
 cp "$FROM/project_b" "$MACOS/"
 cp "$FROM/project_b_helper" "$HELPER"
+# Chromium's crash reporter's handler, where crashpad looks for it: Helpers in the framework
+# bundle, which for us is Contents (docs/crash-and-error-reports.md).
+mkdir -p "$APP/Contents/Helpers"
+cp "$FROM/Helpers/chrome_crashpad_handler" "$APP/Contents/Helpers/"
 cp "$FROM/libproject_b_content.dylib" "$FRAMEWORKS/"
 cp "$FROM/libpbblock.dylib" "$FRAMEWORKS/"   # the blocker's library (docs/blocking.md)
 cp "$FROM/commit" "$RESOURCES/commit"   # what tools/results.py says was tested
@@ -174,7 +178,7 @@ PLIST
 # Stripping breaks the linker's signature, and rcodesign crashes reading what's left on a
 # release build, so the old signature goes first. The graphics libraries keep the linker's
 # signature, because rcodesign can't parse them after a release build.
-for binary in "$MACOS/project_b" "$HELPER" "$FRAMEWORKS"/*.dylib; do
+for binary in "$MACOS/project_b" "$HELPER" "$APP/Contents/Helpers/chrome_crashpad_handler" "$FRAMEWORKS"/*.dylib; do
     codesign --remove-signature "$binary"
     strip -x "$binary" 2>/dev/null
 done
