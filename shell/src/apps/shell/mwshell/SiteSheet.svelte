@@ -7,7 +7,9 @@
   // The site panel as a sheet (docs/site-features.md): the active tab's site and its
   // connection; the ad blocker, with what it kept from this page; whether sparks run on the
   // site; links to other sites; pop-ups, with those blocked on this page and Open it;
-  // the permissions the site has set; and Details, to settings. Every change goes to Go,
+  // the permissions the site has set; and Details, to settings. A choice is a small switch
+  // on its row's right, and a permission's state a status word in --muted
+  // (docs/design-system.md). Every change goes to Go,
   // which answers with the site's settings. Under its name, while the site has saved
   // passwords, a Passwords row with how many, which opens them (onpasswords).
   let { tab, onclose, onpasswords } = $props();
@@ -104,7 +106,7 @@
     </label>
   {/if}
   {#if links}
-    <div class="row stacked">
+    <div class="row">
       <span class="text">Links to other sites</span>
       <div class="choices" role="radiogroup" aria-label="Links to other sites">
         {#each linkChoices as c (c.value)}
@@ -114,7 +116,7 @@
     </div>
   {/if}
   {#if popups}
-    <div class="row stacked">
+    <div class="row">
       <span class="text"><span>Pop-ups</span>{#if tab.popupsBlocked}<small id="site-popups-note">{popupsNote(tab)}</small>{#if tab.blockedPopup}<button type="button" class="inline" onclick={openPopup}>{openPopupWord(tab.popupsBlocked)}</button>{/if}{/if}</span>
       <div class="choices" role="radiogroup" aria-label="Pop-ups">
         {#each popupChoices as c (c.value)}
@@ -124,13 +126,12 @@
     </div>
   {/if}
   {#if permissions.length}
-    <div role="group" aria-label="Permissions">
-      <p class="label">Permissions</p>
+    <div class="permissions" role="group" aria-label="Permissions">
       {#each permissions as p (p.kind)}
         <div class="row">
           <span class="text"><span>{p.title}</span>{#if osOffNote(p)}<small>{osOffNote(p)}</small>{/if}</span>
           {#if osOffNote(p)}<button type="button" class="settings" onclick={() => openMediaSettings(p.kind)}>Open settings</button>{/if}
-          <span class="value {p.value}">{permissionWord(p.value)}</span>
+          <span class="value">{permissionWord(p.value)}</span>
         </div>
       {/each}
     </div>
@@ -183,10 +184,6 @@
     font-size: calc(14rem / 16);
     color: var(--muted);
   }
-  .row.stacked {
-    flex-wrap: wrap;
-    padding-bottom: 12px;
-  }
   .text {
     flex: 1;
     min-width: 0;
@@ -220,50 +217,49 @@
     font: inherit;
     font-size: calc(14rem / 16);
   }
-  .label {
-    margin: 0;
-    padding: 12px 20px 2px;
+  .permissions {
     border-top: 1px solid var(--line);
-    font-size: calc(12rem / 16);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--muted);
   }
+  /* A small switch at the row's end, 36px high; each part's touch area reaches 44px. */
   .choices {
+    flex: none;
     display: flex;
-    width: 100%;
     border: 1px solid var(--line);
     border-radius: 10px;
-    overflow: hidden;
   }
   .choices button {
-    flex: 1;
-    min-height: 44px;
+    position: relative;
+    height: 34px;
+    min-width: 64px;
+    padding: 0 14px;
     border: 0;
+    border-radius: 9px;
     background: none;
     color: var(--text);
     font: inherit;
     font-size: calc(14rem / 16);
   }
+  .choices button::after {
+    content: '';
+    position: absolute;
+    inset: -5px 0;
+  }
   .choices button + button {
     border-left: 1px solid var(--line);
+    border-radius: 0 9px 9px 0;
   }
-  /* The choice that is on: filled, as the switches beside it are, readable in both themes. */
+  .choices button:first-child {
+    border-radius: 9px 0 0 9px;
+  }
+  /* The choice that is on takes the accent's tint, never its fill. */
   .choices button[aria-checked='true'] {
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--accent-tint);
+    color: var(--accent);
     font-weight: 600;
   }
   .value {
     font-size: calc(14rem / 16);
     color: var(--muted);
-  }
-  .value.allow {
-    color: var(--icon);
-  }
-  .value.block {
-    color: var(--danger);
   }
   .foot {
     display: flex;
