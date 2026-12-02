@@ -395,6 +395,13 @@ has little room. A phone shows as much page as it can.
   tabs as 48px rows, the divider inside, with a ×. The ⋮ holds Rename, Colour (the seven
   swatches in one row), Ungroup and Close group…; nothing else is drawn open. The owner, 2026-12-02: "we can just go the
   chrome way there... the current one we are wasting space".
+- **A tab group's strip on a page is Chromium's too:** every tab the same 36px tile, evenly
+  spaced; the open one ringed in the group's colour, with a small × badge on its top right
+  corner that closes it (its target 32px wide and 20px tall, out at the corner, so a tap on
+  the tile's middle never closes it), so nothing moves on a switch. An up arrow on the left
+  opens the group's sheet and + on the right adds a tab. Too many to fit scroll sideways, the open one
+  kept in view. The owner, 2026-12-02: "a small cross top right corner just to say clicking
+  closes".
 - **What is seldom used folds to one line:** the new tab's Recently closed is one row,
   "Recently closed" with its count, that opens in place; each address in it once.
 - **Segmented switches are 36px high** (Tabs · Bookmarks), with 6px above and below so their touch area is 48px, Android's least.
