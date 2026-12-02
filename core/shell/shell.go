@@ -10,6 +10,7 @@ import (
 	"projectb/crash"
 	"projectb/engine"
 	"projectb/prefs"
+	"projectb/sites"
 	"projectb/suggest"
 	"projectb/tabs"
 	"projectb/timeline"
@@ -599,7 +600,8 @@ func (m *Manager) send(w engine.WindowID, v any) {
 		timeline.Errorf("shell: %v", err)
 		return
 	}
-	m.eng.SendToShell(w, b)
+	// A site's name as the engine has it, beside its address (sites.WithNames).
+	m.eng.SendToShell(w, sites.WithNames(b))
 }
 
 // HandleShellCrashed waits for window w's reloaded shell to say it's ready, as the first

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"projectb/engine"
+	"projectb/sites"
 )
 
 // A tab's notice (docs/daily-driver.md): what a shell draws over a page that has nothing to
@@ -116,7 +117,8 @@ func (m *Manager) noticeOf(t *Tab) *Notice {
 	if t.URL == "" || t.Loading || !(t.Crashed || t.Blocked || t.Error != "" || u != nil) {
 		return nil
 	}
-	host := hostOf(t.URL)
+	// The name the person reads; hostOf stays the key of what they passed.
+	host := sites.Name(hostOf(t.URL))
 	back := NoticeAction{ID: "back", Title: "Go back"}
 	n := &Notice{Actions: []NoticeAction{}}
 	c := m.certificates[t.ID]

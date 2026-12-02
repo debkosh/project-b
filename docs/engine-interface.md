@@ -106,6 +106,25 @@ where `WindowLayout.At` says. It needs a JS-to-native call and a native-to-JS ca
 (`shell/src/bridge.js`), a strict CSP, and isolation from tab content. Settings and the picker
 are pages hosted the same way.
 
+## A site's name
+
+A host in other letters comes in an address in its xn-- form; the engine says how it shows
+(docs/ux-guide.md, "Site names"). `SiteName(host)`, the table's `site_name`, gives it in its
+own letters when Chromium's IDN spoof check passes (`url_formatter::IDNToUnicode`, unpatched),
+else as it came, so a lookalike such as exаmple.com with a Cyrillic а keeps its xn-- form. The
+mock stands in with a rule of its own: a label mixing Latin with another script is a
+lookalike.
+
+Go asks it in one place, `sites.Name`, once a host, and only for a host with an xn-- label.
+Its own words use it, the notices' and the page dialogs' and the passwords' "for …"; and every
+message to a shell or one of our pages with an xn-- host in it gets `names`, each such host to
+its name where they differ (`sites.WithNames`, as `shell.Manager` and the pages send). Each
+shell keeps them as the message comes in, before it handles it (`shell/src/names.js`, the
+Android shell's `SiteNames`), and shows a host by `hostName(url)` and a whole address by
+`shownAddress(url)`. No shell decodes a name itself. A field showing the name sends and copies
+the address itself (`addressOf`); a name typed in its own letters goes as typed, and Chromium
+encodes it.
+
 ## The minimal slice
 
 Enough for the first app (one window, tabs, the shell, the gate):

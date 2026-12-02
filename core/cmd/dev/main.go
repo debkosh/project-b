@@ -597,6 +597,10 @@ func mockDangerous(a *app.App) {
 	lists := map[string]tabs.Danger{
 		"malware.blocking.test":  {Kind: "malware", List: "Project B test: malware"},
 		"phishing.blocking.test": {Kind: "phishing", List: "Project B test: phishing"},
+		// A name in its own letters, münchen, and a lookalike, exаmple with a Cyrillic а, for the
+		// notice's name as the engine gives it (docs/ux-guide.md, "Site names").
+		"xn--mnchen-3ya.blocking.test": {Kind: "phishing", List: "Project B test: phishing"},
+		"xn--exmple-4nf.blocking.test": {Kind: "phishing", List: "Project B test: phishing"},
 	}
 	a.Tabs.SetDanger(func(u string) (tabs.Danger, bool) {
 		p, err := url.Parse(u)
