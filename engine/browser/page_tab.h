@@ -84,6 +84,7 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
       viz::VerticalScrollDirection scroll_direction) override;
   void DidChangeVisibleSecurityState() override;
   void DidGetUserInteraction(const blink::WebInputEvent& event) override;
+  void OnPageScaleFactorChanged(float page_scale_factor) override;
   void TitleWasSet(content::NavigationEntry* entry) override;
   void OnWebContentsFocused(
       content::RenderWidgetHost* render_widget_host) override;
@@ -209,6 +210,11 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
   // A click, a tap or a key reached the page since its last download: that download was
   // started by the person, as Chrome's limit on a page's downloads counts it.
   bool clicked_ = false;
+  // For the page scale's line in the timeline (OnPageScaleFactorChanged): the scale the
+  // last line gave, and the last touch, click or key the page took, with its time.
+  float logged_scale_ = 1.f;
+  std::string last_input_;
+  base::TimeTicks last_input_at_;
   // The frame the last menu was opened on, and its referrer policy.
   content::Referrer menu_referrer_;
   base::WeakPtrFactory<PageTab> weak_factory_{this};
