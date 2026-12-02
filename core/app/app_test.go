@@ -21,6 +21,7 @@ import (
 	"projectb/app"
 	"projectb/commands"
 	"projectb/engine"
+	"projectb/history"
 	"projectb/mockengine"
 	"projectb/mocksystem"
 	"projectb/prefs"
@@ -2433,4 +2434,39 @@ func TestFaviconsComeOnlyInTabMessages(t *testing.T) {
 		tab, ok := m["tab"].(map[string]any)
 		return m["t"] == "tab" && ok && tab["id"] == 1.0 && tab["favicon"] == icon
 	})
+}
+
+// A list asked for in a window that closes before history answers is made without that
+// window: the answer comes on a later turn, when the window, the last one or not, is gone.
+func TestSuggestionsAnswerAfterTheirWindowClosed(t *testing.T) {
+	ask := `{"t":"suggest","id":3,"text":"exam","kinds":["tab","history","search"]}`
+	// History answers in the order it was asked, so a search asked after has its answer after.
+	after := func(r *rig) {
+		done := make(chan struct{})
+		r.e.Post(func() { r.a.History.Search("exam", 1, func([]history.Entry) { close(done) }) })
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatal("history never answered")
+		}
+	}
+
+	r := start(t, t.TempDir())
+	r.visit("https://example.com/")
+	r.openSecondWindow()
+	r.e.Post(func() {
+		r.a.ShellMessage(2, []byte(ask))
+		r.a.WindowClosed(2)
+	})
+	after(r)
+	if items := r.suggestions("exam"); len(items) == 0 {
+		t.Fatal("window 1 has no suggestions after window 2 closed")
+	}
+
+	// The last window: closing it quits, and the answer still comes.
+	r.e.Post(func() {
+		r.a.ShellMessage(1, []byte(ask))
+		r.a.WindowClosed(1)
+	})
+	after(r)
 }
