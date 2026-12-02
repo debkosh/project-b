@@ -2,6 +2,7 @@
 import { nextTick, ref, watch } from 'vue';
 
 // Two to four short choices side by side, one of them on: Theme's System, Light and Dark.
+// The one that is on takes the accent's tint, never its fill (docs/design-system.md).
 // It is one Tab stop; the arrow keys move the choice, as a radio group's do. options is a
 // list of { value, label }.
 const props = defineProps({ modelValue: String, options: Array, label: String });
@@ -73,9 +74,8 @@ async function onKey(e) {
 }
 
 .ui-segmented button[aria-checked='true'] {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 0 0 1px var(--line);
+  background: var(--accent-tint);
+  color: var(--accent);
 }
 
 .ui-segmented button:focus-visible {
