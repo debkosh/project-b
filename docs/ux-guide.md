@@ -49,6 +49,19 @@ guide has the rules every feature follows.
   inside), as Safari and Chrome do, since the engine erases cookies by site; clearing one host
   alone would sign the person out of its sister hosts.
 
+## Site names
+
+- **A site's name shows in its own letters unless they could pass for another site's.**
+  münchen.example shows as münchen.example, not xn--mnchen-3ya.example; a name that mixes
+  scripts or looks like a known site, as exаmple.com with a Cyrillic а does, stays in its xn--
+  form, so a lookalike never reads as the real one. The engine decides, with Chromium's own
+  check (url_formatter's IDN spoof checker), and everywhere a site's name shows uses the name
+  it gives: the address field, the danger notice, the site panel, passwords, downloads,
+  bookmarks, the tab list, and Settings' Sites with each site's page. A shell never decodes a name itself. 2026-12-02: "check into punycode and
+  implement that if it makesense".
+- **A long name ends in "…"**, the end cut, the status word beside it whole. 2026-12-02,
+  over a fade: "... is fine".
+
 ## Panels, sheets and confirming
 
 - **A panel from a button in the address field** (the star's, the key's) hangs from that
