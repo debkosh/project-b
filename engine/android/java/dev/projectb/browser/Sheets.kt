@@ -40,7 +40,7 @@ private fun head(context: Context, palette: Palette, text: String, sub: String? 
 /**
  * A group's sheet: its name, saved on Enter or on leaving the field; its colour; its tabs, a tap
  * on one going there, its × closing it; then New tab in it, Ungroup, and Close group, which asks
- * first.
+ * first: the three drawn alike, the red only on the ask's Close.
  */
 fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSONObject>, ask: Boolean,
                change: (JSONObject) -> Unit, pick: (Long) -> Unit, closeTab: (Long) -> Unit,
@@ -82,12 +82,13 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
             override fun onDraw(canvas: android.graphics.Canvas) {
                 paint.style = android.graphics.Paint.Style.FILL
                 paint.color = palette.item(color)
-                canvas.drawCircle(width / 2f, height / 2f, dpf(13), paint)
+                // A 32dp dot in its 48dp target (docs/design-system.md, On a phone).
+                canvas.drawCircle(width / 2f, height / 2f, dpf(16), paint)
                 if (chosen) {
                     paint.style = android.graphics.Paint.Style.STROKE
                     paint.strokeWidth = dpf(2)
                     paint.color = palette.text
-                    canvas.drawCircle(width / 2f, height / 2f, dpf(17), paint)
+                    canvas.drawCircle(width / 2f, height / 2f, dpf(20), paint)
                 }
             }
         }
@@ -95,7 +96,7 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
         sw.isSelected = chosen
         sw.contentDescription = hue.name
         sw.setOnClickListener { change(JSONObject().put("color", color)) }
-        swatches.addView(sw, LinearLayout.LayoutParams(0, swatches.dp(48), 1f))
+        swatches.addView(sw, LinearLayout.LayoutParams(swatches.dp(48), swatches.dp(48)))
     }
     c.addView(swatches)
 
@@ -147,10 +148,12 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Close") { _, _ -> closeGroup() }
             .show()
+            // The red is the ask's: Close group… itself is drawn as its neighbours are.
+            .getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(palette.danger)
     }
     answer("New tab", palette.text, newTab)
     answer("Ungroup", palette.text, ungroup)
-    answer(if (members.size == 1) "Close group" else "Close group…", palette.danger) { confirm() }
+    answer(if (members.size == 1) "Close group" else "Close group…", palette.text) { confirm() }
     c.addView(answers)
     if (ask) s.post { confirm() }
 }
