@@ -616,8 +616,10 @@ const H = 915;
   await shots('switcher-group');
   await groupCard.locator('.title').tap();
   check('a tap on the group card opens its sheet', await until(() => groupSheet.isVisible()));
+  // The sheet took the switcher's place, so Escape leaves neither open.
   await page.keyboard.press('Escape');
   // In List, as in Compact, the sheet's tabs are 48px rows, each its tile, title and ×.
+  await tabsButton.tap();
   await switcher.getByRole('button', { name: 'List' }).tap();
   await groupCard.tap();
   check('in List the group sheet\'s tabs are 48px rows', await until(async () => {
