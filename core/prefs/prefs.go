@@ -191,6 +191,8 @@ func New(dir string) *Manager {
 	m := &Manager{path: filepath.Join(dir, "prefs.json"), prefs: Defaults()}
 	if b, err := os.ReadFile(m.path); err == nil {
 		s := Defaults()
+		// The switcher's view, left out, follows the density the file has.
+		s.SwitcherView = ""
 		if json.Unmarshal(b, &s) == nil {
 			if s.TabLayout != TabsVertical && s.TabLayout != TabsHorizontal {
 				s.TabLayout = TabsVertical
