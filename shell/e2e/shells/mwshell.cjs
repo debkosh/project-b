@@ -619,7 +619,8 @@ const H = 915;
   // The switcher shows the group as one card.
   await tabsButton.tap();
   const groupCard = switcher.locator('[data-group]');
-  check('the switcher shows the group as one card, its tabs\' favicons in it', await until(async () => (await groupCard.count()) === 1 && (await groupCard.getByRole('tab').count()) === 3));
+  check('the switcher shows the group as one card, its tabs\' favicons in it as pictures, no tap of their own', await until(async () => (await groupCard.count()) === 1 && (await groupCard.locator('.member').count()) === 3 && (await groupCard.getByRole('tab').count()) === 0));
+  check('its name says the group and its count', await until(async () => (await groupCard.getAttribute('aria-label')) === 'Group Release, 3 tabs'), await groupCard.getAttribute('aria-label'));
   check('named, and the ungrouped tab beside it', (await groupCard.locator('.title').innerText()) === 'Release' && (await switcher.locator('.card:not([data-group]):visible').count()) === 1);
   await shots('switcher-group');
   await groupCard.locator('.title').tap();
@@ -663,10 +664,14 @@ const H = 915;
   await loose.first().click({ button: 'right' });
   await cardMenu.getByRole('menuitem', { name: 'Add to group' }).tap();
   await cardMenu.getByRole('menuitem', { name: '2 tabs' }).tap();
-  check('Add to group puts a card\'s tab in that group', await until(async () => (await groupCard.getByRole('tab').count()) === 3 && (await loose.count()) === 0));
-  await groupCard.getByRole('tab').first().click({ button: 'right' });
+  check('Add to group puts a card\'s tab in that group', await until(async () => (await groupCard.locator('.member').count()) === 3 && (await loose.count()) === 0));
+  // A tab comes out of its group from its menu: a held favicon in the strip gives it.
+  await page.keyboard.press('Escape');
+  await until(() => strip.isVisible());
+  await stripTabs.first().click({ button: 'right' });
   await cardMenu.getByRole('menuitem', { name: 'Remove from group' }).tap();
-  check('Remove from group takes it out', await until(async () => (await groupCard.getByRole('tab').count()) === 2 && (await loose.count()) === 1));
+  await tabsButton.tap();
+  check('Remove from group takes it out', await until(async () => (await groupCard.locator('.member').count()) === 2 && (await loose.count()) === 1));
   await groupCard.getByRole('button', { name: /^Close group/ }).tap();
   const confirm = ui.getByRole('dialog', { name: 'Close group' });
   check('Close group asks first: Close 2 tabs?', await until(async () => (await confirm.isVisible()) && (await confirm.locator('h2').innerText()) === 'Close 2 tabs?'));
