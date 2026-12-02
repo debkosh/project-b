@@ -21,9 +21,9 @@ The seams:
   tap and a hold do needs one rule across the shell, not one per control. Four so far: the
   three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Six so far: the mixed package, the emulators' memory, a pushed file another
+  types. Seven so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
-  swipe Android 17's launcher took and dropped.
+  swipe Android 17's launcher took and dropped, a page's sizes heard out of order.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -95,6 +95,22 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+
+## A page's sizes heard out of order, 2026-12-02
+
+- **Seen:** in gate-gp, page_full_screen failed on Android 10 with "it covers the whole
+  screen": the page said 1081x2275, where the screen is 2400 tall. The screenshot was the
+  page's green edge to edge. Alone, the part passed 3 of 3.
+- **Cause:** the test page tells the driver its size in a fetch each time it changes. In
+  that run it sent 2275, then the full 2401, and the driver heard 2275, 2401, then 2275
+  again: an earlier fetch arrived last. The driver took the last one to arrive as the
+  page's size. The app gave the page its whole screen; nothing in the app was wrong.
+- **Seam:** tooling and test machines: a driver reading a page's state from separate
+  requests has to order them by when the page sent them, not when they came in.
+- **Fix:** the page numbers each size it sends, and the driver takes the highest number.
+  Test only.
+- **Guard:** page_full_screen on Android 10 and 17, with the size it settled on in the
+  part's output; a fetch out of order no longer changes the answer.
 
 ## A swipe Android 17's launcher took and dropped, 2026-12-02
 
