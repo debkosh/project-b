@@ -230,10 +230,9 @@ Android writes a crash there as the process dies, Java's FATAL EXCEPTION or a na
 signal, Go's abort among them, and nothing when it ends one. Only a crash, a native crash
 or not responding are told then; any other reason, and no crash logged, goes in the
 timeline, and crash.log with it. Go renames it `crash-<yyyy-mm-dd-hhmmss>.log`, the time it was
-last written, and the shell shows a notice over the page's top-left corner, wrapped so
-both paths show whole: "Project B crashed last time. The log is at" that file, "macOS's
-report at" macOS's report of that process, with a close button, which sends
-`dismissCrash`. The snapshot carries both, as `crashLog` and `crashReport`.
+last written, and the shell shows a bar whose sentence fits its line, "Project B crashed
+last time", with Details and Dismiss, which sends `dismissCrash`; the log's path and
+macOS's report's of that process are its tooltip, and behind Details. The snapshot carries both, as `crashLog` and `crashReport`.
 
 - **Go**, from a panic or a fatal error in any goroutine, cgo callbacks and nil
   dereferences included. Go recovers none: a panic ends the app, since nothing would

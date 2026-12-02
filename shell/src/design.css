@@ -621,3 +621,28 @@ input[type='checkbox'] {
 @keyframes hold-name {
   from { opacity: 0; }
 }
+
+/* A file's name on one line, cut in the middle: its first span gives way, its second, the
+   name's end, shows whole after an ellipsis, with no gap at the join (ui/downloads.js,
+   nameParts and cutMiddle). */
+.cut-middle {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cut-middle > :first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.cut-middle > :last-child {
+  flex: none;
+  white-space: pre;
+}
+
+.cut-middle.cut > :last-child::before {
+  content: '…';
+}

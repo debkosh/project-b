@@ -3,3 +3,49 @@
 export const downloadsPanel = {
   started() {},
 };
+
+// nameParts cuts a file's name in two for a line that may be too narrow for it
+// (docs/design-system.md): the end, its last 12 characters with the extension, always
+// shows whole, and the start is what gives way, so names that differ only at their end stay
+// told apart. Drawn as two spans in a .cut-middle (design.css) kept by cutMiddle, which
+// read as the whole name.
+export function nameParts(name) {
+  const s = name || '';
+  return s.length > 24 ? [s.slice(0, -12), s.slice(-12)] : [s, ''];
+}
+
+// cutMiddle keeps a .cut-middle's two spans joined by an ellipsis with no gap on either
+// side, when the line is too narrow for the name: the first span is as wide as the letters
+// of it that fit whole, and the second starts with the ellipsis (.cut). A Svelte action,
+// and vCutMiddle for Vue; it measures again as the line's width or the name changes.
+let pen = null;
+export function cutMiddle(node) {
+  const head = node.firstElementChild;
+  const draw = () => {
+    head.style.width = '';
+    node.classList.remove('cut');
+    if (head.scrollWidth <= head.clientWidth) return;
+    node.classList.add('cut');
+    pen ||= document.createElement('canvas').getContext('2d');
+    const style = getComputedStyle(head);
+    pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const text = head.textContent;
+    const room = head.clientWidth;
+    let fit = 0;
+    for (let most = text.length; fit < most; ) {
+      const n = (fit + most + 1) >> 1;
+      if (pen.measureText(text.slice(0, n)).width <= room) fit = n;
+      else most = n - 1;
+    }
+    head.style.width = `${pen.measureText(text.slice(0, fit).trimEnd()).width}px`;
+  };
+  const sizes = new ResizeObserver(draw);
+  sizes.observe(node);
+  return { update: draw, destroy: () => sizes.disconnect() };
+}
+
+export const vCutMiddle = {
+  mounted: (el) => (el.cutMiddle = cutMiddle(el)),
+  updated: (el) => el.cutMiddle.update(),
+  unmounted: (el) => el.cutMiddle.destroy(),
+};
