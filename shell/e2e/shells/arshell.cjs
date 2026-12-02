@@ -222,9 +222,9 @@ const { check, fire, regions, settle, until } = lib;
   // Dangerous the same way, and Go's notice over the page).
   await fire('navigate', 'http://plain.test/', { tab: (await active()).id });
   await until(async () => (await active())?.connection === 'insecure');
-  const field = ui.getByRole('button', { name: /^Address bar, Not secure, plain\.test/ });
-  check('an http page\'s address field is named Not secure, then the site', await until(() => field.isVisible()));
-  const look = await field.locator('.marked').evaluate((el) => {
+  const notSecure = ui.getByRole('button', { name: /^Address bar, Not secure, plain\.test/ });
+  check('an http page\'s address field is named Not secure, then the site', await until(() => notSecure.isVisible()));
+  const look = await notSecure.locator('.marked').evaluate((el) => {
     const probe = document.createElement('span');
     probe.style.color = 'var(--danger)';
     document.body.append(probe);
