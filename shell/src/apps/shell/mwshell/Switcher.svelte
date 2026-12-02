@@ -1,7 +1,7 @@
 <script>
   import { find } from '@/ui/filter.js';
   import { paint } from '@/ui/hues.js';
-  import { shell, state as go, tabLabel } from '@/sdk/svelte.svelte.js';
+  import { send, shell, state as go, tabLabel } from '@/sdk/svelte.svelte.js';
   import Favicon from './Favicon.svelte';
   import BookmarkList from './BookmarkList.svelte';
   import Icon from './Icon.svelte';
@@ -26,8 +26,13 @@
   // While bookmarksSidebar is on, Tabs and Bookmarks at the very top choose between the cards
   // and the bookmarks (docs/bookmark-folders.md, Where bookmarks show): the folders from
   // the top, a tap on a bookmark opening it in a new tab (onopen, with its address).
+  // The tabs show as Go's switcherView says (docs/design-system.md, On a phone): the grid of
+  // cards, or a list, one 48px row a tab (its favicon, title, host and ×) and a group one row
+  // that opens its sheet. The grid and list buttons at the top change it alone.
   let { open, groups, workspace = $bindable(), onpick, onclosetab, onnewtab, oncard, ongroup, onclosegroup, ondrop, onopen, onmovegroup, onholdgroup, onholdworkspace } = $props();
   let view = $state('tabs');
+  const listed = $derived(go.prefs.switcherView === 'list');
+  const setView = (value) => send({ t: 'setPref', name: 'switcherView', value });
   const marks = $derived(!!go.prefs.bookmarksSidebar && view === 'bookmarks');
 
   // The pictures that didn't load, as one of a tab closed meanwhile: its favicon instead. A
@@ -142,6 +147,8 @@
     {#if !long && !searching}
       <button class="new" aria-label="Search tabs" onclick={search}><Icon name="search" /></button>
     {/if}
+    <button class="new small" aria-pressed={!listed} aria-label="Grid" onclick={() => setView('grid')}><Icon name="grid" size={18} /></button>
+    <button class="new small" aria-pressed={listed} aria-label="List" onclick={() => setView('list')}><Icon name="list" size={18} /></button>
     <button class="new" aria-label="New Tab" onclick={onnewtab}><Icon name="plus" /></button>
   </div>
   {#if !marks && (long || searching)}
@@ -167,7 +174,7 @@
       {/if}
     </div>
   {/if}
-  <div class="grid" hidden={marks}>
+  <div class="grid" class:list={listed} hidden={marks}>
     {#if none}<p class="none">No tabs found</p>{/if}
     {#each items as item (item.key)}
       {#if item.tab}
@@ -191,13 +198,15 @@
             <button class="close" aria-label="Close {tabLabel(tab)}" onclick={(e) => { e.stopPropagation(); onclosetab(tab.id); }}><Icon name="close" size={16} /></button>
           </div>
           <div class="body">
-            {#if open && tab.thumb && !broken[tab.thumb]}
+            {#if listed}
+              <Favicon {tab} size={24} />
+            {:else if open && tab.thumb && !broken[tab.thumb]}
               <img class="thumb" src={tab.thumb} alt="" draggable="false" onerror={() => (broken[tab.thumb] = true)} />
             {:else}
               <Favicon {tab} size={32} />
             {/if}
           </div>
-          <span class="host">{tab.url ? host(tab.url) : 'New tab'}</span>
+          <span class="host">{tab.url ? host(tab.url) : listed ? '' : 'New tab'}</span>
         </div>
       {:else}
         {@const g = item.group}
@@ -239,7 +248,8 @@
               ><Favicon {tab} size={28} /></span>
             {/each}
           </div>
-          <span class="host">{g.name ? tabCount(g) : ''}</span>
+          <span class="host">{g.name || listed ? tabCount(g) : ''}</span>
+          {#if listed}<span class="opens"><Icon name="chevron" size={16} /></span>{/if}
         </div>
       {/if}
     {/each}
@@ -459,6 +469,106 @@
 
   .card {
     touch-action: pan-y;
+  }
+
+  /* The list: one 48px row a tab, its favicon, title, host at the end, and ×; a group's
+     row its colour on the left, its name, its count and a chevron. */
+  .grid.list {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .list .card {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto 48px;
+    grid-template-areas: 'icon title host close';
+    align-items: center;
+    column-gap: 10px;
+    height: 48px;
+    padding-left: 12px;
+    border-width: 0 0 1px;
+    border-radius: 0;
+  }
+
+  .list .card:first-child {
+    border-radius: 12px 12px 0 0;
+  }
+
+  .list .card:last-child {
+    border-bottom: 0;
+    border-radius: 0 0 12px 12px;
+  }
+
+  .list .card:only-child {
+    border-radius: 12px;
+  }
+
+  .list .card.active,
+  .list .card.group.active {
+    border-color: var(--line);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  .list .top {
+    display: contents;
+  }
+
+  .list .title {
+    grid-area: title;
+  }
+
+  .list .close {
+    grid-area: close;
+  }
+
+  .list .body {
+    grid-area: icon;
+    aspect-ratio: auto;
+    margin: 0;
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+  }
+
+  .list .host {
+    grid-area: host;
+    max-width: 40vw;
+    padding: 0;
+  }
+
+  .list .group {
+    box-shadow: inset 3px 0 0 var(--group);
+  }
+
+  .list .group .cluster,
+  .list .group .close {
+    display: none;
+  }
+
+  .list .group::before {
+    content: '';
+    grid-area: icon;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: var(--group);
+    opacity: 0.35;
+  }
+
+  .opens {
+    grid-area: close;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+  }
+
+  .new.small {
+    width: 48px;
+    color: var(--muted);
+  }
+
+  .new.small[aria-pressed='true'] {
+    color: var(--icon);
   }
 
   .card:global(.lifted) {
