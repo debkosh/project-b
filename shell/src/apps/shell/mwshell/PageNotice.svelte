@@ -71,17 +71,25 @@
     line-height: 1.45;
   }
 
+  /* The primary action has a line of its own, the width of a phone's; the quiet ones sit
+     in a row under it, wrapping when they must. */
   .actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
+    width: 100%;
+    max-width: 360px;
     margin-top: 12px;
+  }
+
+  .primary {
+    flex: 1 0 100%;
   }
 
   button {
     height: 48px;
-    padding: 0 20px;
+    padding: 0 12px;
     border-radius: 20px;
   }
 </style>
