@@ -64,6 +64,8 @@ const H = 915;
   const { controls: controlSelector } = await import('../../src/sdk/controls.js');
   const smallTargets = () => w.shell().evaluate((sel) => [...document.querySelectorAll(sel)]
     .filter((el) => el.checkVisibility({ visibilityProperty: true }) && el.getBoundingClientRect().width > 0)
+    // The strip's × badge is a 32px target on purpose, so its tile keeps its size (ux).
+    .filter((el) => !el.hasAttribute('data-badge'))
     .map((el) => ({ what: el.getAttribute('aria-label') || el.textContent.trim().slice(0, 20) || el.tagName, r: el.getBoundingClientRect() }))
     .filter(({ r }) => r.width < 47.5 || r.height < 47.5)
     .map(({ what, r }) => `${what} ${Math.round(r.width)}x${Math.round(r.height)}`), controlSelector);
@@ -560,60 +562,49 @@ const H = 915;
   await swipe(330, 150);
   check('a swipe along the bar stays in the group', await until(async () => (await regions()).active === g2));
 
-  // The group sheet: rename, colour.
+  // The group sheet, as Chromium's: one 48px line on top, the group's colour, its name, +
+  // and ⋮, then its tabs; Tiles shows them as the switcher's cards, two across.
   await strip.getByRole('button', { name: /^Group / }).tap();
-  check('the group\'s dot opens its sheet', await until(() => groupSheet.isVisible()));
-  const nameField = groupSheet.getByRole('textbox', { name: 'Group name' });
-  await nameField.tap();
-  await page.keyboard.type('Release');
-  await page.keyboard.press('Enter');
-  check('a name and Enter rename the group', await until(async () => (await strip.getAttribute('aria-label')) === 'Group Release'));
-  check('the sheet offers gulal\'s seven hues, then a +', (await groupSheet.getByRole('radio').count()) === 7 && await groupSheet.getByRole('button', { name: 'Custom colour' }).isVisible());
-  await groupSheet.getByRole('radio', { name: 'Indigo' }).tap();
-  check('a swatch gives it that colour', await until(async () => (await groupSheet.getByRole('radio', { name: 'Indigo' }).getAttribute('aria-checked')) === 'true'));
+  check('the strip\'s up arrow opens the group\'s sheet', await until(() => groupSheet.isVisible()));
+  const groupName = groupSheet.getByRole('button', { name: /^Rename group / });
+  check('its header is one 48px line, the name, + and ⋮', (await groupName.boundingBox()).height === 48 &&
+    await groupSheet.getByRole('button', { name: 'New tab in group' }).isVisible() && await groupSheet.getByRole('button', { name: 'Group options' }).isVisible());
+  check('an unnamed group reads how many tabs it has, muted', (await groupName.innerText()) === '3 tabs' &&
+    (await groupName.evaluate((e) => getComputedStyle(e).color)) !== (await groupSheet.locator('.go .title').first().evaluate((e) => getComputedStyle(e).color)));
+  check('no name box, colours or buttons under the tabs until asked', (await groupSheet.getByRole('textbox').count()) === 0 &&
+    (await groupSheet.getByRole('radio').count()) === 0 && (await groupSheet.getByRole('button', { name: /^(Ungroup|Close group)/ }).count()) === 0);
+  const groupRows = groupSheet.locator('.row');
+  const rowBoxes = () => groupRows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+  check('in Tiles its tabs are cards, two across', await until(async () => {
+    const b = await rowBoxes();
+    return b.length === 3 && b[0].y === b[1].y && b[2].y > b[0].y && b[0].height > 48;
+  }), JSON.stringify(await rowBoxes()));
   await shots('group');
-
-  // + opens our Custom colour sheet, not the system's picker (docs/design-system.md, On a
-  // phone). Each change shows at once; Done, the back key or a tap outside keep it.
-  const custom = ui.getByRole('dialog', { name: 'Custom colour' });
-  const hueSlider = custom.getByRole('slider', { name: 'Hue' });
-  const hexField = custom.getByRole('textbox', { name: 'Hex' });
-  const groupDot = () => groupSheet.locator('.head .dot').evaluate((e) => getComputedStyle(e).backgroundColor);
-  const rgbOf = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
-  const plus = groupSheet.getByRole('button', { name: 'Custom colour' });
-  await plus.tap();
-  check('+ opens the Custom colour sheet over the group\'s', await until(() => custom.isVisible()) && await groupSheet.isVisible());
-  check('it starts on the group\'s hue at its middle shade, of five', (await hueSlider.inputValue()) === '270' &&
-    (await custom.getByRole('radio').count()) === 5 && (await custom.getByRole('radio', { name: 'Middle' }).getAttribute('aria-checked')) === 'true');
-  check('its preview is the group, its dot and its chip', (await custom.locator('.ui-colour-name').innerText()) === 'Release' && (await custom.locator('.ui-colour-chip').innerText()) === 'Release');
-  const hueBox = await hueSlider.boundingBox();
-  check('Hue is a full-width slider in a 48px target', hueBox.height === 48 && hueBox.width >= W - 32 - 1, JSON.stringify(hueBox));
-  check('Shade\'s swatches are 40px in 48px targets', (await custom.getByRole('radio', { name: 'Deep', exact: true }).evaluate((b) => [b.getBoundingClientRect().width, getComputedStyle(b, '::after').width].join())) === '48,40px');
-  await shots('custom-colour');
-  await custom.getByRole('radio', { name: 'Deep', exact: true }).tap();
-  const deep = await hexField.inputValue();
-  check('a shade shows at once: the group takes it as it is', /^#[0-9a-f]{6}$/.test(deep) && await until(async () => (await groupDot()) === rgbOf(deep)), deep);
-  await hueSlider.fill('120');
-  check('moving the hue shows at once too', await until(async () => (await hexField.inputValue()) !== deep && (await groupDot()) === rgbOf(await hexField.inputValue())));
-  await hexField.fill('#c2410c');
-  check('a hex typed is taken as it is, and no shade is chosen', await until(async () => (await groupDot()) === 'rgb(194, 65, 12)') &&
-    (await custom.locator('[aria-checked=true]').count()) === 0);
-  await settle(page);
-  await fire('backKey');
-  check('the back key closes it, keeping the colour, and the group\'s sheet stays', await until(async () => !(await custom.isVisible())) && await groupSheet.isVisible() &&
-    (await groupDot()) === 'rgb(194, 65, 12)' && (await groupSheet.getByRole('radio', { checked: true }).count()) === 0);
-  check('the + stays on the colour picked', (await plus.locator('i').evaluate((e) => getComputedStyle(e).color)) !== 'rgba(0, 0, 0, 0)' && (await plus.innerText()) === '+');
-  await shots('group-custom');
-  await plus.tap();
-  check('opened again, it starts on the colour picked', await until(() => custom.isVisible()) && (await hexField.inputValue()) === '#c2410c');
-  await page.touchscreen.tap(W / 2, 40);
-  check('a tap outside closes it', await until(async () => !(await custom.isVisible())) && await groupSheet.isVisible());
-  await plus.tap();
-  await until(() => custom.isVisible());
-  await custom.getByRole('button', { name: 'Done' }).tap();
-  check('and so does Done', await until(async () => !(await custom.isVisible())) && await groupSheet.isVisible());
-  await groupSheet.getByRole('radio', { name: 'Indigo' }).tap();
-  check('a swatch again takes the hue back', await until(async () => (await groupSheet.getByRole('radio', { name: 'Indigo' }).getAttribute('aria-checked')) === 'true'));
+  await groupName.tap();
+  const nameField = groupSheet.getByRole('textbox', { name: 'Group name' });
+  check('a tap on the name renames it in place', await until(() => nameField.isVisible()) && await nameField.evaluate((e) => e === document.activeElement));
+  await page.keyboard.type('Release');
+  await shots('group-renaming');
+  await page.keyboard.press('Enter');
+  check('a name and Enter rename the group', await until(async () => (await strip.getAttribute('aria-label')) === 'Group Release' && (await groupName.innerText().catch(() => '')) === 'Release'));
+  const groupMenu = ui.getByRole('menu', { name: 'Group options' });
+  await groupSheet.getByRole('button', { name: 'Group options' }).tap();
+  check('⋮ opens Rename, Colour, Ungroup and Close group…', await until(() => groupMenu.isVisible()) &&
+    JSON.stringify(await groupMenu.getByRole('menuitem').allInnerTexts()) === '["Rename","Ungroup","Close group…"]', JSON.stringify(await groupMenu.getByRole('menuitem').allInnerTexts().catch(() => [])));
+  check('its colours are gulal\'s seven in a row, the group\'s ringed, with no +', (await groupMenu.getByRole('radio').count()) === 7 &&
+    (await groupMenu.getByRole('radio', { checked: true }).count()) === 1 && (await ui.getByRole('button', { name: 'Custom colour' }).count()) === 0);
+  await shots('group-menu');
+  await groupMenu.getByRole('radio', { name: 'Indigo' }).tap();
+  check('a colour gives the group that colour', await until(async () => (await groupMenu.getByRole('radio', { name: 'Indigo' }).getAttribute('aria-checked')) === 'true'));
+  await page.keyboard.press('Escape');
+  check('Escape closes the menu and keeps the sheet', await until(async () => !(await groupMenu.isVisible())) && await groupSheet.isVisible());
+  await groupSheet.getByRole('button', { name: 'Group options' }).tap();
+  await groupMenu.getByRole('menuitem', { name: 'Rename' }).tap();
+  check('the menu\'s Rename puts the name in place to edit', await until(() => nameField.isVisible()) && !(await groupMenu.isVisible()));
+  await page.keyboard.type('Gone');
+  await page.keyboard.press('Escape');
+  check('Escape undoes a rename and keeps the sheet', await until(async () => !(await nameField.isVisible())) && await groupSheet.isVisible() &&
+    (await strip.getAttribute('aria-label')) === 'Group Release');
   await page.keyboard.press('Escape');
 
   // The switcher shows the group as one card.
@@ -626,19 +617,43 @@ const H = 915;
   await groupCard.locator('.title').tap();
   check('a tap on the group card opens its sheet', await until(() => groupSheet.isVisible()));
   await page.keyboard.press('Escape');
+  // In List, as in Compact, the sheet's tabs are 48px rows, each its tile, title and ×.
+  await switcher.getByRole('button', { name: 'List' }).tap();
+  await groupCard.tap();
+  check('in List the group sheet\'s tabs are 48px rows', await until(async () => {
+    const b = await rowBoxes();
+    return (await groupSheet.isVisible()) && b.length === 3 && b.every((r) => Math.round(r.height) === 48) && b[1].y > b[0].y;
+  }), JSON.stringify(await rowBoxes()));
+  check('each with a × of its own', (await groupSheet.getByRole('button', { name: /^Close / }).count()) === 3);
+  await shots('group-list');
+  await page.keyboard.press('Escape');
+  await tabsButton.tap();
+  await switcher.getByRole('button', { name: 'Grid' }).tap();
+  await page.keyboard.press('Escape');
 
   // Reloaded, the shell draws the groups Go keeps.
   await w.shell().evaluate(() => location.reload());
   check('reloaded, the group comes back from Go', await until(async () => (await strip.getAttribute('aria-label').catch(() => '')) === 'Group Release' && (await stripTabs.count()) === 3, 10000));
 
-  // The strip's × closes the active tab and goes to its neighbour in the group.
+  // The strip: the same tile for every tab, the active one ringed, a small × on its corner.
+  await until(async () => (await regions()).active === g2);
+  const tileBoxes = () => stripTabs.evaluateAll((els) => els.map((e) => e.querySelector('.tile').getBoundingClientRect().toJSON()));
+  const tilesAt = JSON.stringify(await tileBoxes());
+  check('every tile is 36px, spaced evenly', JSON.parse(tilesAt).every((b) => b.width === 36 && b.height === 36) &&
+    (() => { const b = JSON.parse(tilesAt); return Math.abs((b[1].x - b[0].x) - (b[2].x - b[1].x)) < 1; })(), tilesAt);
+  check('only the active one has a × on it', (await strip.getByRole('button', { name: /^Close / }).count()) === 1);
+  await stripTabs.nth(0).tap();
+  await until(async () => (await regions()).active === g1);
+  check('a switch moves nothing', JSON.stringify(await tileBoxes()) === tilesAt, JSON.stringify(await tileBoxes()));
+  await stripTabs.nth(1).tap();
   await until(async () => (await regions()).active === g2);
   await stripTabs.nth(1).tap();
   await page.waitForTimeout(300);
-  check('a tap on the active favicon in the strip does nothing, so a second tap closes nothing', (await regions()).active === g2 && (await stripTabs.count()) === 3);
+  check('a tap on the active tile does nothing, so a second tap closes nothing', (await regions()).active === g2 && (await stripTabs.count()) === 3);
+  const badge = await strip.getByRole('button', { name: /^Close / }).boundingBox();
+  check('its × is a 32px target over the ring\'s corner', Math.round(badge.width) === 32 && Math.round(badge.height) === 32);
   await strip.getByRole('button', { name: /^Close / }).tap();
-  check('the × beside the active favicon closes it, and the strip goes to the next in the group', await until(async () => (await regions()).active === g3 && (await stripTabs.count()) === 2));
-  check('the × is a 48px target of its own', await strip.getByRole('button', { name: /^Close / }).boundingBox().then((b) => b.width >= 48 && b.height >= 48));
+  check('the × closes it, and the strip goes to the next in the group', await until(async () => (await regions()).active === g3 && (await stripTabs.count()) === 2));
   await stripTabs.last().click({ button: 'right' });
   check('a long press on a favicon gives its card\'s menu, closing nothing', await until(() => cardMenu.isVisible()) && (await stripTabs.count()) === 2);
   await cardMenu.getByRole('menuitem', { name: 'Close' }).tap();
@@ -646,8 +661,9 @@ const H = 915;
   // A group of one: Close group closes its tab without asking; here Ungroup ends it, the tab kept.
   await strip.getByRole('button', { name: /^Group / }).tap();
   await until(() => groupSheet.isVisible());
-  check('a group of one\'s sheet has Close group, with no question to follow', await groupSheet.getByRole('button', { name: 'Close group', exact: true }).isVisible());
-  await groupSheet.getByRole('button', { name: 'Ungroup' }).tap();
+  await groupSheet.getByRole('button', { name: 'Group options' }).tap();
+  check('a group of one\'s menu has Close group, with no question to follow', await until(() => groupMenu.getByRole('menuitem', { name: 'Close group', exact: true }).isVisible()));
+  await groupMenu.getByRole('menuitem', { name: 'Ungroup' }).tap();
   check('Ungroup ends it, its tab kept', await until(async () => (await regions()).tabs.length === 3 && !(await strip.isVisible())));
 
   // Add to group, Remove from group, and Close group with its confirm.
