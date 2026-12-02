@@ -299,3 +299,21 @@ func TestWarnDangerousAndTheBlockListsAreKept(t *testing.T) {
 		t.Fatalf("after a start %v %v", p.WarnDangerous, p.BlockLists)
 	}
 }
+
+// Settings' card about the default browser is there at first, put away by name as the
+// page's setPref does, and away after a restart.
+func TestTheDefaultNudgePutAway(t *testing.T) {
+	dir := t.TempDir()
+	m := New(dir)
+	if m.All().DefaultNudgeAway {
+		t.Fatal("away at first")
+	}
+	if !m.Set("defaultNudgeAway", "true") {
+		t.Fatal("defaultNudgeAway is no pref")
+	}
+	m.Set("defaultNudgeAway", "yes")
+	m.Close()
+	if !m.All().DefaultNudgeAway || !New(dir).All().DefaultNudgeAway {
+		t.Fatalf("now %v, saved %v", m.All().DefaultNudgeAway, New(dir).All().DefaultNudgeAway)
+	}
+}

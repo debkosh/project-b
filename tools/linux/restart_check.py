@@ -168,12 +168,13 @@ def main():
     try:
         again = start()
         settings(again)
+        # The page drawn (its search box is there) with no card that says it isn't the default.
         line, deadline = "", time.time() + 10
-        while not line and time.time() < deadline:
-            line = json.loads(again.cmd("evalsettings", "document.querySelector('.status-line')?.textContent.trim() || ''"))
+        while line != "drawn" and time.time() < deadline:
+            line = json.loads(again.cmd("evalsettings", "!document.querySelector('.search-box') ? '' : document.querySelector('[aria-label=Status]')?.textContent.trim() || 'drawn'"))
             time.sleep(0.3)
-        d.check("with the desktop's choice made before the start, Settings says it is the default browser",
-                line.startswith("Your default browser"), line)
+        d.check("with the desktop's choice made before the start, Settings has no card that says it isn't the default browser",
+                line == "drawn", line)
     finally:
         if kept is None:
             os.remove(mimeapps)

@@ -10,7 +10,16 @@ import (
 // defaultBrowserChanged.
 func (a *App) isDefault() bool {
 	a.wasDefault = a.System.IsDefaultBrowser()
+	a.defaultNudgeBack(a.wasDefault)
 	return a.wasDefault
+}
+
+// defaultNudgeBack lets Settings' card about the default browser show again once the app
+// is the default: put away, it stays away only until the state changes again.
+func (a *App) defaultNudgeBack(is bool) {
+	if is {
+		a.Prefs.SetDefaultNudgeAway(false)
+	}
 }
 
 // defaultBrowserChanged asks the system again as a window comes to the front, so a person
@@ -26,9 +35,10 @@ func (a *App) defaultBrowserChanged() {
 	}
 }
 
-// defaultBrowserSettingsPart is the settings page's status line's half about the default
-// browser (docs/settings.md): whether the app is it, read as the page opens, and Make
-// default browser, which asks the system as the welcome's button does. How the asking ended
+// defaultBrowserSettingsPart is the settings page's card about the default browser
+// (docs/settings.md): whether the app is it, read as the page opens, and Make default,
+// which asks the system as the welcome's button does. The card's × is the pref
+// defaultNudgeAway, set as any pref is. How the asking ended
 // reaches the page as it reaches the welcome (defaultBrowserAnswered).
 func (a *App) defaultBrowserSettingsPart() settings.Part {
 	return settings.Part{
