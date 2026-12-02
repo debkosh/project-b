@@ -87,3 +87,23 @@ func TestTheSevenHaveNames(t *testing.T) {
 		seen[h.Name] = true
 	}
 }
+
+// A site's tiles are the same every time for its host, differ between hosts, and keep their
+// letters readable on their fills: what the web shells' tint.js makes from the same gulal.
+func TestSiteTiles(t *testing.T) {
+	a, b := SiteTilesOf(None, false, "bank.example"), SiteTilesOf(None, false, "bank.example")
+	if a != b || a.Bar.Background == "" || a.Surface.Letter == "" || a.SurfaceLarge.Border == "" {
+		t.Fatalf("bank.example's tiles %+v, then %+v", a, b)
+	}
+	if c := SiteTilesOf(None, false, "news.example"); c.Bar.Background == a.Bar.Background {
+		t.Fatalf("two hosts share a tile: %+v", c)
+	}
+	if d := SiteTilesOf(None, true, "bank.example"); d.Bar.Background == a.Bar.Background {
+		t.Fatalf("dark's tile is light's: %+v", d)
+	}
+	// The web's siteTile('https://bank.example/', 'bar', 30) with None's light palette
+	// (shell/src/ui/tint.js), as gulal's JS gave it on 2026-12-02.
+	if want := (Tile{Background: "#d4f0e2", Border: "#abc9bb", Letter: "#2b5845"}); a.Bar != want {
+		t.Fatalf("bank.example on None's light bar is %+v, the web's %+v", a.Bar, want)
+	}
+}
