@@ -89,7 +89,8 @@ status colour. Every environment `tint.js` and Go make passes it as `avoid`. Dec
 **Made up, or picked.** The owner, 2026-11-19: what the user didn't make (a site, its letter
 tile) is coloured from its text, as above. What the user makes and names (a workspace, a tab
 group) takes the colour they pick: the picker offers gulal's `distinct(7)` for its place as
-swatches, then a + for any colour, and a new one starts on `next(existing)`, the suggestion
+swatches, then a + for any colour (a workspace's; a tab group's offers the seven only, as
+Chromium's does, 2026-12-02), and a new one starts on `next(existing)`, the suggestion
 farthest from those in use. A suggestion is kept as its hue and drawn by gulal for the theme,
 so it is the same hue in light and dark; a colour the user chose with + is kept as they chose
 it, never moved.
@@ -389,6 +390,11 @@ has little room. A phone shows as much page as it can.
 - **A row of actions never shifts:** an action that can't be used now (Back, Forward) is
   greyed out in its place, not taken away.
 - **A sheet of choices marks the chosen one with a check** in its row, as a menu does.
+- **A tab group's sheet is Chromium's:** one 48px header line (the colour dot, the name, which
+  is renamed in place with a tap, then + for a new tab in the group and ⋮), and under it the
+  tabs as 48px rows, the divider inside, with a ×. The ⋮ holds Rename, Colour (the seven
+  swatches in one row), Ungroup and Close group…; nothing else is drawn open. The owner, 2026-12-02: "we can just go the
+  chrome way there... the current one we are wasting space".
 - **What is seldom used folds to one line:** the new tab's Recently closed is one row,
   "Recently closed" with its count, that opens in place; each address in it once.
 - **Segmented switches are 36px high** (Tabs · Bookmarks), with 6px above and below so their touch area is 48px, Android's least.
