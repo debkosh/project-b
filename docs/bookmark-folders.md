@@ -28,10 +28,12 @@ is gone.
 
 How Standard shows them (`shell/src/apps/shell/pbshell/`, `bookmarks.js` for what they share):
 
-- **The new tab** (`NewTabBookmarks.vue`): under the command box, which then lists only the
-  sites visited most with nothing typed, as the tiles hold the bookmarks. A bookmark has no
+- **The new tab**: under the command box, in the new tab's sections
+  ([daily-driver.md](daily-driver.md#the-desktops-sections)): in Compact and List the
+  bookmarks are small squares or rows, a folder opening in place in the section. In Tiles
+  they are `NewTabBookmarks.vue`'s tiles, as follows. A bookmark has no
   favicon of its own: a tile shows an open tab's, else its site's letter on its site's
-  colour. A folder's tile shows four of its sites; it opens under its row, its folders and
+  colour. A folder's tile is a folder mark; it opens under its row, its folders and
   bookmarks as tiles with a path back up. A bookmark loads where the box's rows do. Open
   all as a group has no message of its own in Go: the first bookmark opens in a new tab,
   the rest join it with `newTab` and `groupWith`, which makes the group, and `editGroup`
