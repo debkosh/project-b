@@ -1,5 +1,7 @@
 <script>
   import MenuBar from '@/ui/MenuBar.svelte';
+  import NewTabSections from '@/ui/NewTabSections.svelte';
+  import { newTabSuggestions } from '@/ui/newTab.js';
   import { untrack } from 'svelte';
   import { activeTab, connect, focusPage, isNewTab, page, send, setFrame, shell, state as go } from '@/sdk/svelte.svelte.js';
   import Address from './Address.svelte';
@@ -49,7 +51,10 @@
   connect({
     focusAddressBar: () => address?.focus(),
     focusFind: () => find.focus(),
-    suggestions: (m) => address?.suggestions(m),
+    suggestions: (m) => {
+      address?.suggestions(m);
+      newTabSuggestions(m);
+    },
   });
 </script>
 
@@ -78,8 +83,9 @@
       {/if}
       <main use:page={go.active}>
         {#if isNewTab(activeTab(go))}
-          <!-- A new tab loads nothing, so no page shows here: a backdrop in the page's colour. -->
-          <div class="blank" use:shell></div>
+          <!-- A new tab loads nothing, so no page shows here: the new tab's sections, on the
+               surface (docs/design-system.md, "No shell opens a new tab on a blank page"). -->
+          {#key go.active}<div class="blank" use:shell><NewTabSections /></div>{/key}
         {/if}
         {#if activeTab(go).notice}
           <Notice tab={activeTab(go)} />
@@ -153,7 +159,13 @@
   .blank {
     position: absolute;
     inset: 0;
-    background: Canvas;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding-top: max(48px, 16vh);
+    box-sizing: border-box;
+    overflow-y: auto;
+    background: var(--surface);
   }
 
 </style>

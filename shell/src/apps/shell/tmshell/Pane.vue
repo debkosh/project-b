@@ -7,6 +7,7 @@ import PageDialog from '@/ui/PageDialog.vue';
 import PageNotice from '@/ui/PageNotice.vue';
 import PermissionPrompt from '@/ui/PermissionPrompt.vue';
 import { promptFor, refused, siteMark } from '@/sdk/sites.js';
+import NewTabLines from './NewTabLines.vue';
 
 // One pane: a title bar over the place its tab's page shows. A press on the bar makes the
 // pane active.
@@ -74,9 +75,10 @@ function hint(name, action) {
     <!-- The active pane's page carries its dialog and its find bar, as Standard's does. -->
     <div class="body">
       <div v-page="id" class="page"></div>
-      <!-- A new tab loads nothing, so no page shows here: a backdrop in the page's colour. A
-           press on it makes its pane active, as a press in a page does. -->
-      <div v-if="isNewTab(tab)" v-shell class="blank" @pointerdown="press"></div>
+      <!-- A new tab loads nothing, so no page shows here: the new tab's sections as lines of
+           text, on the surface. A press on it makes its pane active, as a press in a page
+           does. -->
+      <div v-if="isNewTab(tab)" v-shell class="blank" @pointerdown="press"><NewTabLines :tab="id" /></div>
       <!-- Go's notice over a page with nothing to show, on any pane; it fills the page. -->
       <PageNotice v-if="tab.notice" v-shell :tab="tab" />
       <template v-if="active">
@@ -237,6 +239,9 @@ function hint(name, action) {
 .blank {
   position: absolute;
   inset: 0;
-  background: Canvas;
+  padding-top: max(24px, 8vh);
+  box-sizing: border-box;
+  overflow-y: auto;
+  background: var(--surface);
 }
 </style>

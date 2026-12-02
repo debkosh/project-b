@@ -6,6 +6,7 @@ import TabStrip from './TabStrip.vue';
 import UpdateBar from './UpdateBar.vue';
 import FindBar from '@/ui/FindBar.vue';
 import MenuBar from '@/ui/MenuBar.vue';
+import NewTabSections from '@/ui/NewTabSections.vue';
 import PageDialog from '@/ui/PageDialog.vue';
 import PageMenu from '@/ui/PageMenu.vue';
 import PageNotice from '@/ui/PageNotice.vue';
@@ -34,8 +35,9 @@ watchEffect(() => setFrame(pageFull.value ? 0 : 4));
     <div class="body">
       <div v-show="!pageFull" class="edge side"></div>
       <div v-page="state.active" class="page">
-        <!-- A new tab loads nothing, so no page shows here: a backdrop in the page's colour. -->
-        <div v-if="isNewTab(activeTab)" v-shell class="new-tab-backdrop"></div>
+        <!-- A new tab loads nothing, so no page shows here: the new tab's sections, on the
+             surface (docs/design-system.md, "No shell opens a new tab on a blank page"). -->
+        <div v-if="isNewTab(activeTab)" v-shell class="new-tab-backdrop"><NewTabSections :key="state.active" /></div>
         <PageNotice v-if="activeTab.notice" v-shell :tab="activeTab" />
         <FindBar />
         <PageDialog />
@@ -104,7 +106,13 @@ watchEffect(() => setFrame(pageFull.value ? 0 : 4));
 .new-tab-backdrop {
   position: absolute;
   inset: 0;
-  background: Canvas;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: max(48px, 16vh);
+  box-sizing: border-box;
+  overflow-y: auto;
+  background: var(--surface);
 }
 
 .edge {
