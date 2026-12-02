@@ -292,6 +292,12 @@ const H = 915;
 
   // Dragged onto another card, the group's tabs move before that tab, together.
   const loose = switcher.locator('.card:not([data-group])').filter({ visible: true });
+  // The folder was opened twice, loose and in a group, so the addresses repeat: a failure
+  // says the ids, Go's order before and after, and the group's.
+  const order = async () => (await regions()).tabs.map((t) => `${t.id} ${t.url}`);
+  const grouped = () => groupCard.getByRole('tab').evaluateAll((l) => l.map((t) => Number(t.dataset.tab)));
+  const orderBefore = await order();
+  const groupBefore = await grouped();
   const firstLoose = (await regions()).tabs[0].id;
   const from = await groupCard.locator('.title').boundingBox();
   const to = await switcher.locator(`.card[data-tab="${firstLoose}"]`).boundingBox();
@@ -303,9 +309,8 @@ const H = 915;
   // does: moveGroup
   check('a group card dragged onto another card moves the group before it', await until(async () => {
     const r = await regions();
-    const grouped = await groupCard.getByRole('tab').evaluateAll((l) => l.map((t) => Number(t.dataset.tab)));
-    return JSON.stringify(r.tabs.slice(0, 2).map((t) => t.id).sort()) === JSON.stringify([...grouped].sort());
-  }), JSON.stringify((await regions()).tabs.map((t) => t.url)));
+    return JSON.stringify(r.tabs.slice(0, 2).map((t) => t.id).sort()) === JSON.stringify([...(await grouped())].sort());
+  }), JSON.stringify({ before: orderBefore, group: groupBefore, onto: firstLoose, from, to, after: await order(), groupAfter: await grouped() }));
   check('still a group, its card now first', (await groupCard.count()) === 1 && (await loose.count()) === 3 &&
     await until(async () => (await switcher.locator('.grid > .card').filter({ visible: true }).first().getAttribute('data-group')) !== null));
 
