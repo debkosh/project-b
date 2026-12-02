@@ -85,11 +85,8 @@ class FindBar(context: Context, private val send: (JSONObject) -> Unit, private 
                     if (hasFocus()) send(JSONObject().put("t", "findText").put("tab", tab).put("text", text.toString()))
                 }
             })
-            setOnEditorActionListener { _, action, event ->
-                val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
-                if (action == EditorInfo.IME_ACTION_SEARCH || enter) { next(true); true } else false
-            }
         }
+        onEnter(input) { next(true) }
         count.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
         count.gravity = Gravity.CENTER_VERTICAL or Gravity.END
         count.setPadding(0, 0, dp(14), 0)
@@ -182,8 +179,7 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
             "prompt" -> text = field(context, palette, message.ifEmpty { "Answer" }).apply {
                 setText(dialog.optString("defaultText"))
                 imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-                setOnEditorActionListener { _, _, _ -> answer(true); true }
-            }.also { place(it); first = it }
+            }.also { onEnter(it) { answer(true) }; place(it); first = it }
             "signin" -> {
                 val realm = dialog.optString("realm")
                 if (realm.isNotEmpty()) card.addView(label(context, 12f, palette.muted).apply { this.text = "The site says: “$realm”"; setSingleLine(false) },
@@ -199,8 +195,7 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
                 password = field(context, palette, "Password").apply {
                     inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                     imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-                    setOnEditorActionListener { _, _, _ -> answer(true); true }
-                }.also { card.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(4); marginEnd = dp(8) }) }
+                }.also { onEnter(it) { answer(true) } }.also { card.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(4); marginEnd = dp(8) }) }
                 if (dialog.optBoolean("insecure")) card.addView(label(context, 12f, palette.danger).apply {
                     this.text = "This connection isn't secure: your password will be sent as plain text."; setSingleLine(false)
                 }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })

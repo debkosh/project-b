@@ -193,10 +193,6 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                     else -> end()
                 }
             }
-            setOnEditorActionListener { _, action, event ->
-                val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
-                if (action == EditorInfo.IME_ACTION_GO || enter) { go(text.toString()); true } else false
-            }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -210,6 +206,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
         clear.iconSize = 18f
         clear.visibility = GONE
+        onEnter(address) { go(address.text.toString()) }
         clear.setOnClickListener { address.setText(""); address.requestFocus() }
         val pillRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL

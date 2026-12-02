@@ -1330,3 +1330,20 @@ the item's partition list before and after the update.
   the limit, and a stopped job's Resume fetching only what isn't in; core/downloads' test
   that a failed row's Retry fetches only the missing piece, and that Retry after Cancel
   starts over.
+
+## Enter in the native Rename field saved nothing, 2026-12-02
+
+- **Seen:** drive_android's holds missed "mkshell: its Rename names the group" twice on
+  Android 16 (gate-ol, gate-pw), about 2 in 6 gates' runs there: the Rename sheet stayed up
+  with the typed name in its field, and Cancel drawn pressed.
+- **Cause:** the native shell's Rename field (`nameField`, `Sheets.kt`) saved only from its
+  editor action, which a TextView calls on Enter's press. When the press didn't reach the
+  field (most likely the keyboard took it, to commit the text it was still composing), the
+  release did, and a single-line field's default on Enter's release moves the focus to the
+  next view down: Cancel, a clickable TextView and so focusable. Nothing was saved.
+- **Seam:** a hardware or injected Enter against the soft keyboard, which sees keys first.
+- **Fix:** the rename-enter branch: an OnKeyListener takes both edges of Enter and saves on
+  the release, so the focus never moves; the keyboard's Done, an editor action with no key
+  event, saves too; a flag keeps it to once.
+- **Guard:** holds' Rename step, which presses Enter (keyevent 66) and must not tap Save,
+  so that a field which doesn't save on Enter still fails there.
