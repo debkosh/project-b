@@ -178,3 +178,18 @@ func TestAHealthyStoreStays(t *testing.T) {
 		t.Fatalf("moved: %v", backups)
 	}
 }
+
+// A job asked for after Close, as a feature's goroutine or timer may as the app ends, is
+// not run and stops nothing: Wait says the store is closed.
+func TestAJobAfterCloseIsNotRun(t *testing.T) {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	ran := false
+	s.Do(func(*Tx) error { ran = true; return nil })
+	if err := s.Wait(func(*Tx) error { ran = true; return nil }); !errors.Is(err, ErrClosed) || ran {
+		t.Fatalf("after Close: err %v, ran %v", err, ran)
+	}
+}

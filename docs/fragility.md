@@ -61,13 +61,15 @@ The seams:
   while the work is still going is taken back once it is done, not forgotten because there
   was nothing yet to take. And what is made for a person to accept isn't said to be theirs
   until they accept it. And an answer belongs to its asking, not to whatever is on the screen
-  when it arrives, and the window it was asked in may be gone by then. Eleven so far: Sync
-  now that showed nothing, a sync called out of reach
+  when it arrives, and the window it was asked in may be gone by then. And the app's ending
+  takes time too: what arrives during it has no window to act in. Twelve so far: Sync now
+  that showed nothing, a sync called out of reach
   that wasn't, the app frozen while the desktop asked for its keyring, GNOME's keyring
   broken by our giving up, the keyring's question at every start, a keyring that gave no key
   and nothing said or to try, a backup code kept that nobody saw, a backup code told of
   before it was kept, a backup code's card that took another's answer, the sync set-up moved
-  on by an answer to an earlier asking, suggestions answered after their window closed.
+  on by an answer to an earlier asking, suggestions answered after their window closed, a
+  link or a key after the last window closed.
 - **An error as text.** A library's words for what went wrong hold more than we would say
   ourselves: Go names the whole address a request went to, and an address can be a secret.
   What goes to a log, a tooltip or a report has to be looked at as text a stranger may read.
@@ -136,6 +138,37 @@ The seams:
   the window in the same turn, a second window and then the last. Without the fix it stops
   with the gate's own panic. No driver check reads the app's log for a panic after it asks
   the app to quit, which is why a run passed over this one.
+
+## The store asked after it closed, 2026-12-02
+
+- **Seen:** not in a run. Found by reading, with the entry below.
+- **Cause:** as the app stops, the store closes its worker's queue. A feature's goroutine
+  or timer that outlives that moment, the passwords' and passkeys' lists read off the main
+  thread, an import, the wait after a sign-in was sent, could still ask the store for a
+  job, and a send on a closed queue stops a Go program. The native side's order did not
+  need reading to know it: these run on threads of Go's own, whatever the main thread does.
+- **Seam:** work that takes time: what was started before the app's ending may ask after it.
+- **Fix:** the store takes no job once closed: Do leaves it undone, and Wait says the store
+  is closed.
+- **Guard:** store's TestAJobAfterCloseIsNotRun, which stopped with "send on closed
+  channel" before the fix.
+
+## A link or a key after the last window closed, 2026-12-02
+
+- **Seen:** not in a run. Found by reading, after a suggestion list answered for a closed
+  window stopped the app at quit in a gate's log.
+- **Cause:** closing the last window quits, and the app lives a moment longer, on the
+  desktop while what quitting erases is erased. A link handed over by a second copy or by
+  the OS, a key, a menu's item or a download to open that arrives in that moment asked for
+  the window in front, got none, and opened a tab or a page of ours in it: the tabs wrote
+  to a window's record that wasn't there.
+- **Seam:** work that takes time: the app's ending takes time too, and what arrives during
+  it has no window to act in.
+- **Fix:** with no window, the app leaves a key, a menu's item, a hand-over and a
+  download's opening undone.
+- **Guard:** app's TestNothingActsOnceTheLastWindowClosed, one case for each way in: a link
+  and a page of ours handed over, New Tab's key, the menu's New Tab, Settings and History,
+  and a download opened. Each stopped the test with a nil pointer before the fix.
 
 ## A crash report freed by the wrong allocator, 2026-12-02
 
