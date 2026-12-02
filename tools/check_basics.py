@@ -961,4 +961,5 @@ if __name__ == "__main__":
     wrong = registry_disagrees(results)
     for w in wrong:
         print(f"REGISTRY   {w}", flush=True)
-    sys.exit(1 if counts["FAIL"] or wrong else 0)
+    d.check_app_logs()
+    sys.exit(1 if counts["FAIL"] or wrong or d.failures else 0)

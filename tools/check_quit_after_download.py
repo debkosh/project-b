@@ -73,5 +73,6 @@ try:
     os.remove(os.path.expanduser("~/Downloads/" + NAME))
 except OSError:
     pass
+d.check_app_logs()
 print("\nall passed" if d.failures == 0 else f"\n{d.failures} FAILED", flush=True)
 sys.exit(1 if d.failures else 0)

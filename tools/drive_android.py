@@ -36,6 +36,7 @@ import zipfile
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from go_panics import go_panics  # noqa: E402
 import links_page  # noqa: E402
 import mp4_length  # noqa: E402
 import web_features  # noqa: E402
@@ -4294,6 +4295,15 @@ def main():
     if "Success" not in install_apk(APK):
         sys.exit("can't install %s" % APK)
     clear_data()
+    # Go writes a panic to Android's log under the tag Go, never to a file the driver reads,
+    # and parts clear the log: the run keeps every Go line from its start, read live through
+    # a pipe, and fails on a panic among them, one at a quit too (tools/go_panics.py).
+    adb("logcat", "-c")
+    go_lines = []
+    go_reader = subprocess.Popen(ADB + ["logcat", "-v", "raw", "-T", "1", "-s", "Go:*"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
+    go_thread = threading.Thread(target=lambda: go_lines.extend(line.rstrip("\n") for line in go_reader.stdout), daemon=True)
+    go_thread.start()
+    atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_failed_load_has_details, a_renderer_check_fails, the_shell_renderer_dies,
@@ -4312,6 +4322,15 @@ def main():
     adb("shell", "am", "force-stop", PACKAGE)
     # Its own port forward goes with it, as a run leaves nothing behind on the emulator.
     adb("reverse", "--remove", "tcp:%d" % PORT)
+    time.sleep(2)
+    go_reader.terminate()
+    go_thread.join(5)
+    with open(OUT + "/go.log", "w") as f:
+        f.write("\n".join(go_lines) + "\n")
+    found = go_panics(go_lines)
+    for stack in found:
+        print(stack, flush=True)
+    check("no Go panic in Android's log", not found, "; ".join(p.splitlines()[0] for p in found))
 
     failed = [r for r in results if not r[1]]
     print("\n%d checks, %d failed" % (len(results), len(failed)))
