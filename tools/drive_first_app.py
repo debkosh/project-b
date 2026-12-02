@@ -1166,8 +1166,10 @@ def crash_report_checks():
         text = ""
         deadline = time.time() + 15
         while time.time() < deadline and "Crash dump" not in text:
+            # Short waits, each asked again: until the Report tab has the focus, the focused
+            # page is the crashed one, which never answers.
             try:
-                text = app.js("(document.querySelector('pre')||{}).textContent||''", page=True) or ""
+                text = app.js("(document.querySelector('pre')||{}).textContent||''", page=True, timeout=3) or ""
             except Exception:
                 pass
             time.sleep(0.3)
