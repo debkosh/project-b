@@ -221,7 +221,7 @@ func TestSettingsSetsAnAskableKindForASite(t *testing.T) {
 	if m.Status(0, "https://meet.test", Camera) != A || len(m.Sites()) != 0 {
 		t.Fatalf("reset kept %+v", m.Sites())
 	}
-	if s := Settable(); len(s) != 8 || s[7].Kind != DownloadNames || s[7].Value != AsSettings || s[3].Kind != Ads || s[4].Kind != Links || s[5].Kind != Popups || s[5].Value != Block || s[4].Value != Allow || s[6].Kind != Sparks || s[0].Kind != Camera || s[0].Title != "Camera" {
+	if s := Settable(); len(s) != 9 || s[8].Kind != HTTP3 || s[8].Value != On || s[7].Kind != DownloadNames || s[7].Value != AsSettings || s[3].Kind != Ads || s[4].Kind != Links || s[5].Kind != Popups || s[5].Value != Block || s[4].Value != Allow || s[6].Kind != Sparks || s[0].Kind != Camera || s[0].Title != "Camera" {
 		t.Fatalf("settable %+v", s)
 	}
 }

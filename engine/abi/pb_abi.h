@@ -650,6 +650,11 @@ typedef struct PBEngineCalls {
   // Asks template's server alone, over DNS-over-HTTPS, to look a known name up, as
   // Chrome's settings check a provider; PB_EVENT_SECURE_DNS_CHECKED answers.
   void (*check_secure_dns)(const char* doh_template);
+  // HTTP/3 off for some sites (docs/http3.md): their requests go through the app's tunnel
+  // at 127.0.0.1:port, so Chromium loads them over TCP. domains is one registrable domain a
+  // line, each covering the hosts under it. Go sets it at start, before any tab, and
+  // whenever it changes; "" or port 0 sends nothing through the tunnel.
+  void (*set_http3_off)(int32_t port, const char* domains);
   // What an engine built on Chromium's content layer adds: its generated hooks, the
   // table in pb_content_abi.h. Null in an engine without them.
   const struct PBContentHooks* (*content_hooks)(void);

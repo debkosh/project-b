@@ -165,6 +165,7 @@ type Manager struct {
 	onFinished []func(Tab)
 	onTitle    []func(Tab)
 	onDetails  func(engine.TabID, string)
+	onHTTP3Off func(url string)
 	onList     []func()
 	// batching is set while Batch runs, and listed when the list changed meanwhile.
 	batching, listed bool

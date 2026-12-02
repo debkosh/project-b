@@ -40,6 +40,7 @@ import (
 	"projectb/system"
 	"projectb/tabs"
 	"projectb/timeline"
+	"projectb/tunnel"
 	"projectb/update"
 	"projectb/window"
 	"projectb/workspaces"
@@ -125,6 +126,8 @@ type App struct {
 	choosingFolder engine.WindowID
 	// dns is Secure DNS as the engine has it, and its provider's last check.
 	dns secureDNS
+	// tunnel is the proxy the sites with HTTP/3 off go through, nil when it couldn't start.
+	tunnel *tunnel.Tunnel
 
 	// System is the OS's door, Config's.
 	System  system.System
@@ -364,6 +367,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Settings.AddPart(a.workspaceSettingsPart(e))
 	a.startSites(e, cfg.ProfileDir)
 	a.startBlocking(e, cfg)
+	a.startHTTP3(e)
 	a.Settings.AddPart(a.startSettingsPart())
 	a.welcome = newWelcome(a, e, cfg.ProfileDir)
 	a.Shell.AddPart(a.welcome.shellPart())
@@ -682,6 +686,9 @@ func (a *App) Stop() {
 	a.Session.Close()
 	a.Prefs.Close()
 	a.Crash.Stop()
+	if a.tunnel != nil {
+		a.tunnel.Close()
+	}
 }
 
 func (a *App) ShellMessage(w engine.WindowID, msg []byte) { a.Shell.Handle(w, msg) }

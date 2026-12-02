@@ -1,9 +1,11 @@
 #include "project_b/engine/browser/proxy_configs.h"
 
 #include <string>
+#include <utility>
 
 #include "base/command_line.h"
 #include "base/no_destructor.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "net/proxy_resolution/proxy_config.h"
 #include "net/proxy_resolution/proxy_config_service_fixed.h"
@@ -53,6 +55,20 @@ std::unique_ptr<net::ProxyConfigService> FromCommandLine() {
       net::ProxyConfigWithAnnotation(config, kCommandLineProxy));
 }
 
+constexpr net::NetworkTrafficAnnotationTag kHttp3OffProxy =
+    net::DefineNetworkTrafficAnnotation("project_b_http3_off_proxy", R"(
+      semantics {
+        sender: "Proxy config"
+        description: "The app's own tunnel on 127.0.0.1, which the sites whose HTTP/3 is off go through, so they load over TCP."
+        trigger: "A request to a site whose HTTP/3 the person turned off."
+        data: "Whatever the request sends, encrypted end to end."
+        destination: OTHER
+      }
+      policy {
+        cookies_allowed: NO
+        setting: "Use HTTP/3 in a site's settings."
+      })");
+
 }  // namespace
 
 // static
@@ -84,7 +100,43 @@ void ProxyConfigs::AddTo(network::mojom::NetworkContextParams* params) {
   net::ProxyConfigWithAnnotation config;
   if (service_->GetLatestProxyConfig(&config) !=
       net::ProxyConfigService::CONFIG_PENDING) {
-    params->initial_proxy_config = config;
+    own_ = config;
+    params->initial_proxy_config = Effective(config);
+  }
+}
+
+void ProxyConfigs::SetHttp3Off(int port, std::vector<std::string> domains) {
+  tunnel_port_ = port;
+  http3_off_ = std::move(domains);
+  SendAll();
+}
+
+net::ProxyConfigWithAnnotation ProxyConfigs::Effective(
+    const net::ProxyConfigWithAnnotation& own) const {
+  const net::ProxyConfig& c = own.value();
+  if (!tunnel_port_ || http3_off_.empty() || !c.proxy_rules().empty() || c.auto_detect() ||
+      c.has_pac_url()) {
+    return own;
+  }
+  net::ProxyConfig config;
+  config.proxy_rules().ParseFromString("https=127.0.0.1:" +
+                                       base::NumberToString(tunnel_port_));
+  for (const std::string& domain : http3_off_) {
+    config.proxy_rules().bypass_rules.AddRuleFromString(domain);
+    config.proxy_rules().bypass_rules.AddRuleFromString("*." + domain);
+  }
+  // Only the hosts the rules name go through the tunnel.
+  config.proxy_rules().reverse_bypass = true;
+  return net::ProxyConfigWithAnnotation(config, kHttp3OffProxy);
+}
+
+void ProxyConfigs::SendAll() {
+  if (!own_) {
+    return;
+  }
+  const net::ProxyConfigWithAnnotation config = Effective(*own_);
+  for (const auto& client : clients_) {
+    client->OnProxyConfigUpdated(config);
   }
 }
 
@@ -94,12 +146,10 @@ void ProxyConfigs::OnProxyConfigChanged(
   if (availability == net::ProxyConfigService::CONFIG_PENDING) {
     return;
   }
-  for (const auto& client : clients_) {
-    client->OnProxyConfigUpdated(
-        availability == net::ProxyConfigService::CONFIG_VALID
-            ? config
-            : net::ProxyConfigWithAnnotation::CreateDirect());
-  }
+  own_ = availability == net::ProxyConfigService::CONFIG_VALID
+             ? config
+             : net::ProxyConfigWithAnnotation::CreateDirect();
+  SendAll();
 }
 
 void ProxyConfigs::OnLazyProxyConfigPoll() {

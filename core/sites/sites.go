@@ -46,6 +46,9 @@ const (
 	// starts by itself; a later one with no click asks, and the answer holds for the site
 	// until the app quits.
 	Downloads = "automatic-downloads"
+	// HTTP3 is whether the site's pages may load over HTTP/3; off, they go through the app's
+	// tunnel, over TCP (docs/http3.md).
+	HTTP3 = "http3"
 )
 
 // Kind is one kind of per-site setting, in our terms.
@@ -107,6 +110,7 @@ var Kinds = []Kind{
 	{Name: Sparks, Title: "Sparks", Choices: []string{On, Off}},
 	// As Settings has it, or one of Settings' three ways for this site alone.
 	{Name: DownloadNames, Title: "Name downloads", Choices: []string{AsSettings, "auto", "title", "file"}},
+	{Name: HTTP3, Title: "Use HTTP/3", Choices: []string{On, Off}},
 }
 
 // AsSettings is a site's value of a kind that follows the setting for every site.

@@ -20,6 +20,7 @@ static inline void call_close_tab(const PBEngineCalls* c, int64_t tab) { c->clos
 static inline int call_ask_to_close_tab(const PBEngineCalls* c, int64_t tab) { return c->ask_to_close_tab(tab); }
 static inline void call_open_profile(const PBEngineCalls* c, const char* dir) { c->open_profile(dir); }
 static inline void call_set_block_rules(const PBEngineCalls* c, const char* hosts) { c->set_block_rules(hosts); }
+static inline void call_set_http3_off(const PBEngineCalls* c, int32_t port, const char* d) { c->set_http3_off(port, d); }
 static inline void call_set_secure_dns(const PBEngineCalls* c, int32_t mode, const char* t) { c->set_secure_dns(mode, t); }
 static inline void call_check_secure_dns(const PBEngineCalls* c, const char* t) { c->check_secure_dns(t); }
 static inline void call_set_blocker(const PBEngineCalls* c, const PBBlockerHooks* hooks) { c->set_blocker(hooks); }
@@ -441,6 +442,12 @@ func (e *nativeEngine) SetSecureDNS(mode, template string) {
 	c := C.CString(template)
 	defer C.free(unsafe.Pointer(c))
 	C.call_set_secure_dns(e.calls, C.int32_t(securedns.Number(mode)), c)
+}
+
+func (e *nativeEngine) SetHTTP3Off(port int, domains []string) {
+	c := C.CString(strings.Join(domains, "\n"))
+	defer C.free(unsafe.Pointer(c))
+	C.call_set_http3_off(e.calls, C.int32_t(port), c)
 }
 
 func (e *nativeEngine) CheckSecureDNS(template string) {

@@ -7,7 +7,7 @@ import { pushEscape } from './escape.js';
 // The site panel (docs/site-features.md): what the address field's site icon opens over the
 // page, for the active tab's site. Its host and connection; the ad blocker, with what it
 // kept from this page; whether sparks run on the site; links to other sites; pop-ups, with
-// those blocked on this page and Open it; the permissions;
+// those blocked on this page and Open it; the permissions; HTTP/3, at the foot;
 // and Details, to settings. Every change goes to Go, which answers with the site's new
 // settings. The root floats over the page: the caller marks it the shell's, places it, and
 // closes it on close (Escape, Details).
@@ -32,6 +32,8 @@ const popups = computed(() => siteSetting(props.site, 'popups'));
 // The permissions the site has set.
 const permissions = computed(() => (props.site?.settings || []).filter((s) => !s.choices && s.value));
 const sparksOn = computed(() => siteSetting(props.site, 'sparks'));
+// HTTP/3, only for an https site, the one kind HTTP/3 reaches (docs/http3.md).
+const http3 = computed(() => (origin.value.startsWith('https://') ? siteSetting(props.site, 'http3') : null));
 // The sparks that run here while the site's sparks are on, by name.
 const sparks = computed(() => props.site?.sparks || []);
 
@@ -44,6 +46,10 @@ function setAds(on) {
 }
 function setSparks(on) {
   setSiteSetting(origin.value, 'sparks', on ? 'on' : 'off');
+  reload.value = true;
+}
+function setHttp3(on) {
+  setSiteSetting(origin.value, 'http3', on ? 'on' : 'off');
   reload.value = true;
 }
 function reloadNow() {
@@ -140,6 +146,25 @@ onUnmounted(() => pop());
         <button v-if="osOffNote(p)" type="button" class="text-button" @click="openMediaSettings(p.kind)">Open settings</button>
         <span class="ui-site-value" :class="p.value">{{ permissionWord(p.value) }}</span>
       </div>
+    </div>
+
+    <div v-if="http3" class="ui-site-group">
+      <label class="ui-site-row">
+        <span class="ui-site-text">
+          <span>Use HTTP/3</span>
+          <small v-if="http3.value === 'off'" id="ui-site-http3-note">This site loads without HTTP/3</small>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          class="switch"
+          aria-label="Use HTTP/3"
+          :aria-describedby="http3.value === 'off' ? 'ui-site-http3-note' : undefined"
+          :checked="http3.value === 'on'"
+          :aria-checked="String(http3.value === 'on')"
+          @change="setHttp3($event.target.checked)"
+        />
+      </label>
     </div>
 
     <div class="ui-site-foot">

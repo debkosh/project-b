@@ -206,3 +206,33 @@ func TestUnsafeNoticeWithNothingBehind(t *testing.T) {
 		t.Fatal("Close tab left the tab open")
 	}
 }
+
+func TestAQUICFailureOffersHTTP3OffForItsSite(t *testing.T) {
+	e := &fakeEngine{}
+	m := oneWindow(e)
+	var off []string
+	m.OnHTTP3Off(func(u string) { off = append(off, u) })
+	id := m.Create(1)
+	fail := func(u, code string) *Notice {
+		m.HandleNavigationStarting(id, 1, u)
+		m.HandleNavigationFailed(id, 1, u, engine.FailUnreachable, code)
+		tab, _ := m.Get(id)
+		return tab.Notice
+	}
+	n := fail("https://media.quic.test/v", "ERR_QUIC_PROTOCOL_ERROR")
+	if ids := actionIDs(n); len(ids) != 2 || ids[0] != "reload" || ids[1] != "http3off" || n.Actions[1].Primary || n.Actions[1].Title != "Turn off HTTP/3 for this site" {
+		t.Fatalf("notice %+v", n)
+	}
+	m.NoticeAction(id, "http3off")
+	if len(off) != 1 || off[0] != "https://media.quic.test/v" || e.reloads != 1 {
+		t.Fatalf("off %v, %d reloads", off, e.reloads)
+	}
+	for u, code := range map[string]string{
+		"https://tcp.test/":  "ERR_CONNECTION_REFUSED",
+		"http://plain.test/": "ERR_QUIC_PROTOCOL_ERROR",
+	} {
+		if ids := actionIDs(fail(u, code)); len(ids) != 1 {
+			t.Errorf("%s %s: %v", u, code, ids)
+		}
+	}
+}
