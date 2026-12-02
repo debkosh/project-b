@@ -6,14 +6,14 @@
   import Sheet from './Sheet.svelte';
 
   // The ⋯ sheet, shaped for a phone as Firefox's is (docs/shells.md, "The menu sheet"):
-  // 1. a row of the page's actions: Back while there is somewhere to go back to (the
-  //    phone's back key does it too), Forward, Bookmark, Reload or Stop, and New tab; a
+  // 1. a row of the page's actions: Back and Forward, each greyed out while there is nowhere
+  //    to go, so the row keeps its places, Bookmark, Reload or Stop, and New tab; a
   //    hold on Back or Forward lists the pages that way (onholdhistory);
-  // 2. a flat list: what Go's menu lifts to its top (Print…), New tab in group while the
-  //    tab is in one, Find in page, and Workspaces, where new tabs open, while there are
-  //    two or more;
-  // 3. the places as tiles in one row: History, Bookmarks, Downloads (with how many are
-  //    running) and Extensions while their flag is on;
+  // 2. a second row of icon tiles, as the first (docs/design-system.md, On a phone):
+  //    History, Bookmarks, Downloads (with how many are running), Find and Print;
+  // 3. a flat list: what else Go's menu lifts to its top, New tab in group while the tab
+  //    is in one, Workspaces, where new tabs open, while there are two or more, and
+  //    Extensions while their flag is on;
   // 4. the update while one is ready, then Settings;
   // 5. More, the menu bar's whole tree as Go gives it, so nothing in it is out of reach.
   // Each acts and closes the sheet, but Bookmark, which shows its star filled, and
@@ -34,7 +34,7 @@
   requestMenu();
   // Settings is a tap away: Go starts its page out of sight now, so the tap shows it drawn.
   send({ t: 'menuOpened' });
-  const placed = new Set(['app.settings', 'find.open', 'history.show', 'bookmarks.show', 'downloads.show']);
+  const placed = new Set(['app.settings', 'find.open', 'history.show', 'bookmarks.show', 'downloads.show', 'page.print']);
   const lifted = $derived((go.menu || []).filter((item) => item.action && !item.items && !placed.has(item.action)));
   const liftedIcons = { 'page.print': 'print' };
   // An action's item in the tree, wherever it is, for whether it can run now.
@@ -54,13 +54,15 @@
   const web = $derived(/^https?:/.test(tab.url || '') && !tab.page);
   const starred = $derived(isBookmarked(go, tab.url, tab.id));
 
-  // The places, each a tile running Go's action, and Extensions, which opens its sheet.
+  // The second row, each a tile running Go's action: short labels, their whole names for a
+  // screen reader.
   const running = $derived(go.downloads.filter((d) => d.state === 'progress').length);
   const tiles = $derived([
     { name: 'History', icon: 'history', action: 'history.show' },
     { name: 'Bookmarks', icon: 'star', action: 'bookmarks.show' },
     { name: 'Downloads', icon: 'download', action: 'downloads.show', note: running ? `${running} running` : '' },
-    ...(extensionsBuilt && go.extensions ? [{ name: 'Extensions', icon: 'extensions', sheet: 'extensions' }] : []),
+    { name: 'Find in page', label: 'Find', icon: 'find', action: 'find.open' },
+    { name: 'Print…', label: 'Print', icon: 'print', action: 'page.print' },
   ]);
 
   // In More, the submenus open, by index, with a row back up, and from the top back to the
@@ -110,9 +112,7 @@
     </div>
   {:else}
     <div class="actions">
-      {#if tab.canGoBack}
-        <button aria-label="Back" onclick={() => act({ t: 'back' })} oncontextmenu={(e) => { e.preventDefault(); onholdhistory('back'); }}><Icon name="back" /><span aria-hidden="true">Back</span></button>
-      {/if}
+      <button aria-label="Back" disabled={!tab.canGoBack} onclick={() => act({ t: 'back' })} oncontextmenu={(e) => { e.preventDefault(); onholdhistory('back'); }}><Icon name="back" /><span aria-hidden="true">Back</span></button>
       <button aria-label="Forward" disabled={!tab.canGoForward} onclick={() => act({ t: 'forward' })} oncontextmenu={(e) => { e.preventDefault(); onholdhistory('forward'); }}><Icon name="forward" /><span aria-hidden="true">Forward</span></button>
       <button class:on={starred} aria-label={starred ? 'Edit bookmark' : 'Bookmark'} disabled={!web} onclick={() => bookmark(tab.url, tab.title)}><Icon name="star" filled={starred} /><span aria-hidden="true">{starred ? 'Bookmarked' : 'Bookmark'}</span></button>
       {#if tab.loading}
@@ -121,6 +121,15 @@
         <button aria-label="Reload" disabled={!tab.url} onclick={() => act({ t: 'reload' })}><Icon name="reload" /><span aria-hidden="true">Reload</span></button>
       {/if}
       <button aria-label="New Tab" onclick={() => { onnewtab(false); onclose(); }}><Icon name="plus" /><span aria-hidden="true">New tab</span></button>
+    </div>
+    <div class="actions places" role="menu" aria-label="Places">
+      {#each tiles as t (t.name)}
+        <button role="menuitem" aria-label={t.name} aria-describedby={t.note ? `tile-note-${t.icon}` : undefined} disabled={!enabled(t.action)} onclick={() => run(t.action)}>
+          <Icon name={t.icon} />
+          <span aria-hidden="true">{t.label || t.name}</span>
+          {#if t.note}<span class="badge" id="tile-note-{t.icon}" aria-label={t.note}>{running}</span>{/if}
+        </button>
+      {/each}
     </div>
     <div class="rows" role="menu" aria-label="Page">
       {#each lifted as item (item.action)}
@@ -135,10 +144,6 @@
           <span class="name">New tab in group</span>
         </button>
       {/if}
-      <button class="row" role="menuitem" aria-label="Find in page" disabled={!enabled('find.open')} onclick={() => run('find.open')}>
-        <Icon name="find" />
-        <span class="name">Find in page</span>
-      </button>
       {#if workspaces.length > 1}
         <button class="row" role="menuitem" aria-label="Workspaces" onclick={() => (list = 'workspaces')}>
           <Icon name="workspace" />
@@ -146,15 +151,13 @@
           <Icon name="chevron" />
         </button>
       {/if}
-    </div>
-    <div class="tiles" role="menu" aria-label="Places">
-      {#each tiles as t (t.name)}
-        <button class="tile" role="menuitem" aria-label={t.name} aria-describedby={t.note ? `tile-note-${t.icon}` : undefined} disabled={t.action && !enabled(t.action)} onclick={() => (t.sheet ? onsheet(t.sheet) : run(t.action))}>
-          <Icon name={t.icon} />
-          <span class="label" aria-hidden="true">{t.name}</span>
-          {#if t.note}<span class="note" id="tile-note-{t.icon}">{t.note}</span>{/if}
+      {#if extensionsBuilt && go.extensions}
+        <button class="row" role="menuitem" aria-label="Extensions" onclick={() => onsheet('extensions')}>
+          <Icon name="extensions" />
+          <span class="name">Extensions</span>
+          <Icon name="chevron" />
         </button>
-      {/each}
+      {/if}
     </div>
     <div class="rows" role="menu" aria-label="App">
       {#if ready}
@@ -179,7 +182,6 @@
 <style>
   /* Icons beside the rows' and tiles' names grow with the text up to 1.3 times. */
   .row :global(svg),
-  .tile :global(svg),
   .blank {
     width: calc(20 * var(--capped-rem) / 16);
     height: calc(20 * var(--capped-rem) / 16);
@@ -197,14 +199,16 @@
     border-bottom: 1px solid var(--line);
   }
 
+  /* Rows of five icon tiles, 64px high, a 20px icon over an 11.5px label. */
   .actions button {
-    flex: 1;
+    position: relative;
+    flex: 1 1 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 4px;
     min-width: 0;
-    height: 56px;
+    height: 64px;
     padding: 6px 0 0;
     border: 0;
     border-radius: 8px;
@@ -213,8 +217,33 @@
   }
 
   .actions span {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     color: var(--muted);
-    font-size: calc(12rem / 16);
+    font-size: calc(11.5rem / 16);
+  }
+
+  .actions.places {
+    padding-top: 8px;
+  }
+
+  /* How many downloads run, on Downloads' icon. */
+  .actions .badge {
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 6px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: calc(10rem / 16);
+    line-height: 16px;
+    text-align: center;
   }
 
   .actions button.on {
@@ -236,8 +265,7 @@
     border-top: 1px solid var(--line);
   }
 
-  .row:disabled,
-  .tile:disabled {
+  .row:disabled {
     opacity: 0.4;
   }
 
@@ -274,64 +302,5 @@
     color: var(--muted);
   }
 
-  /* The places, one row of tiles on the accent's tint, each at least 48px each way. */
-  .tiles {
-    display: grid;
-    grid-auto-columns: 1fr;
-    grid-auto-flow: column;
-    gap: 8px;
-    padding: 8px 12px;
-  }
 
-  .tile {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    min-width: 0;
-    height: 72px;
-    padding: 0 4px;
-    border: 0;
-    border-radius: 8px;
-    background: var(--accent-tint);
-    color: var(--icon);
-  }
-
-  .tile .label {
-    max-width: 100%;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    color: var(--text);
-    font-size: calc(13rem / 16);
-  }
-
-  .tile .note {
-    line-height: 1;
-  }
-
-  .dot {
-    width: 10px;
-    height: 10px;
-    margin: 0 5px;
-    border-radius: 50%;
-  }
-
-  .tick {
-    color: var(--accent);
-  }
-
-  button:active:not(:disabled) {
-    background: var(--accent-tint);
-  }
-
-  .tile:active:not(:disabled) {
-    background: var(--accent-soft);
-  }
-
-  button:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring-inset);
-  }
 </style>
