@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { pushEscape } from '@/ui/escape.js';
-import { downloadsPanel } from '@/ui/downloads.js';
+import { downloadsPanel, nameParts, vCutMiddle } from '@/ui/downloads.js';
 import { size } from '@/ui/size.js';
 import { clearDownloads, downloadAction, focusPage, send, state } from '@/sdk/vue.js';
 
@@ -253,7 +253,7 @@ onUnmounted(() => {
             <svg class="file" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 1.75h5L12.25 5v9.25H4z" /><path d="M9 1.75V5h3.25" />
             </svg>
-            <div class="name" :title="d.path">{{ d.name }}</div>
+            <div v-cut-middle class="name cut-middle" :title="d.path"><span>{{ nameParts(d.name)[0] }}</span><span>{{ nameParts(d.name)[1] }}</span></div>
             <div v-if="d.state === 'progress'" class="bar" role="progressbar" :aria-label="d.name" aria-valuemin="0" :aria-valuemax="d.total > 0 ? d.total : undefined" :aria-valuenow="d.received">
               <span :style="{ width: d.total > 0 ? (100 * d.received) / d.total + '%' : '30%' }" :class="{ unknown: d.total <= 0 }"></span>
             </div>
