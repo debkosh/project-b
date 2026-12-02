@@ -4841,7 +4841,7 @@
   "id": "password.save",
   "kind": "popup",
   "name": "Save password?",
-  "when": "The person signed in with a new login and the tab went on to another page.",
+  "when": "The person signed in with a new login and the tab went on to another page: Save password?, with the username in a field to correct and the password as dots, with Show.",
   "doc": "docs/password-autofill.md#the-ui",
   "covers": [
    "msg:passwordSave",
@@ -4892,7 +4892,7 @@
   "id": "password.update",
   "kind": "popup",
   "name": "Update password?",
-  "when": "The person signed in to a saved username with a different password.",
+  "when": "The person signed in to a saved username with a different password, or corrected the name in Save password? to one the site has: Update password?.",
   "doc": "docs/password-autofill.md#the-ui",
   "covers": [
    "passwordSave:update"
@@ -4941,6 +4941,500 @@
   "shows": {
    "role": "dialog",
    "name": "Update password?"
+  }
+ },
+ {
+  "id": "address.sitePasswords",
+  "kind": "bar",
+  "name": "Address field: the key with the site's count",
+  "when": "The site the tab is on has saved passwords: a key at the address field's end, with a badge saying how many, 9+ past nine.",
+  "doc": "docs/password-autofill.md#the-key-its-panel-and-editing",
+  "covers": [
+   "msg:sitePasswords"
+  ],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "logins",
+     "[{\"Origin\":\"https://shop.example.com\",\"Username\":\"asha@example.org\",\"Password\":\"correct horse battery\"},{\"Origin\":\"https://shop.example.com\",\"Username\":\"asha.work\",\"Password\":\"tulip-Harbor-42-violet\"}]"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example.com/account/sign-in"
+    }
+   },
+   {
+    "wait": "loaded"
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "/^\\d+ saved passwords? for this site$/"
+  }
+ },
+ {
+  "id": "password.site",
+  "kind": "popup",
+  "name": "Passwords for the site",
+  "when": "A press on the key with the count opens the site's saved passwords, a row each with Show, Copy and Edit, and Manage passwords… at the foot.",
+  "doc": "docs/password-autofill.md#the-key-its-panel-and-editing",
+  "covers": [
+   "msg:sitePasswordsList"
+  ],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "logins",
+     "[{\"Origin\":\"https://shop.example.com\",\"Username\":\"asha@example.org\",\"Password\":\"correct horse battery\"},{\"Origin\":\"https://shop.example.com\",\"Username\":\"asha.work\",\"Password\":\"tulip-Harbor-42-violet\"}]"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example.com/account/sign-in"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "2 saved passwords for this site"
+    }
+   },
+   {
+    "wait": {
+     "role": "dialog",
+     "name": "Passwords for shop.example.com"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Passwords for shop.example.com"
+  }
+ },
+ {
+  "id": "password.site.shown",
+  "kind": "popup",
+  "name": "Passwords for the site: a password shown",
+  "when": "Show on a row of the site's passwords, once the person confirms it's them: the password in its row until Hide, the panel closes or five minutes pass.",
+  "doc": "docs/password-autofill.md#the-key-its-panel-and-editing",
+  "covers": [
+   "msg:sitePasswordShown"
+  ],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "logins",
+     "[{\"Origin\":\"https://shop.example.com\",\"Username\":\"asha@example.org\",\"Password\":\"correct horse battery\"},{\"Origin\":\"https://shop.example.com\",\"Username\":\"asha.work\",\"Password\":\"tulip-Harbor-42-violet\"}]"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example.com/account/sign-in"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "2 saved passwords for this site"
+    }
+   },
+   {
+    "wait": {
+     "role": "dialog",
+     "name": "Passwords for shop.example.com"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Show the password for asha@example.org"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Hide the password for asha@example.org"
+  }
+ },
+ {
+  "id": "password.site.edit",
+  "kind": "popup",
+  "name": "Passwords for the site: a row in Edit",
+  "when": "The pencil on a row of the site's passwords, once the person confirms it's them: the row's Username and Password as fields, with Cancel and Save.",
+  "doc": "docs/password-autofill.md#the-key-its-panel-and-editing",
+  "covers": [
+   "msg:sitePasswordEditing"
+  ],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "logins",
+     "[{\"Origin\":\"https://shop.example.com\",\"Username\":\"asha@example.org\",\"Password\":\"correct horse battery\"},{\"Origin\":\"https://shop.example.com\",\"Username\":\"asha.work\",\"Password\":\"tulip-Harbor-42-violet\"}]"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example.com/account/sign-in"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "2 saved passwords for this site"
+    }
+   },
+   {
+    "wait": {
+     "role": "dialog",
+     "name": "Passwords for shop.example.com"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Edit asha.work"
+    }
+   }
+  ],
+  "shows": {
+   "role": "form",
+   "name": "Edit asha.work"
+  }
+ },
+ {
+  "id": "sheet.site.passwords",
+  "kind": "sheet",
+  "name": "Site settings: Passwords row",
+  "when": "A tap on Site settings on a site with saved passwords: the site sheet has a Passwords row with how many.",
+  "doc": "docs/password-autofill.md#the-key-its-panel-and-editing",
+  "covers": [
+   "msg:sitePasswords"
+  ],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "logins",
+     "[{\"Origin\":\"https://shop.example.com\",\"Username\":\"asha@example.org\",\"Password\":\"correct horse battery\"},{\"Origin\":\"https://shop.example.com\",\"Username\":\"asha.work\",\"Password\":\"tulip-Harbor-42-violet\"}]"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example.com/account/sign-in"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Site settings"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "/^Passwords/"
+  }
+ },
+ {
+  "id": "sheet.passwords",
+  "kind": "sheet",
+  "name": "Passwords for the site (phone)",
+  "when": "The Passwords row of the site sheet opens the site's saved passwords as a sheet, a row each with Show, Copy and Edit, and Manage passwords… at the foot.",
+  "doc": "docs/password-autofill.md#the-key-its-panel-and-editing",
+  "covers": [
+   "msg:sitePasswordsList"
+  ],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "logins",
+     "[{\"Origin\":\"https://shop.example.com\",\"Username\":\"asha@example.org\",\"Password\":\"correct horse battery\"},{\"Origin\":\"https://shop.example.com\",\"Username\":\"asha.work\",\"Password\":\"tulip-Harbor-42-violet\"}]"
+    ]
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example.com/account/sign-in"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Site settings"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Passwords/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Passwords for shop.example.com"
+  }
+ },
+ {
+  "id": "password.generate",
+  "kind": "popup",
+  "name": "Password field list: Generate password",
+  "when": "Someone clicks into the new-password box while signing up for a site: the list under it has Generate password, above Manage passwords…. Nothing is made until they choose it.",
+  "doc": "docs/password-autofill.md#recommendations",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example/join"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"fields\",\"payload\":{\"fields\":[{\"ref\":\"e\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"email\",\"name\":\"email\",\"guess\":\"email\",\"visible\":true,\"focusable\":true,\"empty\":true},{\"ref\":\"n\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"new\",\"guess\":\"password.new\",\"visible\":true,\"focusable\":true,\"empty\":true},{\"ref\":\"c\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"confirm\",\"guess\":\"password.new\",\"visible\":true,\"focusable\":true,\"empty\":true}]}}"
+    ]
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"pressed\",\"payload\":{\"ref\":\"n\",\"box\":{\"x\":120,\"y\":160,\"w\":300,\"h\":36}}}"
+    ]
+   },
+   {
+    "wait": {
+     "role": "menuitem",
+     "name": "Generate password"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menuitem",
+   "name": "Generate password"
+  }
+ },
+ {
+  "id": "password.generate.kinds",
+  "kind": "popup",
+  "name": "Generated passwords",
+  "when": "Someone chooses Generate password: the list shows three passwords to pick from, one of letters and numbers, one with symbols too, and one easy to type, with Shorter, Longer and New passwords over them.",
+  "doc": "docs/password-autofill.md#recommendations",
+  "covers": [
+   "msg:passwordGenerated"
+  ],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example/join"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"fields\",\"payload\":{\"fields\":[{\"ref\":\"e\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"email\",\"name\":\"email\",\"guess\":\"email\",\"visible\":true,\"focusable\":true,\"empty\":true},{\"ref\":\"n\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"new\",\"guess\":\"password.new\",\"visible\":true,\"focusable\":true,\"empty\":true},{\"ref\":\"c\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"confirm\",\"guess\":\"password.new\",\"visible\":true,\"focusable\":true,\"empty\":true}]}}"
+    ]
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"pressed\",\"payload\":{\"ref\":\"n\",\"box\":{\"x\":120,\"y\":160,\"w\":300,\"h\":36}}}"
+    ]
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Generate password"
+    }
+   }
+  ],
+  "shows": {
+   "role": "status",
+   "name": "Length, 20 characters"
+  }
+ },
+ {
+  "id": "password.generate.digits",
+  "kind": "popup",
+  "name": "Generated passwords: numbers only",
+  "when": "Someone chooses Generate password on a box that only takes numbers, such as a six-digit PIN: just one password of numbers, as long as the box wants.",
+  "doc": "docs/password-autofill.md#recommendations",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example/join"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"fields\",\"payload\":{\"fields\":[{\"ref\":\"e\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"email\",\"name\":\"email\",\"guess\":\"email\",\"visible\":true,\"focusable\":true,\"empty\":true},{\"ref\":\"n\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"new\",\"guess\":\"password.new\",\"visible\":true,\"focusable\":true,\"empty\":true,\"pattern\":\"\\\\d{6}\",\"inputMode\":\"numeric\"},{\"ref\":\"c\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"confirm\",\"guess\":\"password.new\",\"visible\":true,\"focusable\":true,\"empty\":true}]}}"
+    ]
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"pressed\",\"payload\":{\"ref\":\"n\",\"box\":{\"x\":120,\"y\":160,\"w\":300,\"h\":36}}}"
+    ]
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "Generate password"
+    }
+   }
+  ],
+  "shows": {
+   "role": "status",
+   "name": "Length, 6 characters"
+  }
+ },
+ {
+  "id": "bar.password.generate",
+  "kind": "bar",
+  "name": "Saved passwords bar: Generate chip",
+  "when": "On a phone, someone taps into the new-password box while signing up: the bar above the keyboard has a Generate chip, beside Manage.",
+  "doc": "docs/password-autofill.md#recommendations",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example/join"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"fields\",\"payload\":{\"fields\":[{\"ref\":\"e\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"email\",\"name\":\"email\",\"guess\":\"email\",\"visible\":true,\"focusable\":true,\"empty\":true},{\"ref\":\"n\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"new\",\"guess\":\"password.new\",\"visible\":true,\"focusable\":true,\"empty\":true},{\"ref\":\"c\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"confirm\",\"guess\":\"password.new\",\"visible\":true,\"focusable\":true,\"empty\":true}]}}"
+    ]
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"pressed\",\"payload\":{\"ref\":\"n\",\"box\":{\"x\":120,\"y\":160,\"w\":300,\"h\":36}}}"
+    ]
+   },
+   {
+    "wait": {
+     "role": "button",
+     "name": "Generate password"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Generate password"
+  }
+ },
+ {
+  "id": "bar.password.generate.kinds",
+  "kind": "bar",
+  "name": "Saved passwords bar: generated passwords",
+  "when": "On a phone, someone taps Generate: the bar above the keyboard shows three passwords to pick from, with Shorter, Longer and New passwords over them.",
+  "doc": "docs/password-autofill.md#recommendations",
+  "covers": [
+   "msg:passwordGenerated"
+  ],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://shop.example/join"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"fields\",\"payload\":{\"fields\":[{\"ref\":\"e\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"email\",\"name\":\"email\",\"guess\":\"email\",\"visible\":true,\"focusable\":true,\"empty\":true},{\"ref\":\"n\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"new\",\"guess\":\"password.new\",\"visible\":true,\"focusable\":true,\"empty\":true},{\"ref\":\"c\",\"form\":\"F1\",\"tag\":\"input\",\"type\":\"password\",\"name\":\"confirm\",\"guess\":\"password.new\",\"visible\":true,\"focusable\":true,\"empty\":true}]}}"
+    ]
+   },
+   {
+    "fire": [
+     "form",
+     "{\"frame\":{\"frame\":\"main\",\"document\":\"doc-1\",\"origin\":\"https://shop.example\",\"top\":true,\"secure\":true,\"x\":0,\"y\":0},\"kind\":\"pressed\",\"payload\":{\"ref\":\"n\",\"box\":{\"x\":120,\"y\":160,\"w\":300,\"h\":36}}}"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Generate password"
+    }
+   }
+  ],
+  "shows": {
+   "role": "status",
+   "name": "Length, 20 characters"
   }
  },
  {

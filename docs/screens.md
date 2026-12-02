@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**290 screens, 62 not yet brought up by the runner.**
+**301 screens, 62 not yet brought up by the runner.**
 
 ## Pages
 
@@ -177,6 +177,12 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a desktop; the shell sends `{"t": "navigate", "text": "https://phishing.blocking.test/login"}`; wait for the alert **/phishing\.blocking\.test may be trying to steal your information/**; click the button **Open anyway**; wait for the page to load; fire `focusTab `.
 - **Address field: password key** `address.passwordKey` ([doc](password-autofill.md#the-ui)): After signing in with a new password, someone closes the Save password? panel without answering: a key stays in the address field, and pressing it brings the offer back.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://shop.example/login"}`; wait for the page to load; fire `form …`; fire `form …`; the shell sends `{"t": "navigate", "text": "https://shop.example/account"}`; wait for the dialog **Save password?**; press Escape.
+- **Address field: the key with the site's count** `address.sitePasswords` ([doc](password-autofill.md#the-key-its-panel-and-editing)): The site the tab is on has saved passwords: a key at the address field's end, with a badge saying how many, 9+ past nine.
+  on a desktop; fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example.com/account/sign-in"}`; wait for the page to load.
+- **Saved passwords bar: Generate chip** `bar.password.generate` ([doc](password-autofill.md#recommendations)): On a phone, someone taps into the new-password box while signing up: the bar above the keyboard has a Generate chip, beside Manage.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://shop.example/join"}`; wait for the page to load; fire `form …`; fire `form …`; wait for the button **Generate password**.
+- **Saved passwords bar: generated passwords** `bar.password.generate.kinds` ([doc](password-autofill.md#recommendations)): On a phone, someone taps Generate: the bar above the keyboard shows three passwords to pick from, with Shorter, Longer and New passwords over them.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://shop.example/join"}`; wait for the page to load; fire `form …`; fire `form …`; click the button **Generate password**.
 
 ## Menus
 
@@ -291,6 +297,10 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; fire `download https://example.com/files/report.pdf`; wait 1500 ms; fire `menu downloads.show`; click the button **Actions for report.pdf**.
 - **Back history** `hold.back` ([doc](shells.md#the-mobile-shell)): A hold on Back in the Mobile menu: the pages back in this tab, nearest first, each its title with its site, then Show full history. A hold on Forward gives Forward history.
   on a phone; the shell sends `{"t": "navigate", "text": "https://one.example.com/"}`; wait for the page to load; the shell sends `{"t": "navigate", "text": "https://two.example.com/"}`; wait for the page to load; click the button **Menu**; hold the button **Back**.
+- **Site settings: Passwords row** `sheet.site.passwords` ([doc](password-autofill.md#the-key-its-panel-and-editing)): A tap on Site settings on a site with saved passwords: the site sheet has a Passwords row with how many.
+  on a phone; fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example.com/account/sign-in"}`; wait for the page to load; click the button **Site settings**.
+- **Passwords for the site (phone)** `sheet.passwords` ([doc](password-autofill.md#the-key-its-panel-and-editing)): The Passwords row of the site sheet opens the site's saved passwords as a sheet, a row each with Show, Copy and Edit, and Manage passwords… at the foot.
+  on a phone; fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example.com/account/sign-in"}`; wait for the page to load; click the button **Site settings**; click the button **/^Passwords/**.
 
 ## Popups
 
@@ -308,10 +318,22 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   the shell sends `{"t": "navigate", "text": "https://os.test/call"}`; wait for the page to load; fire `permission camera`; click the button **Always allow**; fire `mediaOS refuse camera`; fire `permission camera`.
 - **Saved passwords list** `password.fill` ([doc](password-autofill.md#the-ui)): The person presses a sign-in field on a site that has saved logins.
   fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example/login"}`; wait for the page to load; fire `form …`; fire `form …`.
-- **Save password?** `password.save` ([doc](password-autofill.md#the-ui)): The person signed in with a new login and the tab went on to another page.
+- **Save password?** `password.save` ([doc](password-autofill.md#the-ui)): The person signed in with a new login and the tab went on to another page: Save password?, with the username in a field to correct and the password as dots, with Show.
   the shell sends `{"t": "navigate", "text": "https://shop.example/login"}`; wait for the page to load; fire `form …`; fire `form …`; the shell sends `{"t": "navigate", "text": "https://shop.example/account"}`; wait for the dialog **Save password?**.
-- **Update password?** `password.update` ([doc](password-autofill.md#the-ui)): The person signed in to a saved username with a different password.
+- **Update password?** `password.update` ([doc](password-autofill.md#the-ui)): The person signed in to a saved username with a different password, or corrected the name in Save password? to one the site has: Update password?.
   fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example/login"}`; wait for the page to load; fire `form …`; fire `form …`; the shell sends `{"t": "navigate", "text": "https://shop.example/account"}`; wait for the dialog **Update password?**.
+- **Passwords for the site** `password.site` ([doc](password-autofill.md#the-key-its-panel-and-editing)): A press on the key with the count opens the site's saved passwords, a row each with Show, Copy and Edit, and Manage passwords… at the foot.
+  on a desktop; fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example.com/account/sign-in"}`; wait for the page to load; click the button **2 saved passwords for this site**; wait for the dialog **Passwords for shop.example.com**.
+- **Passwords for the site: a password shown** `password.site.shown` ([doc](password-autofill.md#the-key-its-panel-and-editing)): Show on a row of the site's passwords, once the person confirms it's them: the password in its row until Hide, the panel closes or five minutes pass.
+  on a desktop; fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example.com/account/sign-in"}`; wait for the page to load; click the button **2 saved passwords for this site**; wait for the dialog **Passwords for shop.example.com**; click the button **Show the password for asha@example.org**.
+- **Passwords for the site: a row in Edit** `password.site.edit` ([doc](password-autofill.md#the-key-its-panel-and-editing)): The pencil on a row of the site's passwords, once the person confirms it's them: the row's Username and Password as fields, with Cancel and Save.
+  on a desktop; fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example.com/account/sign-in"}`; wait for the page to load; click the button **2 saved passwords for this site**; wait for the dialog **Passwords for shop.example.com**; click the button **Edit asha.work**.
+- **Password field list: Generate password** `password.generate` ([doc](password-autofill.md#recommendations)): Someone clicks into the new-password box while signing up for a site: the list under it has Generate password, above Manage passwords…. Nothing is made until they choose it.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://shop.example/join"}`; wait for the page to load; fire `form …`; fire `form …`; wait for the menuitem **Generate password**.
+- **Generated passwords** `password.generate.kinds` ([doc](password-autofill.md#recommendations)): Someone chooses Generate password: the list shows three passwords to pick from, one of letters and numbers, one with symbols too, and one easy to type, with Shorter, Longer and New passwords over them.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://shop.example/join"}`; wait for the page to load; fire `form …`; fire `form …`; click the menuitem **Generate password**.
+- **Generated passwords: numbers only** `password.generate.digits` ([doc](password-autofill.md#recommendations)): Someone chooses Generate password on a box that only takes numbers, such as a six-digit PIN: just one password of numbers, as long as the box wants.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://shop.example/join"}`; wait for the page to load; fire `form …`; fire `form …`; click the menuitem **Generate password**.
 - **Downloads panel** `downloads.panel` ([doc](daily-driver.md#downloads)): A download starts and the person opens Downloads.
   fire `download https://example.com/files/quarterly-report.zip`; click the button **Downloads**.
 - **Bookmarked panel** `bookmark.panel` ([doc](daily-driver.md#history-and-bookmarks)): The star, or Bookmark in the menu, bookmarks the page and opens a panel (a sheet on a phone) to change its name or folder.
