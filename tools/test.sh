@@ -65,12 +65,24 @@ run() {
     local name=$1
     shift
     printf '\n=== %s\n' "$name"
+    local said code
+    said=$(mktemp)
     if [ "${PB_RESULTS:-}" = off ]; then
-        "$@"
+        "$@" | tee "$said"
     else
-        python3 tools/results.py run --group "$GROUP" --name "$name" -- "$@"
+        python3 tools/results.py run --group "$GROUP" --name "$name" -- "$@" | tee "$said"
     fi
-    case $? in
+    code=${PIPESTATUS[0]}
+    # A shell test passes only when it reached its end and said so: each ends on "all passed"
+    # (lib.done), so one that stopped early or never loaded can't pass on its exit alone.
+    case " $* " in *" node shell/e2e/"*)
+        if [ $code = 0 ] && ! grep -v '^[[:space:]]*$' "$said" | tail -1 | grep -q 'all passed$'; then
+            echo "FAIL the test ended without its \"all passed\" line"
+            code=1
+        fi ;;
+    esac
+    rm -f "$said"
+    case $code in
         0) SUMMARY="$SUMMARY"$'\n'"passed       $name" ;;
         2) SUMMARY="$SUMMARY"$'\n'"DID NOT RUN  $name"; DID_NOT_RUN=2 ;;
         *) SUMMARY="$SUMMARY"$'\n'"FAILED       $name"; FAILED=1 ;;
