@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"projectb/engine"
+	"projectb/timeline"
 )
 
 // Fetcher fetches an address into a file as a page would and says how it ended, once,
@@ -244,6 +245,20 @@ func (j *Job) end() {
 	close(j.quit)
 }
 
+// removeAll removes a job's folder, asking again while it fails: a fetch cancelled as the job
+// ended may still be writing its piece into the folder, and the folder, found not empty, was
+// left in the profile until the next start. Once it is gone, a late write has no folder to
+// go into. Off the main thread, on the job's goroutine.
+func removeAll(dir string) {
+	for range 20 {
+		if os.RemoveAll(dir) == nil {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	timeline.Warnf("streams: a job's folder stays: %v", os.RemoveAll(dir))
+}
+
 func (j *Job) fail(err error) {
 	if j.over {
 		return
@@ -453,7 +468,7 @@ func (j *Job) begin(renditions []Rendition, from []engine.AddressSpace) {
 			select {
 			case <-j.quit:
 				j.w.close()
-				os.RemoveAll(j.c.Dir)
+				removeAll(j.c.Dir)
 				return
 			case task := <-j.tasks:
 				task()
