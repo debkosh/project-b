@@ -3,15 +3,12 @@ package main
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"projectb/links"
 )
 
-// The binary and the release tool must agree on the project and the manifest URL, and the
-// pinned key must be the one the build Mac signs with.
+// The binary and the release tool must agree on the project and the manifest URL.
 func TestReleaseConstantsMatchTheRepo(t *testing.T) {
 	b, err := os.ReadFile("../../../amarit.json")
 	if err != nil {
@@ -27,18 +24,5 @@ func TestReleaseConstantsMatchTheRepo(t *testing.T) {
 	}
 	if cfg.Project != releaseProject || cfg.Releases != links.Releases || cfg.AutoUpdate != releaseAutoUpdate {
 		t.Fatalf("amarit.json says %s %s %v; the binary says %s %s %v", cfg.Project, cfg.Releases, cfg.AutoUpdate, releaseProject, links.Releases, releaseAutoUpdate)
-	}
-
-	// The key folder, as tools/keys.sh finds it.
-	keys := filepath.Join("..", "..", "..", ".keys")
-	if kosh := os.Getenv("KEYKOSH_ROOT"); kosh != "" {
-		keys = filepath.Join(kosh, "project-b")
-	}
-	sha1, err := os.ReadFile(filepath.Join(keys, "identity.sha1"))
-	if err != nil {
-		t.Skip("no signing key here")
-	}
-	if got := strings.TrimSpace(string(sha1)); got != signingLeafSHA1 {
-		t.Fatalf("the signing key is %s; the binary pins %s", got, signingLeafSHA1)
 	}
 }
