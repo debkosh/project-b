@@ -103,15 +103,17 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
             b.isSelected = on
             b.setOnClickListener { if (!on) this.on.pick(id) }
             b.setOnLongClickListener { this.on.card(id); true }
-            slot.addView(b, FrameLayout.LayoutParams(dp(48), dp(48)))
+            slot.addView(b, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.START))
             if (on) {
+                // The badge reaches 10dp past the slot, into the gap after it: the slot is that
+                // much wider, and a negative end margin keeps the tiles' spacing.
                 slot.addView(Badge(context, ring).apply {
                     asButton(this, "Close ${tabLabel(tab)}")
                     setOnClickListener { this@Strip.on.closeTab(id) }
-                }, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.TOP or Gravity.END))
+                }, FrameLayout.LayoutParams(dp(32), dp(20), Gravity.TOP or Gravity.START).apply { marginStart = dp(26) })
                 activeView = slot
             }
-            row.addView(slot, LayoutParams(dp(48), dp(48)))
+            row.addView(slot, if (on) LayoutParams(dp(58), dp(48)).apply { marginEnd = -dp(10) } else LayoutParams(dp(48), dp(48)))
         }
         spacer()
         // The active tab scrolled into view.
@@ -153,7 +155,8 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
     }
 
     /** The active tile's ×: a 14dp circle in the group's colour, a white × on it, half over the
-     *  ring's top-end corner (5dp out each way), in its 32dp target at the slot's top-end. */
+     *  ring's top-end corner (5dp out each way), in a target 32dp wide and 20 tall from 26dp
+     *  into the slot, so it stays clear of the tile's centre and a tap there never closes it. */
     private class Badge(context: Context, private val color: Int) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -163,8 +166,8 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
 
         override fun onDraw(canvas: Canvas) {
             // The ring's corner is 6dp in from the slot's top and end; the badge's centre is 2dp
-            // inside that, so its edge reaches 5dp past it.
-            val cx = width - dpf(8)
+            // inside that, so its edge reaches 5dp past it: 40dp into the slot, 14 into the target.
+            val cx = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - dpf(14) else dpf(14)
             val cy = dpf(8)
             paint.style = Paint.Style.FILL
             paint.color = color
