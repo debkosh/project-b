@@ -1,4 +1,5 @@
 <script>
+import { hostName } from '@/names.js';
   import { send, shell, state } from '@/sdk/svelte.svelte.js';
   import { pushEscape } from '@/ui/escape.js';
   import Icon from './Icon.svelte';
@@ -18,7 +19,7 @@
   const offer = $derived(!hidden && state.passwordOffer && Number(state.passwordOffer.tab) === tab ? state.passwordOffer : null);
   const pageHost = $derived.by(() => {
     try {
-      return new URL(state.tabs.find((t) => t.id === tab).url).host;
+      return hostName(state.tabs.find((t) => t.id === tab).url);
     } catch {
       return '';
     }

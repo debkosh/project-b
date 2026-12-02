@@ -401,12 +401,46 @@ fun tabLabel(tab: JSONObject): String {
     val title = tab.optString("title")
     if (title.isNotEmpty()) return title
     val url = tab.optString("url")
-    if (url.isNotEmpty()) return Uri.parse(url).host?.takeIf { it.isNotEmpty() } ?: url
+    if (url.isNotEmpty()) return Uri.parse(url).host?.takeIf { it.isNotEmpty() }?.let(SiteNames::name) ?: url
     return "New Tab"
 }
 
 /** A tab's address as the switcher's cards show it: its host, without www. */
 fun hostOf(url: String): String {
     if (url.isEmpty()) return ""
-    return Uri.parse(url).host?.removePrefix("www.")?.takeIf { it.isNotEmpty() } ?: url
+    return Uri.parse(url).host?.let(SiteNames::name)?.removePrefix("www.")?.takeIf { it.isNotEmpty() } ?: url
+}
+
+/**
+ * The names sites show by (docs/ux-guide.md, "Site names"), as shell/src/names.js keeps them
+ * for the web shells. A host in other letters is in an address in its xn-- form; the engine
+ * decides whether it shows in its own letters, with Chromium's spoof check, and Go adds its
+ * answers to each message holding one, as "names": each such host to its name. The shell
+ * never decodes a name itself: a host not here shows as the address has it.
+ */
+object SiteNames {
+    private val names = HashMap<String, String>()
+
+    /** Keeps a message's names, before it is handled. */
+    fun learn(m: JSONObject) {
+        val n = m.optJSONObject("names") ?: return
+        for (host in n.keys()) names[host] = n.optString(host)
+    }
+
+    /** The name a host shows by. */
+    fun name(host: String): String = names[host.lowercase()] ?: host
+
+    /** An address as a field or a list shows it whole: its host by its name, the rest as it is. */
+    fun shown(url: String): String {
+        val host = Uri.parse(url).host ?: return url
+        val name = names[host.lowercase()] ?: return url
+        val at = url.indexOf("://")
+        if (at < 0) return url
+        val i = url.lowercase().indexOf(host.lowercase(), at + 3)
+        return if (i < 0) url else url.substring(0, i) + name + url.substring(i + host.length)
+    }
+
+    /** The address a field's text stands for: address itself while the text is still how it shows. */
+    fun addressOf(text: String, address: String): String =
+        if (address.isNotEmpty() && text == shown(address)) address else text
 }

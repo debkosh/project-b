@@ -11,6 +11,7 @@ import BookmarkPanel from '@/ui/BookmarkPanel.vue';
 import PasswordSavePanel from '@/ui/PasswordSavePanel.vue';
 import SitePasswordsPanel from '@/ui/SitePasswordsPanel.vue';
 import { addressBar, nextQuery } from './state.js';
+import { addressOf, shownAddress } from '@/names.js';
 
 const input = ref(null);
 const focused = ref(false);
@@ -172,9 +173,18 @@ function escape() {
     return;
   }
   edited.value = false;
-  text.value = activeTab.value.url;
+  text.value = shownAddress(activeTab.value.url);
   input.value?.blur();
   focusPage();
+}
+// Copy of the whole address, which the field shows with the site's name, copies the address
+// itself, which pastes anywhere (docs/ux-guide.md, "Site names").
+function copy(e) {
+  const el = e.target;
+  const address = addressOf(text.value, activeTab.value.url);
+  if (address === text.value || el.selectionStart !== 0 || el.selectionEnd !== text.value.length) return;
+  e.clipboardData.setData('text/plain', address);
+  e.preventDefault();
 }
 let dropEscape = null;
 onUnmounted(() => dropEscape?.());
@@ -193,7 +203,7 @@ function go(i = highlight.value) {
   edited.value = false;
   close();
   if (row) chooseSuggestion(row);
-  else send({ t: 'navigate', text: value, typed: true });
+  else send({ t: 'navigate', text: addressOf(value, activeTab.value.url), typed: true });
   input.value?.blur();
   focusPage();
 }
@@ -227,7 +237,7 @@ function onBlur() {
   dropEscape = null;
   if (inline.value) text.value = typed.value;
   close();
-  if (!edited.value) text.value = activeTab.value.url;
+  if (!edited.value) text.value = shownAddress(activeTab.value.url);
 }
 
 onMounted(() => {
@@ -257,7 +267,7 @@ onMounted(() => {
 watch(
   () => activeTab.value.url,
   (url) => {
-    if (!focused.value && !edited.value) text.value = url;
+    if (!focused.value && !edited.value) text.value = shownAddress(url);
   },
 );
 
@@ -267,7 +277,7 @@ watch(
 function follow() {
   close();
   edited.value = false;
-  text.value = activeTab.value.url;
+  text.value = shownAddress(activeTab.value.url);
   // A new tab's command box takes the keyboard (CommandBox.vue).
   input.value?.blur();
   if (activeTab.value.url) focusPage();
@@ -389,6 +399,7 @@ function closeMarked() {
       autocapitalize="off"
       spellcheck="false"
       @beforeinput="onBeforeInput"
+      @copy="copy"
       @input="onInput"
       @compositionstart="composeStart"
       @keydown="onKeydown"

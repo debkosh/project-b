@@ -305,6 +305,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     override fun receive(json: String) {
         val m = JSONObject(json)
+        SiteNames.learn(m)
         when (m.optString("t")) {
             "snapshot" -> {
                 take(m)
@@ -1169,7 +1170,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val current = m.optInt("current")
         // At most 12, as the web shell's (HISTORY_ROWS): Show full history has the rest.
         val indexes = (if (side == "back") (current - 1 downTo 0) else (current + 1 until entries.length())).take(12)
-        val host = { u: String -> u.replace(Regex("^https?://(www\\.)?"), "").trimEnd('/') }
+        val host = { u: String -> SiteNames.shown(u).replace(Regex("^https?://(www\\.)?"), "").trimEnd('/') }
         val rows = indexes.map { i ->
             val e = entries.getJSONObject(i)
             val url = e.optString("url")
@@ -1310,7 +1311,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (sheet.isNotEmpty()) open("")
         send(JSONObject().put("t", "focusShell"))
         backClosesNow()
-        address.setText(activeTab()?.optString("url") ?: "")
+        address.setText(SiteNames.shown(activeTab()?.optString("url") ?: ""))
         // After the tap that focused it has placed the cursor: the whole address, as on the web.
         address.post { if (editing) address.selectAll() }
         draw()
@@ -1385,7 +1386,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     private fun go(text: String) {
         if (text.isBlank()) return
-        send(JSONObject().put("t", "navigate").put("text", text.trim()))
+        send(JSONObject().put("t", "navigate").put("text", SiteNames.addressOf(text.trim(), activeTab()?.optString("url") ?: "")))
         leave()
     }
 
@@ -1474,7 +1475,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (url.isEmpty()) return ""
         val u = android.net.Uri.parse(url)
         return if ((u.scheme == "http" || u.scheme == "https") && u.host != null) {
-            u.host!!.removePrefix("www.") + if (u.port != -1) ":${u.port}" else ""
+            SiteNames.name(u.host!!).removePrefix("www.") + if (u.port != -1) ":${u.port}" else ""
         } else {
             url
         }

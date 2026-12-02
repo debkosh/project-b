@@ -6,6 +6,7 @@
   import Mark from './Mark.svelte';
   import { popupsWord, refused, siteMark } from '@/sdk/sites.js';
   import { nextQuery } from './queries.js';
+  import { addressOf, hostName, shownAddress } from '@/names.js';
 
   // The address pill. At rest it shows the host and the page's lock; a tap turns it into
   // the field, with the whole address selected (docs/daily-driver.md, What the address field
@@ -111,12 +112,12 @@
     if (!tab.url) return '';
     try {
       const u = new URL(tab.url);
-      return u.protocol === 'http:' || u.protocol === 'https:' ? u.host.replace(/^www\./, '') : tab.url;
+      return u.protocol === 'http:' || u.protocol === 'https:' ? hostName(tab.url).replace(/^www\./, '') : tab.url;
     } catch {
       return tab.url;
     }
   });
-  const bareURL = (u) => u.replace(/^https?:\/\/(www\.)?/, '');
+  const bareURL = (u) => shownAddress(u).replace(/^https?:\/\/(www\.)?/, '');
   // What went wrong with the page, said at the pill's end. A page refused for its site
   // failed at nothing: its mark below says why.
   const status = $derived(tab.blocked ? 'Blocked' : tab.crashed ? 'Crashed' : tab.error && !refused(tab) ? 'Failed' : '');
@@ -159,7 +160,7 @@
   function begin() {
     if (editing) return;
     editing = true;
-    text = tab.url;
+    text = shownAddress(tab.url);
     typed = '';
     inline = '';
     blank = true;
@@ -231,7 +232,7 @@
 
   function go(value) {
     if (value.trim() === '') return;
-    send({ t: 'navigate', text: value.trim(), typed: true });
+    send({ t: 'navigate', text: addressOf(value.trim(), tab.url), typed: true });
     leave();
   }
 
@@ -265,7 +266,7 @@
 
   async function edit() {
     input.focus();
-    text = tab.url;
+    text = shownAddress(tab.url);
     typed = '';
     inline = '';
     blank = true;

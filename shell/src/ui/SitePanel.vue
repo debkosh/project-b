@@ -1,4 +1,5 @@
 <script setup>
+import { hostName } from '@/names.js';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, sparkNames } from '@/sdk/sites.js';
 import Segmented from './Segmented.vue';
@@ -15,7 +16,13 @@ const props = defineProps({ tab: Object, site: Object });
 const emit = defineEmits(['close']);
 
 const origin = computed(() => siteOrigin(props.tab));
-const host = computed(() => origin.value.replace(/^https?:\/\//, ''));
+const host = computed(() => {
+  try {
+    return hostName(origin.value);
+  } catch {
+    return origin.value;
+  }
+});
 // A site the dangerous sites' lists name is never shown as secure: its first line says
 // which list named it.
 const secure = computed(() => props.tab.connection === 'secure' && !props.tab.danger);

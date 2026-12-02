@@ -6,6 +6,7 @@
 
 import { computed, nextTick, reactive, ref } from 'vue';
 import { saveData, send, state, tabLabel } from '@/sdk/vue.js';
+import { hostName } from '@/names.js';
 
 export const windows = reactive([]);
 
@@ -67,7 +68,7 @@ function nameOf(first, current) {
   const group = first.group && state.groups?.find((g) => g.id === first.group);
   if (group?.name) return group.name;
   try {
-    const host = new URL(current.url).host;
+    const host = hostName(current.url);
     if (host) return host;
   } catch {
     // No address yet.
