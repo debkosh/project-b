@@ -811,6 +811,7 @@ const noNoticeYet = {
         rule(33, 'switched, the page needs loading again, with Reload', await until(() => reloadNow.isVisible()));
         await reopen();
         rule(33, 'switched off, Go keeps it off, and the row says the site loads without HTTP/3', (await until(async () => !(await http3.isChecked()))) && (await without.isVisible()));
+        await page.waitForTimeout(400);
         await page.screenshot({ path: path.join(__dirname, `../../build/e2e/site-panel-http3-off-${id}.png`) });
         await http3.click();
         await reopen();
@@ -904,7 +905,18 @@ const noNoticeYet = {
         const quic = alert("Can't reach contract.test");
         const off = quic.getByRole('button', { name: 'Turn off HTTP/3 for this site' });
         rule(32, 'a QUIC failure offers Turn off HTTP/3 for this site', await until(() => off.isVisible()));
+        // A phone's notice at a phone's width, where its actions no longer fit on one line.
+        const phone = !!registry.find((s) => s.id === id).phone;
+        if (phone) {
+          await page.setViewportSize({ width: 412, height: 800 });
+          await until(async () => (await regions()).window.W === 412);
+          await page.waitForTimeout(200);
+        }
         await page.screenshot({ path: path.join(__dirname, `../../build/e2e/notice-quic-${id}.png`) });
+        if (phone) {
+          await page.setViewportSize({ width: 1100, height: 700 });
+          await until(async () => (await regions()).window.W === 1100);
+        }
         await off.click();
         rule(32, 'which loads the page again, and the alert goes', (await loaded('https://contract.test/down')) && (await until(async () => (await ui.getByRole('alert').count()) === 0)));
         await fire('certificate', 'https://old.test/', { tab });
