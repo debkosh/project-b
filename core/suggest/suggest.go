@@ -6,6 +6,7 @@
 package suggest
 
 import (
+	"cmp"
 	"net/url"
 	"slices"
 	"strings"
@@ -90,6 +91,8 @@ type Action struct {
 type Bookmark struct {
 	Title string
 	URL   string
+	// Added is when it was bookmarked: the list has the newest first.
+	Added int64
 }
 
 // Closed is a tab closed lately, as the list shows it.
@@ -101,7 +104,7 @@ type Closed struct {
 // Sources are where the rows come from, beside history: every open tab of the profile but
 // the one window w shows, as a list never offers the tab it is typed over,
 // the actions that can run now, the search engine's name and what it makes of words, the
-// bookmarks, the newest first; and for nothing typed, the tabs closed lately, the newest
+// bookmarks, in any order, as the list puts the newest first itself; and for nothing typed, the tabs closed lately, the newest
 // first.
 type Sources struct {
 	Tabs      func(w engine.WindowID) []Tab
@@ -114,6 +117,8 @@ type Sources struct {
 // Manager answers suggestion queries.
 type Manager struct {
 	hist *history.Manager
+	// post runs a function back on the main thread.
+	post func(func())
 	src  Sources
 	// prepared is the last bookmark list seen, as the matching reads it, once preparing
 	// is closed.
@@ -125,7 +130,8 @@ type Manager struct {
 // address lowercased, and the addresses. Lowercasing 5,000 at every letter held the main
 // thread a millisecond or two (core/perf's big profile).
 type preparedMarks struct {
-	list                []Bookmark
+	// from is the list the source gave; list is it newest first, made with the rest.
+	from, list          []Bookmark
 	title, url, bareURL []string
 	marked              map[string]bool
 }
@@ -143,16 +149,18 @@ func (m *Manager) marks() *preparedMarks {
 // side by side, and the main thread finds it done. On the main thread, as Query is.
 func (m *Manager) prepare() {
 	list := m.src.Bookmarks()
-	if p := m.prepared; p != nil && len(p.list) == len(list) && (len(list) == 0 || &p.list[0] == &list[0]) {
+	if p := m.prepared; p != nil && len(p.from) == len(list) && (len(list) == 0 || &p.from[0] == &list[0]) {
 		return
 	}
 	n := len(list)
-	p := &preparedMarks{list: list, title: make([]string, n), url: make([]string, n), bareURL: make([]string, n), marked: make(map[string]bool, n)}
+	p := &preparedMarks{from: list, title: make([]string, n), url: make([]string, n), bareURL: make([]string, n), marked: make(map[string]bool, n)}
 	done := make(chan struct{})
 	m.prepared, m.preparing = p, done
 	go func() {
 		defer close(done)
-		for i, b := range list {
+		p.list = slices.Clone(list)
+		slices.SortStableFunc(p.list, func(a, b Bookmark) int { return cmp.Compare(b.Added, a.Added) })
+		for i, b := range p.list {
 			p.title[i] = strings.ToLower(b.Title)
 			p.url[i] = strings.ToLower(b.URL)
 			p.bareURL[i] = strings.ToLower(bare(b.URL))
@@ -170,8 +178,11 @@ func (p *preparedMarks) match(q string, i int) bool {
 	return strings.HasPrefix(p.bareURL[i], q) || strings.HasPrefix(t, q) || strings.Contains(t, " "+q)
 }
 
-// New returns a manager reading from hist.
-func New(hist *history.Manager) *Manager { return &Manager{hist: hist} }
+// New returns a manager reading from hist, and running what it answers on the main thread
+// with post.
+func New(hist *history.Manager, post func(func())) *Manager {
+	return &Manager{hist: hist, post: post}
+}
 
 // SetSources gives the manager its other sources. Until then it has history alone.
 func (m *Manager) SetSources(s Sources) { m.src = s }
@@ -209,7 +220,7 @@ func (m *Manager) Query(w engine.WindowID, text string, kinds []string, most int
 		m.prepare()
 	}
 	if !want[KindHistory] {
-		answer(markTyped(m.rows(w, text, want, most, nil, nil)))
+		m.whenPrepared(func() { answer(markTyped(m.rows(w, text, want, most, nil, nil))) })
 		return
 	}
 	// The completion looks for the text without its scheme and www., the list for the text
@@ -217,11 +228,35 @@ func (m *Manager) Query(w engine.WindowID, text string, kinds []string, most int
 	m.hist.Search(text, candidates, func(list []history.Entry) {
 		c := completing(text)
 		if c == "" || c == q {
-			answer(markTyped(m.rows(w, text, want, most, list, list)))
+			m.whenPrepared(func() { answer(markTyped(m.rows(w, text, want, most, list, list))) })
 			return
 		}
-		m.hist.Search(c, candidates, func(found []history.Entry) { answer(markTyped(m.rows(w, text, want, most, list, found))) })
+		m.hist.Search(c, candidates, func(found []history.Entry) {
+			m.whenPrepared(func() { answer(markTyped(m.rows(w, text, want, most, list, found))) })
+		})
 	})
+}
+
+// whenPrepared runs f, on the main thread, once the bookmarks are ready for matching: now
+// when they are, or none are asked for, else posted back when the goroutine making them is
+// done. Waiting for it held the main thread a millisecond or two at the first letter after
+// a change, with 5,000 bookmarks (core/perf's big profile). A shell shows only the answer
+// to its latest ask, so one posted later than the next is dropped.
+func (m *Manager) whenPrepared(f func()) {
+	ch := m.preparing
+	if ch == nil {
+		f()
+		return
+	}
+	select {
+	case <-ch:
+		f()
+	default:
+		go func() {
+			<-ch
+			m.post(f)
+		}()
+	}
 }
 
 // markTyped marks the rows as a list for typed text.
