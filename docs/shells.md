@@ -1109,13 +1109,18 @@ address field, and a menu button at the far right, in our tones.
   and the bookmarks ([bookmark-folders.md](bookmark-folders.md#on-the-mobile-web-shell));
   it opens on Tabs each time.
 - **Tab groups** are Go's ([groups.md](groups.md)). While the active tab is in one, a strip
-  over the bar shows the group: its dot, which opens the group's sheet (name, colour, its
-  tabs, New tab, Ungroup, Close group with a confirm), its tabs' favicons, and + for a new
-  tab in it. A tap on a favicon goes to its tab, and on the active one does nothing, so a
-  second tap closes nothing; the active one has an × beside it on its pill, its own 48px
-  target, which closes it; a long press on any gives its card's menu.
+  over the bar shows the group, as Chromium's: an up arrow, which opens the group's sheet,
+  its tabs as the same 36px tiles spaced evenly, and + for a new tab in it. The active tile
+  is ringed in the group's colour and wears a small × badge on its corner, which closes it;
+  nothing moves on a switch. A tap on a tile goes to its tab, and on the active one does
+  nothing; a long press on any gives its card's menu. More tabs than fit scroll sideways.
+  The group's sheet is one 48px line, the group's colour, its name (a tap renames it in
+  place; unnamed, it reads its count, muted), + and ⋮, then its tabs: 48px rows with a muted
+  ×, or the switcher's cards two across while the switcher is a grid. ⋮ gives Rename,
+  Colour (the seven hues), Ungroup and Close group, with a confirm.
 - **Every target is 48px or more each way,** Android's least, though what it draws may be
-  smaller inside it ([design-system.md](design-system.md)).
+  smaller inside it ([design-system.md](design-system.md)). The one exception is the strip's
+  × badge, a 32px target, so the active tile keeps its size.
   In the switcher a group is one card, its colour along the top and its tabs' favicons in
   it, which are their `role="tab"` elements. A long press on a card opens its menu: Add to
   group (the groups of its workspace, or a new one with a new tab), Remove from group,
