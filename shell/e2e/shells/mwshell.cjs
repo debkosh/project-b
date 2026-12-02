@@ -762,7 +762,7 @@ const H = 915;
   const [x, y2] = [Number(await visibleCards.nth(0).getAttribute('data-tab')), Number(await visibleCards.nth(1).getAttribute('data-tab'))];
   await dragCard(visibleCards.nth(0), visibleCards.nth(1));
   check('a card held and dropped on another makes a group of the two', await until(async () => (await switcher.locator('[data-group]').filter({ visible: true }).count()) === 1 &&
-    (await switcher.locator('[data-group] [role=tab]').evaluateAll((els) => els.map((e) => Number(e.dataset.tab)).sort().join())) === [x, y2].sort().join()));
+    (await switcher.locator('[data-group] .member').evaluateAll((els) => els.map((e) => Number(e.dataset.tab)).sort().join())) === [x, y2].sort().join()));
   await page.keyboard.press('Escape');
 
   // Slice 6: the bars slide away while the page scrolls down, and give the page their room;
