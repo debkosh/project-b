@@ -518,8 +518,8 @@ it there; a phone shell may be left out of a rule for a desktop feature.
     who brings each.
 18. **A new tab has nothing loaded** ([windows.md](windows.md#every-window-has-a-tab-decided-2026-11-18)):
     no renderer and no page, so the shell draws its new tab where the page goes, as its
-    own, so a press there reaches the shell: its new tab page, its box, or at least a
-    backdrop in the page's colour (`isNewTab`). A control named New Tab shows one, the
+    own, so a press there reaches the shell: its new tab page, its box, or the new tab's
+    sections (`isNewTab`; never a blank page, [daily-driver.md](daily-driver.md#the-desktops-sections)). A control named New Tab shows one, the
     active tab. What New Tab does is the shell's: Standard goes to the window's new tab.
     A window always has a tab: closing its last one closes the window, so a shell draws no
     empty state.

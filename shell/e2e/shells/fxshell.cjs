@@ -277,6 +277,18 @@ const { check, fire, out, regions, settle, until } = lib;
   await settle(page);
   await page.screenshot({ path: path.join(out, 'fox-empty-light.png') });
 
+  // The new tab is never blank (docs/design-system.md): it shows the new tab's sections, and
+  // a press on a site visited loads it in this tab.
+  const visited = ui.getByRole('region', { name: 'Frequently visited' }).getByRole('button');
+  check('the new tab shows the sites visited most', await until(async () => (await visited.count()) > 0));
+  const tabsBefore = (await go()).tabs.length;
+  const topSite = (await visited.first().getAttribute('title')).split('\n').pop();
+  await visited.first().click();
+  check('and a press on one loads it in this tab', await until(async () => {
+    const r = await go();
+    return r.tabs.length === tabsBefore && r.tabs.find((t) => t.id === r.active)?.url === topSite;
+  }), topSite);
+
   check('no errors logged', w.errors.length === 0, w.errors.join(' | '));
   await browser.close();
   await lib.done();

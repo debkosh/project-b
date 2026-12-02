@@ -20,7 +20,7 @@ export const win = $state({ width: 240, hidden: false, last: {}, splits: [] });
 
 // What is open over the window: the Command Bar, a menu, a dialog, and a short notice.
 // created is how many workspaces there were when New Space asked Go for one.
-export const ui = $state({ bar: null, menu: null, dialog: null, toast: '', created: null });
+export const ui = $state({ bar: null, menu: null, dialog: null, toast: '', created: null, barBottom: 0 });
 
 // The tabs most recently shown, newest first, for Add to Split View.
 let recent = [];

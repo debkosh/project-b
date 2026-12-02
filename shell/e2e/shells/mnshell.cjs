@@ -443,6 +443,18 @@ const names = ['Example Domain', 'Mail · Work', 'Project B on GitHub', 'Weather
   await page.mouse.move(1099, 699);
   await settle(page);
   await page.screenshot({ path: path.join(lib.out, `${id}-empty-light.png`) });
+
+  // The new tab is never blank (docs/design-system.md): it shows the new tab's sections, and
+  // a press on a site visited loads it in this tab.
+  const visited = ui.getByRole('region', { name: 'Frequently visited' }).getByRole('button');
+  check('the new tab shows the sites visited most', await until(async () => (await visited.count()) > 0));
+  const tabsBefore = (await regions()).tabs.length;
+  const topSite = (await visited.first().getAttribute('title')).split('\n').pop();
+  await visited.first().click();
+  check('and a press on one loads it in this tab', await until(async () => {
+    const r = await regions();
+    return r.tabs.length === tabsBefore && r.tabs.find((t) => t.id === r.active)?.url === topSite;
+  }), topSite);
   check('no errors logged', w.errors.length === 0, w.errors.join(' | '));
   await page.close();
 
