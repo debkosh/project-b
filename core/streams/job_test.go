@@ -203,6 +203,19 @@ func (r *rig) idle(quiet time.Duration) {
 	}
 }
 
+// left is what is still in the rig's folder once a job that ended has had time to clear it:
+// its goroutine removes the job's folder after any repacking it was given, which -race and a
+// full run's load made outlast a fixed wait. What the job posts meanwhile is run.
+func (r *rig) left() []string {
+	for end := time.Now().Add(10 * time.Second); ; {
+		left, _ := filepath.Glob(filepath.Join(r.dir, "*"))
+		if len(left) == 0 || time.Now().After(end) {
+			return left
+		}
+		r.idle(20 * time.Millisecond)
+	}
+}
+
 // saved is how a job ended.
 type saved struct {
 	job      *Job
@@ -683,14 +696,14 @@ func TestCancel(t *testing.T) {
 	if s.done {
 		t.Fatalf("cancelled, it said it ended: %v", s.err)
 	}
-	if left, _ := filepath.Glob(filepath.Join(r.dir, "*")); len(left) != 0 {
+	if left := r.left(); len(left) != 0 {
 		t.Fatalf("cancelled, it left %v", left)
 	}
 	// Cancelled before it has read its playlist, too.
 	early := r.start("/split/master.m3u8", engine.SpaceLoopback, true)
 	early.job.Cancel()
 	r.idle(300 * time.Millisecond)
-	if left, _ := filepath.Glob(filepath.Join(r.dir, "*")); early.done || len(left) != 0 {
+	if left := r.left(); early.done || len(left) != 0 {
 		t.Fatalf("cancelled at once: done %v, left %v", early.done, left)
 	}
 }
@@ -810,7 +823,7 @@ func TestABusyServerIsAskedAgainAndAMissingPieceFailsAtOnce(t *testing.T) {
 			t.Errorf("%d: waited %v, asked %d times", status, r.waits, r.count("/ts/piece2.ts"))
 		}
 		r.idle(200 * time.Millisecond)
-		if left, _ := filepath.Glob(filepath.Join(r.dir, "*")); len(left) != 0 {
+		if left := r.left(); len(left) != 0 {
 			t.Fatalf("%d: failed, it left %v", status, left)
 		}
 	}
@@ -864,7 +877,7 @@ func TestPauseAndCancelDuringAWait(t *testing.T) {
 	s.job.Cancel()
 	r.tick()
 	r.idle(400 * time.Millisecond)
-	if left, _ := filepath.Glob(filepath.Join(r.dir, "*")); s.done || len(left) != 0 || r.count("/ts/piece1.ts") != 1 {
+	if left := r.left(); s.done || len(left) != 0 || r.count("/ts/piece1.ts") != 1 {
 		t.Fatalf("cancelled in its wait: done %v, left %v, asked %d times", s.done, left, r.count("/ts/piece1.ts"))
 	}
 }
@@ -950,7 +963,7 @@ func TestAStoppedJobGoesOnWhereItStopped(t *testing.T) {
 	r.run(func() bool { return s.stopped != nil })
 	s.job.Cancel()
 	r.idle(300 * time.Millisecond)
-	if left, _ := filepath.Glob(filepath.Join(r.dir, "*")); s.job.Kept() || len(left) != 0 || s.done {
+	if left := r.left(); s.job.Kept() || len(left) != 0 || s.done {
 		t.Fatalf("cancelled when stopped: kept %v, left %v, done %v", s.job.Kept(), left, s.done)
 	}
 }

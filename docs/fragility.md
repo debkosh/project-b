@@ -1365,3 +1365,17 @@ the item's partition list before and after the update.
   the limit, and a stopped job's Resume fetching only what isn't in; core/downloads' test
   that a failed row's Retry fetches only the missing piece, and that Retry after Cancel
   starts over.
+
+## A stream's folder stayed after it ended, 2026-12-02
+
+- **Seen:** core/streams' and core/downloads' tests that a failed or cancelled stream
+  leaves nothing behind failed now and then under `-race` and a full run's load: the job's
+  folder was still in the profile, with a piece or two in it, until the next start's sweep.
+- **Seam:** a job ending while its pieces are being fetched. Cancelling a fetch stops it,
+  but its writer may still be putting the piece into the job's folder as the job's goroutine
+  removes it, and the removal, finding the folder not empty, gave up.
+- **Fix:** the job's goroutine asks again while the removal fails, 50 ms apart, up to a
+  second; once the folder is gone a late write has nowhere to go. The tests that check the
+  folder poll up to 10 seconds instead of one fixed wait.
+- **Guard:** the same tests, which pass 40 times in a row under `-race` with three more test
+  runs beside them, and failed 7 times in 20 such runs before.
