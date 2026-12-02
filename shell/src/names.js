@@ -12,11 +12,16 @@ export function learnNames(msg) {
   if (msg && msg.names) Object.assign(names, msg.names);
 }
 
+// siteName is the name a host shows by, as it is when it has no other.
+export function siteName(host) {
+  return names[host] ?? host;
+}
+
 // hostName is the name an address's host shows by, with its port, as URL's host is, and ''
 // for an address with none. It throws on what isn't an address, as new URL does.
 export function hostName(url) {
   const u = new URL(url);
-  const name = names[u.hostname] ?? u.hostname;
+  const name = siteName(u.hostname);
   return u.port ? `${name}:${u.port}` : name;
 }
 
