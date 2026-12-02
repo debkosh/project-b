@@ -289,8 +289,10 @@ class FaviconView(context: Context, private val palette: Palette, private val si
 
     fun set(tab: JSONObject) {
         bitmap = Favicons.of(tab.optString("favicon"))
-        letter = tabLabel(tab).take(1).uppercase()
         host = hostOf(tab.optString("url")).lowercase()
+        // The site's letter, as the web shells' tiles: not the title's, which is the same
+        // letter for every tab of one site. A tab with no site takes its label's.
+        letter = (host.ifEmpty { tabLabel(tab) }).take(1).uppercase()
         SiteTiles.watch(this)
         invalidate()
     }
