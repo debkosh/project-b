@@ -41,8 +41,8 @@ const rules = {
   22: 'A site\'s sign-in shows as an alertdialog with text boxes named Username and Password, and Go\'s Sign in answers with both',
   30: 'A site asking for its camera, microphone or notifications in the active tab brings a dialog named by its question, with Block and Allow, or Block, Always allow and Allow this time; an Allow grants it, Block denies it, Escape dismisses it',
   31: 'On a web page, a control named Site settings opens settings on that site, at once or from its panel\'s Details',
-  33: 'The Site settings control opens a panel over the page, a dialog named Site settings for the site\'s host, with a switch named Ad blocker, a switch named Sparks with the names of the sparks that run on the page, and a choice of Links to other sites, Allow or Block, each Go\'s and each changing Go\'s setting; a change that applies when the page loads again says so, with a Reload button; Escape closes it; a popup Links to other sites closed shows in the address field as a button named by its count, which opens the panel; a pop-up opened with no tap closes and counts too, under the panel\'s choice of Pop-ups, Block by default or Allow, beside Open it, which opens the last one in a tab',
-  32: 'A page that failed to load, has a bad certificate or is a dangerous site\'s is covered by an alert with Go\'s sentence and its actions as buttons; Try again loads it again, Go back leaves a dangerous site, and Open anyway opens it, a dangerous one with a control named Dangerous · Site settings, or, in a shell with no site control yet, an address field named Dangerous',
+  33: 'The Site settings control opens a panel over the page, a dialog named Site settings for the site\'s host, with a switch named Ad blocker, a switch named Sparks with the names of the sparks that run on the page, a choice of Links to other sites, Allow or Block, and a switch named Use HTTP/3 for an https site, each Go\'s and each changing Go\'s setting; a change that applies when the page loads again says so, with a Reload button; Escape closes it; a popup Links to other sites closed shows in the address field as a button named by its count, which opens the panel; a pop-up opened with no tap closes and counts too, under the panel\'s choice of Pop-ups, Block by default or Allow, beside Open it, which opens the last one in a tab',
+  32: 'A page that failed to load, has a bad certificate or is a dangerous site\'s is covered by an alert with Go\'s sentence and its actions as buttons; Try again loads it again, Turn off HTTP/3 for this site on a QUIC failure does so and loads it again, Go back leaves a dangerous site, and Open anyway opens it, a dangerous one with a control named Dangerous · Site settings, or, in a shell with no site control yet, an address field named Dangerous',
 };
 
 // The desktop shells that don't draw the right-click menu yet, and who brings it to each
@@ -803,6 +803,18 @@ const noNoticeYet = {
         await block.click();
         await reopen();
         rule(33, 'Links to other sites set to Block, Go keeps it', await until(async () => (await block.getAttribute('aria-checked')) === 'true'));
+        // HTTP/3 (docs/http3.md): on unless turned off, with a hint only when off.
+        const http3 = panel.getByRole('switch', { name: 'Use HTTP/3' });
+        const without = panel.getByText('This site loads without HTTP/3');
+        rule(33, 'Use HTTP/3 is on, as Go has it, with no hint', (await until(() => http3.isChecked())) && (await without.count()) === 0);
+        await http3.click();
+        rule(33, 'switched, the page needs loading again, with Reload', await until(() => reloadNow.isVisible()));
+        await reopen();
+        rule(33, 'switched off, Go keeps it off, and the row says the site loads without HTTP/3', (await until(async () => !(await http3.isChecked()))) && (await without.isVisible()));
+        await page.screenshot({ path: path.join(__dirname, `../../build/e2e/site-panel-http3-off-${id}.png`) });
+        await http3.click();
+        await reopen();
+        rule(33, 'switched on again, Go has it on', await until(() => http3.isChecked()));
         // Under Block, a popup the page opens to another site closes at once, and the
         // address field counts it: a press opens the panel.
         await page.keyboard.press('Escape');
@@ -887,6 +899,14 @@ const noNoticeYet = {
         rule(32, 'a load that fails brings an alert with Go\'s sentence', await until(() => failed.isVisible()));
         await failed.getByRole('button', { name: 'Try again' }).click();
         rule(32, 'Try again loads the page again, and the alert goes', (await loaded('https://contract.test/down')) && (await until(async () => (await ui.getByRole('alert').count()) === 0)));
+        // A QUIC failure offers HTTP/3 off for the site (docs/http3.md), beside Try again.
+        await fire('fail', 'unreachable ERR_QUIC_PROTOCOL_ERROR', { tab });
+        const quic = alert("Can't reach contract.test");
+        const off = quic.getByRole('button', { name: 'Turn off HTTP/3 for this site' });
+        rule(32, 'a QUIC failure offers Turn off HTTP/3 for this site', await until(() => off.isVisible()));
+        await page.screenshot({ path: path.join(__dirname, `../../build/e2e/notice-quic-${id}.png`) });
+        await off.click();
+        rule(32, 'which loads the page again, and the alert goes', (await loaded('https://contract.test/down')) && (await until(async () => (await ui.getByRole('alert').count()) === 0)));
         await fire('certificate', 'https://old.test/', { tab });
         const warning = alert("old.test's certificate has expired");
         rule(32, 'a bad certificate brings an alert that says what is wrong with it', await until(() => warning.isVisible()));

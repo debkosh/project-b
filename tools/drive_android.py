@@ -3034,6 +3034,31 @@ def a_failed_load_has_details():
     shot("16a-failed-load-report")
 
 
+def http3_off_for_a_site():
+    """A site with HTTP/3 off goes through the app's tunnel (docs/http3.md), and only it, on
+    the phone as on the desktop: the tunnel is in libcore.so and the engine's proxy config the
+    same. The names exist nowhere, so a request through the tunnel fails as the tunnel's,
+    ERR_TUNNEL_CONNECTION_FAILED, and one that goes direct as the name's lookup does, or as
+    ERR_INTERNET_DISCONNECTED on an emulator with no network."""
+    adb("shell", "am", "force-stop", PACKAGE)
+    sites = "/data/data/%s/%s/sites.json" % (PACKAGE, PROFILE)
+    adb("shell", "echo '%s' > %s" % (json.dumps({"https://h3off.test": {"http3": "off"}}), sites))
+    launch()
+    code = lambda c: first(lambda: find("shell", text=c), lambda: find("shell", label=lambda t: c in (t or "")))
+    go("https://h3off.test/a")
+    check("a site with HTTP/3 off goes through the app's tunnel", until(lambda: code("ERR_TUNNEL_CONNECTION_FAILED"), 30) is not None, shown_words("shell")[:300])
+    go("https://media.h3off.test/b")
+    check("and so does a host under its domain", until(lambda: code("ERR_TUNNEL_CONNECTION_FAILED"), 30) is not None, shown_words("shell")[:300])
+    shot("native-failed-notice")
+    # Direct, the name's lookup fails, or on an emulator with no network the engine says so
+    # first; either way not the tunnel's error.
+    go("https://direct.test/c")
+    direct = until(lambda: first(lambda: code("ERR_NAME_NOT_RESOLVED"), lambda: code("ERR_INTERNET_DISCONNECTED")), 30)
+    check("a site with HTTP/3 on goes direct, as before", direct is not None and "ERR_TUNNEL" not in shown_words("shell"), shown_words("shell")[:300])
+    adb("shell", "rm", "-f", sites)
+    adb("shell", "am", "force-stop", PACKAGE)
+
+
 def a_renderer_check_fails():
     """A page's renderer that fails a CHECK, as content's chrome://checkcrash makes it, leaves a
     crash dump (crashpad, docs/crash-and-error-reports.md), and the crashed page's Details shows
@@ -4400,7 +4425,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_failed_load_has_details, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
