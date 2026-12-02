@@ -61,12 +61,13 @@ The seams:
   while the work is still going is taken back once it is done, not forgotten because there
   was nothing yet to take. And what is made for a person to accept isn't said to be theirs
   until they accept it. And an answer belongs to its asking, not to whatever is on the screen
-  when it arrives. Ten so far: Sync now that showed nothing, a sync called out of reach
+  when it arrives, and the window it was asked in may be gone by then. Eleven so far: Sync
+  now that showed nothing, a sync called out of reach
   that wasn't, the app frozen while the desktop asked for its keyring, GNOME's keyring
   broken by our giving up, the keyring's question at every start, a keyring that gave no key
   and nothing said or to try, a backup code kept that nobody saw, a backup code told of
   before it was kept, a backup code's card that took another's answer, the sync set-up moved
-  on by an answer to an earlier asking.
+  on by an answer to an earlier asking, suggestions answered after their window closed.
 - **An error as text.** A library's words for what went wrong hold more than we would say
   ourselves: Go names the whole address a request went to, and an address can be a secret.
   What goes to a log, a tooltip or a report has to be looked at as text a stranger may read.
@@ -116,6 +117,25 @@ The seams:
 - **Guard:** download_outlives_screen and stream_download, three rounds on Android 17 and
   one on Android 10, all passing, none needing the removal by id; and the line in the
   output whenever a run does.
+
+## Suggestions answered after their window closed, 2026-12-02
+
+- **Seen:** in a gate's Mac run the app's log held a Go panic as the app quit: a nil
+  pointer in the tabs' ActiveIn, called for the suggestion list. No check failed on it, as
+  the driver had already asked the app to quit; it was found by reading the log for
+  something else.
+- **Cause:** the address field's list is asked for in a window, and history answers on its
+  worker, so the list is made on a later turn. The window had closed in between, here the
+  last one, which quits. Making the list asks which tab that window shows, and ActiveIn
+  read the window's record without looking whether there was one. A person meets it by
+  typing in the address field and closing the window, or quitting, within the same moment.
+- **Seam:** work that takes time: an answer made on a later turn, for a window that may be
+  gone by then.
+- **Fix:** ActiveIn answers zero for a window that is gone, as it does for one with no tab.
+- **Guard:** app's TestSuggestionsAnswerAfterTheirWindowClosed asks for a list and closes
+  the window in the same turn, a second window and then the last. Without the fix it stops
+  with the gate's own panic. No driver check reads the app's log for a panic after it asks
+  the app to quit, which is why a run passed over this one.
 
 ## A crash report freed by the wrong allocator, 2026-12-02
 

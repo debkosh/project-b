@@ -870,8 +870,14 @@ func (m *Manager) ActiveID() engine.TabID {
 	return 0
 }
 
-// ActiveIn returns window w's active tab, or zero when it has none.
-func (m *Manager) ActiveIn(w engine.WindowID) engine.TabID { return m.windows[w].active }
+// ActiveIn returns window w's active tab, or zero when it has none or the window is gone:
+// an answer that comes on a later turn asks for a window that may have closed since.
+func (m *Manager) ActiveIn(w engine.WindowID) engine.TabID {
+	if win := m.windows[w]; win != nil {
+		return win.active
+	}
+	return 0
+}
 
 // Active returns a copy of the active tab of the window in front.
 func (m *Manager) Active() Tab {
