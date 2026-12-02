@@ -486,7 +486,10 @@ func TestARetryOfAFailedStreamGoesOnWhereItStopped(t *testing.T) {
 	r := newStreamRig(t)
 	r.fail["/ts/piece2.ts"] = 8
 	r.download(1, "/ts/index.m3u8", "index.m3u8", "application/vnd.apple.mpegurl")
-	it := r.until("failed", func(it Item) bool { return it.State == "failed" })
+	// Failed, and the pieces before the one that failed counted in: they are repacked on the
+	// job's own goroutine, so their bytes can come after the stop, the waits between tries
+	// being over at once here. Under a full run's load the row was read at the stop, with 0.
+	it := r.until("failed with what came in", func(it Item) bool { return it.State == "failed" && it.Received > 0 })
 	if it.Reason != "server" || it.NoRetry || it.Paused || it.Received == 0 {
 		t.Fatalf("%+v", it)
 	}
