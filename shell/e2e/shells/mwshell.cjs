@@ -456,7 +456,7 @@ const H = 915;
   const { thumb: _, ...unpictured } = (await regions()).tabs.find((t) => t.id !== pictured.id);
   await w.shell().evaluate((tab) => window.__shellReceive(JSON.stringify({ t: 'tab', tab })), unpictured);
   const plain = switcher.locator(`.card[data-tab="${unpictured.id}"]`);
-  check('one without a picture keeps its favicon or letter', await until(async () => (await plain.locator('img.thumb').count()) === 0 && (await plain.locator('.body .letter, .body img').count()) === 1));
+  check('one without a picture keeps its favicon or letter', await until(async () => (await plain.locator('img.thumb').count()) === 0 && (await plain.locator('.body .letter, .body .mark, .body img').count()) === 1));
   await shots('switcher-thumb');
   const first = (await regions()).tabs[0].id;
   await cards.first().tap();
