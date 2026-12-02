@@ -273,30 +273,52 @@
 
   /* Tabs and Bookmarks: two halves of a pill, the one shown raised on it. */
   .views {
+    position: relative;
+    isolation: isolate;
     flex: none;
     display: flex;
-    margin: 8px 12px 4px;
-    padding: 4px;
+    margin: 2px 12px 0;
+    padding: 0 3px;
+  }
+
+  /* The pill: 42px with its 3px inside, so each half is drawn 36px high, 6px above and
+     below it in its 48px target. */
+  .views::before {
+    content: '';
+    position: absolute;
+    z-index: -2;
+    inset: 3px 0;
     border: 1px solid var(--line);
-    border-radius: 16px;
+    border-radius: 12px;
     background: var(--accent-tint);
   }
 
   .views button {
+    position: relative;
     flex: 1;
     height: 48px;
     border: 0;
-    border-radius: 12px;
     background: none;
     color: var(--muted);
     font-size: calc(14rem / 16);
     font-weight: 500;
   }
 
+  .views button::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 6px 0;
+    border-radius: 9px;
+  }
+
   .views button[aria-checked='true'] {
-    background: var(--surface);
     color: var(--text);
     font-weight: 600;
+  }
+
+  .views button[aria-checked='true']::before {
+    background: var(--surface);
     box-shadow: 0 0 0 1px var(--line);
   }
 
