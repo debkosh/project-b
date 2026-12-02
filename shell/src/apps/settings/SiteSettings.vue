@@ -7,6 +7,7 @@ import { size } from '@/ui/size.js';
 import { find } from '@/ui/filter.js';
 import { growing } from '@/ui/growing.js';
 import { send, state } from './state.js';
+import { shownAddress, siteName } from '@/names.js';
 
 // Sites (docs/settings.md), in two views of one section. At "sites", a row per site, its
 // registrable domain, as Go joins them: the settings of each of its hosts and what every
@@ -18,7 +19,7 @@ import { send, state } from './state.js';
 // opens it, is the site of that origin, with that origin's settings whether or not it has
 // any. The section's address is all it needs. Go owns the list and names the kinds.
 
-const host = (origin) => origin.replace(/^https:\/\//, '');
+const host = (origin) => shownAddress(origin).replace(/^https:\/\//, '');
 const word = { allow: 'allowed', block: 'blocked', on: 'on', off: 'off' };
 const settingsOf = (o) => state.siteSettings.find((s) => s.origin === o)?.settings || [];
 const summaryOf = (o) => settingsOf(o).map((x) => `${x.title} ${word[x.value]}`).join(', ');
@@ -60,7 +61,7 @@ const menus = {};
 // A filter, once there are more sites than fit at a glance.
 const filterAfter = 8;
 const filter = ref('');
-const shown = computed(() => find(state.sites, (r) => [r.site, ...r.hosts, ...r.origins], filter.value));
+const shown = computed(() => find(state.sites, (r) => [r.site, siteName(r.site), ...r.hosts, ...r.origins], filter.value));
 // Hundreds of sites are drawn as the list is scrolled to them.
 const { drawn, end } = growing(shown, () => filter.value);
 
@@ -75,7 +76,7 @@ const row = computed(() => {
   const h = new URL(a).hostname;
   return state.sites.find((r) => r.origins.includes(a) || r.hosts.includes(h)) || null;
 });
-const title = computed(() => row.value?.site || host(asked.value || address.value));
+const title = computed(() => (row.value ? siteName(row.value.site) : host(asked.value || address.value)));
 // The origins whose settings the view shows: the site's own, and the one asked for. A site
 // that only keeps data shows its own name's.
 const origins = computed(() => {
@@ -136,7 +137,7 @@ const uid = useId();
       <div v-if="keeps(row)" class="row">
         <span class="label">
           Cookies and site data
-          <span class="secondary">{{ [words(row.cookies, 'cookie', 'cookies'), row.bytes ? size(row.bytes) : ''].filter((x) => x).join(' · ') }} on {{ row.hosts.join(', ') }}</span>
+          <span class="secondary">{{ [words(row.cookies, 'cookie', 'cookies'), row.bytes ? size(row.bytes) : ''].filter((x) => x).join(' · ') }} on {{ row.hosts.map(siteName).join(', ') }}</span>
         </span>
         <button type="button" class="text-button" @click="clearing = row.site">Clear…</button>
       </div>
@@ -225,14 +226,14 @@ const uid = useId();
         :data-site="r.site"
         @contextmenu.prevent="menus[r.site]?.open()"
       >
-        <button type="button" class="label open" :aria-label="r.site" @click="open(r.site)">
+        <button type="button" class="label open" :aria-label="siteName(r.site)" @click="open(r.site)">
           <span class="text">
-            <span class="name" :title="r.site">{{ r.site }}</span>
+            <span class="name" :title="siteName(r.site)">{{ siteName(r.site) }}</span>
             <span class="secondary">{{ summary(r) }}</span>
           </span>
           <svg class="chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
         </button>
-        <RowMenu :ref="(m) => (menus[r.site] = m)" :items="items(r)" :label="`Actions for ${r.site}`" />
+        <RowMenu :ref="(m) => (menus[r.site] = m)" :items="items(r)" :label="`Actions for ${siteName(r.site)}`" />
       </div>
       <div ref="end" aria-hidden="true"></div>
     </div>
@@ -241,8 +242,8 @@ const uid = useId();
       <button type="button" class="text-button" @click="clearing = '*'">Clear all site data…</button>
     </div>
   </section>
-  <Dialog v-if="clearing" :title="clearing === '*' ? 'Clear all site data?' : `Clear data for ${clearing}?`" @close="clearing = ''">
-    <p>{{ clearing === '*' ? 'Signs you out of every site, in every workspace.' : `Signs you out of ${clearing} and every host of it, in every workspace.` }} The settings stay.</p>
+  <Dialog v-if="clearing" :title="clearing === '*' ? 'Clear all site data?' : `Clear data for ${siteName(clearing)}?`" @close="clearing = ''">
+    <p>{{ clearing === '*' ? 'Signs you out of every site, in every workspace.' : `Signs you out of ${siteName(clearing)} and every host of it, in every workspace.` }} The settings stay.</p>
     <template #buttons>
       <button type="button" class="text-button" @click="clearing = ''">Cancel</button>
       <button type="button" class="text-button danger" @click="clear">Clear</button>
