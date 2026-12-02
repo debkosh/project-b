@@ -1457,7 +1457,12 @@ def swipe_away():
     the app still drawing under it, whose dismissal Android 17 dropped again and again; its
     card is found by the app's name where the launcher names cards, else it is the one in the
     middle, as on Android 10, whose recent apps open on the app; it is flicked, and the whole
-    is done again while the app is still among the recent apps."""
+    is done again while the app is still among the recent apps. Android 17's launcher may take
+    the flick, log that it commits the dismissal, cancel it and keep the card, most often on
+    the first flick after the app started and every time for a minute under load (gate-cr).
+    After four dropped flicks, on Android 12 and later, whose tasks are root tasks, the app's
+    task is removed by its id, the same removal for the app: its screen ends, its process and
+    a running download stay, and it says so in the part's output."""
     for _ in range(4):
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
         time.sleep(1)
@@ -1483,6 +1488,13 @@ def swipe_away():
             continue
         x, y = middle(card)
         adb("shell", "input", "swipe", str(x), str(y), str(x), "50", "120")
+        if until(lambda: not in_recents(), 6):
+            return
+    said = adb("shell", "dumpsys", "activity", "recents")
+    task = re.search(r"Recent #\d+: Task\w*\{\S+ #(\d+) [^\n]*A=\d+:" + re.escape(PACKAGE) + r"[ }]", said)
+    if task and int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0) >= 31:
+        print(f"      no real swipe: the launcher dropped four flicks, so task {task.group(1)} was removed by its id", flush=True)
+        adb("shell", "am", "stack", "remove", task.group(1))
         if until(lambda: not in_recents(), 6):
             return
     raise TimeoutError("the app's card never left the recent apps")
