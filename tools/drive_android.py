@@ -899,7 +899,7 @@ def browsing():
     # Tabs: New Tab is in the menu, the count opens the switcher, a card per tab. A new tab
     # shows the new tab page with the keyboard down (docs/daily-driver.md, A new tab).
     menu("New Tab")
-    see("shell", text="All bookmarks")
+    see("shell", text="Frequently visited")
     check("a new tab shows the new tab page, the keyboard down", find("shell", kind=FIELD, focused="true") is None)
     go(BASE + "/c")
     check("New Tab in the menu opens a tab", asked("/c"))
@@ -1357,7 +1357,7 @@ def back_key_chain():
     tap(middle(see("page", label="to b")))
     asked("/b")
     menu("New Tab")
-    see("shell", text="All bookmarks")
+    see("shell", text="Frequently visited")
     go(BASE + "/c")
     asked("/c")
     served.clear()
@@ -1384,7 +1384,7 @@ def leave():
     go(BASE + "/a")
     asked("/a")
     menu("New Tab")
-    see("shell", text="All bookmarks")
+    see("shell", text="Frequently visited")
     go(BASE + "/unsaved")
     asked("/unsaved")
     # A page's beforeunload asks only once a person has used it.
