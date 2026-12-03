@@ -20,6 +20,10 @@ type System interface {
 	// the file manager: Finder on the Mac, the Downloads app on a phone.
 	OpenFile(path string)
 	RevealFile(path string)
+	// FileExists says whether a file the app saved is still there: a path in the file system,
+	// or a phone's content:// copy in its shared Downloads, which deleting it in the Files app
+	// takes away (oskit/open's Exists). What the OS won't say counts as there.
+	FileExists(path string) bool
 	// OpenLink hands a link that isn't the web's to the OS's app for it (oskit/open's
 	// OpenLink): tel:, mailto:, geo:, another app's own scheme, a phone's intent: link.
 	// answered says whether an app took it.

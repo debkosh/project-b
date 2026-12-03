@@ -6,11 +6,14 @@ import android.app.role.RoleManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.BaseColumns;
 import android.util.Log;
+import java.io.File;
 
 /**
  * Opening what the app has in other apps, and links from them (oskit/open). Go calls these
@@ -124,6 +127,25 @@ public final class Open {
     }
 
     /** Whether the app holds the browser role now. */
+    /**
+     * Whether a file the app saved is still there: 1, or 0 when it is gone. A content://
+     * address is asked of its provider, whose row goes when the file is deleted in the Files
+     * app or any other; a path is looked for in the file system. -1 when the provider won't
+     * say, which Go counts as there.
+     */
+    static int exists(String path) {
+        if (!path.startsWith("content://")) {
+            return new File(path).exists() ? 1 : 0;
+        }
+        String[] id = {BaseColumns._ID};
+        try (Cursor c = OsKit.activity().getContentResolver().query(Uri.parse(path), id, null, null, null)) {
+            return c == null ? -1 : c.moveToFirst() ? 1 : 0;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "can't tell whether " + path + " is there", e);
+            return -1;
+        }
+    }
+
     static boolean isDefaultBrowser() {
         return OsKit.activity().getSystemService(RoleManager.class).isRoleHeld(RoleManager.ROLE_BROWSER);
     }

@@ -34,8 +34,9 @@ func withPath(path string, call func(*C.char)) {
 	call(c)
 }
 
-func (m *mac) OpenFile(path string) { withPath(path, func(c *C.char) { C.oskit_open_file(c) }) }
-func (m *mac) Reveal(path string)   { withPath(path, func(c *C.char) { C.oskit_open_reveal(c) }) }
+func (m *mac) OpenFile(path string)    { withPath(path, func(c *C.char) { C.oskit_open_file(c) }) }
+func (m *mac) Reveal(path string)      { withPath(path, func(c *C.char) { C.oskit_open_reveal(c) }) }
+func (m *mac) Exists(path string) bool { return onDisk(path) }
 
 // OpenLink: macOS has no intent: links, which no app takes.
 func (m *mac) OpenLink(link string, answered func(bool)) {
