@@ -561,9 +561,18 @@ def find(part, **want):
     A wanted value is the attribute's text, or a function of it. label is content-desc,
     kind is class."""
     names = {"label": "content-desc", "kind": "class"}
+
+    def got(node, k):
+        # A web shell's button that opens a menu (aria-haspopup="menu") has its name as its
+        # text, with no content-desc, and TalkBack reads it so: its label is its text. Only a
+        # clickable node with no content-desc, so no other match changes meaning.
+        if k == "label" and not node.get("content-desc") and node.get("clickable") == "true" and node.get("text"):
+            return node.get("text")
+        return node.get(names.get(k, k))
+
     view = screen_parts().get(part)
     for node in view.iter("node") if view is not None else ():
-        if all(v(node.get(names.get(k, k))) if callable(v) else node.get(names.get(k, k)) == v for k, v in want.items()):
+        if all(v(got(node, k)) if callable(v) else got(node, k) == v for k, v in want.items()):
             return node
     return None
 
