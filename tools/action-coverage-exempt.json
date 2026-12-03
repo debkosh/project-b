@@ -2,6 +2,7 @@
  "about": "Actions and messages tools/action_coverage.py lets through without a test, each with why. 'Not a person's action' is plumbing a shell sends by itself. 'macOS's own' is AppKit's, which our tests can't press without a person's desktop. 'TODO:' is a test still owed, where it belongs: tools/test.sh mock lists these, and the tester works them off (roles/tester.md).",
  "exempt": {
   "focusShell": "not a person's action: a shell asks for the keyboard back when its bar or panel opens",
+  "siteTiles": "not a person's action: the native shell asks Go for the letter tiles of the sites it is about to draw; drive_android's letter tile checks see the tiles it gets",
   "backCloses": "not a person's action: the Mobile shell tells the engine whether the back key closes something of its own",
   "more": "not a person's action: the History page asks for its next rows as it scrolls",
   "app.hideOthers": "macOS's own: AppKit hides the other apps",
