@@ -87,9 +87,10 @@
     flex: 1 0 100%;
   }
 
+  /* The native Mobile shell's corner, 8: a text button's 6 at a phone's size. */
   button {
     height: 48px;
     padding: 0 12px;
-    border-radius: 20px;
+    border-radius: 8px;
   }
 </style>
