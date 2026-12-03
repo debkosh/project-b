@@ -132,7 +132,9 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
     // ⋮'s menu: over the sheet at ⋮'s corner, a tap outside it closing it. It is the shell's
     // own view, not a popup window, so it is in the shell's screen as the rest of the sheet is.
     more.setOnClickListener {
-        val shade = android.widget.FrameLayout(context).apply { isClickable = true }
+        // Raised over the sheet's own panel, which has an elevation of its own and would
+        // otherwise draw over the menu's lower half.
+        val shade = android.widget.FrameLayout(context).apply { isClickable = true; translationZ = dpf(24) }
         val menu = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(palette.surface, dpf(12))
@@ -178,7 +180,8 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply { topMargin = menu.dp(4); bottomMargin = menu.dp(4) })
         menu.addView(sheetRow(context, palette, null, "Ungroup") { shut(); ungroup() })
         menu.addView(sheetRow(context, palette, null, if (members.size == 1) "Close group" else "Close group…") { shut(); confirm() })
-        shade.addView(menu, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT))
+        // As wide as its row of seven hues, as the web shell's: its rows would fill the screen.
+        shade.addView(menu, android.widget.FrameLayout.LayoutParams(menu.dp(8 + 7 * 48 + 8), android.widget.FrameLayout.LayoutParams.WRAP_CONTENT))
         s.addView(shade, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
         menu.visibility = View.INVISIBLE
         menu.post {
