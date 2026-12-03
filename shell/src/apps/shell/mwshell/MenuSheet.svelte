@@ -234,15 +234,15 @@
     position: absolute;
     top: 4px;
     left: calc(50% + 6px);
-    min-width: 16px;
-    height: 16px;
+    min-width: calc(16rem / 16);
+    height: calc(16rem / 16);
     padding: 0 4px;
     box-sizing: border-box;
-    border-radius: 8px;
+    border-radius: calc(8rem / 16);
     background: var(--accent);
     color: var(--on-accent);
     font-size: calc(10rem / 16);
-    line-height: 16px;
+    line-height: calc(16rem / 16);
     text-align: center;
   }
 
