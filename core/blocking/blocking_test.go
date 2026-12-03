@@ -23,6 +23,7 @@ type rig struct {
 	rel     *blockingtest.Release
 	mu      sync.Mutex
 	changes int
+	passes  int
 }
 
 var everyLists = blocking.Choices{Network: true, Safe: true}
@@ -54,6 +55,7 @@ func makeRig(t *testing.T, dir string, rel *blockingtest.Release, online bool, l
 		t.Fatal(err)
 	}
 	m.OnRulesChanged(func() { r.changes++ })
+	m.OnStatusChanged(func() { r.passes++ })
 	r.m = m
 	t.Cleanup(m.Stop)
 	return r
@@ -64,6 +66,21 @@ func (r *rig) main(f func()) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	f()
+}
+
+// pass runs act and waits for the worker's pass after it to end. The worker swaps the rules
+// in, tells the engine once every unit is done, and says its status last, all three apart:
+// rules that block say nothing yet of whether the engine was told.
+func (r *rig) pass(what string, act func()) {
+	r.t.Helper()
+	var before int
+	r.main(func() { before = r.passes })
+	act()
+	r.until(what, func() bool {
+		var n int
+		r.main(func() { n = r.passes })
+		return n > before
+	})
 }
 
 // until waits for ok; what it reads of the main thread's, it reads with main.
@@ -235,8 +252,10 @@ func TestAChangedListComesAsAPatchAndSwaps(t *testing.T) {
 	publishFirst(rel)
 	r := newRig(t, t.TempDir(), rel)
 	r.m.Load(everyLists)
-	r.m.Start()
-	r.until("the first lists", func() bool { return r.blocks("https://ads.test/x.js", "https://news.test/") })
+	r.pass("the first lists", r.m.Start)
+	if !r.blocks("https://ads.test/x.js", "https://news.test/") {
+		t.Fatal("the first lists don't block")
+	}
 	rel.Asked()
 	var before int
 	r.main(func() { before = r.changes })
@@ -245,8 +264,10 @@ func TestAChangedListComesAsAPatchAndSwaps(t *testing.T) {
 	next := old + "||more-ads.test^\n"
 	rel.Put("easylist", next)
 	rel.Publish()
-	r.m.Start() // as the hourly check does
-	r.until("the patch", func() bool { return r.blocks("https://more-ads.test/x.js", "https://news.test/") })
+	r.pass("the patch", r.m.Start) // as the hourly check does
+	if !r.blocks("https://more-ads.test/x.js", "https://news.test/") {
+		t.Fatal("the patched list doesn't block")
+	}
 	asked := rel.Asked()
 	if !slices.Contains(asked, blockingtest.Patch("easylist", old, next)) || slices.Contains(asked, blockingtest.File("easylist", next, ".txt")) {
 		t.Fatalf("asked %v", asked)
