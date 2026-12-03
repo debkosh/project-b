@@ -21,10 +21,10 @@ The seams:
   tap and a hold do needs one rule across the shell, not one per control. Four so far: the
   three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Eight so far: the mixed package, the emulators' memory, a pushed file another
+  types. Nine so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
   swipe Android 17's launcher took and dropped, a page's sizes heard out of order, a
-  setting the mock lost to a reload.
+  setting the mock lost to a reload, a download one shell's run left to the next.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -1589,3 +1589,19 @@ the item's partition list before and after the update.
   is not an error.
 - **Guard:** first-app.cjs's "a setting sent just as the shell reloads is kept", which sends
   thirty settings and one more, then reloads in the same tick, and the full mock.
+
+## The native shell's first page download waited behind a hidden question, 2026-12-03
+
+- **Seen:** drive_android's page_downloads_ask failed "mkshell: a page's first download with
+  no tap goes" in 3 runs of 3, right after the web Mobile shell's run of the same part, and
+  passed in a full drive.
+- **Cause:** the part takes its files away with rm between shells, but the app's downloads
+  list keeps them, and a phone's shared copy counts as still there. So the native shell's
+  first download, of the same address, asked "already downloaded" first. Three seconds later
+  the page's second download brought the site's "several files" question, which takes the
+  tab's one question, and hid the first. The driver had those three seconds to tap
+  Download again and mostly missed them; the file came only after Allow, as a numbered copy.
+- **Seam:** tooling, a part's state left by the run before it.
+- **Fix:** the ask-own-names branch. /two-files puts its query in the files' names, and each
+  shell's run asks for names of its own, so nothing in the list asks first.
+- **Guard:** the same part, whose failure detail now lists its pb-ask files.
