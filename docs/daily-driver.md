@@ -115,8 +115,9 @@ list.
 **Downloaded already.** A page's download of a file the list has already is held while the
 person is asked, as Chromium on Android asks, so a second press or a page loaded again doesn't
 make a copy nobody wanted. It is one whose address, the part after `#` aside, is that of a
-download still running, or done with its file still there (a phone's shared copy counts as
-there); a failed or cancelled one, or one whose file was deleted, downloads with no question.
+download still running, or done with its file still there (a phone's shared copy as Android
+says: deleting it in the Files app takes it away); a failed or cancelled one, or one whose
+file was deleted, downloads with no question.
 Not asked: a download with no tab (an extension's, a Retry), Save Link As, and a `blob:` or
 `data:` address. Go answers the engine `{"hold": true}` and nothing is saved meanwhile; the
 answer comes later with `target_download` (`engine/abi/pb_abi.h`). The question is the tab's

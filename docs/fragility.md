@@ -31,8 +31,9 @@ The seams:
   committing and aborting a load. Two so far: Stay on this site, the back key in full
   screen.
 - **The phone's shared storage.** What the app puts in Android's shared folders meets
-  other apps' files there, which it can't see. Two so far: a download named as a file
-  already in Downloads, Delete on the older of two same-named downloads.
+  other apps' files there, which it can't see. Three so far: a download named as a file
+  already in Downloads, Delete on the older of two same-named downloads, a deleted download
+  asked about as still there.
 - **Android's process lifecycle.** Android ends an app's process when it likes, and
   says why only if asked. One so far: a crash notice after runs that never crashed.
 - **Android's accessibility tree.** What a page says in ARIA or HTML has to reach the tree
@@ -1605,3 +1606,21 @@ the item's partition list before and after the update.
 - **Fix:** the ask-own-names branch. /two-files puts its query in the files' names, and each
   shell's run asks for names of its own, so nothing in the list asks first.
 - **Guard:** the same part, whose failure detail now lists its pb-ask files.
+
+## A download deleted in the Files app was asked about as still there, 2026-12-03
+
+- **Seen:** on a phone, a file downloaded, then deleted in the Files app, and downloaded again
+  from the same address brought "<name> is already downloaded", with Open, about a file that
+  was gone. docs/daily-driver.md says a deleted file downloads with no question. Found reading
+  the code while chasing a driver failure, not by a person.
+- **Cause:** whether the earlier download's file is still there, Go looked up in the file
+  system, and a phone's copy in the shared Downloads is a content:// address Go can't look
+  at, so every one counted as there.
+- **Seam:** the phone's shared storage: the copy is the media store's row, which other apps
+  delete.
+- **Fix:** the download-deleted-asks-not branch. oskit/open's Exists asks Android for the
+  copy's row, a ContentResolver query, and a stat elsewhere; the downloads list asks it
+  through system's FileExists. The desktop's check is as before.
+- **Guard:** downloads' TestAPhonesDeletedSharedCopyDownloadsAgainWithNoQuestion, which
+  fails on the old check, and drive_android's download_again, which deletes its copies
+  through the media store and downloads again in both Mobile shells.

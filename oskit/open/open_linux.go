@@ -41,6 +41,8 @@ func (linux) OpenFile(path string) { go openURI("OpenFile", path) }
 // Reveal is OpenURI's OpenDirectory: the file's folder, the file selected.
 func (linux) Reveal(path string) { go openURI("OpenDirectory", path) }
 
+func (linux) Exists(path string) bool { return onDisk(path) }
+
 func openURI(method, path string) {
 	f, err := os.Open(path)
 	if err != nil {

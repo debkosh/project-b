@@ -45,6 +45,12 @@ func (a *android) Reveal(path string) {
 	withPath(path, func(env *C.JNIEnv, c *C.char) { C.oskit_open_reveal(env, c) })
 }
 
+func (a *android) Exists(path string) bool {
+	there := C.int(-1)
+	withPath(path, func(env *C.JNIEnv, c *C.char) { there = C.oskit_open_exists(env, c) })
+	return there != 0
+}
+
 func (a *android) IsDefaultBrowser() bool {
 	yes := false
 	jni.Do(func(env unsafe.Pointer) { yes = C.oskit_open_is_default_browser((*C.JNIEnv)(env)) != 0 })

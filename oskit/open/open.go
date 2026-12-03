@@ -5,6 +5,9 @@ package open
 
 import (
 	"context"
+	"errors"
+	"io/fs"
+	"os"
 	"strings"
 	"sync"
 
@@ -17,6 +20,10 @@ type Opener interface {
 	// Finder on the Mac, the Downloads app on a phone, the desktop's file manager on Linux.
 	OpenFile(path string)
 	Reveal(path string)
+	// Exists says whether a file the app saved is still there: a path, in the file system; on
+	// Android a content:// address, by its row in the shared store, which a file deleted in
+	// the Files app or any other takes away. What the OS won't say counts as there.
+	Exists(path string) bool
 	// IsDefaultBrowser says whether the app is the default browser now. AskDefaultBrowser asks
 	// the OS to make it so, which asks the person: macOS's question, Android's sheet; Linux has
 	// no way, and answers no. answered runs once, through oskit.Post.
@@ -107,3 +114,9 @@ func (l *links) open(urls []string) {
 
 // isIntent says whether link is an intent: link, Android's alone.
 func isIntent(link string) bool { return strings.HasPrefix(strings.ToLower(link), "intent:") }
+
+// onDisk is Exists for a path in the file system: false only when it is gone.
+func onDisk(path string) bool {
+	_, err := os.Stat(path)
+	return !errors.Is(err, fs.ErrNotExist)
+}
