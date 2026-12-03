@@ -142,8 +142,10 @@
       {/each}
     </div>
   {/if}
+  <!-- HTTP/3 is about the connection, not a permission: a rule sets it apart, as the
+       desktop's panel does. -->
   {#if http3}
-    <label class="row">
+    <label class="row connection">
       <span class="text"><span>Use HTTP/3</span>{#if http3.value === 'off'}<small id="site-http3-note">This site loads without HTTP/3</small>{/if}</span>
       <input
         type="checkbox"
@@ -238,7 +240,8 @@
     font: inherit;
     font-size: calc(14rem / 16);
   }
-  .permissions {
+  .permissions,
+  .connection {
     border-top: 1px solid var(--line);
   }
   /* A small switch at the row's end, 36px high; each part's touch area reaches 44px. */
