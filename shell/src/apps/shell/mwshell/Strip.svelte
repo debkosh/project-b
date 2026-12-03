@@ -25,15 +25,18 @@
 
 <div class="strip" use:shell role="group" aria-label="Group {groupLabel(group)}" style:--group={paint(group.color)}>
   <button class="open" aria-label="Group {groupLabel(group)}" aria-haspopup="dialog" onclick={onsheet}><Icon name="up" /></button>
-  <div class="tabs" bind:this={strip}>
+  <div class="tabs" role="tablist" aria-label="Tabs in the group" bind:this={strip}>
     {#each tabs as tab (tab.id)}
-      <span class="slot">
+      <span class="slot" role="presentation">
+      <!-- Each tile is a tab, as the shells' contract has every tab (role=tab, data-tab,
+           aria-selected); the badge is its sibling, never inside it. -->
       <button
         class="tab"
         class:on={tab.id === active}
+        role="tab"
         data-tab={tab.id}
         aria-label={tab.id === active ? tabLabel(tab) : `Go to ${tabLabel(tab)}`}
-        aria-current={tab.id === active ? 'page' : undefined}
+        aria-selected={tab.id === active}
         onclick={() => tab.id !== active && onpick(tab.id)}
         oncontextmenu={(e) => {
           e.preventDefault();
