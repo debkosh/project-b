@@ -425,13 +425,32 @@ BASE = "localhost:%d" % PORT
 PAGES["/phone"] = PAGES["/phone"].replace("{port}", str(PORT))
 
 
+# Every adb call has a time limit: one screencap that never returned held a run for seven
+# hours (2026-12-03). The longest call, installing the APK, takes under two minutes.
+ADB_TIMEOUT = 300
+
+
+def adb_run(args, timeout=ADB_TIMEOUT, **kw):
+    """adb with args, as subprocess.run; one that hasn't returned in timeout seconds is killed
+    and raises TimeoutError, which ends the part it is in as a failure."""
+    try:
+        return subprocess.run(ADB + list(args), timeout=timeout, **kw)
+    except subprocess.TimeoutExpired:
+        raise TimeoutError("adb %s gave no answer in %ds" % (" ".join(args), timeout))
+
+
 def adb(*args):
-    return subprocess.run(ADB + list(args), capture_output=True, text=True, errors="replace").stdout
+    return adb_run(args, capture_output=True, text=True, errors="replace").stdout
 
 
 def shot(name):
+    """A picture of the screen as name.png; it is evidence, so one that can't be taken says so
+    and the run goes on."""
     with open("%s/%s.png" % (OUT, name), "wb") as f:
-        subprocess.run(ADB + ["exec-out", "screencap", "-p"], stdout=f)
+        try:
+            adb_run(["exec-out", "screencap", "-p"], timeout=60, stdout=f)
+        except TimeoutError as e:
+            print("no picture %s: %s" % (name, e), flush=True)
 
 
 def until(condition, timeout=15):
@@ -718,7 +737,7 @@ def store_rows(query, *args):
     os.makedirs(folder, exist_ok=True)
     for suffix in ("", "-wal"):
         with open(os.path.join(folder, "store.db" + suffix), "wb") as f:
-            subprocess.run(ADB + ["exec-out", "cat", "/data/data/%s/%s/store.db%s" % (PACKAGE, PROFILE, suffix)], stdout=f)
+            adb_run(["exec-out", "cat", "/data/data/%s/%s/store.db%s" % (PACKAGE, PROFILE, suffix)], stdout=f)
     # The index of the WAL is made again from the copy.
     if os.path.exists(os.path.join(folder, "store.db-shm")):
         os.remove(os.path.join(folder, "store.db-shm"))
@@ -2360,7 +2379,7 @@ def find_in_page():
 
 def pixel_at(x, y):
     """The screen's colour at device pixel x, y, as (r, g, b)."""
-    raw = subprocess.run(ADB + ["exec-out", "screencap"], capture_output=True).stdout
+    raw = adb_run(["exec-out", "screencap"], timeout=60, capture_output=True).stdout
     width = int.from_bytes(raw[0:4], "little")
     at = 16 + (y * width + x) * 4
     return tuple(raw[at:at + 3])
