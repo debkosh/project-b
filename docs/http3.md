@@ -40,8 +40,10 @@ Chromium tries HTTP/3 only for a request that goes direct, with no proxy
 `proxy_info_.is_direct()`), and through a proxy it never looks up a DNS HTTPS record. So
 the sites with HTTP/3 off go through a proxy of the app's own:
 
-- A CONNECT tunnel in Go, core/tunnel, on 127.0.0.1 at a port the system picks, started
-  with the app. It takes `CONNECT host:port` and nothing else, refuses a host that no site's
+- A CONNECT tunnel in Go, core/tunnel, on 127.0.0.1 at a port the system picks, open only
+  while some site has HTTP/3 off: it starts when the first is turned off, or with the app
+  when one already is, and closes when the last is turned on again, so a profile with none
+  off listens on no port, as without the setting. It takes `CONNECT host:port` and nothing else, refuses a host that no site's
   setting names, opens a TCP connection to it and passes bytes both ways until either side
   closes. TLS stays end to end between the page and the site: the tunnel sees only the host
   name it was asked for. Its address is never offered outside the device.

@@ -13,16 +13,11 @@ import (
 	"projectb/tunnel"
 )
 
-// startHTTP3 starts the tunnel the sites with HTTP/3 off go through (docs/http3.md), and
-// gives it and the engine their domains now and whenever a site's setting changes. A
-// tunnel that can't start leaves every site on HTTP/3, as before.
+// startHTTP3 runs the tunnel the sites with HTTP/3 off go through (docs/http3.md) while
+// any site has it off, and gives it and the engine their domains now and whenever a site's
+// setting changes: with none off the app listens on no port. A tunnel that can't start
+// leaves every site on HTTP/3, as before. On the main thread, as the sites' changes are.
 func (a *App) startHTTP3(e engine.Engine) {
-	t, err := tunnel.Start()
-	if err != nil {
-		timeline.Warnf("http3: the tunnel didn't start: %v", err)
-		return
-	}
-	a.tunnel = t
 	var now []string
 	follow := func() {
 		d := a.http3OffDomains()
@@ -30,8 +25,23 @@ func (a *App) startHTTP3(e engine.Engine) {
 			return
 		}
 		now = d
-		t.SetDomains(d)
-		e.SetHTTP3Off(t.Port(), d)
+		if len(d) == 0 {
+			a.stopHTTP3()
+			e.SetHTTP3Off(0, d)
+			timeline.Infof("http3: on for every site; the tunnel is closed")
+			return
+		}
+		if a.tunnel == nil {
+			t, err := tunnel.Start()
+			if err != nil {
+				timeline.Warnf("http3: the tunnel didn't start: %v", err)
+				now = nil
+				return
+			}
+			a.tunnel = t
+		}
+		a.tunnel.SetDomains(d)
+		e.SetHTTP3Off(a.tunnel.Port(), d)
 		timeline.Infof("http3: off for %s", strings.Join(d, ", "))
 	}
 	follow()
@@ -41,6 +51,14 @@ func (a *App) startHTTP3(e engine.Engine) {
 			a.Sites.Set(o, sites.HTTP3, sites.Off)
 		}
 	})
+}
+
+// stopHTTP3 closes the tunnel, if it is open.
+func (a *App) stopHTTP3() {
+	if a.tunnel != nil {
+		a.tunnel.Close()
+		a.tunnel = nil
+	}
 }
 
 // http3OffDomains is the registrable domain of each site whose HTTP/3 is off, sorted, each
