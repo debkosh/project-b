@@ -686,9 +686,7 @@ func (a *App) Stop() {
 	a.Session.Close()
 	a.Prefs.Close()
 	a.Crash.Stop()
-	if a.tunnel != nil {
-		a.tunnel.Close()
-	}
+	a.stopHTTP3()
 }
 
 func (a *App) ShellMessage(w engine.WindowID, msg []byte) { a.Shell.Handle(w, msg) }
