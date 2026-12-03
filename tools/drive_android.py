@@ -30,6 +30,7 @@ import sys
 import threading
 import struct
 import time
+import traceback
 import urllib.parse
 import xml.etree.ElementTree as ET
 import zipfile
@@ -4432,12 +4433,16 @@ def main():
         print("--- part " + part.__name__, flush=True)
         try:
             part()
-        except TimeoutError as e:
-            # Something the next step needed never came on screen.
+        except Exception as e:
+            # Something the next step needed never came on screen, or the part itself broke (a
+            # KeyError ended a whole run before, with no FAIL line naming its part). Each part
+            # starts the app again, so the parts after it start clean.
+            if not isinstance(e, TimeoutError):
+                traceback.print_exc()
             # A part that puts its shell back stops the app on its way out, so its own
             # evidence, kept before that, says whether the app was running.
             running = STOPPED[part.__name__] if part.__name__ in STOPPED else keep_evidence("stopped-" + part.__name__, part.__name__)
-            check("%s ran to its end" % part.__name__.replace("_", " "), False, "%s; the app is %s" % (e, "running" if running else "gone"))
+            check("%s ran to its end" % part.__name__.replace("_", " "), False, "%s; the app is %s" % (e if isinstance(e, TimeoutError) else "%s: %s" % (type(e).__name__, e), "running" if running else "gone"))
     adb("shell", "am", "force-stop", PACKAGE)
     # Its own port forward goes with it, as a run leaves nothing behind on the emulator.
     adb("reverse", "--remove", "tcp:%d" % PORT)
