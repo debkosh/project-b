@@ -3867,10 +3867,15 @@ def holds():
 
             press("Tabs")
             # The group's card: of what is named Group, the largest, as the strip's dot is too.
+            # Not the strip itself, also named Group and under the switcher: in the List it is
+            # larger than the group's row. It is what holds New tab in group.
             def group_card():
                 view = screen_parts().get("shell")
-                cards = [n for n in (view.iter("node") if view is not None else ())
-                         if (n.get("content-desc") or n.get("text") or "").startswith("Group ")]
+                nodes = list(view.iter("node")) if view is not None else []
+                strip = {id(k) for n in nodes if any(m.get("content-desc") == "New tab in group" for m in n.iter("node"))
+                         and (n.get("content-desc") or n.get("text") or "").startswith("Group ") for k in n.iter("node")}
+                cards = [n for n in nodes if id(n) not in strip
+                         and (n.get("content-desc") or n.get("text") or "").startswith("Group ")]
                 area = lambda n: (box(n)[2] - box(n)[0]) * (box(n)[3] - box(n)[1])
                 return max(cards, key=area) if cards and area(max(cards, key=area)) > 0 else None
             card = until(group_card)
