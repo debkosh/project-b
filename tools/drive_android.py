@@ -142,6 +142,9 @@ PAGES["/images"] = ("<title>Images</title>" + "".join(
     for c in ("c33", "3c3", "33c")) + "<script>setTimeout(() => fetch('/images-alive'), 3000)</script>")
 
 served = []
+# Each request's time and path, which no part clears: go() reads it to say where a typed
+# address went.
+asked_at = []
 # The /own/ files asked for from anywhere but their page.
 refused = []
 # Each request's host and path, for Links to other sites, which serves two sites.
@@ -158,6 +161,7 @@ class Server(http.server.BaseHTTPRequestHandler):
             asked_for = urllib.parse.urlsplit(self.path)
             self.path = asked_for.path + ("?" + asked_for.query if asked_for.query else "")
         served.append(self.path)
+        asked_at.append((time.time(), self.path))
         seen.append(self.headers.get("Host", "").split(":")[0] + self.path)
         agents.append(self.headers.get("User-Agent", ""))
         path = self.path.split("?")[0]
@@ -631,12 +635,30 @@ def type_in_bar(text):
     tap(middle(see("shell", kind=FIELD)))
     see("shell", kind=FIELD, focused="true")
     type_text(text)
-    see("shell", kind=FIELD, text=lambda shown: shown.lower().startswith(text.lower()))
+    return see("shell", kind=FIELD, text=lambda shown: shown.lower().startswith(text.lower()))
 
 
 def go(text):
-    type_in_bar(text)
+    """Types text in the address field and presses Enter. When it is one of this server's
+    addresses and the server isn't asked for it within 10 s, a note line says what the field
+    showed at Enter and what the server was asked for instead, without holding the part up:
+    download_again's third ask went once to /a, the field's completion, while the field had
+    shown the whole typed address, and nothing in the log said where Enter had gone
+    (emu-16k, 2026-12-03)."""
+    shown = type_in_bar(text).get("text")
+    since = time.time()
     key(66)
+    if not text.startswith(BASE + "/"):
+        return
+    path = text[len(BASE):]
+
+    def watch():
+        time.sleep(10)
+        after = [p for t, p in asked_at if t >= since]
+        if not any(p.startswith(path) for p in after):
+            print("note  go(%s): the server wasn't asked for it within 10 s of Enter; the field showed %r at Enter; asked since: %s"
+                  % (text, shown, after[:6]), flush=True)
+    threading.Thread(target=watch, daemon=True).start()
 
 
 def page_top():
