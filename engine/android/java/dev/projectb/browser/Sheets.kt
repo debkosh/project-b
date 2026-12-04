@@ -38,104 +38,82 @@ private fun head(context: Context, palette: Palette, text: String, sub: String? 
 }
 
 /**
- * A group's sheet: its name, saved on Enter or on leaving the field; its colour; its tabs, a tap
- * on one going there, its × closing it; then New tab in it, Ungroup, and Close group, which asks
- * first.
+ * A group's sheet, as the web shell's GroupSheet and Chromium's: one 48dp line on top, the
+ * group's colour, its name, + for a new tab in it and ⋮; then its tabs. A tap on the name renames
+ * it in place, saved on Enter or on leaving the field; an unnamed group reads how many tabs it
+ * has, muted. ⋮ opens a small menu over the sheet: Rename, Colour (the seven hues in a row),
+ * Ungroup and Close group, which asks first, the red only on the ask's Close. The tabs follow the
+ * switcher's view: 48dp rows, each its tile, title and a muted ×, or, as cards, the switcher's
+ * cards two across. A tap on a tab goes there, its × closes it.
  */
-fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSONObject>, ask: Boolean,
+fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSONObject>, ask: Boolean, cards: Boolean,
                change: (JSONObject) -> Unit, pick: (Long) -> Unit, closeTab: (Long) -> Unit,
                newTab: () -> Unit, ungroup: () -> Unit, closeGroup: () -> Unit) {
     val context = s.context
     val c = s.content
-    val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    row.setPadding(row.dp(20), row.dp(4), row.dp(16), row.dp(8))
-    row.addView(dot(context, palette, group.optString("color"), row.dp(10)), LinearLayout.LayoutParams(row.dp(10), row.dp(10)).apply { marginEnd = row.dp(14) })
-    val name = EditText(context).apply {
-        setText(group.optString("name"))
+    val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    head.setPadding(head.dp(20), 0, head.dp(4), 0)
+    head.addView(dot(context, palette, group.optString("color"), head.dp(14)), LinearLayout.LayoutParams(head.dp(14), head.dp(14)).apply { marginEnd = head.dp(14) })
+    val unnamed = group.optString("name").isEmpty()
+    val named = Switcher.groupLabel(group)
+    val shown = label(context, 16f, if (unnamed) palette.muted else palette.text, bold = !unnamed).apply {
+        text = named
+        gravity = Gravity.CENTER_VERTICAL
+        isClickable = true
+    }
+    asButton(shown, "Rename group $named")
+    val field = EditText(context).apply {
         hint = "Name"
         contentDescription = "Group name"
         setSingleLine(true)
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
         setTextColor(palette.text)
         setHintTextColor(palette.muted)
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         imeOptions = EditorInfo.IME_ACTION_DONE
-        background = rounded(palette.surface, dpf(8), palette.line, dp(1))
-        setPadding(dp(12), 0, dp(12), 0)
-        fun save() {
+        // The field being edited: underlined in the accent, in the name's place.
+        background = GradientDrawable().apply { setColor(palette.surface) }
+        foreground = object : android.graphics.drawable.ColorDrawable(palette.accent) {
+            override fun draw(canvas: android.graphics.Canvas) {
+                canvas.save()
+                canvas.clipRect(bounds.left, bounds.bottom - dp(2), bounds.right, bounds.bottom)
+                super.draw(canvas)
+                canvas.restore()
+            }
+        }
+        setPadding(0, 0, 0, 0)
+        visibility = View.GONE
+        setOnFocusChangeListener { _, has ->
+            if (has) return@setOnFocusChangeListener
             val now = text.toString().trim()
+            visibility = View.GONE
+            shown.visibility = View.VISIBLE
             if (now != group.optString("name")) change(JSONObject().put("name", now))
         }
-        setOnFocusChangeListener { _, has -> if (!has) save() }
     }
-    onEnter(name) { name.clearFocus() }
-    row.addView(name, LinearLayout.LayoutParams(0, row.dp(48), 1f))
-    c.addView(row)
-
-    val swatches = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    swatches.setPadding(swatches.dp(12), 0, swatches.dp(12), swatches.dp(8))
-    for (hue in palette.hues) {
-        val color = hue.color
-        val chosen = group.optString("color") == color
-        val sw = object : View(context) {
-            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            override fun onDraw(canvas: android.graphics.Canvas) {
-                paint.style = android.graphics.Paint.Style.FILL
-                paint.color = palette.item(color)
-                canvas.drawCircle(width / 2f, height / 2f, dpf(13), paint)
-                if (chosen) {
-                    paint.style = android.graphics.Paint.Style.STROKE
-                    paint.strokeWidth = dpf(2)
-                    paint.color = palette.text
-                    canvas.drawCircle(width / 2f, height / 2f, dpf(17), paint)
-                }
-            }
+    onEnter(field) { field.clearFocus() }
+    fun rename() {
+        shown.visibility = View.GONE
+        field.visibility = View.VISIBLE
+        field.setText(group.optString("name"))
+        field.requestFocus()
+        field.selectAll()
+        field.post {
+            (context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(field, 0)
         }
-        sw.isClickable = true
-        sw.isSelected = chosen
-        sw.contentDescription = hue.name
-        sw.setOnClickListener { change(JSONObject().put("color", color)) }
-        swatches.addView(sw, LinearLayout.LayoutParams(0, swatches.dp(48), 1f))
     }
-    c.addView(swatches)
+    shown.setOnClickListener { rename() }
+    head.addView(shown, LinearLayout.LayoutParams(0, head.dp(48), 1f))
+    head.addView(field, LinearLayout.LayoutParams(0, head.dp(48), 1f))
+    head.addView(IconButton(context, "plus", "New tab in group").apply {
+        ink = palette.accent; press = palette.press
+        setOnClickListener { newTab() }
+    }, LinearLayout.LayoutParams(head.dp(48), head.dp(48)))
+    val more = IconButton(context, "more", "Group options").apply { ink = palette.icon; press = palette.press }
+    head.addView(more, LinearLayout.LayoutParams(head.dp(48), head.dp(48)))
+    c.addView(head)
+    c.addView(hairline(context, palette))
 
-    for (tab in members) {
-        val id = tab.getLong("id")
-        val r = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        r.setPadding(r.dp(16), 0, 0, 0)
-        val go = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            isClickable = true
-            setOnClickListener { pick(id) }
-        }
-        go.addView(FaviconView(context, palette, 20f).apply { set(tab) }, LinearLayout.LayoutParams(go.dp(24), go.dp(24)).apply { marginEnd = go.dp(16) })
-        go.addView(label(context, 14f, palette.text).apply { text = tabLabel(tab) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        asButton(go, tabLabel(tab))
-        r.addView(go, LinearLayout.LayoutParams(0, r.dp(48), 1f))
-        r.addView(IconButton(context, "close", "Close ${tabLabel(tab)}").apply {
-            ink = palette.icon; press = palette.press; iconSize = 16f
-            setOnClickListener { closeTab(id) }
-        }, LinearLayout.LayoutParams(r.dp(48), r.dp(48)))
-        c.addView(r)
-    }
-
-    val answers = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
-    answers.setPadding(answers.dp(12), answers.dp(8), answers.dp(12), 0)
-    fun answer(text: String, color: Int, run: () -> Unit) {
-        val b = label(context, 14f, color, bold = true).apply {
-            this.text = text
-            gravity = Gravity.CENTER
-            setPadding(dp(16), 0, dp(16), 0)
-            isClickable = true
-            setOnClickListener { run() }
-            background = android.graphics.drawable.StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_pressed), rounded(palette.press, dpf(8)))
-            }
-        }
-        asButton(b, text)
-        answers.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, answers.dp(48)))
-    }
     fun confirm() {
         // A group of one: closing it is closing its tab, which never asks.
         if (members.size == 1) {
@@ -147,11 +125,137 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Close") { _, _ -> closeGroup() }
             .show()
+            // The red is the ask's: Close group… itself is drawn as its neighbours are.
+            .getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(palette.danger)
     }
-    answer("New tab", palette.text, newTab)
-    answer("Ungroup", palette.text, ungroup)
-    answer(if (members.size == 1) "Close group" else "Close group…", palette.danger) { confirm() }
-    c.addView(answers)
+
+    // ⋮'s menu: over the sheet at ⋮'s corner, a tap outside it closing it. It is the shell's
+    // own view, not a popup window, so it is in the shell's screen as the rest of the sheet is.
+    more.setOnClickListener {
+        // Raised over the sheet's own panel, which has an elevation of its own and would
+        // otherwise draw over the menu's lower half.
+        val shade = android.widget.FrameLayout(context).apply { isClickable = true; translationZ = dpf(24) }
+        val menu = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(palette.surface, dpf(12))
+            elevation = dpf(8)
+            isClickable = true
+            setPadding(0, dp(8), 0, dp(8))
+            contentDescription = "Group options"
+        }
+        val shut = { s.removeView(shade) }
+        shade.setOnClickListener { shut() }
+        menu.addView(sheetRow(context, palette, null, "Rename") { shut(); rename() })
+        menu.addView(label(context, 14f, palette.text).apply {
+            text = "Colour"
+            setPadding(dp(16), dp(12), dp(16), 0)
+        })
+        val swatches = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        swatches.setPadding(swatches.dp(8), 0, swatches.dp(8), 0)
+        for (hue in palette.hues) {
+            val color = hue.color
+            val chosen = group.optString("color") == color
+            val sw = object : View(context) {
+                private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                override fun onDraw(canvas: android.graphics.Canvas) {
+                    paint.style = android.graphics.Paint.Style.FILL
+                    paint.color = palette.item(color)
+                    // A 24dp dot in its 48dp target, the group's ringed in its own colour.
+                    canvas.drawCircle(width / 2f, height / 2f, dpf(12), paint)
+                    if (chosen) {
+                        paint.style = android.graphics.Paint.Style.STROKE
+                        paint.strokeWidth = dpf(2)
+                        canvas.drawCircle(width / 2f, height / 2f, dpf(15), paint)
+                    }
+                }
+            }
+            sw.isClickable = true
+            sw.isSelected = chosen
+            sw.contentDescription = hue.name
+            sw.setOnClickListener { shut(); change(JSONObject().put("color", color)) }
+            swatches.addView(sw, LinearLayout.LayoutParams(swatches.dp(48), swatches.dp(48)))
+        }
+        menu.addView(swatches)
+        menu.addView(View(context).apply { setBackgroundColor(palette.line) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply { topMargin = menu.dp(4); bottomMargin = menu.dp(4) })
+        menu.addView(sheetRow(context, palette, null, "Ungroup") { shut(); ungroup() })
+        menu.addView(sheetRow(context, palette, null, if (members.size == 1) "Close group" else "Close group…") { shut(); confirm() })
+        // As wide as its row of seven hues, as the web shell's: its rows would fill the screen.
+        shade.addView(menu, android.widget.FrameLayout.LayoutParams(menu.dp(8 + 7 * 48 + 8), android.widget.FrameLayout.LayoutParams.WRAP_CONTENT))
+        s.addView(shade, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
+        menu.visibility = View.INVISIBLE
+        menu.post {
+            val at = IntArray(2).also { more.getLocationInWindow(it) }
+            val base = IntArray(2).also { s.getLocationInWindow(it) }
+            menu.x = (at[0] - base[0] + more.width + menu.dp(4) - menu.width).toFloat().coerceAtLeast(menu.dpf(8))
+            menu.y = (at[1] - base[1] + more.height - menu.height).toFloat().coerceAtLeast(menu.dpf(8))
+            menu.visibility = View.VISIBLE
+        }
+    }
+
+    if (cards) {
+        // The switcher's cards, two across: each its title and ×, then its favicon on its tint.
+        val grid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        grid.setPadding(grid.dp(12), grid.dp(12), grid.dp(12), 0)
+        for (pair in members.chunked(2)) {
+            val line = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            for ((i, tab) in pair.withIndex()) {
+                val id = tab.getLong("id")
+                val card = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = rounded(palette.surface, dpf(12), palette.line, dp(1))
+                    clipToOutline = true
+                    isClickable = true
+                    setOnClickListener { pick(id) }
+                }
+                asButton(card, tabLabel(tab))
+                val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                top.setPadding(top.dp(12), 0, 0, 0)
+                top.addView(label(context, 13f, palette.text, bold = true).apply { text = tabLabel(tab) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                top.addView(IconButton(context, "close", "Close ${tabLabel(tab)}").apply {
+                    ink = palette.icon; press = palette.press; iconSize = 16f
+                    setOnClickListener { closeTab(id) }
+                }, LinearLayout.LayoutParams(top.dp(48), top.dp(48)))
+                card.addView(top)
+                val body = object : android.widget.FrameLayout(context) {
+                    // 3:4, as the web card's.
+                    override fun onMeasure(w: Int, h: Int) {
+                        super.onMeasure(w, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w) * 4 / 3, MeasureSpec.EXACTLY))
+                    }
+                }.apply { background = rounded(palette.bar, dpf(8)) }
+                body.addView(FaviconView(context, palette, 32f).apply { set(tab) }, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
+                card.addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    marginStart = card.dp(8); marginEnd = card.dp(8); bottomMargin = card.dp(8)
+                })
+                line.addView(card, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (i == 1) marginStart = line.dp(12) })
+            }
+            if (pair.size == 1) line.addView(View(context), LinearLayout.LayoutParams(0, 0, 1f).apply { marginStart = line.dp(12) })
+            grid.addView(line, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = grid.dp(12) })
+        }
+        c.addView(grid)
+    } else {
+        for ((i, tab) in members.withIndex()) {
+            val id = tab.getLong("id")
+            if (i > 0) c.addView(hairline(context, palette))
+            val r = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            r.setPadding(r.dp(20), 0, 0, 0)
+            val go = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isClickable = true
+                setOnClickListener { pick(id) }
+            }
+            go.addView(FaviconView(context, palette, 24f).apply { set(tab) }, LinearLayout.LayoutParams(go.dp(24), go.dp(24)).apply { marginEnd = go.dp(14) })
+            go.addView(label(context, 14f, palette.text).apply { text = tabLabel(tab) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            asButton(go, tabLabel(tab))
+            r.addView(go, LinearLayout.LayoutParams(0, r.dp(48), 1f))
+            r.addView(IconButton(context, "close", "Close ${tabLabel(tab)}").apply {
+                ink = palette.muted; press = palette.press; iconSize = 16f
+                setOnClickListener { closeTab(id) }
+            }, LinearLayout.LayoutParams(r.dp(48), r.dp(48)))
+            c.addView(r)
+        }
+    }
     if (ask) s.post { confirm() }
 }
 

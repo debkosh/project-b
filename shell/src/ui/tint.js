@@ -16,16 +16,27 @@ let palette = null;
 let dark = false;
 let none = false;
 const envs = new Map();
+// Each site's tile, made once a palette, by host, background and size class: gulal's contrast
+// search is milliseconds a tile, and a phone's switcher and new tab draw hundreds of them.
+const tiles = new Map();
 
 let version = 0;
 const listeners = new Set();
 
+// What the colours are made from, so the same palette painted again keeps them: Go sends the
+// tones again with other news, and every tile drawing again cost a phone's shell 200 ms.
+let made = '';
+
 // retint takes the palette just painted, light or dark, and whether the frame is None.
 export function retint(p, isDark, isNone) {
+  const from = [isDark, isNone, p?.['--bar'], p?.['--surface'], p?.['--frame'], p?.['--danger']].join(' ');
+  if (from === made) return;
+  made = from;
   palette = p;
   dark = isDark;
   none = isNone;
   envs.clear();
+  tiles.clear();
   version++;
   for (const fn of listeners) fn(version);
 }
@@ -77,8 +88,14 @@ export function siteHost(url) {
 // siteTile is a site's letter tile, size pixels square, on where: {background, border,
 // letter}, the letter in the tile's own hue.
 export function siteTile(url, where = 'surface', size = SMALL) {
-  const s = on(where, size < SMALL ? 75 : undefined).fromText(siteHost(url)).soft;
-  return { background: s.background, border: s.border, letter: s.tonal };
+  const k = siteHost(url) + ' ' + where + ' ' + (size < SMALL);
+  let t = tiles.get(k);
+  if (!t) {
+    const s = on(where, size < SMALL ? 75 : undefined).fromText(siteHost(url)).soft;
+    t = { background: s.background, border: s.border, letter: s.tonal };
+    tiles.set(k, t);
+  }
+  return t;
 }
 
 // A folder's colour comes from its id, so a rename keeps it.

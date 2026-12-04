@@ -286,3 +286,22 @@ func TestTheDownloadsPageDeletes(t *testing.T) {
 		t.Fatalf("the engine deleted %v", deleted)
 	}
 }
+
+// The Bookmarks page gets the density in its snapshot, Compact at first, and each change.
+func TestTheBookmarksPageHearsTheDensity(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.e.Fire(1, 0, "menu", "bookmarks.show")
+	m := r.waitFor(func(m map[string]any) bool { return m["t"] == "tabs" && len(m["tabs"].([]any)) == 2 })
+	tab := engine.TabID(m["active"].(float64))
+	got, stop := r.e.PageFeed(tab).Subscribe()
+	defer stop()
+	r.e.Post(func() { r.a.PageMessage(tab, "bookmarks", []byte(`{"t":"ready","without":["bookmarks"]}`)) })
+	if d := next(t, got, "snapshot")["density"]; d != "compact" {
+		t.Fatalf("the snapshot's density is %v", d)
+	}
+	r.main(func() { r.a.Prefs.SetDensity("list") })
+	if d := next(t, got, "density")["density"]; d != "list" {
+		t.Fatalf("a change sends %v", d)
+	}
+}

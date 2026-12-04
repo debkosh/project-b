@@ -22,6 +22,8 @@ export const state = reactive({
   bookmarks: [],
   // Go's refusal of the last edit, {id, error}, or null.
   refused: null,
+  // How much a phone fits (docs/design-system.md, On a phone): compact, tiles or list.
+  density: 'compact',
 });
 
 export function connect() {
@@ -36,13 +38,16 @@ export function connect() {
       }
       switch (m.t) {
         case 'snapshot':
-          Object.assign(state, { ready: true, theme: m.theme, tones: m.tones, ...folders });
+          Object.assign(state, { ready: true, theme: m.theme, tones: m.tones, density: m.density || 'compact', ...folders });
           break;
         case 'error':
           state.refused = { id: m.id, error: m.error };
           break;
         case 'theme':
           state.theme = m.theme;
+          break;
+        case 'density':
+          state.density = m.density;
           break;
         case 'tones':
           state.tones = m.tones;

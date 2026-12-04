@@ -34,6 +34,8 @@ func newOurPages(a *App, e engine.Engine) *ourPages {
 	p := &ourPages{a: a, e: e, shown: map[engine.TabID]engine.Page{}, atATime: map[engine.TabID]bool{}}
 	p.views = newFolderViews(a, p.send)
 	a.Prefs.OnThemeChanged(func(t string) { p.sendAll("", map[string]any{"t": "theme", "theme": t}) })
+	// The Bookmarks page on a phone draws its entries as the density says.
+	a.Prefs.OnDensityChanged(func(d, _ string) { p.sendAll("bookmarks", map[string]any{"t": "density", "density": d}) })
 	a.Window.OnColorChanged(func(c string) { p.sendAll("", map[string]any{"t": "tones", "tones": tones.Of(c)}) })
 	a.Bookmarks.OnChanged(p.bookmarksChanged)
 	a.Downloads.OnChanged(func() { p.sendAll("downloads", map[string]any{"t": "downloads", "downloads": a.Downloads.List()}) })
@@ -148,6 +150,7 @@ func (p *ourPages) handle(tab engine.TabID, page engine.Page, msg []byte) {
 		case "downloads":
 			snapshot["downloads"] = p.a.Downloads.List()
 		default:
+			snapshot["density"] = p.a.Prefs.Density()
 			p.views.forget(tab)
 			p.atATime[tab] = slices.Contains(m.Without, "bookmarks")
 			if p.atATime[tab] {

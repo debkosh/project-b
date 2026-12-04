@@ -24,10 +24,15 @@ import kotlin.math.abs
  * it; held still for a moment it lifts: let go where it is, it opens its menu; moved, it follows
  * the finger, and let go over another card it joins that card's group or starts one with it. A
  * group is one card where its first tab is, with its colour along the top and its tabs'
- * favicons, a tap on which goes to that tab; a tap elsewhere on it opens the group's sheet. It
+ * favicons as pictures; a tap on it opens the group's sheet, where each tab is a row. It
  * lifts and swipes as a tab's card does: let go where it is, its menu; dragged onto another
  * card, the group moves before it; swiped away, it closes, asking first for more than one tab.
  * A held workspace chip gives its menu.
+ *
+ * As Go's switcherView says (docs/design-system.md, On a phone), the tabs are those cards, or a
+ * list: one 48dp row a tab, its favicon, title, host and ×, the active one marked on its edge,
+ * and a group one row, its colour, name and count, that opens its sheet; rows lift, swipe and
+ * drop as cards do. The grid and list buttons at the top change it alone (view).
  */
 @SuppressLint("ViewConstructor")
 class Switcher(context: Context, private val on: Actions) : FrameLayout(context) {
@@ -45,6 +50,8 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         fun dropTab(id: Long, onto: Long, group: String?)
         /** A group's card let go on a card: before that card's first tab. */
         fun moveGroup(group: String, before: Long)
+        /** The grid or list button: "grid" or "list". */
+        fun view(v: String)
     }
 
     // What each card stands for, for where a lifted card is let go.
@@ -55,6 +62,8 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
     private val chips = LinearLayout(context)
     private val chipScroll = HorizontalScrollView(context)
     private val newTab = IconButton(context, "plus", "New Tab")
+    private val asGrid = IconButton(context, "grid", "Grid")
+    private val asList = IconButton(context, "list", "List")
     private val grid = LinearLayout(context)
     private val scroll = ScrollView(context)
 
@@ -69,6 +78,10 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         chipScroll.addView(chips)
         head.addView(chipScroll, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         newTab.setOnClickListener { on.newTab() }
+        asGrid.setOnClickListener { on.view("grid") }
+        asList.setOnClickListener { on.view("list") }
+        head.addView(asGrid, LinearLayout.LayoutParams(dp(48), dp(48)))
+        head.addView(asList, LinearLayout.LayoutParams(dp(48), dp(48)))
         head.addView(newTab, LinearLayout.LayoutParams(dp(48), dp(48)))
         grid.orientation = LinearLayout.VERTICAL
         // A lifted card is drawn wherever the finger takes it.
@@ -84,10 +97,16 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
 
     /** Draws Go's state: the tabs, the active one, the groups, the workspaces, in the one shown. */
     fun show(palette: Palette, tabs: List<JSONObject>, active: Long, groups: List<JSONObject>,
-             workspaces: List<JSONObject>, workspace: String) {
+             workspaces: List<JSONObject>, workspace: String, listed: Boolean = false) {
         setBackgroundColor(palette.bar)
         newTab.ink = palette.icon
         newTab.press = palette.press
+        for ((b, on) in listOf(asGrid to !listed, asList to listed)) {
+            b.ink = if (on) palette.icon else palette.muted
+            b.press = palette.press
+            b.iconSize = 18f
+            b.isSelected = on
+        }
 
         chips.removeAllViews()
         if (workspaces.size > 1) {
@@ -126,14 +145,28 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         for (tab in tabs) {
             val g = groups.firstOrNull { inGroup(it, tab.getLong("id")) }
             if (g == null) {
-                if ((tab.optString("workspace")) == workspace) items.add(tabCard(palette, tab, active))
+                if ((tab.optString("workspace")) == workspace) items.add(if (listed) tabRow(palette, tab, active) else tabCard(palette, tab, active))
             } else if (done.add(g.getString("id"))) {
                 val members = memberTabs(g, tabs)
-                if ((members.firstOrNull()?.optString("workspace") ?: "") == workspace) items.add(groupCard(palette, g, members, active))
+                if ((members.firstOrNull()?.optString("workspace") ?: "") == workspace) items.add(if (listed) groupRow(palette, g, members, active) else groupCard(palette, g, members, active))
             }
         }
         grid.removeAllViews()
         targets.clear()
+        if (listed) {
+            // The rows on one rounded surface, a hairline between each.
+            val box = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                background = rounded(palette.surface, dpf(12))
+                clipChildren = false
+            }
+            for ((i, item) in items.withIndex()) {
+                if (i > 0) box.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 1))
+                box.addView(item, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
+            }
+            grid.addView(box, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            return
+        }
         var row: LinearLayout? = null
         for ((i, item) in items.withIndex()) {
             if (i % 2 == 0) {
@@ -225,14 +258,92 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         return c
     }
 
+    // A row of the list: 48dp, with a 3dp mark on its start edge, the accent for the active
+    // tab or a group's colour.
+    private fun row(palette: Palette, edge: Int?): LinearLayout =
+        object : LinearLayout(context) {
+            private val bar = Paint()
+            override fun dispatchDraw(canvas: Canvas) {
+                super.dispatchDraw(canvas)
+                if (edge != null) {
+                    bar.color = edge
+                    canvas.drawRect(0f, 0f, dpf(3), height.toFloat(), bar)
+                }
+            }
+        }.apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+            isClickable = true
+            background = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), android.graphics.drawable.ColorDrawable(palette.press))
+                addState(intArrayOf(), android.graphics.drawable.ColorDrawable(palette.surface))
+            }
+        }
+
+    private fun tabRow(palette: Palette, tab: JSONObject, active: Long): View {
+        val id = tab.getLong("id")
+        val name = tabLabel(tab)
+        val r = row(palette, if (id == active) palette.accent else null)
+        r.addView(FaviconView(context, palette, 24f).apply { set(tab) }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(10) })
+        r.addView(label(context, 14f, palette.text).apply { text = name }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        val url = tab.optString("url")
+        if (url.isNotEmpty()) r.addView(label(context, 12f, palette.muted).apply { text = hostOf(url); maxWidth = dp(160) },
+            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
+        r.addView(IconButton(context, "close", "Close $name").apply {
+            ink = palette.icon; press = palette.press; iconSize = 16f
+            setOnClickListener { on.closeTab(id) }
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        r.contentDescription = name
+        r.isSelected = id == active
+        r.accessibilityDelegate = object : AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = "android.widget.TabWidget"
+                info.isSelected = id == active
+            }
+        }
+        r.setOnClickListener { on.pick(id) }
+        r.setOnLongClickListener { on.card(id); true }
+        targets.add(r to Target(id, null))
+        gesture(r, close = { on.closeTab(id) }, menu = { on.card(id) }) { t ->
+            if (t.group != null) on.dropTab(id, 0, t.group) else if (t.tab != id) on.dropTab(id, t.tab, null)
+        }
+        return r
+    }
+
+    private fun groupRow(palette: Palette, g: JSONObject, members: List<JSONObject>, active: Long): View {
+        val id = g.getString("id")
+        val name = groupLabel(g)
+        val color = palette.item(g.optString("color", "#34404f"))
+        val r = row(palette, color)
+        r.addView(View(context).apply { background = rounded(Palette.alpha(color, 0.35f), dpf(7)) }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(10) })
+        r.addView(label(context, 14f, palette.text, bold = members.any { it.getLong("id") == active }).apply { text = name }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        r.addView(label(context, 12f, palette.muted).apply { text = Switcher.tabCount(members.size) })
+        r.addView(IconView(context, "chevron", palette.muted, 16f), LinearLayout.LayoutParams(dp(48), dp(48)))
+        asButton(r, groupName(g, name, members.size))
+        r.setOnClickListener { on.group(id) }
+        r.setOnLongClickListener { on.holdGroup(id); true }
+        targets.add(r to Target(members.firstOrNull()?.getLong("id") ?: 0L, id))
+        gesture(r, close = { on.closeGroup(id) }, menu = { on.holdGroup(id) }) { t ->
+            if (t.group != id && t.tab != 0L) on.moveGroup(id, t.tab)
+        }
+        return r
+    }
+
     private fun groupCard(palette: Palette, g: JSONObject, members: List<JSONObject>, active: Long): View {
         val id = g.getString("id")
         val name = groupLabel(g)
         val c = card(palette, members.any { it.getLong("id") == active }, palette.item(g.optString("color", "#34404f")))
         c.addView(topRow(palette, name, "Close group $name") { on.closeGroup(id) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(4) })
         val b = body(palette)
-        // Up to four of its tabs' favicons, two by two; a tap on one goes to that tab.
-        val cluster = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8)) }
+        // Up to four of its tabs' favicons, two by two, as pictures: the card is one tap, to
+        // the group's sheet, where each tab is a whole row.
+        val cluster = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
         for (r in 0 until 2) {
             val line = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             for (k in 0 until 2) {
@@ -240,10 +351,6 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
                 val cell = FaviconView(context, palette, 28f)
                 if (tab != null) {
                     cell.set(tab)
-                    val tid = tab.getLong("id")
-                    asButton(cell, tabLabel(tab))
-                    cell.setOnClickListener { on.pick(tid) }
-                    cell.setOnLongClickListener { on.card(tid); true }
                 } else {
                     cell.visibility = INVISIBLE
                 }
@@ -254,7 +361,7 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         b.addView(cluster, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         c.addView(b, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8); marginEnd = dp(8) })
         c.addView(host(palette, if (g.optString("name").isNotEmpty()) Switcher.tabCount(members.size) else ""), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(28)))
-        asButton(c, "Group $name")
+        asButton(c, groupName(g, name, members.size))
         c.setOnClickListener { on.group(id) }
         c.setOnLongClickListener { on.holdGroup(id); true }
         targets.add(c to Target(members.firstOrNull()?.getLong("id") ?: 0L, id))
@@ -375,6 +482,10 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
 
         /** How many tabs, in words: "1 tab", "3 tabs". A group keeps its last tab. */
         fun tabCount(n: Int): String = if (n == 1) "1 tab" else "$n tabs"
+
+        /** A group's card or row to TalkBack: Group, its label, and for a named one its count. */
+        fun groupName(g: JSONObject, label: String, n: Int): String =
+            if (g.optString("name").isNotEmpty()) "Group $label, ${tabCount(n)}" else "Group $label"
 
         /** What a group is called: its name, else how many tabs it has. */
         fun groupLabel(g: JSONObject): String =

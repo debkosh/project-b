@@ -52,6 +52,11 @@ object Icons {
         "star" to "M12 4l2.4 5 5.4.6-4 3.7 1.1 5.3L12 16l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z",
         "share" to "M18 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 21.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4",
         "text" to "M5 6h14M5 12h14M5 18h9",
+        "print" to "M7 9V4h10v5M7 17H5v-7h14v7h-2M7 14h10v6H7z",
+        // The switcher's two views, and the choice made in a sheet of choices.
+        "grid" to "M5 5h5.5v5.5H5zM13.5 5H19v5.5h-5.5zM5 13.5h5.5V19H5zM13.5 13.5H19V19h-5.5z",
+        "list" to "M5 7h14M5 12h14M5 17h14",
+        "check" to "M5 12.5l4.5 4.5L19 7.5",
         "folder" to "M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4.5l2 2H19a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z",
     )
 
@@ -65,7 +70,7 @@ object Icons {
     private val dots = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /**
-     * Draws icon name in color, size px square, centred on cx, cy. "more" is ⋮, as on the web.
+     * Draws icon name in color, size px square, centred on cx, cy. "more" is ⋮ and "dots" ⋯, as on the web.
      * Filled, the shape is filled with the colour too, as a star that is on.
      */
     fun draw(canvas: Canvas, name: String, color: Int, size: Float, cx: Float, cy: Float, filled: Boolean = false) {
@@ -76,6 +81,9 @@ object Icons {
         if (name == "more") {
             dots.color = color
             for (y in listOf(6f, 12f, 18f)) canvas.drawCircle(12f, y, 1.6f, dots)
+        } else if (name == "dots") {
+            dots.color = color
+            for (x in listOf(6f, 12f, 18f)) canvas.drawCircle(x, 12f, 1.6f, dots)
         } else {
             val path = parsed.getOrPut(name) { parse(paths.getValue(name)) }
             if (filled) {

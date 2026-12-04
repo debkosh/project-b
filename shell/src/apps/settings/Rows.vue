@@ -43,6 +43,14 @@ const positions = [
   { value: 'bottom', label: 'Bottom' },
 ];
 
+// How much a phone fits on a screen: the new tab, the bookmark pages and the tab switcher
+// (docs/design-system.md, On a phone).
+const densities = [
+  { value: 'compact', label: 'Compact' },
+  { value: 'tiles', label: 'Tiles' },
+  { value: 'list', label: 'List' },
+];
+
 // What a start opens: the windows and tabs as they were, or a window opened fresh, as the
 // shell opens one: Standard on its command box, another shell on a new tab.
 const starts = [
@@ -179,6 +187,10 @@ const layouts = [
 
   <Row v-else-if="part === 'addressBar'" label="Address bar">
     <Segmented label="Address bar" :options="positions" :model-value="state.addressBarPosition" @update:model-value="send({ t: 'setAddressBarPosition', text: $event })" />
+  </Row>
+
+  <Row v-else-if="part === 'density'" label="Density">
+    <Segmented label="Density" :options="densities" :model-value="state.prefs.density || 'compact'" @update:model-value="setPref('density', $event)" />
   </Row>
 
   <!-- Android's shells, side by side: first whether the window's size chooses or one
