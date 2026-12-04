@@ -21,9 +21,10 @@ The seams:
   tap and a hold do needs one rule across the shell, not one per control. Four so far: the
   three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Seven so far: the mixed package, the emulators' memory, a pushed file another
+  types. Eight so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
-  swipe Android 17's launcher took and dropped, a page's sizes heard out of order.
+  swipe Android 17's launcher took and dropped, a page's sizes heard out of order, a
+  setting the mock lost to a reload.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -1562,3 +1563,29 @@ the item's partition list before and after the update.
 - **Guard:** the same test, whose limit stays. On a busy Mac, "s" held 1.3 to 1.7 ms before
   and after the sort alone moved, and 0.63 to 0.88 ms with the answer posted back, beside
   0.52 to 0.56 ms for "si".
+
+## A setting sent just before a reload was lost on the mock, 2026-12-03
+
+- **Seen:** on the mock engine, a setting the shell sent just as it reloaded sometimes
+  never reached Go. The real app keeps it: the engine takes each send before
+  chrome.send returns, on desktop and on a phone.
+- **Cause:** the mock's chrome.send, in core/cmd/dev/webui.js, made each send a request
+  only once the one before it had been answered. A reload ends the page's scripts, so a
+  send still waiting in that line was never made. A send made alone went out at once and
+  got through, so a check of one setting passed on the old mock; one behind thirty others
+  failed three times in three.
+- **Seam:** tooling, the mock playing the engine's side over HTTP, where a send is a request
+  the page's end can cut short, and the engine's never is.
+- **Fix:** the mock-sends-kept branch. webui.js still makes one request at a time, and on
+  the page's pagehide makes the one on its way and the ones still waiting again, all at
+  once, kept alive past the page. Each names the page's load and its place in line, and the
+  dev server's sendOrder runs each after the ones before it, and once. Two other fixes
+  were tried first. A synchronous request stopped the page while it waited, so the shell
+  contract, which holds the shell's ready, never loaded. Every send made at once changed
+  when the shell heard back, and the contract's checks of a dialog read the shell before it
+  had drawn Go's answer. And the first version of this one logged the request on its way as
+  failed when the page went, as the page cut it short, which mwshell's "it logged no errors"
+  caught after its reload of the shell: it is made again at pagehide, so its failure there
+  is not an error.
+- **Guard:** first-app.cjs's "a setting sent just as the shell reloads is kept", which sends
+  thirty settings and one more, then reloads in the same tick, and the full mock.
