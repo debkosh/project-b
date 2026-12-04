@@ -16,12 +16,27 @@ type Fake struct {
 	// links are what OpenLink was given, and noApps whether no app takes them.
 	links  []string
 	noApps bool
+	// gone are the files Exists says aren't there.
+	gone map[string]bool
 }
 
 var _ Opener = (*Fake)(nil)
 
 func (f *Fake) OpenFile(path string) { f.mu.Lock(); f.opened = append(f.opened, path); f.mu.Unlock() }
 func (f *Fake) Reveal(path string)   { f.mu.Lock(); f.shown = append(f.shown, path); f.mu.Unlock() }
+
+// Exists says every file is there but those Delete took away.
+func (f *Fake) Exists(path string) bool { f.mu.Lock(); defer f.mu.Unlock(); return !f.gone[path] }
+
+// Delete takes a file away, as the person deleting it in the OS's file manager.
+func (f *Fake) Delete(path string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.gone == nil {
+		f.gone = map[string]bool{}
+	}
+	f.gone[path] = true
+}
 
 // Opened and Shown are the files OpenFile and Reveal were given.
 func (f *Fake) Opened() []string {

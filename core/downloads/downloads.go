@@ -382,7 +382,8 @@ func (m *Manager) Target(r engine.DownloadRequest) engine.DownloadTarget {
 
 // Earlier is the download in the list that a page's new one repeats, so the person is
 // asked before a second copy (docs/daily-driver.md, "Downloaded already"): the newest of
-// the same address, its fragment aside, that is running, or done with its file still there.
+// the same address, its fragment aside, that is running, or done with its file still there: a
+// phone's shared copy as the OS says, which deleting it in the Files app takes away.
 // nil for none, and for what isn't a page's plain web download: one with no tab (an
 // extension's, a Retry), one through the Save panel, a blob or data address, a file the app
 // made itself.
@@ -401,11 +402,12 @@ func (m *Manager) Earlier(r engine.DownloadRequest) *Item {
 		switch it.State {
 		case "progress":
 		case "done":
-			// A phone's shared copy can't be looked at from here: it counts as there.
-			if !strings.HasPrefix(it.Path, "content://") {
-				if _, err := os.Stat(it.Path); err != nil {
+			if strings.HasPrefix(it.Path, "content://") {
+				if !m.sys.FileExists(it.Path) {
 					continue
 				}
+			} else if _, err := os.Stat(it.Path); err != nil {
+				continue
 			}
 		default:
 			continue
