@@ -1,5 +1,6 @@
 <script>
   import MenuBar from '@/ui/MenuBar.svelte';
+  import { newTabSuggestions } from '@/ui/newTab.js';
   import { tick } from 'svelte';
   import { activeTab, chooseContextItem, closeContextMenu, connect, contextMenuPoint, drag, focusPage, page, send, setFrame, state as go } from '@/sdk/svelte.svelte.js';
   import CommandBar from './CommandBar.svelte';
@@ -156,7 +157,10 @@
     },
     focusAddressBar: () => openBar('address'),
     focusFind: () => find?.focus(),
-    suggestions: (m) => bar?.suggestions(m),
+    suggestions: (m) => {
+      bar?.suggestions(m);
+      newTabSuggestions(m);
+    },
     action: (m) => actions[m.id]?.(),
   });
 </script>

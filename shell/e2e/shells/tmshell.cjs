@@ -359,6 +359,25 @@ const { check, fire, regions, settle, until } = lib;
   check('the prompt has the keyboard', await until(() => prompt.evaluate((el) => el === document.activeElement)));
   await settle(page);
   await page.screenshot({ path: path.join(lib.out, 'terminal-empty-light.png') });
+  // The new tab is never blank (docs/design-system.md): the sections are numbered lines of
+  // text, and with nothing typed a number opens its line in this tab; after /, numbers type.
+  const lines = blank.locator('.items button');
+  check('the new tab lists the sites visited most as numbered lines', await until(async () => /^1\S/.test((await lines.first().textContent().catch(() => '')) || '')), await lines.first().textContent().catch(() => ''));
+  check('with the hint of its keys', (await blank.getByText('press 1–9 to open · / to search').count()) === 1);
+  await page.keyboard.press('/');
+  await page.keyboard.press('1');
+  check('after /, a number is typed in the prompt', (await prompt.inputValue()) === '1', await prompt.inputValue());
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Escape');
+  await fire('menu', 'tab.new');
+  await until(() => prompt.evaluate((el) => el === document.activeElement));
+  const tabsThen = (await regions()).tabs.length;
+  const first = await lines.first().getAttribute('title');
+  await page.keyboard.press('1');
+  check('with nothing typed, 1 opens the first line in this tab', await until(async () => {
+    const r = await regions();
+    return r.tabs.length === tabsThen && r.tabs.find((t) => t.id === r.active)?.url === first;
+  }), first);
 
   // With another shell on, Option+Cmd+D is the page's: Go doesn't run the terminal's action, so
   // the shell hears nothing of it. A title set after it is the mark that it has heard all

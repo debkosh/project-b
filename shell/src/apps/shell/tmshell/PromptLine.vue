@@ -1,12 +1,15 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { activeTab, focusPage, send, state, tabLabel } from '@/sdk/vue.js';
+import { activeTab, focusPage, isNewTab, send, state, tabLabel } from '@/sdk/vue.js';
 import { hasSite, openSiteSettings, siteMark } from '@/sdk/sites.js';
 import { heirAsked } from './panes.js';
 import { prompt } from './prompt.js';
+import { openLine } from './newTabLines.js';
 
 // The foot of the window: back, forward and reload for the active pane, then its address
-// after a prompt mark. Typing asks Go for suggestions, listed above the line.
+// after a prompt mark. Typing asks Go for suggestions, listed above the line. On a new tab
+// with nothing typed, the keys 1 to 9 open that line of the new tab (NewTabLines.vue), and
+// / starts a search: after it, numbers are typed as any key is.
 const input = ref(null);
 const focused = ref(false);
 const text = ref('');
@@ -14,6 +17,8 @@ const typed = ref('');
 const items = ref([]);
 const highlight = ref(-1);
 let latest = 0;
+// / was pressed on a new tab: what follows is typed, numbers too.
+let searching = false;
 
 const open = computed(() => focused.value && items.value.length > 0);
 // One of our tabs, such as settings: no address to type, its title in the field's place.
@@ -55,6 +60,17 @@ function move(delta) {
 }
 
 function onKeydown(e) {
+  if (isNewTab(activeTab.value) && text.value === '' && !searching && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (e.key === '/') {
+      e.preventDefault();
+      searching = true;
+      return;
+    }
+    if (/^[1-9]$/.test(e.key) && openLine(Number(e.key))) {
+      e.preventDefault();
+      return;
+    }
+  }
   if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && open.value) {
     e.preventDefault();
     move(e.key === 'ArrowDown' ? 1 : -1);
@@ -84,6 +100,7 @@ function onFocus() {
 
 function onBlur() {
   focused.value = false;
+  searching = false;
   close();
   text.value = activeTab.value.url;
 }
@@ -104,6 +121,7 @@ onMounted(() => {
 // is made in counts too. Not while Go is being asked for the heir of a pane that closed.
 function activated() {
   if (heirAsked.value) return;
+  searching = false;
   close();
   text.value = activeTab.value.url;
   if (activeTab.value.url === '' && input.value) {

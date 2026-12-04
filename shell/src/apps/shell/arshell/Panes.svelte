@@ -1,5 +1,6 @@
 <script>
   import { drag, isNewTab, page, send, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import NewTabSections from '@/ui/NewTabSections.svelte';
   import * as g from './arshell.svelte.js';
   import FindBar from './FindBar.svelte';
   import PageDialog from './PageDialog.svelte';
@@ -49,6 +50,16 @@
     resizing = null;
     g.save();
   }
+
+  // top keeps a new tab's backdrop's top edge in the window as --top, for its sections to
+  // start under the command bar.
+  function top(node) {
+    const set = () => node.style.setProperty('--top', node.getBoundingClientRect().top + 'px');
+    const sizes = new ResizeObserver(set);
+    sizes.observe(node);
+    set();
+    return { destroy: () => sizes.disconnect() };
+  }
 </script>
 
 <section class="panes" class:full={hidden} style:--card-radius="{radius}px">
@@ -62,12 +73,14 @@
       <div class="card" style:flex="{sizes[i] ?? 1} 1 0" class:focused={ids.length > 1 && id === go.active}>
         <main use:page={id}></main>
         <!-- Go's notice over a page that has nothing to show. A new tab loads nothing, so no
-             page shows here: a backdrop in the page's colour. A press on it makes its card
-             active, as a press in a page does. -->
+             page shows here: the new tab's sections, on the surface, 24px under the command
+             bar's bottom edge while it is open, moving as the bar grows and shrinks
+             (docs/design-system.md). A press on it makes its card active, as a press in a
+             page does. -->
         {#if tabOf(id)?.notice}
           <PageNotice tab={tabOf(id)} />
         {:else if isNewTab(tabOf(id))}
-          <div class="blank" use:shell role="presentation" onpointerdown={() => id !== go.active && send({ t: 'activateTab', id })}></div>
+          <div class="blank" use:shell use:top style:--bar-bottom="{g.ui.barBottom}px" role="presentation" onpointerdown={() => id !== go.active && send({ t: 'activateTab', id })}><NewTabSections tab={id} /></div>
         {/if}
         <PageDialog tab={id} />
         <Prompt tab={id} />
@@ -127,7 +140,15 @@
   .blank {
     position: absolute;
     inset: 0;
-    background: Canvas;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    /* Under the command bar while it is open, so both show: its bottom edge in the window
+       less this card's top. */
+    padding-top: max(48px, 16vh, calc(var(--bar-bottom, 0px) - var(--top, 0px) + 24px));
+    box-sizing: border-box;
+    overflow-y: auto;
+    background: var(--surface);
   }
 
   /* The corners, in the frame's colour, cut round on the page's side. */

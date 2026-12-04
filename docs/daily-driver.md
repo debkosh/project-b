@@ -828,9 +828,35 @@ address, the way History > Recently Closed does (`reopen` in `core/app/session.g
 ([What the address field suggests](#what-the-address-field-suggests-and-when)).
 
 **Standard.** New Tab opens the command box ([shells.md](shells.md#a-shells-own-actions)),
-which now shows the list before anything is typed, under Frequently visited and Bookmarks,
-so Cmd+T and Enter goes to the top site. Typing replaces it with the usual list, and
-emptying the box brings it back.
+with the new tab's sections under it before anything is typed: Frequently visited, Recently
+closed and Bookmarks ([The desktop's sections](#the-desktops-sections)). Cmd+T and Enter
+still goes to the top site. Typing replaces them with the usual list, and emptying the box
+brings them back.
+
+### The desktop's sections
+
+ux's polish pass, 2026-12-02, which the owner approved ("lets make this app feel lovely"):
+the desktop's new tab has the phone's sections, and no shell opens a new tab on a blank
+page ([design-system.md](design-system.md)). Every desktop shell asks Go as a phone's new
+tab page does, `history` alone for the sites and `closed` alone for the closed tabs
+(`shell/src/ui/newTab.js`), and draws:
+
+- **Frequently visited,** one row of seven, each a letter on its host's colour with its
+  name under it, the host less its last part, as the phone names it (`ui/siteNames.js`).
+- **Recently closed,** folded to one line with its count; it opens in place, each address
+  once, and a row reopens that tab in the new tab's place.
+- **Bookmarks,** while `bookmarksNewTab` is on: the top folder, two rows at most, with All
+  bookmarks for the rest. A folder is a square with a folder mark and opens in place, its
+  path in the heading; in Standard the heading then has Open all as a group.
+
+The shapes are fixed, in the density chosen (the pref `density`, shared with the phone;
+Settings, Appearance): Compact's 30px squares, Tiles' 56px, List's one-line rows. In
+Standard's Tiles the bookmarks are the larger tiles whose folder opens in a panel
+(`NewTabBookmarks.vue`). Standard, Fox, Minimal and Curve draw them with
+`ui/NewTabSections.vue` or `.svelte`, Curve under its command bar. Terminal draws them as
+monospace lines (`tmshell/NewTabLines.vue`): the sites and the bookmarks numbered, nine in
+all, and with nothing typed the keys 1 to 9 open that line; / starts a search in the
+prompt, after which numbers are typed as any key is.
 
 **The Mobile web shell.** The owner, 2026-11-19: "keep things minimal for now... new tab and
 no tab look the same... rest you decide.. we will revisit later after some use". No tabs is a

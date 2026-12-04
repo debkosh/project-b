@@ -13,6 +13,14 @@
   let { close } = $props();
   const bar = g.ui.bar;
   let input;
+  // The bar's bottom edge in the window, as it grows and shrinks with its results: a new
+  // tab's sections start under it (Panes.svelte).
+  function edge(node) {
+    const set = () => (g.ui.barBottom = node.getBoundingClientRect().bottom);
+    const sizes = new ResizeObserver(set);
+    sizes.observe(node);
+    return { destroy: () => (sizes.disconnect(), (g.ui.barBottom = 0)) };
+  }
   let text = $state(bar.text);
   let chosen = $state(0);
   // Go's list for what is typed: rows of the address, the search, tabs, history and actions.
@@ -115,7 +123,7 @@
 
 <!-- Over the pages only: the sidebar stays in reach, and a press there closes the bar. -->
 <div class="scrim" use:shell role="presentation" style:left={g.win.hidden ? 0 : g.win.width + 4 + 'px'} style:top={g.win.hidden ? '36px' : 0} onpointerdown={(e) => e.target === e.currentTarget && close()}>
-  <div class="bar" role="dialog" aria-label="Command Bar">
+  <div class="bar" role="dialog" aria-label="Command Bar" use:edge>
     <div class="input">
       <Icon name="search" size={18} />
       <input

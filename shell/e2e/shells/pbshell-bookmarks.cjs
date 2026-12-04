@@ -11,7 +11,6 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 const lib = require('../lib.cjs');
-const centred = (inner, outer) => Promise.all([inner.boundingBox(), outer.boundingBox()]).then(([i, o]) => Math.abs(i.x + i.width / 2 - (o.x + o.width / 2)) < 1);
 const { check, fire, settle, until } = lib;
 
 const send = (m) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify(m) });
@@ -64,13 +63,30 @@ fs.writeFileSync(path.join(lib.profile, 'bookmarks.json'), JSON.stringify({ vers
     return r.tabs.find((t) => t.id === r.active)?.url || '';
   };
 
-  // 1. The new tab: the top folder as tiles, folders first.
+  // 0. The new tab in Compact, the density at first: the bookmarks are a section of fixed
+  // 30px squares, a folder one with a folder mark, which opens in place.
+  const marksSection = ui.getByRole('region', { name: 'Bookmarks' });
+  const small = marksSection.locator('.ui-new-tab-tile');
+  const smallNames = () => small.locator('.ui-new-tab-name').allInnerTexts();
+  check('in Compact the new tab shows the top folder as small squares, folders first', await until(async () => JSON.stringify(await smallNames()) === JSON.stringify(['Reading', 'Recipes', 'Travel', 'Bank', 'Shop'])), JSON.stringify(await smallNames()));
+  const shapes = await small.locator('.ui-new-tab-mark').evaluateAll((ms) => ms.map((m) => `${m.getBoundingClientRect().width}x${m.getBoundingClientRect().height}${m.classList.contains('folder') ? ' folder' : ''}`));
+  check('every one a 30px square, a folder\'s with a folder mark', JSON.stringify(shapes) === JSON.stringify(['30x30 folder', '30x30 folder', '30x30 folder', '30x30', '30x30']), JSON.stringify(shapes));
+  await small.nth(1).click();
+  check('a folder opens in place, its folders first, its path in the heading', await until(async () => JSON.stringify(await smallNames()) === JSON.stringify(['Weeknight', 'Pasta with tomatoes', 'Lentil soup', 'Curry'])) &&
+    (await marksSection.getByRole('heading').innerText()).replace(/\s+/g, ' ').startsWith('Bookmarks › Recipes'), await marksSection.getByRole('heading').innerText().catch(() => ''));
+  check('with Open all as a group in its heading', await marksSection.getByRole('button', { name: 'Open all as a group' }).isVisible());
+  await settle(page);
+  await page.screenshot({ path: path.join(lib.out, 'standard-bookmarks-newtab-compact.png') });
+  await marksSection.getByRole('heading').getByRole('button', { name: 'Bookmarks' }).click();
+  check('and the path goes back up', await until(async () => (await smallNames()).length === 5));
+
+  // 1. The new tab in Tiles: the top folder as tiles, folders first.
+  await setPref('density', 'tiles');
   const tiles = ui.locator('.new-tab-bookmarks > .tiles > .tile');
   const names = (l) => l.locator('.name').allInnerTexts();
   const had = (await goTabs()).length;
   check('the new tab shows the top folder as tiles, folders first', await until(async () => JSON.stringify(await names(tiles)) === JSON.stringify(['Reading', 'Recipes', 'Travel', 'Bank', 'Shop'])), JSON.stringify(await names(tiles)));
-  check('a folder\'s tile shows its sites, four at most', (await tiles.nth(1).locator('.site-mark').count()) === 4 && (await tiles.nth(0).locator('.site-mark').count()) === 2);
-  check('one with one site shows it in the middle', await centred(tiles.nth(2).locator('.site-mark'), tiles.nth(2).locator('.sites')));
+  check('a folder\'s tile is a folder mark, an empty folder\'s too, and never its sites', (await tiles.locator('.sites svg').count()) === 3 && (await tiles.locator('.sites .site-mark').count()) === 0);
   await tiles.nth(1).click();
   const panel = ui.getByRole('group', { name: 'Folder Recipes' });
   check('a folder opens in place, its folders first, then its bookmarks', await until(async () => JSON.stringify(await names(panel)) === JSON.stringify(['Weeknight', 'Pasta with tomatoes', 'Lentil soup', 'Curry'])), JSON.stringify(await names(panel)));
@@ -104,6 +120,9 @@ fs.writeFileSync(path.join(lib.profile, 'bookmarks.json'), JSON.stringify({ vers
   await until(() => ui.locator('.command-box').isVisible());
   await settle(page);
   check('with its pref off the new tab has no bookmarks', (await ui.locator('.new-tab-bookmarks').count()) === 0);
+  await setPref('density', 'compact');
+  await settle(page);
+  check('nor in Compact', (await marksSection.count()) === 0);
   await page.keyboard.press('Escape');
   await setPref('bookmarksNewTab', true);
 
