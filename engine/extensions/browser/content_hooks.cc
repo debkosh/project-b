@@ -259,7 +259,10 @@ void ExtensionsContentBrowserClient::RegisterBrowserInterfaceBindersForFrame(
 
 // chrome-extension: URLs are served from the extensions' folders, by //extensions: a
 // factory each for a navigation, a worker's script, a service worker's update and a
-// page's own requests.
+// page's own requests. Only in the profile extensions run in: a factory holds its
+// profile until that profile's keyed services are destroyed, which our shell pages'
+// context never has, so one made there outlived it and failed the quit's dangling
+// pointer check.
 mojo::PendingRemote<network::mojom::URLLoaderFactory>
 ExtensionsContentBrowserClient::CreateNonNetworkNavigationURLLoaderFactory(
     const std::string& scheme,
@@ -267,10 +270,14 @@ ExtensionsContentBrowserClient::CreateNonNetworkNavigationURLLoaderFactory(
   if (scheme != extensions::kExtensionScheme) {
     return {};
   }
-  return extensions::CreateExtensionNavigationURLLoaderFactory(
+  content::BrowserContext* browser_context =
       content::WebContents::FromFrameTreeNodeId(frame_tree_node_id)
-          ->GetBrowserContext(),
-      false);
+          ->GetBrowserContext();
+  if (!HasExtensions(browser_context)) {
+    return {};
+  }
+  return extensions::CreateExtensionNavigationURLLoaderFactory(browser_context,
+                                                               false);
 }
 
 void ExtensionsContentBrowserClient::RegisterNonNetworkWorkerMainResourceURLLoaderFactories(
@@ -278,6 +285,9 @@ void ExtensionsContentBrowserClient::RegisterNonNetworkWorkerMainResourceURLLoad
     const std::optional<url::Origin>& request_initiator,
     network::mojom::RequestDestination request_destination,
     NonNetworkURLLoaderFactoryMap* factories) {
+  if (!HasExtensions(browser_context)) {
+    return;
+  }
   factories->emplace(
       extensions::kExtensionScheme,
       extensions::CreateExtensionWorkerMainResourceURLLoaderFactory(
@@ -288,6 +298,9 @@ void ExtensionsContentBrowserClient::
     RegisterNonNetworkServiceWorkerUpdateURLLoaderFactories(
         content::BrowserContext* browser_context,
         NonNetworkURLLoaderFactoryMap* factories) {
+  if (!HasExtensions(browser_context)) {
+    return;
+  }
   factories->emplace(
       extensions::kExtensionScheme,
       extensions::CreateExtensionServiceWorkerScriptURLLoaderFactory(
