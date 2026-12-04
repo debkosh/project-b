@@ -992,6 +992,11 @@
       "reason": "Annoyances start off (docs/blocking.md); Brave turns this one on."
     },
     {
+      "brave": "9683A6F7-009D-46D9-AD66-E9CBCBDF06FB",
+      "title": "Brave cookie notice blocker exceptions",
+      "reason": "Lets consent banners through on sites that advertise on Brave Search: Brave's own arrangement, like its Brave-specific rules."
+    },
+    {
       "brave": "9E8EC586-4E17-4E5E-99D7-35172C4CEA74",
       "title": "YouTube Shorts blocker",
       "reason": "Changes how one site looks rather than blocking ads or annoyances; a later question."
