@@ -885,6 +885,14 @@ bool Window::HandleUnhandledKey(const input::NativeWebKeyboardEvent& event) {
   if (ns_event.type != NSEventTypeKeyDown) {
     return false;
   }
+  // Only a key with Command or Control is the menus' to take, as AppKit itself offers them
+  // no other (Chromium's EventUsesPerformKeyEquivalent says the same). macOS adds items of
+  // its own to Edit, and its Start Dictation's key is a bare d: offered a plain d typed in
+  // a page, the menu bar ran it, and macOS 26.7.3 crashed inside it.
+  if (!(ns_event.modifierFlags &
+        (NSEventModifierFlagCommand | NSEventModifierFlagControl))) {
+    return false;
+  }
   return [NSApp.mainMenu performKeyEquivalent:ns_event];
 }
 
