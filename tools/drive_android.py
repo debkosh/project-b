@@ -60,8 +60,10 @@ PAGES = {
     "/a": "<title>Page A</title><a href=/b style='display:block;height:200px;font-size:40px'>to b</a>",
     # A page that starts two downloads by itself, the second a while after the first
     # (page_downloads_ask).
-    "/two-files": "<title>Two files</title><script>location.href='/dl/pb-ask-one.zip';"
-                  "setTimeout(function(){location.href='/dl/pb-ask-two.zip'},3000)</script>two files",
+    # Its query, when it has one, goes in the files' names: /two-files?x gives pb-ask-one-x.zip.
+    "/two-files": "<title>Two files</title><script>var x=location.search.slice(1);x=x?'-'+x:'';"
+                  "location.href='/dl/pb-ask-one'+x+'.zip';"
+                  "setTimeout(function(){location.href='/dl/pb-ask-two'+x+'.zip'},3000)</script>two files",
     "/b": "<title>Page B \U0001F642</title>b",
     # Links to other apps (links_to_other_apps): a phone number, and an intent: link to an app
     # no phone has, whose fallback is /b; and a page whose own script goes to a phone number.
@@ -1649,26 +1651,33 @@ def page_downloads_ask():
     # A file rm takes away keeps its row in Android's media store, so the next one of that
     # name lands as "name (1)": either counts.
     has = lambda stem: any(re.fullmatch(re.escape(stem) + r"( \(\d+\))?\.zip", f) for f in files())
+    asked = lambda: [f for f in files() if f.startswith("pb-ask-")]
     for shell in ("mwshell", "mkshell"):
         for stale in [f for f in files() if f.startswith("pb-ask-")]:
             adb("shell", "rm", "-f", shlex.quote("/sdcard/Download/" + stale))
         use_shell(shell)
         try:
             launch()
-            go(BASE + "/two-files")
-            # The other shell's run, or an earlier drive's, has the same addresses in the list.
-            first = until(lambda: has("pb-ask-one") or again_if_asked(), 20)
-            check(shell + ": a page's first download with no tap goes", first is not None, files()[-6:])
+            # Names of this shell's own: the app's list keeps the other shell's run's, or an
+            # earlier drive's, after rm, and the same address would ask "already downloaded"
+            # first. The site's "several files" took the tab's one question 3 s later and hid
+            # it, so the native shell's first download waited on Allow, 3 runs of 3 after the
+            # web shell's (emu-16k, 2026-12-03).
+            tag = "%s-%d" % (shell, int(time.time()))
+            one, two = "pb-ask-one-" + tag, "pb-ask-two-" + tag
+            go(BASE + "/two-files?" + tag)
+            first = until(lambda: has(one) or None, 20)
+            check(shell + ": a page's first download with no tap goes", first is not None, asked())
             asks = until(lambda: find("shell", text=lambda t: "wants to download several files" in (t or "")) or
                          find("shell", label=lambda t: "wants to download several files" in (t or "")), 20)
             check(shell + ": its second asks first, on a sheet: site wants to download several files",
-                  asks is not None and not has("pb-ask-two"), files()[-6:])
+                  asks is not None and not has(two), asked())
             shot("28-downloads-ask-" + shell)
             if asks is not None:
                 tap(middle(see_named("shell", "Allow")))
-            second = until(lambda: has("pb-ask-two") or again_if_asked(), 20)
+            second = until(lambda: has(two) or None, 20)
             check(shell + ": Allow lets it go, and the sheet goes",
-                  second is not None and until(lambda: find("shell", text=lambda t: "wants to download several files" in (t or "")) is None, 10) is not None, files()[-6:])
+                  second is not None and until(lambda: find("shell", text=lambda t: "wants to download several files" in (t or "")) is None, 10) is not None, asked())
         finally:
             use_shell("")
             for stale in [f for f in files() if f.startswith("pb-ask-")]:
