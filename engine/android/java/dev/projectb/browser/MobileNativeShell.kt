@@ -53,8 +53,15 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var workspaces = listOf<JSONObject>()
     private var update: JSONObject? = null
     private var tones: JSONObject? = null
+    // Go's frame colour, "#rrggbb" or "" for None: the palette sites' tiles are made for.
+    private var windowColor = ""
     private var theme = "system"
     private var addressBarPosition = "bottom"
+    // How much the new tab, the bookmarks and the switcher fit (docs/design-system.md, On a
+    // phone), and whether the switcher is a list: Go's prefs density and switcherView.
+    private var fit = "compact"
+    private var switcherView = "list"
+    private var prefsBookmarksNewTab = true
     private var snapshotted = false
     private var shown = false
     private var palette = Palette(null)
@@ -127,6 +134,12 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val count = CountButton(context)
     private val menu = IconButton(context, "more", "Menu")
     private val suggestions = LinearLayout(context)
+    // Over a new tab, which has no page yet: its sites, closed tabs and bookmarks (NewTab.kt).
+    private val newTabPage = NewTab(context, NewTabActions())
+    // The new tab whose page was last drawn, so a new one starts at its top folder and asks afresh.
+    private var newTabShown = 0L
+    // A new tab left by reopening a closed tab in its place: closed once the reopened one shows.
+    private var leaving = 0L
     private val switcher = Switcher(context, SwitcherActions())
     private val strip = Strip(context, StripActions())
     private val crashBar = CrashBar(context, { send(JSONObject().put("t", "dismissCrash")) }) { send(JSONObject().put("t", "crashDetails")) }
@@ -268,6 +281,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         // In drawing order: the switcher over the group strip, which it hides as the web
         // shell's does, but not over the address bar, which it leaves room for.
         addView(notice, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        newTabPage.visibility = GONE
+        addView(newTabPage, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(topStack, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP))
         addView(bottomStack, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         addView(switcher, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -308,7 +323,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 draw()
             }
             "theme", "windowColor", "addressBarPosition", "workspaces", "update", "crashLog",
-            "dialogs", "bookmarks", "find", "pageFullScreen" -> {
+            "dialogs", "bookmarks", "find", "pageFullScreen", "prefs" -> {
                 take(m)
                 draw()
             }
@@ -356,7 +371,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 open("bookmark")
             }
             "downloadNews" -> news(m)
-            "suggestions" -> if (m.optInt("id") == asked && editing) suggest(m.optJSONArray("items") ?: JSONArray())
+            "siteTiles" -> SiteTiles.take(m)
+            "suggestions" -> if (!newTabPage.answer(m.optInt("id"), m.optJSONArray("items") ?: JSONArray()) && m.optInt("id") == asked && editing) {
+                suggest(m.optJSONArray("items") ?: JSONArray())
+            }
             // The phone's back key, while the shell said it closes something: the sheet open,
             // or the editing.
             "keyboard" -> {
@@ -418,8 +436,14 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         list("workspaces")?.let { workspaces = it }
         if (m.has("update")) update = m.optJSONObject("update")
         m.optJSONObject("tones")?.let { tones = it }
+        if (m.has("windowColor")) windowColor = m.optString("windowColor")
         if (m.has("theme")) theme = m.getString("theme")
         if (m.has("addressBarPosition")) addressBarPosition = m.getString("addressBarPosition")
+        m.optJSONObject("prefs")?.let { p ->
+            fit = p.optString("density").takeIf { it == "tiles" || it == "list" } ?: "compact"
+            switcherView = if (p.optString("switcherView") == "grid") "grid" else "list"
+            prefsBookmarksNewTab = p.optBoolean("bookmarksNewTab", true)
+        }
         if (m.has("crashLog")) crashLog = m.optString("crashLog")
         list("dialogs")?.let { dialogs = it }
         list("downloads")?.let { downloads = it }
@@ -435,6 +459,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     private fun draw() {
         palette = Palette(tones?.optJSONObject(if (dark()) "dark" else "light"), tones?.optJSONArray("hues"), dark())
+        SiteTiles.ask = { hosts, dark -> send(JSONObject().put("t", "siteTiles").put("hosts", JSONArray(hosts)).put("on", dark)) }
+        SiteTiles.use(windowColor, dark())
         val tab = activeTab()
         val url = tab?.optString("url") ?: ""
         if (!editing && address.text.toString() != host(url)) address.setText(host(url))
@@ -442,6 +468,21 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val page = tab?.optString("page") ?: ""
         if (page.isNotEmpty() && editing) leave()
         ours.visibility = if (page.isNotEmpty()) VISIBLE else GONE
+        // A tab with nothing in it shows the new tab page, behind what is typed in the address.
+        val blank = tab != null && url.isEmpty() && page.isEmpty() && !tab.optBoolean("loading") && !full()
+        if (blank && newTabShown != tab!!.getLong("id")) {
+            newTabShown = tab.getLong("id")
+            newTabPage.reset()
+            newTabPage.ask()
+        }
+        if (!blank) newTabShown = 0L
+        newTabPage.visibility = if (blank) VISIBLE else GONE
+        if (blank) newTabPage.show(palette, fit, bookmarks, prefsBookmarksNewTab)
+        // The tab left for a closed one reopened, once that one is the active tab.
+        if (leaving != 0L && active != leaving) {
+            if (tabs.any { it.getLong("id") == leaving && it.optString("url").isEmpty() }) send(JSONObject().put("t", "closeTab").put("id", leaving))
+            leaving = 0L
+        }
         (pill.getChildAt(0)).visibility = if (page.isNotEmpty()) GONE else VISIBLE
         if (page.isNotEmpty()) {
             val title = tab!!.optString("title")
@@ -520,7 +561,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (newsHidden()) hideNews()
         placeBar()
         if (sheet == "switcher") {
-            switcher.show(palette, tabs, active, groups, workspaces, workspace)
+            switcher.show(palette, tabs, active, groups, workspaces, workspace, switcherView == "list")
         }
         // A page that starts loading in the active tab brings the bars back, as Chrome's do.
         val now = if (tab?.optBoolean("loading") == true) url else ""
@@ -620,6 +661,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             topMargin = h.top
             bottomMargin = h.bottom
         }
+        (newTabPage.layoutParams as LayoutParams).apply {
+            topMargin = h.top
+            bottomMargin = h.bottom
+        }
         (downloadBar.layoutParams as LayoutParams).bottomMargin = h.bottom + dp(8)
         requestLayout()
     }
@@ -637,15 +682,19 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         return Heights(if (top) bar else 0, (if (top) 0 else bar) + strip + crash, strip)
     }
 
-    // A tab that becomes active with nothing in it wants the address; one with a page wants
-    // the page, once the layout shows it.
+    // A tab that becomes active with nothing in it shows the new tab page; one with a page
+    // wants the page, once the layout shows it.
     private fun activated() {
         if (!snapshotted || active == lastActive) return
         lastActive = active
         bars(true)
         workspace = activeTab()?.optString("workspace") ?: ""
         if (activeTab()?.optString("url").isNullOrEmpty()) {
-            focusAddress()
+            // The new tab page, the keyboard down, as the web Mobile shell's: a tap on the
+            // address starts typing.
+            focusWhenShown = false
+            address.clearFocus()
+            focus()
         } else {
             focusWhenShown = false
             address.clearFocus()
@@ -822,22 +871,25 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
     }
 
-    // The ⋯ sheet: a row of the page's actions, Back while there is somewhere to go back to
-    // (the phone's back key does it too), Forward, Bookmark, Reload or Stop, New tab, and New
-    // tab in group while the tab is in one; then Workspaces, where new tabs open, while there
-    // are two or more, the update while one is ready, and Settings. Each acts and closes the
-    // sheet, but Bookmark, which shows its star filled on a bookmarked page: Go answers it
-    // with the star's panel, which takes the sheet's place.
+    // The ⋯ sheet: a row of the page's actions, Back and Forward, each greyed out while there
+    // is nowhere to go, so the row keeps its places, Bookmark, Reload or Stop, New tab, and New
+    // tab in group while the tab is in one; then a second row as the first (docs/design-system.md,
+    // On a phone): History, Bookmarks, Downloads, with how many are running, Find and Print; then
+    // Workspaces, where new tabs open, while there are two or more, the update while one is
+    // ready, and Settings. Each acts and closes the sheet, but Bookmark, which shows its star
+    // filled on a bookmarked page: Go answers it with the star's panel, which takes the sheet's
+    // place.
     private fun menuSheet(): View {
         // Settings is a tap away: Go starts its page out of sight now, so the tap shows it drawn.
         send(JSONObject().put("t", "menuOpened"))
         val s = Sheet(context, "Menu", palette) { open("") }
         val tab = activeTab()
         val group = groups.firstOrNull { Switcher.inGroup(it, active) }
-        val actions = LinearLayout(context).apply {
+        fun tileRow() = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(8), dp(4), dp(8), dp(8))
         }
+        var actions = tileRow()
         fun action(icon: String, name: String, words: String, enabled: Boolean = true, filled: Boolean = false,
                    closes: Boolean = true, held: (() -> Unit)? = null, run: () -> Unit) {
             val b = LinearLayout(context).apply {
@@ -859,7 +911,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             actions.addView(b, LinearLayout.LayoutParams(0, dp(64), 1f))
         }
         // A hold on Back or Forward lists the pages that way (holdHistory).
-        if (tab?.optBoolean("canGoBack") == true) action("back", "Back", "Back", held = { holdHistory("back") }) { send(JSONObject().put("t", "back")) }
+        action("back", "Back", "Back", tab?.optBoolean("canGoBack") == true, held = { holdHistory("back") }) { send(JSONObject().put("t", "back")) }
         action("forward", "Forward", "Forward", tab?.optBoolean("canGoForward") == true, held = { holdHistory("forward") }) { send(JSONObject().put("t", "forward")) }
         // The star bookmarks the page shown, into the folder last saved in, or finds its
         // bookmark: a web page's, not one of ours.
@@ -878,20 +930,21 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (group != null) action("group", "New tab in group", "In group") { newTab(active) }
         s.content.addView(actions)
         s.content.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 1))
+        // The second row: short words under the icons, their whole names for TalkBack.
+        actions = tileRow().apply { setPadding(dp(8), dp(8), dp(8), dp(8)) }
+        val run = { action: String -> send(JSONObject().put("t", "run").put("text", action)) }
+        val page = !tab?.optString("url").isNullOrEmpty()
+        val running = downloads.count { it.optString("state") == "progress" }
+        action("history", "History", "History") { run("history.show") }
+        action("star", "Bookmarks", "Bookmarks") { run("bookmarks.show") }
+        action("download", if (running > 0) "Downloads, $running in progress" else "Downloads", if (running > 0) "Downloads · $running" else "Downloads") { run("downloads.show") }
+        action("find", "Find in page", "Find", page) { run("find.open") }
+        action("print", "Print…", "Print", web) { run("page.print") }
+        s.content.addView(actions)
+        s.content.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 1))
         if (workspaces.size > 1) {
             s.content.addView(sheetRow(context, palette, "workspace", "Workspaces", "chevron") { workspaceList(s) })
         }
-        s.content.addView(sheetRow(context, palette, "find", "Find in page", enabled = !tab?.optString("url").isNullOrEmpty()) {
-            open("")
-            send(JSONObject().put("t", "run").put("text", "find.open"))
-        })
-        // Downloads, the page of ours, always here, with how many are running.
-        val running = downloads.count { it.optString("state") == "progress" }
-        s.content.addView(sheetRow(context, palette, "download", "Downloads",
-            note = if (running > 0) "$running in progress" else null) {
-            open("")
-            send(JSONObject().put("t", "run").put("text", "downloads.show"))
-        })
         if (update?.optString("phase") == "ready") {
             s.content.addView(sheetRow(context, palette, "update", "Install update to ${update?.optString("version")}") {
                 send(JSONObject().put("t", "relaunch")); open("")
@@ -921,10 +974,29 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
     }
 
+    private inner class NewTabActions : NewTab.Actions {
+        override fun send(m: JSONObject) = this@MobileNativeShell.send(m)
+        override fun reopen(row: JSONObject) {
+            leaving = active
+            send(JSONObject().put("t", "chooseSuggestion").put("row", row).put("newTab", false))
+        }
+        override fun holdLink(url: String, title: String, extra: List<HeldRow>) = this@MobileNativeShell.holdLink(url, title, extra)
+        // The density, from a section's ⋯: the one choice Settings, Appearance has too.
+        override fun density() = hold("Density") { s ->
+            rowsSheet(s, palette, "Density", listOf("compact" to "Compact", "tiles" to "Tiles", "list" to "List").map { (value, name) ->
+                HeldRow(null, name, current = value == fit) {
+                    open("")
+                    send(JSONObject().put("t", "setPref").put("name", "density").put("value", value))
+                }
+            })
+        }
+    }
+
     private inner class SwitcherActions : Switcher.Actions {
         override fun pick(id: Long) = this@MobileNativeShell.pick(id)
         override fun closeTab(id: Long) = closeTabs(listOf(id))
         override fun newTab() = this@MobileNativeShell.newTab(0)
+        override fun view(v: String) = send(JSONObject().put("t", "setPref").put("name", "switcherView").put("value", v))
         override fun card(id: Long) {
             cardTab = id
             cardFrom = "switcher"
@@ -971,7 +1043,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val g = groups.firstOrNull { it.getString("id") == sheetGroup } ?: return null
         val members = Switcher.memberTabs(g, tabs)
         val s = Sheet(context, "Group", palette) { open("") }
-        groupSheet(s, palette, g, members, askClose,
+        groupSheet(s, palette, g, members, askClose, switcherView == "grid",
             change = { fields -> fields.put("t", "editGroup").put("group", sheetGroup); send(fields) },
             pick = { pick(it) },
             closeTab = { closeTabs(listOf(it)) },
@@ -1358,7 +1430,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 val sh = suggestions.height / density.toDouble()
                 shell.put(rect(0.0, if (top) topH else h - bottomH - sh, w, sh))
             }
-            if (notice.visibility == VISIBLE) shell.put(rect(0.0, topH, w, h - topH - bottomH))
+            if (notice.visibility == VISIBLE || newTabPage.visibility == VISIBLE) shell.put(rect(0.0, topH, w, h - topH - bottomH))
             if (downloadBar.visibility == VISIBLE && downloadBar.height > 0) {
                 shell.put(rect(downloadBar.left / density.toDouble(), downloadBar.top / density.toDouble(),
                     downloadBar.width / density.toDouble(), downloadBar.height / density.toDouble()))

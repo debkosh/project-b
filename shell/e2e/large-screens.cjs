@@ -91,16 +91,19 @@ const { check, fire, regions, until } = lib;
   // the sheet stays; the next Escape closes the sheet.
   await fire('contextMenu', JSON.stringify({ x: 60, y: 60, link: 'https://news.example/grouped' }), { tab });
   await sheet.getByRole('menuitem', { name: 'In group' }).click();
-  const dot = w.ui.locator('.strip .dot');
-  await until(() => dot.isVisible());
-  await dot.click();
+  // The strip's up arrow opens the group's sheet; a tap on its name renames it in place.
+  const open = w.ui.locator('.strip').getByRole('button', { name: /^Group / });
+  await until(() => open.isVisible());
+  await open.click();
   const groupSheet = w.ui.getByRole('dialog', { name: 'Group' });
+  const name = groupSheet.getByRole('button', { name: /^Rename group / });
+  const was = await name.innerText();
+  await name.click();
   const field = groupSheet.getByRole('textbox', { name: 'Group name' });
-  await field.click();
-  const was = await field.inputValue();
+  await until(() => field.isVisible());
   await field.pressSequentially('Renamed');
   await w.page.keyboard.press('Escape');
-  check('Escape in a sheet\'s field undoes what was typed', await until(async () => (await field.inputValue()) === was), await field.inputValue());
+  check('Escape in a sheet\'s field undoes what was typed', await until(async () => (await field.count()) === 0 && (await name.innerText()) === was), await name.innerText().catch(() => 'no name'));
   check('and the sheet stays', await groupSheet.isVisible());
   await w.page.keyboard.press('Escape');
   check('the next Escape closes the sheet', await until(async () => (await groupSheet.count()) === 0));

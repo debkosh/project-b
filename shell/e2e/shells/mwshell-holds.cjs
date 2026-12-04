@@ -20,6 +20,9 @@ const H = 915;
 
 (async () => {
   fs.writeFileSync(path.join(lib.profile, 'workspaces.json'), JSON.stringify({ workspaces: [{ id: '0a1b2c3d', name: 'Work', color: '#3470d0' }] }));
+  // Tiles, the density whose new tab and switcher these checks were written for; Compact and
+  // List have their own part.
+  fs.writeFileSync(path.join(lib.profile, 'prefs.json'), JSON.stringify({ density: 'tiles' }));
   await lib.start([`-use=${id}`]);
   const browser = await chromium.launch();
   const w = await lib.openWindow(browser, { viewport: { width: W, height: H }, hasTouch: true });
@@ -216,6 +219,8 @@ const H = 915;
   check('Remove takes the site out of history', await until(async () => (await sentOf('forgetSite')).length === 1 && !(await sites.locator('.name').allInnerTexts()).map((t) => t.trim()).includes(firstSite)),
     JSON.stringify(await sites.locator('.name').allInnerTexts()));
 
+  // Recently closed is one row folded, which opens in place.
+  await newTabPage().getByRole('button', { name: /^Recently closed/ }).tap();
   const closedRows = newTabPage().getByRole('group', { name: 'Recently closed' }).getByRole('button');
   await until(async () => (await closedRows.filter({ hasText: 'example.net' }).count()) === 1);
   await closedRows.filter({ hasText: 'example.net' }).click({ button: 'right' });
@@ -295,7 +300,8 @@ const H = 915;
   // The folder was opened twice, loose and in a group, so the addresses repeat: a failure
   // says the ids, Go's order before and after, and the group's.
   const order = async () => (await regions()).tabs.map((t) => `${t.id} ${t.url}`);
-  const grouped = () => groupCard.getByRole('tab').evaluateAll((l) => l.map((t) => Number(t.dataset.tab)));
+  // The card's favicons are pictures, not tabs of their own: their ids are on .member.
+  const grouped = () => groupCard.locator('.member').evaluateAll((l) => l.map((t) => Number(t.dataset.tab)));
   const orderBefore = await order();
   const groupBefore = await grouped();
   const firstLoose = (await regions()).tabs[0].id;

@@ -14,6 +14,7 @@ import { listsLine } from './blocking.js';
 const where = {
   tabLayout: () => !phone,
   addressBar: () => phone,
+  density: () => phone,
   // On a desktop the profile loads the shell, so a copy on a folder named outright has
   // none to choose; Android chooses among its own.
   shell: () => (phone ? !!state.androidShells : !!state.profile),
@@ -170,7 +171,7 @@ const sectionList = () => [
     id: 'appearance',
     label: 'Appearance',
     icon: 'appearance',
-    cards: [['theme', 'frameColour', 'tabLayout', 'addressBar', 'shell', 'menuBar']],
+    cards: [['theme', 'frameColour', 'tabLayout', 'addressBar', 'density', 'shell', 'menuBar']],
     summary: () => [named(themeNames, state.theme), colourName(state.windowColor)].join(' · '),
   },
   {

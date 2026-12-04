@@ -71,7 +71,7 @@ func TestApplySetsWhatTheValuesHoldThroughTheSetters(t *testing.T) {
 		t.Fatalf("heard %v", heard)
 	}
 	m.Close()
-	if got := New(dir).All(); !reflect.DeepEqual(got, Prefs{TabLayout: TabsHorizontal, FrameColor: "#5b7fd6", Theme: ThemeDark, Shell: "pbshell", PhoneShell: "mwshell", AddressBarPosition: AddressBottom, SearchEngine: "duckduckgo", Start: StartContinue, BookmarksNewTab: true, BookmarksCommandBox: true, BlockAds: true, WarnDangerous: true, BlockLists: map[string]bool{}, KeepCookies: []string{}, SecureDNS: "off", DNSProvider: "cloudflare", NameDownloads: NamesAuto}) {
+	if got := New(dir).All(); !reflect.DeepEqual(got, Prefs{TabLayout: TabsHorizontal, FrameColor: "#5b7fd6", Theme: ThemeDark, Shell: "pbshell", PhoneShell: "mwshell", AddressBarPosition: AddressBottom, Density: DensityCompact, SwitcherView: SwitcherList, SearchEngine: "duckduckgo", Start: StartContinue, BookmarksNewTab: true, BookmarksCommandBox: true, BlockAds: true, WarnDangerous: true, BlockLists: map[string]bool{}, KeepCookies: []string{}, SecureDNS: "off", DNSProvider: "cloudflare", NameDownloads: NamesAuto}) {
 		t.Fatalf("saved %+v", got)
 	}
 }
@@ -124,6 +124,44 @@ func TestTheAddressBarPosition(t *testing.T) {
 	}
 	if New(dir).AddressBarPosition() != AddressBottom {
 		t.Fatalf("a position that isn't one loads as %q", New(dir).AddressBarPosition())
+	}
+}
+
+// The density is Compact at first, with the switcher a list; a density sets the switcher's
+// view to match, the switcher's view changes alone, and values that aren't ones change
+// nothing and load as the defaults.
+func TestTheDensity(t *testing.T) {
+	dir := t.TempDir()
+	m := New(dir)
+	if m.Density() != DensityCompact || m.SwitcherView() != SwitcherList {
+		t.Fatalf("at first %q, %q", m.Density(), m.SwitcherView())
+	}
+	var got []string
+	m.OnDensityChanged(func(d, v string) { got = append(got, d+" "+v) })
+	m.SetDensity("roomy")
+	m.SetSwitcherView("carousel")
+	m.SetDensity(DensityTiles)
+	m.SetSwitcherView(SwitcherList)
+	m.SetSwitcherView(SwitcherList)
+	m.SetDensity(DensityTiles)
+	m.Close()
+	if want := []string{"tiles grid", "tiles list", "tiles grid"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("changes %v, want %v", got, want)
+	}
+	if n := New(dir); n.Density() != DensityTiles || n.SwitcherView() != SwitcherGrid {
+		t.Fatalf("saved %q, %q", n.Density(), n.SwitcherView())
+	}
+	if err := os.WriteFile(filepath.Join(dir, "prefs.json"), []byte(`{"density":"roomy","switcherView":"carousel"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if n := New(dir); n.Density() != DensityCompact || n.SwitcherView() != SwitcherList {
+		t.Fatalf("values that aren't ones load as %q, %q", n.Density(), n.SwitcherView())
+	}
+	if err := os.WriteFile(filepath.Join(dir, "prefs.json"), []byte(`{"density":"tiles"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if n := New(dir); n.Density() != DensityTiles || n.SwitcherView() != SwitcherGrid {
+		t.Fatalf("a density without a switcher's view loads as %q, %q", n.Density(), n.SwitcherView())
 	}
 }
 

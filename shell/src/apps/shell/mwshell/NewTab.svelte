@@ -1,11 +1,12 @@
 <script>
   import { send, shell, showingFolders, state as go } from '@/sdk/svelte.svelte.js';
   import { chooseSuggestion } from '@/sdk/suggest.js';
-  import { hasFolder, inFolder, ownSites, path } from '@/ui/bookmarks.js';
+  import { bookmarksUnder, hasFolder, inFolder, ownSites, path } from '@/ui/bookmarks.js';
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
-  import { folderTile, tints } from '@/ui/tint.js';
+  import { folderTile, siteHost, tints } from '@/ui/tint.js';
   import { nextQuery } from './queries.js';
+  import { siteNames as namesOf } from '@/ui/siteNames.js';
 
   // Over a new tab, which has no page yet (docs/daily-driver.md, A new tab): the sites
   // visited most as tiles, named by their host; then up to three tabs closed lately, a tap
@@ -20,9 +21,32 @@
   // bookmarks, and a tap opens it in place, in a card under its row: what it holds, as
   // tiles, and Open all (onopenall). The keyboard stays down: a tap on the address field
   // starts typing.
-  let { onopenall, onreopen, onholdlink, onholdfolder, bookmarkRows } = $props();
+  //
+  // The density (docs/design-system.md, On a phone) sets how much it fits: Tiles is the
+  // above; Compact makes every tile a 30px square, five to a row, a folder one with a folder
+  // mark, one row of sites and two of bookmarks, with All for the rest; List makes every
+  // section one-line rows. In both, a folder opens in place, in the Bookmarks section, its
+  // path in the heading. In every density Recently closed folds to one row that opens in
+  // place, each address in it once. A section's ⋯ chooses the density (ondensity).
+  let { onopenall, onreopen, onholdlink, onholdfolder, bookmarkRows, ondensity } = $props();
+  const density = $derived(['tiles', 'list'].includes(go.prefs.density) ? go.prefs.density : 'compact');
+  // Compact's tiles: a row of five; the sites one row, the bookmarks two.
+  const fewSites = $derived(density === 'compact' ? 5 : density === 'tiles' ? 4 : 5);
+  const fewMarks = 10;
+  let closedOpen = $state(false);
+
   const sites = $state({ id: 0, items: [] });
   const closed = $state({ id: 0, items: [] });
+
+  // A site's name under its tile (ui/siteNames.js), as the desktop's new tab names it.
+  const siteNames = $derived.by(() => {
+    const names = namesOf(sites.items.map((row) => siteHost(row.url) || row.detail));
+    return new Map(sites.items.map((row, i) => [row.url, names[i]]));
+  });
+  // A closed tab's title, else its address without its scheme.
+  const closedTitle = (row) => (row.title && row.title !== row.url ? row.title : row.url.replace(/^https?:\/\//, ''));
+  // Each address once, the latest first, as Go lists them.
+  const closedOnce = $derived(closed.items.filter((row, i, all) => all.findIndex((r) => r.url === row.url) === i));
 
   function ask() {
     sites.id = nextQuery();
@@ -83,8 +107,12 @@
   // Whether what the card's folder holds has come: until it has, the card says neither how
   // many it holds nor that it is empty, so nothing flashes empty.
   const cardHeld = $derived(hasFolder(go.bookmarks, shown));
-  // The top folder's tiles, and the card's folder while one is open.
-  showingFolders(() => (go.prefs.bookmarksNewTab ? ['', ...(at < 0 ? [] : [shown])] : []));
+  // Compact's and List's folder open in place: the section shows it, its path in the heading.
+  let here = $state('');
+  const hereEntries = $derived(go.prefs.bookmarksNewTab ? inFolder(go.bookmarks, here) : []);
+  const herePath = $derived(path(go.bookmarks, here));
+  // The top folder's tiles, and the card's folder while one is open, or the folder in place.
+  showingFolders(() => (go.prefs.bookmarksNewTab ? ['', ...(density === 'tiles' ? (at < 0 ? [] : [shown]) : here ? [here] : [])] : []));
 
   function toggle(id) {
     open = open === id ? '' : id;
@@ -113,66 +141,149 @@
   </button>
 {/snippet}
 
-<div class="new-tab" use:shell role="region" aria-label="New tab">
+<!-- Compact's tile: a fixed 30px square, a folder's with its folder mark, the name one line. -->
+{#snippet small(entry, onclick)}
+  <button class="tile small" {onclick} oncontextmenu={(e) => heldEntry(e, entry)}>
+    {#if entry.kind === 'folder'}
+      {@const t = ($tints, folderTile(entry.id, 'bar'))}
+      <span class="folder small" style:background={t.background} style:border-color={t.border} aria-hidden="true"><Icon name="folder" size={18} /></span>
+    {:else}
+      <Mark url={entry.url} title={entry.title} size={30} on="bar" />
+    {/if}
+    <span class="name">{entry.title || entry.url}</span>
+  </button>
+{/snippet}
+
+<!-- List's row: one line, the name, then the host in --muted at its end, or a folder's count. -->
+{#snippet line(entry, onclick)}
+  <button class="row line" {onclick} oncontextmenu={(e) => heldEntry(e, entry)}>
+    {#if entry.kind === 'folder'}
+      {@const t = ($tints, folderTile(entry.id, 'surface'))}
+      <span class="folder small" style:background={t.background} style:border-color={t.border} aria-hidden="true"><Icon name="folder" size={16} /></span>
+      <span class="name">{entry.title}</span>
+      <span class="host">{bookmarksUnder(go.bookmarks, entry.id)}</span><Icon name="chevron" size={16} />
+    {:else}
+      <Mark url={entry.url} title={entry.title} size={24} />
+      <span class="name">{entry.title || entry.url}</span>
+      <span class="host">{siteHost(entry.url)}</span>
+    {/if}
+  </button>
+{/snippet}
+
+<!-- A section's heading, with its ⋯, which chooses the density. -->
+{#snippet heading(title)}
+  <div class="heading">
+    <h2>{title}</h2>
+    <button class="dots" aria-label="Density" onclick={() => ondensity?.()}><Icon name="dots" size={18} /></button>
+  </div>
+{/snippet}
+
+<div class="new-tab" use:shell role="region" aria-label="New tab" data-density={density}>
   {#if sites.items.length}
-    <h2>Frequently visited</h2>
-    <ul class="tiles">
-      {#each sites.items as row (row.url)}
-        <li>
-          <button class="tile" oncontextmenu={(e) => heldSite(e, row)} onclick={() => chooseSuggestion(row)}>
-            <Mark url={row.url} title={row.detail} on="bar" />
-            <span class="name">{row.detail}</span>
+    {@render heading('Frequently visited')}
+    {#if density === 'list'}
+      <div class="rows" role="group" aria-label="Frequently visited">
+        {#each sites.items.slice(0, fewSites) as row (row.url)}
+          <button class="row line" oncontextmenu={(e) => heldSite(e, row)} onclick={() => chooseSuggestion(row)}>
+            <Mark url={row.url} size={24} />
+            <span class="name">{siteNames.get(row.url)}</span>
           </button>
-        </li>
-      {/each}
-    </ul>
+        {/each}
+      </div>
+    {:else}
+      <ul class="tiles" class:five={density === 'compact'}>
+        {#each sites.items.slice(0, fewSites) as row (row.url)}
+          <li>
+            <button class="tile" class:small={density === 'compact'} oncontextmenu={(e) => heldSite(e, row)} onclick={() => chooseSuggestion(row)}>
+              <Mark url={row.url} on="bar" size={density === 'compact' ? 30 : 56} />
+              <span class="name">{siteNames.get(row.url)}</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
   {/if}
-  {#if closed.items.length}
-    <h2>Recently closed</h2>
-    <div class="rows" role="group" aria-label="Recently closed">
-      {#each closed.items as row (row.url)}
-        <button class="row closed" onclick={() => onreopen(row)} oncontextmenu={(e) => heldClosed(e, row)}>
-          <Mark url={row.url} title={row.title} size={32} />
-          <span class="lines"><span class="name">{row.title}</span><span class="host">{row.detail}</span></span>
-        </button>
-      {/each}
+  {#if closedOnce.length}
+    <div class="rows fold">
+      <button class="row line" aria-expanded={closedOpen} onclick={() => (closedOpen = !closedOpen)}>
+        <span class="name">Recently closed</span>
+        <span class="count">{closedOnce.length}</span><span class="turn" class:open={closedOpen}><Icon name="chevron" size={16} /></span>
+      </button>
+      {#if closedOpen}
+        <div class="rows inner" role="group" aria-label="Recently closed">
+          {#each closedOnce as row (row.url)}
+            <button class="row line closed" onclick={() => onreopen(row)} oncontextmenu={(e) => heldClosed(e, row)}>
+              <Mark url={row.url} size={24} />
+              <span class="name">{closedTitle(row)}</span>
+              <span class="host">{siteHost(row.url) || row.detail}</span>
+            </button>
+          {/each}
+        </div>
+      {/if}
     </div>
   {/if}
-  {#if marks.length}
-    <h2>Bookmarks</h2>
-    <ul class="tiles" aria-label="Bookmarks">
-      {#each marks as entry, i (entry.id)}
-        <li>{@render tile(entry, () => (entry.kind === 'folder' ? toggle(entry.id) : choose(entry)), 'bar')}</li>
-        {#if i === cardAfter}
-          <li class="card" role="group" aria-label={cardTitle} style:--col={at % perRow}>
-            <div class="head">
-              {#if shown !== open}
-                <button class="back" aria-label="Back" onclick={() => (shown = path(go.bookmarks, shown).at(-2).id)}><Icon name="back" /></button>
+  {#if density === 'tiles'}
+    {#if marks.length}
+      <h2>Bookmarks</h2>
+      <ul class="tiles" aria-label="Bookmarks">
+        {#each marks as entry, i (entry.id)}
+          <li>{@render tile(entry, () => (entry.kind === 'folder' ? toggle(entry.id) : choose(entry)), 'bar')}</li>
+          {#if i === cardAfter}
+            <li class="card" role="group" aria-label={cardTitle} style:--col={at % perRow}>
+              <div class="head">
+                {#if shown !== open}
+                  <button class="back" aria-label="Back" onclick={() => (shown = path(go.bookmarks, shown).at(-2).id)}><Icon name="back" /></button>
+                {/if}
+                <span class="title">{cardTitle}</span>
+                {#if cardHeld}<span class="count">· {cardBookmarks.length}</span>{/if}
+                {#if cardBookmarks.length}
+                  <button class="open-all" onclick={() => onopenall(cardTitle, cardBookmarks.map((b) => b.url))}>Open all</button>
+                {/if}
+              </div>
+              {#if card.length}
+                <ul class="tiles">
+                  {#each card as entry (entry.id)}
+                    <li>{@render tile(entry, () => choose(entry), 'surface')}</li>
+                  {/each}
+                </ul>
+              {:else if cardHeld}
+                <p class="empty">This folder is empty.</p>
               {/if}
-              <span class="title">{cardTitle}</span>
-              {#if cardHeld}<span class="count">· {cardBookmarks.length}</span>{/if}
-              {#if cardBookmarks.length}
-                <button class="open-all" onclick={() => onopenall(cardTitle, cardBookmarks.map((b) => b.url))}>Open all</button>
-              {/if}
-            </div>
-            {#if card.length}
-              <ul class="tiles">
-                {#each card as entry (entry.id)}
-                  <li>{@render tile(entry, () => choose(entry), 'surface')}</li>
-                {/each}
-              </ul>
-            {:else if cardHeld}
-              <p class="empty">This folder is empty.</p>
-            {/if}
-          </li>
-        {/if}
-      {/each}
-    </ul>
+            </li>
+          {/if}
+        {/each}
+      </ul>
+    {/if}
+    <div class="rows">
+      <button class="row link" onclick={() => send({ t: 'run', text: 'bookmarks.show' })}><Icon name="star" /><span class="name">All bookmarks</span></button>
+      <button class="row link" onclick={() => send({ t: 'run', text: 'history.show' })}><Icon name="history" /><span class="name">History</span></button>
+    </div>
+  {:else if go.prefs.bookmarksNewTab && (marks.length || here)}
+    <!-- The section's heading is the open folder's path: a tap on a folder above goes back. -->
+    <div class="heading">
+      <h2 class="path">
+        {#each herePath as f, i (f.id)}
+          {#if i}<span class="sep" aria-hidden="true">›</span>{/if}
+          {#if i < herePath.length - 1}<button class="crumb" onclick={() => (here = f.id)}>{f.title}</button>{:else}<span>{f.title}</span>{/if}
+        {/each}
+      </h2>
+      <button class="all" onclick={() => send({ t: 'run', text: 'bookmarks.show' })}>All</button>
+    </div>
+    {#if density === 'list'}
+      <div class="rows" role="group" aria-label={herePath.at(-1).title}>
+        {#each hereEntries.slice(0, fewMarks) as entry (entry.id)}
+          {@render line(entry, () => (entry.kind === 'folder' ? (here = entry.id) : choose(entry)))}
+        {/each}
+      </div>
+    {:else}
+      <ul class="tiles five" aria-label={herePath.at(-1).title}>
+        {#each hereEntries.slice(0, fewMarks) as entry (entry.id)}
+          <li>{@render small(entry, () => (entry.kind === 'folder' ? (here = entry.id) : choose(entry)))}</li>
+        {/each}
+      </ul>
+    {/if}
+    {#if !hereEntries.length && hasFolder(go.bookmarks, here)}<p class="empty">This folder is empty.</p>{/if}
   {/if}
-  <div class="rows">
-    <button class="row link" onclick={() => send({ t: 'run', text: 'bookmarks.show' })}><Icon name="star" /><span class="name">All bookmarks</span></button>
-    <button class="row link" onclick={() => send({ t: 'run', text: 'history.show' })}><Icon name="history" /><span class="name">History</span></button>
-  </div>
 </div>
 
 <style>
@@ -362,19 +473,9 @@
     border-top: 0;
   }
 
-  /* A closed tab: its site's mark, its title, and its host under it. */
-  .row.closed {
-    height: 56px;
-  }
-
-  .lines {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-width: 0;
-  }
-
   .host {
+    flex: none;
+    max-width: 45%;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -397,5 +498,116 @@
 
   .row.link .name {
     color: var(--icon);
+  }
+
+  /* Compact's: five to a row, each a fixed 30px square over a one-line name. */
+  .tiles.five {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px 4px;
+    margin-bottom: 20px;
+  }
+
+  .tile.small {
+    gap: 4px;
+    min-height: 48px;
+  }
+
+  .tile.small .name {
+    width: 100%;
+    max-width: 100%;
+    text-align: center;
+  }
+
+  .folder.small {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    grid-template-columns: none;
+    border-radius: 9px;
+  }
+
+  .row .folder.small {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+  }
+
+  /* A section's heading with what is at its end: ⋯, or All. */
+  .heading {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    margin: -12px 0 0;
+  }
+
+  .heading h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0 0 0 4px;
+  }
+
+  .dots,
+  .all,
+  .crumb {
+    min-width: 48px;
+    height: 48px;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: var(--icon);
+    font: inherit;
+    font-weight: 600;
+  }
+
+  .crumb {
+    min-width: 0;
+    color: var(--icon);
+  }
+
+  .path {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .path > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text);
+  }
+
+  .sep {
+    color: var(--muted);
+  }
+
+  /* One-line rows of 48px: Compact's and List's, and Recently closed folded. */
+  .row.line {
+    flex: none;
+    gap: 10px;
+    height: 48px;
+    padding: 0 12px;
+  }
+
+  .count {
+    color: var(--muted);
+  }
+
+  .turn {
+    display: grid;
+    color: var(--muted);
+    transition: transform 0.15s;
+  }
+
+  .turn.open {
+    transform: rotate(90deg);
+  }
+
+  .rows.inner {
+    margin: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
   }
 </style>

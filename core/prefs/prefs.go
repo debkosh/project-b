@@ -30,6 +30,21 @@ const (
 	AddressTop    = "top"
 )
 
+// How much a phone shell fits on a screen (docs/design-system.md, On a phone): Compact's
+// small fixed squares and one-line rows, Tiles' big icons and two-line rows, or List's rows
+// alone. It sets the new tab, the bookmark pages and the tab switcher together.
+const (
+	DensityCompact = "compact"
+	DensityTiles   = "tiles"
+	DensityList    = "list"
+)
+
+// How the phone's tab switcher shows the tabs: a grid of page pictures, or a list of rows.
+const (
+	SwitcherGrid = "grid"
+	SwitcherList = "list"
+)
+
 // What a start opens: the windows and tabs as they were, or a window opened fresh, as the
 // profile's shell opens one.
 const (
@@ -64,6 +79,11 @@ type Prefs struct {
 	OneShell string `json:"oneShell,omitempty"`
 	// AddressBarPosition is AddressBottom or AddressTop. Only the Mobile shell reads it.
 	AddressBarPosition string `json:"addressBarPosition"`
+	// Density is DensityCompact, DensityTiles or DensityList; SwitcherView, SwitcherGrid or
+	// SwitcherList, follows it when it changes and can be changed alone from the switcher.
+	// Only the Mobile shells read them.
+	Density      string `json:"density"`
+	SwitcherView string `json:"switcherView"`
 	// SearchEngine is the id of the engine typed words are searched with (package search).
 	SearchEngine string `json:"searchEngine"`
 	// Start is what a start opens: StartContinue or StartFresh.
@@ -120,7 +140,7 @@ type Prefs struct {
 
 // Defaults are the settings before the user changes any.
 func Defaults() Prefs {
-	return Prefs{TabLayout: TabsVertical, FrameColor: tones.Brand, Theme: ThemeSystem, Shell: shells.Default(), PhoneShell: shells.DefaultPhone(), AddressBarPosition: AddressBottom, SearchEngine: search.Default, Start: StartContinue,
+	return Prefs{TabLayout: TabsVertical, FrameColor: tones.Brand, Theme: ThemeSystem, Shell: shells.Default(), PhoneShell: shells.DefaultPhone(), AddressBarPosition: AddressBottom, Density: DensityCompact, SwitcherView: SwitcherList, SearchEngine: search.Default, Start: StartContinue,
 		BookmarksNewTab: true, BookmarksCommandBox: true, BlockAds: true, WarnDangerous: true, BlockLists: map[string]bool{}, KeepCookies: []string{},
 		SecureDNS: securedns.Off, DNSProvider: securedns.Default, NameDownloads: NamesAuto}
 }
@@ -154,6 +174,7 @@ type Manager struct {
 	onTheme      []func(string)
 	onShell      []func()
 	onAddress    []func(string)
+	onDensity    []func(density, switcherView string)
 	onSearch     []func(string)
 	onChanged    []func(Prefs)
 	// writes hands the settings, as JSON, to the writer, which writes them off the main
@@ -170,6 +191,8 @@ func New(dir string) *Manager {
 	m := &Manager{path: filepath.Join(dir, "prefs.json"), prefs: Defaults()}
 	if b, err := os.ReadFile(m.path); err == nil {
 		s := Defaults()
+		// The switcher's view, left out, follows the density the file has.
+		s.SwitcherView = ""
 		if json.Unmarshal(b, &s) == nil {
 			if s.TabLayout != TabsVertical && s.TabLayout != TabsHorizontal {
 				s.TabLayout = TabsVertical
@@ -182,6 +205,12 @@ func New(dir string) *Manager {
 			}
 			if s.AddressBarPosition != AddressBottom && s.AddressBarPosition != AddressTop {
 				s.AddressBarPosition = AddressBottom
+			}
+			if !isDensity(s.Density) {
+				s.Density = DensityCompact
+			}
+			if s.SwitcherView != SwitcherGrid && s.SwitcherView != SwitcherList {
+				s.SwitcherView = switcherFor(s.Density)
 			}
 			if s.Start != StartContinue && s.Start != StartFresh {
 				s.Start = StartContinue
@@ -381,6 +410,56 @@ func (m *Manager) SetAddressBarPosition(at string) {
 	m.save()
 	for _, f := range m.onAddress {
 		f(at)
+	}
+	m.changed()
+}
+
+func isDensity(d string) bool {
+	return d == DensityCompact || d == DensityTiles || d == DensityList
+}
+
+// switcherFor is the switcher's view a density gives: Tiles' grid, else the list.
+func switcherFor(density string) string {
+	if density == DensityTiles {
+		return SwitcherGrid
+	}
+	return SwitcherList
+}
+
+// Density is how much a phone shell fits on a screen.
+func (m *Manager) Density() string { return m.prefs.Density }
+
+// SwitcherView is how the phone's tab switcher shows the tabs.
+func (m *Manager) SwitcherView() string { return m.prefs.SwitcherView }
+
+// OnDensityChanged subscribes to the density or the switcher's view changing.
+func (m *Manager) OnDensityChanged(f func(density, switcherView string)) {
+	m.onDensity = append(m.onDensity, f)
+}
+
+// SetDensity sets the density, and the switcher's view to match it. Anything but the three
+// densities is ignored.
+func (m *Manager) SetDensity(d string) {
+	if !isDensity(d) || d == m.prefs.Density && m.prefs.SwitcherView == switcherFor(d) {
+		return
+	}
+	m.prefs.Density, m.prefs.SwitcherView = d, switcherFor(d)
+	m.densityChanged()
+}
+
+// SetSwitcherView sets the switcher's view alone. Anything but grid or list is ignored.
+func (m *Manager) SetSwitcherView(v string) {
+	if v != SwitcherGrid && v != SwitcherList || v == m.prefs.SwitcherView {
+		return
+	}
+	m.prefs.SwitcherView = v
+	m.densityChanged()
+}
+
+func (m *Manager) densityChanged() {
+	m.save()
+	for _, f := range m.onDensity {
+		f(m.prefs.Density, m.prefs.SwitcherView)
 	}
 	m.changed()
 }
@@ -599,6 +678,10 @@ func (m *Manager) Set(name, value string) bool {
 		m.SetOneShell(value)
 	case "addressBarPosition":
 		m.SetAddressBarPosition(value)
+	case "density":
+		m.SetDensity(value)
+	case "switcherView":
+		m.SetSwitcherView(value)
 	case "bookmarksNewTab", "bookmarksSidebar", "bookmarksCommandBox", "bookmarksBar":
 		if value != "true" && value != "false" {
 			return true
@@ -662,6 +745,8 @@ func (m *Manager) Apply(values json.RawMessage) error {
 	m.SetPhoneShell(p.PhoneShell)
 	m.SetOneShell(p.OneShell)
 	m.SetAddressBarPosition(p.AddressBarPosition)
+	m.SetDensity(p.Density)
+	m.SetSwitcherView(p.SwitcherView)
 	m.SetSearchEngine(p.SearchEngine)
 	m.SetStart(p.Start)
 	m.SetBookmarks("newTab", p.BookmarksNewTab)
