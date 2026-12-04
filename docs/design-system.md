@@ -89,7 +89,8 @@ status colour. Every environment `tint.js` and Go make passes it as `avoid`. Dec
 **Made up, or picked.** The owner, 2026-11-19: what the user didn't make (a site, its letter
 tile) is coloured from its text, as above. What the user makes and names (a workspace, a tab
 group) takes the colour they pick: the picker offers gulal's `distinct(7)` for its place as
-swatches, then a + for any colour, and a new one starts on `next(existing)`, the suggestion
+swatches, then a + for any colour (a workspace's; a tab group's offers the seven only, as
+Chromium's does, 2026-12-02), and a new one starts on `next(existing)`, the suggestion
 farthest from those in use. A suggestion is kept as its hue and drawn by gulal for the theme,
 so it is the same hue in light and dark; a colour the user chose with + is kept as they chose
 it, never moved.
@@ -358,9 +359,54 @@ has little room. A phone shows as much page as it can.
   sideways puts it away sooner, and a press keeps it while held. A question (Allow
   notifications) stays until it is answered, or 8 s. News never goes in the address field.
 - **A sheet of actions has a one-line head** (the name, the address under it in `--muted`),
-  then the most used actions, five at most, as a row of tiles 64px high (a 20px icon over an
-  11.5px label), then the rest as 48px rows. It is as tall as what it holds.
-- **A list is one 56px row per item:** an icon or thumbnail, the name, one `--muted` line;
+  then the most used actions as rows of five icon tiles, 64px high (a 20px icon over an
+  11.5px label), two rows at most, then the rest as 48px rows. No other kind of button
+  (big tiles, chips) between them. It is as tall as what it holds. The menu: Back, Forward,
+  Bookmark, Reload, New tab; then History, Bookmarks, Downloads, Find, Print; then
+  Workspaces, Settings and More as rows.
+- **Density: Compact by default, with Tiles and List to choose.** One choice, in Settings,
+  Appearance, and behind the ⋯ of the new tab's sections, sets the new tab, the bookmark
+  pages and the tab switcher together. Compact: icons a fixed 30px square, whatever they
+  stand for (a folder is the same square with a folder mark, not a grid of its contents),
+  five to a row, the name one line under it with an ellipsis; a list row is one line of
+  48px, the name, then the host in `--muted` at its end. Tiles: today's 56px icons, four to
+  a row, and two-line rows. List: every section as one-line rows. The tab switcher in
+  Compact and List is a list of tabs, one 48px row each (icon, title, host, ×), a group one
+  row that opens; Tiles is the grid of page pictures. A switch of the switcher's own, the
+  grid and list icons at its top, changes it alone. 2026-12-02, after "tabs and bookmarks
+  take too much space", from ux's pass he approved.
+- **The desktop's new tab has the phone's sections** under its search: Frequently visited,
+  one row of seven; Recently closed, one folded line; Bookmarks, two rows at most; all in
+  the density chosen, with the same fixed shapes.
+- **No shell opens a new tab on a blank page.** Fox, Minimal and Terminal show the same
+  sections in their own look; Terminal's as monospace text, each line numbered so 1 to 9
+  open it, and / to search. Curve keeps its command bar on top of them.
+- **The new tab's Bookmarks shows the top level,** at most two rows, with All for the rest
+  (the bookmark pages). A folder opens in place: the heading becomes "Bookmarks › Recipes",
+  "Bookmarks" goes back, and nothing else on the page moves.
+- **A tile's name is the site's name:** the host without www. and its suffix (bank, news);
+  where two would read the same, both keep the suffix. A page's row shows its title, the
+  host `--muted` at the end, never the raw address.
+- **A row of actions never shifts:** an action that can't be used now (Back, Forward) is
+  greyed out in its place, not taken away.
+- **A sheet of choices marks the chosen one with a check** in its row, as a menu does.
+- **A tab group's sheet is Chromium's:** one 48px header line (the colour dot, the name, which
+  is renamed in place with a tap, then + for a new tab in the group and ⋮), and under it the
+  tabs as 48px rows, the divider inside, with a ×. The ⋮ holds Rename, Colour (the seven
+  swatches in one row), Ungroup and Close group…; nothing else is drawn open. The owner, 2026-12-02: "we can just go the
+  chrome way there... the current one we are wasting space".
+- **A tab group's strip on a page is Chromium's too:** every tab the same 36px tile, evenly
+  spaced; the open one ringed in the group's colour, with a small × badge on its top right
+  corner that closes it (its target 32px wide and 20px tall, out at the corner, so a tap on
+  the tile's middle never closes it), so nothing moves on a switch. An up arrow on the left
+  opens the group's sheet and + on the right adds a tab. Too many to fit scroll sideways, the open one
+  kept in view. The owner, 2026-12-02: "a small cross top right corner just to say clicking
+  closes".
+- **What is seldom used folds to one line:** the new tab's Recently closed is one row,
+  "Recently closed" with its count, that opens in place; each address in it once.
+- **Segmented switches are 36px high** (Tabs · Bookmarks), with 6px above and below so their touch area is 48px, Android's least.
+- **A list is one 56px row per item** in Tiles density (one 48px line in Compact and List):
+  an icon or thumbnail, the name, one `--muted` line;
   a tap does the main thing (Open), and everything else is in its ⋮. No row of buttons under
   an item. A failed one carries Retry in its row. Long lists group by day under a 12px
   `--muted` heading.
@@ -388,6 +434,20 @@ has little room. A phone shows as much page as it can.
   keeps focus there.
 - **A system error is one plain sentence** in a row of the card it is about, with the
   technical detail in its tooltip. Never a raw Go or system message.
+- **A permission's state is a status word, not an alarm:** Blocked, Allowed and Ask are
+  `--muted`, as the site panel's Notifications row. `--danger` stays for what went wrong or
+  is dangerous (a failed download, Dangerous in the address field).
+- **A choice on a row sits on that row's right,** a small `Segmented` (Allow · Block) or a
+  switch, the row one height with its neighbours; never a full-width bar of its own under
+  its label, and never filled with the accent: the chosen part takes `--accent-tint`.
+- **A nudge is one quiet card** (`--accent-tint`) at the top of the page it belongs to, its
+  sentence, one action and a ×; "Project B isn't your default browser · Make default".
+  Put away, it stays away until the state changes again. Never a loose label with a button.
+- **A file's name is cut in the middle,** keeping its last 12 characters and extension
+  whole (project-b-report-2026-12-…105551.txt), so names that differ only at the end stay
+  told apart; the whole name is its tooltip and TalkBack name.
+- **A bar's sentence fits its line:** "Project B crashed last time" with Details and
+  Dismiss, the rest of the story behind Details. A bar never cuts its own words.
 - **A status that asks the user to act carries that action on its own row.** An update
   that is ready has Relaunch there; one that failed has Try again; a key in use links to
   the action that has it.
