@@ -536,7 +536,9 @@ Mac only, on branch `menus-shortcuts`.
 - **Engine:** the menu bar is built from Go's menu (`SetMainMenu` in `mac_app.mm`), each
   item telling Go its action. Keys reach Go twice through content's own hooks:
   `PreHandleKeyboardEvent` before the page and `HandleKeyboardEvent` after it, for the
-  shell, the tabs and the settings page alike; a key Go doesn't use goes to the menu bar.
+  shell, the tabs and the settings page alike; a key Go doesn't use goes to the menu bar
+  when it carries Command or Control, as AppKit offers the menus no other, and a plain
+  letter never does.
   macOS App Shortcuts are read at start and on every change (key-value observing on our
   defaults, All Applications included) and sent to Go. The settings page is in a tab of
   ours, a `PageTab` in our pages' context, whose WebUI speaks for its tab.

@@ -9,10 +9,11 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Ten so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Eleven so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
-  empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator.
+  empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
+  letter that ran a menu item.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -95,6 +96,31 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+
+## A typed letter ran a menu item, and the Mac app crashed, 2026-12-04
+
+- **Seen:** a desktop drive's filling part ended with "app exited": the app crashed while
+  the driver typed a new password, second-horse-staple, into a page. The Mac had moved to
+  macOS 26.7.3 two and a half hours before; every earlier pass of that step was on the older
+  macOS. It came once in four runs of that part on the unfixed engine.
+- **Cause:** the dump's main thread was inside macOS's own dictation code, called from the
+  menu bar matching a key, called from our `Window::HandleUnhandledKey`. That function
+  offered the menu bar every key a page didn't use, plain letters too. macOS adds items of
+  its own to Edit, and its Start Dictation shows in the menu listing with a bare d for its
+  key. The d of "second" is the one letter typed that matches it; the dump names the item's
+  action, not the key. A plain letter ran a menu item every time; macOS crashing inside
+  that item was the part that came only sometimes. AppKit itself offers the menus only keys
+  that carry Command or Control; we offered them all.
+- **Seam:** engine and adapter: a duty content leaves to us, what to do with a key the page
+  didn't use, done more widely than the system does it, so the system's own menu items,
+  which we don't write and which change with macOS, could be run by typing.
+- **Fix:** the plain-keys-skip-menu branch. `HandleUnhandledKey` offers the menu bar a key
+  only when it carries Command or Control, as Chromium's own browser window does
+  (`EventUsesPerformKeyEquivalent`). The dictation item stays.
+- **Guard:** `tools/drive_first_app.py driver` adds a menu item of its own whose key is a
+  bare j (the driver's `menukey`), types j and d into a page's field, and checks both
+  reach the field, the item never ran and the app is still up. Before the fix the item
+  ran, 3 rounds of 3; with it, never in 3. The filling part types a d too.
 
 ## A page's sizes heard out of order, 2026-12-02
 
