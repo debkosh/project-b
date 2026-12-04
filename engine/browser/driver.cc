@@ -324,8 +324,13 @@ void Run(const std::string& line) {
     Reply(id, "ok");
   } else if (cmd == "key") {
     // enter, escape, tab, up, down, or modifiers and a key: cmd+<char>, ctrl+tab,
-    // ctrl+shift+tab.
+    // ctrl+shift+tab; then how many presses, 1 if not given, all in this one task, as
+    // presses come faster than the shell can answer the first.
     driver::Key key;
+    int times = 1;
+    if (parts.size() > 3) {
+      base::StringToInt(parts[3], &times);
+    }
     std::string name = parts[2];
     for (size_t plus = name.find('+'); plus != std::string::npos; plus = name.find('+')) {
       const std::string mod = name.substr(0, plus);
@@ -338,9 +343,12 @@ void Run(const std::string& line) {
     if (name == "enter" || name == "escape" || name == "tab" || name == "up" ||
         name == "down") {
       key.name = name;
-      driver::SendKey(TheWindow(), key);
     } else if (name.size() == 1) {
       key.character = base::UTF8ToUTF16(name);
+    } else {
+      times = 0;
+    }
+    for (int i = 0; i < times; i++) {
       driver::SendKey(TheWindow(), key);
     }
     Reply(id, "ok");

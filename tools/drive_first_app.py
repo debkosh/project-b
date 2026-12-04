@@ -1668,6 +1668,27 @@ def browsing_checks():
     app.cmd("key", "cmd+w")
     app.wait(f"{ROWS}===4", 10)
     check("Cmd+W closes the active tab and its left neighbour takes over at the end", app.js(VALUE) == "https://example.com/?blank", app.js(VALUE))
+    # Cmd+W twice at once: the second comes before the shell has drawn what the first did,
+    # while the next tab's page isn't in the window yet. The shell holds the keyboard
+    # meanwhile, so Go hears it, and the tab left gets it once shown
+    # (docs/windows.md#focus-is-gos-decided-2026-12-04).
+    for extra in ("one", "two"):
+        app.js(f"window.open('https://example.com/?{extra}')", page=True, tapped=True)
+        app.wait(f"{VALUE}==='https://example.com/?{extra}'", 30)
+        app.wait(TAB_READY, 30)
+    app.cmd("key", "cmd+w", 2)
+    try:
+        app.wait(f"{ROWS}===4", 10)
+        closed = True
+    except TimeoutError:
+        closed = False
+    check("Cmd+W twice at once closes two tabs", closed and "?one" not in app.js(VALUE) and "?two" not in app.js(VALUE), [app.js(ROWS), app.js(VALUE)])
+    try:
+        app.wait("document.hasFocus()", 10, page=True)
+        keys = True
+    except TimeoutError:
+        keys = False
+    check("and the page of the tab left has the keyboard", keys, app.js(VALUE))
     app.cmd("key", "cmd+1")
     app.wait(f"{VALUE}==={json.dumps(URL_A)}", 10)
     check("Cmd+1 picks the first tab", app.js("document.querySelector('[role=tab]').getAttribute('aria-selected')") == "true")
