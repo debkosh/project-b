@@ -90,6 +90,11 @@ std::string MenuJson();
 bool ChooseMenu(const std::string& menu, const std::string& path);
 std::string DockDot();
 
+// With a letter, adds an item to the menu bar whose key is that letter alone, as macOS's
+// own Start Dictation has a bare d; answers how often such items have run. A plain letter
+// typed in a page must never run one. Nothing on Linux, which has no menu bar.
+std::string PlainKeyItem(const std::string& letter);
+
 #if BUILDFLAG(IS_LINUX)
 // Go's menu, as it sends it, which Linux draws no bar for: kept for ChooseMenu, which runs an
 // item as a click on it would (the shell's menu strip, in step 3, draws it).

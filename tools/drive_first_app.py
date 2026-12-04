@@ -946,7 +946,29 @@ def driver_checks():
     except TimeoutError as e:
         check("an eval whose page closes before its result comes is answered: ERR gone", False, e)
     silent.close()
+    if sys.platform == "darwin":
+        plain_key_checks(app)
     app.close()
+
+
+def plain_key_checks(app):
+    """A plain letter typed in a page is never the menu bar's. macOS puts items of its own
+    in Edit, and Start Dictation's key is a bare d: the engine offered the menu bar every
+    key a page didn't use, a typed d ran it, and macOS 26.7.3 crashed inside it (2026-12-04).
+    The driver adds an item of its own with a bare j for its key, and types both letters."""
+    visit(app, PAGES + "signin")
+    page_click(app, "#email")
+    app.cmd("menukey", "j")
+    listed = lambda: '"key":"j","title":"Driver plain key"' in app.cmd("menu")
+    check("the driver's menu item with a bare j for its key is in the menu bar", listed())
+    app.cmd("type", "jd")
+    deadline = time.time() + 10
+    typed = None
+    while typed != "jd" and time.time() < deadline:
+        typed = app.js("document.querySelector('#email').value", page=True)
+        time.sleep(0.1)
+    check("j and d typed in a page's field go to the field", typed == "jd", typed)
+    check("and run no menu item: the app is still up, the item never ran and is still in the bar", app.cmd("menukey") == "0" and listed(), app.cmd("menukey"))
 
 
 def timeline_checks():
