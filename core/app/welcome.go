@@ -212,6 +212,7 @@ func (w *welcome) handle(tab engine.TabID, msg []byte) {
 func (a *App) defaultBrowserAnswered(is bool) {
 	timeline.Infof("welcome: the default browser is this one: %v", is)
 	a.wasDefault = is
+	a.defaultNudgeBack(is)
 	m := map[string]any{"t": "isDefault", "isDefault": is}
 	a.welcome.sendAll(m)
 	a.Settings.Send(m)

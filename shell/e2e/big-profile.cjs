@@ -158,6 +158,12 @@ execFileSync('go', ['run', '-tags', 'sqlite_fts5', './perf/cmd/seed', `-dir=${li
   }
 
   await time('star a page', () => fire('menu', 'bookmarks.toggle'), async () => lib.bookmarks().length > 0 && lib.bookmarks().some((b) => b.title !== '' && b.url.includes('site')));
+  // A phone answers the star with its Bookmarked sheet, which lies over the lower two thirds of
+  // the pages after it until it is put away: Settings' rows were pressed under it.
+  if (phone) {
+    await ui.getByRole('button', { name: 'Done', exact: true }).tap();
+    await lib.settle(page);
+  }
 
   await time('history page', () => fire('menu', 'history.show'), async () => (await ourPage('history').locator('[role=listitem]').count()) > 0);
   // Each page of ours holds a connection to the mock open, and a browser opens six to a host.

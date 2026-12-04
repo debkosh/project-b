@@ -286,15 +286,15 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   await show('version');
   check('it shows the running version', (await page.locator('.version').textContent()) === '0.2.0');
   check('it shows automatic updates on, the default', await autoUpdate.isChecked());
-  // The status line, over every layout's page: the default browser alone; the version is
-  // About's.
+  // The default browser card, over every layout's page: one quiet card while the app isn't
+  // the default, with Make default and a ×; the version is About's.
   const status = page.getByRole('region', { name: 'Status' });
-  check('the status line says the app isn\'t the default browser, with a way to make it so, and not the version', (await status.textContent()).includes('Not your default browser') &&
+  check('a card says the app isn\'t the default browser, with a way to make it so, and not the version', (await status.textContent()).includes('Project B isn\'t your default browser') &&
     !(await status.textContent()).includes('0.2.0'));
+  check('the card has a × to put it away', (await status.getByRole('button', { name: 'Dismiss' }).count()) === 1);
   const about = page.getByRole('region', { name: 'Version' });
-  await status.getByRole('button', { name: 'Make default browser' }).click();
-  check('Make default browser asks the system, and the line says it is now', await until(async () => (await status.textContent()).includes('Your default browser') &&
-    (await status.getByRole('button', { name: 'Make default browser' }).count()) === 0));
+  await status.getByRole('button', { name: 'Make default' }).click();
+  check('Make default asks the system, and the card goes, the app now the default', await until(async () => (await status.count()) === 0));
   await page.screenshot({ path: shot('settings-general') });
 
   // The search engine: chosen here, saved, and named in the shell's address field.

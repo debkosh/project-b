@@ -73,3 +73,26 @@ func TestFocusRechecksTheDefaultBrowser(t *testing.T) {
 		t.Fatalf("a focus with nothing changed sent %v", m)
 	}
 }
+
+// The card that says the app isn't the default browser, put away with its ×: the pref keeps
+// it away, in the next snapshot too, until the app has been the default; then it may show
+// again.
+func TestTheDefaultBrowserCardPutAwayStaysAwayUntilTheAppIsTheDefault(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	got, _ := r.openSettings()
+	r.settings(`{"t":"setPref","name":"defaultNudgeAway","value":"true"}`)
+	r.waitOn(got, func(m map[string]any) bool {
+		p, _ := m["prefs"].(map[string]any)
+		return m["t"] == "prefs" && p["defaultNudgeAway"] == true
+	})
+	r.settings(`{"t":"ready"}`)
+	if m := r.waitOn(got, func(m map[string]any) bool { return m["t"] == "snapshot" }); m["prefs"].(map[string]any)["defaultNudgeAway"] != true {
+		t.Fatalf("the next snapshot has the card back: %v", m["prefs"])
+	}
+	r.settings(`{"t":"makeDefault"}`)
+	r.waitOn(got, func(m map[string]any) bool {
+		p, _ := m["prefs"].(map[string]any)
+		return m["t"] == "prefs" && p["defaultNudgeAway"] == nil
+	})
+}

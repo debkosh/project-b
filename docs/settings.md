@@ -51,14 +51,17 @@ button to the list. Each section's name, and its line, stay on one line however 
 phone: what doesn't fit ends in an ellipsis. "Profile and import" wrapped on his phone; the
 names are short now, and `settings.cjs` checks no row wraps at 360px.
 
-## The status line
+## The default browser card
 
-Under the search, one line says whether the app is the default browser. Not the default, it
-says so with **Make default browser**, which asks the system as the welcome's last step does
-(`system.System.AskDefaultBrowser`: macOS's question, Android's sheet); the answer comes back
-to its callback, which Go sends to the welcome pages and the settings page alike, `isDefault`.
-The snapshot reads `IsDefaultBrowser` as the page opens (`core/app/default_browser_settings.go`).
-The line tops every section on a desktop, and the list of sections on a phone.
+Under the search, while the app isn't the default browser, one quiet card says so: "Project B
+isn't your default browser", with **Make default**, which asks the system as the welcome's
+last step does (`system.System.AskDefaultBrowser`: macOS's question, Android's sheet), and a
+×. The answer comes back to its callback, which Go sends to the welcome pages and the
+settings page alike, `isDefault`. The snapshot reads `IsDefaultBrowser` as the page opens
+(`core/app/default_browser_settings.go`). While the app is the default there is no card. The ×
+puts the card away (the pref `defaultNudgeAway`), and it stays away until the app has been
+the default and stopped being it: Go clears the pref whenever it finds the app the default.
+The card tops every section on a desktop, and the list of sections on a phone.
 
 ## About
 
@@ -190,8 +193,8 @@ Settings ([shells.md](shells.md#back-on-our-pages)).
 ## Tests
 
 `shell/e2e/settings.cjs` drives the page on the mock engine; it goes to each part as a person
-does, by the list of sections and the rows that open the lists; checks the status line (not the default browser, Make default
-browser, then the default) and About (the version, Check for updates reaching the release
+does, by the list of sections and the rows that open the lists; checks the default browser card (not the default, Make
+default, then no card; and its ×, which keeps it away) and About (the version, Check for updates reaching the release
 server once, and a download's Cancel and Retry in its row at a phone's width), Protection's
 rows and the Block lists page (a group opened, a list and a group switched, Dangerous sites
 greyed with Warn before dangerous sites off, the test group never shown), Block ads, Ask
