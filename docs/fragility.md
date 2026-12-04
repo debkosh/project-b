@@ -22,10 +22,11 @@ The seams:
   tap and a hold do needs one rule across the shell, not one per control. Four so far: the
   three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Nine so far: the mixed package, the emulators' memory, a pushed file another
+  types. Ten so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
   swipe Android 17's launcher took and dropped, a page's sizes heard out of order, a
-  setting the mock lost to a reload, a download one shell's run left to the next.
+  setting the mock lost to a reload, a download one shell's run left to the next, a timing
+  test's median on a busy Mac.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -97,6 +98,25 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+
+## The big-profile timing test failed on a busy Mac, 2026-12-05
+
+- **Seen:** core/perf's TestABigProfileIsAsQuick failed in 33 of 42 whole Go runs made beside
+  an engine build, at a load of 42 to 52, and once before in gate-gp's Go step. Two sections
+  went over, each by a little: "address field: s" took 5.04 ms against a limit of 4.99, and
+  "bookmarks page: search" held the main thread just over its 2.1 ms. On a quiet Mac it
+  passed.
+- **Cause:** the test, not the app. It took each section's median of five starts, for the
+  small profile and the big one, and held the big one to four times the small one's time
+  and a little more. A busy machine only adds to a time, and adds to some starts and not
+  others, so the median of five moved with the load, and not for both profiles alike.
+- **Seam:** tooling, a time measured on a shared machine.
+- **Fix:** the perf-measure-under-load branch. The test takes the quickest of the five starts
+  for each section, and the shortest hold, the start the machine disturbed least. The
+  limits stay as they were.
+- **Guard:** the same test. With the bookmark search slowed by 2 µs a bookmark, it fails on
+  both search sections, 13.7 ms against 3.6. Run in turn, in the five rounds made while the
+  load was 40 or more, the median failed 3 and the quickest none.
 
 ## A typed letter ran a menu item, and the Mac app crashed, 2026-12-04
 
