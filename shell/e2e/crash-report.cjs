@@ -55,7 +55,9 @@ const { check, regions, settle, until } = lib;
     await until(async () => (await panel.getByRole('listitem').first().textContent().catch(() => '')).includes(path.basename(saved))),
     await panel.textContent().catch(() => ''));
   // A long name is cut in the middle: its end, the last 12 characters with the extension,
-  // shows whole, and the name still reads whole.
+  // shows whole, and the name still reads whole. The cut is measured as the row is laid out,
+  // a frame after its name is in the page, so wait for it before reading the row.
+  await until(async () => (await panel.getByRole('listitem').first().locator('.name.cut').count()) === 1);
   const cut = await panel.getByRole('listitem').first().locator('.name').evaluate((e) => {
     const [head, tail] = e.children;
     const box = e.getBoundingClientRect();
