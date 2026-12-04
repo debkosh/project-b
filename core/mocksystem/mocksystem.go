@@ -32,6 +32,8 @@ type System struct {
 	allowed       bool
 	dock          string
 	opened, shown []string
+	// gone are the files FileExists says aren't there: Delete's.
+	gone map[string]bool
 	// handed are the links OpenLink was given, and noApps whether no app takes them.
 	handed          []string
 	noApps          bool
@@ -120,6 +122,24 @@ func (s *System) RevealFile(path string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.shown = append(s.shown, path)
+}
+
+// FileExists says every file is there but those Delete took away.
+func (s *System) FileExists(path string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.gone[path]
+}
+
+// Delete takes a file away, as the person deleting it in the OS's file manager: a phone's
+// shared copy, by its content:// address.
+func (s *System) Delete(path string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.gone == nil {
+		s.gone = map[string]bool{}
+	}
+	s.gone[path] = true
 }
 
 func (s *System) IsDefaultBrowser() bool {

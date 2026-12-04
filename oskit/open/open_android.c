@@ -3,7 +3,7 @@
 #include "_cgo_export.h"
 
 static jclass open_;
-static jmethodID open_file, reveal, is_default, ask_default, open_link;
+static jmethodID open_file, reveal, exists, is_default, ask_default, open_link;
 
 static void JNICALL DefaultBrowserAnswered(JNIEnv* env, jclass cls, jboolean yes) {
   oskitOpenDefaultBrowser(yes ? 1 : 0);
@@ -29,6 +29,7 @@ int oskit_open_register(JNIEnv* env) {
   (*env)->DeleteLocalRef(env, c);
   open_file = (*env)->GetStaticMethodID(env, open_, "openFile", "(Ljava/lang/String;)V");
   reveal = (*env)->GetStaticMethodID(env, open_, "reveal", "(Ljava/lang/String;)V");
+  exists = (*env)->GetStaticMethodID(env, open_, "exists", "(Ljava/lang/String;)I");
   is_default = (*env)->GetStaticMethodID(env, open_, "isDefaultBrowser", "()Z");
   ask_default = (*env)->GetStaticMethodID(env, open_, "askDefaultBrowser", "()V");
   open_link = (*env)->GetStaticMethodID(env, open_, "openLink", "(JLjava/lang/String;)V");
@@ -52,6 +53,17 @@ void oskit_open_file(JNIEnv* env, const char* path) {
 
 void oskit_open_reveal(JNIEnv* env, const char* path) {
   WithString(env, reveal, path);
+}
+
+int oskit_open_exists(JNIEnv* env, const char* path) {
+  jstring j = (*env)->NewStringUTF(env, path);
+  jint there = (*env)->CallStaticIntMethod(env, open_, exists, j);
+  (*env)->DeleteLocalRef(env, j);
+  if ((*env)->ExceptionCheck(env)) {
+    (*env)->ExceptionClear(env);
+    return -1;
+  }
+  return there;
 }
 
 int oskit_open_is_default_browser(JNIEnv* env) {

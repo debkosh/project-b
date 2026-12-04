@@ -100,3 +100,28 @@ func TestTheSameNameAfterItsCopyWasPublishedGetsItsOwnName(t *testing.T) {
 		t.Fatalf("the same name again went to %q", again)
 	}
 }
+
+// A phone's download asks before a second copy while its shared copy is there, and not once
+// the person has deleted it in the Files app, which the OS says by the copy's row
+// (docs/daily-driver.md, "Downloaded already"). Go can't look at a content:// address itself,
+// and counted every one as there, so a deleted file was asked about.
+func TestAPhonesDeletedSharedCopyDownloadsAgainWithNoQuestion(t *testing.T) {
+	publishes = true
+	defer func() { publishes = false }()
+	e, sys := mockengine.New(), mocksystem.New(func(f func()) { f() })
+	dir := t.TempDir()
+	m := New(e, sys, t.TempDir(), dir)
+	path := filepath.Join(dir, "report.pdf")
+	m.Updated(engine.Download{ID: 1, Path: path, URL: "https://a.test/report.pdf", State: engine.DownloadDone, Received: 10, Total: 10})
+	const address = "content://media/external/downloads/7"
+	m.Published(path, address)
+
+	again := engine.DownloadRequest{ID: 2, Tab: 1, URL: "https://a.test/report.pdf"}
+	if it := m.Earlier(again); it == nil || it.Path != address {
+		t.Fatalf("with its copy there, Earlier = %+v; want the download", it)
+	}
+	sys.Delete(address)
+	if it := m.Earlier(again); it != nil {
+		t.Fatalf("with its copy deleted, Earlier = %+v; want none", it)
+	}
+}

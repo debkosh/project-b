@@ -1707,12 +1707,25 @@ def page_downloads_ask():
                 adb("shell", "rm", "-f", shlex.quote("/sdcard/Download/" + stale))
 
 
+def delete_shared(name):
+    """Deletes a file in the phone's shared Downloads as the Files app does, through the media
+    store, so its row goes with it: rm leaves the row, and Android goes on saying it is there.
+    It asks by the file's path, as restart-emulators.sh does: a row's own address refuses an
+    adb that runs as root, "UID 0 has no associated package"."""
+    path = "/storage/emulated/0/Download/" + name
+    out = adb("shell", "content", "delete", "--uri", "content://media/external/file",
+              "--where", shlex.quote("_data='%s'" % path.replace("'", "''")))
+    if out.strip():
+        print("note  delete_shared(%s): %s" % (name, out.strip().splitlines()[0]), flush=True)
+
+
 def download_again():
     """A page's download of a file the list has already asks first (docs/daily-driver.md,
     "Downloaded already"), in both Mobile shells, the web one and the native one: the same
     address again shows a sheet, "<name> is already downloaded" with Download again and Open,
     and saves nothing meanwhile; Download again saves a numbered copy; the back key saves
-    nothing."""
+    nothing; once its copies are deleted, as the Files app deletes them, it downloads again
+    with no question."""
     files = lambda: adb("shell", "ls", "-1", "/sdcard/Download/").splitlines()
     for shell in ("mwshell", "mkshell"):
         name = "pb-again-%s-%d.zip" % (shell, int(time.time()))
@@ -1747,6 +1760,18 @@ def download_again():
             time.sleep(2)
             shot("29-download-again-back-" + shell)
             check(shell + ": the back key closes it and saves nothing", gone is not None and len(copies()) == 2, copies())
+            # Deleted as the Files app deletes, through the media store, not rm, which leaves
+            # its row: the file is gone, and the same address downloads with no question.
+            for f in copies():
+                delete_shared(f)
+            check(shell + ": its copies deleted in the media store, they're gone", until(lambda: not copies() or None, 10) is not None, copies())
+            go(BASE + "/dl/" + name)
+            asked = lambda: find("shell", text=lambda t: "is already downloaded" in (t or "")) or find("shell", label=lambda t: "is already downloaded" in (t or ""))
+            saved = until(lambda: len(copies()) == 1 or asked() or None, 20)
+            shot("29-download-again-deleted-" + shell)
+            check(shell + ": then the same address downloads again with no question", saved is True, "%s; asked: %s" % (copies(), asked() is not None))
+            if asked() is not None:
+                key(4)
         finally:
             use_shell("")
             for stale in [f for f in files() if f.startswith("pb-again-")]:
