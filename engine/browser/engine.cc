@@ -586,9 +586,9 @@ void CallSetWindowMode(int64_t window, int32_t mode) {
 #endif
 }
 
-void CallFocusTab(int64_t tab) {
+void CallFocusTab(int64_t window, int64_t tab) {
   CheckMainThread();
-  g_engine->FocusTab(tab);
+  g_engine->FocusTab(window, tab);
 }
 
 void CallFocusShell(int64_t window) {
@@ -999,6 +999,9 @@ void Engine::ShowTabs(AppWindow* window, std::vector<VisibleTab> tabs) {
     }
   }
   window->visible = std::move(tabs);
+  if (window->focus_waiting && Lists(window->visible, window->focus_waiting)) {
+    tab(std::exchange(window->focus_waiting, 0))->contents()->Focus();
+  }
   if (!Lists(window->visible, window->focused_tab)) {
     window->focused_tab =
         window->visible.empty() ? 0 : window->visible.front().tab;
@@ -1055,6 +1058,7 @@ void Engine::ShellGone(int64_t id) {
 
 void Engine::TabFocused(PageTab* tab) {
   if (AppWindow* w = WindowOf(tab->id())) {
+    w->focus_waiting = 0;
     w->focused_tab = tab->id();
     UpdateTitle(w);
   }
@@ -1421,6 +1425,11 @@ void Engine::CloseTab(int64_t tab) {
       w->focused_tab = w->visible.empty() ? 0 : w->visible.front().tab;
     }
   }
+  for (auto& [id, w] : windows_) {
+    if (w->focus_waiting == tab) {
+      w->focus_waiting = 0;
+    }
+  }
   content::GetUIThreadTaskRunner({})->DeleteSoon(FROM_HERE,
                                                  std::move(it->second));
   tabs_.erase(it);
@@ -1660,15 +1669,31 @@ void Engine::CloseWindow(int64_t window) {
                      base::Unretained(this), window));
 }
 
-void Engine::FocusTab(int64_t tab) {
+// A tab the window doesn't show yet can't take the keyboard: its view isn't in the window,
+// and keys would reach no one, a second Cmd+W among them. The shell holds the keyboard
+// meanwhile, and ShowTabs gives it to the tab (docs/windows.md#focus-is-gos-decided-2026-12-04).
+void Engine::FocusTab(int64_t window, int64_t tab) {
+  AppWindow* w = this->window(window);
   PageTab* t = this->tab(tab);
-  if (t && WindowOf(tab)) {
-    t->contents()->Focus();
+  if (!w || !t) {
+    return;
   }
+  if (Lists(w->visible, tab)) {
+    w->focus_waiting = 0;
+    t->contents()->Focus();
+    return;
+  }
+  FocusShell(window);
+  w->focus_waiting = tab;
 }
 
+// Go asks for it as a window's active tab changes, which may be as the window closes.
 void Engine::FocusShell(int64_t window) {
   AppWindow* w = this->window(window);
+  if (!w) {
+    return;
+  }
+  w->focus_waiting = 0;
 #if BUILDFLAG(IS_ANDROID)
   if (w->native_shell) {
     w->window->FocusNativeShell();

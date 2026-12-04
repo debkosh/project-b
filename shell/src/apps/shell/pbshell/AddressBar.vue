@@ -271,19 +271,21 @@ watch(
   },
 );
 
-// A tab that becomes active with a page wants the page; one with nothing in it, or a window
-// with no tabs, shows the command box, which takes the keyboard itself. The bar is made once
-// Go's data is in, so the state it is made in counts too.
-function follow() {
+// A tab that becomes active with a page has the keyboard from Go, as it changes
+// (docs/windows.md#focus-is-gos-decided-2026-12-04); one with nothing in it, or a window
+// with no tabs, shows the command box, which takes the keyboard itself. The bar is made
+// once Go's data is in, so the state it is made in counts too: made afresh, as when the
+// shell reloads, it asks for the page itself.
+function follow(made) {
   close();
   edited.value = false;
   text.value = shownAddress(activeTab.value.url);
   // A new tab's command box takes the keyboard (CommandBox.vue).
   input.value?.blur();
-  if (activeTab.value.url) focusPage();
+  if (made === true && activeTab.value.url) focusPage();
 }
 watch(() => state.active, follow);
-onMounted(follow);
+onMounted(() => follow(true));
 // The offer to save a password, when it is for the tab shown: its panel opens as it comes.
 const saveOffer = computed(() => (state.passwordSave && Number(state.passwordSave.tab) === activeTab.value?.id ? state.passwordSave : null));
 const saveOpen = ref(false);

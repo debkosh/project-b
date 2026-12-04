@@ -735,13 +735,15 @@ func TestTheNavigationRuleThroughTheEngine(t *testing.T) {
 
 	r.e.Post(func() { r.a.Tabs.Activate(all[0].ID) })
 	r.shell(`{"t":"navigate","text":"chrome://settings"}`)
+	r.e.Settle()
+	focused := r.e.Focused()
 	// The shell asks for the page of the tab it typed in, still its active one when it asked.
 	r.shell(fmt.Sprintf(`{"t":"focusTab","id":%d}`, all[0].ID))
 	read()
 	if len(all) != 3 || first != r.settingsTab || all[0].URL != "https://example.com/" {
 		t.Fatalf("after chrome://settings was typed in a web tab: %+v, active %v", all, first)
 	}
-	if r.e.Focused() == all[0].ID || slices.Contains(r.e.UnshownFocus(), all[0].ID) {
+	if r.e.Focused() != focused || r.e.FocusWaiting(1) == all[0].ID {
 		t.Fatalf("the web tab the shell asked to focus, no longer active, was given the keyboard")
 	}
 	r.shell(`{"t":"newTab","text":"chrome://settings/"}`)

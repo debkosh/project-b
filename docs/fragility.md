@@ -9,11 +9,11 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Eleven so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Twelve so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
-  letter that ran a menu item.
+  letter that ran a menu item, a second Cmd+W that reached nobody.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -174,6 +174,28 @@ The seams:
   bare j (the driver's `menukey`), types j and d into a page's field, and checks both
   reach the field, the item never ran and the app is still up. Before the fix the item
   ran, 3 rounds of 3; with it, never in 3. The filling part types a d too.
+
+## A second Cmd+W that reached nobody, 2026-12-04
+
+- **Seen:** the first real-app runs on the Mac: Cmd+W pressed twice quickly closed one
+  tab (docs/architecture-review.md). Later the menu bar's own Cmd+W caught the second
+  press there, so the VM saw two close; on Linux nothing catches it, found by reading.
+- **Cause:** the shell chose where the keyboard went when the active tab changed, and said
+  so only once it had drawn the change. Cmd+W took the closed tab's page out of the window
+  at once, and the next tab's page came in only with the shell's next layout, so for that
+  moment nothing had the keyboard, and a key pressed then went to no one.
+- **Seam:** engine and adapter, the order each side hears of a thing: the decision was a
+  round trip through the shell, and the window was left without a keyboard holder while it
+  ran.
+- **Fix:** Go gives the keyboard to the tab it makes active, in the same turn, and the
+  engine gives it to the shell until the layout shows that tab, then to the tab. The shells
+  no longer ask for it as the tab changes (docs/windows.md, Focus is Go's).
+- **Why missed:** the mock gives every key to Go wherever the keyboard is, and the Mac's
+  menu bar hid it in the real app; the driver had no way to press a key twice before the
+  shell answered.
+- **Guard:** app's TestCmdWTwiceBeforeTheLayoutClosesTwoTabs, the shell contract's rule 2,
+  and drive_first_app's "Cmd+W twice at once closes two tabs", whose key command now
+  presses a key several times in one go.
 
 ## A page's sizes heard out of order, 2026-12-02
 
