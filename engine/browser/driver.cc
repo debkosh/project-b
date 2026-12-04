@@ -486,6 +486,10 @@ void Run(const std::string& line) {
     // the right and the bottom, and half the dot's quarter across. The bitmap counts y
     // down from the top. Its pixels are sRGB already, so they are read as they are.
     Reply(id, driver::DockDot());
+  } else if (cmd == "menukey") {
+    // "menukey <letter>" adds a menu item whose key is the bare letter; "menukey" alone
+    // answers how often such items have run.
+    Reply(id, driver::PlainKeyItem(parts.size() > 2 ? parts[2] : ""));
   } else if (cmd == "capture") {
     Capture(id, parts[2]);
   } else if (cmd == "stats") {

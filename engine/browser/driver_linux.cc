@@ -598,4 +598,8 @@ std::string DockDot() {
   return "none";
 }
 
+std::string PlainKeyItem(const std::string& letter) {
+  return "0";
+}
+
 }  // namespace project_b::driver

@@ -10,6 +10,7 @@
 
 #include "base/functional/callback.h"
 #include "base/json/json_writer.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -29,6 +30,19 @@
 #endif
 
 // Private, for the driver only: AppKit's description of the window's drag region.
+// What a test's menu item with a bare letter for its key runs: it counts.
+@interface PBDriverPlainKey : NSObject
+@property(nonatomic) int runs;
+- (void)run:(id)sender;
+@end
+
+@implementation PBDriverPlainKey
+@synthesize runs = _runs;
+- (void)run:(id)sender {
+  _runs++;
+}
+@end
+
 @interface NSWindow (PBDriverPrivate)
 - (id)_lastDragRegionDataDescription;
 @end
@@ -462,6 +476,22 @@ bool ChooseMenu(const std::string& title, const std::string& path) {
   }
   [NSApp sendAction:item.action to:item.target from:item];
   return item != nil;
+}
+
+// The item goes at the end of the first menu, the app's, and lasts until Go next sends its
+// menu, which makes the bar anew.
+std::string PlainKeyItem(const std::string& letter) {
+  static PBDriverPlainKey* target = [[PBDriverPlainKey alloc] init];
+  if (!letter.empty()) {
+    NSMenuItem* item =
+        [[NSMenuItem alloc] initWithTitle:@"Driver plain key"
+                                   action:@selector(run:)
+                            keyEquivalent:base::SysUTF8ToNSString(letter)];
+    item.keyEquivalentModifierMask = 0;
+    item.target = target;
+    [NSApp.mainMenu.itemArray.firstObject.submenu addItem:item];
+  }
+  return base::NumberToString(target.runs);
 }
 
 // The colour at the middle of the Dock icon's dot, or of where it goes: a tenth in from
