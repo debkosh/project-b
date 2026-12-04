@@ -16,10 +16,12 @@ A script of ours walks the page's text in a world of its own, as the form script
 puts the translation back in place, as Firefox does. Nothing the page says ever leaves the
 device.
 
-**The risk** is speed on a phone. Firefox runs the same models on Android, but as
-WebAssembly with a fast path only Firefox has; a native arm64 build of the engine is ours to
-make. So the first step is a spike that measures it on a phone and a Mac before anything
-else is built ([Steps](#steps)).
+**Speed is not the risk it looked.** The spike (2026-12-05, [below](#the-spike-measured))
+built the engine natively for the Mac and Android arm64 and timed Firefox's models: the
+first screenful of a 2,000-word article in about 0.3–0.4 seconds, the whole of it in under
+2 on one thread, on the Mac and an emulator. A real phone's cores are slower, and the one
+number still missing is a real phone's; memory, about 200–350 MB with a language loaded, is
+the cost to watch.
 
 ## What exists
 
@@ -129,7 +131,7 @@ GitHub release (models + signed catalogue) ──▶ core/translate (Go)
 
 3. **`core/translate`, in Go:** the catalogue, the downloads, the files, the person's choices,
    which models are loaded (one or two at a time, closed after a few idle minutes, as a
-   direction is 50–100 MB in memory), the queue of blocks per tab, and the offer.
+   direction is 200–350 MB in memory, as the spike measured), the queue of blocks per tab, and the offer.
 
 4. **The models release** on GitHub ([below](#where-the-models-come-from)).
 
@@ -219,12 +221,67 @@ the owner approves the direction.
   language); always translate (a list, each removable); never translate (the same); and the
   downloaded languages with their sizes, each with Remove.
 
+## The spike, measured
+
+2026-12-05, throwaway evidence: branch `translate-spike` holds the bench and how it was built.
+Nothing of it is product code.
+
+**What ran.** bergamot-translator (browsermt, main of 2024-05) built natively with CMake:
+on the Mac with ruy for the 8-bit maths and Apple Accelerate for the rest; for Android
+arm64 with the NDK and ruy alone. A bench of ours (`bench.cpp`, 90 lines) loads one direction
+and times, on one process: the first sentence; the first 300 words, about a screenful; the
+whole 2,000-word text; and the same text as page HTML, each paragraph a `<p>` with a link in
+it, as the page script would send blocks. Firefox's current models (Remote Settings,
+`translations-models-v2`): English to German and German to English (base-memory, 31 MB each
+unpacked), English to Hindi (tiny, 17 MB). The text: about 2,000 words of Wikipedia's
+Bicycle article, in English and in German.
+
+**Where.** The Mac is an M3 Ultra, quiet. The emulator is emu-5600, Android 14 arm64, 4
+cores, running beside two other emulators' drives: its cores are the Mac's own, so it says
+the arm64 build works and how it scales, not how fast a phone is.
+
+| | Threads | Load | First sentence | First 300 words | 2,000 words | As HTML | Memory loaded / peak |
+|---|---|---|---|---|---|---|---|
+| Mac, en→de | 1 | 0.07 s | 0.06 s | 0.37 s | 1.69 s (1,190 words/s) | 1.65 s | 345 / 404 MB |
+| Mac, en→de | 2 | 0.07 s | 0.08 s | 0.38 s | 0.96 s (2,120 words/s) | 0.93 s | 345 / 592 MB |
+| Mac, de→en | 1 | 0.07 s | 0.09 s | 0.39 s | 1.91 s (1,050 words/s) | 1.90 s | 345 / 414 MB |
+| Mac, en→hi | 1 | 0.06 s | 0.03 s | 0.17 s | 0.76 s (2,680 words/s) | 0.78 s | 218 / 251 MB |
+| Mac, en→hi | 2 | 0.05 s | 0.04 s | 0.18 s | 0.42 s (4,850 words/s) | 0.42 s | 218 / 369 MB |
+| Emulator, en→de | 1 | 0.13–0.16 s | 0.09 s | 0.30–0.32 s | 1.30 s (1,550 words/s) | 1.32–1.34 s | 277 MB |
+| Emulator, en→de | 2 | 0.15 s | 0.09 s | 0.38 s | 0.76 s (2,670 words/s) | 0.78 s | 276 / 449 MB |
+| Emulator, en→hi | 1 | 0.11 s | 0.04 s | 0.13 s | 0.61 s (3,320 words/s) | 0.60 s | 186 MB |
+| Emulator, en→hi | 2 | 0.12 s | 0.10 s | 0.15 s | 0.37 s (5,400 words/s) | 0.40 s | 186 / 303 MB |
+
+**Against what a person accepts,** under about 2 seconds for what is on the screen:
+
+- **The screen's text comes in a third of a second** on both, and the first sentence in under
+  a tenth, so the page can visibly start at once. A phone whose cores are three to four
+  times slower than an M3's, as a mid-range one's are, would still show the screen in
+  about a second to a second and a half. That is an estimate until a real phone is measured.
+- **The whole article in under 2 seconds on one thread,** under 1 on two. The page script
+  translates what is on screen first, so the rest is never waited for.
+- **HTML costs nothing extra:** the links came back in place (`<a href="#x">` around the
+  right German words), at the same speed as plain text.
+- **The tiny models are twice as fast** and smaller in memory; Firefox uses them for most
+  languages, and the base-memory size for a few.
+- **Memory is the cost:** about 200–350 MB with one direction loaded, and 100–200 MB more for
+  each further thread. Most of it is the engine's working area, set to 128 MB per thread
+  here as Firefox sets it; lowering it is the first thing to try. So Go loads a direction
+  only while a page needs it, uses one thread on a phone, and closes it after a few idle
+  minutes, as [How it fits the engine](#how-it-fits-the-engine) says.
+- **Size:** the bench stripped is 7.2 MB on the Mac and 8.0 MB on Android, the engine with
+  everything it links; the library would be about the same.
+- **The build** needed four small patches to its 2019–2024 code for today's compilers (CMake
+  4's minimum version, a `constexpr` in SentencePiece's trainer, zlib's old Mac check, and
+  `-Werror` on a new warning). Our library would pin the source and carry these patches.
+- **Not measured:** a real phone, Linux, and WebAssembly. WebAssembly wasn't needed once
+  the native build worked; Mozilla's own figure is about six times slower than native
+  without Firefox's built-in fast path.
+
 ## Steps
 
-1. **Spike, measured:** Bergamot built natively with ruy for Mac arm64 and Android arm64, one
-   Firefox model, words a second on the Mac and on a real phone and an emulator. Beside it,
-   Firefox's WebAssembly build in a page of ours, as the fallback's number. The result
-   decides native or WebAssembly before step 2.
+1. **Spike, measured:** done for the Mac and an emulator ([below](#the-spike-measured));
+   still to do, the same bench on a real phone.
 2. `libpbtranslate`, `core/translate` and the models release, with Go tests on a small model.
 3. The page script carrier made general, the translate script, and the e2e on the mock with a
    fixture page: blocks walked, links kept, show original, a page that adds text.
@@ -242,8 +299,9 @@ the owner approves the direction.
 2. **Where the models come from:** our own GitHub release, mirrored and signed
    (recommended), or straight from Mozilla's servers, which saves the workflow but depends on
    Mozilla's service staying where it is and tells it what each person downloads.
-3. **Native or WebAssembly:** decided by the spike's numbers, unless he would rather start
-   with WebAssembly, which needs no native build and is slower.
+3. **Native or WebAssembly:** native, recommended after the spike: it built for both
+   platforms with small patches and is fast; WebAssembly would be several times slower
+   without Firefox's own fast path.
 4. **The offer:** a quiet button and panel on the desktop and a card on the phone (recommended, ux agrees), or
    a bar over the page everywhere, as Chrome once had.
 5. **Languages at the start:** all of Firefox's, each downloaded only when asked
