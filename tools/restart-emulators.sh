@@ -40,6 +40,14 @@ for emulator in "$@"; do
         # (Stable 0.3.14). Through the media index first, as a plain rm leaves its rows, then the
         # files, then the download manager's own list. Only test files are ever there.
         "$ADB" -s "$serial" shell "content delete --uri content://media/external/file --where \"_data LIKE '/storage/emulated/0/Download/%'\"; rm -rf /sdcard/Download/*; pm clear com.android.providers.downloads" >/dev/null 2>&1
+        # The app needs GLES 3. An emulator booted the moment the Mac came up after a macOS
+        # update offered only GLES 2 (ro.opengles.version 131072), and the app aborted on every
+        # start: 54 failures on emu-29 (2026-12-04). This catches it with the app uninstalled too.
+        gles=$("$ADB" -s "$serial" shell getprop ro.opengles.version | tr -d '\r')
+        if [ "${gles:-0}" -lt 196608 ]; then
+            echo "$unit: attempt $attempt, it offers only GLES ${gles:-unknown}, not 3; restarting it again"
+            continue
+        fi
         # A release's launch check leaves the app uninstalled; with no app to start, its GPU
         # goes unchecked, and restarting the emulator again can't change that.
         if [ -z "$("$ADB" -s "$serial" shell pm list packages "$PACKAGE" | tr -d '\r')" ]; then
