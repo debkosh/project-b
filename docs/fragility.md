@@ -100,6 +100,14 @@ The seams:
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
 
+## A core/app test failed once and was not seen again, 2026-12-05
+
+- **Seen:** one whole Go run on 2026-12-03 failed in core/app, and its output was lost, read
+  only through its last lines. Not reproduced in 54 runs since, 48 of them beside an engine
+  build: 42 whole Go runs and 12 of the package alone. Nothing was changed.
+- **If it fails again:** keep the run's whole output and send it to the orchestrator. Whole
+  Go runs go to a file for this.
+
 ## The big-profile timing test failed on a busy Mac, 2026-12-05
 
 - **Seen:** core/perf's TestABigProfileIsAsQuick failed in 33 of 42 whole Go runs made beside
