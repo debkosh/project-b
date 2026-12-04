@@ -466,6 +466,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val url = tab?.optString("url") ?: ""
         if (!editing && address.text.toString() != host(url)) address.setText(host(url))
         address.atRest = !editing
+        address.siteHost = url.startsWith("http://") || url.startsWith("https://")
         val page = tab?.optString("page") ?: ""
         if (page.isNotEmpty() && editing) leave()
         ours.visibility = if (page.isNotEmpty()) VISIBLE else GONE
@@ -1487,12 +1488,20 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
      */
     private class AddressField(context: Context) : EditText(context) {
         /**
-         * Not being edited: a host too long for the pill ends in an ellipsis, as the web Mobile
-         * shell's does, and the status word beside it stays whole. A TextView ellipsizes only
+         * Not being edited: a host too long for the pill starts with an ellipsis (siteHost), as
+         * the web Mobile shell's does, and the status word beside it stays whole. A TextView ellipsizes only
          * text it can't edit, so the field draws the cut host itself; its text stays whole, for
          * TalkBack, Copy and the drivers. While editing, the field scrolls as before.
          */
         var atRest = false
+            set(v) { if (field != v) { field = v; invalidate() } }
+
+        /**
+         * The text at rest is a site's host, cut from its start when too long, so its end, which
+         * names who owns it, always shows (docs/ux-guide.md, Site names); any other address is
+         * cut at its end.
+         */
+        var siteHost = false
             set(v) { if (field != v) { field = v; invalidate() } }
 
         override fun onDraw(canvas: android.graphics.Canvas) {
@@ -1501,7 +1510,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             // the field's watchers among them would ask for another draw from each draw.
             val words = text.toString()
             if (atRest && words.isNotEmpty() && room > 0 && paint.measureText(words) > room) {
-                val cut = android.text.TextUtils.ellipsize(words, paint, room, android.text.TextUtils.TruncateAt.END)
+                val cut = android.text.TextUtils.ellipsize(words, paint, room, if (siteHost) android.text.TextUtils.TruncateAt.START else android.text.TextUtils.TruncateAt.END)
                 paint.color = currentTextColor
                 canvas.drawText(cut, 0, cut.length, (scrollX + compoundPaddingLeft).toFloat(), (scrollY + baseline).toFloat(), paint)
                 return

@@ -62,8 +62,10 @@ guide has the rules every feature follows.
 - **A site's port is part of its name**: localhost:54596 and localhost:8080 are two sites to
   a developer, so each has its own name, letter and hue, the same in the web and native
   shells. 2026-12-04, ux.
-- **A long name ends in "…"**, the end cut, the status word beside it whole. 2026-12-02,
-  over a fade: "... is fine".
+- **A long name ends in "…"**, the end cut, the status word beside it whole; but a host in
+  the address keeps its end and is cut at the start ("…exmple-4nf.blocking.test"), since the
+  end names who owns it. 2026-12-02, over a fade: "... is fine"; the host's start cut, ux
+  2026-12-05.
 
 ## Panels, sheets and confirming
 
