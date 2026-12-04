@@ -18,6 +18,15 @@ import sys
 def main():
     kotlinc, jdk, android_jar, out = sys.argv[1:5]
     sources = sys.argv[5:]
+    # Every .kt beside the sources is one of them: a file left out of BUILD.gn's list is
+    # otherwise only an unresolved reference, far from its cause.
+    folders = {os.path.dirname(os.path.abspath(s)) for s in sources}
+    listed = {os.path.abspath(s) for s in sources}
+    missing = sorted(os.path.join(d, f) for d in folders for f in os.listdir(d)
+                     if f.endswith(".kt") and os.path.join(d, f) not in listed)
+    if missing:
+        sys.exit("build_kotlin.py: not in native_shells_kotlin's sources in engine/android/BUILD.gn: "
+                 + ", ".join(os.path.basename(m) for m in missing))
     env = dict(os.environ, JAVA_HOME=jdk, PATH=os.path.join(jdk, "bin") + ":/usr/bin:/bin")
     subprocess.check_call(
         [kotlinc, "-no-reflect", "-jvm-target", "11", "-classpath", android_jar, "-d", out,
