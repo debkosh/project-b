@@ -578,6 +578,8 @@ class PageNotice(context: Context, private val act: (String) -> Unit) : LinearLa
             val b = TextView(context).apply {
                 text = a.optString("title")
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+                // Medium, primary and quiet alike, as the web Mobile shell's .text-button.
+                typeface = medium
                 gravity = Gravity.CENTER
                 setPadding(dp(12), 0, dp(12), 0)
                 isClickable = true
@@ -656,6 +658,7 @@ class WrapRow(context: Context, private val gap: Int) : ViewGroup(context) {
 
 /** The web's weight 600, for the sheet's title and the folder chosen. */
 private val semiBold: android.graphics.Typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 600, false)
+private val medium: android.graphics.Typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 500, false)
 
 /** A folder a bookmark can go in, as the web shells' folders() gives it: its id, '' for the top. */
 data class Folder(val id: String, val title: String, val depth: Int)
