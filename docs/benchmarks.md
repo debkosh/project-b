@@ -42,7 +42,9 @@ folder, as another browser's Other bookmarks often holds them, the rest in folde
 Light is weeks: 1,000, 50, 50, 10, 20 and 5. `perf/cmd/seed` writes either into any profile
 folder, for the mock engine or the app.
 
-Two guards keep it so. `TestABigProfileIsAsQuick` (core/perf, in `go test ./...`) holds each
+Two guards keep it so. `TestABigProfileIsAsQuick` (core/perf, in `go test ./...` and a
+gate's own Go step, but not in the Go steps of `tools/test.sh mock`, which seldom has the
+Mac to itself) holds each
 Go section with Heavy within four times Light's time and 3 ms more, and what it sends near
 Light's but for the lists still sent whole, each held to a size per item.
 `shell/e2e/big-profile.cjs` (in `tools/test.sh mock`) holds each section with Heavy under
