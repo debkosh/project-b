@@ -179,29 +179,43 @@ which says only which language was asked for.
 
 Drawn by each shell from Go's state (`tab.translate`: the page's language, the target,
 whether it is offered, translating, translated, downloading with progress, or failed), with
-every choice one message back. ux reviews the mocks before any is built.
+every choice one message back. ux reviewed this section (2026-12-04) and draws the mocks once
+the owner approves the direction.
 
-- **The offer.** On a page in a language the person doesn't read, the address field shows a
-  translate button. On the desktop shells it opens a panel hanging from it, as the star's
-  does: "Translate this page from Japanese to English?", **Translate** filled on the right,
-  Not now beside it, and Never translate Japanese as a quiet text button on the left. On a
-  phone it is a bar at the foot, within the thumb's reach, with the same words and a ⋯ for
-  the rest; it goes when the page scrolls, as the bars do, and doesn't come back on that page.
-- **Always translate Japanese** is in the panel's ⋯ and the bar's. Once chosen, a Japanese
-  page is translated as it loads and the button shows it is translated, with no offer.
-- **The page menu** has Translate… on every page, offered or not: it opens the panel with
-  both languages to choose, for a page whose language was missed or a person who wants it in
-  another language.
-- **While a language downloads**, the panel or bar says "Downloading Japanese, 24 of 50 MB",
-  with Cancel and Retry, and stalls after 30 seconds as every progress does
-  ([ux-guide.md](ux-guide.md#anything-that-takes-time)). The page then translates from the
-  top of the screen down.
-- **Translated:** the button is filled; its panel says "Translated from Japanese", with Show
-  original and the two languages.
-- **Never translate this site** is in the panel's ⋯, kept in `core/sites` as a new kind,
-  `translate` (`offer` or `never`), shown in the site panel and Site settings.
-- **Settings, a Languages section:** offer translations (on by default); the languages the
-  person reads (the system's to start), never offered; translate into (the system's
+- **The offer differs on purpose.** On the desktop the offer is the button alone: on a page in
+  a language the person doesn't read, the address field shows a quiet translate button, and
+  its panel never opens by itself. The desktop's address field has room for a quiet button;
+  the phone's doesn't, so the phone shows a card instead.
+- **The desktop panel** hangs from the button, as the star's does: "Translate from
+  Japanese?", with the target as a small chooser under it ("into English ▾"),
+  **Translate** filled on the right, Not now beside it, and Never translate Japanese as a
+  quiet text button on the left. Its ⋯ has Always translate Japanese and Never translate
+  this site.
+- **The phone card** is the design system's nudge card, above the address bar: "Page in
+  Japanese", then Translate as an accent text button, ⋯ and ×. The × is Not now. The ⋯ has
+  Never translate Japanese, Always translate Japanese and Never translate this site. It goes
+  when the page scrolls, as the bars do, and doesn't come back on that page.
+- **Always translate Japanese:** once chosen, a Japanese page is translated as it loads, with
+  no offer.
+- **The page menu** has Translate… on every page, offered or not: it opens the panel (on a
+  phone, a sheet) with both languages to choose, for a page whose language was missed or a
+  person who wants it in another language. On a translated page it reads Show original.
+- **While a language downloads**, the panel or card says "Downloading Japanese, 24 of 50 MB",
+  with Cancel alone, as a download has: a language can't pause, and Try again shows only once
+  it has failed or been cancelled ([ux-guide.md](ux-guide.md#anything-that-takes-time)). A
+  failed one reads "Failed: " and why in plain words, with Try again. The page then
+  translates from the top of the screen down.
+- **Translated, desktop:** the button is drawn in the accent colour, as the star is on a
+  bookmarked page, not filled; its panel says "Translated from Japanese", with Show original
+  and the two languages.
+- **Translated, phone:** the card comes back once as "Translated from Japanese · Show
+  original" and goes on scroll; after that, Show original is in the page menu.
+- **Never translate this site** is kept in `core/sites` as a new kind, `translate` (`offer` or
+  `never`). The site panel's row is "Translate" with a small Offer · Never `Segmented` on its
+  right, drawn only when the page isn't in a language the person reads or the site has a
+  saved choice. Site settings lists it too.
+- **Settings, a Languages section:** Offer to translate pages (on by default); the languages
+  the person reads (the system's to start), never offered; translate into (the system's
   language); always translate (a list, each removable); never translate (the same); and the
   downloaded languages with their sizes, each with Remove.
 
@@ -214,7 +228,7 @@ every choice one message back. ux reviews the mocks before any is built.
 2. `libpbtranslate`, `core/translate` and the models release, with Go tests on a small model.
 3. The page script carrier made general, the translate script, and the e2e on the mock with a
    fixture page: blocks walked, links kept, show original, a page that adds text.
-4. The offer, panel, bar and Settings in the Standard and Mobile shells, after ux's review;
+4. The offer, panel, card and Settings in the Standard and Mobile shells, after ux's review;
    then the other shells.
 5. Drives on the Mac and a phone: a Japanese and a Spanish page, always translate, a
    download cancelled and retried.
@@ -230,7 +244,7 @@ every choice one message back. ux reviews the mocks before any is built.
    Mozilla's service staying where it is and tells it what each person downloads.
 3. **Native or WebAssembly:** decided by the spike's numbers, unless he would rather start
    with WebAssembly, which needs no native build and is slower.
-4. **The offer:** a button and panel on the desktop and a bar on the phone (recommended), or
+4. **The offer:** a quiet button and panel on the desktop and a card on the phone (recommended, ux agrees), or
    a bar over the page everywhere, as Chrome once had.
 5. **Languages at the start:** all of Firefox's, each downloaded only when asked
    (recommended), or a short list first.
