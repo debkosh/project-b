@@ -222,6 +222,7 @@ func main() {
 		}
 		e.Resize(windowOf(r), width, height)
 	})
+	sends := sendOrder{post: e.Post, next: map[string]int{}, held: map[string]map[int]func(){}}
 	// When a page's own clock started, its performance.timeOrigin in ms of wall time, which
 	// the real engine gives the timeline as the page's document starts.
 	mux.HandleFunc("POST /mock/origin", func(w http.ResponseWriter, r *http.Request) {
@@ -230,7 +231,8 @@ func main() {
 			http.Error(w, "t is a number", http.StatusBadRequest)
 			return
 		}
-		timeline.PageOrigin(r.FormValue("page"), timeline.FromWall(time.UnixMicro(int64(ms*1000))))
+		page := r.FormValue("page")
+		sends.run(r, func() { timeline.PageOrigin(page, timeline.FromWall(time.UnixMicro(int64(ms*1000)))) })
 	})
 	// Each shell, at /shell/<id>/, as the real app has it at chrome://shell/<id>/.
 	mux.HandleFunc("GET /shell/{id}/", func(w http.ResponseWriter, r *http.Request) {
@@ -245,7 +247,7 @@ func main() {
 			return
 		}
 		win := windowOf(r)
-		e.Post(func() {
+		sends.run(r, func() {
 			// As in the real engine, a page whose window closed speaks to no one, and only
 			// a window's own page is its shell.
 			if e.Open(win) && e.PageOf(win).Shell() != "" {
@@ -263,7 +265,7 @@ func main() {
 			return
 		}
 		win := windowOf(r)
-		e.Post(func() {
+		sends.run(r, func() {
 			if e.Open(win) && e.PageOf(win) == engine.PagePicker {
 				p.PickerMessage(win, msg)
 			}
@@ -281,7 +283,7 @@ func main() {
 				return
 			}
 			tab := tabOf(r)
-			e.Post(func() {
+			sends.run(r, func() {
 				// As in the real engine, only a tab of ours speaks on its page's channel.
 				if e.Internal(tab) {
 					a.PageMessage(tab, engine.Page(page), msg)
@@ -603,5 +605,44 @@ func mockDangerous(a *app.App) {
 		}
 		d, ok := lists[p.Hostname()]
 		return d, ok
+	})
+}
+
+// sendOrder runs a page's sends in the order the page made them. webui.js makes them one at
+// a time, and on its pagehide the one on its way and those still waiting all at once, as the
+// engine takes a send before chrome.send returns and a reload loses none; those may arrive in
+// any order, so each names its load of the page and its place in line (load and n), and runs
+// on the engine's loop after the ones before it, once: the one on its way may come twice. A
+// request without them, a test's own, runs as it comes.
+type sendOrder struct {
+	post func(func())
+	next map[string]int
+	held map[string]map[int]func()
+}
+
+func (o *sendOrder) run(r *http.Request, f func()) {
+	load := r.URL.Query().Get("load")
+	n, err := strconv.Atoi(r.URL.Query().Get("n"))
+	if load == "" || err != nil {
+		o.post(f)
+		return
+	}
+	o.post(func() {
+		if o.held[load] == nil {
+			o.held[load] = map[int]func(){}
+		}
+		if _, twice := o.held[load][n]; twice || n < o.next[load] {
+			return
+		}
+		o.held[load][n] = f
+		for {
+			g, ok := o.held[load][o.next[load]]
+			if !ok {
+				break
+			}
+			delete(o.held[load], o.next[load])
+			o.next[load]++
+			g()
+		}
 	})
 }

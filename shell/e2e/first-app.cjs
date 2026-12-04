@@ -122,6 +122,20 @@ const stopServer = lib.stop;
   await shellFrame().evaluate(() => location.reload());
   check('reloaded on a page, the bar shows its address and the page gets the keyboard',
     await until(async () => (await regions()).focused === (await regions()).active && (await bar.inputValue()) === 'https://example.org/'), String((await regions()).focused));
+  // A setting the shell sends in the same tick as it reloads is kept, behind other sends
+  // too, as the engine takes each send before chrome.send returns (core/cmd/dev/webui.js).
+  const savedPrefs = () => { try { return JSON.parse(fs.readFileSync(path.join(profile, 'prefs.json'), 'utf8')); } catch { return {}; } };
+  const asking = Boolean(savedPrefs().askWhereToSave);
+  await shellFrame().evaluate((v) => {
+    const set = (to) => window.chrome.send('shell', [JSON.stringify({ t: 'setPref', name: 'askWhereToSave', value: String(to) })]);
+    for (let i = 0; i < 30; i++) set(!v);
+    set(v);
+    location.reload();
+  }, !asking);
+  check('a setting sent just as the shell reloads is kept', await until(() => savedPrefs().askWhereToSave === !asking), JSON.stringify(savedPrefs().askWhereToSave));
+  await fetch(`${base}/shell/send`, { method: 'POST', body: JSON.stringify({ t: 'setPref', name: 'askWhereToSave', value: String(asking) }) });
+  await until(() => Boolean(savedPrefs().askWhereToSave) === asking);
+  await until(async () => (await bar.inputValue()) === 'https://example.org/');
 
   // Back, forward and reload.
   check('back is on and forward is off after new pages', (await back.isEnabled()) && (await forward.isDisabled()) && (await reload.isEnabled()));
