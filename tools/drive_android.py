@@ -4225,7 +4225,9 @@ def welcome_last_step():
                   find("page", text="On") is not None)
             return
         tap(middle(see("page", text="Allow")))
-        asked_ = until(lambda: "GrantPermissions" in in_front_now(), 10)
+        # Android's question can come up late under load: on emu-37 beside two other drives it
+        # wasn't in front after 10 s, yet picture 48 showed it answered (2026-12-05, 1 in 5 runs).
+        asked_ = until(lambda: "GrantPermissions" in in_front_now(), 30)
         check("Allow shows Android's question about notifications", asked_, in_front_now())
         tap(middle(system_button("Don't allow")))
         check("refused, the row still offers it, Go having heard no",
