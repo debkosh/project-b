@@ -11,6 +11,10 @@ set -u
 ADB="$HOME/Library/Android/sdk/platform-tools/adb"
 PACKAGE=dev.projectb.browser
 [ $# -gt 0 ] || set -- project-b-emu-37:5606 project-b-emu-29:5604
+for emulator in "$@"; do
+    # A bare unit name made the serial emulator-<name>, and adb waited on it with no end.
+    case $emulator in *:[0-9]*) ;; *) echo "$emulator: give it as unit:port, as project-b-emu-29:5604"; exit 2;; esac
+done
 status=0
 for emulator in "$@"; do
     unit=${emulator%%:*} serial=emulator-${emulator##*:} ok=
