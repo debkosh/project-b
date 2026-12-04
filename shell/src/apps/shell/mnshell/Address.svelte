@@ -93,6 +93,7 @@
     bind:this={input}
     bind:value={text}
     role="combobox"
+    placeholder="Search or enter address"
     aria-label="Address"
     aria-expanded={open}
     aria-controls="suggestions"

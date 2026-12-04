@@ -43,8 +43,8 @@ const positions = [
   { value: 'bottom', label: 'Bottom' },
 ];
 
-// How much a phone fits on a screen: the new tab, the bookmark pages and the tab switcher
-// (docs/design-system.md, On a phone).
+// How much fits on a screen: a phone's new tab, bookmark pages and tab switcher
+// (docs/design-system.md, On a phone), and a desktop's new tab.
 const densities = [
   { value: 'compact', label: 'Compact' },
   { value: 'tiles', label: 'Tiles' },

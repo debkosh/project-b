@@ -244,6 +244,9 @@ const { check, fire, regions, settle, until } = lib;
   await page.mouse.move(1099, 699);
   await settle(page);
   await page.screenshot({ path: path.join(lib.out, 'arshell-empty-light.png') });
+  // The new tab is never blank (docs/design-system.md): the new tab's sections are on the
+  // card, under the Command Bar.
+  check('the new tab\'s card shows the sites visited most', await until(async () => (await blank.getByRole('region', { name: 'Frequently visited' }).getByRole('button').count()) > 0));
 
   check('it logged no errors', w.errors.length === 0, w.errors.join(' | '));
   await browser.close();

@@ -3,6 +3,8 @@ import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
 import { asksFolders, chooseSuggestion, send, state, suggest, wholeTree } from '@/sdk/vue.js';
 import SuggestionList from './SuggestionList.vue';
 import NewTabBookmarks from './NewTabBookmarks.vue';
+import NewTabSections from '@/ui/NewTabSections.vue';
+import { densityOf } from '@/ui/newTab.js';
 import BookmarkFinder from './BookmarkFinder.vue';
 import { finderFolders, finderResults, openGroup, openHere } from './bookmarks.js';
 import { newTabBox, nextQuery } from './state.js';
@@ -10,8 +12,9 @@ import { inFolder } from '@/ui/bookmarks.js';
 
 // Standard's command box, the shell's own view in the page area: the bar's quiet tint and
 // one box in the middle. Typing there asks Go for the same list the address field gets, and
-// draws it under the box; with nothing typed, Go's list for a new tab: the sites visited
-// most and the newest bookmarks, and under it the bookmarks themselves while their pref says
+// draws it under the box; with nothing typed, the new tab's sections are under it
+// (ui/NewTabSections.vue): Frequently visited, Recently closed and Bookmarks, in the density
+// chosen. In Tiles the bookmarks are the larger tiles whose folder opens in a panel
 // (NewTabBookmarks.vue). Enter takes the first row, or the one the arrow keys chose. Over
 // a page (New Tab), a chosen row opens in a new tab and Escape goes back to the page; on a
 // tab with nothing in it, the row loads there.
@@ -21,6 +24,7 @@ import { inFolder } from '@/ui/bookmarks.js';
 // and right a folder, Enter opens the bookmark and Shift+Enter the folder's bookmarks as a
 // group. Escape, or Backspace with nothing typed, leaves it.
 const input = ref(null);
+const sections = ref(null);
 const text = ref('');
 const items = ref([]);
 const highlight = ref(0);
@@ -57,9 +61,8 @@ const finderList = computed(() => finderFolders(state.bookmarks));
 const folder = computed(() => finderList.value[Math.min(folderAt.value, finderList.value.length - 1)]);
 const results = computed(() => (marks.value && tree.value ? finderResults(tree.value, folder.value.id, text.value) : []));
 
-// With nothing typed the box lists the sites visited most and the newest bookmarks, so it
-// asks for those two kinds alone, not the open and closed tabs a phone's field lists; the
-// sites alone while the bookmarks show as tiles under it.
+// With nothing typed the box asks nothing and lists nothing: the sections under it show the
+// sites visited most, the tabs closed lately and the bookmarks.
 function onInput() {
   if (!marks.value && state.prefs.bookmarksCommandBox && text.value.startsWith('*')) {
     marks.value = true;
@@ -75,8 +78,10 @@ function onInput() {
   latest = nextQuery();
   asked = text.value.trim();
   picked = false;
-  if (asked === '') suggest(latest, '', state.prefs.bookmarksNewTab ? ['history'] : ['history', 'bookmark']);
-  else suggest(latest, text.value);
+  if (asked === '') {
+    items.value = [];
+    shownFor = '';
+  } else suggest(latest, text.value);
 }
 
 // choose takes a row of Go's list, one pressed or the arrow keys' choice. Enter takes the
@@ -89,6 +94,8 @@ function choose(i = highlight.value, pressed = false) {
   const typed = text.value.trim();
   if (row) chooseSuggestion(row, false);
   else if (typed) send({ t: 'navigate', text: typed, typed: true });
+  // Nothing typed: the site visited most, the first of the sections under the box.
+  else sections.value?.openFirst();
 }
 
 function leaveMarks() {
@@ -200,11 +207,19 @@ onMounted(() => {
       @choose="(i) => openHere(results[i].e.url)"
     />
     <SuggestionList v-else-if="items.length" id="new-tab-list" class="list" :items="items" :highlight="highlight" :first="text.trim() === ''" @hover="(i) => (highlight = i)" @choose="(i) => choose(i, true)" />
-    <NewTabBookmarks v-if="!marks && state.prefs.bookmarksNewTab && text.trim() === ''" />
+    <template v-if="!marks && text.trim() === ''">
+      <NewTabSections ref="sections" class="sections" on="bar" :marks="densityOf(state.prefs) !== 'tiles'" :open-all="openGroup" />
+      <NewTabBookmarks v-if="state.prefs.bookmarksNewTab && densityOf(state.prefs) === 'tiles'" />
+    </template>
   </div>
 </template>
 
 <style scoped>
+.sections {
+  flex: none;
+  margin-top: 24px;
+}
+
 /* The page area, ours: the bar's colour, quieter than a white page, with the box a third
    of the way down. It appears with the tab, in the design system's motion. */
 .command-box {

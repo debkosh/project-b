@@ -9,6 +9,7 @@ import TopStrip from './TopStrip.vue';
 import { connect, send, setFrame, state } from '@/sdk/vue.js';
 import { focusToward, follow, load, resizeToward, shown, split, zoom, zoomed } from './panes.js';
 import { prompt } from './prompt.js';
+import { newTabSuggestions } from '@/ui/newTab.js';
 
 // A terminal's window: a strip of windows on top, the shown window's panes in the body, and
 // a prompt line at the foot that is the active pane's address bar, inside the window's
@@ -37,7 +38,10 @@ const actions = {
 connect({
   snapshot: () => load(state.data),
   tabs: follow,
-  suggestions: (m) => prompt.suggestions(m.id, m.items || []),
+  suggestions: (m) => {
+    prompt.suggestions(m.id, m.items || []);
+    newTabSuggestions(m);
+  },
   focusAddressBar: () => prompt.focus(),
   focusFind: () => findBar.focus(),
   action: (m) => actions[m.id](),
