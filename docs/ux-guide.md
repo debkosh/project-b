@@ -59,6 +59,9 @@ guide has the rules every feature follows.
   it gives: the address field, the danger notice, the site panel, passwords, downloads,
   bookmarks, the tab list, and Settings' Sites with each site's page. A shell never decodes a name itself. 2026-12-02: "check into punycode and
   implement that if it makesense".
+- **A site's port is part of its name**: localhost:54596 and localhost:8080 are two sites to
+  a developer, so each has its own name, letter and hue, the same in the web and native
+  shells. 2026-12-04, ux.
 - **A long name ends in "…"**, the end cut, the status word beside it whole. 2026-12-02,
   over a fade: "... is fine".
 

@@ -401,14 +401,22 @@ fun tabLabel(tab: JSONObject): String {
     val title = tab.optString("title")
     if (title.isNotEmpty()) return title
     val url = tab.optString("url")
-    if (url.isNotEmpty()) return Uri.parse(url).host?.takeIf { it.isNotEmpty() }?.let(SiteNames::name) ?: url
+    if (url.isNotEmpty()) return siteOf(url) ?: url
     return "New Tab"
 }
 
-/** A tab's address as the switcher's cards show it: its host, without www. */
+/** A site as a row or tile names it: its host by its name (SiteNames), with its port if it has
+ * one, as the web shells' hostName: two local servers on different ports are different sites. */
+fun siteOf(url: String): String? {
+    val u = Uri.parse(url)
+    val host = u.host?.takeIf { it.isNotEmpty() } ?: return null
+    return SiteNames.name(host) + if (u.port != -1) ":${u.port}" else ""
+}
+
+/** A tab's address as the switcher's cards show it: its site (siteOf), without www. */
 fun hostOf(url: String): String {
     if (url.isEmpty()) return ""
-    return Uri.parse(url).host?.let(SiteNames::name)?.removePrefix("www.")?.takeIf { it.isNotEmpty() } ?: url
+    return siteOf(url)?.removePrefix("www.") ?: url
 }
 
 /**
