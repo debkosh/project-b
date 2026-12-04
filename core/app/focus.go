@@ -1,0 +1,37 @@
+package app
+
+import (
+	"projectb/engine"
+)
+
+// followActive gives the keyboard to each window's active tab as it changes: its page,
+// or the shell for a tab with nothing loaded, whose command box takes it there. Go decides
+// it in the same turn that changed the tab, and the engine holds it in the shell until
+// the window shows the tab, so no key, a second Cmd+W among them, goes to no one while the
+// shell is still drawing the change (docs/windows.md#focus-is-gos-decided-2026-12-04).
+func (a *App) followActive(e engine.Engine) {
+	active := map[engine.WindowID]engine.TabID{}
+	a.Tabs.OnListChanged(func() {
+		open := map[engine.WindowID]bool{}
+		for _, w := range a.Tabs.Windows() {
+			open[w] = true
+			id := a.Tabs.ActiveIn(w)
+			if id == active[w] {
+				continue
+			}
+			active[w] = id
+			switch {
+			case id == 0:
+			case a.Tabs.Blank(id):
+				e.FocusShell(w)
+			default:
+				e.FocusTab(w, id)
+			}
+		}
+		for w := range active {
+			if !open[w] {
+				delete(active, w)
+			}
+		}
+	})
+}

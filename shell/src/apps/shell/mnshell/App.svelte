@@ -28,19 +28,23 @@
   let address = $state();
   let find = $state();
 
-  // A tab that becomes active with nothing in it wants the address; one with a page wants
-  // the page. What was typed in the field was for the tab before. The shell has to hold
-  // the keyboard before its field can. A window left with no tabs wants the address too. It
-  // runs once the view has drawn the change, and the view is made once Go's data is in, so
-  // the state it is made in counts too. One of our tabs has no field: its title is there.
+  // A tab that becomes active with nothing in it wants the address; one with a page has
+  // the keyboard from Go, as it changes (docs/windows.md#focus-is-gos-decided-2026-12-04).
+  // What was typed in the field was for the tab before. The shell has to hold the keyboard
+  // before its field can. A window left with no tabs wants the address too. It runs once the
+  // view has drawn the change, and the view is made once Go's data is in, so the state it is
+  // made in counts too: made afresh, as when the shell reloads, it asks for the page itself.
+  // One of our tabs has no field: its title is there.
+  let made = true;
   function activated() {
     address?.blur();
     if (activeTab(go).url === '') {
       send({ t: 'focusShell' });
       address.focus();
-    } else {
+    } else if (made) {
       focusPage();
     }
+    made = false;
   }
 
   $effect(() => {

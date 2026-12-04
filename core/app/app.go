@@ -426,6 +426,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	})
 	a.Tabs.OnChanged(a.Shell.TabChanged)
 	a.Tabs.OnListChanged(a.Shell.TabsChanged)
+	a.followActive(e)
 	a.Tabs.OnClosed(a.Settings.TabClosed)
 	a.Shell.OnMenuOpened(a.Settings.Prepare)
 	a.Shell.OnKeyboard(a.shells.KeyboardChanged)

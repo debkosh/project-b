@@ -592,8 +592,9 @@ typedef struct PBEngineCalls {
                             size_t region_count,
                             const PBVisibleTab* tabs,
                             size_t tab_count);
-  // Gives the keyboard to a visible tab's page.
-  void (*focus_tab)(int64_t tab);
+  // Gives the keyboard to a tab's page in the window: at once while the window shows it,
+  // else to the window's shell until a layout shows it.
+  void (*focus_tab)(int64_t window, int64_t tab);
   void (*focus_shell)(int64_t window);
   void (*send_to_shell)(int64_t window, const char* json, size_t length);
   // Whether the phone's back key goes to the shell first: while on, the window reports

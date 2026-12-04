@@ -263,6 +263,45 @@ Later steps, not built:
   the pins.
 - A contract rule (rules 40 to 49 are kept for pinned tabs), once the shells draw them.
 
+## Focus is Go's (decided 2026-12-04)
+
+**Go gives the keyboard to a tab as it becomes active** (`core/app/focus.go`). Whenever a
+window's active tab changes (a close, a pick, Cmd+1 to 9, a new tab, a tab moved in or
+out), Go asks the engine in the same turn: `FocusTab(w, tab)` for a tab with a page,
+`FocusShell(w)` for one with nothing loaded, whose shell then puts it in a field of its
+own. A tab made to load an address counts as one with a page from the start, before its
+load begins (`tabs.Blank`).
+
+**The engine never leaves the keyboard nowhere.** `FocusTab` on a tab the window doesn't
+show yet gives the window's shell the keyboard at once and remembers the tab; the layout
+that shows it gives it the tab. Keys in between go to the shell's page, whose
+`PreHandleKeyboardEvent` hands them to Go as a page's does, so a second Cmd+W closes the
+next tab. A press in a page, `FocusShell`, or another `FocusTab` for the window drops the
+tab it remembered. Letters typed in that frame or two land in the shell, not the next
+page; carrying them over is not worth an engine queue. The mock does the same
+(`FocusWaiting`).
+
+**Before, the shells decided it.** Each watched `state.active` and, once it had drawn the
+new tab, sent `focusTab`. Between Go's change and that message nothing had the keyboard:
+after Cmd+W the closed tab's view had left the window and the next one's wasn't in it
+yet, so a key pressed then reached nobody. On the Mac the menu bar's own Cmd+W caught a
+second press, as the window was first responder, which is why the VM saw two fast Cmd+Ws
+close two tabs; on Linux nothing did.
+
+**The shells ask only for their own parts.** Standard, Fox, Terminal, Curve, Minimal and
+Mobile no longer send `focusTab` as the active tab changes. Each still asks once as it is
+made, as when it reloads or another shell takes over, since no tab changes then; and
+`focusTab` and `focusShell` stay for a shell's own parts, closing the find bar, a dialog
+or the field's suggestions.
+
+**Not done.** Chrome remembers per tab whether the address field or the page had the
+keyboard, and gives it back on return. Here a page's tab always gets the page.
+
+**Tests.** `TestCmdWTwiceBeforeTheLayoutClosesTwoTabs`: Cmd+W twice before the shell's
+layout comes closes two tabs, the shell holding the keyboard between, and the layout hands
+it to the tab; a new tab's stays in the shell. The shell contract's rule 2: nothing waits
+once the layout shows the active tab. The Mac driver presses Cmd+W twice at once.
+
 ## Order of building
 
 Each commit builds and leaves a working app.

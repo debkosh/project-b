@@ -72,7 +72,7 @@ static inline void call_send_to_page(const PBEngineCalls* c, int64_t tab, const 
 static inline void call_set_menu(const PBEngineCalls* c, const char* json, size_t length) { c->set_menu(json, length); }
 static inline void call_app_command(const PBEngineCalls* c, int32_t command) { c->app_command(command); }
 static inline void call_set_window_layout(const PBEngineCalls* c, int64_t window, const PBWindowLayout* layout, const PBRegion* regions, size_t count, const PBVisibleTab* tabs, size_t tab_count) { c->set_window_layout(window, layout, regions, count, tabs, tab_count); }
-static inline void call_focus_tab(const PBEngineCalls* c, int64_t tab) { c->focus_tab(tab); }
+static inline void call_focus_tab(const PBEngineCalls* c, int64_t window, int64_t tab) { c->focus_tab(window, tab); }
 static inline void call_focus_shell(const PBEngineCalls* c, int64_t window) { c->focus_shell(window); }
 static inline void call_send_to_shell(const PBEngineCalls* c, int64_t window, const char* json, size_t length) { c->send_to_shell(window, json, length); }
 static inline void call_set_shell_back(const PBEngineCalls* c, int64_t window, int on) { c->set_shell_back(window, on); }
@@ -520,7 +520,9 @@ func (e *nativeEngine) withLayout(l engine.WindowLayout, call func(*C.PBWindowLa
 	call(&layout, first, C.size_t(len(regions)), firstTab, C.size_t(len(tabs)))
 }
 
-func (e *nativeEngine) FocusTab(tab engine.TabID) { C.call_focus_tab(e.calls, C.int64_t(tab)) }
+func (e *nativeEngine) FocusTab(w engine.WindowID, tab engine.TabID) {
+	C.call_focus_tab(e.calls, C.int64_t(w), C.int64_t(tab))
+}
 
 func (e *nativeEngine) FocusShell(w engine.WindowID) { C.call_focus_shell(e.calls, C.int64_t(w)) }
 

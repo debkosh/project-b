@@ -78,10 +78,13 @@
   let active = 0;
 
   // A tab that becomes active with nothing in it opens the Command Bar to say where to go;
-  // one with a page gets the keyboard. With no tabs left, a bar opened on a tab's address,
+  // one with a page has the keyboard from Go, as it changes
+  // (docs/windows.md#focus-is-gos-decided-2026-12-04); the first, as the shell is made, as
+  // when it reloads, asks for it here. With no tabs left, a bar opened on a tab's address,
   // with nothing typed, went with the tab.
   function activated() {
     if (go.active === active) return;
+    const made = !active;
     active = go.active;
     if (!go.active) {
       if (g.ui.bar?.mode === 'address' && !g.ui.bar.typed) g.ui.bar = null;
@@ -89,7 +92,7 @@
     }
     if (activeTab(go).url === '') openBar('address');
     else if (g.ui.bar?.mode === 'address' && !g.ui.bar.typed) closeBar();
-    else if (!g.ui.bar) focusPage();
+    else if (made && !g.ui.bar) focusPage();
   }
 
   function openBar(mode) {
