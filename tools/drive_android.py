@@ -561,18 +561,9 @@ def find(part, **want):
     A wanted value is the attribute's text, or a function of it. label is content-desc,
     kind is class."""
     names = {"label": "content-desc", "kind": "class"}
-
-    def got(node, k):
-        # A web shell's button that opens a menu (aria-haspopup="menu") has its name as its
-        # text, with no content-desc, and TalkBack reads it so: its label is its text. Only a
-        # clickable node with no content-desc, so no other match changes meaning.
-        if k == "label" and not node.get("content-desc") and node.get("clickable") == "true" and node.get("text"):
-            return node.get("text")
-        return node.get(names.get(k, k))
-
     view = screen_parts().get(part)
     for node in view.iter("node") if view is not None else ():
-        if all(v(got(node, k)) if callable(v) else got(node, k) == v for k, v in want.items()):
+        if all(v(node.get(names.get(k, k))) if callable(v) else node.get(names.get(k, k)) == v for k, v in want.items()):
             return node
     return None
 
@@ -1111,16 +1102,19 @@ def mobile_shell():
         shot("32-menu-" + scheme)
         key(4)
         tap(middle(see("shell", kind="android.widget.Button", label=lambda l: (l or "").startswith("Group "))))
-        see("shell", label="Group options")
+        # The group sheet's ⋮ is named Group options: the native shell's by its content-desc, the
+        # web shell's by its text, as Chromium names a button that opens a menu (aria-haspopup).
+        options = lambda: first(lambda: find("shell", label="Group options"), lambda: find("shell", text="Group options"))
+        until(options)
         shot("33-group-" + scheme)
-        press("Group options")
+        tap(middle(until(options)))
         see("shell", text="Ungroup")
         check(scheme + ": the group sheet's ⋮ gives Rename, Colour, Ungroup and Close group",
               all(find("shell", text=n) is not None for n in ("Rename", "Colour", "Ungroup")) and find("shell", text=starts("Close group")) is not None)
         shot("33-group-menu-" + scheme)
         # The back key closes the menu, or, in the native shell, the sheet with it.
         key(4)
-        if until(lambda: find("shell", text="Ungroup") is None) is not None and find("shell", label="Group options") is not None:
+        if until(lambda: find("shell", text="Ungroup") is None) is not None and options() is not None:
             key(4)
         type_in_bar("page")
         see("shell", text=lambda shown: (shown or "").startswith("Page"))
