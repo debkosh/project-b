@@ -3608,7 +3608,7 @@ def unsafe_in_native():
         shot("native-opened-anyway")
         check("in the native shell, Open anyway opens it, and the address says Dangerous", opened and marked is not None,
               "opened %s; the shell says %s" % (bool(opened), shown_words("shell")[:240]))
-        # A host too long for the pill: at rest it ends in an ellipsis the field draws, and
+        # A host too long for the pill: at rest it starts with an ellipsis the field draws, and
         # the shell stays still, as a draw that asked for another kept it drawing nonstop and
         # Android never read the screen; being edited, the field has it whole.
         wide = "a-rather-long-subdomain-for-the-address-pill.plain-pages.example-test.net"

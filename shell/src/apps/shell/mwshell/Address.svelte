@@ -108,6 +108,11 @@
   const onPage = $derived(editing && blank && !!tab.url);
   const open = $derived(editing && (onPage || (!blank && items.length > 0)));
 
+  // A site's host at rest is cut from its start when too long, so its end, which names who owns
+  // it, always shows: "…exmple-4nf.blocking.test", never "bank.example.com…" for
+  // bank.example.com.evil.test (docs/ux-guide.md, Site names).
+  const isSite = $derived(/^https?:/.test(tab.url || ''));
+  const fromStart = $derived(!editing && isSite);
   const host = $derived.by(() => {
     if (!tab.url) return '';
     try {
@@ -336,8 +341,10 @@
   {:else if !editing && secure}
     <button type="button" class="mark" aria-label="Site settings" onclick={onsite}><Icon name={secure} size={16} /></button>
   {/if}
+  <span class="field">
   <input
     bind:this={input}
+    class:from-start={fromStart}
     value={editing ? text : host}
     {onbeforeinput}
     oncompositionstart={() => {
@@ -387,6 +394,14 @@
       else if (e.key === 'Escape') leave();
     }}
   />
+  {#if fromStart}
+    <!-- What the field shows at rest for a site: its host cut from the start. Only the box is
+         right to left, which cuts at its left; the host inside is isolated left to right, so
+         localhost:57020, a trailing dot or a right-to-left name still reads as the field has it.
+         The field keeps its value whole, for a screen reader, Copy and the drivers. -->
+    <span class="cut" aria-hidden="true"><bdi dir="ltr">{host}</bdi></span>
+  {/if}
+  </span>
   {#if !editing && tab.popupsBlocked}
     <!-- The popups Links to other sites closed on this page: a tap opens the site's sheet. -->
     <button type="button" class="popups" aria-label={popupsWord(tab.popupsBlocked)} onclick={onsite}>
@@ -537,6 +552,34 @@
     font-size: calc(14 * var(--capped-rem) / 16);
     font-weight: 500;
     text-overflow: ellipsis;
+  }
+
+  .field {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    position: relative;
+  }
+
+  /* A site's host at rest shows through .cut, over the field, whose own text is hidden. */
+  input.from-start {
+    color: transparent;
+  }
+
+  .cut {
+    position: absolute;
+    inset: 0;
+    display: block;
+    align-content: center;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    direction: rtl;
+    text-align: left;
+    pointer-events: none;
+    font-size: calc(14 * var(--capped-rem) / 16);
+    font-weight: 500;
   }
 
   .editing input {
