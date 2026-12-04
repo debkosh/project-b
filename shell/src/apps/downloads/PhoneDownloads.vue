@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import ActionSheet from '@/ui/ActionSheet.vue';
 import Dialog from '@/ui/Dialog.vue';
 import LineIcon from '@/ui/LineIcon.vue';
+import { nameParts, vCutMiddle } from '@/ui/downloads.js';
 import { find } from '@/ui/filter.js';
 import { vHoldName } from '@/ui/holdName.js';
 import { pageHistory, pushEscape } from '@/ui/escape.js';
@@ -151,7 +152,7 @@ watch(
             <button type="button" class="main" @click="d.state === 'done' ? act(d.id, 'open') : actions(d)" @contextmenu.prevent="actions(d)">
               <span class="kind"><LineIcon :name="kindOf(d.name)" /></span>
               <span class="lines">
-                <span class="name">{{ d.name }}</span>
+                <span v-cut-middle class="name cut-middle"><span>{{ nameParts(d.name)[0] }}</span><span>{{ nameParts(d.name)[1] }}</span></span>
                 <span class="line">{{ status(d) }}</span>
                 <span v-if="d.state === 'progress'" class="bar" :class="{ unknown: d.total <= 0 }"><i :style="{ width: d.total > 0 ? `${share(d) * 100}%` : '' }"></i></span>
               </span>

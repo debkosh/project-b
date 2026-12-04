@@ -1,5 +1,6 @@
 <script>
   import { clearDownloads, downloadAction, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { cutMiddle, nameParts } from '@/ui/downloads.js';
   import { pushEscape } from '@/ui/escape.js';
 
   // The Downloads control, there once the profile has a download, ringed with the running
@@ -97,7 +98,7 @@
         {#each go.downloads as d (d.id)}
           <li role="listitem" aria-label={d.name} class={d.state}>
             <svg class="file" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.75h5L12.25 5v9.25H4z" /><path d="M9 1.75V5h3.25" /></svg>
-            <div class="name" title={d.path}>{d.name}</div>
+            <div class="name cut-middle" title={d.path} use:cutMiddle={d.name}><span>{nameParts(d.name)[0]}</span><span>{nameParts(d.name)[1]}</span></div>
             {#if d.state === 'progress'}
               <div class="bar" role="progressbar" aria-label={d.name} aria-valuemin="0" aria-valuemax={d.total > 0 ? d.total : undefined} aria-valuenow={d.received}>
                 <span style:width={d.total > 0 ? (100 * d.received) / d.total + '%' : '30%'}></span>

@@ -180,7 +180,7 @@
   {/if}
   {#if state.crashLog}
     <div class="g-row notice">
-      <Icon name="warn" /><span class="label" title={state.crashLog}>Closed unexpectedly last time</span>
+      <Icon name="warn" /><span class="label" title={state.crashLog}>Crashed last time</span>
       <button class="g-icon" aria-label="Details" title="Details" onclick={() => send({ t: 'crashDetails' })}><Icon name="more" size={14} /></button>
       <button class="g-icon" aria-label="Dismiss" onclick={() => send({ t: 'dismissCrash' })}><Icon name="close" size={14} /></button>
     </div>

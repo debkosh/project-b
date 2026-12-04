@@ -41,7 +41,6 @@ export const activeTab = computed(() => sdk.activeTab(state));
 export const controlSpace = computed(() => sdk.controlSpace(state));
 export const workspaceOf = (tab) => sdk.workspaceOf(state, tab);
 export const keyLabel = (action) => sdk.keyLabel(state, action);
-export const crashLine = () => sdk.crashLine(state);
 export const crashPaths = () => sdk.crashPaths(state);
 
 // connect, with Vue's nextTick as the wait for the view to draw.

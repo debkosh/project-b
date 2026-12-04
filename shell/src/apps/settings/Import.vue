@@ -13,3 +13,11 @@ onMounted(() => send({ t: 'findBrowsers' }));
     <ImportWizard :send="send" files :platform="state.keyboard.platform" />
   </section>
 </template>
+
+<style scoped>
+/* In Settings the wizard is as wide as the column, as every section's cards are; the
+   welcome keeps its own 600px. */
+section :deep(.ui-import-wizard) {
+  max-width: none;
+}
+</style>
