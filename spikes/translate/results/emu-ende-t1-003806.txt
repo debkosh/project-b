@@ -1,0 +1,10 @@
+threads 1
+load_ms 129.622
+rss_after_load_MB 277
+first_sentence_words 30 ms 85.8842
+first_300_words_ms 323.36
+all_words 2022 ms 1319.97 words_per_s 1531.85
+all_as_html_ms 1341.56
+peak_rss_MB 277
+sample_first: Ein Fahrrad, auch Pedalrad, Fahrrad, Push-Bike oder Fahrrad genannt, ist ein von Menschen angetriebenes oder motorgestütztes, pedalbetriebenes, einspuriges Fahrzeug mit zwei Rädern, die an einem Rahmen befestigt sind, hintereinander.
+sample_html: <p>Ein Fahrrad, auch Pedalrad, Fahrrad, Push-Bike oder Fahrrad genannt, ist ein von Menschen angetriebener oder motorunterstütztes, pedalgetriebenes, <a href="#x">eingleisiges Fahrzeug,</a> mit zwei Rädern, die an einem Rahmen befestigt sind, hintereinander. Ein Fahrradfahrer wird als Radfahrer od

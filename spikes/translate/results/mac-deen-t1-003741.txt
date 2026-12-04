@@ -1,0 +1,10 @@
+threads 1
+load_ms 72.325
+rss_after_load_MB 345
+first_sentence_words 40 ms 91.4765
+first_300_words_ms 389.752
+all_words 2002 ms 1912.7 words_per_s 1046.69
+all_as_html_ms 1904.85
+peak_rss_MB 414
+sample_first: A bicycle, short bike, in Switzerland bicycle (from French le vélo, short form for vélocipède ‘fast foot’; Latin velox ‘fast’ and pes ‘foot’), is a mostly two-wheeled, single-lane land vehicle, which is usually, of course, completely moved by muscle power, with the exception of electric bicycles.
+sample_html: <p>A bicycle, short bike, in Switzerland Velo (from French le vélo, short form for vélocipède ‘fast foot’; Latin velox ‘fast’ and pes ‘foot’), is <a href="#x">usually an</a> egg-shaped, single-lane land vehicle, which is usually, of course, with the exception of electric bicycles, com

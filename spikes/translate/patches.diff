@@ -1,0 +1,48 @@
+diff --git a/app/CMakeLists.txt b/app/CMakeLists.txt
+index b5c6a43..826e587 100644
+--- a/app/CMakeLists.txt
++++ b/app/CMakeLists.txt
+@@ -1,2 +1,4 @@
+ add_executable(bergamot bergamot.cpp)
+ target_link_libraries(bergamot PRIVATE bergamot-translator)
++add_executable(bench /Users/debmin/PW_TOOLS/translate-spike/bench/bench.cpp)
++target_link_libraries(bench PRIVATE bergamot-translator)
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index e22af91..b51f83b 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -322,7 +322,7 @@ else(MSVC)
+   set(DISABLE_GLOBALLY "-Wno-unused-result ${CLANG_IGNORE_UNKNOWN_CUDA} ${CLANG_IGNORE_UNUSED_VALUES} ${CLANG_IGNORE_CONSTEXPR_CONVERSION} ${ARM_WARNINGS}") # This needs to appear here as well to appease clang11+ on linux
+ 
+   # These are used in src/CMakeLists.txt on a per-target basis
+-  list(APPEND ALL_WARNINGS -Wall; -Werror; -Wextra; -Wno-unused-result; -Wno-deprecated;
++  list(APPEND ALL_WARNINGS -Wall; -Wextra; -Wno-unused-result; -Wno-deprecated;
+     -Wno-pragmas; -Wno-unused-parameter; -Wno-unused-function;
+     -Wno-unused-value; -Wno-unknown-pragmas; -Wno-sign-compare;
+     -Wno-missing-field-initializers; -Wno-use-after-free; -Wno-restrict; ${CLANG_IGNORE_UNUSED_PRIVATE_FIELD})
+diff --git a/src/trainer_interface.cc b/src/trainer_interface.cc
+index 31659cb..6400c1c 100644
+--- a/src/trainer_interface.cc
++++ b/src/trainer_interface.cc
+@@ -208,7 +208,7 @@ bool TrainerInterface::IsValidSentencePiece(
+     return false;
+   }
+ 
+-  constexpr unicode_script::ScriptType kAnyType =
++  const unicode_script::ScriptType kAnyType =
+       static_cast<unicode_script::ScriptType>(-1);
+ 
+   auto is_number = [](char32 c) { return (c >= 0x30 && c <= 0x39); };
+diff --git a/src/3rd_party/zlib/zutil.h b/src/3rd_party/zlib/zutil.h
+index b079ea6..7439d6c 100644
+--- a/src/3rd_party/zlib/zutil.h
++++ b/src/3rd_party/zlib/zutil.h
+@@ -130,7 +130,7 @@ extern z_const char * const z_errmsg[10]; /* indexed by 2-zlib_error */
+ #  endif
+ #endif
+ 
+-#if defined(MACOS) || defined(TARGET_OS_MAC)
++#if defined(MACOS)
+ #  define OS_CODE  7
+ #  ifndef Z_SOLO
+ #    if defined(__MWERKS__) && __dest_os != __be_os && __dest_os != __win32_os
