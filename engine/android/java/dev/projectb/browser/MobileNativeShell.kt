@@ -518,6 +518,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         // the host, and the address's name says it first to TalkBack, as the web shells' do.
         val marked = state == "Dangerous" || state == "Not secure"
         mark.color = if (marked) palette.danger else palette.icon
+        // Only a danger in --danger: Failed, Crashed or Blocked is the page's state, muted.
+        status.setTextColor(if (marked) palette.danger else palette.muted)
         address.contentDescription = if (marked) "Address, $state, ${hostOf(url)}" else "Address"
         clear.visibility = if (editing && address.text.isNotEmpty()) VISIBLE else GONE
         val loading = tab?.optBoolean("loading") == true && !editing
@@ -713,7 +715,6 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         progress.setBackgroundColor(palette.accent)
         address.setTextColor(palette.text)
         address.setHintTextColor(palette.muted)
-        status.setTextColor(palette.danger)
         oursTitle.setTextColor(palette.text)
         for (b in listOf(count, menu, clear, oursClose)) {
             b.ink = palette.icon
