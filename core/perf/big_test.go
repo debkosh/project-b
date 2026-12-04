@@ -2,7 +2,6 @@ package perf
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -10,13 +9,15 @@ import (
 
 // A profile of years is as quick as one of weeks (docs/benchmarks.md, "A profile of years"):
 // each part of Go that reads the profile's data, timed with perf.Heavy and perf.Light, the
-// median of five starts each. A section's time with Heavy stays within four times Light's
-// and 3 ms more, so what grows with the data fails, while a busy machine, which slows both
-// alike, doesn't; and so does the longest the main thread is held at once on the way. And
+// quickest of five starts each. A section's time with Heavy stays within four times Light's
+// and 3 ms more, so what grows with the data fails; and so does the longest the main thread
+// is held at once on the way. A busy machine only ever adds to a time, and not to both
+// profiles alike, so the quickest start is the one that says what the code costs: the median
+// went over by a few µs in most runs beside a build. And
 // what each sends to a shell or a page stays near Light's, except the
 // lists a page shows whole, each held to a size per item.
 func TestABigProfileIsAsQuick(t *testing.T) {
-	light, heavy := medians(t, Light), medians(t, Heavy)
+	light, heavy := quickest(t, Light), quickest(t, Heavy)
 	// The lists still sent whole, and what each item may take: the shells' bookmark tree, at
 	// start and on each change, every saved login for Settings' Passwords, which searches
 	// them all, and the sites Settings lists.
@@ -75,23 +76,16 @@ func TestABigProfileIsAsQuick(t *testing.T) {
 	}
 }
 
-// medians seeds a profile of p and gives each section's median time of five starts.
-func medians(t *testing.T, p Profile) []Took {
+// quickest seeds a profile of p and gives each section's quickest time of five starts, and
+// its shortest hold.
+func quickest(t *testing.T, p Profile) []Took {
 	dir := t.TempDir()
 	Seed(dir, p)
-	var runs [][]Took
-	for range 5 {
-		runs = append(runs, Sections(dir))
-	}
-	out := runs[0]
-	for i := range out {
-		var ts, hs []time.Duration
-		for _, r := range runs {
-			ts, hs = append(ts, r[i].Time), append(hs, r[i].Held)
+	out := Sections(dir)
+	for range 4 {
+		for i, took := range Sections(dir) {
+			out[i].Time, out[i].Held = min(out[i].Time, took.Time), min(out[i].Held, took.Held)
 		}
-		slices.Sort(ts)
-		slices.Sort(hs)
-		out[i].Time, out[i].Held = ts[len(ts)/2], hs[len(hs)/2]
 	}
 	return out
 }
