@@ -1682,8 +1682,12 @@ const H = 915;
     const g = await box('[role=group][aria-label^="Group "]');
     return Math.round(b.bottom) === Math.round(g.top) && Math.round(g.bottom) === H - 48;
   }), JSON.stringify({ bar: await box('.marks-bar'), strip: await box('[role=group][aria-label^="Group "]') }));
+  // The shell lays the page out once the strip has drawn, a frame or more after it shows.
+  check('and the page ends over both', await until(async () => {
+    const v = await pageNow();
+    return v.y + v.h === H - 48 - 49 - 49;
+  }), JSON.stringify(await pageNow()));
   const withMarks = await pageNow();
-  check('and the page ends over both', withMarks.y + withMarks.h === H - 48 - 49 - 49, JSON.stringify(withMarks));
   await shots('bookmarks-bar-group');
   await scrollNow('down');
   check('scrolling down, it goes with the bars, and the page takes the window to its foot', await until(async () => {
