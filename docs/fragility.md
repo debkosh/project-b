@@ -126,6 +126,11 @@ The seams:
 - **Guard:** the same test. With the bookmark search slowed by 2 µs a bookmark, it fails on
   both search sections, 13.7 ms against 3.6. Run in turn, in the five rounds made while the
   load was 40 or more, the median failed 3 and the quickest none.
+- **And then:** the quickest start was not enough either. In gate-dg, with this fix, the
+  test failed once more in a mock's Go step run beside other work, "address field: s" at
+  6.05 ms against 4.72, and passed 3 of 3 alone straight after. No measure makes a
+  wall-clock limit hold on a busy machine, so the mock's two Go steps now leave this test
+  out (tools/test.sh, `-skip`), and it runs in a plain go test and a gate's own Go step.
 
 ## A typed letter ran a menu item, and the Mac app crashed, 2026-12-04
 
