@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**304 screens, 62 not yet brought up by the runner.**
+**305 screens, 62 not yet brought up by the runner.**
 
 ## Pages
 
@@ -226,6 +226,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   Not brought up yet: core/sparks/builtin/video-downloader.user.js runs in a web page; the mock engine's pages run no sparks (video-downloader.cjs drives it in a real browser)
 - **Back history menu** `menu.back.history` ([doc](shells.md#what-every-shell-does)): A right-click or a long press on Back or Forward in Standard or Fox: the pages that way in this tab, nearest first, then Show full history.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://one.example.com/"}`; wait for the page to load; the shell sends `{"t": "navigate", "text": "https://two.example.com/"}`; wait for the page to load; hold the button **Back**.
+- **Group options** `menu.group.options` ([doc](groups.md#tab-groups)): The ⋮ in a group's sheet: Rename, Colour with the seven swatches in one row, Ungroup and Close group… (Close group, with no question, for a group of one).
+  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**; wait for the group **/^Group /**; click the button **/^Group /**; click the button **Group options**.
 
 ## Sheets
 
