@@ -15,7 +15,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **New tab: Frequently visited** `newtab.frequent` ([doc](daily-driver.md#a-new-tab)): A new tab opens after some sites have been visited, so they show as tiles at the top.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/one"}`; wait for the page to load; the shell sends `{"t": "newTab"}`.
 - **New tab: Recently closed** `newtab.closed` ([doc](daily-driver.md#tabs-come-back-and-closed-ones-reopen)): A new tab shows up to three tabs closed lately, each a row that reopens it.
-  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/closed"}`; wait for the page to load; click the button **Tabs**; click the button **/^Close /**.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/closed"}`; wait for the page to load; click the button **Tabs**; click the button **/^Close /**; click the button **/^Recently closed/**.
 - **New tab: Bookmarks** `newtab.bookmarks` ([doc](bookmark-folders.md#on-the-mobile-web-shell)): A new tab shows the bookmarks as tiles while Bookmarks › On the new tab page is on, as it is from the start.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu bookmarks.toggle`; wait 500 ms; press Escape; fire `menu tab.new`.
 - **New tab command box** `page.newtab.standard` ([doc](daily-driver.md#a-new-tab)): Someone opens a new tab in Standard and gets its search box for tabs, history, actions or the web.
@@ -264,7 +264,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Held frequent site** `hold.site` ([doc](shells.md#the-mobile-shell)): A hold on a Frequently visited tile on the new tab page: the link sheet, then Remove.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/one"}`; wait for the page to load; the shell sends `{"t": "newTab"}`; wait for the heading **Frequently visited**; hold the button **/example\.com/**.
 - **Held closed tab** `hold.closed` ([doc](shells.md#the-mobile-shell)): A hold on a Recently closed row on the new tab page: the link sheet, then Remove from list.
-  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/closed"}`; wait for the page to load; click the button **Tabs**; click the button **/^Close /**; wait for the group **Recently closed**; hold the group **Recently closed**.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/closed"}`; wait for the page to load; click the button **Tabs**; click the button **/^Close /**; click the button **/^Recently closed/**; wait for the group **Recently closed**; hold the group **Recently closed**.
 - **Held bookmark** `hold.bookmark` ([doc](shells.md#the-mobile-shell)): A hold on a bookmark tile on the new tab page: the link sheet, then Edit bookmark and Delete.
   on a phone; the shell sends `{"t": "bookmark", "url": "https://shop.example.com/", "title": "Shop"}`; wait for the dialog **Bookmarked**; press Escape; wait for the list **Bookmarks**; hold the button **Shop**.
 - **Folder actions** `hold.folder` ([doc](shells.md#the-mobile-shell)): A hold on a folder tile on the new tab page: Open all, Open all in a group, Rename and Delete.
