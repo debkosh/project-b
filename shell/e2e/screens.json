@@ -2115,7 +2115,7 @@
     "send": {
      "t": "setPref",
      "name": "bookmarksBar",
-     "value": true
+     "value": "true"
     }
    }
   ],
