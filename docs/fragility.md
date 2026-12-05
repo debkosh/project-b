@@ -22,11 +22,11 @@ The seams:
   tap and a hold do needs one rule across the shell, not one per control. Four so far: the
   three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Ten so far: the mixed package, the emulators' memory, a pushed file another
+  types. Eleven so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
   swipe Android 17's launcher took and dropped, a page's sizes heard out of order, a
   setting the mock lost to a reload, a download one shell's run left to the next, a timing
-  test's median on a busy Mac.
+  test's median on a busy Mac, an emulator that came up with only GLES 2.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -131,6 +131,24 @@ The seams:
   6.05 ms against 4.72, and passed 3 of 3 alone straight after. No measure makes a
   wall-clock limit hold on a busy machine, so the mock's two Go steps now leave this test
   out (tools/test.sh, `-skip`), and it runs in a plain go test and a gate's own Go step.
+
+## An emulator that came up with only GLES 2, 2026-12-04
+
+- **Seen:** after a macOS update restarted the Mac, a gate's Android 10 drive on emu-29
+  failed 54 checks with "ran to its end", and its launch check failed: the app aborted on
+  every start with "GPU process isn't usable. Goodbye."
+- **Cause:** emu-29 had booted the moment the Mac came up and offered apps only OpenGL ES
+  2.0 (ro.opengles.version 131072), where every other boot gives 3.1. Our app needs GLES 3
+  and falls back to nothing. A restart brought 3.1 back. Why the boot chose 2.0 is a
+  guess: the host's graphics not yet ready.
+- **Seam:** tooling and test machines: restart-emulators.sh checked the GPU by starting the
+  app, and a release's launch check leaves the app uninstalled, so nothing looked.
+- **Fix:** the r4-gles3-check branch. restart-emulators.sh reads ro.opengles.version after
+  boot and restarts the emulator again while it is under 3.0, with or without the app. It
+  also refuses an emulator given without its port, as a bare name had adb wait 18 minutes
+  on a serial that doesn't exist.
+- **Guard:** the check itself, on every restart; each restart since prints the app
+  starting or the GLES level it refused.
 
 ## A typed letter ran a menu item, and the Mac app crashed, 2026-12-04
 
