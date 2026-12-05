@@ -11,7 +11,7 @@ the app it names. Before this, every one did nothing.
 2. Content finds no loader for it and asks the embedder,
    `ContentBrowserClient::HandleExternalProtocol` (`engine/browser/content_browser_client.cc`).
    Ours tells Go of one in a tab's main frame with a user gesture (`events::OutsideLink`), or
-   on Android one in a chain a press started (below), as
+   on Android one in a chain a press or another app's link started (below), as
    `PB_EVENT_APP_LINK`, the event the app's own `project-b:` links already use, and drops every
    one silently: the navigation ends as aborted and the tab stays at its page.
 3. Go's `App.AppLink` (`core/app/app.go`) gives a `project-b:` link to `OpenAppLink`, as before,
@@ -33,9 +33,9 @@ the app it names. Before this, every one did nothing.
 
 ## What a page can't do
 
-- Open an app by itself: a navigation no press led to, a script's on load of a page typed,
-  reloaded, or reached by Back or Forward, is dropped unheard. A script in a click handler has
-  the click's gesture, as in Chrome.
+- Open an app by itself: a navigation no press or other app led to, a script's on load of a
+  page typed, reloaded, or reached by Back or Forward, is dropped unheard. A script in a click
+  handler has the click's gesture, as in Chrome.
   A page whose script goes to such a link as it loads shows blank, in Chrome too: what
   follows the script is never drawn. The next page loads and draws as any other.
 - From a frame, or a fenced frame: only the main frame's.
@@ -47,19 +47,20 @@ navigation first, as about any other, so a site's Links to other sites applies t
 
 On Android a press starts a navigation chain, as Chrome's `RedirectHandler` keeps one: the
 press, then server redirects and the navigations its pages start with no press, a script's as
-it loads, for 15 seconds (`events::PressStarted`). A link to another app in the chain is the
+it loads, for 15 seconds (`events::ChainOpensApps`). A link to another app in the chain is the
 press's. So a chat link, a shop's "WhatsApp us" to `wa.me`, opens WhatsApp: its page,
 `api.whatsapp.com/send`, goes to `whatsapp://send/?phone=…` from its script as it loads, and
 its own Open app is then only a link to WhatsApp's download page. A reload, Back or Forward,
-an address typed, or the shell's own load starts a chain no press started. On the Mac and
+an address typed, or the shell's own load starts a chain that opens no app. On the Mac and
 Linux it's the press's alone: Chrome on a desktop asks before a page opens an app.
 
-## Not here yet
+A link another app sends, a `wa.me` link in a mail, starts a chain as a press does, as Chrome
+counts an intent's (`isFromIntent`): `App.Handover` loads it with `Tabs.FromApp`, which asks
+the engine's `load_url_from_app`, and the engine marks the navigation
+`PAGE_TRANSITION_FROM_API`, as Chrome marks an intent's. So WhatsApp opens from a chat link in
+another app too.
 
-- A link from another app, a wa.me link in a mail, whose page goes to WhatsApp's link as it
-  loads, still opens nothing: Chrome counts a link an app hands it as a press (its chain's
-  `isFromIntent`), and Go loads one as an address typed. It needs the engine told which load
-  came from another app.
+## Not here yet
 
 - A web address an installed app claims, a maps site's own `https` link, still opens in the
   tab: Chrome hands some of those to the app. That needs the app to see the other apps
@@ -77,4 +78,6 @@ Linux it's the press's alone: Chrome on a desktop asks before a page opens an ap
 - `tools/drive_android.py`, part `links_to_other_apps`: a tapped `tel:` opens the dialer and
   the app comes back at the page, an `intent:` link to an app the phone hasn't loads its
   fallback, a script's `tel:` opens nothing, and the page a tapped chat link opens, whose
-  script goes to `tel:` as it loads, opens the dialer.
+  script goes to `tel:` as it loads, opens the dialer, as does that page sent by another app.
+- `core/app/app_test.go`, `TestALinkFromAnotherAppLoadsAsOne`: a link another app sends loads
+  as one, and an address typed doesn't.

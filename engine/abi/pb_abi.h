@@ -505,6 +505,9 @@ typedef struct PBEngineCalls {
   // person stays.
   int (*ask_to_close_tab)(int64_t tab);
   void (*load_url)(int64_t tab, const char* url);
+  // load_url for a link another app sent: on Android a page it loads may hand on to another
+  // app as it loads, within 15 seconds, as Chrome lets a page an intent opened.
+  void (*load_url_from_app)(int64_t tab, const char* url);
   void (*go_back)(int64_t tab);
   void (*go_forward)(int64_t tab);
   // Lists the tab's session history in PB_EVENT_HISTORY_LISTED, on a later task.

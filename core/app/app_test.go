@@ -1301,6 +1301,21 @@ func TestANewTabOpensInTheActiveTabsWorkspace(t *testing.T) {
 	opens("the shell's newTab from a tab in Main", shellNewTab, "")
 }
 
+// A link another app sends loads as one, so on Android its page may hand on to an app as it
+// loads (wa.me's chat link to WhatsApp), and an address typed in the field doesn't.
+func TestALinkFromAnotherAppLoadsAsOne(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.e.Post(func() {
+		r.a.Handover([]string{"https://wa.test/chat"})
+		r.a.Tabs.Typed(func() { r.a.Tabs.Open("https://typed.test/") })
+	})
+	r.e.Settle()
+	if got := r.e.FromApp(); !slices.Equal(got, []string{"https://wa.test/chat"}) {
+		t.Fatalf("loaded from another app: %v", got)
+	}
+}
+
 // A tab nothing places opens in the first workspace in the user's order: the first window's
 // at start, a new window's and a link's from another app. The engine hears which is first at
 // start and whenever another comes to the top, for the tabs it makes on its own.

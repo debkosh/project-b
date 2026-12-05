@@ -801,7 +801,7 @@ func (a *App) Handover(urls []string) {
 			a.OpenAppLink(a.Tabs.Front(), u)
 			continue
 		}
-		a.Tabs.Open(u)
+		a.Tabs.FromApp(func() { a.Tabs.Open(u) })
 	}
 }
 
