@@ -3298,8 +3298,8 @@
   "id": "menu.back.history",
   "kind": "menu",
   "name": "Back history menu",
-  "when": "A right-click or a long press on Back or Forward in Standard or Fox: the pages that way in this tab, nearest first, then Show Full History.",
-  "doc": "docs/shells.md#the-mobile-shell",
+  "when": "A right-click or a long press on Back or Forward in Standard or Fox: the pages that way in this tab, nearest first, then Show full history.",
+  "doc": "docs/shells.md#what-every-shell-does",
   "covers": [],
   "steps": [
    {

@@ -224,7 +224,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu tab.pin`; the shell sends `{"t": "newTab", "text": "https://example.org/"}`; wait for the tab **/example\.org/**; wait for the page to load; click the tab **/example\.com/**; click the button **/^Close .*example\.com/**; wait for the button **/^Unpin .*example\.com/**; hold the button **/^Unpin .*example\.com/**.
 - **Video downloader: a video's menu** `spark.video.rowMenu` ([doc](site-features.md#the-built-in-sparks)): Someone presses ⋯ on a video in Videos on this page: Download for each quality, Copy link, Open in new tab.
   Not brought up yet: core/sparks/builtin/video-downloader.user.js runs in a web page; the mock engine's pages run no sparks (video-downloader.cjs drives it in a real browser)
-- **Back history menu** `menu.back.history` ([doc](shells.md#the-mobile-shell)): A right-click or a long press on Back or Forward in Standard or Fox: the pages that way in this tab, nearest first, then Show Full History.
+- **Back history menu** `menu.back.history` ([doc](shells.md#what-every-shell-does)): A right-click or a long press on Back or Forward in Standard or Fox: the pages that way in this tab, nearest first, then Show full history.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://one.example.com/"}`; wait for the page to load; the shell sends `{"t": "navigate", "text": "https://two.example.com/"}`; wait for the page to load; hold the button **Back**.
 
 ## Sheets
