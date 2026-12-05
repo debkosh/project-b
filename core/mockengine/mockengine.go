@@ -157,8 +157,6 @@ type Engine struct {
 	finds              finds
 	// focused is the tab last given the keyboard, by FocusTab or a press in its page.
 	focused engine.TabID
-	// unshownFocus are the tabs FocusTab was asked for while no window showed them.
-	unshownFocus []engine.TabID
 	// shared is the file ShareFile last offered, as a share sheet would; published, the
 	// one PublishFile was last given.
 	shared, published string
@@ -203,6 +201,8 @@ type window struct {
 	ours      []our
 	shellBack bool               // The phone's back key goes to the shell.
 	reported  engine.WindowState // The last one reported.
+	// focusWaiting is the tab FocusTab gave the keyboard before the window showed it, or 0.
+	focusWaiting engine.TabID
 }
 
 // our is one of our tabs, and which of our pages it shows.
@@ -640,6 +640,9 @@ func (e *Engine) SetWindowLayout(w engine.WindowID, l engine.WindowLayout) {
 	}
 	old := win.visible
 	win.visible = visible
+	if win.focusWaiting != 0 && slices.Contains(visible, win.focusWaiting) {
+		e.focused, win.focusWaiting = win.focusWaiting, 0
+	}
 	e.mu.Unlock()
 	e.Feeds(w).Window.Publish(e.WindowState(w))
 	for slot, id := range visible {
@@ -944,31 +947,37 @@ func (e *Engine) AppCommand(c engine.AppCommand) {
 	}
 }
 
-// FocusTab gives the tab the keyboard, which the mock only remembers. The real window
-// gives it only to a tab it shows: a page view it hides can't take it, and the keyboard
-// is left where no key reaches Go. So a tab no window shows doesn't get it here either,
-// and the mock remembers that it was asked.
-func (e *Engine) FocusTab(tab engine.TabID) {
+// FocusTab gives the tab the keyboard, which the mock only remembers. As in the real
+// engine, a tab window w doesn't show yet waits: w's shell has the keyboard meanwhile, and
+// the tab gets it from the layout that shows it.
+func (e *Engine) FocusTab(w engine.WindowID, tab engine.TabID) {
 	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.tabs[tab] != nil {
-		shown := false
-		for _, win := range e.windows {
-			shown = shown || slices.Contains(win.visible, tab)
-		}
-		if !shown {
-			e.unshownFocus = append(e.unshownFocus, tab)
-			return
-		}
+	win := e.windows[w]
+	if win == nil || e.tabs[tab] == nil {
+		e.mu.Unlock()
+		return
 	}
-	e.focused = tab
+	if slices.Contains(win.visible, tab) {
+		win.focusWaiting = 0
+		e.focused = tab
+		e.mu.Unlock()
+		return
+	}
+	e.mu.Unlock()
+	e.FocusShell(w)
+	e.mu.Lock()
+	win.focusWaiting = tab
+	e.mu.Unlock()
 }
 
-// UnshownFocus are the tabs FocusTab was asked for while no window showed them.
-func (e *Engine) UnshownFocus() []engine.TabID {
+// FocusWaiting is the tab given the keyboard before window w showed it, or 0.
+func (e *Engine) FocusWaiting(w engine.WindowID) engine.TabID {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return append([]engine.TabID{}, e.unshownFocus...)
+	if win := e.windows[w]; win != nil {
+		return win.focusWaiting
+	}
+	return 0
 }
 
 // Focused is the tab last given the keyboard, by FocusTab or a press in its page.
@@ -981,6 +990,11 @@ func (e *Engine) Focused() engine.TabID {
 // FocusShell gives window w's shell the keyboard: the dev window focuses the shell's
 // frame, as the real window gives the shell's view focus.
 func (e *Engine) FocusShell(w engine.WindowID) {
+	e.mu.Lock()
+	if win := e.windows[w]; win != nil {
+		win.focusWaiting = 0
+	}
+	e.mu.Unlock()
 	e.Feeds(w).Window.Publish([]byte(`{"t":"focusShell"}`))
 }
 
@@ -1217,7 +1231,7 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 			// A press in the page, which takes the keyboard, as a click does in the real
 			// window's.
 			if t != nil {
-				e.FocusTab(shown)
+				e.FocusTab(w, shown)
 				e.listener.TabFocused(shown)
 			}
 		case "menu":

@@ -311,15 +311,18 @@
     sheet = 'folder';
   }
 
-  // A tab that becomes active with a page wants the page. One with nothing in it shows the
-  // new tab page, with the keyboard down so it covers none of it; a tap on the field types.
+  // A tab that becomes active with a page has the keyboard from Go, as it changes
+  // (docs/windows.md#focus-is-gos-decided-2026-12-04); the first, as the shell is made, as
+  // when it reloads, asks for it here. One with nothing in it shows the new tab page, with
+  // the keyboard down so it covers none of it; a tap on the field types.
   function activated() {
     if (go.active === active) return;
+    const made = !active;
     active = go.active;
     bars(true);
     workspace = tab.workspace || '';
     address.blur();
-    if (tab.url !== '') focusPage();
+    if (made && tab.url !== '') focusPage();
   }
 
   // A new tab, or with a tab's id, one in that tab's group, starting one with it when it

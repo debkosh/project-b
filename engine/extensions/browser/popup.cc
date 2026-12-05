@@ -122,8 +122,10 @@ void ExtensionPopup::OnWebContentsLostFocus(
   }
 }
 
+// The shell holding the keyboard only until the layout shows a tab (focus_waiting) holds it
+// for that tab: the keyboard went there, as from tabs.create in the popup itself.
 void ExtensionPopup::CloseUnlessShellHasFocus() {
-  if (!window() ||
+  if (!window() || window()->focus_waiting ||
       !window()->shell->contents()->GetRenderWidgetHostView()->HasFocus()) {
     AskToClose();
   }

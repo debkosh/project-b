@@ -241,10 +241,10 @@ const noNoticeYet = {
         return shows(r) && (await page.locator(`iframe.mock-page[data-tab="${r.active}"]`).isVisible());
       });
       rule(2, `${when}: the active tab's page shows`, ok, JSON.stringify(await regions().then((r) => ({ active: r.active, visible: r.visible }))));
-      // A page the window doesn't show can't take the keyboard, so the layout that shows it
-      // goes first.
-      const unshown = (await regions()).unshownFocus;
-      rule(2, `${when}: the shell gave no page the keyboard before its layout showed it`, unshown.length === 0, JSON.stringify(unshown));
+      // Go gives the active tab the keyboard as it changes, and the shell holds it until the
+      // layout shows the tab: once it does, nothing waits (docs/windows.md#focus-is-gos-decided-2026-12-04).
+      const waiting = (await regions()).focusWaiting;
+      rule(2, `${when}: once the layout shows the active tab, no keyboard waits for it`, waiting === 0, String(waiting));
       await insideAndApart(when);
     };
     const tabCount = async (n) => until(async () => (await regions()).tabs.length === n && (await drawn()).length === n);
