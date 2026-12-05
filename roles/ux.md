@@ -12,6 +12,9 @@ Mac and on the phone. Keep "ux" in your session name.
 - **Review the team's UI** when a session asks: against the mocks and the design system, in
   light and dark, in each shell, and on a real phone (a slot from the tester). Approve it, or
   say exactly what to change.
+- **You keep the screen catalogue** (`shell/e2e/screens.json`, the log of every screen in the
+  app, with the steps to bring it up): its words are yours, and you check each new screen a
+  session sends you has its entry.
 - When he sees something off and brings it to you, fix the design system or the UX guide so
   the team gets it right next time.
 
