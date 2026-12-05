@@ -7,6 +7,7 @@ import (
 
 	"projectb/engine"
 	"projectb/history"
+	"projectb/sites"
 	"projectb/store"
 )
 
@@ -449,5 +450,51 @@ func TestCaps(t *testing.T) {
 	rows := query(m, 0, "site", append(words, KindAction))
 	if len(rows) != 10 || count(rows, KindAction) != 2 || rows[9].Kind != KindSearch {
 		t.Fatalf("two actions on top of eight: %s", kinds(rows))
+	}
+}
+
+// A row names a site as every shell shows it (sites.Name): its second line, and the
+// address standing for a missing title, give münchen.example in its own letters and keep a
+// lookalike such as exаmple.com, with a Cyrillic а, in its xn-- form. The shells draw both
+// lines as they come, typed or not.
+func TestRowsNameASiteByTheEnginesName(t *testing.T) {
+	sites.SetNamer(func(h string) string {
+		if h == "xn--mnchen-3ya.example" {
+			return "münchen.example"
+		}
+		return h
+	})
+	defer sites.SetNamer(nil)
+	marks = []Bookmark{{Title: "Rathaus", URL: "https://www.xn--mnchen-3ya.example/rathaus"}}
+	closed = []Closed{{URL: "https://xn--mnchen-3ya.example:8443/zu"}}
+	defer func() { marks, closed = nil, nil }()
+	m := manager(t, "https://xn--mnchen-3ya.example/ ", "https://xn--exmple-4nf.com/login Sign in")
+
+	byURL := map[string]Row{}
+	for _, r := range query(m, 0, "", []string{KindClosed, KindHistory, KindBookmark}) {
+		byURL[r.URL] = r
+	}
+	for u, want := range map[string][2]string{
+		"https://xn--mnchen-3ya.example:8443/zu":     {"https://münchen.example:8443/zu", "münchen.example:8443"},
+		"https://xn--mnchen-3ya.example/":            {"https://münchen.example/", "münchen.example"},
+		"https://xn--exmple-4nf.com/login":           {"Sign in", "xn--exmple-4nf.com"},
+		"https://www.xn--mnchen-3ya.example/rathaus": {"Rathaus", "münchen.example"},
+	} {
+		if r := byURL[u]; r.Title != want[0] || r.Detail != want[1] {
+			t.Errorf("%s: title %q, detail %q; want %q, %q", u, r.Title, r.Detail, want[0], want[1])
+		}
+	}
+	// Typed, the same.
+	typed := 0
+	for _, r := range query(m, 0, "xn--mn", all) {
+		if r.Kind == KindHistory {
+			typed++
+			if r.Detail != "münchen.example" {
+				t.Errorf("typed: %+v", r)
+			}
+		}
+	}
+	if typed == 0 {
+		t.Error("typed: no history row")
 	}
 }
