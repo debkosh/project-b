@@ -22,11 +22,12 @@ The seams:
   tap and a hold do needs one rule across the shell, not one per control. Four so far: the
   three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Eleven so far: the mixed package, the emulators' memory, a pushed file another
+  types. Twelve so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
   swipe Android 17's launcher took and dropped, a page's sizes heard out of order, a
   setting the mock lost to a reload, a download one shell's run left to the next, a timing
-  test's median on a busy Mac, an emulator that came up with only GLES 2.
+  test's median on a busy Mac, an emulator that came up with only GLES 2, Android's data
+  warning over a page.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -131,6 +132,22 @@ The seams:
   6.05 ms against 4.72, and passed 3 of 3 alone straight after. No measure makes a
   wall-clock limit hold on a busy machine, so the mock's two Go steps now leave this test
   out (tools/test.sh, `-skip`), and it runs in a plain go test and a gate's own Go step.
+
+## Android's data warning came down over a page and took a tap, 2026-12-05
+
+- **Seen:** app-link-chain's run on emu-37 failed "a tapped tel: link opens the phone's
+  dialer" on its first tap after a restart. The picture shows Android's "Data warning: You've
+  used 13.80 GB of data" over the top of the page, on the link.
+- **Cause:** the emulators' SIM counts all their traffic as mobile data, 13 GB, against
+  Android's own 2 GB warning, so the warning comes down as a heads-up about a minute after
+  each boot. It fails a check only when it lands on a tap.
+- **Seam:** tooling and test machines: an emulator's own notice, outside the app, over it.
+- **Fix:** the r4-data-warning branch. restart-emulators.sh sets the network policy to no
+  warning, marked as set rather than inferred, and restarts Android's system process to read
+  it. Android resets an inferred policy to the carrier's warning at each start, and emu-16k
+  boots from a snapshot that takes back the file, so restarting the emulator didn't hold.
+- **Guard:** the restart, before every Android group; the same tap passed in app links' next
+  two runs.
 
 ## An emulator that came up with only GLES 2, 2026-12-04
 
