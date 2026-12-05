@@ -7714,7 +7714,7 @@
   "id": "dialog.closeGroup",
   "kind": "dialog",
   "name": "Close group?",
-  "when": "Closing a group of more than one tab (Close group… in its sheet, its card's ×, a swipe, or Close group when held) asks first: Close N tabs?",
+  "when": "Closing a group of more than one tab (Close group… in its sheet's ⋮, its card's ×, a swipe, or Close group when held) asks first: Close N tabs?",
   "doc": "docs/groups.md#tab-groups",
   "covers": [],
   "steps": [
@@ -7757,6 +7757,12 @@
    {
     "click": {
      "role": "button",
+     "name": "Group options"
+    }
+   },
+   {
+    "click": {
+     "role": "menuitem",
      "name": "Close group…"
     }
    }
