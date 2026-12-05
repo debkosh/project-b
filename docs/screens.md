@@ -109,13 +109,13 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Welcome: You're set** `welcome.done` ([doc](onboarding.md#the-pages)): The last step: make default browser, then Start browsing.
   on a desktop; the shell sends `{"t": "newTab", "text": "chrome://welcome/"}`; click the button **Get started**; click the button **Continue**; click the button **Continue**; click the button **Continue**; click the button **Continue**.
 - **Welcome: Pick your style (phone)** `welcome.phone.style` ([doc](onboarding.md#the-pages)): On a phone, someone presses Get started.
-  on a phone; the shell sends `{"t": "newTab", "text": "chrome://welcome/"}`; click the button **Get started**.
+  start with `-platform=android`; on a phone; the shell sends `{"t": "newTab", "text": "chrome://welcome/"}`; click the button **Get started**.
 - **Welcome: Extras for any page (phone)** `welcome.phone.extras` ([doc](onboarding.md#the-pages)): The phone's step that turns the built-in sparks on or off.
-  on a phone; the shell sends `{"t": "newTab", "text": "chrome://welcome/"}`; click the button **Get started**; click the button **Continue**.
+  start with `-platform=android`; on a phone; the shell sends `{"t": "newTab", "text": "chrome://welcome/"}`; click the button **Get started**; click the button **Continue**.
 - **Welcome: Protection (phone)** `welcome.phone.protection` ([doc](onboarding.md#the-pages)): The phone's Protection step.
-  on a phone; the shell sends `{"t": "newTab", "text": "chrome://welcome/"}`; click the button **Get started**; click the button **Continue**; click the button **Continue**.
+  start with `-platform=android`; on a phone; the shell sends `{"t": "newTab", "text": "chrome://welcome/"}`; click the button **Get started**; click the button **Continue**; click the button **Continue**.
 - **Welcome: You're set (phone)** `welcome.phone.done` ([doc](onboarding.md#the-pages)): The phone's last step.
-  on a phone; the shell sends `{"t": "newTab", "text": "chrome://welcome/"}`; click the button **Get started**; click the button **Continue**; click the button **Continue**; click the button **Continue**.
+  start with `-platform=android`; on a phone; the shell sends `{"t": "newTab", "text": "chrome://welcome/"}`; click the button **Get started**; click the button **Continue**; click the button **Continue**; click the button **Continue**.
 - **Profiles picker** `picker` ([doc](profiles.md#profiles)): Someone picks Profiles…, or a start with --picker, which opens a window of its own that lists the profiles.
   Not brought up yet: needs the dev server started with -root=<profiles.json folder> -picker; the page is at /picker/, not in a tab
 - **Splash** `splash` ([doc](shells.md#the-splash)): For a moment as a window opens, before it knows its tabs and layout: the app's name, centred on the window's own colour, which then fades into the shell.
