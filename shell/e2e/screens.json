@@ -78,6 +78,12 @@
      "role": "button",
      "name": "/^Close /"
     }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Recently closed/"
+    }
    }
   ],
   "shows": {
@@ -4021,6 +4027,12 @@
     "click": {
      "role": "button",
      "name": "/^Close /"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Recently closed/"
     }
    },
    {
