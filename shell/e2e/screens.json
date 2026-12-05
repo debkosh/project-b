@@ -1435,6 +1435,11 @@
   "when": "On a phone, someone presses Get started.",
   "doc": "docs/onboarding.md#the-pages",
   "covers": [],
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  },
   "steps": [
    {
     "phone": true
@@ -1465,6 +1470,11 @@
   "when": "The phone's step that turns the built-in sparks on or off.",
   "doc": "docs/onboarding.md#the-pages",
   "covers": [],
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  },
   "steps": [
    {
     "phone": true
@@ -1501,6 +1511,11 @@
   "when": "The phone's Protection step.",
   "doc": "docs/onboarding.md#the-pages",
   "covers": [],
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  },
   "steps": [
    {
     "phone": true
@@ -1543,6 +1558,11 @@
   "when": "The phone's last step.",
   "doc": "docs/onboarding.md#the-pages",
   "covers": [],
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  },
   "steps": [
    {
     "phone": true
