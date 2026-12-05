@@ -262,7 +262,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Held suggestion** `hold.suggestion` ([doc](shells.md#the-mobile-shell)): A hold on a suggestion that is a page: the link sheet, plus Remove from history for a page from history.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/one"}`; wait for the page to load; click the textbox **Address**; type `example.com/one`; wait for the list **Suggestions**; hold the button **/^(?!.*Search)(?!Edit ).*example\.com\/one/**.
 - **Held frequent site** `hold.site` ([doc](shells.md#the-mobile-shell)): A hold on a Frequently visited tile on the new tab page: the link sheet, then Remove.
-  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/one"}`; wait for the page to load; the shell sends `{"t": "newTab"}`; wait for the heading **Frequently visited**; hold the button **/example\.com/**.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/one"}`; wait for the page to load; the shell sends `{"t": "newTab"}`; wait for the heading **Frequently visited**; hold the button **/example/**.
 - **Held closed tab** `hold.closed` ([doc](shells.md#the-mobile-shell)): A hold on a Recently closed row on the new tab page: the link sheet, then Remove from list.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/closed"}`; wait for the page to load; click the button **Tabs**; click the button **/^Close /**; click the button **/^Recently closed/**; wait for the group **Recently closed**; hold the group **Recently closed**.
 - **Held bookmark** `hold.bookmark` ([doc](shells.md#the-mobile-shell)): A hold on a bookmark tile on the new tab page: the link sheet, then Edit bookmark and Delete.
