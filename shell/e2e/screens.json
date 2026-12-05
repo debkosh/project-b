@@ -1860,7 +1860,7 @@
   "id": "bar.groupStrip",
   "kind": "bar",
   "name": "Group strip",
-  "when": "The active tab is in a group: a strip over the toolbar with the group's dot, its tabs' favicons and +.",
+  "when": "The active tab is in a group: a strip over the toolbar, an up arrow that opens the group's sheet, the group's tabs as even tiles with the open one ringed in the group's colour and a small × on its corner, and + at the end.",
   "doc": "docs/groups.md#tab-groups",
   "covers": [],
   "steps": [
