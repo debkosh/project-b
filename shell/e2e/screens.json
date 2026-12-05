@@ -48,6 +48,82 @@
   }
  },
  {
+  "id": "newtab.density.tiles",
+  "kind": "page",
+  "name": "New tab: Tiles",
+  "when": "Density set to Tiles: the new tab page's sites and bookmarks as large tiles, four to a row.",
+  "doc": "docs/design-system.md#on-a-phone",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "setPref",
+     "name": "density",
+     "value": "tiles"
+    }
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/one"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "newTab"
+    }
+   }
+  ],
+  "shows": {
+   "role": "heading",
+   "name": "Frequently visited"
+  }
+ },
+ {
+  "id": "newtab.density.list",
+  "kind": "page",
+  "name": "New tab: List",
+  "when": "Density set to List: every section of the new tab page as one-line rows.",
+  "doc": "docs/design-system.md#on-a-phone",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "setPref",
+     "name": "density",
+     "value": "list"
+    }
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/one"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "send": {
+     "t": "newTab"
+    }
+   }
+  ],
+  "shows": {
+   "role": "group",
+   "name": "Frequently visited"
+  }
+ },
+ {
   "id": "newtab.closed",
   "kind": "page",
   "name": "New tab: Recently closed",
@@ -499,6 +575,36 @@
   "shows": {
    "role": "radiogroup",
    "name": "Theme"
+  },
+  "in": "settings"
+ },
+ {
+  "id": "settings.appearance.density",
+  "kind": "page",
+  "name": "Appearance: Density",
+  "when": "On a phone, Appearance's Density: Compact, Tiles or List, how much the new tab page and the lists fit.",
+  "doc": "docs/design-system.md#on-a-phone",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Appearance/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "radiogroup",
+   "name": "Density"
   },
   "in": "settings"
  },
