@@ -11,6 +11,7 @@ import (
 	"projectb/keys"
 	"projectb/passwords"
 	"projectb/settings"
+	"projectb/sites"
 	"projectb/system"
 	"projectb/timeline"
 )
@@ -142,10 +143,11 @@ func checkForPassword(sys system.System, post func(func())) passwords.Verify {
 	}
 }
 
-// siteOfOrigin is an origin's host, with its port when it has one.
+// siteOfOrigin is the name an origin's host shows by (sites.Name), with its port when it
+// has one.
 func siteOfOrigin(origin string) string {
 	if u, err := url.Parse(origin); err == nil && u.Host != "" {
-		return u.Host
+		return sites.Name(u.Host)
 	}
 	return origin
 }

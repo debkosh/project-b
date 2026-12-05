@@ -6,6 +6,7 @@ import (
 
 	"projectb/engine"
 	"projectb/shell"
+	"projectb/sites"
 )
 
 // A page's alert, confirm, prompt and leave-page question (docs/daily-driver.md): Go keeps
@@ -41,7 +42,7 @@ func dialogOf(d engine.Dialog) pageDialog {
 		p.Title, p.OK = "Sign in", "Sign in"
 		host := d.Origin
 		if u, err := url.Parse(d.Origin); err == nil && u.Host != "" {
-			host = u.Host
+			host = sites.Name(u.Host)
 		}
 		p.Message = host + " asks for a username and password."
 		if d.Reload {
@@ -60,7 +61,7 @@ func dialogOf(d engine.Dialog) pageDialog {
 	default:
 		p.Title = "This page says"
 		if u, err := url.Parse(d.Origin); err == nil && u.Host != "" {
-			p.Title = u.Host + " says"
+			p.Title = sites.Name(u.Host) + " says"
 		}
 		if d.Kind == "alert" {
 			p.Cancel = ""

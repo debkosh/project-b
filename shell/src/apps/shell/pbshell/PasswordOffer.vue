@@ -1,4 +1,5 @@
 <script setup>
+import { hostName } from '@/names.js';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { send, state } from '@/sdk/vue.js';
 import { pageRect } from '@/sdk/regions.js';
@@ -31,7 +32,7 @@ const offer = computed(() => {
 const pageHost = computed(() => {
   const tab = offer.value && state.tabs.find((t) => t.id === Number(offer.value.tab));
   try {
-    return new URL(tab.url).host;
+    return hostName(tab.url);
   } catch {
     return '';
   }

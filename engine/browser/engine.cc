@@ -48,6 +48,7 @@
 #include "project_b/engine/browser/forms.h"
 #include "project_b/engine/browser/go.h"
 #include "base/strings/string_split.h"
+#include "components/url_formatter/url_formatter.h"
 #include "project_b/engine/abi/pb_content_abi.h"
 #include "project_b/engine/browser/printing.h"
 #include "project_b/engine/browser/site_data.h"
@@ -672,6 +673,10 @@ char* CallCrashDumps(int32_t newest) {
   return strdup(CrashDumpsText(newest).c_str());
 }
 
+char* CallSiteName(const char* host) {
+  return strdup(base::UTF16ToUTF8(url_formatter::IDNToUnicode(host)).c_str());
+}
+
 void CallFreeString(char* s) {
   free(s);
 }
@@ -902,6 +907,7 @@ const PBEngineCalls* Engine::Calls() {
       .cancel_fetch = CallCancelFetch,
       .finish_net_log = CallFinishNetLog,
       .crash_dumps = CallCrashDumps,
+      .site_name = CallSiteName,
       .free_string = CallFreeString,
   };
   return &calls;

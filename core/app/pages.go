@@ -7,6 +7,7 @@ import (
 
 	"projectb/engine"
 	"projectb/history"
+	"projectb/sites"
 	"projectb/timeline"
 	"projectb/tones"
 )
@@ -48,7 +49,7 @@ func (p *ourPages) send(tab engine.TabID, v any) {
 		timeline.Errorf("pages: %v", err)
 		return
 	}
-	p.e.SendToPage(tab, b)
+	p.e.SendToPage(tab, sites.WithNames(b))
 }
 
 // sendAll sends to every tab showing page, or every one of these pages for "", forgetting

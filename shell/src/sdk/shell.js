@@ -9,6 +9,7 @@ import { paintTheme } from '@/theme.js';
 import { channel, send } from './channel.js';
 import { frame, measureNow, reportLayout } from './regions.js';
 import { asksFolders, folderMessage } from './folders.js';
+import { hostName } from '@/names.js';
 
 export { send };
 export { setFrame } from './regions.js';
@@ -280,7 +281,7 @@ export function tabLabel(tab) {
   if (tab.title) return tab.title;
   if (tab.url) {
     try {
-      return new URL(tab.url).host || tab.url;
+      return hostName(tab.url) || tab.url;
     } catch {
       return tab.url;
     }

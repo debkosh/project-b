@@ -10,6 +10,7 @@
 // - A split is this window's own data: tabs shown side by side, naming tabs by id.
 
 import { activeTab, saveData, saveProfileData, send, state as go } from '@/sdk/svelte.svelte.js';
+import { hostName } from '@/names.js';
 
 const MAX_FAVORITES = 12;
 const MAX_SPLIT = 4;
@@ -86,7 +87,7 @@ const entryOf = (tab) => ({ url: tab.url, title: tab.title, favicon: tab.favicon
 
 const hostOf = (url) => {
   try {
-    return new URL(url).host;
+    return hostName(url);
   } catch {
     return '';
   }

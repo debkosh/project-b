@@ -1761,6 +1761,29 @@ const H = 915;
   await page.keyboard.press('Escape');
   await setPref('density', 'tiles');
 
+  // A site's host too long for the pill is cut from its start, so its end, which names who owns
+  // it, shows; a short one reads as it is, from the left. Both keep their port at the end, the
+  // host isolated left to right inside the right-to-left box (docs/ux-guide.md, Site names).
+  const cut = () => w.shell().evaluate(() => {
+    const c = document.querySelector('.address .cut');
+    const t = c?.querySelector('bdi');
+    if (!c || !t) return null;
+    const [cr, tr] = [c.getBoundingClientRect(), t.getBoundingClientRect()];
+    return { text: t.textContent, startCut: tr.left < cr.left - 1, endShown: Math.abs(tr.right - cr.right) <= 1, fromLeft: Math.abs(tr.left - cr.left) <= 1 };
+  });
+  const longHost = 'a-rather-long-subdomain-for-the-address-pill.plain-pages.example-test.net';
+  await visit(`http://${longHost}:57020/a`, `http://${longHost}:57020/a`);
+  check('a host too long for the pill is cut at its start, its end and port whole', await until(async () => {
+    const c = await cut();
+    return c && c.text === `${longHost}:57020` && c.startCut && c.endShown && (await field.inputValue()) === `${longHost}:57020`;
+  }), JSON.stringify(await cut()));
+  await shots('pill-long-host-port');
+  await visit('http://example.com:57020/a', 'http://example.com:57020/a');
+  check('a short one reads as it is, from the left, port and all', await until(async () => {
+    const c = await cut();
+    return c && c.text === 'example.com:57020' && c.fromLeft && !c.startCut;
+  }), JSON.stringify(await cut()));
+
   // A tab's picture is let go as the tab closes, so one on its way then fails to load, and
   // its card, gone or going, shows the favicon: not an error.
   const errors = [...w.errors];

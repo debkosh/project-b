@@ -80,6 +80,7 @@ source_set("browser") {
     "//components/embedder_support/android:web_contents_delegate",
     "//components/input",
     "//components/version_info:version_info_with_user_agent",
+    "//components/url_formatter",
     "//components/viz/common",
     "//content/public/app",
     "//content/public/browser",

@@ -6,6 +6,7 @@
   import Mark from './Mark.svelte';
   import { popupsWord, refused, siteMark } from '@/sdk/sites.js';
   import { nextQuery } from './queries.js';
+  import { addressOf, hostName, shownAddress } from '@/names.js';
 
   // The address pill. At rest it shows the host and the page's lock; a tap turns it into
   // the field, with the whole address selected (docs/daily-driver.md, What the address field
@@ -107,16 +108,21 @@
   const onPage = $derived(editing && blank && !!tab.url);
   const open = $derived(editing && (onPage || (!blank && items.length > 0)));
 
+  // A site's host at rest is cut from its start when too long, so its end, which names who owns
+  // it, always shows: "…exmple-4nf.blocking.test", never "bank.example.com…" for
+  // bank.example.com.evil.test (docs/ux-guide.md, Site names).
+  const isSite = $derived(/^https?:/.test(tab.url || ''));
+  const fromStart = $derived(!editing && isSite);
   const host = $derived.by(() => {
     if (!tab.url) return '';
     try {
       const u = new URL(tab.url);
-      return u.protocol === 'http:' || u.protocol === 'https:' ? u.host.replace(/^www\./, '') : tab.url;
+      return u.protocol === 'http:' || u.protocol === 'https:' ? hostName(tab.url).replace(/^www\./, '') : tab.url;
     } catch {
       return tab.url;
     }
   });
-  const bareURL = (u) => u.replace(/^https?:\/\/(www\.)?/, '');
+  const bareURL = (u) => shownAddress(u).replace(/^https?:\/\/(www\.)?/, '');
   // What went wrong with the page, said at the pill's end. A page refused for its site
   // failed at nothing: its mark below says why.
   const status = $derived(tab.blocked ? 'Blocked' : tab.crashed ? 'Crashed' : tab.error && !refused(tab) ? 'Failed' : '');
@@ -159,7 +165,7 @@
   function begin() {
     if (editing) return;
     editing = true;
-    text = tab.url;
+    text = shownAddress(tab.url);
     typed = '';
     inline = '';
     blank = true;
@@ -231,7 +237,7 @@
 
   function go(value) {
     if (value.trim() === '') return;
-    send({ t: 'navigate', text: value.trim(), typed: true });
+    send({ t: 'navigate', text: addressOf(value.trim(), tab.url), typed: true });
     leave();
   }
 
@@ -265,7 +271,7 @@
 
   async function edit() {
     input.focus();
-    text = tab.url;
+    text = shownAddress(tab.url);
     typed = '';
     inline = '';
     blank = true;
@@ -335,8 +341,10 @@
   {:else if !editing && secure}
     <button type="button" class="mark" aria-label="Site settings" onclick={onsite}><Icon name={secure} size={16} /></button>
   {/if}
+  <span class="field">
   <input
     bind:this={input}
+    class:from-start={fromStart}
     value={editing ? text : host}
     {onbeforeinput}
     oncompositionstart={() => {
@@ -386,6 +394,14 @@
       else if (e.key === 'Escape') leave();
     }}
   />
+  {#if fromStart}
+    <!-- What the field shows at rest for a site: its host cut from the start. Only the box is
+         right to left, which cuts at its left; the host inside is isolated left to right, so
+         localhost:57020, a trailing dot or a right-to-left name still reads as the field has it.
+         The field keeps its value whole, for a screen reader, Copy and the drivers. -->
+    <span class="cut" aria-hidden="true"><bdi dir="ltr">{host}</bdi></span>
+  {/if}
+  </span>
   {#if !editing && tab.popupsBlocked}
     <!-- The popups Links to other sites closed on this page: a tap opens the site's sheet. -->
     <button type="button" class="popups" aria-label={popupsWord(tab.popupsBlocked)} onclick={onsite}>
@@ -536,6 +552,34 @@
     font-size: calc(14 * var(--capped-rem) / 16);
     font-weight: 500;
     text-overflow: ellipsis;
+  }
+
+  .field {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    position: relative;
+  }
+
+  /* A site's host at rest shows through .cut, over the field, whose own text is hidden. */
+  input.from-start {
+    color: transparent;
+  }
+
+  .cut {
+    position: absolute;
+    inset: 0;
+    display: block;
+    align-content: center;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    direction: rtl;
+    text-align: left;
+    pointer-events: none;
+    font-size: calc(14 * var(--capped-rem) / 16);
+    font-weight: 500;
   }
 
   .editing input {

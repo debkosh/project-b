@@ -1,4 +1,5 @@
 <script setup>
+import { hostName } from '@/names.js';
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { send, state } from '@/sdk/vue.js';
 import LineIcon from './LineIcon.vue';
@@ -25,7 +26,7 @@ const list = computed(() => (state.sitePasswordsList?.tab === props.tab.id ? sta
 const site = computed(() => {
   if (list.value) return list.value.site;
   try {
-    return new URL(props.tab.url).host;
+    return hostName(props.tab.url);
   } catch {
     return '';
   }
