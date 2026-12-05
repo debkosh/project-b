@@ -126,7 +126,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Pop-ups blocked indicator** `site.popups-blocked` ([doc](site-features.md#pop-ups)): Project B blocked a pop-up the page opened without a tap, and the address field counts it.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `popup https://example.com/popup`.
 - **Download bar: failed** `downloads.bar.failed` ([doc](shells.md#the-mobile-shell)): On a phone, a download fails ("Couldn't download …", Retry).
-  on a phone; fire `download https://example.com/files/broken.zip`; fire `downloadsFail `.
+  on a phone; fire `download https://example.com/files/broken.zip`; fire `downloadsFail`.
 - **Update downloading** `update.downloading` ([doc](updates.md#states-and-how-each-ends)): A new release is downloading: Fox shows a bar with its progress and Cancel; the other shells show nothing until it is ready.
   Not brought up yet: needs a release server; fxshell only (UpdateBar.vue role=status)
 - **Update failed** `update.failed` ([doc](updates.md#states-and-how-each-ends)): An update didn't download: Fox shows a bar saying why, with Try again when trying again can help; the other shells show it in Settings › About.
@@ -144,11 +144,11 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Group strip** `bar.groupStrip` ([doc](groups.md#tab-groups)): The active tab is in a group: a strip over the toolbar, an up arrow that opens the group's sheet, the group's tabs as even tiles with the open one ringed in the group's colour and a small × on its corner, and + at the end.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**.
 - **Download bar: notifications offer** `bar.download.offer` ([doc](daily-driver.md#downloads)): The first download, while notifications are off, shows its name and a line asking to show progress in notifications, with Allow.
-  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `download https://example.com/files/offered.zip`; fire `downloadsStall `.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `download https://example.com/files/offered.zip`; fire `downloadsStall`.
 - **Download bar: running** `bar.download.running` ([doc](daily-driver.md#downloads)): A download is running: its name, plus round Pause and Cancel buttons (a failed one shows the warning mark and Retry instead).
-  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `download https://example.com/files/offered.zip`; fire `downloadsStall `; click the button **Allow**; fire `download https://example.com/files/big.zip`; fire `downloadsStall `.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `download https://example.com/files/offered.zip`; fire `downloadsStall`; click the button **Allow**; fire `download https://example.com/files/big.zip`; fire `downloadsStall`.
 - **Download bar: done** `bar.download.done` ([doc](daily-driver.md#downloads)): A download has just finished: "name downloaded" with Open; the crash report's "saved to Downloads" looks the same.
-  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `download https://example.com/files/offered.zip`; fire `downloadsStall `; click the button **Allow**; fire `download https://example.com/files/big.zip`.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `download https://example.com/files/offered.zip`; fire `downloadsStall`; click the button **Allow**; fire `download https://example.com/files/big.zip`.
 - **Saved passwords bar** `bar.password` ([doc](password-autofill.md#the-ui)): A press on a sign-in field of a site with saved logins shows them as chips over the foot of the page, with Manage.
   on a phone; fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example/login"}`; wait for the page to load; fire `form …`; fire `form …`.
 - **Bookmarks bar** `bar.bookmarks` ([doc](bookmark-folders.md#where-bookmarks-show)): While Bookmarks › Bar is on, the chosen folder's bookmarks show as a bar: across the top of the page on a desktop, as chips by the toolbar on a phone.
@@ -172,13 +172,13 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Tab waiting for an answer** `bar.tab.waiting` ([doc](daily-driver.md#javascript-dialogs)): In Standard, a page asks something (an alert, a confirm, a prompt) and someone switches to another tab before answering: the asking tab's row shows a ringed dot until they go back.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `alert Saved.`; wait for the alertdialog **mock.test says**; the shell sends `{"t": "newTab", "text": "https://example.org/"}`; wait for the page to load.
 - **Address field: Not secure** `address.notSecure` ([doc](design-system.md)): Someone opens a plain http page: the site control at the start of the address field becomes a warning sign followed by the words Not secure.
-  on a desktop; the shell sends `{"t": "navigate", "text": "http://example.com/"}`; wait for the page to load; fire `focusTab `.
+  on a desktop; the shell sends `{"t": "navigate", "text": "http://example.com/"}`; wait for the page to load; fire `focusTab`.
 - **Address field: Dangerous** `address.dangerous` ([doc](blocking.md#3-safe-browsing)): Someone opens a site that the dangerous-sites lists name, using Open anyway: the site control at the start of the address field says Dangerous.
-  on a desktop; the shell sends `{"t": "navigate", "text": "https://phishing.blocking.test/login"}`; wait for the alert **/phishing\.blocking\.test may be trying to steal your information/**; click the button **Open anyway**; wait for the page to load; fire `focusTab `.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://phishing.blocking.test/login"}`; wait for the alert **/phishing\.blocking\.test may be trying to steal your information/**; click the button **Open anyway**; wait for the page to load; fire `focusTab`.
 - **Address field: a name in its own letters** `address.siteName` ([doc](ux-guide.md#site-names)): The person opens a site whose name is in its own letters: the address shows them, münchen.example, not an xn-- form.
-  the shell sends `{"t": "navigate", "text": "https://xn--mnchen-3ya.example/"}`; wait for the page to load; fire `focusTab `.
+  the shell sends `{"t": "navigate", "text": "https://xn--mnchen-3ya.example/"}`; wait for the page to load; fire `focusTab`.
 - **Address field: a lookalike name** `address.siteName.lookalike` ([doc](ux-guide.md#site-names)): The person opens a site whose name could pass for another's, example.com with a Cyrillic а: the address keeps its xn-- form, so it never reads as the real one.
-  the shell sends `{"t": "navigate", "text": "https://xn--exmple-4nf.com/"}`; wait for the page to load; fire `focusTab `.
+  the shell sends `{"t": "navigate", "text": "https://xn--exmple-4nf.com/"}`; wait for the page to load; fire `focusTab`.
 - **Address field: password key** `address.passwordKey` ([doc](password-autofill.md#the-ui)): After signing in with a new password, someone closes the Save password? panel without answering: a key stays in the address field, and pressing it brings the offer back.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://shop.example/login"}`; wait for the page to load; fire `form …`; fire `form …`; the shell sends `{"t": "navigate", "text": "https://shop.example/account"}`; wait for the dialog **Save password?**; press Escape.
 - **Address field: the key with the site's count** `address.sitePasswords` ([doc](password-autofill.md#the-key-its-panel-and-editing)): The site the tab is on has saved passwords: a key at the address field's end, with a badge saying how many, 9+ past nine.
@@ -232,7 +232,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Android refused camera/mic** `permission.os.android` ([doc](media-permissions.md)): The site is allowed, but Android hasn't let Project B use the camera or microphone.
   start with `-platform=android`; the shell sends `{"t": "navigate", "text": "https://os.test/call"}`; wait for the page to load; fire `permission camera`; click the button **Always allow**; fire `mediaOS refuse camera`; fire `permission camera`.
 - **Page full screen** `page.fullscreen` ([doc](daily-driver.md#video-full-screen)): A page, such as a video, asks to fill the screen; the shell draws nothing.
-  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `pageFullscreen `.
+  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `pageFullscreen`.
 - **Menu** `menu.mobile` ([doc](shells.md#the-mobile-shell)): A tap on ⋯ in the Mobile bar.
   on a phone; click the button **Menu**.
 - **Menu: Workspaces** `menu.mobile.workspaces` ([doc](workspaces.md)): Workspaces in the ⋯ menu, which shows when there are two or more workspaces, lists them so new tabs can open in another.
@@ -382,7 +382,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Download details** `downloads.details` ([doc](daily-driver.md#downloads)): The person opens a download row's details: source address, Copy link, folder.
   fire `download https://example.com/files/quarterly-report.zip`; click the button **Downloads**; wait 1500 ms; click the button **Details of quarterly-report.zip**.
 - **Failed download row** `downloads.failed` ([doc](daily-driver.md#downloads)): A running download fails and its row says why, with Retry.
-  fire `download https://example.com/files/broken.zip`; fire `downloadsStall `; fire `downloadsFail `; click the button **Downloads**.
+  fire `download https://example.com/files/broken.zip`; fire `downloadsStall`; fire `downloadsFail`; click the button **Downloads**.
 - **Update ready** `update.ready` ([doc](updates.md#the-notice)): A downloaded release is ready to relaunch into: Standard shows a card over the page's bottom-left corner with Later and Relaunch; Mobile a bar over the toolbar with Later and Install; Minimal a Relaunch to update button; Curve a Relaunch to update row in the sidebar; Terminal "ready" and Relaunch at the end of its prompt line; Fox a bar with Relaunch to update; Mobile (native) an Install update row in its menu.
   Not brought up yet: needs launch with -version=0.3.6 -releases=<server> -app=<path> as in shell/e2e/update-notice.cjs
 - **New tab: open folder card** `newtab.folder` ([doc](bookmark-folders.md#on-the-mobile-web-shell)): A tap on a folder's tile on the new tab page opens a card under its row with what the folder holds and Open all.
@@ -431,7 +431,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Page prompt** `page.dialog.prompt` ([doc](daily-driver.md#javascript-dialogs)): A page calls prompt() and waits for typed text.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `prompt Name?`.
 - **Leave site?** `page.dialog.beforeunload` ([doc](daily-driver.md#javascript-dialogs)): A page with unsaved changes asks before it is left.
-  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `beforeunload `.
+  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `beforeunload`.
 - **Reload site?** `page.dialog.beforeunload.reload` ([doc](daily-driver.md#javascript-dialogs)): A page with unsaved changes asks before it is reloaded.
   Not brought up yet: mock openDialog never sets Reload (core/mockengine/dialogs.go:38)
 - **HTTP sign-in** `page.dialog.signin` ([doc](daily-driver.md#sign-in-to-a-site)): A site asks for a username and password (HTTP auth).
@@ -503,7 +503,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **File chooser** `file.chooser` ([doc](daily-driver.md#file-upload)): A page asks for a file to upload; the system panel opens.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `chooseFile /tmp`.
 - **Print panel** `print.panel` ([doc](daily-driver.md#printing)): A page calls window.print(); the engine's print panel opens.
-  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `print `.
+  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `print`.
 - **Add extension** `extensions.install` ([doc](extensions.md#the-ui)): An extension install, from the store or a package, waits for the person's yes.
   Not brought up yet: needs the Extensions flag, the mock store (tools/fetch-extensions.sh), and /mock/extensions/fire choose plus Settings › Install package…
 - **Remove extension** `extensions.remove` ([doc](extensions.md#the-ui)): An extension asks to remove itself, or a removal waits for an answer in the shell.
@@ -600,7 +600,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Can't reach host** `notice.failed.other` ([doc](daily-driver.md#error-pages-and-certificate-warnings)): A load fails for any other reason (refused, unreachable, too many redirects, bad response, blocked port, missing file).
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `fail refused ERR_CONNECTION_REFUSED`.
 - **Page crashed** `notice.crashed` ([doc](daily-driver.md#error-pages-and-certificate-warnings)): The page's renderer crashed.
-  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `crash `.
+  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `crash`.
 - **Site blocked by policy** `notice.blocked` ([doc](daily-driver.md#error-pages-and-certificate-warnings)): The person goes to a host that policy blocks.
   start with `-block=blocked.test`; the shell sends `{"t": "navigate", "text": "https://www.blocked.test/secret"}`; wait 500 ms.
 - **Certificate expired** `notice.certificate.expired` ([doc](daily-driver.md#error-pages-and-certificate-warnings)): A site's certificate has expired.
