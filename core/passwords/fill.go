@@ -12,6 +12,7 @@ import (
 	"golang.org/x/net/publicsuffix"
 
 	"projectb/forms"
+	"projectb/sites"
 	"projectb/store"
 	"projectb/timeline"
 )
@@ -283,7 +284,7 @@ func (f *Filler) pressed(stamp forms.Stamp, p forms.Pressed) {
 	f.next++
 	site := stamp.Origin
 	if u, err := url.Parse(stamp.Origin); err == nil && u.Host != "" {
-		site = u.Host
+		site = sites.Name(u.Host)
 	}
 	was := f.open
 	if logins == nil {

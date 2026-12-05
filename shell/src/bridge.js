@@ -2,6 +2,7 @@
 // with each message. Nothing else knows. Each page has a channel: 'shell' for every
 // shell (through @/sdk/shell.js), 'settings' or 'picker'.
 
+import { learnNames } from '@/names.js';
 import { timeline } from '@/timeline.js';
 
 export function bridge(channel) {
@@ -12,7 +13,11 @@ export function bridge(channel) {
     },
     // listen calls onMessage for each message and onOpen once we can talk.
     listen(onMessage, onOpen) {
-      window.__shellReceive = (json) => onMessage(JSON.parse(json));
+      window.__shellReceive = (json) => {
+        const msg = JSON.parse(json);
+        learnNames(msg);
+        onMessage(msg);
+      };
       onOpen();
     },
   };

@@ -1,4 +1,5 @@
 <script setup>
+import { addressOf, shownAddress } from '@/names.js';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { activeTab, focusPage, isNewTab, send, state, tabLabel } from '@/sdk/vue.js';
 import { hasSite, openSiteSettings, siteMark } from '@/sdk/sites.js';
@@ -76,7 +77,7 @@ function onKeydown(e) {
     move(e.key === 'ArrowDown' ? 1 : -1);
   } else if (e.key === 'Escape') {
     e.preventDefault();
-    text.value = activeTab.value.url;
+    text.value = shownAddress(activeTab.value.url);
     input.value?.blur();
     focusPage();
   }
@@ -87,7 +88,7 @@ function go(target) {
   if (value === '') return;
   text.value = value;
   close();
-  send({ t: 'navigate', text: value, typed: true });
+  send({ t: 'navigate', text: addressOf(value, activeTab.value.url), typed: true });
   input.value?.blur();
   focusPage();
 }
@@ -102,7 +103,7 @@ function onBlur() {
   focused.value = false;
   searching = false;
   close();
-  text.value = activeTab.value.url;
+  text.value = shownAddress(activeTab.value.url);
 }
 
 onMounted(() => {
@@ -123,7 +124,7 @@ function activated() {
   if (heirAsked.value) return;
   searching = false;
   close();
-  text.value = activeTab.value.url;
+  text.value = shownAddress(activeTab.value.url);
   if (activeTab.value.url === '' && input.value) {
     send({ t: 'focusShell' });
     input.value.focus();

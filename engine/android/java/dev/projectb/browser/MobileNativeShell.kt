@@ -305,6 +305,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     override fun receive(json: String) {
         val m = JSONObject(json)
+        SiteNames.learn(m)
         when (m.optString("t")) {
             "snapshot" -> {
                 take(m)
@@ -465,6 +466,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val url = tab?.optString("url") ?: ""
         if (!editing && address.text.toString() != host(url)) address.setText(host(url))
         address.atRest = !editing
+        address.siteHost = url.startsWith("http://") || url.startsWith("https://")
         val page = tab?.optString("page") ?: ""
         if (page.isNotEmpty() && editing) leave()
         ours.visibility = if (page.isNotEmpty()) VISIBLE else GONE
@@ -1169,7 +1171,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val current = m.optInt("current")
         // At most 12, as the web shell's (HISTORY_ROWS): Show full history has the rest.
         val indexes = (if (side == "back") (current - 1 downTo 0) else (current + 1 until entries.length())).take(12)
-        val host = { u: String -> u.replace(Regex("^https?://(www\\.)?"), "").trimEnd('/') }
+        val host = { u: String -> SiteNames.shown(u).replace(Regex("^https?://(www\\.)?"), "").trimEnd('/') }
         val rows = indexes.map { i ->
             val e = entries.getJSONObject(i)
             val url = e.optString("url")
@@ -1310,7 +1312,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (sheet.isNotEmpty()) open("")
         send(JSONObject().put("t", "focusShell"))
         backClosesNow()
-        address.setText(activeTab()?.optString("url") ?: "")
+        address.setText(SiteNames.shown(activeTab()?.optString("url") ?: ""))
         // After the tap that focused it has placed the cursor: the whole address, as on the web.
         address.post { if (editing) address.selectAll() }
         draw()
@@ -1385,7 +1387,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     private fun go(text: String) {
         if (text.isBlank()) return
-        send(JSONObject().put("t", "navigate").put("text", text.trim()))
+        send(JSONObject().put("t", "navigate").put("text", SiteNames.addressOf(text.trim(), activeTab()?.optString("url") ?: "")))
         leave()
     }
 
@@ -1474,7 +1476,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (url.isEmpty()) return ""
         val u = android.net.Uri.parse(url)
         return if ((u.scheme == "http" || u.scheme == "https") && u.host != null) {
-            u.host!!.removePrefix("www.") + if (u.port != -1) ":${u.port}" else ""
+            SiteNames.name(u.host!!).removePrefix("www.") + if (u.port != -1) ":${u.port}" else ""
         } else {
             url
         }
@@ -1486,12 +1488,20 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
      */
     private class AddressField(context: Context) : EditText(context) {
         /**
-         * Not being edited: a host too long for the pill ends in an ellipsis, as the web Mobile
-         * shell's does, and the status word beside it stays whole. A TextView ellipsizes only
+         * Not being edited: a host too long for the pill starts with an ellipsis (siteHost), as
+         * the web Mobile shell's does, and the status word beside it stays whole. A TextView ellipsizes only
          * text it can't edit, so the field draws the cut host itself; its text stays whole, for
          * TalkBack, Copy and the drivers. While editing, the field scrolls as before.
          */
         var atRest = false
+            set(v) { if (field != v) { field = v; invalidate() } }
+
+        /**
+         * The text at rest is a site's host, cut from its start when too long, so its end, which
+         * names who owns it, always shows (docs/ux-guide.md, Site names); any other address is
+         * cut at its end.
+         */
+        var siteHost = false
             set(v) { if (field != v) { field = v; invalidate() } }
 
         override fun onDraw(canvas: android.graphics.Canvas) {
@@ -1500,7 +1510,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             // the field's watchers among them would ask for another draw from each draw.
             val words = text.toString()
             if (atRest && words.isNotEmpty() && room > 0 && paint.measureText(words) > room) {
-                val cut = android.text.TextUtils.ellipsize(words, paint, room, android.text.TextUtils.TruncateAt.END)
+                val cut = android.text.TextUtils.ellipsize(words, paint, room, if (siteHost) android.text.TextUtils.TruncateAt.START else android.text.TextUtils.TruncateAt.END)
                 paint.color = currentTextColor
                 canvas.drawText(cut, 0, cut.length, (scrollX + compoundPaddingLeft).toFloat(), (scrollY + baseline).toFloat(), paint)
                 return

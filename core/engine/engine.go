@@ -289,6 +289,10 @@ type Engine interface {
 	// process, time, signal, Chromium's message and the crashing thread's frames. "" for
 	// none.
 	CrashDumps(newest int) string
+	// SiteName is the name a site's host shows by (docs/ux-guide.md, "Site names"): host,
+	// as an address has it, in its own letters when the engine's spoof check passes, else
+	// unchanged, so a lookalike keeps its xn-- form. Any goroutine.
+	SiteName(host string) string
 	// DownloadURL downloads url as tab's page would, through the Save panel when saveAs;
 	// tab 0 downloads it as the browser's own. It says it comes from referrer, the page
 	// the download first came from, as Retry has it; "" in a tab is the page of the tab's

@@ -233,6 +233,7 @@ var starters []func(a *App, e engine.Engine, cfg Config)
 // Start builds everything, on the main thread. The caller then gives the returned App
 // to the engine as its listener.
 func Start(e engine.Engine, cfg Config) *App {
+	sites.SetNamer(e.SiteName)
 	e.OpenProfile(cfg.ProfileDir)
 	a := &App{passkeysChanged: func() {}, System: cfg.System, profiles: cfg.Profiles, startedIn: map[engine.DownloadID]engine.WindowID{}, dir: cfg.ProfileDir}
 	a.Crash = crash.New(cfg.ProfileDir, cfg.CrashReports, e.ExitReason)

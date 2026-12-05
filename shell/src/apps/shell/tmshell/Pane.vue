@@ -1,4 +1,5 @@
 <script setup>
+import { hostName } from '@/names.js';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { isNewTab, keyLabel, send, state, tabLabel } from '@/sdk/vue.js';
 import { close, shown, smallest, split, zoom, zoomed } from './panes.js';
@@ -17,7 +18,7 @@ const tab = computed(() => state.tabs.find((t) => t.id === props.id));
 // A site's question about this pane's page, drawn while the pane is the active one.
 const asking = computed(() => promptFor(state, props.id));
 const active = computed(() => props.id === state.active);
-const host = computed(() => (tab.value.title && tab.value.url ? new URL(tab.value.url).host : ''));
+const host = computed(() => (tab.value.title && tab.value.url ? hostName(tab.value.url) : ''));
 const status = computed(() => {
   const t = tab.value;
   if (t.blocked) return 'Blocked';

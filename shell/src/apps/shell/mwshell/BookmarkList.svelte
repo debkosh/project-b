@@ -1,4 +1,5 @@
 <script>
+  import { hostName } from '@/names.js';
   import { showingFolders, state as go } from '@/sdk/svelte.svelte.js';
   import { bookmarksUnder, hasFolder, inFolder, path } from '@/ui/bookmarks.js';
   import Icon from './Icon.svelte';
@@ -23,7 +24,7 @@
 
   function host(url) {
     try {
-      return new URL(url).host.replace(/^www\./, '') || url;
+      return hostName(url).replace(/^www\./, '') || url;
     } catch {
       return url;
     }

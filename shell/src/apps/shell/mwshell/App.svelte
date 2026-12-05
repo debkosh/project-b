@@ -1,4 +1,5 @@
 <script>
+  import { shownAddress } from '@/names.js';
   import { closeInnermost } from '@/ui/escape.js';
   import { tick } from 'svelte';
   import { activeTab, connect, drag, focusPage, foldersAtATime, goToHistory, historyRows, listHistory, page, searchBookmarks, send, setFrame, shell, showingFolders, state as go } from '@/sdk/svelte.svelte.js';
@@ -132,7 +133,7 @@
     const side = historySide;
     if (!side || go.history === historyBefore || go.history?.tab !== go.active) return;
     const id = go.active;
-    const host = (url) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+    const host = (url) => shownAddress(url).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
     const rows = historyRows(go.history, id, side).map((e) => ({ key: e.index, flush: true, label: e.title || host(e.url), detail: e.title ? host(e.url).split('/')[0] : '', run: () => goToHistory(id, e.index) }));
     untrack(() => {
       historySide = '';
@@ -343,7 +344,7 @@
     hold({
       label: 'Address actions',
       head: tab.title || tab.url,
-      sub: tab.title ? tab.url.replace(/^https?:\/\/(www\.)?/, '') : '',
+      sub: tab.title ? shownAddress(tab.url).replace(/^https?:\/\/(www\.)?/, '') : '',
       rows: [
         tab.url && { icon: 'copy', label: 'Copy link', run: () => {
           send({ t: 'copyText', text: tab.url });

@@ -9,6 +9,7 @@
 // store as Svelte's are, and useTints (useTints.js) makes it a Vue ref.
 
 import { env } from '@debkosh/gulal';
+import { hostName } from '@/names.js';
 
 // Each painted palette's environments, one per background a colour sits on and the contrast
 // its letters reach for, by both.
@@ -76,10 +77,11 @@ function hex(c) {
   return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : undefined;
 }
 
-// siteHost is the text a site's colour comes from: its host in lower case, without www.
+// siteHost is the text a site's colour and letter come from: its host by the name it shows
+// by (names.js), in lower case, without www.
 export function siteHost(url) {
   try {
-    return new URL(url).host.toLowerCase().replace(/^www\./, '') || url;
+    return hostName(url).toLowerCase().replace(/^www\./, '') || url;
   } catch {
     return url || '';
   }
