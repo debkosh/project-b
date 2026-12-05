@@ -609,12 +609,13 @@
     font-weight: 600;
   }
 
+  /* Failed, Crashed or Blocked is a page's state, not a danger: muted, as a tag is. */
   .status {
     flex: none;
     padding: 2px 8px;
-    border: 1px solid var(--danger);
+    border: 1px solid var(--line);
     border-radius: 10px;
-    color: var(--danger);
+    color: var(--muted);
     font-size: calc(12 * var(--capped-rem) / 16);
   }
 
