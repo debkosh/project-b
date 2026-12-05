@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**305 screens, 62 not yet brought up by the runner.**
+**308 screens, 62 not yet brought up by the runner.**
 
 ## Pages
 
@@ -14,6 +14,10 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone.
 - **New tab: Frequently visited** `newtab.frequent` ([doc](daily-driver.md#a-new-tab)): A new tab opens after some sites have been visited, so they show as tiles at the top.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/one"}`; wait for the page to load; the shell sends `{"t": "newTab"}`.
+- **New tab: Tiles** `newtab.density.tiles` ([doc](design-system.md#on-a-phone)): Density set to Tiles: the new tab page's sites and bookmarks as large tiles, four to a row.
+  on a phone; the shell sends `{"t": "setPref", "name": "density", "value": "tiles"}`; the shell sends `{"t": "navigate", "text": "https://example.com/one"}`; wait for the page to load; the shell sends `{"t": "newTab"}`.
+- **New tab: List** `newtab.density.list` ([doc](design-system.md#on-a-phone)): Density set to List: every section of the new tab page as one-line rows.
+  on a phone; the shell sends `{"t": "setPref", "name": "density", "value": "list"}`; the shell sends `{"t": "navigate", "text": "https://example.com/one"}`; wait for the page to load; the shell sends `{"t": "newTab"}`.
 - **New tab: Recently closed** `newtab.closed` ([doc](daily-driver.md#tabs-come-back-and-closed-ones-reopen)): A new tab shows up to three tabs closed lately, each a row that reopens it.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/closed"}`; wait for the page to load; click the button **Tabs**; click the button **/^Close /**; click the button **/^Recently closed/**.
 - **New tab: Bookmarks** `newtab.bookmarks` ([doc](bookmark-folders.md#on-the-mobile-web-shell)): A new tab shows the bookmarks as tiles while Bookmarks › On the new tab page is on, as it is from the start.
@@ -44,6 +48,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   fire `passkey create own user=asha`; wait 300 ms; the shell sends `{"t": "answerPasskey", "id": 1, "action": "own", "text": ""}`; wait 300 ms; fire `menu app.settings`; click the button **/^Passwords/**; click the button **Passkeys**.
 - **Settings: Appearance** `settings.appearance` ([doc](settings.md#sections)): Someone opens Appearance: theme, frame colour, tab layout or address bar, shell, menu bar.
   fire `menu app.settings`; click the button **/^Appearance/**.
+- **Appearance: Density** `settings.appearance.density` ([doc](design-system.md#on-a-phone)): On a phone, Appearance's Density: Compact, Tiles or List, how much the new tab page and the lists fit.
+  on a phone; fire `menu app.settings`; click the button **/^Appearance/**.
 - **Settings: Start and search** `settings.start` ([doc](daily-driver.md#search-engines-and-one-suggestion-source)): Someone opens Start and search: what opens at start, and the search engine.
   fire `menu app.settings`; click the button **/^Start and search/**.
 - **Settings: Workspaces** `settings.workspaces` ([doc](workspaces.md)): Someone opens Workspaces in Settings, or holds a workspace chip on a phone.
