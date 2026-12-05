@@ -102,6 +102,18 @@ guide has the rules every feature follows.
   2026-11-18: "it should show the stuff we have built so shell and keyboard stays".
   [onboarding.md](onboarding.md).
 
+## Every screen is in the catalogue
+
+- **Each screen, sheet, popup, menu, notice, dialog and page we design has an entry** in
+  `shell/e2e/screens.json`: what it is, when a person sees it in plain words, and the steps
+  that bring it up on the mock engine. A refresh of the UI starts from that list, so nothing
+  designed once is forgotten. The runner shows every entry in every shell, light and dark, and
+  writes which shells showed it (`build/screens/<shell>.json`); `test.sh mock` fails when the
+  code has a kind no entry covers. A new screen lands with its entry, and ux reviews the
+  words. 2026-12-01: "we should keep a repository for every screen we ever design not the
+  exact screenshots but the exact steps to get to that page... this is basically the log of
+  every ui in our app".
+
 ## Mocks
 
 - Two to four options, each with why it is good and what it costs, and a recommendation.
