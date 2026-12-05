@@ -245,6 +245,10 @@ void PageTab::SendToPage(const std::string& json) {
 }
 
 PageTab::~PageTab() {
+  // A dialog the page still shows goes with it. Content cancels a page's dialogs as it
+  // is destroyed only through its delegate, which goes first, below: one left open kept
+  // its page in Dialogs' list after the page was gone.
+  Dialogs::Get()->CancelDialogs(contents_.get(), /*reset_state=*/true);
   // Tearing down the WebContents finishes its pending navigations, which would
   // otherwise arrive here mid-destruction.
   contents_->SetDelegate(nullptr);
