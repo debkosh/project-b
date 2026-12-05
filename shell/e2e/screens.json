@@ -5415,7 +5415,7 @@
   ],
   "shows": {
    "role": "status",
-   "name": "Length, 20 characters"
+   "name": "/^20$/"
   }
  },
  {
@@ -5459,7 +5459,7 @@
   ],
   "shows": {
    "role": "status",
-   "name": "Length, 6 characters"
+   "name": "/^6$/"
   }
  },
  {
@@ -5549,7 +5549,7 @@
   ],
   "shows": {
    "role": "status",
-   "name": "Length, 20 characters"
+   "name": "/^20$/"
   }
  },
  {
