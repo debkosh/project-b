@@ -494,7 +494,8 @@ type Listener interface {
 	// mailto:, intent:). The engine drops every navigation to one, and tells of none started
 	// without a user gesture or in a frame, nor of a redirect to the app's own. A redirect
 	// to another app's is told when a press started the navigation, as a tapped short link
-	// reaches an app.
+	// reaches an app; and on Android, one a page's script goes to as it loads, within 15
+	// seconds of the press that led to the page (docs/outside-links.md).
 	AppLink(tab TabID, url string)
 	// NavigationFailed says why, as one of the Failure words, and code is the engine's
 	// own name for it, only to show. detail is what the engine knows of the failed load,

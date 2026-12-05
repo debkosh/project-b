@@ -74,8 +74,9 @@ app's own, `project-b:`, or another app's ([outside-links.md](outside-links.md))
   is dropped unheard, so a page can't open one by itself ([sync.md](sync.md#the-link)).
 - A navigation to a scheme the engine doesn't load, another app's (`tel:`, `mailto:`,
   `intent:`), goes nowhere and the tab stays where it was. One a user's gesture started at the
-  top of a tab's page is told as `AppLink`, a redirect it led to too; a frame's or one with no
-  gesture is dropped unheard ([outside-links.md](outside-links.md)).
+  top of a tab's page is told as `AppLink`, a redirect it led to too, and on Android one its
+  page's script goes to as it loads, within 15 seconds of the press; a frame's or one no press
+  led to is dropped unheard ([outside-links.md](outside-links.md)).
 - `Key` is asked synchronously, before a page sees the key and again if the page didn't use
   it, as a Windows virtual-key code with our modifier bits.
 - The block rules apply to every request a page makes, not just its navigation: frames,
