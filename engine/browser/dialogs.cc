@@ -186,6 +186,8 @@ bool Dialogs::HandleJavaScriptDialog(content::WebContents* web_contents,
   return false;
 }
 
+// A cancelled dialog is answered no, as Chrome's dialogs answer theirs: the page waits on
+// its answer, and a beforeunload's must be given before its page goes.
 void Dialogs::CancelDialogs(content::WebContents* web_contents, bool reset_state) {
   std::vector<int64_t> gone;
   for (auto& [id, pending] : pending_) {
@@ -194,10 +196,10 @@ void Dialogs::CancelDialogs(content::WebContents* web_contents, bool reset_state
     }
   }
   for (int64_t id : gone) {
-    pending_.erase(id);
     hooks::Args args;
     args.Int(id);
     hooks::Fire(PB_EVENT_DIALOG_CLOSED, args);
+    Answer(id, false, std::string());
   }
 }
 

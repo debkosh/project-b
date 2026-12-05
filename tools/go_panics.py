@@ -11,8 +11,6 @@ ASKED = ("panic: ProjectB.panic, asked for over DevTools",)
 CHROMIUM_ASKED = {
     # The crash parts crash a page's renderer on purpose, through a debug URL.
     "third_party/blink/common/chrome_debug_urls.cc": "a renderer crashed on purpose",
-    # Dangling pointers found at exit: platforms' to fix. Remove this line once it lands.
-    "base/allocator/partition_alloc_support.cc": "dangling pointers at exit, platforms' to fix",
 }
 
 # [1202/163345.276969:FATAL:third_party/blink/common/chrome_debug_urls.cc:218] on the desktop;
