@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**305 screens, 62 not yet brought up by the runner.**
+**304 screens, 62 not yet brought up by the runner.**
 
 ## Pages
 
@@ -253,8 +253,6 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**; hold the tab; click the menuitem **Add to group**.
 - **Group sheet** `sheet.group` ([doc](groups.md#tab-groups)): A tap on the group's dot in the strip, or on a group's card in the switcher: its name, colours, tabs, New tab, Ungroup and Close group.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**; wait for the group **/^Group /**; click the button **/^Group /**.
-- **Custom colour** `sheet.customColour` ([doc](design-system.md#on-a-phone)): The + after the swatches in a group's sheet opens a hue slider, five shades and a hex field over the group's sheet.
-  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**; wait for the group **/^Group /**; click the button **/^Group /**; click the button **Custom colour**.
 - **Tab actions** `hold.count` ([doc](shells.md#the-mobile-shell)): A hold on the tab count: New tab, New tab in group (only while in a group), and Close this tab.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; hold the button **Tabs**.
 - **Address actions** `hold.address` ([doc](shells.md#the-mobile-shell)): A hold on the address in the Mobile bar, while a page shows.

@@ -3788,62 +3788,6 @@
   }
  },
  {
-  "id": "sheet.customColour",
-  "kind": "sheet",
-  "name": "Custom colour",
-  "when": "The + after the swatches in a group's sheet opens a hue slider, five shades and a hex field over the group's sheet.",
-  "doc": "docs/design-system.md#on-a-phone",
-  "covers": [],
-  "steps": [
-   {
-    "phone": true
-   },
-   {
-    "send": {
-     "t": "navigate",
-     "text": "https://example.com/article"
-    }
-   },
-   {
-    "wait": "loaded"
-   },
-   {
-    "fire": [
-     "contextMenu",
-     "https://example.com/linked/one"
-    ]
-   },
-   {
-    "click": {
-     "role": "menuitem",
-     "name": "In group"
-    }
-   },
-   {
-    "wait": {
-     "role": "group",
-     "name": "/^Group /"
-    }
-   },
-   {
-    "click": {
-     "role": "button",
-     "name": "/^Group /"
-    }
-   },
-   {
-    "click": {
-     "role": "button",
-     "name": "Custom colour"
-    }
-   }
-  ],
-  "shows": {
-   "role": "dialog",
-   "name": "Custom colour"
-  }
- },
- {
   "id": "hold.count",
   "kind": "sheet",
   "name": "Tab actions",
