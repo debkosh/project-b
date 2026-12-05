@@ -1,0 +1,10 @@
+threads 1
+load_ms 127.289
+rss_after_load_MB 733
+first_sentence_words 1 ms 57.3946
+first_300_words_ms 395.511
+all_words 4 ms 406.835 words_per_s 9.832
+all_as_html_ms 379.976
+peak_rss_MB 782
+sample_first: Bicycles are small non-motorized vehicles powered by human pedal.In Chinese, "bicycle" usually refers to two-wheeled front and rear bicycles, but there are also three-wheeled or single-wheeled.The average person's daily cycling speed is about 15-25 kilometers (9.
+sample_html: <p>Bicycles are small non-motorized vehicles powered by human pedal.In Chinese, "bicycle" usually refers to two-wheeled front and rear bicycles, but there are also three-wheeled or single-wheeled.The average person's daily cycling speed is about 15-25 kilometers (9.3-15.5 miles), and trained athlete

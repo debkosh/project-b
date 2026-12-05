@@ -1,0 +1,10 @@
+threads 1
+load_ms 110.346
+rss_after_load_MB 558
+first_sentence_words 1 ms 44.771
+first_300_words_ms 334.852
+all_words 4 ms 341.345 words_per_s 11.7184
+all_as_html_ms 330.103
+peak_rss_MB 593
+sample_first: Bicycles are small, non-motor vehicles powered by human-powered push-and-pull pedals.The "bicycle" in Chinese usually refers to a two-wheeled bicycle with two rounds, but there are also three or single wheels.The average person rides about 15-25 kilometers per hour (9.
+sample_html: <p>Bicycles are small, non-motor vehicles powered by human-powered push-pocked pedals.The "bicycle" in Chinese usually refers to a two-wheeled bicycle with two rounds, but there are also three or single wheels.The average person rides about 15-25 kilometers per hour (9.3-15.5 miles) per hour, and tr

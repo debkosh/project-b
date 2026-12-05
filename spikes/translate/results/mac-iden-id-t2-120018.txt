@@ -1,0 +1,10 @@
+threads 2
+load_ms 51.2989
+rss_after_load_MB 219
+first_sentence_words 24 ms 33.8318
+first_300_words_ms 147.326
+all_words 1887 ms 400.262 words_per_s 4714.41
+all_as_html_ms 444.805
+peak_rss_MB 376
+sample_first: Bicycles (from French: vélocipède) are two- or three-wheeled vehicles that have handlebars, seating, and a pair of leg-driven pedals to run them.
+sample_html: <p>Bicycles (from French: vélocipède) are two- or three-wheeled vehicles that have handlebars, seating, and a pair of leg-driven pedalers to run them. This object is sometimes called also a wind train <a href="#x">or</a> wind <a href="#x">wheel</a> (from the Hokkien Medan language, simple Chinese:

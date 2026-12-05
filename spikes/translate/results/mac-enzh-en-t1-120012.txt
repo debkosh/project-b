@@ -1,0 +1,10 @@
+threads 1
+load_ms 116.792
+rss_after_load_MB 549
+first_sentence_words 30 ms 48.5403
+first_300_words_ms 326.568
+all_words 2022 ms 1420.16 words_per_s 1423.78
+all_as_html_ms 1428.59
+peak_rss_MB 603
+sample_first: 自行车,也称为踏板自行车、自行车、推式自行车或自行车,是一种由人为驱动或机动辅助、踏板驱动、单轨的车辆,两个轮子固定在车架上,一个在另一处后面。
+sample_html: <p>自行车,也称为踏板自行车、自行车、推式自行车或自行车,<a href="#x">是一种由人为驱动或由电机辅助、踏板驱动、单轨行驶的车辆,</a>两轮紧贴在车架上,另一辆则位于另一侧。 骑自行车的人被称为骑自行车者或骑自行车的人�

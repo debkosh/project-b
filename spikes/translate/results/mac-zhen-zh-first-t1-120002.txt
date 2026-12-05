@@ -1,0 +1,11 @@
+threads 1
+load_ms 129.491
+rss_after_load_MB 736
+first_sentence_words 0 ms 0.014375
+first_300_words_ms 17.4141
+all_words 1 ms 16.9487 words_per_s 59.0015
+all_as_html_ms 16.3701
+peak_rss_MB 737
+sample_first: 
+sample_html: <p>Bicycles are small non-motorized vehicles powered by human pedal.</p>
+

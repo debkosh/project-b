@@ -1,0 +1,10 @@
+threads 1
+load_ms 54.2338
+rss_after_load_MB 220
+first_sentence_words 30 ms 21.6338
+first_300_words_ms 157.611
+all_words 2022 ms 663.518 words_per_s 3047.39
+all_as_html_ms 667.591
+peak_rss_MB 253
+sample_first: Sebuah sepeda, juga disebut siklus pedal, sepeda, push-bike atau siklus, adalah bertenaga manusia atau motor-dibantu, pedal-driven, kendaraan single-track, dengan dua roda yang melekat pada bingkai, satu di belakang yang lain.
+sample_html: <p>Sebuah sepeda, juga disebut siklus pedal, sepeda, push-sepeda atau siklus, adalah <a href="#x">bertenaga</a> manusia atau motor-dibantu, pedal-driven, single-track <a href="#x">kendaraan, dengan</a> dua roda yang melekat pada bingkai, satu di belakang yang lain. Seorang pengendara sepeda disebut 
