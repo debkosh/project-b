@@ -3446,7 +3446,8 @@
    {
     "send": {
      "t": "createWorkspace",
-     "text": "Work"
+     "text": "Work",
+     "color": "#5b7fd6"
     }
    },
    {
@@ -4180,7 +4181,8 @@
    {
     "send": {
      "t": "createWorkspace",
-     "text": "Work"
+     "text": "Work",
+     "color": "#5b7fd6"
     }
    },
    {
@@ -4221,7 +4223,8 @@
    {
     "send": {
      "t": "createWorkspace",
-     "text": "Work"
+     "text": "Work",
+     "color": "#5b7fd6"
     }
    },
    {
@@ -4262,7 +4265,8 @@
    {
     "send": {
      "t": "createWorkspace",
-     "text": "Work"
+     "text": "Work",
+     "color": "#5b7fd6"
     }
    },
    {
@@ -4329,7 +4333,8 @@
    {
     "send": {
      "t": "createWorkspace",
-     "text": "Work"
+     "text": "Work",
+     "color": "#5b7fd6"
     }
    },
    {

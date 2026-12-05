@@ -236,7 +236,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Menu** `menu.mobile` ([doc](shells.md#the-mobile-shell)): A tap on ⋯ in the Mobile bar.
   on a phone; click the button **Menu**.
 - **Menu: Workspaces** `menu.mobile.workspaces` ([doc](workspaces.md)): Workspaces in the ⋯ menu, which shows when there are two or more workspaces, lists them so new tabs can open in another.
-  on a phone; the shell sends `{"t": "createWorkspace", "text": "Work"}`; click the button **Menu**; click the menuitem **Workspaces**.
+  on a phone; the shell sends `{"t": "createWorkspace", "text": "Work", "color": "#5b7fd6"}`; click the button **Menu**; click the menuitem **Workspaces**.
 - **Menu: More** `menu.more` ([doc](menus-shortcuts.md#the-shells-menu)): More at the bottom of the ⋯ menu shows the menu bar's menus (and their submenus) inside the sheet, with a row to go back.
   on a phone; click the button **Menu**; click the menuitem **More**.
 - **Site settings** `sheet.site` ([doc](site-features.md#the-site-panel)): A tap on the lock (or on Not secure) at the start of the address pill.
@@ -272,15 +272,15 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Group actions** `hold.group` ([doc](shells.md#the-mobile-shell)): A hold on a group's card in the switcher: Rename, Colour, Ungroup and Close group.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**; wait for the group **/^Group /**; the shell sends `{"t": "newTab"}`; wait for the region **New tab**; click the button **Tabs**; hold the button **/^Group /**.
 - **Colour** `hold.colour` ([doc](shells.md#the-mobile-shell)): Colour in a held group's or workspace's sheet lists the colours, with the current one ticked.
-  on a phone; the shell sends `{"t": "createWorkspace", "text": "Work"}`; click the button **Tabs**; hold the radio **Work**; click the menuitem **Colour**.
+  on a phone; the shell sends `{"t": "createWorkspace", "text": "Work", "color": "#5b7fd6"}`; click the button **Tabs**; hold the radio **Work**; click the menuitem **Colour**.
 - **Rename in a held sheet** `hold.rename` ([doc](shells.md#the-mobile-shell)): Rename in a held group's, workspace's or folder's sheet turns the sheet into a name field with Cancel and Save.
-  on a phone; the shell sends `{"t": "createWorkspace", "text": "Work"}`; click the button **Tabs**; hold the radio **Work**; click the menuitem **Rename**.
+  on a phone; the shell sends `{"t": "createWorkspace", "text": "Work", "color": "#5b7fd6"}`; click the button **Tabs**; hold the radio **Work**; click the menuitem **Rename**.
 - **Workspace actions** `hold.workspace` ([doc](workspaces.md)): A hold on a workspace chip in the switcher: Rename, Colour and Workspace settings.
-  on a phone; the shell sends `{"t": "createWorkspace", "text": "Work"}`; click the button **Tabs**; hold the radio **Work**.
+  on a phone; the shell sends `{"t": "createWorkspace", "text": "Work", "color": "#5b7fd6"}`; click the button **Tabs**; hold the radio **Work**.
 - **Link sheet** `sheet.link` ([doc](daily-driver.md#right-click)): A long press on a link in the page: New tab, In group, Copy link, Download and Share as tiles, then Copy link text.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`.
 - **Link sheet: Open in workspace** `sheet.link.workspaces` ([doc](daily-driver.md#right-click)): With two or more workspaces, Open in workspace in the link sheet lists them in the sheet's place.
-  on a phone; the shell sends `{"t": "createWorkspace", "text": "Work"}`; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **Open in workspace**.
+  on a phone; the shell sends `{"t": "createWorkspace", "text": "Work", "color": "#5b7fd6"}`; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **Open in workspace**.
 - **Image sheet** `sheet.image` ([doc](daily-driver.md#right-click)): A long press on an image in the page: its picture in the head, then New tab, Copy image, Download and Share, then Copy image address.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu …`.
 - **Linked image sheet** `sheet.linkedImage` ([doc](daily-driver.md#right-click)): A long press on an image that is a link: the link's tiles and then the image's, each row under its own heading.
