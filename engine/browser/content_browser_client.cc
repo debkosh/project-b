@@ -290,8 +290,10 @@ bool ContentBrowserClient::HandleExternalProtocol(
     content::RenderFrameHost* initiator_document,
     const net::IsolationInfo& isolation_info,
     mojo::PendingRemote<network::mojom::URLLoaderFactory>* out_factory) {
-  if (is_primary_main_frame && !is_in_fenced_frame_tree && has_user_gesture) {
-    events::OutsideLink(web_contents_getter.Run(), url);
+  content::WebContents* contents = web_contents_getter.Run();
+  if (is_primary_main_frame && !is_in_fenced_frame_tree &&
+      (has_user_gesture || events::PressStarted(contents))) {
+    events::OutsideLink(contents, url);
   }
   return true;
 }
