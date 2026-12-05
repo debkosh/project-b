@@ -4,7 +4,9 @@
 // per shell. An entry whose "shows" never comes fails, by its id and shell.
 //
 // Run: node shell/e2e/screens.cjs [entry id or shell id]...   (from the repo root, after
-// `npm run build` in shell/). With ids, only those entries or shells.
+// `npm run build` in shell/). With ids, only those entries or shells. --from=<entry id> starts
+// at that entry, in the catalogue's order, to carry on a run that was stopped: each entry ends
+// with a "done <id>" line, so the next one is the one after the log's last.
 //
 // The steps are data, the same for every shell and for the native one's runner
 // (tools/drive_android.py): send (a message to Go, as a shell sends it), fire (what a page or
@@ -78,9 +80,13 @@ async function step(s, entry, w, phone) {
 }
 
 (async () => {
-  const only = process.argv.slice(2);
+  const from = process.argv.slice(2).find((a) => a.startsWith('--from='))?.slice('--from='.length);
+  const only = process.argv.slice(2).filter((a) => !a.startsWith('--from='));
+  if (from && !entries.some((e) => e.id === from)) throw new Error(`--from: no entry ${from}`);
   const shells = registry.filter((s) => !s.native && (!only.some((o) => registry.some((r) => r.id === o)) || only.includes(s.id)));
-  const chosen = entries.filter((e) => !only.some((o) => entries.some((x) => x.id === o)) || only.includes(e.id));
+  const chosen = entries
+    .slice(from ? entries.findIndex((e) => e.id === from) : 0)
+    .filter((e) => !only.some((o) => entries.some((x) => x.id === o)) || only.includes(e.id));
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
@@ -130,6 +136,7 @@ async function step(s, entry, w, phone) {
       await page.close();
       await lib.stop();
     }
+    console.log(`done ${entry.id}`);
   }
   await browser.close();
   fs.writeFileSync(path.join(out, 'index.html'), gallery(chosen, shown));
