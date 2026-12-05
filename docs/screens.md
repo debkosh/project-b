@@ -508,8 +508,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   Not brought up yet: needs the Extensions flag, the mock store (tools/fetch-extensions.sh), and /mock/extensions/fire choose plus Settings › Install package…
 - **Remove extension** `extensions.remove` ([doc](extensions.md#the-ui)): An extension asks to remove itself, or a removal waits for an answer in the shell.
   Not brought up yet: Extensions flag and an installed extension needed
-- **Close group?** `dialog.closeGroup` ([doc](groups.md#tab-groups)): Closing a group of more than one tab (Close group… in its sheet, its card's ×, a swipe, or Close group when held) asks first: Close N tabs?
-  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**; wait for the group **/^Group /**; click the button **/^Group /**; click the button **Close group…**.
+- **Close group?** `dialog.closeGroup` ([doc](groups.md#tab-groups)): Closing a group of more than one tab (Close group… in its sheet's ⋮, its card's ×, a swipe, or Close group when held) asks first: Close N tabs?
+  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**; wait for the group **/^Group /**; click the button **/^Group /**; click the button **Group options**; click the menuitem **Close group…**.
 - **Delete folder?** `dialog.deleteFolder` ([doc](shells.md#the-mobile-shell)): Delete in a held folder's sheet asks first while the folder holds anything: Delete <folder> and all it holds?
   Not brought up yet: needs a bookmark folder with something in it (see hold.folder), then click menuitem Delete
 - **OS check: Save your passkey (Android)** `native.osCheck.passkey` ([doc](passkeys.md#the-device-check-coresystem)): Save on a passkey card asks the phone's screen lock or biometric to confirm it is the person: Save your passkey, with the site under it.
