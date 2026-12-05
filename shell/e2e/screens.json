@@ -3794,6 +3794,62 @@
   }
  },
  {
+  "id": "menu.group.options",
+  "kind": "menu",
+  "name": "Group options",
+  "when": "The ⋮ in a group's sheet: Rename, Colour with the seven swatches in one row, Ungroup and Close group… (Close group, with no question, for a group of one).",
+  "doc": "docs/groups.md#tab-groups",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/article"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "contextMenu",
+     "https://example.com/linked/one"
+    ]
+   },
+   {
+    "click": {
+     "role": "menuitem",
+     "name": "In group"
+    }
+   },
+   {
+    "wait": {
+     "role": "group",
+     "name": "/^Group /"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Group /"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Group options"
+    }
+   }
+  ],
+  "shows": {
+   "role": "menu",
+   "name": "Group options"
+  }
+ },
+ {
   "id": "hold.count",
   "kind": "sheet",
   "name": "Tab actions",
