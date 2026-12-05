@@ -3747,7 +3747,7 @@
   "id": "sheet.group",
   "kind": "sheet",
   "name": "Group sheet",
-  "when": "A tap on the group's dot in the strip, or on a group's card in the switcher: its name, colours, tabs, New tab, Ungroup and Close group.",
+  "when": "A tap on the up arrow in the group strip, or on a group's card in the switcher: one line with the group's colour, its name (tap to rename), + for a new tab and ⋮, then its tabs as rows, each with a ×.",
   "doc": "docs/groups.md#tab-groups",
   "covers": [],
   "steps": [

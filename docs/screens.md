@@ -251,7 +251,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**; hold the tab.
 - **Tab card menu: Add to group** `sheet.card.addToGroup` ([doc](groups.md#tab-groups)): Add to group in a card's menu lists the workspace's groups and New group.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**; hold the tab; click the menuitem **Add to group**.
-- **Group sheet** `sheet.group` ([doc](groups.md#tab-groups)): A tap on the group's dot in the strip, or on a group's card in the switcher: its name, colours, tabs, New tab, Ungroup and Close group.
+- **Group sheet** `sheet.group` ([doc](groups.md#tab-groups)): A tap on the up arrow in the group strip, or on a group's card in the switcher: one line with the group's colour, its name (tap to rename), + for a new tab and ⋮, then its tabs as rows, each with a ×.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**; wait for the group **/^Group /**; click the button **/^Group /**.
 - **Tab actions** `hold.count` ([doc](shells.md#the-mobile-shell)): A hold on the tab count: New tab, New tab in group (only while in a group), and Close this tab.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; hold the button **Tabs**.
