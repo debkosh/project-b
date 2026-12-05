@@ -3242,6 +3242,12 @@
     }
    },
    {
+    "wait": {
+     "role": "tab",
+     "name": "/example\\.org/"
+    }
+   },
+   {
     "wait": "loaded"
    },
    {
@@ -3251,10 +3257,10 @@
     }
    },
    {
-    "fire": [
-     "menu",
-     "tab.close"
-    ]
+    "click": {
+     "role": "button",
+     "name": "/^Close .*example\\.com/"
+    }
    },
    {
     "wait": {
