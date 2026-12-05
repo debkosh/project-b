@@ -53,6 +53,21 @@ func Name(host string) string {
 	return shown
 }
 
+// Address is an address as a list shows it whole: its host by its Name, the rest as it is,
+// as the shells' shownAddress does. An address with no host is given back as it is.
+func Address(u string) string {
+	at := strings.Index(u, "://")
+	if at < 0 || !strings.Contains(strings.ToLower(u), "xn--") {
+		return u
+	}
+	start := at + 3
+	end := start + strings.IndexAny(u[start:]+"/", "/?#")
+	if i := strings.LastIndexByte(u[start:end], '@'); i >= 0 {
+		start += i + 1
+	}
+	return u[:start] + Name(u[start:end]) + u[end:]
+}
+
 // idnHost is a run of a host's letters with an xn-- label in it, as an address in a message
 // has one.
 var idnHost = regexp.MustCompile(`(?i)[a-z0-9.-]*xn--[a-z0-9.-]*`)
