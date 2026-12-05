@@ -15,6 +15,7 @@ import (
 	"projectb/engine"
 
 	"projectb/history"
+	"projectb/sites"
 	"projectb/tabs"
 )
 
@@ -593,18 +594,20 @@ func historyRows(entries []history.Entry) []Row {
 	return rows
 }
 
+// orURL is a row's title: the page's, or its address with the host by its name.
 func orURL(title, u string) string {
 	if title != "" {
 		return title
 	}
-	return u
+	return sites.Address(u)
 }
 
-// host is an address's host, without www., or the address when it has none.
+// host is a row's second line: an address's host by its name (sites.Name), without www.,
+// or the address when it has none. Every shell draws it as it comes.
 func host(u string) string {
 	p, err := url.Parse(u)
 	if err != nil || p.Host == "" {
 		return u
 	}
-	return strings.TrimPrefix(p.Host, "www.")
+	return sites.Name(strings.TrimPrefix(p.Host, "www."))
 }

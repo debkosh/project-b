@@ -63,3 +63,20 @@ func TestWithNamesWithNoNamerChangesNothing(t *testing.T) {
 		t.Errorf("got %s", out)
 	}
 }
+
+func TestAddressNamesOnlyItsHost(t *testing.T) {
+	SetNamer(func(h string) string { return mockengine.New().SiteName(h) })
+	defer SetNamer(nil)
+	for in, want := range map[string]string{
+		"https://" + unicodeHost + "/a?q=xn--mnchen-3ya.example#b": "https://münchen.example/a?q=xn--mnchen-3ya.example#b",
+		"http://" + unicodeHost + ":8080":                          "http://münchen.example:8080",
+		"https://user@" + unicodeHost + "/":                        "https://user@münchen.example/",
+		"https://" + lookalikeHost + "/":                           "https://" + lookalikeHost + "/",
+		"https://example.com/xn--a":                                "https://example.com/xn--a",
+		"about:blank":                                              "about:blank",
+	} {
+		if got := Address(in); got != want {
+			t.Errorf("Address(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
