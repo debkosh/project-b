@@ -1,12 +1,16 @@
 #include "project_b/engine/browser/events.h"
 
+#include "base/time/time.h"
+#include "build/build_config.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_user_data.h"
 #include "project_b/engine/browser/hooks.h"
 #include "project_b/engine/browser/page_tab.h"
 #include "project_b/engine/common/block_rules.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "ui/base/page_transition_types.h"
 
 namespace project_b {
 namespace events {
@@ -15,6 +19,38 @@ namespace {
 
 // The scheme of the app's own links, as core/app's OpenAppLink takes them.
 constexpr char kAppScheme[] = "project-b";
+
+// A tab's navigation chain, as Chrome's RedirectHandler keeps one on Android: a press in the
+// page starts one, and a server redirect or a navigation the page starts with no press, a
+// script's as it loads, carries it on, for 15 seconds (its NAVIGATION_CHAIN_TIMEOUT_MILLIS).
+// Anything else starts one no press started: the shell's, a reload, Back or Forward.
+class Chain : public content::WebContentsUserData<Chain> {
+ public:
+  bool pressed = false;
+  base::TimeTicks started;
+
+ private:
+  explicit Chain(content::WebContents* contents)
+      : content::WebContentsUserData<Chain>(*contents) {}
+  friend class content::WebContentsUserData<Chain>;
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(Chain);
+
+// Follow keeps the chain of handle, a navigation in a tab's main frame as it starts.
+void Follow(content::NavigationHandle* handle) {
+  Chain* chain = Chain::GetOrCreateForWebContents(handle->GetWebContents());
+  if (handle->IsRendererInitiated() && !handle->HasUserGesture() &&
+      !chain->started.is_null()) {
+    return;
+  }
+  const ui::PageTransition how = handle->GetPageTransition();
+  chain->pressed = handle->IsRendererInitiated() && handle->HasUserGesture() &&
+                   !(how & ui::PAGE_TRANSITION_FORWARD_BACK) &&
+                   !ui::PageTransitionCoreTypeIs(how, ui::PAGE_TRANSITION_RELOAD);
+  chain->started = base::TimeTicks::Now();
+}
 
 // The shell's id is 0, and a tab's is positive.
 PBSurface SurfaceOf(content::WebContents* source) {
@@ -58,6 +94,16 @@ bool Key(content::WebContents* source,
   return hooks::Ask(PB_EVENT_KEY, args, &result) && result.i != 0;
 }
 
+bool PressStarted(content::WebContents* contents) {
+#if BUILDFLAG(IS_ANDROID)
+  Chain* chain = contents ? Chain::FromWebContents(contents) : nullptr;
+  return chain && chain->pressed &&
+         base::TimeTicks::Now() - chain->started <= base::Seconds(15);
+#else
+  return false;
+#endif
+}
+
 void OutsideLink(content::WebContents* contents, const GURL& url) {
   const int64_t tab = contents ? hooks::TabOf(contents) : 0;
   if (tab <= 0) {
@@ -87,6 +133,9 @@ const char* Gate::GetNameForLogging() {
 content::NavigationThrottle::ThrottleCheckResult Gate::Ask(bool redirect) {
   content::NavigationHandle* handle = navigation_handle();
   const int64_t tab = hooks::TabOf(handle->GetWebContents());
+  if (tab > 0 && !redirect && handle->IsInPrimaryMainFrame()) {
+    Follow(handle);
+  }
   // The app's own links, which no page loads: Go hears only of one a press started in a
   // tab's own page, so a page can't open one by script, in a frame or by a redirect.
   if (handle->GetURL().SchemeIs(kAppScheme)) {

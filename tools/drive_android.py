@@ -74,6 +74,10 @@ PAGES = {
              "S.browser_fallback_url=http%3A%2F%2Flocalhost%3A{port}%2Fb;end'"
              " style='display:block;height:200px;font-size:40px'>no app</a>",
     "/phone-script": "<title>Apps script</title><script>location.href='tel:+15550100'</script>script",
+    # A chat link as a shop's "WhatsApp us" is one: the page it opens goes to the app's link
+    # from its script as it loads, as api.whatsapp.com/send does with whatsapp://send.
+    "/chat-link": "<title>Shop</title><a href='/chat-opens' style='display:block;height:200px;font-size:40px'>chat us</a>",
+    "/chat-opens": "<title>Chat</title><script>addEventListener('load',function(){location.href='tel:+15550102'})</script>chat",
     "/c": "<title>Page C</title>c",
     "/tap": "<title>Tap</title><button style='position:fixed;left:0;top:0;width:100%;height:200px'"
             " onclick=\"fetch('/tapped')\">tap</button>",
@@ -2514,7 +2518,9 @@ def where_go_runs():
 def links_to_other_apps():
     """Links to other apps (docs/outside-links.md): a tapped tel: link opens the phone's dialer,
     and the app comes back at the page; a tapped intent: link to an app the phone hasn't loads
-    its browser_fallback_url in the tab; a page's own script going to tel: opens nothing."""
+    its browser_fallback_url in the tab; a page's own script going to tel: opens nothing; and
+    the page a tapped chat link opens, whose script goes to tel: as it loads, opens the dialer,
+    as a shop's "WhatsApp us" opens WhatsApp."""
     launch()
     go(BASE + "/phone")
     asked("/phone")
@@ -2535,6 +2541,14 @@ def links_to_other_apps():
     asked("/phone-script")
     time.sleep(3)
     check("a page's own script going to tel: opens nothing", PACKAGE in in_front_now(), in_front_now())
+    go(BASE + "/chat-link")
+    asked("/chat-link")
+    tap(middle(see("page", text="chat us")))
+    check("a page a tapped link opens, its script going to tel: as it loads, opens the dialer",
+          until(lambda: "dialer" in in_front_now().lower(), 10), in_front_now())
+    adb("shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
+        "-n", PACKAGE + "/.BrowserActivity")
+    until(lambda: PACKAGE in in_front_now(), 10)
 
 
 def links_from_other_apps():
