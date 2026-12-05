@@ -256,6 +256,10 @@ type Engine interface {
 	// When they stay, nothing comes.
 	AskToCloseTab(tab TabID) bool
 	LoadURL(tab TabID, url string)
+	// LoadURLFromApp is LoadURL for a link another app sent. On Android a page it loads may
+	// hand on to another app as it loads, within 15 seconds, as Chrome lets a page an intent
+	// opened: wa.me's chat page goes to whatsapp:// so. Elsewhere it is LoadURL.
+	LoadURLFromApp(tab TabID, url string)
 
 	// GoBack, GoForward and Reload move within the tab's own session history. What
 	// happens next arrives as ordinary navigation events.
@@ -495,7 +499,7 @@ type Listener interface {
 	// without a user gesture or in a frame, nor of a redirect to the app's own. A redirect
 	// to another app's is told when a press started the navigation, as a tapped short link
 	// reaches an app; and on Android, one a page's script goes to as it loads, within 15
-	// seconds of the press that led to the page (docs/outside-links.md).
+	// seconds of the press, or the LoadURLFromApp, that led to the page (docs/outside-links.md).
 	AppLink(tab TabID, url string)
 	// NavigationFailed says why, as one of the Failure words, and code is the engine's
 	// own name for it, only to show. detail is what the engine knows of the failed load,

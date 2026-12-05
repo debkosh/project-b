@@ -47,6 +47,10 @@ func (o own) LoadURL(tab engine.TabID, url string) {
 	o.issued[tab] = normal(url)
 	o.Engine.LoadURL(tab, url)
 }
+func (o own) LoadURLFromApp(tab engine.TabID, url string) {
+	o.issued[tab] = normal(url)
+	o.Engine.LoadURLFromApp(tab, url)
+}
 func (o own) GoBack(tab engine.TabID)    { o.issued[tab] = anyStart; o.Engine.GoBack(tab) }
 func (o own) GoForward(tab engine.TabID) { o.issued[tab] = anyStart; o.Engine.GoForward(tab) }
 func (o own) Reload(tab engine.TabID)    { o.issued[tab] = anyStart; o.Engine.Reload(tab) }
