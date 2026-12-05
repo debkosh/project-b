@@ -20,8 +20,9 @@ device.
 built the engine natively for the Mac and Android arm64 and timed Firefox's models: the
 first screenful of a 2,000-word article in about 0.3–0.4 seconds, the whole of it in under
 2 on one thread, on the Mac and an emulator. A real phone's cores are slower, and the one
-number still missing is a real phone's; memory, about 200–350 MB with a language loaded, is
-the cost to watch.
+number still missing is a real phone's; memory, about 200–350 MB with a language loaded and
+up to 740 MB for Chinese, is the cost to watch. Chinese and Indonesian are as fast as German
+or faster.
 
 ## What exists
 
@@ -252,6 +253,22 @@ the arm64 build works and how it scales, not how fast a phone is.
 | Emulator, en→hi | 1 | 0.11 s | 0.04 s | 0.13 s | 0.61 s (3,320 words/s) | 0.60 s | 186 MB |
 | Emulator, en→hi | 2 | 0.12 s | 0.10 s | 0.15 s | 0.37 s (5,400 words/s) | 0.40 s | 186 / 303 MB |
 
+**Chinese and Indonesian,** the owner's languages (2026-12-05, Mac, during a quiet moment
+of a release's light emulator check): Wikipedia's Bicycle article in Chinese, 3,300
+characters, about as much as the 2,000 English words, its screenful 500 characters; and in
+Indonesian, 1,900 words. Mozilla ships two Chinese to English models: "base" for computers
+and a smaller base-memory one for Android.
+
+| | Threads | Load | First sentence | A screenful | Whole article | As HTML | Memory loaded / peak |
+|---|---|---|---|---|---|---|---|
+| Mac, zh→en (computer model) | 1 | 0.17 s | 0.05 s | 0.40 s | 1.59 s | 1.71 s | 736 / 805 MB |
+| Mac, zh→en (computer model) | 2 | 0.13 s | 0.10 s | — | 1.05 s | 1.07 s | 736 / 1,189 MB |
+| Mac, zh→en (Android model) | 1 | 0.12 s | 0.04 s | 0.33 s | 1.40 s | 1.42 s | 559 / 613 MB |
+| Mac, en→zh | 1 | 0.12 s | 0.05 s | 0.33 s | 1.42 s (1,420 words/s) | 1.43 s | 549 / 603 MB |
+| Mac, id→en | 1 | 0.05 s | 0.02 s | 0.18 s | 0.78 s (2,430 words/s) | 0.81 s | 219 / 255 MB |
+| Mac, id→en | 2 | 0.05 s | 0.03 s | 0.15 s | 0.40 s (4,710 words/s) | 0.44 s | 219 / 376 MB |
+| Mac, en→id | 1 | 0.05 s | 0.02 s | 0.16 s | 0.66 s (3,050 words/s) | 0.67 s | 220 / 253 MB |
+
 **Against what a person accepts,** under about 2 seconds for what is on the screen:
 
 - **The screen's text comes in a third of a second** on both, and the first sentence in under
@@ -262,6 +279,11 @@ the arm64 build works and how it scales, not how fast a phone is.
   translates what is on screen first, so the rest is never waited for.
 - **HTML costs nothing extra:** the links came back in place (`<a href="#x">` around the
   right German words), at the same speed as plain text.
+- **Chinese is as fast as German and Indonesian twice as fast,** but Chinese costs more
+  memory: 550–740 MB loaded, against 220 MB for Indonesian, from its larger vocabularies.
+  On a phone we'd take Mozilla's Android model, which is both smaller and quicker. Its
+  English joins Chinese sentences with no space ("pedal.In Chinese"), so the page script
+  puts a space between sentences when the source has none.
 - **The tiny models are twice as fast** and smaller in memory; Firefox uses them for most
   languages, and the base-memory size for a few.
 - **Memory is the cost:** about 200–350 MB with one direction loaded, and 100–200 MB more for
