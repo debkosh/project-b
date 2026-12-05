@@ -31,6 +31,25 @@ for emulator in "$@"; do
         "$ADB" -s "$serial" root >/dev/null 2>&1; sleep 2
         prefs=/data/data/com.google.android.inputmethod.latin/shared_prefs/com.google.android.inputmethod.latin_preferences.xml
         "$ADB" -s "$serial" shell "[ -f $prefs ] && { grep -q auto_correction $prefs || sed -i 's|</map>|    <boolean name=\"auto_correction\" value=\"false\" />\n</map>|' $prefs; sed -i 's|name=\"auto_correction\" value=\"true\"|name=\"auto_correction\" value=\"false\"|' $prefs; am force-stop com.google.android.inputmethod.latin; }" >/dev/null 2>&1
+        # Android's data warning off. The emulators' SIM counts 13 GB against a 2 GB warning, and
+        # its "Data warning" heads-up came down over a page a minute after boot and took a driver's
+        # tap on a tel: link (emu-37, 2026-12-05). The policy is read when Android's system process
+        # starts, and one marked inferred is reset to the carrier's warning then, so it is marked
+        # set and that process restarted to read it. Not the emulator: emu-16k boots from a
+        # snapshot, which takes back the file. From Android 12 the file is binary XML (abx2xml).
+        policy='f=/data/system/netpolicy.xml; if command -v abx2xml >/dev/null; then abx2xml $f -; else cat $f; fi'
+        if "$ADB" -s "$serial" shell dumpsys netpolicy | grep -q 'warningBytes=[0-9]'; then
+            "$ADB" -s "$serial" shell "t=/data/local/tmp/netpolicy; ($policy) | sed -e 's/warningBytes=\"[0-9]*\"/warningBytes=\"-1\"/g' -e 's/inferred=\"true\"/inferred=\"false\"/g' >\$t.xml && if command -v xml2abx >/dev/null; then xml2abx \$t.xml \$t.abx && cat \$t.abx >/data/system/netpolicy.xml; else cat \$t.xml >/data/system/netpolicy.xml; fi; rm -f \$t.xml \$t.abx; kill \$(pidof system_server)" >/dev/null 2>&1
+            for _ in $(seq 1 36); do
+                sleep 5
+                "$ADB" -s "$serial" shell dumpsys netpolicy 2>/dev/null | grep -q 'warningBytes=-1' && break
+            done
+            sleep 30   # the launcher and the keyboard come back after it
+            if "$ADB" -s "$serial" shell dumpsys netpolicy | grep -q 'warningBytes=[0-9]'; then
+                echo "$unit: attempt $attempt, Android's data warning stayed on; restarting it again"
+                continue
+            fi
+        fi
         "$ADB" -s "$serial" logcat -c
         # Recent apps survive a restart. Seven old Files tasks there made download_outlives_screen's
         # swipe hit the wrong card, and the app "never ended" (2026-11-27), so remove every task
