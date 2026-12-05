@@ -196,6 +196,14 @@ The seams:
 - **Guard:** app's TestCmdWTwiceBeforeTheLayoutClosesTwoTabs, the shell contract's rule 2,
   and drive_first_app's "Cmd+W twice at once closes two tabs", whose key command now
   presses a key several times in one go.
+- **And then:** gate-fo's real-app extensions run failed "the popup closes when the
+  keyboard goes elsewhere". An extension popup closes when its page loses the keyboard,
+  unless the window's shell has it, so a press on the shell's button doesn't close it first.
+  chrome.tabs.create from the popup made a tab the layout didn't show yet, so the engine
+  held the keyboard in the shell for it, the popup saw the shell had it and stayed, and
+  nothing asked again once the tab took it. The popup now also closes while the shell only
+  holds the keyboard for a tab (focus_waiting). Missed because this fix's runs left out
+  drive_extensions, the one run that opens a tab from inside a popup; it is the guard.
 
 ## A page's sizes heard out of order, 2026-12-02
 
