@@ -105,9 +105,15 @@ async function step(s, entry, w, phone) {
       page.setDefaultTimeout(10000);
       let ok = false;
       let why = '';
+      // Which step it got to, so a failure says where it stopped, with a picture of it.
+      let at = 'start';
       try {
         await lib.until(async () => (await lib.regions()).shell === shell.id, 10000);
-        for (const s of entry.steps) await step(s, entry, w, phone);
+        for (const [i, s] of entry.steps.entries()) {
+          at = `step ${i + 1} ${JSON.stringify(s).slice(0, 80)}`;
+          await step(s, entry, w, phone);
+        }
+        at = 'shows';
         await locate(w, entry, entry.shows).waitFor({ state: 'visible', timeout: 10000 });
         for (const scheme of ['light', 'dark']) {
           await page.emulateMedia({ colorScheme: scheme });
@@ -116,7 +122,8 @@ async function step(s, entry, w, phone) {
         }
         ok = true;
       } catch (e) {
-        why = e.message.split('\n')[0];
+        why = `at ${at}: ${e.message.split('\n')[0]}`;
+        await page.screenshot({ path: path.join(out, `${entry.id}-${shell.id}-failed.png`) }).catch(() => {});
       }
       lib.check(`${entry.id} shows in ${shell.id}`, ok, why);
       shown[entry.id][shell.id] = ok;
