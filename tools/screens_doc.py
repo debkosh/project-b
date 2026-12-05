@@ -28,7 +28,9 @@ def step_words(s):
     if "send" in s:
         return "the shell sends `%s`" % json.dumps(s["send"], ensure_ascii=False)
     if "fire" in s:
-        return "fire `%s`" % " ".join(str(v) for v in s["fire"]) if len(" ".join(str(v) for v in s["fire"])) < 80 else "fire `%s …`" % s["fire"][0]
+        # An empty argument, as focusTab's, prints nothing, not a trailing space.
+        fired = " ".join(str(v) for v in s["fire"] if v != "")
+        return "fire `%s`" % fired if len(fired) < 80 else "fire `%s …`" % s["fire"][0]
     for verb in ("click", "hold"):
         if verb in s:
             return "%s %s" % (verb, target_words(s[verb]))
