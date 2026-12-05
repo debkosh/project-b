@@ -141,7 +141,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; the shell sends `{"t": "setAddressBarPosition", "text": "top"}`; wait 500 ms.
 - **Toolbar on one of our pages** `bar.toolbar.ours` ([doc](shells.md#the-mobile-shell)): One of our own pages is showing, such as History or Downloads, so the pill shows that page's title with a close button.
   on a phone; fire `menu history.show`.
-- **Group strip** `bar.groupStrip` ([doc](groups.md#tab-groups)): The active tab is in a group: a strip over the toolbar with the group's dot, its tabs' favicons and +.
+- **Group strip** `bar.groupStrip` ([doc](groups.md#tab-groups)): The active tab is in a group: a strip over the toolbar, an up arrow that opens the group's sheet, the group's tabs as even tiles with the open one ringed in the group's colour and a small × on its corner, and + at the end.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**.
 - **Download bar: notifications offer** `bar.download.offer` ([doc](daily-driver.md#downloads)): The first download, while notifications are off, shows its name and a line asking to show progress in notifications, with Allow.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `download https://example.com/files/offered.zip`; fire `downloadsStall `.
