@@ -116,7 +116,9 @@ mock stands in with a rule of its own: a label mixing Latin with another script 
 lookalike.
 
 Go asks it in one place, `sites.Name`, once a host, and only for a host with an xn-- label.
-Its own words use it, the notices' and the page dialogs' and the passwords' "for …"; and every
+Its own words use it, the notices' and the page dialogs' and the passwords' "for …", and so
+do the suggestion rows' lines that shells draw as they come, a row's host and the address
+standing for a missing title (`sites.Address`); and every
 message to a shell or one of our pages with an xn-- host in it gets `names`, each such host to
 its name where they differ (`sites.WithNames`, as `shell.Manager` and the pages send). Each
 shell keeps them as the message comes in, before it handles it (`shell/src/names.js`, the
