@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**308 screens, 62 not yet brought up by the runner.**
+**310 screens, 62 not yet brought up by the runner.**
 
 ## Pages
 
@@ -249,6 +249,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; click the button **Menu**; click the menuitem **More**.
 - **Site settings** `sheet.site` ([doc](site-features.md#the-site-panel)): A tap on the lock (or on Not secure) at the start of the address pill.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**.
+- **Site settings: HTTP/3** `sheet.site.http3` ([doc](http3.md)): On a phone, an https site's sheet, under a rule after the permissions: Use HTTP/3, on unless turned off for the site, then saying it loads without.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**.
 - **Tab switcher** `switcher` ([doc](shells.md#the-mobile-shell)): A tap on the tab count, or a swipe up along the bar, shows a card per tab in two columns over the page.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**.
 - **Switcher search** `switcher.search` ([doc](shells.md#the-mobile-shell)): The switcher's search button, or four or more tabs, shows a field that filters the cards.
@@ -361,6 +363,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Downloads list, opened by itself** `popup.downloads.peek` ([doc](daily-driver.md#downloads)): A download starts, and the list opens by itself for a few seconds to show it (Standard).
   on a desktop; fire `download https://example.com/files/report.pdf`.
 - **Site settings panel** `popup.site` ([doc](site-features.md#the-site-panel)): Someone clicks the site button at the start of the address field on a web page.
+  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**.
+- **Site settings panel: HTTP/3** `popup.site.http3` ([doc](http3.md)): An https site's panel, at its foot under a rule: Use HTTP/3, on unless turned off for the site, then saying it loads without.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**.
 - **Site panel after a blocked pop-up** `popup.site.popups` ([doc](site-features.md#pop-ups)): A page opens a pop-up without a click, it's blocked, and someone clicks the address field's '1 pop-up blocked' count.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `popup https://example.com/popup`; wait for the button **1 pop-up blocked**; click the button **1 pop-up blocked**.
