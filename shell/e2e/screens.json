@@ -3648,6 +3648,38 @@
   }
  },
  {
+  "id": "sheet.site.http3",
+  "kind": "sheet",
+  "name": "Site settings: HTTP/3",
+  "when": "On a phone, an https site's sheet, under a rule after the permissions: Use HTTP/3, on unless turned off for the site, then saying it loads without.",
+  "doc": "docs/http3.md",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Site settings"
+    }
+   }
+  ],
+  "shows": {
+   "role": "switch",
+   "name": "Use HTTP/3"
+  }
+ },
+ {
   "id": "switcher",
   "kind": "sheet",
   "name": "Tab switcher",
@@ -5930,6 +5962,35 @@
   "shows": {
    "role": "dialog",
    "name": "Site settings for example.com"
+  }
+ },
+ {
+  "id": "popup.site.http3",
+  "kind": "popup",
+  "name": "Site settings panel: HTTP/3",
+  "when": "An https site's panel, at its foot under a rule: Use HTTP/3, on unless turned off for the site, then saying it loads without.",
+  "doc": "docs/http3.md",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Site settings"
+    }
+   }
+  ],
+  "shows": {
+   "role": "switch",
+   "name": "Use HTTP/3"
   }
  },
  {
