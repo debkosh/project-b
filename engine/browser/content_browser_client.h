@@ -92,7 +92,8 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
       content::NavigationThrottleRegistry& registry) override;
   // A navigation to a scheme nothing here loads, another app's (tel:, mailto:, geo:,
   // intent:): Go hears of one a press started in a tab's own page (events::OutsideLink),
-  // or, on Android, one in a chain a press started (events::PressStarted), and every one
+  // or, on Android, one in a chain a press or another app's link started
+  // (events::ChainOpensApps), and every one
   // is dropped silently, the tab staying where it was.
   bool HandleExternalProtocol(
       const GURL& url,

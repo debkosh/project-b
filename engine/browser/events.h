@@ -38,17 +38,18 @@ bool Key(content::WebContents* source,
 // nothing here loads, as PB_EVENT_APP_LINK, which also carries the app's own: Go hands it to
 // the OS (core/app's openOutside). A press's alone: HandleExternalProtocol asks for one in
 // the main frame with a user gesture, which a redirect it started keeps, as Chrome lets a
-// tapped short link reach an app, or one in a chain a press started (PressStarted). Nothing
+// tapped short link reach an app, or one in a chain that opens apps (ChainOpensApps). Nothing
 // for the shell's pages or a tab that's gone.
 void OutsideLink(content::WebContents* contents, const GURL& url);
 
-// Whether contents's navigation now is in a chain a press in its page started, on Android:
-// the press, then server redirects and navigations its pages start with no press, a script's
-// as it loads, for 15 seconds, as Chrome's RedirectHandler counts one. A link to another app
-// there is the press's: a page a tap opened can hand on to an app as it loads, as wa.me's
+// Whether contents's navigation now is in a chain that opens apps, on Android: one a press in
+// its page started, or a link another app sent, then server redirects and navigations its
+// pages start with no press, a script's as it loads, for 15 seconds, as Chrome's
+// RedirectHandler counts one. A link to another app there is the press's or the sending
+// app's: a page a tap or another app opened can hand on to an app as it loads, as wa.me's
 // chat links do ("Open app"). Not after a reload, Back or Forward, nor the shell's own; and
 // never on a desktop, where Chrome asks first.
-bool PressStarted(content::WebContents* contents);
+bool ChainOpensApps(content::WebContents* contents);
 
 class Gate : public content::NavigationThrottle {
  public:

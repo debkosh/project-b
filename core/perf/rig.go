@@ -85,6 +85,8 @@ func (e *Eng) SetFirstWorkspace(string)            { e.Calls[COther]++ }
 func (e *Eng) CloseTab(engine.TabID)               { e.Calls[CCloseTab]++ }
 func (e *Eng) AskToCloseTab(engine.TabID) bool     { e.Calls[CCloseTab]++; return false }
 
+func (e *Eng) LoadURLFromApp(engine.TabID, string) { e.Calls[CLoadURL]++ }
+
 func (e *Eng) LoadURL(engine.TabID, string)      { e.Calls[CLoadURL]++ }
 func (e *Eng) ListHistory(engine.TabID)          { e.Calls[COther]++ }
 func (e *Eng) GoToHistory(engine.TabID, int)     { e.Calls[CNav]++ }

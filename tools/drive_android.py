@@ -2520,7 +2520,8 @@ def links_to_other_apps():
     and the app comes back at the page; a tapped intent: link to an app the phone hasn't loads
     its browser_fallback_url in the tab; a page's own script going to tel: opens nothing; and
     the page a tapped chat link opens, whose script goes to tel: as it loads, opens the dialer,
-    as a shop's "WhatsApp us" opens WhatsApp."""
+    as a shop's "WhatsApp us" opens WhatsApp; and so does that page sent by another app, as a
+    wa.me link in a mail does."""
     launch()
     go(BASE + "/phone")
     asked("/phone")
@@ -2546,8 +2547,15 @@ def links_to_other_apps():
     tap(middle(see("page", text="chat us")))
     check("a page a tapped link opens, its script going to tel: as it loads, opens the dialer",
           until(lambda: "dialer" in in_front_now().lower(), 10), in_front_now())
-    adb("shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
-        "-n", PACKAGE + "/.BrowserActivity")
+    back_to_app = lambda: adb("shell", "am", "start", "-a", "android.intent.action.MAIN", "-c",
+                              "android.intent.category.LAUNCHER", "-n", PACKAGE + "/.BrowserActivity")
+    back_to_app()
+    until(lambda: PACKAGE in in_front_now(), 10)
+    adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url("/chat-opens"),
+        PACKAGE)
+    check("a page another app sends, its script going to tel: as it loads, opens the dialer",
+          until(lambda: "dialer" in in_front_now().lower(), 10), in_front_now())
+    back_to_app()
     until(lambda: PACKAGE in in_front_now(), 10)
 
 

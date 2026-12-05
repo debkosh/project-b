@@ -240,6 +240,11 @@ void CallLoadURL(int64_t tab, const char* url) {
   g_engine->LoadURL(tab, url);
 }
 
+void CallLoadURLFromApp(int64_t tab, const char* url) {
+  CheckMainThread();
+  g_engine->LoadURL(tab, url, /*from_app=*/true);
+}
+
 void CallGoBack(int64_t tab) {
   CheckMainThread();
   g_engine->GoBack(tab);
@@ -831,6 +836,7 @@ const PBEngineCalls* Engine::Calls() {
       .close_tab = CallCloseTab,
       .ask_to_close_tab = CallAskToCloseTab,
       .load_url = CallLoadURL,
+      .load_url_from_app = CallLoadURLFromApp,
       .go_back = CallGoBack,
       .go_forward = CallGoForward,
       .list_history = CallListHistory,
@@ -1441,14 +1447,15 @@ bool Engine::AskToCloseTab(int64_t tab) {
   return true;
 }
 
-void Engine::LoadURL(int64_t tab, const char* url) {
+void Engine::LoadURL(int64_t tab, const char* url, bool from_app) {
   auto it = tabs_.find(tab);
   if (it == tabs_.end()) {
     return;
   }
   content::NavigationController::LoadURLParams params((GURL(url)));
   params.transition_type = ui::PageTransitionFromInt(
-      ui::PAGE_TRANSITION_TYPED | ui::PAGE_TRANSITION_FROM_ADDRESS_BAR);
+      ui::PAGE_TRANSITION_TYPED |
+      (from_app ? ui::PAGE_TRANSITION_FROM_API : ui::PAGE_TRANSITION_FROM_ADDRESS_BAR));
   // In a workspace the blank page stays in the tab's own SiteInstance. Content would give
   // it one of its own, and the blank page leaves a SiteInstance with no site: for the tab's
   // next navigation content then reads the partition from that empty site, the default,

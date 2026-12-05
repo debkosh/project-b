@@ -32,6 +32,7 @@ static inline void call_set_window_bounds(const PBEngineCalls* c, int64_t window
 static inline void call_set_window_mode(const PBEngineCalls* c, int64_t window, int32_t mode) { c->set_window_mode(window, mode); }
 static inline void call_request_window(const PBEngineCalls* c, int64_t window, int32_t request) { c->request_window(window, request); }
 static inline void call_load_url(const PBEngineCalls* c, int64_t tab, const char* url) { c->load_url(tab, url); }
+static inline void call_load_url_from_app(const PBEngineCalls* c, int64_t tab, const char* url) { c->load_url_from_app(tab, url); }
 static inline void call_go_back(const PBEngineCalls* c, int64_t tab) { c->go_back(tab); }
 static inline void call_go_forward(const PBEngineCalls* c, int64_t tab) { c->go_forward(tab); }
 static inline void call_list_history(const PBEngineCalls* c, int64_t tab) { c->list_history(tab); }
@@ -214,6 +215,12 @@ func (e *nativeEngine) LoadURL(tab engine.TabID, url string) {
 	c := C.CString(url)
 	defer C.free(unsafe.Pointer(c))
 	C.call_load_url(e.calls, C.int64_t(tab), c)
+}
+
+func (e *nativeEngine) LoadURLFromApp(tab engine.TabID, url string) {
+	c := C.CString(url)
+	defer C.free(unsafe.Pointer(c))
+	C.call_load_url_from_app(e.calls, C.int64_t(tab), c)
 }
 
 func (e *nativeEngine) GoBack(tab engine.TabID) { C.call_go_back(e.calls, C.int64_t(tab)) }

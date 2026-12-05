@@ -196,6 +196,8 @@ type Manager struct {
 	onClosedAt []func(t Tab, w engine.WindowID, index int)
 	// typing says the loads asked for now are typed (Typed).
 	typing bool
+	// fromApp says the loads asked for now are of links another app sent (FromApp).
+	fromApp bool
 }
 
 // Typed runs f, whose loads are of an address the person typed in an address field and
@@ -207,13 +209,25 @@ func (m *Manager) Typed(f func()) {
 	f()
 }
 
-// loadURL loads u in tab id, typed while Typed runs.
+// FromApp runs f, whose loads are of links another app sent, which the engine hears of
+// (engine.LoadURLFromApp).
+func (m *Manager) FromApp(f func()) {
+	m.fromApp = true
+	defer func() { m.fromApp = false }()
+	f()
+}
+
+// loadURL loads u in tab id, typed while Typed runs, from another app while FromApp runs.
 func (m *Manager) loadURL(id engine.TabID, u string) {
 	if t := m.tabs[id]; t != nil {
 		t.typed = 0
 		if m.typing {
 			t.typed = -1
 		}
+	}
+	if m.fromApp {
+		m.eng.LoadURLFromApp(id, u)
+		return
 	}
 	m.eng.LoadURL(id, u)
 }
