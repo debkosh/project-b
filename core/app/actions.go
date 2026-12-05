@@ -85,7 +85,7 @@ func (a *App) registerActions(e engine.Engine) {
 	// F6 moves between the shell and the active tab's page, whichever had the keyboard.
 	nextPane := func() {
 		if a.keyIn == engine.SurfaceShell {
-			e.FocusTab(a.Tabs.ActiveID())
+			e.FocusTab(a.Tabs.Front(), a.Tabs.ActiveID())
 		} else {
 			a.Shell.FocusAddressBar(a.Tabs.Front())
 		}

@@ -141,21 +141,22 @@ watch(
   },
 );
 
-// A tab that becomes active with nothing in it wants the address field; one with a page
-// wants the page. The field is made once Go's data is in, with a tab already active, so
-// that one counts too.
-function follow() {
+// A tab that becomes active with nothing in it wants the address field; one with a page has
+// the keyboard from Go, as it changes (docs/windows.md#focus-is-gos-decided-2026-12-04).
+// The field is made once Go's data is in, with a tab already active, so that one counts
+// too: made afresh, as when the shell reloads, it asks for the page itself.
+function follow(made) {
   close();
   text.value = shownAddress(activeTab.value.url);
   if (activeTab.value.url === '') {
     focusField();
   } else {
     input.value.blur();
-    focusPage();
+    if (made === true) focusPage();
   }
 }
 watch(() => state.active, follow);
-onMounted(follow);
+onMounted(() => follow(true));
 
 // A site's question about the active tab hangs under the field, and its settings open from
 // the field's start (docs/daily-driver.md).

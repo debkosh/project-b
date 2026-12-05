@@ -105,6 +105,8 @@ type Tab struct {
 	// held: a tab of one of our pages made ahead, out of sight (PreparePage). It is in no
 	// window's order and nobody hears of it until OpenPage shows it.
 	held bool
+	// blank: made with nothing to load, and nothing asked of it since.
+	blank bool
 }
 
 // Gate runs before a navigation. Returning false blocks it, and later gates don't run.
@@ -220,6 +222,7 @@ func (m *Manager) FromApp(f func()) {
 // loadURL loads u in tab id, typed while Typed runs, from another app while FromApp runs.
 func (m *Manager) loadURL(id engine.TabID, u string) {
 	if t := m.tabs[id]; t != nil {
+		t.blank = false
 		t.typed = 0
 		if m.typing {
 			t.typed = -1
@@ -549,8 +552,16 @@ func (m *Manager) shown(id engine.TabID, foreground bool) {
 // new tab where its page goes.
 func (m *Manager) create(w engine.WindowID, workspace string, empty bool) engine.TabID {
 	id := m.eng.CreateTab(workspace, empty)
-	m.add(id, w).Workspace = workspace
+	t := m.add(id, w)
+	t.Workspace, t.blank = workspace, empty
 	return id
+}
+
+// Blank says a tab has nothing in it, nor on its way: a new tab, which a shell shows its
+// own new tab for. A tab made to load an address isn't, even before its load starts.
+func (m *Manager) Blank(id engine.TabID) bool {
+	t := m.tabs[id]
+	return t != nil && t.blank && t.URL == "" && t.Page == ""
 }
 
 // address is what a tab shows for a URL: nothing for the blank page, and no user name or

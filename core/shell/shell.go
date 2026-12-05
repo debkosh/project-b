@@ -416,7 +416,7 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 		// take the keyboard back to a page about to be hidden, and with it make that tab
 		// active again.
 		if id := engine.TabID(c.ID); m.tabs.ActiveIn(w) == id {
-			m.eng.FocusTab(id)
+			m.eng.FocusTab(w, id)
 		}
 	case "focusShell":
 		m.eng.FocusShell(w)

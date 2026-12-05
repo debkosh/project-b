@@ -117,10 +117,12 @@ onMounted(() => {
 });
 
 // A pane that becomes active with nothing in it wants an address, as does a window left
-// with no panes; one with a page wants the keyboard in its page. The shell has to hold the
-// keyboard before its field can. The line is made once Go's data is in, so the state it
-// is made in counts too. Not while Go is being asked for the heir of a pane that closed.
-function activated() {
+// with no panes; one with a page has the keyboard in its page from Go, as it changes
+// (docs/windows.md#focus-is-gos-decided-2026-12-04). The shell has to hold the keyboard
+// before its field can. The line is made once Go's data is in, so the state it is made in
+// counts too: made afresh, as when the shell reloads, it asks for the page itself. Not
+// while Go is being asked for the heir of a pane that closed.
+function activated(made) {
   if (heirAsked.value) return;
   searching = false;
   close();
@@ -130,11 +132,11 @@ function activated() {
     input.value.focus();
   } else {
     input.value?.blur();
-    focusPage();
+    if (made === true) focusPage();
   }
 }
 watch(() => state.active, activated);
-onMounted(activated);
+onMounted(() => activated(true));
 
 watch(
   () => activeTab.value.url,

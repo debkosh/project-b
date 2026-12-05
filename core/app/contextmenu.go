@@ -255,7 +255,7 @@ func (c *contextMenus) run(m *contextMenu, id string) {
 	home := c.a.Tabs.HomeOf(m.Tab)
 	edit := func(cmd engine.EditCommand) {
 		// The menu may have taken the keyboard: the page gets it back first.
-		c.e.FocusTab(m.Tab)
+		c.e.FocusTab(c.a.Tabs.WindowOf(m.Tab), m.Tab)
 		c.e.Edit(cmd)
 	}
 	switch {

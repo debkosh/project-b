@@ -111,7 +111,7 @@ func (e *Eng) RequestWindow(engine.WindowID, engine.WindowRequest)  { e.Calls[CW
 func (e *Eng) SetWindowBounds(engine.WindowID, engine.Rect)         { e.Calls[CWindow]++ }
 func (e *Eng) SetWindowMode(engine.WindowID, engine.WindowMode)     { e.Calls[CWindow]++ }
 func (e *Eng) SetWindowLayout(engine.WindowID, engine.WindowLayout) { e.Calls[CLayout]++ }
-func (e *Eng) FocusTab(engine.TabID)                                { e.Calls[CFocus]++ }
+func (e *Eng) FocusTab(engine.WindowID, engine.TabID)               { e.Calls[CFocus]++ }
 func (e *Eng) FocusShell(engine.WindowID)                           { e.Calls[CFocus]++ }
 func (e *Eng) SetShellBack(engine.WindowID, bool)                   { e.Calls[COther]++ }
 func (e *Eng) AppCommand(engine.AppCommand)                         { e.Calls[COther]++ }

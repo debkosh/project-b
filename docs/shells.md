@@ -351,7 +351,10 @@ The SDK does these for a shell on it. A shell that talks to Go itself does them 
 3. It sends `layout` again whenever anything in it changes: a resize, a tab shown in
    another place, a control that comes or goes in a drag bar, something that moves in an
    animation. The SDK sends it at most once a frame, and only when it changed.
-4. It sends `focusTab` only after a layout that shows that tab, and `focusShell` before it
+4. Go gives the keyboard to a tab as it becomes active: its page, or the shell for a tab
+   with nothing loaded ([windows.md](windows.md#focus-is-gos-decided-2026-12-04)). The
+   shell sends `focusTab` to give the page the keyboard back from a part of its own (a
+   find bar, a dialog, its field), or as it is made afresh, and `focusShell` before it
    puts the keyboard in a field of its own while a page has it.
 5. While `extensions.popup` names an open popup, a press anywhere in the shell sends
    `extensionClosePopup`, except a press on that popup's own button, which goes to Go as
@@ -459,9 +462,9 @@ it there; a phone shell may be left out of a rule for a desktop feature.
    after the shell's frame with the layout that places them, never on the bare window.
 2. **The active tab's page shows,** after every change: a new tab, another made active, a
    close, a tab a page opened, a resize; a new tab, with nothing loaded, has no page, and
-   the shell draws its new tab there (rule 18). It asks for a page's
-   keyboard (`focusTab`) only once the layout it sent shows that page: the window can't give
-   the keyboard to a page it hides, and no key reaches Go until something takes it. A tab
+   the shell draws its new tab there (rule 18). Go gives the page the keyboard as its tab
+   becomes active, and the window holds it in the shell until the layout shows the tab:
+   once the layout does, nothing waits ([windows.md](windows.md#focus-is-gos-decided-2026-12-04)). A tab
    with no address holds no page of anyone's yet, so a shell may show its own view there
    instead, as Standard's command box does over a new tab; the check's tabs hold pages.
 3. The pages it shows lie inside the band it asked for, don't overlap, and are all tabs of
@@ -744,8 +747,8 @@ Serving the mock pages from a second host would lift it ([todo.md](todo.md)).
 
 **What the mock tells a test.** `/mock/regions?window=<n>` answers with the last layout:
 `regions` (the shell's, a drag bar's controls among them) and `drag`, `visible` (each shown tab and its rectangle), `shell` (the id of the
-shell the window loads), `focused` (the tab last given the keyboard), `unshownFocus` (the
-tabs a shell asked to give the keyboard while no window showed them), Go's `tabs`,
+shell the window loads), `focused` (the tab last given the keyboard), `focusWaiting` (the
+tab given the keyboard before the window showed it, which the shell holds meanwhile, or 0), Go's `tabs`,
 `active` and `settings` (the window's settings tab, 0 for none), and what it had before;
 with `x` and `y`, `hit` says what a press there does. The settings tab's page shows in a
 frame of its own, `iframe.our-page[data-page=settings]`, the settings page at
@@ -1208,7 +1211,8 @@ What every shell needs, whatever it looks like:
 - Which elements it marks `shell`, `drag` and `page`.
 - The band around the window, from none to any width. The window draws it, over the
   pages, so the shell keeps its pages inside it.
-- Where the keyboard goes when a tab becomes active: the address, or the page.
+- Where the keyboard goes in the shell when a tab with nothing loaded becomes active: its
+  address field, or a view of its own. Go gives a tab with a page its page.
 - The shape of its own data, such as the terminal's panes.
 - Its look: the design system's classes, or none.
 

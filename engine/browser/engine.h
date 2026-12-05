@@ -53,6 +53,9 @@ class Engine {
     // The visible tab whose page has, or last had, the keyboard here, or 0. The window
     // is titled after it.
     int64_t focused_tab = 0;
+    // The tab Go gave the keyboard before the window showed it, or 0. The shell holds the
+    // keyboard meanwhile, and the tab gets it from the layout that shows it.
+    int64_t focus_waiting = 0;
     // Whether the phone's back key goes to the shell first (set_shell_back).
     bool shell_back = false;
 #if !BUILDFLAG(IS_ANDROID)
@@ -218,7 +221,7 @@ class Engine {
   // Delivers one message to the settings page a tab of ours shows.
   void SendToPage(int64_t tab, const char* json, size_t length);
   void CloseWindow(int64_t window);
-  void FocusTab(int64_t tab);
+  void FocusTab(int64_t window, int64_t tab);
   void FocusShell(int64_t window);
   void SendToShell(int64_t window, const char* json, size_t length);
 
