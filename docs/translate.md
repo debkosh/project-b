@@ -304,5 +304,14 @@ the arm64 build works and how it scales, not how fast a phone is.
    without Firefox's own fast path.
 4. **The offer:** a quiet button and panel on the desktop and a card on the phone (recommended, ux agrees), or
    a bar over the page everywhere, as Chrome once had.
-5. **Languages at the start:** all of Firefox's, each downloaded only when asked
-   (recommended), or a short list first.
+5. **Languages at the start:** **decided by the owner, 2026-12-05:** "i want chinese..
+   indonasian and some other major languages too". So all of Firefox's languages, each
+   downloaded only when asked. Mozilla's collection today has 57 languages both ways with
+   English: among them Chinese (Simplified and Traditional), Indonesian, Spanish, Arabic,
+   Portuguese, Russian, Japanese, Korean, French, German, Hindi, Bengali, Urdu, Tamil,
+   Telugu, Marathi, Gujarati, Kannada, Malayalam, Vietnamese, Thai, Turkish, Persian, Malay,
+   Tagalog and Ukrainian. A language both ways: Indonesian 28 MB (tiny models), Traditional
+   Chinese 72 MB, Simplified Chinese 120 MB (its Chinese to English model is the larger
+   "base", 84 MB, and slower than the ones measured). Major languages Mozilla doesn't have:
+   Swahili, Punjabi, Hausa, Amharic, Yoruba, Javanese and Burmese; those wait for Mozilla
+   or another open model.
