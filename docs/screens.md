@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**301 screens, 62 not yet brought up by the runner.**
+**305 screens, 62 not yet brought up by the runner.**
 
 ## Pages
 
@@ -175,6 +175,10 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a desktop; the shell sends `{"t": "navigate", "text": "http://example.com/"}`; wait for the page to load; fire `focusTab `.
 - **Address field: Dangerous** `address.dangerous` ([doc](blocking.md#3-safe-browsing)): Someone opens a site that the dangerous-sites lists name, using Open anyway: the site control at the start of the address field says Dangerous.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://phishing.blocking.test/login"}`; wait for the alert **/phishing\.blocking\.test may be trying to steal your information/**; click the button **Open anyway**; wait for the page to load; fire `focusTab `.
+- **Address field: a name in its own letters** `address.siteName` ([doc](ux-guide.md#site-names)): The person opens a site whose name is in its own letters: the address shows them, münchen.example, not an xn-- form.
+  the shell sends `{"t": "navigate", "text": "https://xn--mnchen-3ya.example/"}`; wait for the page to load; fire `focusTab `.
+- **Address field: a lookalike name** `address.siteName.lookalike` ([doc](ux-guide.md#site-names)): The person opens a site whose name could pass for another's, example.com with a Cyrillic а: the address keeps its xn-- form, so it never reads as the real one.
+  the shell sends `{"t": "navigate", "text": "https://xn--exmple-4nf.com/"}`; wait for the page to load; fire `focusTab `.
 - **Address field: password key** `address.passwordKey` ([doc](password-autofill.md#the-ui)): After signing in with a new password, someone closes the Save password? panel without answering: a key stays in the address field, and pressing it brings the offer back.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://shop.example/login"}`; wait for the page to load; fire `form …`; fire `form …`; the shell sends `{"t": "navigate", "text": "https://shop.example/account"}`; wait for the dialog **Save password?**; press Escape.
 - **Address field: the key with the site's count** `address.sitePasswords` ([doc](password-autofill.md#the-key-its-panel-and-editing)): The site the tab is on has saved passwords: a key at the address field's end, with a badge saying how many, 9+ past nine.
@@ -609,6 +613,10 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   the shell sends `{"t": "navigate", "text": "https://phishing.blocking.test/login"}`.
 - **Dangerous site: malware** `notice.unsafe.malware` ([doc](blocking.md#3-safe-browsing)): Safe Browsing lists the site as malware.
   the shell sends `{"t": "navigate", "text": "https://malware.blocking.test/"}`.
+- **Dangerous site: a name in its own letters** `notice.unsafe.siteName` ([doc](ux-guide.md#site-names)): A site on the dangerous sites' lists, its name in its own letters: the notice names it in them, as the address does.
+  the shell sends `{"t": "navigate", "text": "https://xn--mnchen-3ya.blocking.test/login"}`.
+- **Dangerous site: a lookalike name** `notice.unsafe.lookalike` ([doc](ux-guide.md#site-names)): A site on the dangerous sites' lists whose name could pass for another's: the notice names it in its xn-- form, as the address does.
+  the shell sends `{"t": "navigate", "text": "https://xn--exmple-4nf.blocking.test/login"}`.
 - **Site notification (system)** `notification.system` ([doc](daily-driver.md#permissions)): A site allowed to notify shows a notification; the OS draws it.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `permission notifications`; click the button **Allow**; fire `notification n1`.
 - **Link copied note** `note.copied` ([doc](shells.md#the-mobile-shell)): A short note over the foot of the page after Copy link, which goes after two seconds.

@@ -2539,6 +2539,84 @@
   "note": "A shell with no site control yet (Curve) says it in its address field's name."
  },
  {
+  "id": "address.siteName",
+  "kind": "bar",
+  "name": "Address field: a name in its own letters",
+  "when": "The person opens a site whose name is in its own letters: the address shows them, münchen.example, not an xn-- form.",
+  "doc": "docs/ux-guide.md#site-names",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://xn--mnchen-3ya.example/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "focusTab",
+     ""
+    ]
+   }
+  ],
+  "shows": [
+   {
+    "role": "combobox",
+    "name": "Address"
+   },
+   {
+    "role": "textbox",
+    "name": "Address"
+   },
+   {
+    "role": "button",
+    "name": "/^Address bar, münchen\\.example/"
+   }
+  ]
+ },
+ {
+  "id": "address.siteName.lookalike",
+  "kind": "bar",
+  "name": "Address field: a lookalike name",
+  "when": "The person opens a site whose name could pass for another's, example.com with a Cyrillic а: the address keeps its xn-- form, so it never reads as the real one.",
+  "doc": "docs/ux-guide.md#site-names",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://xn--exmple-4nf.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "focusTab",
+     ""
+    ]
+   }
+  ],
+  "shows": [
+   {
+    "role": "combobox",
+    "name": "Address"
+   },
+   {
+    "role": "textbox",
+    "name": "Address"
+   },
+   {
+    "role": "button",
+    "name": "/^Address bar, xn--exmple-4nf\\.com/"
+   }
+  ]
+ },
+ {
   "id": "address.passwordKey",
   "kind": "bar",
   "name": "Address field: password key",
@@ -9119,6 +9197,46 @@
   "shows": {
    "role": "alert",
    "name": "/malware\\.blocking\\.test may harm your device/"
+  }
+ },
+ {
+  "id": "notice.unsafe.siteName",
+  "kind": "notice",
+  "name": "Dangerous site: a name in its own letters",
+  "when": "A site on the dangerous sites' lists, its name in its own letters: the notice names it in them, as the address does.",
+  "doc": "docs/ux-guide.md#site-names",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://xn--mnchen-3ya.blocking.test/login"
+    }
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/münchen\\.blocking\\.test may be trying to steal your information/"
+  }
+ },
+ {
+  "id": "notice.unsafe.lookalike",
+  "kind": "notice",
+  "name": "Dangerous site: a lookalike name",
+  "when": "A site on the dangerous sites' lists whose name could pass for another's: the notice names it in its xn-- form, as the address does.",
+  "doc": "docs/ux-guide.md#site-names",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://xn--exmple-4nf.blocking.test/login"
+    }
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/xn--exmple-4nf\\.blocking\\.test may be trying to steal your information/"
   }
  },
  {
