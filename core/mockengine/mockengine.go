@@ -141,6 +141,7 @@ type Engine struct {
 	windows            map[engine.WindowID]*window
 	feeds              map[engine.WindowID]*Feeds
 	requests           []engine.WindowRequest
+	fromApp            []string
 	modes              []engine.WindowMode
 	closed             []engine.WindowID
 	quit               bool
@@ -491,6 +492,21 @@ func (e *Engine) letGo(win *window, id engine.TabID) bool {
 }
 
 func (e *Engine) LoadURL(id engine.TabID, u string) { e.navigate(id, u) }
+
+// LoadURLFromApp is LoadURL, kept in FromApp.
+func (e *Engine) LoadURLFromApp(id engine.TabID, u string) {
+	e.mu.Lock()
+	e.fromApp = append(e.fromApp, u)
+	e.mu.Unlock()
+	e.navigate(id, u)
+}
+
+// FromApp are the addresses the app loaded as links another app sent, in order.
+func (e *Engine) FromApp() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return append([]string(nil), e.fromApp...)
+}
 
 // Loaded is the address a tab's page last committed, "" for none. Main thread.
 func (e *Engine) Loaded(id engine.TabID) string {

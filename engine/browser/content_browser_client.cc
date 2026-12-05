@@ -292,7 +292,7 @@ bool ContentBrowserClient::HandleExternalProtocol(
     mojo::PendingRemote<network::mojom::URLLoaderFactory>* out_factory) {
   content::WebContents* contents = web_contents_getter.Run();
   if (is_primary_main_frame && !is_in_fenced_frame_tree &&
-      (has_user_gesture || events::PressStarted(contents))) {
+      (has_user_gesture || events::ChainOpensApps(contents))) {
     events::OutsideLink(contents, url);
   }
   return true;

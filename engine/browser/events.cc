@@ -21,12 +21,13 @@ namespace {
 constexpr char kAppScheme[] = "project-b";
 
 // A tab's navigation chain, as Chrome's RedirectHandler keeps one on Android: a press in the
-// page starts one, and a server redirect or a navigation the page starts with no press, a
-// script's as it loads, carries it on, for 15 seconds (its NAVIGATION_CHAIN_TIMEOUT_MILLIS).
-// Anything else starts one no press started: the shell's, a reload, Back or Forward.
+// page starts one, as does a link another app sent (Engine::LoadURL from_app, Chrome's
+// intent), and a server redirect or a navigation the page starts with no press, a script's as
+// it loads, carries it on, for 15 seconds (its NAVIGATION_CHAIN_TIMEOUT_MILLIS). Anything else
+// starts one that opens no app: the shell's, a reload, Back or Forward.
 class Chain : public content::WebContentsUserData<Chain> {
  public:
-  bool pressed = false;
+  bool opens_apps = false;
   base::TimeTicks started;
 
  private:
@@ -46,9 +47,10 @@ void Follow(content::NavigationHandle* handle) {
     return;
   }
   const ui::PageTransition how = handle->GetPageTransition();
-  chain->pressed = handle->IsRendererInitiated() && handle->HasUserGesture() &&
-                   !(how & ui::PAGE_TRANSITION_FORWARD_BACK) &&
-                   !ui::PageTransitionCoreTypeIs(how, ui::PAGE_TRANSITION_RELOAD);
+  const bool from_app = !handle->IsRendererInitiated() && (how & ui::PAGE_TRANSITION_FROM_API);
+  chain->opens_apps = (from_app || (handle->IsRendererInitiated() && handle->HasUserGesture())) &&
+                      !(how & ui::PAGE_TRANSITION_FORWARD_BACK) &&
+                      !ui::PageTransitionCoreTypeIs(how, ui::PAGE_TRANSITION_RELOAD);
   chain->started = base::TimeTicks::Now();
 }
 
@@ -94,10 +96,10 @@ bool Key(content::WebContents* source,
   return hooks::Ask(PB_EVENT_KEY, args, &result) && result.i != 0;
 }
 
-bool PressStarted(content::WebContents* contents) {
+bool ChainOpensApps(content::WebContents* contents) {
 #if BUILDFLAG(IS_ANDROID)
   Chain* chain = contents ? Chain::FromWebContents(contents) : nullptr;
-  return chain && chain->pressed &&
+  return chain && chain->opens_apps &&
          base::TimeTicks::Now() - chain->started <= base::Seconds(15);
 #else
   return false;
