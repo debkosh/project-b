@@ -275,14 +275,15 @@ function again() {
       </div>
       <div class="buttons">
         <button type="button" class="text-button quiet" @click="view = 'browsers'">Back</button>
-        <button type="button" class="text-button primary" :disabled="!what.length || (keychains.length > 0 && !safeStorage)" @click="bring">Import</button>
+        <button type="button" class="text-button primary" :disabled="!what.length || (keychains.length > 1 && !safeStorage)" @click="bring">Import</button>
       </div>
     </template>
 
     <!-- Importing, then what came -->
     <template v-else>
       <component :is="heading" ref="title" tabindex="-1">{{ importingTitle }}</component>
-      <p class="sub">{{ run?.done ? 'Bookmarks are on the Bookmarks page, in their own folder.' : 'Each is ticked as it lands.' }}</p>
+      <p v-if="!run?.done" class="sub">Each is ticked as it lands.</p>
+      <p v-else-if="run.steps.bookmarks?.result?.bookmarks" class="sub">Bookmarks are on the Bookmarks page, in their own folder.</p>
       <ul class="list steps" :aria-label="`From ${profileTitle}`" :aria-busy="String(!run?.done)">
         <li v-for="(l, i) in lines" :key="i" class="item" :class="[l.state, { left: l.left }]">
           <span class="mark" aria-hidden="true">
