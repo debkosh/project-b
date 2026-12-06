@@ -60,12 +60,26 @@ def build_libunwind(clang, sysroot, min_sdk, src, build_dir):
     return out
 
 
-def build_pbblock(repo, build_dir, lib_dir, target_os, target_cpu, linker=None, link_args=()):
+def keep_unstripped(library, out_dir, clang):
+    """Puts library's linked copy where Chromium keeps its libraries' unstripped copies,
+    out_dir's lib.unstripped, which tools/build.sh takes out with the APK and release.sh keeps
+    as the release's symbols, so a crash in it names its frames, matched by the build ID; then
+    strips library itself, which the APK gets."""
+    unstripped = os.path.join(out_dir, "lib.unstripped")
+    os.makedirs(unstripped, exist_ok=True)
+    shutil.copy2(library, unstripped)
+    subprocess.check_call([os.path.join(os.path.dirname(os.path.abspath(clang)), "llvm-strip"),
+                           "--strip-unneeded", library])
+
+
+def build_pbblock(repo, build_dir, lib_dir, target_os, target_cpu, linker=None, link_args=(),
+                  unstripped=False):
     """Builds libpbblock, the blocker's library (docs/blocking.md), with cargo for the target,
     into a target folder under the build's out folder, and copies it into lib_dir, beside
     libcore: libpbblock.dylib on the Mac, with the install name @rpath/libpbblock.dylib, else
     libpbblock.so with that soname. linker and link_args are the C linker for the target and
-    what it needs, as Go's cgo has them; none on the Mac, whose own linker cargo uses."""
+    what it needs, as Go's cgo has them; none on the Mac, whose own linker cargo uses.
+    unstripped keeps its symbols, which its release profile strips, for keep_unstripped."""
     crate = os.path.join(repo, "core", "blocking", "lib")
     cargo = shutil.which("cargo") or os.path.expanduser("~/.cargo/bin/cargo")
     if not os.path.exists(cargo):
@@ -88,6 +102,8 @@ def build_pbblock(repo, build_dir, lib_dir, target_os, target_cpu, linker=None, 
     if linker:
         env[var + "_LINKER"] = linker
     env[var + "_RUSTFLAGS"] = " ".join("-Clink-arg=" + f for f in flags)
+    if unstripped:
+        env["CARGO_PROFILE_RELEASE_STRIP"] = "false"
     try:
         # From the crate's folder, so rustup takes its rust-toolchain.toml.
         subprocess.check_call(
@@ -336,23 +352,21 @@ def main():
             repo, build_dir, os.path.dirname(os.path.join(build_dir, out)), target_os, target_cpu,
             linker=os.path.abspath(clang),
             link_args=["--target=aarch64-linux-android" + min_sdk, "--sysroot=" + sysroot,
-                       "-fuse-ld=lld", "-Wl,-z,max-page-size=16384"] + ["-L" + d for d in runtime])
+                       "-fuse-ld=lld", "-Wl,-z,max-page-size=16384", "-Wl,--build-id"] +
+                      ["-L" + d for d in runtime],
+            unstripped=True)
+        keep_unstripped(os.path.join(pbblock, "libpbblock.so"), os.path.dirname(os.path.join(build_dir, out)),
+                        clang)
         env["CGO_LDFLAGS"] = "-L" + pbblock
         # Its C++ runtime is the NDK's libc++, linked into it, with the same libunwind.
         build_pbtranslate(repo, build_dir, pbblock, target_os, target_cpu, cc=os.path.abspath(clang),
                           cxx_flags=["--target=aarch64-linux-android" + min_sdk, "--sysroot=" + sysroot],
                           link_args=["-fuse-ld=lld", "-Wl,-z,max-page-size=16384", "-static-libstdc++",
                                      "-Wl,--build-id"] + ["-L" + d for d in runtime])
-        # The linked library goes where Chromium keeps its libraries' unstripped copies, which
-        # tools/build.sh takes out with the APK for tools/symbolize.py, so a crash in Bergamot
-        # or CLD2 names its frames, matched by the build ID; the APK gets it stripped, 7 MB
-        # smaller. libcore.so needs neither, as Go names its own frames.
-        unstripped = os.path.join(os.path.dirname(os.path.join(build_dir, out)), "lib.unstripped")
-        os.makedirs(unstripped, exist_ok=True)
-        linked = os.path.join(pbblock, "libpbtranslate.so")
-        shutil.copy2(linked, unstripped)
-        subprocess.check_call([os.path.join(os.path.dirname(os.path.abspath(clang)), "llvm-strip"),
-                               "--strip-unneeded", linked])
+        # Both libraries keep their symbols (keep_unstripped), the APK's copies 7 MB smaller
+        # for libpbtranslate. libcore.so needs neither, as Go names its own frames.
+        keep_unstripped(os.path.join(pbblock, "libpbtranslate.so"),
+                        os.path.dirname(os.path.join(build_dir, out)), clang)
         tags = ["sqlite_fts5"]
         mode = "c-shared"
         # Phones with 16 KB memory pages refuse libraries aligned for 4 KB. The soname is how
