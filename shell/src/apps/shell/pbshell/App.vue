@@ -11,7 +11,7 @@ import Sidebar from './Sidebar.vue';
 import TabStrip from './TabStrip.vue';
 import TopBar from './TopBar.vue';
 import { setFrame, state } from '@/sdk/vue.js';
-import { tabsOnTop } from './state.js';
+import { askTranslate, tabsOnTop } from './state.js';
 
 // Every layout shows the same tabs from the same state; only where they sit differs.
 
@@ -63,7 +63,7 @@ watchEffect(() => {
     <div v-show="!pageFull" class="edge bottom"></div>
     <FloatMenu />
     <PasswordOffer />
-    <PageMenu />
+    <PageMenu :translate="askTranslate" />
     <TabMenu />
   </div>
 </template>

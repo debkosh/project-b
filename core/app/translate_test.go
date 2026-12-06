@@ -1,12 +1,19 @@
 package app_test
 
 import (
+	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"projectb/app"
 	"projectb/engine"
+	"projectb/profiles"
 	"projectb/translate"
 	"projectb/translate/page"
 )
@@ -90,6 +97,32 @@ func TestAPageIsOfferedAndTranslated(t *testing.T) {
 	en := engine.FormFrame{Tab: tab, Frame: "top", Document: "d3", Origin: "https://english.example", Top: true}
 	tell(en, "ready", `{"top":true,"lang":"en","sample":"Hello"}`)
 	r.waitForTab(func(tb map[string]any) bool { return tb["url"] == "https://english.example/" && tb["translate"] == nil })
+}
+
+// A first start has no catalogue: once it is fetched, the shells hear its languages, for
+// Translate…'s choosers, and so does Settings.
+func TestTheShellsHearTheLanguagesOnceTheCatalogueComes(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	cat, _ := json.Marshal(translate.Catalog{Format: 1, Directions: map[string]translate.Direction{
+		"ja-en": {From: "ja", To: "en"}, "en-ja": {From: "en", To: "ja"},
+	}})
+	files := map[string][]byte{"/catalog.json": cat, "/catalog.json.sig": []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(priv, cat)))}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if b, ok := files[req.URL.Path]; ok {
+			w.Write(b)
+			return
+		}
+		http.NotFound(w, req)
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	r := startWith(t, app.Config{ProfileDir: dir, Profiles: profiles.New(t.TempDir()),
+		Translate: translate.Setup{BaseURL: srv.URL + "/", Key: pub}})
+	defer r.stop()
+	r.waitFor(func(m map[string]any) bool {
+		ls, _ := m["translateLanguages"].([]any)
+		return m["t"] == "translateLanguages" && slices.Contains(ls, any("ja"))
+	})
 }
 
 func jsonOf(v any) string { b, _ := json.Marshal(v); return string(b) }

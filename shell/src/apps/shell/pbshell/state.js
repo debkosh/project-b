@@ -48,6 +48,14 @@ export function newTab() {
 // so: showing the tab brings the dialog back.
 export const waiting = (tab) => tab.id !== state.active && state.dialogs.some((d) => d.tab === tab.id);
 
+// The page menu's Translate… for a tab: the address field opens its translate panel with
+// both languages to choose. n counts the asks, so asking again for the same tab opens it again.
+export const translateAsk = reactive({ tab: 0, n: 0 });
+export function askTranslate(tab) {
+  translateAsk.tab = tab;
+  translateAsk.n++;
+}
+
 // tabsOnTop says the tabs are a strip above the toolbar rather than a sidebar.
 export const tabsOnTop = computed(() => state.tabLayout === 'horizontal');
 

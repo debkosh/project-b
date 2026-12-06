@@ -3,7 +3,6 @@
 package app
 
 import (
-	"context"
 	"encoding/json"
 	"path/filepath"
 
@@ -572,7 +571,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	later.Run(a.Update.Start)
 	later.Run(a.Sync.Wanted)
 	later.Run(a.Blocking.Start)
-	later.Run(func() { go a.Translate.Refresh(context.Background()) })
+	later.Run(func() { go a.translator.refresh() })
 	return a
 }
 

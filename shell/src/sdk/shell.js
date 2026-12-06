@@ -178,11 +178,15 @@ export const state = {
   sitePasswords: {},
   sitePasswordsList: null,
   sitePasswordAnswer: null,
+  // The languages pages can be translated from and into, as core/translate names them
+  // ("ja", "zh-Hans", "en"), English among them; empty before the catalogue comes. A tab's
+  // translate is its page's translation, or null (translate.js, docs/translate.md).
+  translateLanguages: [],
 };
 
 // The messages that are only state: each sets the fields it carries, whole. The one
 // exception is tabs, whose tabs carry no favicon: each keeps the one it had (below).
-const updates = new Set(['theme', 'windowColor', 'controls', 'keys', 'workspaces', 'update', 'crashLog', 'tabLayout', 'addressBarPosition', 'extensions', 'profileData', 'contextMenu', 'downloads', 'dialogs', 'prefs', 'find', 'pageFullScreen', 'welcome', 'searchEngine', 'permissionPrompts', 'openSites', 'bookmarks', 'bookmarkPanel', 'pins', 'menu', 'barMenu', 'passwordOffer', 'passwordSave', 'passwordSaveShown', 'bookmarkedTabs', 'sitePasswords', 'sitePasswordsList']);
+const updates = new Set(['theme', 'windowColor', 'controls', 'keys', 'workspaces', 'update', 'crashLog', 'tabLayout', 'addressBarPosition', 'extensions', 'profileData', 'contextMenu', 'downloads', 'dialogs', 'prefs', 'find', 'pageFullScreen', 'welcome', 'searchEngine', 'permissionPrompts', 'openSites', 'bookmarks', 'bookmarkPanel', 'pins', 'menu', 'barMenu', 'passwordOffer', 'passwordSave', 'passwordSaveShown', 'bookmarkedTabs', 'sitePasswords', 'sitePasswordsList', 'translateLanguages']);
 
 const listeners = [];
 

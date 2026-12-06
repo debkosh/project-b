@@ -19,6 +19,8 @@
   import MarksBar from './MarksBar.svelte';
   import MenuSheet from './MenuSheet.svelte';
   import SiteSheet from './SiteSheet.svelte';
+  import TranslateCard from './TranslateCard.svelte';
+  import TranslateSheet from './TranslateSheet.svelte';
   import SitePasswordsSheet from './SitePasswordsSheet.svelte';
   import PageDialog from './PageDialog.svelte';
   import PageNotice from './PageNotice.svelte';
@@ -268,6 +270,7 @@
 
   function scrolled(m) {
     const editing = document.activeElement?.getAttribute('aria-label') === 'Address';
+    if (m.tab === go.active) translateCard?.scrolled();
     if (settling) return;
     if (m.tab === go.active && !sheet && !editing && !finding) bars(m.direction !== 'down');
   }
@@ -524,6 +527,8 @@
 
   // The download bar, which draws Go's download news.
   let downloadBar = $state();
+  // The translate card, which the page's scroll puts away (docs/translate.md).
+  let translateCard = $state();
 
   // Closes a group's tabs; the last ones open a new tab first, as closing the last tab does.
   function closeGroup(g) {
@@ -612,6 +617,8 @@
       <!-- The saved logins offered at a field of the page, over its foot: above the keyboard
            while it is up. Never over a sheet. -->
       <PasswordBar tab={go.active} hidden={!!sheet || full} />
+      <!-- The offer to translate the page, and how it goes, above the bars. -->
+      <TranslateCard bind:this={translateCard} {tab} hidden={!!sheet || full || editing} />
     </main>
     {#if group || (marksBar && !top)}
       <div class="bars strip" class:away class:over class:full bind:offsetHeight={stripHeight}>
@@ -661,6 +668,11 @@
     <MenuSheet {tab} {group} {workspace} onholdhistory={holdHistory} onclose={() => (sheet = '')} onnewtab={(inGroup) => newTab(inGroup ? go.active : 0)} {onsheet} onworkspace={(id) => (workspace = id)} />
   {:else if sheet === 'site' && /^https?:/.test(tab.url || '')}
     <SiteSheet {tab} onclose={() => (sheet = '')} onpasswords={() => (sheet = 'passwords')} />
+  {:else if sheet === 'translate' && /^https?:/.test(tab.url || '')}
+    <!-- The page menu's Translate…: both languages to choose. -->
+    {#key tab.id}
+      <TranslateSheet {tab} onclose={() => (sheet = '')} />
+    {/key}
   {:else if sheet === 'passwords' && /^https?:/.test(tab.url || '')}
     <!-- The site's saved passwords, from the site sheet's Passwords row. -->
     {#key tab.id}

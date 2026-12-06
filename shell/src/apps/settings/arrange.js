@@ -8,6 +8,7 @@ import { framePresets } from '@/ui/colours.js';
 import { size } from '@/ui/size.js';
 import { state } from './state.js';
 import { listsLine } from './blocking.js';
+import { languageName } from '@/ui/languages.js';
 
 // Where a part shows: desktop only, phone only, or both; and whether the page has what it
 // needs. Parts not named here show everywhere, always.
@@ -204,6 +205,18 @@ const sectionList = () => [
       if (state.prefs.askWhereToSave) return 'Ask where to save each file';
       const f = state.prefs.downloadFolder;
       return f ? `To ${f.split('/').filter((x) => x).pop() || f}` : 'To the Downloads folder';
+    },
+  },
+  {
+    id: 'languages',
+    label: 'Languages',
+    icon: 'languages',
+    cards: ['languages'],
+    // Where pages are translated to, or that they aren't offered.
+    summary: () => {
+      if (!state.prefs.translateOffer) return 'Translation not offered';
+      const into = state.prefs.translateInto || state.translate.system;
+      return into ? `Translated into ${languageName(into)}` : 'Translated on this device';
     },
   },
   {

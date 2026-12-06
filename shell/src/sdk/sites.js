@@ -208,6 +208,20 @@ export const linkChoices = [
   { value: 'block', label: 'Block' },
 ];
 
+// The site's Translate (docs/translate.md): Offer, the default, or Never.
+export const translateChoices = [
+  { value: 'offer', label: 'Offer' },
+  { value: 'never', label: 'Never' },
+];
+
+// siteTranslate is the site's Translate setting while its row is drawn, else null: while the
+// tab's page is in a language the person doesn't read (Go sends it a translate field), or
+// the site has a saved choice, Never.
+export function siteTranslate(tab, site) {
+  const s = siteSetting(site, 'translate');
+  return s && (tab?.translate || s.value === 'never') ? s : null;
+}
+
 // popupsWord says how many pop-ups Go closed on a tab's page: those opened with no tap, and
 // those Links to other sites refused.
 export function popupsWord(n) {

@@ -4,6 +4,7 @@
   import { extensionsBuilt } from '@extensions';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
+  import { showOriginal, translated } from '@/sdk/translate.js';
 
   // The ⋯ sheet, shaped for a phone as Firefox's is (docs/shells.md, "The menu sheet"):
   // 1. a row of the page's actions: Back and Forward, each greyed out while there is nowhere
@@ -11,7 +12,8 @@
   //    hold on Back or Forward lists the pages that way (onholdhistory);
   // 2. a second row of icon tiles, as the first (docs/design-system.md, On a phone):
   //    History, Bookmarks, Downloads (with how many are running), Find and Print;
-  // 3. a flat list: what else Go's menu lifts to its top, New tab in group while the tab
+  // 3. a flat list: what else Go's menu lifts to its top, Translate… on a web page (Show
+  //    original on a translated one), New tab in group while the tab
   //    is in one, Workspaces, where new tabs open, while there are two or more, and
   //    Extensions while their flag is on;
   // 4. the update while one is ready, then Settings;
@@ -138,6 +140,21 @@
           <span class="name">{item.title}</span>
         </button>
       {/each}
+      <!-- Translate… on every web page, with both languages to choose; Show original on a
+           translated one (docs/translate.md). -->
+      {#if web}
+        {#if translated(tab)}
+          <button class="row" role="menuitem" aria-label="Show original" onclick={() => { showOriginal(tab.id); onclose(); }}>
+            <Icon name="translate" />
+            <span class="name">Show original</span>
+          </button>
+        {:else}
+          <button class="row" role="menuitem" aria-label="Translate…" onclick={() => onsheet('translate')}>
+            <Icon name="translate" />
+            <span class="name">Translate…</span>
+          </button>
+        {/if}
+      {/if}
       {#if group}
         <button class="row" role="menuitem" aria-label="New tab in group" onclick={() => { onnewtab(true); onclose(); }}>
           <Icon name="group" />

@@ -10,7 +10,9 @@ import SitePanel from '@/ui/SitePanel.vue';
 import BookmarkPanel from '@/ui/BookmarkPanel.vue';
 import PasswordSavePanel from '@/ui/PasswordSavePanel.vue';
 import SitePasswordsPanel from '@/ui/SitePasswordsPanel.vue';
-import { addressBar, nextQuery } from './state.js';
+import TranslatePanel from '@/ui/TranslatePanel.vue';
+import { translated, translateShown } from '@/sdk/translate.js';
+import { addressBar, nextQuery, translateAsk } from './state.js';
 import { addressOf, shownAddress } from '@/names.js';
 
 const input = ref(null);
@@ -302,6 +304,30 @@ const savedOpen = ref(false);
 watch(() => state.active, () => (savedOpen.value = false));
 watch(savedHere, (n) => n || (savedOpen.value = false));
 
+// The translate button (docs/translate.md): quiet while the page is offered, in the accent
+// while it is translated, as the star is on a bookmarked page. Its panel opens only on a
+// press, or from the page menu's Translate… with both languages to choose; it closes with
+// another tab.
+const translateOn = computed(() => translateShown(activeTab.value) && !ours.value);
+const translateOpen = ref(false);
+const translateChoose = ref(false);
+watch(() => state.active, () => (translateOpen.value = false));
+watch(
+  () => translateAsk.n,
+  () => {
+    if (translateAsk.tab !== activeTab.value.id) return;
+    panel.value = false;
+    translateChoose.value = true;
+    translateOpen.value = true;
+  },
+);
+function pressTranslate() {
+  translateChoose.value = false;
+  translateOpen.value = !translateOpen.value;
+}
+// The panel stays while the page menu opened it, though the tab offers nothing.
+const translatePanel = computed(() => translateOpen.value && !ours.value && hasSite(activeTab.value) && (translateOn.value || translateChoose.value));
+
 // The star: the page shown is bookmarked, or not. A press asks Go to bookmark it, into the
 // folder last saved in, or to find its bookmark; Go answers with the panel to show, as it
 // does for Cmd+D (docs/bookmark-folders.md).
@@ -426,6 +452,24 @@ function closeMarked() {
       </svg>
       <span>{{ activeTab.popupsBlocked }}</span>
     </button>
+    <!-- The translate button: 文A, quiet while the page is offered, in the accent while it is
+         translated; a press opens its panel. -->
+    <button
+      v-if="translateOn && !focused"
+      type="button"
+      class="star translate"
+      :class="{ on: translated(activeTab), open: translatePanel }"
+      data-translate-button
+      :aria-label="translated(activeTab) ? 'Translated · Translate choices' : 'Translate this page'"
+      :aria-expanded="translatePanel"
+      :title="translated(activeTab) ? 'Translated' : 'Translate this page'"
+      @mousedown.prevent
+      @click="pressTranslate"
+    >
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M1.75 3.5h6.5M5 2v1.5M7.25 3.5c-.6 2.6-2.4 4.4-5 5.5M3.5 5.5c.8 1.6 2.1 2.8 3.75 3.4M8.5 14l2.5-6 2.5 6M9.25 12.25h3.5" />
+      </svg>
+    </button>
     <!-- The key: an offer to save the password just signed in with waits here. Its panel
          opens with the offer; Escape or a press outside closes it, and the key brings it back. -->
     <button
@@ -495,6 +539,15 @@ function closeMarked() {
     <SitePanel v-if="panel && !open && hasSite(activeTab)" v-shell class="prompt" :tab="activeTab" :site="site" @close="panel = false" />
     <PasswordSavePanel v-if="saveOffer && saveOpen && !open && !markedBookmark" :key="saveOffer.id" v-shell class="prompt end" :offer="saveOffer" @close="saveOpen = false" />
     <SitePasswordsPanel v-if="savedHere && savedOpen && !open && !markedBookmark" :key="activeTab.id" v-shell class="prompt end" :tab="activeTab" @close="savedOpen = false" />
+    <TranslatePanel
+      v-if="translatePanel && !open && !markedBookmark && !(saveOffer && saveOpen)"
+      :key="`${activeTab.id}-${translateChoose}`"
+      v-shell
+      class="prompt end"
+      :tab="activeTab"
+      :choose="translateChoose"
+      @close="translateOpen = false"
+    />
     <BookmarkPanel
       v-if="markedBookmark && !open"
       :key="marked.key"

@@ -347,6 +347,19 @@ func (t *translator) blocks(from engine.FormFrame, id int, html bool, blocks []s
 	}()
 }
 
+// refresh fetches the catalogue when it is due, off the main thread, and tells the shells
+// and Settings its languages: a first start has none until it comes.
+func (t *translator) refresh() {
+	if err := t.m.Refresh(context.Background()); err != nil {
+		timeline.Errorf("translate: catalogue: %v", err)
+		return
+	}
+	t.e.Post(func() {
+		t.a.Shell.Send(map[string]any{"t": "translateLanguages", "translateLanguages": t.m.Languages()})
+		t.sendShown()
+	})
+}
+
 // The shells' part: the languages to choose from, and what a person does.
 func (t *translator) snapshot(into map[string]any) { into["translateLanguages"] = t.m.Languages() }
 
