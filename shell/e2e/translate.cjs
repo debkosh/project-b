@@ -76,6 +76,13 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   const frame = await w.page.locator('iframe.shell').boundingBox();
   await settle(w.page);
   check('the panel is the shell\'s own area over the page', await until(async () => (await regions({ x: at.x - frame.x + 20, y: at.y - frame.y + 20 })).hit === 'shell'));
+  const inside = async () => {
+    const box = await panel.boundingBox();
+    const buttons = await panel.locator('.ui-translate-buttons button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().toJSON()));
+    const frame = await w.page.locator('iframe.shell').boundingBox();
+    return buttons.every((b) => b.left + frame.x >= box.x && b.right + frame.x <= box.x + box.width + 0.5);
+  };
+  check('its buttons, Never translate Japanese the longest, sit inside the panel', await inside());
   await shot('panel');
   await dark('panel');
   await panel.getByRole('button', { name: 'More translate choices' }).click();

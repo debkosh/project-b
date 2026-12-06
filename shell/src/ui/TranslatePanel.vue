@@ -240,9 +240,13 @@ onUnmounted(() => {
 </template>
 
 <style>
+/* As wide as its widest row, at least 372px: Never translate Portuguese, Not now and
+   Translate stay inside it. In a narrow window it stops at the window's edge, and its
+   buttons wrap. */
 .ui-translate {
   position: relative;
-  width: 372px;
+  width: max-content;
+  min-width: min(372px, calc(100vw - 16px));
   max-width: calc(100vw - 16px);
   box-sizing: border-box;
   padding: 14px 16px 12px;
@@ -366,6 +370,7 @@ onUnmounted(() => {
 
 .ui-translate-buttons {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
