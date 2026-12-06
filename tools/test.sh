@@ -143,6 +143,7 @@ mock() {
     run "the Chromium bump tools read every platform's #if (docs/chromium-upgrade.md)" python3 tools/platform_methods_test.py
     run "memory crossing between Go and the adapter goes back to its own allocator (tools/abi_frees.py)" python3 tools/abi_frees.py
     run "Go's code is gofmt-clean in core, oskit and browserdata" sh -c 'f=$(gofmt -l core oskit browserdata | grep -v /vendor/); [ -z "$f" ] && echo "ok   gofmt is clean" || { echo "FAIL gofmt would change:"; echo "$f"; exit 1; }'
+    run "our libraries' own sources rebuild when their bytes change, whatever their file times (engine/build_go.py's mirror)" python3 -I engine/build_go_test.py
     run "a Dev publish keeps the Dev build before it, and a rollback moves only Dev (docs/releasing.md)" python3 tools/release_versions_test.py
     run "the field matching built into the form script is the one recorded (docs/password-autofill.md, Detection)" tools/form-matching.sh check
     run "build the shell" npm --prefix shell run build

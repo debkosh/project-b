@@ -72,6 +72,40 @@ def keep_unstripped(library, out_dir, clang):
                            "--strip-unneeded", library])
 
 
+def mirror(src, dst, skip=()):
+    """Makes dst a copy of src's files, rewriting only those whose bytes or execute bits differ,
+    and returns dst. A changed file then has this moment's time and an unchanged one keeps its
+    own, so ninja and cargo, which judge by time, rebuild exactly what changed: the checkout's
+    own times say nothing to a build folder that several checkouts share, as out/android and
+    out/pb are, and a checkout whose files are older than another's last build would keep that
+    build's objects. skip names top-level folders left out, such as cargo's own target."""
+    seen = set()
+    for root, dirs, files in os.walk(src):
+        rel = os.path.relpath(root, src)
+        dirs[:] = [d for d in dirs if not (rel == "." and d in skip)]
+        for name in files:
+            path = os.path.normpath(os.path.join(rel, name))
+            seen.add(path)
+            have, want = os.path.join(dst, path), os.path.join(src, path)
+            with open(want, "rb") as f:
+                data = f.read()
+            if os.path.isfile(have) and (os.stat(have).st_mode ^ os.stat(want).st_mode) & 0o111 == 0:
+                with open(have, "rb") as f:
+                    if f.read() == data:
+                        continue
+            os.makedirs(os.path.dirname(have), exist_ok=True)
+            if os.path.lexists(have):
+                os.remove(have)
+            shutil.copy(want, have)
+    for root, dirs, files in os.walk(dst, topdown=False):
+        for name in files:
+            if os.path.normpath(os.path.relpath(os.path.join(root, name), dst)) not in seen:
+                os.remove(os.path.join(root, name))
+        if root != dst and not os.listdir(root):
+            os.rmdir(root)
+    return dst
+
+
 def build_pbblock(repo, build_dir, lib_dir, target_os, target_cpu, linker=None, link_args=(),
                   unstripped=False):
     """Builds libpbblock, the blocker's library (docs/blocking.md), with cargo for the target,
@@ -80,7 +114,9 @@ def build_pbblock(repo, build_dir, lib_dir, target_os, target_cpu, linker=None, 
     libpbblock.so with that soname. linker and link_args are the C linker for the target and
     what it needs, as Go's cgo has them; none on the Mac, whose own linker cargo uses.
     unstripped keeps its symbols, which its release profile strips, for keep_unstripped."""
-    crate = os.path.join(repo, "core", "blocking", "lib")
+    # Built from a copy in the out folder, whose times change only with its files' bytes (mirror).
+    crate = mirror(os.path.join(repo, "core", "blocking", "lib"), os.path.join(build_dir, "pbblock-src"),
+                   skip=("target",))
     cargo = shutil.which("cargo") or os.path.expanduser("~/.cargo/bin/cargo")
     if not os.path.exists(cargo):
         sys.exit("engine/build_go.py: libpbblock (core/blocking/lib) needs Rust, and this machine "
@@ -167,7 +203,9 @@ def build_pbtranslate(repo, build_dir, lib_dir, target_os, target_cpu, cc=None, 
     work = os.path.join(build_dir, "pbtranslate")
     src = os.path.join(work, "src")
     fetch_translate_sources(repo, src)
-    lib = os.path.join(repo, "core", "translate", "lib")
+    # Our own sources from a copy whose times change only with their bytes (mirror); Bergamot's
+    # come fetched again whenever their pin or patch changes.
+    lib = mirror(os.path.join(repo, "core", "translate", "lib"), os.path.join(work, "lib"))
     ninja = os.path.abspath(os.path.join(build_dir, "../../third_party/ninja/ninja"))
     args = [cmake, "-S", os.path.join(src, "bergamot-translator"), "-B", os.path.join(work, "build"),
             "-G", "Ninja", "-DCMAKE_MAKE_PROGRAM=" + ninja,
