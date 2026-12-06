@@ -24,6 +24,14 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   const w = await lib.openWindow(browser);
   const ui = w.ui;
   const shot = (name) => w.page.screenshot({ path: path.join(lib.out, `translate-${name}.png`) });
+  // The same picture in dark, as translate-<name>-dark.png, for ux.
+  const dark = async (name) => {
+    await w.page.emulateMedia({ colorScheme: 'dark' });
+    await lib.settle(w.page);
+    await shot(`${name}-dark`);
+    await w.page.emulateMedia({ colorScheme: 'light' });
+    await lib.settle(w.page);
+  };
   const go = async (url) => {
     await fetch(`${lib.base}/shell/send`, { method: 'POST', body: JSON.stringify({ t: 'navigate', text: url }) });
     // Loaded: the translate script speaks only once its page has loaded, and a load that
@@ -69,6 +77,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await settle(w.page);
   check('the panel is the shell\'s own area over the page', await until(async () => (await regions({ x: at.x - frame.x + 20, y: at.y - frame.y + 20 })).hit === 'shell'));
   await shot('panel');
+  await dark('panel');
   await panel.getByRole('button', { name: 'More translate choices' }).click();
   const more = ui.getByRole('menu', { name: 'More translate choices' });
   check('its ⋯ has Always translate Japanese and Never translate this site', await until(() => more.isVisible()) &&
@@ -87,6 +96,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
     (await panel.getByRole('combobox', { name: 'From' }).inputValue()) === 'ja' && (await panel.getByRole('combobox', { name: 'Into' }).inputValue()) === 'en' &&
     (await panel.getByRole('button', { name: 'Show original' }).isVisible()));
   await shot('translated-panel');
+  await dark('translated-panel');
   await panel.getByRole('button', { name: 'Show original' }).click(); // does: translateOriginal
   check('Show original tells the page, the panel closes, and the page is offered again', await until(async () => (await told('original')) === 1) && (await state('offered')) && (await until(async () => (await panel.count()) === 0)));
 
