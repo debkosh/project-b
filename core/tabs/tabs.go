@@ -71,6 +71,9 @@ type Tab struct {
 	// BlockedPopup is the address of the latest that had one, which Open it opens.
 	PopupsBlocked int    `json:"popupsBlocked,omitempty"`
 	BlockedPopup  string `json:"blockedPopup,omitempty"`
+	// Translate is its page's translation (docs/translate.md): nil for a page in a language
+	// the person reads, or not told yet.
+	Translate *Translation `json:"translate,omitempty"`
 	// Group is the id of the tab group it is in, "" for none (groups.go).
 	Group string `json:"group,omitempty"`
 	// Pin is the id of the pin the tab is open for, "" for none (package pins). A window
@@ -1311,7 +1314,9 @@ func (m *Manager) HandleNavigationFinished(id engine.TabID, nav int64, u string)
 	// has to clear what an earlier navigation left behind.
 	t.URL, t.Error, t.ErrorCode, t.Blocked, t.Crashed = address(u), "", "", false, false
 	if withoutFragment(u) != withoutFragment(t.committed) {
-		t.Thumb = ""
+		// A new page: its picture and its language are told again. A move within the page
+		// keeps its translation.
+		t.Thumb, t.Translate = "", nil
 	}
 	t.committed = u
 	t.AdsBlocked, t.PopupsBlocked, t.BlockedPopup = 0, 0, ""
@@ -1328,6 +1333,28 @@ func (m *Manager) HandleNavigationFinished(id engine.TabID, nav int64, u string)
 		t.Typed, t.typed = false, 0
 	}
 	m.changed(t)
+}
+
+// Translation is a tab's page's translation, as core/app/translate.go has it.
+type Translation struct {
+	// From is the page's language, Into the one it is or would be translated into.
+	From string `json:"from"`
+	Into string `json:"into"`
+	// State: "offered" (a shell may offer it), "quiet" (not offered, but Translate… knows
+	// the language), "downloading", "translating", "translated", "failed".
+	State string `json:"state"`
+	// Done and Total are a download's bytes; Error why it failed, in plain words.
+	Done  int64  `json:"done,omitempty"`
+	Total int64  `json:"total,omitempty"`
+	Error string `json:"error,omitempty"`
+}
+
+// SetTranslation sets a tab's translation, nil for none.
+func (m *Manager) SetTranslation(id engine.TabID, tr *Translation) {
+	if t := m.tabs[id]; t != nil {
+		t.Translate = tr
+		m.changed(t)
+	}
 }
 
 // HandleAdBlocked counts one request of the tab's page the ad blocker kept from its host.

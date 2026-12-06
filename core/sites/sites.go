@@ -49,6 +49,12 @@ const (
 	// HTTP3 is whether the site's pages may load over HTTP/3; off, they go through the app's
 	// tunnel, over TCP (docs/http3.md).
 	HTTP3 = "http3"
+	// Translate is whether a page of the site in a language the person doesn't read is
+	// offered translation (docs/translate.md).
+	Translate = "translate"
+	// Translate's choices.
+	Offer = "offer"
+	Never = "never"
 )
 
 // Kind is one kind of per-site setting, in our terms.
@@ -110,6 +116,8 @@ var Kinds = []Kind{
 	{Name: Sparks, Title: "Sparks", Choices: []string{On, Off}},
 	// As Settings has it, or one of Settings' three ways for this site alone.
 	{Name: DownloadNames, Title: "Name downloads", Choices: []string{AsSettings, "auto", "title", "file"}},
+	// After Pop-ups' place in the site panel, before Use HTTP/3 (ux's mocks).
+	{Name: Translate, Title: "Translate", Choices: []string{Offer, Never}, Initial: Offer},
 	{Name: HTTP3, Title: "Use HTTP/3", Choices: []string{On, Off}},
 }
 

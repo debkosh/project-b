@@ -3,6 +3,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"path/filepath"
 
@@ -40,6 +41,7 @@ import (
 	"projectb/system"
 	"projectb/tabs"
 	"projectb/timeline"
+	"projectb/translate"
 	"projectb/tunnel"
 	"projectb/update"
 	"projectb/window"
@@ -80,6 +82,11 @@ type Config struct {
 	// (docs/blocking.md): the real app's libpbblock and the release's address, Plain and
 	// no downloads when left zero, as in the tests and the mock. The app fills in the rest.
 	Blocking blocking.Setup
+	// Translate is translation's library and models release (docs/translate.md): the real
+	// app's libpbtranslate and the release's address, Go's stand-in and no downloads when
+	// left zero. Languages are the system's, the first the one pages are translated into.
+	Translate translate.Setup
+	Languages []string
 	// CrashReports is the folder macOS writes its crash reports to, "" off the Mac, where
 	// none is kept for the crash notice to point at.
 	CrashReports string
@@ -163,6 +170,9 @@ type App struct {
 	Sparks *sparks.Manager
 	// Blocking is the block lists, the ad blocker's and Safe Browsing's (docs/blocking.md).
 	Blocking *blocking.Manager
+	// Translate is translation's models and downloads (docs/translate.md).
+	Translate  *translate.Manager
+	translator *translator
 	// Session is the profile's windows and tabs as the last run left them, and as they are.
 	Session *session.Manager
 	// Bookmarks is the profile's bookmarks.
@@ -368,6 +378,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Settings.AddPart(a.workspaceSettingsPart(e))
 	a.startSites(e, cfg.ProfileDir)
 	a.startBlocking(e, cfg)
+	a.startTranslate(e, cfg)
 	a.startHTTP3(e)
 	a.Settings.AddPart(a.startSettingsPart())
 	a.welcome = newWelcome(a, e, cfg.ProfileDir)
@@ -561,6 +572,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	later.Run(a.Update.Start)
 	later.Run(a.Sync.Wanted)
 	later.Run(a.Blocking.Start)
+	later.Run(func() { go a.Translate.Refresh(context.Background()) })
 	return a
 }
 
@@ -684,6 +696,7 @@ func (a *App) Stop() {
 	a.Update.Close()
 	a.Sync.Stop()
 	a.Blocking.Stop()
+	a.Translate.Stop()
 	a.Store.Close()
 	a.Session.Close()
 	a.Prefs.Close()

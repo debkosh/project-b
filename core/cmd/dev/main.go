@@ -19,6 +19,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"projectb/translate"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -164,6 +165,10 @@ func main() {
 			Update:        devUpdate(*version, *releases, updates, *appPath),
 			CrashReports:  crashReports(home, *platform),
 			DeviceKey:     lockedKeyring(*keyringLocked),
+			// Japanese, German and French are on disk, Spanish can't download: Fake
+			// translates (docs/translate.md).
+			Translate: translate.Pretend(translateDir(list, dir, id), []string{"ja", "de", "fr"}, []string{"es"}),
+			Languages: []string{"en"},
 		})
 	}
 	// The app, or the picker in a picker copy, which opens a profile by naming it on
@@ -651,4 +656,12 @@ func (o *sendOrder) run(r *http.Request, f func()) {
 			g()
 		}
 	})
+}
+
+// translateDir is where the app keeps translation's models, as core/app has it.
+func translateDir(list *profiles.Manager, dir, id string) string {
+	if id != "" {
+		return filepath.Join(list.Root(), "translate")
+	}
+	return filepath.Join(dir, "translate")
 }

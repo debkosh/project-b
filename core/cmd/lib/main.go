@@ -99,6 +99,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"projectb/translate"
 	"runtime"
 	"runtime/debug"
 	"strconv"
@@ -842,6 +843,8 @@ func startProfile(c profiles.Choice) {
 		System:       platform.New(),
 		DeviceKey:    deviceKeyFor(c),
 		Blocking:     blocking.Setup{Library: blockingLibrary(), BaseURL: blocking.Releases, Languages: languages()},
+		Translate:    translate.Setup{Library: translateLibrary(), BaseURL: translate.Releases},
+		Languages:    languages(),
 	})
 	events.Listen(theApp)
 	owner.Serve(func(urls []string) { native.Post(func() { theApp.Handover(urls) }) }, quit)
