@@ -46,7 +46,8 @@ jobs:
           fi
       - name: What the release has
         run: |
-          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -1)
+          # Found as the step before finds it: the list of releases misses one made a moment ago.
+          id=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" --jq '.[].name' > "$RUNNER_TEMP/have.txt"
           echo "RELEASE_ID=$id" >> "$GITHUB_ENV"
           echo "$(wc -l < "$RUNNER_TEMP/have.txt") files"
