@@ -8,6 +8,7 @@ import Flags from './Flags.vue';
 import Import from './Import.vue';
 import Keyboard from './Keyboard.vue';
 import KeysRow from './KeysRow.vue';
+import Languages from './Languages.vue';
 import ProfileRows from './ProfileRows.vue';
 import Row from './Row.vue';
 import Rows from './Rows.vue';
@@ -40,6 +41,7 @@ const blocks = {
   flags: Flags,
   import: Import,
   keyboard: Keyboard,
+  languages: Languages,
   passkeys: Passkeys,
   passwords: Passwords,
   releaseNotes: ReleaseNotes,

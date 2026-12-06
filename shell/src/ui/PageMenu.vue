@@ -2,6 +2,13 @@
 import { computed } from 'vue';
 import ContextMenu from '@/ui/ContextMenu.vue';
 import { chooseContextItem, closeContextMenu, contextMenuPoint, focusPage, keyLabel, send, state } from '@/sdk/vue.js';
+import { hasSite } from '@/sdk/sites.js';
+import { showOriginal, translated } from '@/sdk/translate.js';
+
+// translate, from a shell that draws the translate panel, opens it with both languages to
+// choose (docs/translate.md): the menu over a web page then ends with Translate…, or Show
+// original on a translated page, which needs no panel.
+const props = defineProps({ translate: Function });
 
 // The right-click menu over a page: Go's actions for what was pressed on, in Go's order,
 // a separator between sections, each with its icon and key (docs/daily-driver.md).
@@ -21,6 +28,8 @@ const icons = {
   'page.back': '<path d="M13 8H3M7 4 3 8l4 4"/>',
   'page.forward': '<path d="M3 8h10M9 4l4 4-4 4"/>',
   'page.reload': '<path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5V5h-2.5"/>',
+  // Ours, not Go's: Translate… and Show original.
+  translate: '<path d="M2.5 3.75h6.5M5.75 2.25v1.5M8 3.75c-.6 2.6-2.4 4.4-5 5.5M4.25 5.75c.8 1.6 2.1 2.8 3.75 3.4M8.75 13.75 11 8.25l2.25 5.5M9.5 12h3"/>',
 };
 
 // The key each action shows: the keymap's action it shares.
@@ -74,18 +83,35 @@ const items = computed(() => {
     section = sectionOf(a);
     out.push(item(m, a));
   }
+  const tab = state.tabs.find((t) => t.id === m.tab);
+  if (props.translate && section === 'page' && tab && hasSite(tab) && !tab.page) {
+    const shown = translated(tab);
+    out.push({
+      label: shown ? 'Show original' : 'Translate…',
+      icon: icons.translate,
+      run: () => {
+        ours = true;
+        if (shown) showOriginal(tab.id);
+        else props.translate(tab.id);
+      },
+    });
+  }
   return out;
 });
 
 // The menu takes the keyboard while it is open, and gives it back to the page as it goes.
 // Go closes it once an action is chosen; anything else closing it says so.
 let chosen = false;
+// An item of the shell's own, which Go doesn't run: the menu tells Go it closed, and the
+// panel it opened keeps the keyboard.
+let ours = false;
 function close() {
   const m = menu.value;
   if (!m) return;
   if (!chosen) closeContextMenu(m);
   chosen = false;
-  focusPage();
+  if (!ours) focusPage();
+  ours = false;
 }
 
 function opened(el) {

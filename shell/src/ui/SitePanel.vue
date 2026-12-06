@@ -1,14 +1,14 @@
 <script setup>
 import { hostName } from '@/names.js';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, sparkNames } from '@/sdk/sites.js';
+import { linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, siteTranslate, sparkNames, translateChoices } from '@/sdk/sites.js';
 import Segmented from './Segmented.vue';
 import { pushEscape } from './escape.js';
 
 // The site panel (docs/site-features.md): what the address field's site icon opens over the
 // page, for the active tab's site. Its host and connection; the ad blocker, with what it
 // kept from this page; whether sparks run on the site; links to other sites; pop-ups, with
-// those blocked on this page and Open it; the permissions; HTTP/3, at the foot;
+// those blocked on this page and Open it; Translate, Offer or Never; the permissions; HTTP/3, at the foot;
 // and Details, to settings. A choice sits on its row's right, and a permission's state is a
 // status word in --muted (docs/design-system.md). Every change goes to Go, which answers with the site's new
 // settings. The root floats over the page: the caller marks it the shell's, places it, and
@@ -37,6 +37,9 @@ const connection = computed(() => {
 const ads = computed(() => siteSetting(props.site, 'ads'));
 const links = computed(() => siteSetting(props.site, 'links'));
 const popups = computed(() => siteSetting(props.site, 'popups'));
+// Translate, Offer or Never, while the page isn't in a language the person reads or the
+// site has said Never (docs/translate.md).
+const translate = computed(() => siteTranslate(props.tab, props.site));
 // The permissions the site has set.
 const permissions = computed(() => (props.site?.settings || []).filter((s) => !s.choices && s.value));
 const sparksOn = computed(() => siteSetting(props.site, 'sparks'));
@@ -141,6 +144,12 @@ onUnmounted(() => pop());
           <button v-if="tab.popupsBlocked && tab.blockedPopup" type="button" class="ui-site-inline" @click="openPopup">{{ openPopupWord(tab.popupsBlocked) }}</button>
         </span>
         <Segmented :model-value="popups.value" :options="popupChoices" label="Pop-ups" @update:model-value="(v) => setSiteSetting(origin, 'popups', v)" />
+      </div>
+      <div v-if="translate" class="ui-site-row" data-site-translate>
+        <span class="ui-site-text">
+          <span>Translate</span>
+        </span>
+        <Segmented :model-value="translate.value" :options="translateChoices" label="Translate" @update:model-value="(v) => setSiteSetting(origin, 'translate', v)" />
       </div>
     </div>
 

@@ -1,12 +1,13 @@
 <script>
   import { state as go } from '@/sdk/svelte.svelte.js';
-  import { linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSite, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, sparkNames } from '@/sdk/sites.js';
+  import { linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSite, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, siteTranslate, sparkNames, translateChoices } from '@/sdk/sites.js';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
 
   // The site panel as a sheet (docs/site-features.md): the active tab's site and its
   // connection; the ad blocker, with what it kept from this page; whether sparks run on the
   // site; links to other sites; pop-ups, with those blocked on this page and Open it;
+  // Translate, Offer or Never;
   // the permissions the site has set; HTTP/3; and Details, to settings. A choice is a small
   // switch on its row's right, and a permission's state a status word in --muted
   // (docs/design-system.md). Every change goes to Go,
@@ -21,6 +22,9 @@
   const ads = $derived(siteSetting(site, 'ads'));
   const links = $derived(siteSetting(site, 'links'));
   const popups = $derived(siteSetting(site, 'popups'));
+  // Translate, Offer or Never, while the page isn't in a language the person reads or the
+  // site has said Never (docs/translate.md).
+  const translate = $derived(siteTranslate(tab, site));
   const permissions = $derived((site?.settings || []).filter((s) => !s.choices && s.value));
   const sparksOn = $derived(siteSetting(site, 'sparks'));
   // HTTP/3, only for an https site, the one kind HTTP/3 reaches (docs/http3.md).
@@ -127,6 +131,16 @@
       <div class="choices" role="radiogroup" aria-label="Pop-ups">
         {#each popupChoices as c (c.value)}
           <button type="button" role="radio" aria-checked={popups.value === c.value} onclick={() => setSiteSetting(origin, 'popups', c.value)}>{c.label}</button>
+        {/each}
+      </div>
+    </div>
+  {/if}
+  {#if translate}
+    <div class="row" data-site-translate>
+      <span class="text">Translate</span>
+      <div class="choices" role="radiogroup" aria-label="Translate">
+        {#each translateChoices as c (c.value)}
+          <button type="button" role="radio" aria-checked={translate.value === c.value} onclick={() => setSiteSetting(origin, 'translate', c.value)}>{c.label}</button>
         {/each}
       </div>
     </div>

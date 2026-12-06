@@ -20,7 +20,7 @@ import { shownAddress, siteName } from '@/names.js';
 // any. The section's address is all it needs. Go owns the list and names the kinds.
 
 const host = (origin) => shownAddress(origin).replace(/^https:\/\//, '');
-const word = { allow: 'allowed', block: 'blocked', on: 'on', off: 'off' };
+const word = { allow: 'allowed', block: 'blocked', on: 'on', off: 'off', offer: 'offered', never: 'never' };
 const settingsOf = (o) => state.siteSettings.find((s) => s.origin === o)?.settings || [];
 const summaryOf = (o) => settingsOf(o).map((x) => `${x.title} ${word[x.value]}`).join(', ');
 const words = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
@@ -95,7 +95,7 @@ const choices = [
 // One of our own kinds has no Ask: a site without a setting has its default, the kind's value.
 const valueOf = (o, k) => settingsOf(o).find((x) => x.kind === k.kind)?.value || k.value || '';
 // A site's own way of naming its downloads is one of Settings' three, or as Settings has it.
-const ourWords = { on: 'On', off: 'Off', allow: 'Allow', block: 'Block', default: 'As in Settings', auto: 'Automatic', title: 'Title and file name', file: "File's own name" };
+const ourWords = { on: 'On', off: 'Off', allow: 'Allow', block: 'Block', offer: 'Offer', never: 'Never', default: 'As in Settings', auto: 'Automatic', title: 'Title and file name', file: "File's own name" };
 const choicesOf = (k) => (k.choices ? k.choices.map((v) => ({ value: v, label: ourWords[v] || v })) : choices);
 const set = (origin, kind, value) => send({ t: 'setSiteSetting', origin, kind, value });
 

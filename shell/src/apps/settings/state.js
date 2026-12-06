@@ -149,6 +149,9 @@ export const state = reactive({
   // and whether its Reconnect… asked the Sync card to open its set-up.
   syncDetails: null,
   syncReconnect: false,
+  // Translating pages (docs/translate.md): the languages there are, those downloaded, each
+  // {lang, size}, and the system's language, as core/translate names them.
+  translate: { languages: [], downloaded: [], system: '' },
 });
 
 // Go's answers to what Sync asked, each heard by every function here.
@@ -219,6 +222,7 @@ export function connect() {
             syncAddress: m.syncAddress || '',
             syncStart: m.syncStart || '',
             canScan: !!m.canScan,
+            translate: m.translate || state.translate,
             ready: true,
           });
           mark('settings.snapshot');
@@ -347,6 +351,9 @@ export function connect() {
           break;
         case 'syncDetails':
           state.syncDetails = m.details;
+          break;
+        case 'translate':
+          state.translate = m.translate;
           break;
         case 'syncLink':
           state.syncLink = m.link;

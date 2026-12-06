@@ -21,6 +21,7 @@ ship sectioned settings from now on.. i ahve used them and feel sections make be
 | Workspaces | The workspaces |
 | Bookmarks | Where bookmarks show, and the bar |
 | Downloads (desktop) | Save to, Ask where to save each file |
+| Languages | Pages translated on this device: Offer to translate pages, Languages you read, Translate into; Always translate, Never translate (with the sites never translated) and Downloaded languages, each a group under its heading ([translate.md](translate.md#what-the-person-sees)) |
 | Privacy and sites | Protection, a card under its heading: Block ads, Warn before dangerous sites, and Block lists, which opens as a page of its own; Clear browsing data, Clear cookies when the app quits (desktop), Sites, which opens as a page of its own; Secure DNS, a card of its own |
 | Extensions, or Sparks | Extensions (with its flag on, desktop), and Sparks; named Sparks without extensions |
 | Keyboard (desktop) | Keys, and the keyboard shortcuts |
