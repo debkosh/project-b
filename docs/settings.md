@@ -16,7 +16,7 @@ ship sectioned settings from now on.. i ahve used them and feel sections make be
 | Profile | Profile name, Template, Import from other browsers (desktop) |
 | Sync | Sync's card ([sync.md](sync.md#the-screens)) |
 | Passwords | Passwords and Passkeys, each opening as a page of its own; named Passwords alone, as "Passwords and passkeys" took two lines in a desktop's list |
-| Appearance | Theme, Frame colour, Tab layout (desktop), Address bar (phone), Density, Shell |
+| Appearance | Theme, Frame colour, Tab layout (desktop), Address bar (phone), Show only the site's name, Density, Shell |
 | Start and search | On start, Search engine |
 | Workspaces | The workspaces |
 | Bookmarks | Where bookmarks show, and the bar |
@@ -27,6 +27,12 @@ ship sectioned settings from now on.. i ahve used them and feel sections make be
 | Keyboard (desktop) | Keys, and the keyboard shortcuts |
 | About Project B | The version and its update, Automatic updates, What's new ([About](#about)), Run setup again |
 | Flags, Web features | Under a line at the foot of the list |
+
+**Show only the site's name** (2026-12-07): every shell's address bar shows the whole
+address at rest, its host in full ink and the rest muted ([ux-guide.md](ux-guide.md#the-address-at-rest));
+on, it shows only the site's name, as the phone's did before. One pref, `addressSiteOnly`, off
+by default, which every shell reads; our own pages keep their titles either way. His words:
+"yes whole and an option to show only the domain".
 
 The order, also from 2026-11-20 ("the sequence of sections needs some love"): who you are
 first, as Chrome and Safari start with the account, with its Sync and its Passwords after it; then how the app looks, and how its

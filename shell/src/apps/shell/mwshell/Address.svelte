@@ -6,7 +6,8 @@
   import Mark from './Mark.svelte';
   import { popupsWord, refused, siteMark } from '@/sdk/sites.js';
   import { nextQuery } from './queries.js';
-  import { addressOf, hostName, shownAddress } from '@/names.js';
+  import { addressOf, hostName, shownAddress, shownParts } from '@/names.js';
+  import AddressShown from '@/ui/AddressShown.svelte';
 
   // The address pill. At rest it shows the host and the page's lock; a tap turns it into
   // the field, with the whole address selected (docs/daily-driver.md, What the address field
@@ -108,11 +109,16 @@
   const onPage = $derived(editing && blank && !!tab.url);
   const open = $derived(editing && (onPage || (!blank && items.length > 0)));
 
-  // A site's host at rest is cut from its start when too long, so its end, which names who owns
-  // it, always shows: "…exmple-4nf.blocking.test", never "bank.example.com…" for
-  // bank.example.com.evil.test (docs/ux-guide.md, Site names).
-  const isSite = $derived(/^https?:/.test(tab.url || ''));
-  const fromStart = $derived(!editing && isSite);
+  // A site's address at rest shows through AddressShown: the whole address, its host in full
+  // ink and the rest muted, or the site's name alone as a setting has it (docs/ux-guide.md,
+  // "The address at rest"). A host too long is cut from its start, so its end, which names
+  // who owns it, always shows: "…exmple-4nf.blocking.test", never "bank.example.com…" for
+  // bank.example.com.evil.test.
+  const siteOnly = $derived(!!app.prefs.addressSiteOnly);
+  const parts = $derived.by(() => {
+    if (editing || !tab.url) return null;
+    return shownParts(tab.url, siteOnly);
+  });
   const host = $derived.by(() => {
     if (!tab.url) return '';
     try {
@@ -344,8 +350,8 @@
   <span class="field">
   <input
     bind:this={input}
-    class:from-start={fromStart}
-    value={editing ? text : host}
+    class:shown={!!parts}
+    value={editing ? text : parts ? (siteOnly ? parts.host : shownAddress(tab.url)) : host}
     {onbeforeinput}
     oncompositionstart={() => {
       composes = true;
@@ -394,12 +400,8 @@
       else if (e.key === 'Escape') leave();
     }}
   />
-  {#if fromStart}
-    <!-- What the field shows at rest for a site: its host cut from the start. Only the box is
-         right to left, which cuts at its left; the host inside is isolated left to right, so
-         localhost:57020, a trailing dot or a right-to-left name still reads as the field has it.
-         The field keeps its value whole, for a screen reader, Copy and the drivers. -->
-    <span class="cut" aria-hidden="true"><bdi dir="ltr">{host}</bdi></span>
+  {#if parts}
+    <AddressShown {parts} />
   {/if}
   </span>
   {#if !editing && tab.popupsBlocked}
@@ -549,38 +551,28 @@
     background: none;
     color: inherit;
     font-family: inherit;
-    font-size: calc(14 * var(--capped-rem) / 16);
-    font-weight: 500;
+    font-size: inherit;
+    font-weight: inherit;
     text-overflow: ellipsis;
   }
 
+  /* The address in the field's own weight, ux's: an address isn't a heading. */
   .field {
     flex: 1;
     min-width: 0;
     display: flex;
     align-items: center;
     position: relative;
+    font-size: calc(14 * var(--capped-rem) / 16);
+    font-weight: 400;
   }
 
-  /* A site's host at rest shows through .cut, over the field, whose own text is hidden. */
-  input.from-start {
+  /* A site's address at rest shows through AddressShown, over the field, whose own text is
+     hidden. */
+  input.shown {
     color: transparent;
   }
 
-  .cut {
-    position: absolute;
-    inset: 0;
-    display: block;
-    align-content: center;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    direction: rtl;
-    text-align: left;
-    pointer-events: none;
-    font-size: calc(14 * var(--capped-rem) / 16);
-    font-weight: 500;
-  }
 
   .editing input {
     font-weight: 400;

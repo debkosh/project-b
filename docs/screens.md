@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**310 screens, 62 not yet brought up by the runner.**
+**316 screens, 62 not yet brought up by the runner.**
 
 ## Pages
 
@@ -126,6 +126,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   Not brought up yet: needs the dev server started with -root=<profiles.json folder> -picker; the page is at /picker/, not in a tab
 - **Splash** `splash` ([doc](shells.md#the-splash)): For a moment as a window opens, before it knows its tabs and layout: the app's name, centred on the window's own colour, which then fades into the shell.
   Not brought up yet: each shell's .splash has no role and is aria-busy only until the first snapshot arrives, a few milliseconds; the welcome's own splash (WelcomeApp.vue) is aria-hidden and plays only on a first start that fills the whole window
+- **Appearance: Show only the site's name** `settings.appearance.siteOnly` ([doc](ux-guide.md#the-address-at-rest)): Appearance's switch that has the address bar show only the site's name at rest; off, the whole address.
+  fire `menu app.settings`; click the button **/^Appearance/**.
 
 ## Bars
 
@@ -181,6 +183,16 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a desktop; the shell sends `{"t": "navigate", "text": "http://example.com/"}`; wait for the page to load; fire `focusTab`.
 - **Address field: Dangerous** `address.dangerous` ([doc](blocking.md#3-safe-browsing)): Someone opens a site that the dangerous-sites lists name, using Open anyway: the site control at the start of the address field says Dangerous.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://phishing.blocking.test/login"}`; wait for the alert **/phishing\.blocking\.test may be trying to steal your information/**; click the button **Open anyway**; wait for the page to load; fire `focusTab`.
+- **Address field: the whole address** `address.whole` ([doc](ux-guide.md#the-address-at-rest)): At rest the bar shows the page's whole address: its host in full ink, the path after it muted and cut at its end, https:// left out.
+  click the combobox **Address** or the textbox **Address** or the button **/^Address bar, /**; type `https://www.example.com/docs/guides/getting-started/installing-on-every-platform?step=3&lang=en#requirements`; press Enter; wait for the page to load; wait 500 ms.
+- **Address field: a host wider than the bar** `address.whole.wideHost` ([doc](ux-guide.md#the-address-at-rest)): A host too long for the bar is cut from its start, so its end, which names who owns it, shows; the path is hidden.
+  click the combobox **Address** or the textbox **Address** or the button **/^Address bar, /**; type `https://a-rather-long-subdomain-for-the-address-bar.plain-pages.example-test.net/a/b/c`; press Enter; wait for the page to load; wait 500 ms.
+- **Address field: an http address** `address.whole.http` ([doc](ux-guide.md#the-address-at-rest)): An address that isn't https shows its scheme, http://, muted before the host.
+  click the combobox **Address** or the textbox **Address** or the button **/^Address bar, /**; type `http://plain.test/news/today?page=2`; press Enter; wait for the page to load; wait 500 ms.
+- **Address field: being edited** `address.whole.editing` ([doc](ux-guide.md#the-address-at-rest)): The person taps or clicks the address: the field holds the whole address as plain text, selected, ready to type over.
+  click the combobox **Address** or the textbox **Address** or the button **/^Address bar, /**; type `https://www.example.com/docs/guides/getting-started/installing-on-every-platform?step=3&lang=en#requirements`; press Enter; wait for the page to load; wait 500 ms; click the combobox **Address** or the textbox **Address** or the button **/^Address bar, /**; wait 500 ms.
+- **Address field: the site's name only** `address.siteOnly` ([doc](ux-guide.md#the-address-at-rest)): With Appearance › Show only the site's name on, the bar shows the site's name alone at rest.
+  the shell sends `{"t": "setPref", "name": "addressSiteOnly", "value": "true"}`; click the combobox **Address** or the textbox **Address** or the button **/^Address bar, /**; type `https://www.example.com/docs/guides/getting-started/installing-on-every-platform?step=3&lang=en#requirements`; press Enter; wait for the page to load; wait 500 ms.
 - **Address field: a name in its own letters** `address.siteName` ([doc](ux-guide.md#site-names)): The person opens a site whose name is in its own letters: the address shows them, münchen.example, not an xn-- form.
   the shell sends `{"t": "navigate", "text": "https://xn--mnchen-3ya.example/"}`; wait for the page to load; fire `focusTab`.
 - **Address field: a lookalike name** `address.siteName.lookalike` ([doc](ux-guide.md#site-names)): The person opens a site whose name could pass for another's, example.com with a Cyrillic а: the address keeps its xn-- form, so it never reads as the real one.
