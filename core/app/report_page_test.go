@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"projectb/downloads"
 	"projectb/engine"
 )
 
@@ -49,7 +50,10 @@ func TestDetailsOpensAFailedLoadsReport(t *testing.T) {
 	waitUntil(t, "the copy", func() bool { return r.e.Clipboard() == text })
 	say(`{"t":"save"}`)
 	waitUntil(t, "the saved report", func() bool {
-		for _, d := range r.a.Downloads.List() {
+		var list []downloads.Item
+		r.e.Post(func() { list = r.a.Downloads.List() })
+		r.e.Settle()
+		for _, d := range list {
 			if d.State == "done" && strings.HasPrefix(d.Name, "project-b-report-") {
 				b, _ := os.ReadFile(d.Path)
 				return string(b) == text
