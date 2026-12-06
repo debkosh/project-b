@@ -79,6 +79,9 @@ type Prefs struct {
 	OneShell string `json:"oneShell,omitempty"`
 	// AddressBarPosition is AddressBottom or AddressTop. Only the Mobile shell reads it.
 	AddressBarPosition string `json:"addressBarPosition"`
+	// AddressSiteOnly has every shell's address bar show only the site's name at rest, not
+	// the whole address. docs/settings.md.
+	AddressSiteOnly bool `json:"addressSiteOnly"`
 	// Density is DensityCompact, DensityTiles or DensityList; SwitcherView, SwitcherGrid or
 	// SwitcherList, follows it when it changes and can be changed alone from the switcher.
 	// Only the Mobile shells read them.
@@ -582,6 +585,9 @@ func blockLists(lists map[string]bool) map[string]bool {
 	return out
 }
 
+// SetAddressSiteOnly turns on or off showing only the site's name in the address bar.
+func (m *Manager) SetAddressSiteOnly(on bool) { m.setSwitch(&m.prefs.AddressSiteOnly, on) }
+
 // SetShowMenuBar turns the menu bar always shown on or off.
 func (m *Manager) SetShowMenuBar(on bool) { m.setSwitch(&m.prefs.ShowMenuBar, on) }
 
@@ -737,6 +743,10 @@ func (m *Manager) Set(name, value string) bool {
 		m.SetOneShell(value)
 	case "addressBarPosition":
 		m.SetAddressBarPosition(value)
+	case "addressSiteOnly":
+		if value == "true" || value == "false" {
+			m.SetAddressSiteOnly(value == "true")
+		}
 	case "density":
 		m.SetDensity(value)
 	case "switcherView":
@@ -814,6 +824,7 @@ func (m *Manager) Apply(values json.RawMessage) error {
 	m.SetPhoneShell(p.PhoneShell)
 	m.SetOneShell(p.OneShell)
 	m.SetAddressBarPosition(p.AddressBarPosition)
+	m.SetAddressSiteOnly(p.AddressSiteOnly)
 	m.SetDensity(p.Density)
 	m.SetSwitcherView(p.SwitcherView)
 	m.SetSearchEngine(p.SearchEngine)
