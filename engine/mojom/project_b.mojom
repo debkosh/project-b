@@ -27,9 +27,9 @@ interface Renderer {
   BlockerChanged();
   // The origins of the pages where the blocker is off: their requests aren't asked about.
   SetBlockingOff(array<string> origins);
-  // The form script, which each frame of a web page runs at document start in a world of
-  // its own.
-  SetFormScript(string source);
+  // The page script for world, Go's number for it (PBPageWorld in pb_abi.h), which each
+  // frame of a web page runs at document start in that world of its own.
+  SetPageScript(int32 world, string source);
 };
 
 // The browser's, on each renderer's channel: what the renderer tells it.
@@ -65,8 +65,8 @@ interface BlockerFrame {
 interface Frame {
   // The scripts the page at url runs; none clears them.
   SetSparks(string url, array<Spark> sparks);
-  // A message of the page protocol for the frame's form script: kind and its JSON.
-  FormMessage(string kind, string json);
+  // A message for the frame's page script of world: kind and its JSON.
+  PageMessage(int32 world, string kind, string json);
 };
 
 // The browser's, on each frame's channel: what the frame asks of it.
@@ -74,7 +74,7 @@ interface FrameHost {
   // The page called window.print(). The browser asks Go, and prints the frame through the
   // system's panel if Go says so (docs/daily-driver.md, Printing).
   Print();
-  // A message of the page protocol from the frame's form script: kind and its JSON. Only
-  // the script's world can send one.
-  FormMessage(string kind, string json);
+  // A message from the frame's page script of world: kind and its JSON. Only that
+  // script's world can send one.
+  PageMessage(int32 world, string kind, string json);
 };

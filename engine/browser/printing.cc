@@ -94,9 +94,11 @@ class Hosts : public mojom::FrameHost {
     }
   }
 
-  void FormMessage(const std::string& kind, const std::string& json) override {
-    forms::FromFrame(
-        content::RenderFrameHost::FromID(receivers_.current_context()), kind, json);
+  void PageMessage(int32_t world,
+                   const std::string& kind,
+                   const std::string& json) override {
+    forms::FromFrame(content::RenderFrameHost::FromID(receivers_.current_context()),
+                     world, kind, json);
   }
 
  private:

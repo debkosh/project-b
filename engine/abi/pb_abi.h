@@ -137,14 +137,14 @@ typedef enum PBEvent {
                                         // page from its host
   PB_EVENT_NOTIFICATION_CLOSED = 49,    // s: notification; the page, or its service worker,
                                         // closed one it showed
-  PB_EVENT_FORM_MESSAGE = 50,           // i: tab, s: frame, s: document, s: the frame's
-                                        // committed origin or "null", i: bits: 1 the tab's
-                                        // own frame, 2 a frame of another origin above it,
-                                        // 4 sandboxed or with no origin of its own, 8 https
-                                        // with a certificate that checks, i: x, i: y, the
-                                        // frame's top left corner in the tab's page, s:
-                                        // kind, s: json. A message of the page protocol
-                                        // from a frame's form script
+  PB_EVENT_PAGE_SCRIPT_MESSAGE = 50,    // i: PBPageWorld, i: tab, s: frame, s: document,
+                                        // s: the frame's committed origin or "null", i:
+                                        // bits: 1 the tab's own frame, 2 a frame of another
+                                        // origin above it, 4 sandboxed or with no origin of
+                                        // its own, 8 https with a certificate that checks,
+                                        // i: x, i: y, the frame's top left corner in the
+                                        // tab's page, s: kind, s: json. A message from a
+                                        // frame's page script of that world
                                         // (docs/password-autofill.md): everything before
                                         // kind is the engine's own word, never the page's
 
@@ -316,6 +316,13 @@ typedef enum PBConnection {
   PB_CONNECTION_SECURE = 1,
   PB_CONNECTION_INSECURE = 2,
 } PBConnection;
+
+// The page scripts Go gives the engine, each run in a world of its own: the engine knows
+// them only by this number. Matches engine.PageForms and engine.PageTranslate.
+typedef enum PBPageWorld {
+  PB_PAGE_FORMS = 0,      // the form script (docs/password-autofill.md)
+  PB_PAGE_TRANSLATE = 1,  // the translate script (docs/translate.md)
+} PBPageWorld;
 
 // Modifier bits, as Go's engine.Mods has them.
 typedef enum PBMods {
@@ -700,15 +707,16 @@ typedef struct PBEngineCalls {
   // frames and every page that follows the system, the shells among them, turn with it. The
   // Mac and Android follow their own, and leave this null.
   void (*set_system_dark)(int dark);
-  // The form script (docs/password-autofill.md), given once before any tab opens: the
-  // engine runs it at document start in every frame of every tab's page, in a world of its
+  // A page script for world, a PBPageWorld, given once before any tab opens: the engine
+  // runs it at document start in every frame of every tab's page, in that world of its
   // own, with a send function bound only there, and tells its messages as
-  // PB_EVENT_FORM_MESSAGE.
-  void (*set_form_script)(const char* source);
-  // Sends a message of the page protocol, kind and its json, to the form script of a
-  // tab's frame, by the names PB_EVENT_FORM_MESSAGE gave. 1 when it went; 0 when that
-  // document isn't the frame's any more, which gets nothing.
-  int (*form_send)(int64_t tab, const char* frame, const char* document, const char* kind, const char* json);
+  // PB_EVENT_PAGE_SCRIPT_MESSAGE with the world. The engine knows nothing of what it does.
+  // Any other world is ignored.
+  void (*set_page_script)(int32_t world, const char* source);
+  // Sends a message, kind and its json, to world's page script in a tab's frame, by the
+  // names PB_EVENT_PAGE_SCRIPT_MESSAGE gave. 1 when it went; 0 when that document isn't
+  // the frame's any more, or the world isn't one, which gets nothing.
+  int (*page_send)(int32_t world, int64_t tab, const char* frame, const char* document, const char* kind, const char* json);
   // Fetches url into a new file at path, as a page at the address page in workspace would
   // (docs/video-streams.md): through Chromium's own network in the workspace's storage, so
   // it decides which cookies go and Go sees none, with the page's origin as the initiator,

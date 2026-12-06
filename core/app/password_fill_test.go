@@ -26,7 +26,7 @@ import (
 func TestFillingASavedLogin(t *testing.T) {
 	r := start(t, t.TempDir())
 	defer r.stop()
-	if r.e.FormScript() != forms.Script || forms.Script == "" {
+	if r.e.PageScript(engine.PageForms) != forms.Script || forms.Script == "" {
 		t.Fatal("the engine wasn't given the form script")
 	}
 	r.a.Passwords.Import([]browserdata.Login{
@@ -37,7 +37,9 @@ func TestFillingASavedLogin(t *testing.T) {
 	tab := r.activeTab()
 	// A frame of the page, 40 across and 300 down in it, of the page's own origin.
 	from := engine.FormFrame{Tab: tab, Frame: "frame-1", Document: "doc-1", Origin: "https://shop.example", Secure: true, X: 40, Y: 300}
-	tell := func(kind, payload string) { r.e.Post(func() { r.e.FormMessage(from, kind, payload) }) }
+	tell := func(kind, payload string) {
+		r.e.Post(func() { r.e.PageScriptMessage(engine.PageForms, from, kind, payload) })
+	}
 	fields := `{"fields":[{"ref":"f1","form":"F1","tag":"input","type":"email","name":"email","guess":"username","visible":true,"focusable":true,"empty":true},
 		{"ref":"f2","form":"F1","tag":"input","type":"password","name":"password","guess":"password","visible":true,"focusable":true,"empty":true}]}`
 	offer := func() map[string]any {
@@ -64,9 +66,9 @@ func TestFillingASavedLogin(t *testing.T) {
 	}
 	r.shell(`{"t":"passwordPick","offer":` + toJSON(o["id"]) + `,"login":"` + logins[0].(map[string]any)["id"].(string) + `"}`)
 	gone()
-	fills := func() []mockengine.FormSent {
-		var out []mockengine.FormSent
-		for _, s := range r.e.FormsSent() {
+	fills := func() []mockengine.PageSent {
+		var out []mockengine.PageSent
+		for _, s := range r.e.PagesSent() {
 			if s.Kind == "fill" {
 				out = append(out, s)
 			}
@@ -129,9 +131,9 @@ func TestSavingALoginSignedInWith(t *testing.T) {
 		{"ref":"f2","form":"F1","tag":"input","type":"password","name":"password","guess":"password","visible":true,"focusable":true,"empty":true}]}`
 	signIn := func(doc, username, password string) {
 		from := engine.FormFrame{Tab: tab, Frame: "frame-1", Document: doc, Origin: "https://shop.example", Top: true, Secure: true}
-		r.e.Post(func() { r.e.FormMessage(from, "fields", fields) })
+		r.e.Post(func() { r.e.PageScriptMessage(engine.PageForms, from, "fields", fields) })
 		r.e.Post(func() {
-			r.e.FormMessage(from, "submitted", `{"form":"F1","values":{"f1":`+toJSON(username)+`,"f2":`+toJSON(password)+`}}`)
+			r.e.PageScriptMessage(engine.PageForms, from, "submitted", `{"form":"F1","values":{"f1":`+toJSON(username)+`,"f2":`+toJSON(password)+`}}`)
 		})
 	}
 	offer := func() map[string]any {
@@ -225,9 +227,9 @@ func TestTheUsernameCorrectedAsALoginIsSaved(t *testing.T) {
 	offered := func(doc, username, password, next string) map[string]any {
 		t.Helper()
 		from := engine.FormFrame{Tab: tab, Frame: "frame-1", Document: doc, Origin: "https://shop.example", Top: true, Secure: true}
-		r.e.Post(func() { r.e.FormMessage(from, "fields", fields) })
+		r.e.Post(func() { r.e.PageScriptMessage(engine.PageForms, from, "fields", fields) })
 		r.e.Post(func() {
-			r.e.FormMessage(from, "submitted", `{"form":"F1","values":{"f1":`+toJSON(username)+`,"f2":`+toJSON(password)+`}}`)
+			r.e.PageScriptMessage(engine.PageForms, from, "submitted", `{"form":"F1","values":{"f1":`+toJSON(username)+`,"f2":`+toJSON(password)+`}}`)
 		})
 		r.shell(`{"t":"navigate","text":"` + next + `"}`)
 		return r.waitFor(func(m map[string]any) bool { return m["t"] == "passwordSave" && m["passwordSave"] != nil })["passwordSave"].(map[string]any)
@@ -271,7 +273,9 @@ func TestGeneratingAPasswordAtASignUp(t *testing.T) {
 	r.visit("https://shop.example/join")
 	tab := r.activeTab()
 	from := engine.FormFrame{Tab: tab, Frame: "frame-1", Document: "doc-1", Origin: "https://shop.example", Top: true, Secure: true}
-	tell := func(kind, payload string) { r.e.Post(func() { r.e.FormMessage(from, kind, payload) }) }
+	tell := func(kind, payload string) {
+		r.e.Post(func() { r.e.PageScriptMessage(engine.PageForms, from, kind, payload) })
+	}
 	tell("fields", `{"fields":[{"ref":"e","form":"F1","tag":"input","type":"email","name":"email","guess":"email","visible":true,"focusable":true,"empty":true},
 		{"ref":"n","form":"F1","tag":"input","type":"password","name":"new","guess":"password.new","maxLength":24,"visible":true,"focusable":true,"empty":true},
 		{"ref":"c","form":"F1","tag":"input","type":"password","name":"confirm","guess":"password.new","visible":true,"focusable":true,"empty":true}]}`)
@@ -307,11 +311,11 @@ func TestGeneratingAPasswordAtASignUp(t *testing.T) {
 			made = k.(map[string]any)["password"].(string)
 		}
 	}
-	var fills []mockengine.FormSent
+	var fills []mockengine.PageSent
 	// The fill comes on a turn after the offer's going, as in TestFillingASavedLogin.
 	waitUntil(t, "the fill", func() bool {
 		fills = nil
-		for _, s := range r.e.FormsSent() {
+		for _, s := range r.e.PagesSent() {
 			if s.Kind == "fill" {
 				fills = append(fills, s)
 			}

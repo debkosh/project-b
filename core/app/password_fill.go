@@ -55,7 +55,7 @@ func tabOf(stamp forms.Stamp) engine.TabID {
 // own, a message at a time in the order they came, and comes back to the main thread for
 // the engine and the shell.
 func (a *App) startFilling(e engine.Engine) {
-	e.SetFormScript(forms.Script)
+	e.SetPageScript(engine.PageForms, forms.Script)
 	work := make(chan func(), 256)
 	go func() {
 		for f := range work {
@@ -71,7 +71,7 @@ func (a *App) startFilling(e engine.Engine) {
 		}
 		went := make(chan bool, 1)
 		e.Post(func() {
-			went <- e.SendForm(engine.FormFrame{Tab: tabOf(to), Frame: to.Frame, Document: to.Document}, kind, string(b))
+			went <- e.SendPage(engine.PageForms, engine.FormFrame{Tab: tabOf(to), Frame: to.Frame, Document: to.Document}, kind, string(b))
 		})
 		return <-went
 	}
@@ -199,10 +199,13 @@ func (a *App) startFilling(e engine.Engine) {
 	})
 }
 
-// FormMessage is a message from a frame's form script. A pressed field's box is the
-// frame's own: the frame's place in the tab's page is added, so the shell can list beside it.
-func (a *App) FormMessage(from engine.FormFrame, kind, payload string) {
-	if a.Fill == nil {
+// PageScriptMessage is a message from a frame's page script. The form script's: a pressed
+// field's box is the frame's own, so the frame's place in the tab's page is added, so the
+// shell can list beside it.
+func (a *App) PageScriptMessage(world int, from engine.FormFrame, kind, payload string) {
+	// Only the form script's world is handled yet; the translate script's handler comes
+	// with translation (docs/translate.md).
+	if world != engine.PageForms || a.Fill == nil {
 		return
 	}
 	stamp := stampOf(from)

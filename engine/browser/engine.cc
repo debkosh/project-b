@@ -373,19 +373,22 @@ void CallPrint(int64_t tab) {
   }
 }
 
-void CallSetFormScript(const char* source) {
+void CallSetPageScript(int32_t world, const char* source) {
   CheckMainThread();
-  forms::SetScript(source ? source : "");
+  forms::SetScript(world, source ? source : "");
 }
 
-int CallFormSend(int64_t tab,
+int CallPageSend(int32_t world,
+                 int64_t tab,
                  const char* frame,
                  const char* document,
                  const char* kind,
                  const char* json) {
   CheckMainThread();
   PageTab* page = g_engine->tab(tab);
-  return page && forms::Send(page->contents(), frame, document, kind, json) ? 1 : 0;
+  return page && forms::Send(page->contents(), world, frame, document, kind, json)
+             ? 1
+             : 0;
 }
 
 void CallCaptureThumbnail(int64_t tab, int32_t max_width) {
@@ -907,8 +910,8 @@ const PBEngineCalls* Engine::Calls() {
 #if BUILDFLAG(IS_LINUX)
       .set_system_dark = CallSetSystemDark,
 #endif
-      .set_form_script = CallSetFormScript,
-      .form_send = CallFormSend,
+      .set_page_script = CallSetPageScript,
+      .page_send = CallPageSend,
       .fetch = CallFetch,
       .cancel_fetch = CallCancelFetch,
       .finish_net_log = CallFinishNetLog,

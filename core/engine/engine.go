@@ -437,14 +437,15 @@ type Engine interface {
 	// Post runs fn on the main thread, later.
 	Post(fn func())
 
-	// SetFormScript gives the engine the form script (docs/password-autofill.md): the engine
-	// runs it in every frame of every tab's page, in a world of its own that the page's
-	// scripts can't reach, and carries its messages. Set once, before any tab opens.
-	SetFormScript(source string)
-	// SendForm sends a message of the page protocol to a frame's form script: kind and its
-	// payload, JSON. It reaches only the document to names: a frame that has gone on to
-	// another page gets nothing, and false says so.
-	SendForm(to FormFrame, kind, payload string) bool
+	// SetPageScript gives the engine the page script for world, PageForms or PageTranslate
+	// (docs/password-autofill.md, docs/translate.md): the engine runs it in every frame of
+	// every tab's page, in that world of its own that the page's scripts can't reach, and
+	// carries its messages. Set once, before any tab opens.
+	SetPageScript(world int, source string)
+	// SendPage sends a message to world's page script in a frame: kind and its payload,
+	// JSON. It reaches only the document to names: a frame that has gone on to another page
+	// gets nothing, and false says so.
+	SendPage(world int, to FormFrame, kind, payload string) bool
 
 	// PageURL is the address one of our pages has in this engine, and OurPage the page an
 	// address is, when it is one of ours. ViewSourceURL is the address that shows a
@@ -469,7 +470,15 @@ type Script struct {
 	RunAt  string `json:"runAt"`
 }
 
-// FormFrame is the frame a form script's message came from, as the engine itself knows it:
+// The page scripts' worlds, as SetPageScript, SendPage and PageScriptMessage name them:
+// the engine runs each in a world of its own and knows nothing of what it does. Matches
+// PBPageWorld in pb_abi.h.
+const (
+	PageForms     = 0 // the form script (docs/password-autofill.md)
+	PageTranslate = 1 // the translate script (docs/translate.md)
+)
+
+// FormFrame is the frame a page script's message came from, as the engine itself knows it:
 // nothing in it is the page's word (docs/password-autofill.md, the stamp).
 type FormFrame struct {
 	Tab TabID
@@ -670,9 +679,9 @@ type Listener interface {
 	// SparksFor is the scripts a frame of tab's runs in the page it is about to show at
 	// url, each in a world of its own: mainFrame says it is the tab's own.
 	SparksFor(tab TabID, url string, mainFrame bool) []Script
-	// FormMessage is a message of the page protocol from a frame's form script: kind and
-	// its payload, JSON, with the frame as the engine knows it.
-	FormMessage(from FormFrame, kind, payload string)
+	// PageScriptMessage is a message from world's page script in a frame: kind and its
+	// payload, JSON, with the frame as the engine knows it.
+	PageScriptMessage(world int, from FormFrame, kind, payload string)
 	// AdBlocked says the ad blocker kept one request of tab's page from its host.
 	AdBlocked(tab TabID)
 	// PrintRequested asks whether a frame of tab's page may print itself, as its
