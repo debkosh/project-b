@@ -177,10 +177,14 @@ const sizeWords = (n) => `${Math.max(1, Math.round(n / 1e6))} MB`;
   box-shadow: var(--focus-ring);
 }
 
-/* Add… reads as the accent's text button, a chooser under it. */
+/* Add… reads as the accent's text button, a chooser under it: no arrow, as it opens the
+   chooser itself. */
 .add {
+  field-sizing: content;
+  padding-right: 10px;
   border-color: transparent;
   background-color: transparent;
+  background-image: none;
   color: var(--accent);
   font-weight: 500;
 }
