@@ -29,6 +29,8 @@ type Setup struct {
 	MaxOpen int
 	// Every is how often the catalogue is fetched again.
 	Every time.Duration
+	// Catalog, when set, is the catalogue, never fetched: the mock's (Pretend).
+	Catalog *Catalog
 }
 
 // Manager is translation's one object: the catalogue, the models on disk, the loaded ones,
@@ -80,6 +82,10 @@ func New(s Setup) *Manager {
 	}
 	m := &Manager{s: s, store: &Store{Dir: filepath.Join(s.Dir, "models"), BaseURL: s.BaseURL, Client: s.Client},
 		open: map[string]*loaded{}, downloads: map[string]context.CancelFunc{}}
+	if s.Catalog != nil {
+		m.cat = s.Catalog
+		return m
+	}
 	cb, err1 := os.ReadFile(filepath.Join(s.Dir, "catalog.json"))
 	sig, err2 := os.ReadFile(filepath.Join(s.Dir, "catalog.json.sig"))
 	if err1 == nil && err2 == nil {

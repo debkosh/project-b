@@ -203,8 +203,10 @@ func (a *App) startFilling(e engine.Engine) {
 // field's box is the frame's own, so the frame's place in the tab's page is added, so the
 // shell can list beside it.
 func (a *App) PageScriptMessage(world int, from engine.FormFrame, kind, payload string) {
-	// Only the form script's world is handled yet; the translate script's handler comes
-	// with translation (docs/translate.md).
+	if world == engine.PageTranslate && a.translator != nil {
+		a.translator.message(from, kind, payload)
+		return
+	}
 	if world != engine.PageForms || a.Fill == nil {
 		return
 	}

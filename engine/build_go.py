@@ -384,6 +384,8 @@ def main():
                 watcher = module == "core" and parts[:2] == ["blocking", "page"] and name.endswith(".js")
                 # Translation's library and the pins and patches it builds from.
                 translate = module == "core" and parts[:2] == ["translate", "lib"]
+                # The translate script, which Go embeds (core/translate/page).
+                translate = translate or (module == "core" and parts[:2] == ["translate", "page"] and name.endswith(".js"))
                 if (rust or watcher or translate or name.endswith((".go", ".mod", ".json", ".c", ".h", ".m"))
                         and not name.endswith("_test.go")):
                     rel = os.path.relpath(os.path.join(root, name), top)

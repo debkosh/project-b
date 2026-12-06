@@ -140,13 +140,24 @@ type Prefs struct {
 	// isn't the default browser: it stays away until the app has been the default and
 	// stopped being it. docs/settings.md.
 	DefaultNudgeAway bool `json:"defaultNudgeAway,omitempty"`
+	// TranslateOffer offers to translate a page in a language the person doesn't read, into
+	// TranslateInto, "" for the system's language. TranslateRead are the languages they read,
+	// never offered, none for the system's alone; TranslateAlways are translated as they
+	// load, TranslateNever never offered. Languages as core/translate names them.
+	// docs/translate.md.
+	TranslateOffer  bool     `json:"translateOffer"`
+	TranslateInto   string   `json:"translateInto"`
+	TranslateRead   []string `json:"translateRead"`
+	TranslateAlways []string `json:"translateAlways"`
+	TranslateNever  []string `json:"translateNever"`
 }
 
 // Defaults are the settings before the user changes any.
 func Defaults() Prefs {
 	return Prefs{TabLayout: TabsVertical, FrameColor: tones.Brand, Theme: ThemeSystem, Shell: shells.Default(), PhoneShell: shells.DefaultPhone(), AddressBarPosition: AddressBottom, Density: DensityCompact, SwitcherView: SwitcherList, SearchEngine: search.Default, Start: StartContinue,
 		BookmarksNewTab: true, BookmarksCommandBox: true, BlockAds: true, WarnDangerous: true, BlockLists: map[string]bool{}, KeepCookies: []string{},
-		SecureDNS: securedns.Off, DNSProvider: securedns.Default, NameDownloads: NamesAuto}
+		SecureDNS: securedns.Off, DNSProvider: securedns.Default, NameDownloads: NamesAuto,
+		TranslateOffer: true, TranslateRead: []string{}, TranslateAlways: []string{}, TranslateNever: []string{}}
 }
 
 // How downloads are named: NameDownloads' values, as core/downloads has them.
@@ -648,6 +659,46 @@ func keptSites(list []string) []string {
 	return slices.Compact(out)
 }
 
+// SetTranslateOffer turns translation's offer on or off.
+func (m *Manager) SetTranslateOffer(on bool) { m.setSwitch(&m.prefs.TranslateOffer, on) }
+
+// SetTranslateInto sets the language pages are translated into, "" for the system's.
+func (m *Manager) SetTranslateInto(lang string) {
+	if lang == m.prefs.TranslateInto || len(lang) > 16 {
+		return
+	}
+	m.prefs.TranslateInto = lang
+	m.save()
+	m.changed()
+}
+
+// SetTranslateLanguages sets the languages read, always translated and never offered. A
+// language is in one list at most: always wins over never, and read over both.
+func (m *Manager) SetTranslateLanguages(read, always, never []string) {
+	read = langList(read, nil)
+	always = langList(always, read)
+	never = langList(never, append(slices.Clone(read), always...))
+	p := &m.prefs
+	if slices.Equal(read, p.TranslateRead) && slices.Equal(always, p.TranslateAlways) && slices.Equal(never, p.TranslateNever) {
+		return
+	}
+	p.TranslateRead, p.TranslateAlways, p.TranslateNever = read, always, never
+	m.save()
+	m.changed()
+}
+
+// langList is a list of languages as the file keeps it: each once, sorted, none empty or
+// in not.
+func langList(list, not []string) []string {
+	out := slices.DeleteFunc(slices.Clone(list), func(s string) bool { return s == "" || len(s) > 16 || slices.Contains(not, s) })
+	slices.Sort(out)
+	out = slices.Compact(out)
+	if out == nil {
+		return []string{}
+	}
+	return out
+}
+
 // setSwitch sets a setting that is on or off, and says so when it changed.
 func (m *Manager) setSwitch(p *bool, on bool) {
 	if on == *p {
@@ -705,6 +756,12 @@ func (m *Manager) Set(name, value string) bool {
 		if value == "true" || value == "false" {
 			m.SetWarnDangerous(value == "true")
 		}
+	case "translateOffer":
+		if value == "true" || value == "false" {
+			m.SetTranslateOffer(value == "true")
+		}
+	case "translateInto":
+		m.SetTranslateInto(value)
 	case "askWhereToSave":
 		if value == "true" || value == "false" {
 			m.SetAskWhereToSave(value == "true")
@@ -775,6 +832,9 @@ func (m *Manager) Apply(values json.RawMessage) error {
 	m.setKeepCookies(p.KeepCookies)
 	m.SetDownloadFolder(p.DownloadFolder)
 	m.SetSecureDNS(p.SecureDNS, p.DNSProvider, p.DNSCustom)
+	m.SetTranslateOffer(p.TranslateOffer)
+	m.SetTranslateInto(p.TranslateInto)
+	m.SetTranslateLanguages(p.TranslateRead, p.TranslateAlways, p.TranslateNever)
 	return nil
 }
 
