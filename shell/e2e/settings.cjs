@@ -1429,6 +1429,7 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
     workspaces: () => page.getByRole('region', { name: 'Workspaces', exact: true }),
     bookmarks: () => page.getByRole('region', { name: 'Bookmarks', exact: true }),
     downloads: () => page.getByRole('combobox', { name: 'Name downloads' }),
+    languages: () => page.getByRole('combobox', { name: 'Translate into' }),
     privacy: () => page.locator('[data-section="sites"]'),
     extensions: () => page.getByRole('region', { name: 'Sparks', exact: true }),
     about: () => page.getByRole('switch', { name: /Automatic updates/ }),
