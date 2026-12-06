@@ -140,14 +140,15 @@ shared_library_with_jni("libproject_b_content") {
   remove_uncalled_jni = true
 }
 
-# The Go core, and the blocker's library it links, libpbblock.so (docs/blocking.md), built
-# with it, beside it. Off every list, through loadable_modules below, so only the explicit
+# The Go core, and the libraries it links, the blocker's, libpbblock.so (docs/blocking.md),
+# and translation's, libpbtranslate.so (docs/translate.md), built with it, beside it. Off every list, through loadable_modules below, so only the explicit
 # loads in GoCore.java bring them into a process: the blocker's first, as the core needs it.
 action("core") {
   script = "//project_b/engine/build_go.py"
   outputs = [
     "$root_out_dir/libcore.so",
     "$root_out_dir/libpbblock.so",
+    "$root_out_dir/libpbtranslate.so",
   ]
   depfile = "$target_gen_dir/core.d"
   args = [
@@ -345,6 +346,7 @@ android_apk("project_b_apk") {
   loadable_modules = [
     "$root_out_dir/libcore.so",
     "$root_out_dir/libpbblock.so",
+    "$root_out_dir/libpbtranslate.so",
     "$root_out_dir/libproject_b_go.so",
 
     # What starts crashpad's handler at a crash, from the engine's library, which has the

@@ -23,7 +23,7 @@ stamp() { echo "=== $(date '+%F %T') $*"; df -h "$WORK" | tail -1; }
 stamp packages
 echo "Acquire::http::Proxy \"$PROXY\";" > /etc/apt/apt.conf.d/01proxy
 apt-get update -qq
-apt-get install -y -qq git python3 curl ca-certificates xz-utils file lsb-release sudo >/dev/null
+apt-get install -y -qq git python3 curl ca-certificates xz-utils file lsb-release sudo cmake >/dev/null
 
 stamp depot_tools
 [ -d "$DT/.git" ] || git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$DT"
