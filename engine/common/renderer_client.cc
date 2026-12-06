@@ -1,5 +1,6 @@
 #include "project_b/engine/common/renderer_client.h"
 
+#include <array>
 #include <vector>
 
 #include "base/command_line.h"
@@ -11,6 +12,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/values.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_frame_observer.h"
@@ -204,28 +206,55 @@ class BlockThrottleProvider : public blink::URLLoaderThrottleProvider {
   void SetOnline(bool is_online) override {}
 };
 
-// The form script Go gave, for every frame of this renderer (docs/password-autofill.md).
-std::string& FormScript() {
-  static base::NoDestructor<std::string> script;
-  return *script;
+// The page scripts' worlds, by Go's number for each, in PBPageWorld's order (pb_abi.h):
+// the isolated world each runs in, and the names its bridge has there. The form script's
+// (docs/password-autofill.md) keeps the names its script and its tests know.
+struct PageWorld {
+  int isolated_world;
+  const char* send;
+  const char* receive;
+  const char* transport;
+};
+constexpr std::array<PageWorld, 2> kPageWorlds = {{
+    {kFormsWorld, "__pbFormsSend", "__pbFormsReceive", "__pbFormsTransport"},
+    {kTranslateWorld, "__pbTranslateSend", "__pbTranslateReceive",
+     "__pbTranslateTransport"},
+}};
+constexpr int32_t kPageWorldCount = static_cast<int32_t>(kPageWorlds.size());
+
+bool IsPageWorld(int32_t world) {
+  return world >= 0 && world < kPageWorldCount;
 }
 
-// What the form script's world has before the script runs: its transport, made over the
+// The page script Go gave for each world, for every frame of this renderer.
+std::string& PageScript(int32_t world) {
+  static base::NoDestructor<std::array<std::string, kPageWorldCount>> scripts;
+  return (*scripts)[world];
+}
+
+// What a page script's world has before the script runs: its transport, made over the
 // one function the engine binds there, which it takes for itself so nothing else in that
-// world can call it; and the way Go's messages are handed in.
-constexpr char kFormBridge[] = R"((() => {
-  const send = globalThis.__pbFormsSend;
-  delete globalThis.__pbFormsSend;
+// world can call it; and the way Go's messages are handed in. $1 is the send function's
+// name, $2 the receiver's, $3 the transport's.
+constexpr char kPageBridge[] = R"((() => {
+  const send = globalThis.$1;
+  delete globalThis.$1;
   let handler = null;
-  globalThis.__pbFormsReceive = (kind, json) => handler && handler(kind, JSON.parse(json));
-  globalThis.__pbFormsTransport = {
+  globalThis.$2 = (kind, json) => handler && handler(kind, JSON.parse(json));
+  globalThis.$3 = {
     send: (kind, payload) => send(kind, JSON.stringify(payload)),
     receive: (h) => { handler = h; },
   };
 })();
 )";
 
-// Takes what the browser says of the blocker, and the form script.
+std::string PageBridge(const PageWorld& world) {
+  return base::ReplaceStringPlaceholders(
+      kPageBridge, std::vector<std::string>{world.send, world.receive, world.transport},
+      nullptr);
+}
+
+// Takes what the browser says of the blocker, and the page scripts.
 class Rules : public content::RenderThreadObserver,
               public mojom::Renderer {
  public:
@@ -247,7 +276,11 @@ class Rules : public content::RenderThreadObserver,
     blocker_client::SetOff(origins);
   }
 
-  void SetFormScript(const std::string& source) override { FormScript() = source; }
+  void SetPageScript(int32_t world, const std::string& source) override {
+    if (IsPageWorld(world)) {
+      PageScript(world) = source;
+    }
+  }
 
  private:
   void Bind(mojo::PendingAssociatedReceiver<mojom::Renderer> receiver) {
@@ -257,8 +290,9 @@ class Rules : public content::RenderThreadObserver,
   mojo::AssociatedReceiverSet<mojom::Renderer> receivers_;
 };
 
-// Hands a frame's form script a message of the browser's (Forms, below).
-void ToFormScript(content::RenderFrame* frame,
+// Hands a frame's page script of world a message of the browser's (PageScripts, below).
+void ToPageScript(content::RenderFrame* frame,
+                  int32_t world,
                   const std::string& kind,
                   const std::string& json);
 
@@ -289,9 +323,12 @@ class Sparks : public content::RenderFrameObserver, public mojom::Frame {
     RunDue();
   }
 
-  // For the frame's form script, which has it from here: this is the frame's one receiver.
-  void FormMessage(const std::string& kind, const std::string& json) override {
-    ToFormScript(frame_, kind, json);
+  // For the frame's page scripts, which have it from here: this is the frame's one
+  // receiver.
+  void PageMessage(int32_t world,
+                   const std::string& kind,
+                   const std::string& json) override {
+    ToPageScript(frame_, world, kind, json);
   }
 
   void DidCommitProvisionalLoad(ui::PageTransition transition) override {
@@ -348,115 +385,137 @@ class Sparks : public content::RenderFrameObserver, public mojom::Frame {
   mojo::AssociatedReceiver<mojom::Frame> receiver_{this};
 };
 
-// Runs the form script in each frame's web page, at document start, in a world of its own
-// that the page's scripts can't reach, and carries its messages: the script's send is a
-// function bound only in that world's context, which reaches the browser as the frame's
-// own FormMessage; and what the browser sends is handed to the script there.
-class Forms : public content::RenderFrameObserver {
+// Runs the page scripts in each frame's web page, at document start, each in a world of
+// its own that the page's scripts can't reach, and carries their messages: a script's
+// send is a function bound only in its world's context, which reaches the browser as the
+// frame's own PageMessage with that world; and what the browser sends is handed to the
+// script of the world it names.
+class PageScripts : public content::RenderFrameObserver {
  public:
-  explicit Forms(content::RenderFrame* frame)
+  explicit PageScripts(content::RenderFrame* frame)
       : content::RenderFrameObserver(frame), frame_(frame) {
     Frames()[frame] = this;
   }
-  ~Forms() override { Frames().erase(frame_); }
+  ~PageScripts() override { Frames().erase(frame_); }
 
-  static Forms* Of(content::RenderFrame* frame) {
+  static PageScripts* Of(content::RenderFrame* frame) {
     auto it = Frames().find(frame);
     return it == Frames().end() ? nullptr : it->second;
   }
 
-  // The world's context is made as the script first runs there: the send function goes in
-  // then, and in no other world.
+  // A world's context is made as its script first runs there: its send function goes in
+  // then, and in no other world. The function carries Go's number for the world.
   void DidCreateScriptContext(v8::Local<v8::Context> context,
                               int32_t world_id) override {
-    if (world_id != kFormsWorld) {
+    for (int32_t world = 0; world < kPageWorldCount; ++world) {
+      if (world_id != kPageWorlds[world].isolated_world) {
+        continue;
+      }
+      v8::Isolate* isolate = v8::Isolate::GetCurrent();
+      v8::HandleScope handles(isolate);
+      v8::Context::Scope scope(context);
+      v8::Local<v8::Function> send;
+      if (!v8::Function::New(context, &PageScripts::FromScript,
+                             v8::Integer::New(isolate, world))
+               .ToLocal(&send)) {
+        return;
+      }
+      context->Global()
+          ->Set(context,
+                v8::String::NewFromUtf8(isolate, kPageWorlds[world].send)
+                    .ToLocalChecked(),
+                send)
+          .Check();
       return;
     }
-    v8::Isolate* isolate = v8::Isolate::GetCurrent();
-    v8::HandleScope handles(isolate);
-    v8::Context::Scope scope(context);
-    v8::Local<v8::Function> send;
-    if (!v8::Function::New(context, &Forms::FromScript).ToLocal(&send)) {
-      return;
-    }
-    context->Global()
-        ->Set(context, v8::String::NewFromUtf8Literal(isolate, "__pbFormsSend"), send)
-        .Check();
   }
 
   void DidCommitProvisionalLoad(ui::PageTransition transition) override {
-    running_ = false;
+    running_.fill(false);
   }
 
-  // A web page's frame runs the script; a page of ours, or one with no address of its
-  // own, runs nothing.
+  // A web page's frame runs the scripts, in Go's order of the worlds, the form script
+  // first; a page of ours, or one with no address of its own, runs nothing.
   void AtDocumentStart() {
     blink::WebLocalFrame* frame = render_frame()->GetWebFrame();
-    if (running_ || FormScript().empty() ||
-        !GURL(frame->GetDocument().Url()).SchemeIsHTTPOrHTTPS()) {
+    if (!GURL(frame->GetDocument().Url()).SchemeIsHTTPOrHTTPS()) {
       return;
     }
-    running_ = true;
-    frame->ExecuteScriptInIsolatedWorld(
-        kFormsWorld,
-        blink::WebScriptSource(
-            blink::WebString::FromUtf8(std::string(kFormBridge) + FormScript())),
-        blink::BackForwardCacheAware::kAllow);
+    for (int32_t world = 0; world < kPageWorldCount; ++world) {
+      if (running_[world] || PageScript(world).empty()) {
+        continue;
+      }
+      running_[world] = true;
+      frame->ExecuteScriptInIsolatedWorld(
+          kPageWorlds[world].isolated_world,
+          blink::WebScriptSource(blink::WebString::FromUtf8(
+              PageBridge(kPageWorlds[world]) + PageScript(world))),
+          blink::BackForwardCacheAware::kAllow);
+    }
   }
 
-  // The browser's message for the script.
-  void Receive(const std::string& kind, const std::string& json) {
-    if (!running_) {
+  // The browser's message for world's script.
+  void Receive(int32_t world, const std::string& kind, const std::string& json) {
+    if (!IsPageWorld(world) || !running_[world]) {
       return;
     }
-    const std::string code = "globalThis.__pbFormsReceive && globalThis.__pbFormsReceive(" +
-                             base::GetQuotedJSONString(kind) + ", " +
+    const std::string receive = kPageWorlds[world].receive;
+    const std::string code = "globalThis." + receive + " && globalThis." + receive +
+                             "(" + base::GetQuotedJSONString(kind) + ", " +
                              base::GetQuotedJSONString(json) + ");";
     render_frame()->GetWebFrame()->ExecuteScriptInIsolatedWorld(
-        kFormsWorld, blink::WebScriptSource(blink::WebString::FromUtf8(code)),
+        kPageWorlds[world].isolated_world,
+        blink::WebScriptSource(blink::WebString::FromUtf8(code)),
         blink::BackForwardCacheAware::kAllow);
   }
 
   void OnDestruct() override { delete this; }
 
  private:
-  static base::flat_map<content::RenderFrame*, Forms*>& Frames() {
-    static base::NoDestructor<base::flat_map<content::RenderFrame*, Forms*>> frames;
+  static base::flat_map<content::RenderFrame*, PageScripts*>& Frames() {
+    static base::NoDestructor<base::flat_map<content::RenderFrame*, PageScripts*>>
+        frames;
     return *frames;
   }
 
-  // The script's send(kind, json), called in its own world: to the browser, as this
-  // frame's. The frame is the one whose context called, found again each time.
+  // A script's send(kind, json), called in its own world: to the browser, as this frame's,
+  // with the world the function was made for. The frame is the one whose context called,
+  // found again each time.
   static void FromScript(const v8::FunctionCallbackInfo<v8::Value>& info) {
-    if (info.Length() != 2 || !info[0]->IsString() || !info[1]->IsString()) {
+    v8::Local<v8::Data> data = info.DataV2();
+    if (info.Length() != 2 || !info[0]->IsString() || !info[1]->IsString() ||
+        !data->IsValue() || !data.As<v8::Value>()->IsInt32()) {
       return;
     }
+    const int32_t world = data.As<v8::Value>().As<v8::Int32>()->Value();
     blink::WebLocalFrame* web = blink::WebLocalFrame::FrameForCurrentContext();
     content::RenderFrame* frame = web ? content::RenderFrame::FromWebFrame(web) : nullptr;
-    Forms* forms = frame ? Of(frame) : nullptr;
-    if (!forms) {
+    PageScripts* scripts = frame ? Of(frame) : nullptr;
+    if (!scripts || !IsPageWorld(world)) {
       return;
     }
     v8::String::Utf8Value kind(info.GetIsolate(), info[0]);
     v8::String::Utf8Value json(info.GetIsolate(), info[1]);
-    if (!forms->host_) {
-      frame->GetRemoteAssociatedInterfaces()->GetInterface(&forms->host_);
+    if (!scripts->host_) {
+      frame->GetRemoteAssociatedInterfaces()->GetInterface(&scripts->host_);
     }
-    forms->host_->FormMessage(std::string(*kind, kind.length()),
-                              std::string(*json, json.length()));
+    scripts->host_->PageMessage(world, std::string(*kind, kind.length()),
+                                std::string(*json, json.length()));
   }
 
   // Its frame, the key it is found by, which outlives its observers' notice.
   const raw_ptr<content::RenderFrame> frame_;
-  bool running_ = false;
+  // Whether each world's script runs in the frame's document.
+  std::array<bool, kPageWorldCount> running_ = {};
   mojo::AssociatedRemote<mojom::FrameHost> host_;
 };
 
-void ToFormScript(content::RenderFrame* frame,
+void ToPageScript(content::RenderFrame* frame,
+                  int32_t world,
                   const std::string& kind,
                   const std::string& json) {
-  if (Forms* forms = Forms::Of(frame)) {
-    forms->Receive(kind, json);
+  if (PageScripts* scripts = PageScripts::Of(frame)) {
+    scripts->Receive(world, kind, json);
   }
 }
 
@@ -707,12 +766,16 @@ void RendererClient::RenderThreadStarted() {
   content::RenderThread::Get()->AddObserver(rules.get());
   Reporter::Get().Start();
   blocker_client::Start();
-  // The form script's world and the blocker's watcher's, named for whoever looks at a
+  // The page scripts' worlds and the blocker's watcher's, named for whoever looks at a
   // page's worlds.
   blink::WebIsolatedWorldInfo forms_world;
   forms_world.human_readable_name = blink::WebString::FromUtf8("Project B forms");
   forms_world.stable_id = blink::WebString::FromUtf8("project-b-forms");
   blink::SetIsolatedWorldInfo(kFormsWorld, forms_world);
+  blink::WebIsolatedWorldInfo translate_world;
+  translate_world.human_readable_name = blink::WebString::FromUtf8("Project B translate");
+  translate_world.stable_id = blink::WebString::FromUtf8("project-b-translate");
+  blink::SetIsolatedWorldInfo(kTranslateWorld, translate_world);
   blink::WebIsolatedWorldInfo blocker_world;
   blocker_world.human_readable_name = blink::WebString::FromUtf8("Project B blocker");
   blocker_world.stable_id = blink::WebString::FromUtf8("project-b-blocker");
@@ -722,16 +785,17 @@ void RendererClient::RenderThreadStarted() {
 void RendererClient::RenderFrameCreated(content::RenderFrame* render_frame) {
   // Each goes with the frame, as its observer.
   new Sparks(render_frame);
-  new Forms(render_frame);
+  new PageScripts(render_frame);
   new PageParts(render_frame);
   printing::Attach(render_frame);
 }
 
 void RendererClient::RunScriptsAtDocumentStart(content::RenderFrame* render_frame) {
-  // The form script first, before any script of the page's or of the person's runs; then
-  // what the blocker hides and runs in the page, before the person's sparks.
-  if (Forms* forms = Forms::Of(render_frame)) {
-    forms->AtDocumentStart();
+  // The page scripts first, the form script before the rest, before any script of the
+  // page's or of the person's runs; then what the blocker hides and runs in the page,
+  // before the person's sparks.
+  if (PageScripts* scripts = PageScripts::Of(render_frame)) {
+    scripts->AtDocumentStart();
   }
   if (PageParts* parts = PageParts::Of(render_frame)) {
     parts->AtDocumentStart();

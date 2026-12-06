@@ -127,7 +127,7 @@ GitHub release (models + signed catalogue) ──▶ core/translate (Go)
    needs: Go gives the engine a script, the renderer runs it in a world of its own in every
    frame, and its messages reach Go as `PB_EVENT_FORM_MESSAGE` with the frame's names; Go
    answers with `form_send`. The change is to carry more than one: `set_page_script(world,
-   source)`, the event and `page_send` naming the world. The forms script becomes one world
+   source)`, the event, now `PB_EVENT_PAGE_SCRIPT_MESSAGE`, and `page_send` naming the world. The forms script becomes one world
    of two. The engine still knows nothing of forms or translation, and the mock carries both
    the same way.
 

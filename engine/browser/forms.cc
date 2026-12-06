@@ -1,5 +1,6 @@
 #include "project_b/engine/browser/forms.h"
 
+#include <array>
 #include <utility>
 
 #include "base/no_destructor.h"
@@ -27,19 +28,27 @@ namespace project_b::forms {
 
 namespace {
 
-std::string& Script() {
-  static base::NoDestructor<std::string> script;
-  return *script;
+// The worlds, PBPageWorld's numbers: anything else, from Go or from a page's renderer, is
+// dropped.
+constexpr int32_t kWorlds = PB_PAGE_TRANSLATE + 1;
+
+bool IsWorld(int32_t world) {
+  return world >= PB_PAGE_FORMS && world < kWorlds;
 }
 
-void Tell(content::RenderProcessHost* host) {
+std::string& Script(int32_t world) {
+  static base::NoDestructor<std::array<std::string, kWorlds>> scripts;
+  return (*scripts)[world];
+}
+
+void Tell(content::RenderProcessHost* host, int32_t world) {
   IPC::ChannelProxy* channel = host->GetChannel();
-  if (!channel || Script().empty()) {
+  if (!channel || Script(world).empty()) {
     return;
   }
   mojo::AssociatedRemote<mojom::Renderer> renderer;
   channel->GetRemoteAssociatedInterface(&renderer);
-  renderer->SetFormScript(Script());
+  renderer->SetPageScript(world, Script(world));
 }
 
 // A document's name for Go: a number of its own, new with each document, so a message
@@ -66,27 +75,33 @@ DOCUMENT_USER_DATA_KEY_IMPL(Document);
 
 }  // namespace
 
-void SetScript(std::string source) {
-  Script() = std::move(source);
+void SetScript(int32_t world, std::string source) {
+  if (!IsWorld(world)) {
+    return;
+  }
+  Script(world) = std::move(source);
   for (auto it = content::RenderProcessHost::AllHostsIterator(); !it.IsAtEnd();
        it.Advance()) {
     if (it.GetCurrentValue()->IsInitializedAndNotDead()) {
-      Tell(it.GetCurrentValue());
+      Tell(it.GetCurrentValue(), world);
     }
   }
 }
 
 void RendererLaunching(content::RenderProcessHost* host) {
-  Tell(host);
+  for (int32_t world = PB_PAGE_FORMS; world < kWorlds; ++world) {
+    Tell(host, world);
+  }
 }
 
 void FromFrame(content::RenderFrameHost* frame,
+               int32_t world,
                const std::string& kind,
                const std::string& json) {
   content::WebContents* contents =
       frame ? content::WebContents::FromRenderFrameHost(frame) : nullptr;
   const int64_t tab = contents ? hooks::TabOf(contents) : 0;
-  if (tab <= 0 || !frame->IsActive()) {
+  if (!IsWorld(world) || tab <= 0 || !frame->IsActive()) {
     return;
   }
   const url::Origin& origin = frame->GetLastCommittedOrigin();
@@ -119,6 +134,7 @@ void FromFrame(content::RenderFrameHost* frame,
   flags |= secure ? 8 : 0;
 
   hooks::Args args;
+  args.Int(world);
   args.Int(tab);
   args.Str(frame->GetFrameToken().ToString());
   args.Str(Document::GetOrCreateForCurrentDocument(frame)->name());
@@ -128,14 +144,18 @@ void FromFrame(content::RenderFrameHost* frame,
   args.Int(static_cast<int64_t>(corner.y()));
   args.Str(kind);
   args.Str(json);
-  hooks::Fire(PB_EVENT_FORM_MESSAGE, args);
+  hooks::Fire(PB_EVENT_PAGE_SCRIPT_MESSAGE, args);
 }
 
 bool Send(content::WebContents* contents,
+          int32_t world,
           const std::string& frame,
           const std::string& document,
           const std::string& kind,
           const std::string& json) {
+  if (!IsWorld(world)) {
+    return false;
+  }
   bool went = false;
   contents->ForEachRenderFrameHost(
       [&](content::RenderFrameHost* host) {
@@ -149,7 +169,7 @@ bool Send(content::WebContents* contents,
         }
         mojo::AssociatedRemote<mojom::Frame> remote;
         host->GetRemoteAssociatedInterfaces()->GetInterface(&remote);
-        remote->FormMessage(kind, json);
+        remote->PageMessage(world, kind, json);
         went = true;
       });
   return went;

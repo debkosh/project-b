@@ -34,18 +34,19 @@ research papers).
     logins only, and tells a sent password by its length alone.
     `shell/e2e/form-lab.cjs` runs the whole of it in a real Chromium.
 - **Filling, 2026-11-22**, on the Mac's Standard shell and the phone's Mobile shell:
-  - **The carrier in the engine.** Go gives the engine the form script once
-    (`Engine.SetFormScript`, `set_form_script`); the renderer runs it at document start in
-    every frame of a web page, in a world of its own (`kFormsWorld`,
+  - **The carrier in the engine.** Go gives the engine the form script once, as the page
+    script of world `PageForms` (`Engine.SetPageScript`, `set_page_script`; the carrier
+    takes the translate script the same way, in a world of its own); the renderer runs it
+    at document start in every frame of a web page, in a world of its own (`kFormsWorld`,
     `engine/common/worlds.h`), with its send function bound only in that world's context
-    (`Forms` in `engine/common/renderer_client.cc`). A message reaches the browser on the
-    frame's own channel (`FrameHost.FormMessage`), which stamps it from the frame itself
-    (`engine/browser/forms.cc`: the tab, the frame, a name for the document that is new
+    (`PageScripts` in `engine/common/renderer_client.cc`). A message reaches the browser on
+    the frame's own channel (`FrameHost.PageMessage`, with the world), which stamps it
+    from the frame itself (`engine/browser/forms.cc`: the tab, the frame, a name for the document that is new
     with each document, the committed origin, the tab's own frame or not, a frame of
     another origin above it, sandboxed or with no origin, https with a certificate that
     checks, and where the frame's view begins in the page) and tells Go
-    (`PB_EVENT_FORM_MESSAGE`, `Listener.FormMessage`). Go's messages go back with
-    `Engine.SendForm` (`form_send`), only to the document named. A page of ours, and a
+    (`PB_EVENT_PAGE_SCRIPT_MESSAGE`, `Listener.PageScriptMessage`, world first). Go's messages go back
+    with `Engine.SendPage` (`page_send`), only to the document named. A page of ours, and a
     frame with no address of its own, run no script.
   - **Go's filling** (`core/passwords/fill.go`): `Filler` keeps what each document told,
     offers the frame's logins at a pressed field of a sign-in (`Manager.Matching`,
