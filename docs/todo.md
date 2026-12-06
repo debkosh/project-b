@@ -27,8 +27,10 @@ Take an item off when it lands or is dropped.
     setup again; then Clear browsing data from a time, Sites with each site's data, Clear
     cookies when the app quits and Save to, a desktop's (the owner, 2026-11-18: "in phones
     no save to... less code to maintain").
-  - *13, a first-run walkthrough:* bring bookmarks, history and passwords over from another
-    browser on the first start, as Edge does. L. Discussed first.
+  - *13, a first-run walkthrough:* built on the Mac, 0.2.78 to 0.2.82 and after
+    ([onboarding.md](onboarding.md#built)): the welcome brings bookmarks, history and
+    passwords over from another browser on the first start. Left: the same on Linux, and
+    open tabs as a workspace.
   - *14, saved passwords and autofill* (daily-use row 12). L.
   - *15, printing* (daily-use row 13). L.
   - *16, the ☰ menu:* a zoom row and New window at its top level. S.
