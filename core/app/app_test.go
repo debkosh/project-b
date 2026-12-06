@@ -1642,6 +1642,7 @@ func TestOurTabIsInNoWorkspace(t *testing.T) {
 		main = r.a.Tabs.CreateIn(1, "")
 		ours = r.a.Tabs.OpenPage(1, "settings")
 	})
+	r.e.Settle()
 	r.waitForTab(func(t map[string]any) bool {
 		return t["id"] == float64(ours) && t["page"] == "settings" && t["url"] == "chrome://settings/" && t["loading"] == false
 	})
