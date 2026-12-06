@@ -19,7 +19,12 @@
 # minute> while VERSION is 0.3.8; its assets go on that pre-release, and the Dev build two back
 # goes: the one before stays, so a rollback is one manifest edit (tools/dev-rollback.sh).
 #
-# Needs gh (logged in) and amarit v0.8.0 or later (go install github.com/debkosh/amarit/cmd/amarit@latest).
+# A Dev build may go out one platform at a time, each as soon as its own checks pass:
+# PB_PLATFORMS=mac or PB_PLATFORMS=android builds, launch-checks and publishes that one alone,
+# and the other follows under the same version while main is still the gated commit
+# (docs/releasing.md, "One platform at a time"). Unset, it is both, and Stable is always both.
+#
+# Needs gh (logged in) and amarit v0.8.0 or later, v0.14.0 for PB_PLATFORMS (go install github.com/debkosh/amarit/cmd/amarit@latest).
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -30,6 +35,10 @@ if [ "${1:-}" = version ]; then
 fi
 CHANNEL=${1:-stable}
 case $CHANNEL in stable | dev) ;; *) echo "usage: tools/release.sh [dev]"; exit 2 ;; esac
+PLATFORMS=${PB_PLATFORMS:-mac android}
+case $PLATFORMS in "mac android" | mac | android) ;; *) echo "PB_PLATFORMS is mac, android or unset for both"; exit 2 ;; esac
+[ "$CHANNEL" = dev ] || [ "$PLATFORMS" = "mac android" ] || { echo "a Stable release is both platforms: unset PB_PLATFORMS"; exit 2; }
+on() { case " $PLATFORMS " in *" $1 "*) return 0 ;; esac; return 1; }
 cd "$ROOT"
 [ -z "$(git status --porcelain)" ] || { echo "uncommitted changes; a release is what is committed"; exit 1; }
 # A release is main as pushed: other sessions' checkouts or resets here would publish whatever
@@ -96,16 +105,28 @@ else
   since=""
   if gh release download "$CHANNELS" --repo "$REPO" --pattern releases.json -D "$prev" 2>/dev/null; then
     last=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("channels", {}).get("dev", ""))' "$prev/releases.json")
-    if [ -n "$last" ] && ! python3 tools/release_versions.py newer "$VERSION" "$last"; then
+    # The second platform of the Dev build out now goes under its version and with its notes:
+    # only a platform the manifest has no file for yet.
+    same=""
+    if [ "$VERSION" = "$last" ] && [ "$PLATFORMS" != "mac android" ]; then
+      target=darwin/arm64; [ "$PLATFORMS" = android ] && target=android/arm64 || true
+      python3 -c 'import json,sys; sys.exit(sys.argv[2] in json.load(open(sys.argv[1]))["releases"][sys.argv[3]]["assets"])' \
+        "$prev/releases.json" "$target" "$VERSION" ||
+        { echo "$VERSION is out on Dev with $target already"; exit 1; }
+      gh release download "$CHANNELS" --repo "$REPO" --pattern "notes-$VERSION.md" -O "$NOTES" --clobber
+      same=1
+    elif [ -n "$last" ] && ! python3 tools/release_versions.py newer "$VERSION" "$last"; then
       echo "$VERSION isn't newer than the Dev build published now, $last: run the gate again for a new version"; exit 1
     fi
-    if [ -n "$last" ] && gh release download "$CHANNELS" --repo "$REPO" --pattern "notes-$last.md" -D "$prev" 2>/dev/null; then
+    if [ -z "$same" ] && [ -n "$last" ] && gh release download "$CHANNELS" --repo "$REPO" --pattern "notes-$last.md" -D "$prev" 2>/dev/null; then
       since=$(sed -n 's/^<!-- commit: \([0-9a-f]*\) -->$/\1/p' "$prev/notes-$last.md")
     fi
   fi
   rm -rf -- "${prev:?}"
-  git cat-file -e "${since:-none}^{commit}" 2>/dev/null || since="v$STABLE"
-  python3 tools/dev_notes.py "$VERSION" "$since" > "$NOTES"
+  if [ -z "${same:-}" ]; then
+    git cat-file -e "${since:-none}^{commit}" 2>/dev/null || since="v$STABLE"
+    python3 tools/dev_notes.py "$VERSION" "$since" > "$NOTES"
+  fi
 fi
 
 # The channels release keeps the newest Dev build's files besides the one just published, and
@@ -124,19 +145,20 @@ prune_dev_files() {
 
 # The blocking catalogue against Brave's, for the releaser to read; it never stops a release.
 python3 -I tools/lists-vs-brave.py || true
+rm -rf "$DIST" && mkdir -p "$DIST"
+# The notes beside the manifest, by version, which a copy shows as "Coming in" while it
+# downloads the release (docs/updates.md).
+cp "$NOTES" "$DIST/notes-$VERSION.md"
+if on mac; then
 echo "=== $(date '+%F %T') release build"
 RELEASE=1 OUT=out/rel tools/build.sh | tail -3
 echo "=== $(date '+%F %T') package"
 OUT=out/rel tools/package.sh
-
-echo "=== $(date '+%F %T') assets and manifest"
-rm -rf "$DIST" && mkdir -p "$DIST"
 cp build/project-b.dmg "$DIST/Project-B-$VERSION.dmg"
-# The notes beside the manifest, by version, which a copy shows as "Coming in" while it
-# downloads the release (docs/updates.md).
-cp "$NOTES" "$DIST/notes-$VERSION.md"
 ditto -c -k --keepParent "build/package/Project B.app" "$DIST/Project-B-$VERSION-darwin-arm64.zip"
+fi
 
+if on android; then
 echo "=== $(date '+%F %T') Android"
 tools/build.sh android arm64
 tools/package.sh android
@@ -149,6 +171,7 @@ cp build/android/project-b-content.apk "$DIST/Project-B-$VERSION-android-arm64.z
 SYMBOLS=${PB_SYMBOLS_DIR:-$HOME/PW_TOOLS/project-b-release/$VERSION/symbols}/android-arm64
 mkdir -p "$SYMBOLS" && cp build/android/lib.unstripped/*.so "$SYMBOLS/" ||
   { echo "RESULT=failed the APK's unstripped libraries didn't go to $SYMBOLS; nothing was published"; exit 1; }
+fi
 # Nothing goes up that wasn't installed and started first: the exact signed APK, fresh, on each
 # emulator in PB_LAUNCH_EMULATORS (emu-16k and emu-29 by default), up 30 s after its start, and
 # the exact DMG installed in the VM and its window checks run. On 2026-11-26 a Dev APK that
@@ -159,12 +182,16 @@ LAUNCH=${PB_LAUNCH_DIR:-$HOME/PW_TOOLS/project-b-release/launch-$VERSION}
 mkdir -p "$LAUNCH"
 echo "=== $(date '+%F %T') launch check: waiting for $LAUNCH/go-launch from the tester"
 until [ -f "$LAUNCH/go-launch" ]; do sleep 30; done
+if on android; then
 for serial in ${PB_LAUNCH_EMULATORS:-emulator-5602 emulator-5604}; do
   python3 tools/launch_check_android.py "$serial" "$DIST/Project-B-$VERSION.apk" ||
     { echo "RESULT=failed the APK doesn't stay up on $serial; nothing was published"; exit 1; }
 done
+fi
+if on mac; then
 tools/vm/run.sh "$DIST/Project-B-$VERSION.dmg" windows > "$LAUNCH/vm.txt" 2>&1 ||
   { tail -20 "$LAUNCH/vm.txt"; echo "RESULT=failed the DMG in the VM ($LAUNCH/vm.txt); nothing was published"; exit 1; }
+fi
 echo "=== $(date '+%F %T') launch check passed; the emulators and the VM are the tester's again"
 # amarit publish keeps both channels' manifest on the channels pre-release, making it the first
 # time from the Stable release published last, which is where copies from before channels read.
@@ -173,11 +200,18 @@ if [ "$CHANNEL" = dev ]; then
   # A Dev build's assets are on the channels pre-release, beside the manifest. The Dev build it
   # replaces keeps its files, so pointing Dev back at it is one manifest edit; the one before
   # that goes (prune_dev_files).
-  echo "=== $(date '+%F %T') publish $VERSION on $CHANNELS"
+  # One platform names its target, and the manifest keeps the other's file for this version.
+  targets=() files=() links=""
+  case $PLATFORMS in mac) targets=(-target darwin/arm64) ;; android) targets=(-target android/arm64) ;; esac
+  for f in dmg apk; do
+    [ -f "$DIST/Project-B-$VERSION.$f" ] || continue
+    files+=("$DIST/Project-B-$VERSION.$f"); links+=" https://github.com/$REPO/releases/download/$CHANNELS/Project-B-$VERSION.$f"
+  done
+  echo "=== $(date '+%F %T') publish $VERSION ($PLATFORMS) on $CHANNELS"
   amarit publish -github "$REPO" -tag "$CHANNELS" -version "$VERSION" -version-code "$CODE" -channel dev \
-    -url '{asset}' -dist "$DIST" -out "$DIST/releases.json" "$DIST/Project-B-$VERSION.dmg" "$DIST/Project-B-$VERSION.apk" "$DIST/notes-$VERSION.md"
+    -url '{asset}' -dist "$DIST" -out "$DIST/releases.json" ${targets[@]+"${targets[@]}"} "${files[@]}" "$DIST/notes-$VERSION.md"
   prune_dev_files
-  echo "RESULT=ok $VERSION https://github.com/$REPO/releases/download/$CHANNELS/Project-B-$VERSION.dmg https://github.com/$REPO/releases/download/$CHANNELS/Project-B-$VERSION.apk"
+  echo "RESULT=ok $VERSION$links"
   exit 0
 fi
 cp "$NOTES" "$DIST/release-notes.md"
