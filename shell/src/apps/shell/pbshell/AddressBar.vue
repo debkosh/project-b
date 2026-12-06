@@ -13,7 +13,8 @@ import SitePasswordsPanel from '@/ui/SitePasswordsPanel.vue';
 import TranslatePanel from '@/ui/TranslatePanel.vue';
 import { translated, translateShown } from '@/sdk/translate.js';
 import { addressBar, nextQuery, translateAsk } from './state.js';
-import { addressOf, shownAddress } from '@/names.js';
+import { addressOf, shownAddress, shownParts } from '@/names.js';
+import AddressShown from '@/ui/AddressShown.vue';
 
 const input = ref(null);
 const focused = ref(false);
@@ -59,6 +60,14 @@ const site = computed(() => openSite(state, activeTab.value));
 // A tab of ours (settings, and our other pages) shows its icon in the slot and its title in
 // the field, with a close control; there is nothing to type.
 const ours = computed(() => !!activeTab.value.page);
+// A site's address at rest, while the field holds it untouched, shows through AddressShown:
+// whole, its host in full ink and the rest muted, or the site's name alone as a setting has
+// it (docs/ux-guide.md, "The address at rest").
+const parts = computed(() => {
+  const url = activeTab.value.url;
+  if (focused.value || edited.value || !url || text.value !== shownAddress(url)) return null;
+  return shownParts(url, !!state.prefs.addressSiteOnly);
+});
 // What the slot shows: the page's own icon on a tab of ours, the site's settings on a web
 // page, marked when the dangerous sites' lists name it (opened anyway too) or its
 // connection is anything but secure, and search with no site or while the field is being
@@ -413,8 +422,8 @@ function closeMarked() {
         <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68" /></svg>
       </button>
     </template>
+    <span v-else class="entry">
     <input
-      v-else
       ref="input"
       v-model="text"
       aria-label="Address"
@@ -434,7 +443,10 @@ function closeMarked() {
       @mouseup="onMouseUp"
       @focus="onFocus"
       @blur="onBlur"
+      :class="{ shown: parts }"
     />
+    <AddressShown v-if="parts" :parts="parts" />
+    </span>
     <span v-if="status && !ours" class="status">{{ status }}</span>
     <!-- The popups Links to other sites closed on this page: a press opens the site panel. -->
     <button
@@ -665,6 +677,22 @@ input {
   color: inherit;
   font: inherit;
   font-size: calc(13 * var(--capped-rem) / 16);
+}
+
+/* The field and, at rest, the address drawn over it, which hides the field's own text. */
+.entry {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  font-size: calc(13 * var(--capped-rem) / 16);
+}
+.address-shown {
+  padding: 0 12px;
+}
+input.shown {
+  color: transparent;
 }
 
 input::placeholder {

@@ -1,5 +1,6 @@
 <script setup>
-import { addressOf, shownAddress } from '@/names.js';
+import { addressOf, shownAddress, shownParts } from '@/names.js';
+import AddressShown from '@/ui/AddressShown.vue';
 import { paint } from '@/ui/hues.js';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { addressField } from './address.js';
@@ -23,6 +24,14 @@ let latestQuery = 0;
 
 const open = computed(() => focused.value && items.value.length > 0);
 const workspace = computed(() => workspaceOf(activeTab.value));
+// A site's address at rest, while the field holds it untouched, shows through AddressShown:
+// whole, its host in full ink and the rest muted, or the site's name alone as a setting has
+// it (docs/ux-guide.md, "The address at rest").
+const parts = computed(() => {
+  const url = activeTab.value.url;
+  if (focused.value || !url || (text.value !== url && text.value !== shownAddress(url))) return null;
+  return shownParts(url, !!state.prefs.addressSiteOnly);
+});
 
 function close() {
   items.value = [];
@@ -192,6 +201,7 @@ const marked = computed(() => siteMark(activeTab.value));
         <circle cx="6.5" cy="11" r="1.75" />
       </svg>
     </button>
+    <span class="entry">
     <input
       ref="input"
       v-model="text"
@@ -209,7 +219,10 @@ const marked = computed(() => siteMark(activeTab.value));
       @mouseup="onMouseUp"
       @focus="onFocus"
       @blur="onBlur"
+      :class="{ shown: parts }"
     />
+    <AddressShown v-if="parts" :parts="parts" />
+    </span>
     <!-- The popups Links to other sites closed on this page: a press opens the site panel. -->
     <button
       v-if="activeTab.popupsBlocked && !focused"
@@ -350,6 +363,22 @@ input {
 
 .field.focused input {
   padding: 0 16px;
+}
+
+/* The field and, at rest, the address drawn over it, which hides the field's own text. */
+.entry {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  font-size: 13px;
+}
+.address-shown {
+  padding: 0 12px;
+}
+input.shown {
+  color: transparent;
 }
 
 input::placeholder {

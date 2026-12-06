@@ -1,5 +1,6 @@
 <script setup>
-import { addressOf, shownAddress } from '@/names.js';
+import { addressOf, shownAddress, shownParts } from '@/names.js';
+import AddressShown from '@/ui/AddressShown.vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { activeTab, focusPage, isNewTab, send, state, tabLabel } from '@/sdk/vue.js';
 import { hasSite, openSiteSettings, siteMark } from '@/sdk/sites.js';
@@ -26,6 +27,14 @@ const open = computed(() => focused.value && items.value.length > 0);
 const ours = computed(() => !!activeTab.value.page);
 // Dangerous or Not secure: the site control's warning, and the start of its name.
 const marked = computed(() => siteMark(activeTab.value));
+// A site's address at rest, while the line holds it untouched, shows through AddressShown:
+// whole, its host in full ink and the rest muted, or the site's name alone as a setting has
+// it (docs/ux-guide.md, "The address at rest").
+const parts = computed(() => {
+  const url = activeTab.value.url;
+  if (focused.value || !url || (text.value !== url && text.value !== shownAddress(url))) return null;
+  return shownParts(url, !!state.prefs.addressSiteOnly);
+});
 
 function act(t) {
   send({ t });
@@ -174,6 +183,7 @@ watch(
     <span v-if="ours" class="field ours"><span class="mark" aria-hidden="true">&gt;</span><span class="page-name">{{ tabLabel(activeTab) }}</span></span>
     <form v-else class="field" @submit.prevent="go()">
       <span class="mark" aria-hidden="true">&gt;</span>
+      <span class="entry">
       <input
         ref="input"
         v-model="text"
@@ -189,7 +199,10 @@ watch(
         @keydown="onKeydown"
         @focus="onFocus"
         @blur="onBlur"
+        :class="{ shown: parts }"
       />
+      <AddressShown v-if="parts" :parts="parts" />
+      </span>
       <ul v-if="open" id="suggestions" v-shell class="list" role="listbox" @mousedown.prevent>
         <li
           v-for="(item, i) in items"
@@ -304,6 +317,18 @@ input {
   color: inherit;
   font: inherit;
   caret-color: var(--accent);
+}
+
+/* The line and, at rest, the address drawn over it, which hides the line's own text. */
+.entry {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+}
+input.shown {
+  color: transparent;
 }
 
 /* Floating, so it has the shadow, square as the rest of this shell. */

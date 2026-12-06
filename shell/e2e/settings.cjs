@@ -284,6 +284,15 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   await show('tabLayout');
   check('it shows the current layout', (await radio('Vertical').isChecked()) && !(await radio('Horizontal').isChecked()));
   check('Appearance has Density on a desktop too, Compact at first: it sets the new tab\'s shapes', (await page.getByRole('radiogroup', { name: 'Density' }).getByRole('radio', { name: 'Compact' }).getAttribute('aria-checked')) === 'true');
+  // Show only the site's name: off by default, so every shell's bar shows the whole address;
+  // on, it is saved for every shell to read (docs/ux-guide.md, "The address at rest").
+  await show('addressSiteOnly');
+  const siteOnly = page.getByRole('switch', { name: /Show only the site's name/ });
+  check('Show only the site\'s name is off by default, in Appearance', !(await siteOnly.isChecked()));
+  await siteOnly.click();
+  check('on, it is saved', await until(() => prefsFile().addressSiteOnly === true));
+  await siteOnly.click();
+  await until(() => prefsFile().addressSiteOnly === false);
   await show('version');
   check('it shows the running version', (await page.locator('.version').textContent()) === '0.2.0');
   check('it shows automatic updates on, the default', await autoUpdate.isChecked());

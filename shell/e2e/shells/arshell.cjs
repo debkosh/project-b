@@ -217,22 +217,45 @@ const { check, fire, regions, settle, until } = lib;
   await pinRow.click();
   check('a press opens it at its address, pinned', await until(async () => (await active())?.url === 'https://one.test' && (await ui.locator('.pinned [role=tab]').count()) === 1));
 
-  // An http page says Not secure in words at the address field's start, in --danger, and in
-  // the field's name; Curve has no site control yet (shell-contract.cjs's rule 32 checks
-  // Dangerous the same way, and Go's notice over the page).
+  // An http page says Not secure with the warning alone at the address field's start, in
+  // --danger, the word in its tooltip and in the field's name: the narrow field has no room
+  // for the word beside the whole address (ux, 2026-12-07). Curve has no site control yet
+  // (shell-contract.cjs's rule 32 checks Dangerous the same way, and Go's notice over the page).
   await fire('navigate', 'http://plain.test/', { tab: (await active()).id });
   await until(async () => (await active())?.connection === 'insecure');
-  const notSecure = ui.getByRole('button', { name: /^Address bar, Not secure, plain\.test/ });
-  check('an http page\'s address field is named Not secure, then the site', await until(() => notSecure.isVisible()));
+  const notSecure = ui.getByRole('button', { name: /^Address bar, Not secure, http:\/\/plain\.test\// });
+  check('an http page\'s address field is named Not secure, then the whole address', await until(() => notSecure.isVisible()));
   const look = await notSecure.locator('.marked').evaluate((el) => {
     const probe = document.createElement('span');
     probe.style.color = 'var(--danger)';
     document.body.append(probe);
     const danger = getComputedStyle(probe).color;
     probe.remove();
-    return { text: el.textContent.trim(), color: getComputedStyle(el).color, danger };
+    return { text: el.textContent.trim(), tip: el.title, icon: !!el.querySelector('svg'), color: getComputedStyle(el).color, danger };
   });
-  check('and its words Not secure are in --danger', look.text === 'Not secure' && look.color === look.danger, JSON.stringify(look));
+  check('and its warning is in --danger, alone, with Not secure as its tooltip', look.text === '' && look.icon && look.tip === 'Not secure' && look.color === look.danger, JSON.stringify(look));
+  // At the sidebar's narrowest, 184px, a host is never cut at its end, the end that names who
+  // owns it: the path gives way, then http://, and a host still too wide is cut at its start.
+  const edge = ui.getByRole('separator', { name: 'Resize sidebar' });
+  const grip = await edge.boundingBox();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x - 200, grip.y + grip.height / 2, { steps: 5 });
+  await page.mouse.up();
+  const addressField = ui.locator('.sidebar').getByRole('button', { name: /^Address bar, / });
+  const endShown = () => addressField.locator('.address-shown .host').evaluate((el) => {
+    const [box, all, text] = [el.getBoundingClientRect(), el.closest('.address-shown').getBoundingClientRect(), el.querySelector('bdi').getBoundingClientRect()];
+    return { text: el.textContent, end: text.right <= Math.min(box.right, all.right) + 0.5, sidebar: Math.round(el.closest('.sidebar').getBoundingClientRect().width) };
+  });
+  for (const url of ['http://plain.test/news/today?page=2', 'http://a-longer-name.plain-pages.example/news/today']) {
+    await fire('navigate', url, { tab: (await active()).id });
+    const host = new URL(url).host;
+    check(`at the sidebar's narrowest, ${host} is never cut at its end`, await until(async () => {
+      const e = await endShown().catch(() => null);
+      return e && e.sidebar === 184 && e.text === host && e.end;
+    }), JSON.stringify(await endShown().catch((x) => String(x))));
+  }
+  await edge.dblclick();
 
   // A new tab loads nothing, so no page shows on its card: the shell draws a backdrop in
   // the page's colour there, as its own.

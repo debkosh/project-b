@@ -2671,6 +2671,319 @@
   "note": "A shell with no site control yet (Curve) says it in its address field's name."
  },
  {
+  "id": "address.whole",
+  "kind": "bar",
+  "name": "Address field: the whole address",
+  "when": "At rest the bar shows the page's whole address: its host in full ink, the path after it muted and cut at its end, https:// left out.",
+  "doc": "docs/ux-guide.md#the-address-at-rest",
+  "covers": [],
+  "steps": [
+   {
+    "click": [
+     {
+      "role": "combobox",
+      "name": "Address"
+     },
+     {
+      "role": "textbox",
+      "name": "Address"
+     },
+     {
+      "role": "button",
+      "name": "/^Address bar, /"
+     }
+    ]
+   },
+   {
+    "type": "https://www.example.com/docs/guides/getting-started/installing-on-every-platform?step=3&lang=en#requirements"
+   },
+   {
+    "key": "Enter"
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "wait": 500
+   }
+  ],
+  "shows": [
+   {
+    "role": "combobox",
+    "name": "Address"
+   },
+   {
+    "role": "textbox",
+    "name": "Address"
+   },
+   {
+    "role": "button",
+    "name": "/^Address bar, /"
+   }
+  ]
+ },
+ {
+  "id": "address.whole.wideHost",
+  "kind": "bar",
+  "name": "Address field: a host wider than the bar",
+  "when": "A host too long for the bar is cut from its start, so its end, which names who owns it, shows; the path is hidden.",
+  "doc": "docs/ux-guide.md#the-address-at-rest",
+  "covers": [],
+  "steps": [
+   {
+    "click": [
+     {
+      "role": "combobox",
+      "name": "Address"
+     },
+     {
+      "role": "textbox",
+      "name": "Address"
+     },
+     {
+      "role": "button",
+      "name": "/^Address bar, /"
+     }
+    ]
+   },
+   {
+    "type": "https://a-rather-long-subdomain-for-the-address-bar.plain-pages.example-test.net/a/b/c"
+   },
+   {
+    "key": "Enter"
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "wait": 500
+   }
+  ],
+  "shows": [
+   {
+    "role": "combobox",
+    "name": "Address"
+   },
+   {
+    "role": "textbox",
+    "name": "Address"
+   },
+   {
+    "role": "button",
+    "name": "/^Address bar, /"
+   }
+  ]
+ },
+ {
+  "id": "address.whole.http",
+  "kind": "bar",
+  "name": "Address field: an http address",
+  "when": "An address that isn't https shows its scheme, http://, muted before the host.",
+  "doc": "docs/ux-guide.md#the-address-at-rest",
+  "covers": [],
+  "steps": [
+   {
+    "click": [
+     {
+      "role": "combobox",
+      "name": "Address"
+     },
+     {
+      "role": "textbox",
+      "name": "Address"
+     },
+     {
+      "role": "button",
+      "name": "/^Address bar, /"
+     }
+    ]
+   },
+   {
+    "type": "http://plain.test/news/today?page=2"
+   },
+   {
+    "key": "Enter"
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "wait": 500
+   }
+  ],
+  "shows": [
+   {
+    "role": "combobox",
+    "name": "Address"
+   },
+   {
+    "role": "textbox",
+    "name": "Address"
+   },
+   {
+    "role": "button",
+    "name": "/^Address bar, /"
+   }
+  ]
+ },
+ {
+  "id": "address.whole.editing",
+  "kind": "bar",
+  "name": "Address field: being edited",
+  "when": "The person taps or clicks the address: the field holds the whole address as plain text, selected, ready to type over.",
+  "doc": "docs/ux-guide.md#the-address-at-rest",
+  "covers": [],
+  "steps": [
+   {
+    "click": [
+     {
+      "role": "combobox",
+      "name": "Address"
+     },
+     {
+      "role": "textbox",
+      "name": "Address"
+     },
+     {
+      "role": "button",
+      "name": "/^Address bar, /"
+     }
+    ]
+   },
+   {
+    "type": "https://www.example.com/docs/guides/getting-started/installing-on-every-platform?step=3&lang=en#requirements"
+   },
+   {
+    "key": "Enter"
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "wait": 500
+   },
+   {
+    "click": [
+     {
+      "role": "combobox",
+      "name": "Address"
+     },
+     {
+      "role": "textbox",
+      "name": "Address"
+     },
+     {
+      "role": "button",
+      "name": "/^Address bar, /"
+     }
+    ]
+   },
+   {
+    "wait": 500
+   }
+  ],
+  "shows": [
+   {
+    "role": "combobox",
+    "name": "Address"
+   },
+   {
+    "role": "textbox",
+    "name": "Address"
+   },
+   {
+    "role": "button",
+    "name": "/^Address bar, /"
+   }
+  ]
+ },
+ {
+  "id": "address.siteOnly",
+  "kind": "bar",
+  "name": "Address field: the site's name only",
+  "when": "With Appearance › Show only the site's name on, the bar shows the site's name alone at rest.",
+  "doc": "docs/ux-guide.md#the-address-at-rest",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "setPref",
+     "name": "addressSiteOnly",
+     "value": "true"
+    }
+   },
+   {
+    "click": [
+     {
+      "role": "combobox",
+      "name": "Address"
+     },
+     {
+      "role": "textbox",
+      "name": "Address"
+     },
+     {
+      "role": "button",
+      "name": "/^Address bar, /"
+     }
+    ]
+   },
+   {
+    "type": "https://www.example.com/docs/guides/getting-started/installing-on-every-platform?step=3&lang=en#requirements"
+   },
+   {
+    "key": "Enter"
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "wait": 500
+   }
+  ],
+  "shows": [
+   {
+    "role": "combobox",
+    "name": "Address"
+   },
+   {
+    "role": "textbox",
+    "name": "Address"
+   },
+   {
+    "role": "button",
+    "name": "/^Address bar, /"
+   }
+  ]
+ },
+ {
+  "id": "settings.appearance.siteOnly",
+  "kind": "page",
+  "name": "Appearance: Show only the site's name",
+  "when": "Appearance's switch that has the address bar show only the site's name at rest; off, the whole address.",
+  "doc": "docs/ux-guide.md#the-address-at-rest",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Appearance/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "switch",
+   "name": "Show only the site's name"
+  },
+  "in": "settings"
+ },
+ {
   "id": "address.siteName",
   "kind": "bar",
   "name": "Address field: a name in its own letters",
@@ -2705,7 +3018,7 @@
    },
    {
     "role": "button",
-    "name": "/^Address bar, münchen\\.example/"
+    "name": "/^Address bar, https:\\/\\/münchen\\.example/"
    }
   ]
  },
@@ -2744,7 +3057,7 @@
    },
    {
     "role": "button",
-    "name": "/^Address bar, xn--exmple-4nf\\.com/"
+    "name": "/^Address bar, https:\\/\\/xn--exmple-4nf\\.com/"
    }
   ]
  },
