@@ -644,7 +644,8 @@ def menu(label):
 
 
 def host(address):
-    """What the Mobile shell's address pill shows of an address at rest: its host."""
+    """An address's host, without www., which the Mobile shell's address pill shows at rest,
+    alone or in the whole address."""
     return re.sub(r"^https?://(www\.)?", "", address).split("/")[0]
 
 
@@ -841,9 +842,9 @@ def check(name, ok, detail=""):
 
 
 def status(url, word):
-    """Waits for the address pill to show url's host, then says whether the shell marks it
-    with this word: Blocked, Failed or Crashed."""
-    see("shell", kind=FIELD, text=host(url))
+    """Waits for the address pill to show url's host, alone or in the whole address, then
+    says whether the shell marks it with this word: Blocked, Failed or Crashed."""
+    see("shell", kind=FIELD, text=lambda shown: host(url) in (shown or ""))
     return until(lambda: find("shell", text=word) is not None)
 
 
