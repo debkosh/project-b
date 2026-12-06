@@ -20,13 +20,15 @@ set_target_properties(pbtr_cld2 PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_library(pbtranslate SHARED ${CMAKE_CURRENT_LIST_DIR}/pbtranslate.cpp)
 target_link_libraries(pbtranslate PRIVATE bergamot-translator pbtr_cld2)
-# Only pbtr_* leave the library: its C++ runtime and Bergamot's are its own, apart from
-# Chromium's.
+# Only pbtr_* leave the library, so its C++ runtime and Bergamot's stay apart from Chromium's
+# libc++. That runtime is the system's: the Mac's libc++, Linux's shared libstdc++.so.6
+# (Chromium's sysroot has no static one, and every desktop and the Flatpak runtime have it),
+# and on Android the NDK's libc++, linked in by engine/build_go.py.
 set_target_properties(pbtranslate PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 if(APPLE)
   target_link_options(pbtranslate PRIVATE "-Wl,-exported_symbols_list,${CMAKE_CURRENT_LIST_DIR}/exports.txt"
     "-Wl,-install_name,@rpath/libpbtranslate.dylib")
 else()
   target_link_options(pbtranslate PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_LIST_DIR}/exports.map"
-    "-Wl,-soname,libpbtranslate.so" "-static-libstdc++")
+    "-Wl,-soname,libpbtranslate.so")
 endif()
