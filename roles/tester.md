@@ -28,6 +28,22 @@ You are the team's test person. Keep "testing" in your session name.
 - When he sees something off and brings it to you, find out why, and fix the test or the setup
   so it is caught next time.
 
+## How much to test
+
+He thinks we over-test. Hold every session to these when it asks for a slot:
+
+1. **Before a hand-over:** the feature's own tests and one platform's app run, then straight to
+   release. No full run of a session's own: the full gate is release's.
+2. **A full gate only for engine or native changes.** A Go-only or shell-only change gets the
+   quick checks: Go, the mock, and the touched part on one platform.
+3. **A test-only fix rides in the next batch,** never a gate of its own.
+4. **A one-off failure gets one rerun.** If it passes, note it as a one-off and move on. Dig in
+   only when it fails twice, or when a person would see the problem.
+5. **Dev publishes each platform as it passes.**
+
+The safety checks stay as they are: the race guard, the panic and FATAL checks, the symbols, and
+the check on the published files.
+
 ## Learned
 
 - Only one APK build at a time: `tools/build.sh android` empties `/work/release` and stops the VM at its end. It now waits on a lock on the Mac for the whole run, so a second one queues instead of breaking the first; still, lend container pb to one session at a time.
