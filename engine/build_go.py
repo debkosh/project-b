@@ -341,8 +341,18 @@ def main():
         # Its C++ runtime is the NDK's libc++, linked into it, with the same libunwind.
         build_pbtranslate(repo, build_dir, pbblock, target_os, target_cpu, cc=os.path.abspath(clang),
                           cxx_flags=["--target=aarch64-linux-android" + min_sdk, "--sysroot=" + sysroot],
-                          link_args=["-fuse-ld=lld", "-Wl,-z,max-page-size=16384", "-static-libstdc++"] +
-                                    ["-L" + d for d in runtime])
+                          link_args=["-fuse-ld=lld", "-Wl,-z,max-page-size=16384", "-static-libstdc++",
+                                     "-Wl,--build-id"] + ["-L" + d for d in runtime])
+        # The linked library goes where Chromium keeps its libraries' unstripped copies, which
+        # tools/build.sh takes out with the APK for tools/symbolize.py, so a crash in Bergamot
+        # or CLD2 names its frames, matched by the build ID; the APK gets it stripped, 7 MB
+        # smaller. libcore.so needs neither, as Go names its own frames.
+        unstripped = os.path.join(os.path.dirname(os.path.join(build_dir, out)), "lib.unstripped")
+        os.makedirs(unstripped, exist_ok=True)
+        linked = os.path.join(pbblock, "libpbtranslate.so")
+        shutil.copy2(linked, unstripped)
+        subprocess.check_call([os.path.join(os.path.dirname(os.path.abspath(clang)), "llvm-strip"),
+                               "--strip-unneeded", linked])
         tags = ["sqlite_fts5"]
         mode = "c-shared"
         # Phones with 16 KB memory pages refuse libraries aligned for 4 KB. The soname is how
