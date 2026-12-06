@@ -223,6 +223,27 @@ the owner approves the direction.
   language); always translate (a list, each removable); never translate (the same); and the
   downloaded languages with their sizes, each with Remove.
 
+**ux's mocks, 2026-12-06** (`~/PW_TOOLS/ux-pass/translate/` on the build Mac: desktop, phone,
+site panel and Settings, light and dark) settle these details:
+
+- **The phone's translated card** is one line with no ×: "Translated from Japanese · Show
+  original". It goes on scroll or after 8 seconds, whichever is first; it shows once.
+- **Downloading** is two lines: "Downloading Japanese", with "24 of 50 MB" muted under it,
+  then a thin progress bar, and Cancel as the accent text button. The desktop panel stacks
+  the same way.
+- **Failed, desktop:** "Failed: " and the reason, a plain line under it saying what didn't
+  happen, Try again filled and Not now beside it. **Phone:** one line, "Failed: no
+  connection", with Try again and ×.
+- **Both languages as two choosers side by side,** From and Into, in the translated panel
+  and in Translate…. The translated panel's one action is Show original, outlined, on the
+  right; Translate… has Cancel and Translate.
+- **Settings › Languages** opens with "Pages are translated on this device: their words never
+  leave it." (true: only a language's model is downloaded). Always and never translate are
+  groups of their own; a site never translated sits in the Never translate group with "Site"
+  under its name.
+- **The site panel's Translate row** goes after Pop-ups and before Use HTTP/3, a `Segmented`
+  as the rows beside it.
+
 ## The spike, measured
 
 2026-12-05, throwaway evidence: branch `translate-spike` holds the bench and how it was built.
