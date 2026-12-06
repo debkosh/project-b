@@ -14,7 +14,7 @@ import { reactive } from 'vue';
 // folder: what the last folder chosen was, {browser} or {error}, or {cancelled}; null
 //   while none is asked for.
 // runs: each import by its profile's key: {steps: {bookmarks: {state, result, error}}},
-//   state "doing", "asking" (waiting on macOS's keychain question) or "done"; done once it
+//   state "doing", "asking" (waiting on macOS's keychain questions, two for one key) or "done"; done once it
 //   has ended, and how: "done", "cancelled", or "failed" when a step went 30 s with nothing
 //   new (docs/ux-guide.md). Nothing outlives the page.
 // file: what the last file brought, {kind, name, result} or {kind, name, error}.
@@ -99,7 +99,7 @@ export function stepLines(kind, step, ended = false, platform = 'mac') {
   if (ended && (!step || step.state !== 'done')) return [{ text: label, note: 'Not brought over', state: 'done', left: true }];
   if (!step) return [{ text: label, state: 'waiting' }];
   const r = step.result;
-  if (step.state === 'asking') return [{ text: label, note: platform === 'mac' ? "Waiting for your answer to macOS's question" : 'Waiting for you to unlock your keyring', state: 'doing' }];
+  if (step.state === 'asking') return [{ text: label, note: platform === 'mac' ? 'Waiting for macOS: it may ask for your login password twice' : 'Waiting for you to unlock your keyring', state: 'doing' }];
   if (step.state === 'doing') {
     const far = kind === 'extensions' && r?.total ? `${number(r.done)} of ${number(r.total)}` : '';
     return [{ text: label, note: far, state: 'doing' }];
