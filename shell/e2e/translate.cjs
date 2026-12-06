@@ -90,10 +90,10 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await panel.getByRole('button', { name: 'Show original' }).click(); // does: translateOriginal
   check('Show original tells the page, the panel closes, and the page is offered again', await until(async () => (await told('original')) === 1) && (await state('offered')) && (await until(async () => (await panel.count()) === 0)));
 
-  // Not now: quiet, and the button goes.
+  // Not now: the panel goes, the button stays for a change of mind.
   await button.click();
   await panel.getByRole('button', { name: 'Not now' }).click(); // does: translateNotNow
-  check('Not now quiets the offer, and the button goes', (await state('quiet')) && (await until(async () => (await button.count()) === 0)));
+  check('Not now closes the panel, and the button stays', (await until(async () => (await panel.count()) === 0)) && (await state('offered')) && (await button.isVisible()));
 
   // The page menu: Translate… on a web page, with both languages to choose.
   const pageMenu = ui.getByRole('menu', { name: 'Page' });
@@ -190,7 +190,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await panel.getByRole('button', { name: 'Try again' }).click();
   check('Try again tries again, and fails again', await state('failed'));
   await panel.getByRole('button', { name: 'Not now' }).click();
-  await state('quiet');
+  check('Not now forgets the failure', (await state('offered')) && !(await tr()).failed);
 
   // Settings › Languages.
   await fire('menu', 'app.settings');

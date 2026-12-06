@@ -132,7 +132,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await ready('https://news.example.jp', 'ja');
   await until(() => card.isVisible());
   await card.getByRole('button', { name: 'Not now' }).tap(); // does: translateNotNow
-  check('× is Not now: the offer goes quiet, and the card goes', (await state('quiet')) && (await until(async () => (await card.count()) === 0)));
+  check('× is Not now: the card goes for the page, and the offer stays for the page menu', (await until(async () => (await card.count()) === 0)) && (await state('offered')));
 
   // The ⋯'s three.
   await go('https://news.example.fr/');
@@ -180,7 +180,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await card.getByRole('button', { name: 'Try again' }).tap();
   check('Try again tries again', await state('failed'));
   await card.getByRole('button', { name: 'Not now' }).tap();
-  check('× puts it away', (await state('quiet')) && (await until(async () => (await card.count()) === 0)));
+  check('× puts it away, the offer kept for the page menu', (await state('offered')) && (await until(async () => (await card.count()) === 0)));
 
   check('no errors in the window', w.errors.length === 0, w.errors.join(' | '));
   await browser.close();

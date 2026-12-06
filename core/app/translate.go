@@ -404,7 +404,8 @@ func (t *translator) handle(_ engine.WindowID, kind string, msg []byte) bool {
 			}
 		}
 	case "translateNotNow":
-		t.set(c.Tab, func(tr *tabs.Translation) { tr.State = "quiet" })
+		// Not now leaves the offer where it was, its button still there, and a failure gone.
+		t.set(c.Tab, func(tr *tabs.Translation) { tr.State, tr.Failed, tr.Error, tr.Done, tr.Total = "offered", "", "", 0, 0 })
 	case "translateNeverLanguage", "translateAlwaysLanguage":
 		if tr == nil {
 			return true

@@ -194,7 +194,9 @@ the owner approves the direction.
   Japanese?", with the target as a small chooser under it ("into English ▾"),
   **Translate** filled on the right, Not now beside it, and Never translate Japanese as a
   quiet text button on the left. Its ⋯ has Always translate Japanese and Never translate
-  this site.
+  this site. Not now closes the panel and keeps the button, so a change of mind is one
+  press; Never translate Japanese and Never translate this site take the button away, and
+  Translate… in the page menu still works.
 - **The phone card** is the design system's nudge card, above the address bar: "Page in
   Japanese", then Translate as an accent text button, ⋯ and ×. The × is Not now. The ⋯ has
   Never translate Japanese, Always translate Japanese and Never translate this site. It goes
