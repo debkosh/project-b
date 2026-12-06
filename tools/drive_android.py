@@ -2604,9 +2604,19 @@ SETTINGS_LIST = starts("Appearance")
 
 def settings_section(label, inside):
     """Settings at the section label: the list's row for it tapped, unless the page is in it
-    already, where the text inside shows. Returns that node."""
-    until(lambda: find("settings", text=inside) or find("settings", text=starts(label)))
+    already, where the text inside shows. Returns that node. A row below the screen's end is
+    scrolled to first: the list outgrew a phone's screen with Languages, and Flags and About
+    went below it."""
+    until(lambda: any(find("settings", text=t) is not None for t in (inside, starts(label), SETTINGS_LIST)))
     if find("settings", text=inside) is None:
+        left, top, right, bottom = box(see("settings"))
+        across, high = (left + right) // 2, bottom - top
+        shown = lambda: (lambda n: n is not None and top <= middle(n)[1] <= bottom - 40)(find("settings", text=starts(label)))
+        for _ in range(6):
+            if shown():
+                break
+            adb("shell", "input", "swipe", str(across), str(top + high * 3 // 4), str(across), str(top + high // 4), "300")
+            time.sleep(1)
         tap(middle(see("settings", text=starts(label))))
     return see("settings", text=inside)
 
