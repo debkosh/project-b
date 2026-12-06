@@ -67,6 +67,18 @@ guide has the rules every feature follows.
   end names who owns it. 2026-12-02, over a fade: "... is fine"; the host's start cut, ux
   2026-12-05.
 
+## The address at rest
+
+- **The address bar shows the whole address at rest**, with only https:// dropped, since the
+  site-panel button already shows a secure connection. www. and any other scheme stay. The host
+  and its port are in ink; the path, query and fragment are in --muted, at the same weight. A
+  user:pass@ before the host never shows. A long address is cut at its end. A host wider than
+  the bar is cut at its start and the path is hidden. While editing, the field holds the full
+  address as plain text, at the same weight, so a tap or click changes nothing but the text. A
+  screen reader hears the whole address, https:// included. Settings › Appearance has "Show
+  only the site's name" to show the host alone on every shell. 2026-12-07: "yes whole and an
+  option to show only the domain"; the look, ux.
+
 ## Panels, sheets and confirming
 
 - **A panel from a button in the address field** (the star's, the key's) hangs from that
