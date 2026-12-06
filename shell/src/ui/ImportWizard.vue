@@ -37,8 +37,9 @@ const profile = computed(() => browser.value?.profiles.find((p) => p.key === key
 const profileTitle = computed(() => (profile.value?.name ? `${browser.value.name} · ${profile.value.name}` : browser.value?.name || ''));
 const run = computed(() => imports.runs[key.value]);
 // A browser known only by its folder whose folder doesn't say which keychain item holds
-// its passwords' key: the person picks one before its passwords can come. One that didn't
-// open them (failed) is said so, and another is picked from those Go then names.
+// its passwords' key: the person picks one before its passwords can come, unless there is
+// only one, which is taken with nothing asked. One that didn't open them (failed) is said
+// so, and another is picked from those Go then names.
 const failed = ref(null);
 const keychains = computed(() => (what.value.includes('passwords') && (failed.value?.keychains || profile.value?.keychains)) || []);
 const wrong = computed(() => {
@@ -109,7 +110,7 @@ let lastKeychain = '';
 function bring() {
   asked.value = [...what.value];
   lastPrimary = primary.value;
-  lastKeychain = keychains.value.length ? safeStorage.value : '';
+  lastKeychain = keychains.value.length === 1 ? keychains.value[0] : keychains.value.length ? safeStorage.value : '';
   primary.value = '';
   retry();
   view.value = 'importing';
@@ -262,7 +263,7 @@ function again() {
         <span class="state">Its passwords are behind it. It is used once, and kept nowhere.</span>
         <input v-model="primary" type="password" autocomplete="off" :aria-label="`${browser.name}'s primary password`" />
       </label>
-      <div v-if="keychains.length" class="safe-storage">
+      <div v-if="keychains.length > 1" class="safe-storage">
         <span class="label">{{ browser.name }}'s key in the {{ keyStore }}</span>
         <span v-if="failed" class="state problem" role="alert">The passwords didn't open with {{ failed.service || 'that key' }}. Pick another and import again.</span>
         <span v-else class="state">Its folder doesn't say which of these holds its passwords' key.</span>
