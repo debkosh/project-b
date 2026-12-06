@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,10 +13,12 @@ import (
 	"projectb/forms"
 )
 
-// saving is a filling whose offers to save are kept, nil for one taken away.
+// saving is a filling whose offers to save are kept, nil for one taken away. An offer comes
+// on the timer's goroutine once a page has settled, so mu guards them.
 type saving struct {
 	*filling
 	t      *testing.T
+	mu     sync.Mutex
 	offers []*SaveOffer
 }
 
@@ -25,13 +28,31 @@ func newSaving(t *testing.T, logins ...browserdata.Login) *saving {
 	Settle = 30 * time.Millisecond
 	t.Cleanup(func() { Settle = old })
 	s := &saving{filling: newFilling(t, logins...), t: t}
-	s.f.OnSave(func(o *SaveOffer) { s.offers = append(s.offers, o) })
+	s.f.OnSave(func(o *SaveOffer) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.offers = append(s.offers, o)
+	})
 	return s
 }
 
 // offer is the offer to save showing, nil for none, once a page has had time to settle.
 func (s *saving) offer() *SaveOffer {
 	time.Sleep(4 * Settle)
+	return s.last()
+}
+
+// count is how many offers were made or taken away so far.
+func (s *saving) count() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.offers)
+}
+
+// last is the latest of them, nil for one taken away or for none yet.
+func (s *saving) last() *SaveOffer {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if len(s.offers) == 0 {
 		return nil
 	}
@@ -95,22 +116,22 @@ func TestSavingIsOfferedOnceASignInGoesThrough(t *testing.T) {
 	if err := s.f.Answer(o.ID, "save", nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.passwords(); len(got) != 1 || got[0] != "asha:correct horse" || s.offers[len(s.offers)-1] != nil {
-		t.Fatalf("after Save: %v, the offer %+v", got, s.offers[len(s.offers)-1])
+	if got := s.passwords(); len(got) != 1 || got[0] != "asha:correct horse" || s.last() != nil {
+		t.Fatalf("after Save: %v, the offer %+v", got, s.last())
 	}
 	if err := s.f.Answer(o.ID, "save", nil); !errors.Is(err, ErrNoOffer) || s.f.Typed(o.ID) != "" {
 		t.Fatalf("an offer answered once: %v", err)
 	}
 
 	// A sign-in that fails: the page it comes to shows the sign-in again.
-	n := len(s.offers)
+	n := s.count()
 	s.signIn("d2", "asha", "a wrong one")
 	s.goesOn("7")
 	back := shop
 	back.Document = "d3"
 	s.tell(back, "fields", login)
-	if s.offer(); len(s.offers) != n {
-		t.Fatalf("a sign-in that came back to a sign-in offered %+v", s.offers[len(s.offers)-1])
+	if s.offer(); s.count() != n {
+		t.Fatalf("a sign-in that came back to a sign-in offered %+v", s.last())
 	}
 
 	// An offer stays while its tab stays on the site, on whichever of its hosts, and goes
@@ -119,26 +140,26 @@ func TestSavingIsOfferedOnceASignInGoesThrough(t *testing.T) {
 	s.goesOn("7")
 	stays := s.offer()
 	s.f.Navigated("7", "https://www.shop.example/orders")
-	if last := s.offers[len(s.offers)-1]; stays == nil || last != stays {
+	if last := s.last(); stays == nil || last != stays {
 		t.Fatalf("an offer went as its tab went on within the site: %+v, %+v", stays, last)
 	}
 	s.f.Navigated("7", "https://elsewhere.example/")
-	if last := s.offers[len(s.offers)-1]; last != nil || s.f.Typed(stays.ID) != "" {
+	if last := s.last(); last != nil || s.f.Typed(stays.ID) != "" {
 		t.Fatalf("an offer followed its tab to another site: %+v", last)
 	}
 
 	// A sign-in sent while an offer waits takes the offer away: it is of the one before.
 	s.signIn("d3b", "asha", "correct horse")
 	s.goesOn("7")
-	n = len(s.offers)
-	if s.offer(); len(s.offers) != n {
-		t.Fatalf("a login saved as it is was offered: %+v", s.offers[len(s.offers)-1])
+	n = s.count()
+	if s.offer(); s.count() != n {
+		t.Fatalf("a login saved as it is was offered: %+v", s.last())
 	}
 	s.signIn("d3c", "other", "another one")
 	s.goesOn("7")
 	waiting := s.offer()
 	s.signIn("d3d", "third", "third one")
-	if last := s.offers[len(s.offers)-1]; waiting == nil || last != nil {
+	if last := s.last(); waiting == nil || last != nil {
 		t.Fatalf("an offer stayed after another sign-in was sent: %+v, %+v", waiting, last)
 	}
 	if err := s.f.Answer(waiting.ID, "save", nil); !errors.Is(err, ErrNoOffer) || len(s.passwords()) != 1 {
@@ -160,13 +181,13 @@ func TestUpdateNotNowAndNever(t *testing.T) {
 	s := newSaving(t, browserdata.Login{Origin: "https://shop.example", Username: "asha", Password: "correct horse"})
 	went := func(doc, username, password string) *SaveOffer {
 		t.Helper()
-		n := len(s.offers)
+		n := s.count()
 		s.signIn(doc, username, password)
 		s.goesOn("7")
-		if s.offer(); len(s.offers) == n {
+		if s.offer(); s.count() == n {
 			return nil
 		}
-		return s.offers[len(s.offers)-1]
+		return s.last()
 	}
 	if o := went("d1", "asha", "correct horse"); o != nil {
 		t.Fatalf("a login saved as it is was offered: %+v", o)
@@ -238,7 +259,7 @@ func TestTwoStepsAndWhereNothingIsSaved(t *testing.T) {
 		t.Fatalf("the password of a sign-in in two steps: %+v", o)
 	}
 	s.f.Left("7", "")
-	if last := s.offers[len(s.offers)-1]; last != nil {
+	if last := s.last(); last != nil {
 		t.Fatalf("a closed tab's offer stayed: %+v", last)
 	}
 
@@ -247,7 +268,7 @@ func TestTwoStepsAndWhereNothingIsSaved(t *testing.T) {
 		"a certificate that doesn't check":        func(st *forms.Stamp, _ *string) { st.Secure = false },
 		"one letter, as a box of a code split up": func(_ *forms.Stamp, p *string) { *p = "7" },
 	} {
-		n := len(s.offers)
+		n := s.count()
 		at := shop
 		at.Tab, at.Document = name, name
 		password := "correct horse"
@@ -255,8 +276,8 @@ func TestTwoStepsAndWhereNothingIsSaved(t *testing.T) {
 		s.tell(at, "fields", login)
 		s.tell(at, "submitted", forms.Sent{Form: "F1", Values: map[string]string{"f1": "asha", "f2": password}})
 		s.goesOn(name)
-		if s.offer(); len(s.offers) != n {
-			t.Errorf("%s was offered to save: %+v", name, s.offers[len(s.offers)-1])
+		if s.offer(); s.count() != n {
+			t.Errorf("%s was offered to save: %+v", name, s.last())
 		}
 	}
 }
