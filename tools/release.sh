@@ -191,6 +191,10 @@ fi
 # with no way round it. The Linux Flatpak gets the same from flatpak-release.sh's restart check.
 LAUNCH=${PB_LAUNCH_DIR:-$HOME/PW_TOOLS/project-b-release/launch-$VERSION}
 mkdir -p "$LAUNCH"
+# A go-launch left from an earlier run of this version, its other platform's or a stopped one,
+# is not the tester's word for this one: on 2026-12-07 the Android half of a version went straight
+# into its launch check on the Mac half's file, with no emulator restart and before its drives.
+rm -f "${LAUNCH:?}/go-launch"
 echo "=== $(date '+%F %T') launch check: waiting for $LAUNCH/go-launch from the tester"
 until [ -f "$LAUNCH/go-launch" ]; do sleep 30; done
 if on android; then
