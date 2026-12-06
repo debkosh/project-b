@@ -293,6 +293,8 @@ onUnmounted(() => {
 }
 
 .ui-translate-into select {
+  /* As wide as the language it shows, so "into English ▾" reads as one. */
+  field-sizing: content;
   height: 22px;
   padding: 0 20px 0 4px;
   border-color: transparent;
