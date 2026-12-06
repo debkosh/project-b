@@ -57,10 +57,21 @@ for pkg in vite playwright; do
   [ -d "shell/node_modules/$pkg" ] || { echo "RESULT=failed shell/node_modules has no $pkg: run npm install in this checkout's shell/ (docs/releasing.md, Traps)"; exit 1; }
 done
 # A Dev build's tests, before the build lock: Go's and the mock suite, which build nothing in out/.
+# The second platform of the Dev build out now skips them when that build's notes name this very
+# commit: its first platform's publish ran them on it (docs/releasing.md, "One platform at a time").
 if [ "$CHANNEL" = dev ] && [ "${PB_BUILD_LOCKED:-}" != 1 ]; then
-  echo "=== $(date '+%F %T') Go's tests and the mock suite"
-  mkdir -p build
-  tools/test.sh mock > build/dev-tests.log 2>&1 || { tail -40 build/dev-tests.log; echo "RESULT=failed tests; build/dev-tests.log"; exit 1; }
+  published=""
+  if [ "$PLATFORMS" != "mac android" ]; then
+    published=$(gh release download channels --repo debkosh/project-b --pattern "notes-$PB_APP_VERSION.md" -O - 2>/dev/null |
+      sed -n 's/^<!-- commit: \([0-9a-f]*\) -->$/\1/p') || published=""
+  fi
+  if [ -n "$published" ] && [ "$published" = "$(git rev-parse HEAD)" ]; then
+    echo "=== $(date '+%F %T') mock skipped: $PB_APP_VERSION's first platform was published from this commit, $published, after the mock passed on it"
+  else
+    echo "=== $(date '+%F %T') Go's tests and the mock suite"
+    mkdir -p build
+    tools/test.sh mock > build/dev-tests.log 2>&1 || { tail -40 build/dev-tests.log; echo "RESULT=failed tests; build/dev-tests.log"; exit 1; }
+  fi
 fi
 # The release builds into the shared out/, so it holds out/.pb-build.lock from here to the end,
 # as tools/build.sh does for one build, and its builds see PB_BUILD_LOCKED=1 and don't wait.
