@@ -149,7 +149,13 @@ const updateSettings = () => {
     return null;
   }
 };
-const prefsFile = () => JSON.parse(fs.readFileSync(path.join(profile, 'prefs.json'), 'utf8'));
+const prefsFile = () => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(profile, 'prefs.json'), 'utf8'));
+  } catch {
+    return {};
+  }
+};
 
 const regions = async (q = '') => (await fetch(`${base}/mock/regions${q}`)).json();
 const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 60)))));
