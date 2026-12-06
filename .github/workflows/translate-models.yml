@@ -62,9 +62,20 @@ jobs:
           out=$RUNNER_TEMP/out
           # The models first, then the catalogue with its signature, so the catalogue never
           # names a file that isn't there yet.
-          find "$out" -type f ! -name 'catalog.json*' -print0 |
-            xargs -0 -r -n 10 gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber
-          gh release upload "$TAG" "$out/catalog.json.sig" "$out/catalog.json" --repo "$GITHUB_REPOSITORY" --clobber
+          # One file a second: GitHub refuses faster uploads ("secondary rate limit", the first
+          # mirror's 350 files in two minutes), and when it still refuses, a minute's wait.
+          upload() {
+            for try in 1 2 3 4 5; do
+              gh release upload "$TAG" "$@" --repo "$GITHUB_REPOSITORY" --clobber && return
+              sleep 60
+            done
+            return 1
+          }
+          find "$out" -type f ! -name 'catalog.json*' | sort | while read -r f; do
+            upload "$f"
+            sleep 1
+          done
+          upload "$out/catalog.json.sig" "$out/catalog.json"
       - name: Delete what the catalogue no longer names
         run: |
           keep=$RUNNER_TEMP/keep.txt
