@@ -126,7 +126,9 @@ mock() {
     # Not core/perf's timing test: it holds wall-clock times to limits, and a mock mostly runs
     # beside other work on the same Mac. A plain go test and a gate's own Go step run it.
     local quiet='^TestABigProfileIsAsQuick$'
-    run "Go managers" go -C core test -tags sqlite_fts5 -skip "$quiet" ./...
+    # Under the race detector, here alone: two goroutines on one value with nothing between
+    # fail the step, in the app or in a test (docs/fragility.md, the 57 races).
+    run "Go managers, under the race detector" go -C core test -race -tags sqlite_fts5 -skip "$quiet" ./...
     run "reading other browsers" go -C browserdata test ./...
     run "the homepage's demo builds for the browser (core/cmd/webdemo, GOOS=js)" env GOOS=js GOARCH=wasm go -C core build -tags sqlite_fts5 -o /dev/null ./cmd/webdemo
     run "README's diagram names the Chromium major in CHROMIUM_VERSION (docs/chromium-upgrade.md)" python3 -c 'import sys; m = open("CHROMIUM_VERSION").read().split(".")[0]; ok = f"Chromium {m} content" in open("README.md").read(); print("ok   README names Chromium " + m if ok else "FAIL README.md doesn\x27t say Chromium " + m + " content"); sys.exit(0 if ok else 1)'
