@@ -12,14 +12,21 @@ default, and so do we.
 - **A warning before a public site that has only http.** The tab shows our notice, as for a
   bad certificate (daily-driver.md, Error pages and certificate warnings), kind `http`:
   - Title: "example.com doesn't support a secure connection"
-  - Detail: "Others on this network can see and change what you send to it and what it
-    shows you. On a public network it's safest to visit later."
+  - Detail: "Others on this network could see or change what you send and what the site
+    shows you. On public Wi-Fi, it's safest to visit later."
   - Actions: **Go back** (primary, when there is a page to go back to, as the certificate
     warning has it) and **Continue to site**.
   - The site's name is shown as the address field shows it (site names rule).
 - **After Continue**, the page loads over http, and the address field's slot says Not
-  secure, as for any http page today. The site's view lists it, "Allowed without HTTPS",
-  with Remove.
+  secure, as for any http page today, and the address keeps its `http://`. The site's
+  panel lists it, "Allowed without HTTPS", with the day it ends ("Until 22 December") and
+  Remove.
+- **The look** (ux's mocks, `~/PW_TOOLS/ux-pass/https-first/hf.png`): on the desktop Go
+  back is filled and Continue to site outlined; on the phone Go back is a full-width
+  button with Continue to site as a text button under it, and with nothing to go back to
+  Continue to site is the only, outlined, button.
+- **One warning look**: the certificate warning is this same Go notice (core/tabs/notice.go),
+  and stays so (`docs/cert-error-page.md`, branch cert-error-spec), so both match.
 - **No warning** for a site on the local network or the machine itself: `localhost`, an IP
   address, a single-label name (`router`), `.local`, `.internal` and other names no public
   certificate can have, and an address with a port of its own (`:8080`). These load over
@@ -27,10 +34,11 @@ default, and so do we.
 
 ## The setting
 
-Settings, Privacy and sites, one row; ux places it, near Secure DNS:
+Settings, Privacy and sites:
 
-- **Warn before sites without HTTPS**: a switch, on by default. Its hint: "Tries every site
-  over HTTPS first, and asks before one that has only HTTP".
+- **Warn before sites without HTTPS**: a switch, on by default, right under Secure DNS.
+  Its hint: "Every site is tried over HTTPS first. With this on, you're asked before one
+  that has only HTTP".
 - Off: sites are still tried over https first, and one without it falls back to http with no
   warning (Chrome's HTTPS Upgrades on its own).
 
