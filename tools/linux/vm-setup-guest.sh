@@ -44,6 +44,10 @@ systemctl set-default graphical.target
 # gnome-keyring keeps such a keyring in a plain file and open with no prompt, as nothing would
 # unlock it with a password on a desktop that logs in by itself.
 apt-get install -y --no-install-recommends gnome-keyring
+# For Go's tests of the importer in the guest (browserdata reads databases through cgo, and a
+# Chromium browser's key from the keyring): a C compiler, and secret-tool to put a made-up
+# key in the keyring and take it out. Go itself is in ~/go-toolchain, fetched by hand.
+apt-get install -y --no-install-recommends gcc libc6-dev libsecret-tools
 keyrings=/home/$user/.local/share/keyrings
 mkdir -p "$keyrings"
 printf '[keyring]\ndisplay-name=login\nctime=0\nmtime=0\nlock-on-idle=false\nlock-after=false\n' > "$keyrings/login.keyring"
