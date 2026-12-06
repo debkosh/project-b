@@ -1,0 +1,4 @@
+{
+  global: pbtr_detect; pbtr_open; pbtr_translate; pbtr_close; pbtr_free;
+  local: *;
+};

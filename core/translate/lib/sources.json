@@ -1,0 +1,14 @@
+{
+  "about": "The sources libpbtranslate builds from, each at a pinned commit, fetched by engine/build_go.py into the build's out folder; a patch, when named, is applied after. Bergamot's other submodules (tests, Python, GPU and x86 matrix libraries Marian doesn't use here, examples) are left out. A pin moves only by a commit, with the spike's bench run again (docs/translate.md).",
+  "sources": [
+    {"path": "bergamot-translator", "url": "https://github.com/browsermt/bergamot-translator", "commit": "9271618ebbdc5d21ac4dc4df9e72beb7ce644774", "patch": "bergamot.diff"},
+    {"path": "bergamot-translator/3rd_party/marian-dev", "url": "https://github.com/browsermt/marian-dev", "commit": "2781d735d4a10dca876d61be587afdab2726293c", "patch": "marian-dev.diff"},
+    {"path": "bergamot-translator/3rd_party/ssplit-cpp", "url": "https://github.com/browsermt/ssplit-cpp", "commit": "a311f9865ade34db1e8e080e6cc146f55dafb067"},
+    {"path": "bergamot-translator/3rd_party/marian-dev/src/3rd_party/sentencepiece", "url": "https://github.com/browsermt/sentencepiece", "commit": "ae41b7740d7006596bb9257e83340b2620db9d00", "patch": "sentencepiece.diff"},
+    {"path": "bergamot-translator/3rd_party/marian-dev/src/3rd_party/intgemm", "url": "https://github.com/kpu/intgemm", "commit": "f7401513da71758dacce52fed1c7855549abee59"},
+    {"path": "bergamot-translator/3rd_party/marian-dev/src/3rd_party/ruy", "url": "https://github.com/google/ruy", "commit": "2d950b3bfa7ebfbe7a97ecb44b1cc4da5ac1d6f0"},
+    {"path": "bergamot-translator/3rd_party/marian-dev/src/3rd_party/ruy/third_party/cpuinfo", "url": "https://github.com/pytorch/cpuinfo", "commit": "5916273f79a21551890fd3d56fc5375a78d1598d", "patch": "cpuinfo.diff"},
+    {"path": "bergamot-translator/3rd_party/marian-dev/src/3rd_party/simd_utils", "url": "https://github.com/browsermt/simd_utils", "commit": "d0793d86aea9036a5bc77b9ca7791dff024168ca"},
+    {"path": "cld2", "url": "https://github.com/CLD2Owners/cld2", "commit": "b56fa78a2fe44ac2851bae5bf4f4693a0644da7b"}
+  ]
+}

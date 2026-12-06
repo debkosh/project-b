@@ -10,6 +10,8 @@ The Mac's own arguments are its deployment target, then the build flags built in
 build tag. Linux's are clang and the sysroot, then the build flags. Android's are clang, the
 NDK, the minimum SDK and the app's version."""
 
+import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -102,6 +104,131 @@ def build_pbblock(repo, build_dir, lib_dir, target_os, target_cpu, linker=None, 
     return lib_dir
 
 
+def fetch_translate_sources(repo, dest):
+    """Fetches libpbtranslate's sources (core/translate/lib/sources.json) into dest, each at
+    its pinned commit with its patch, unless the copy there already is that commit and patch,
+    which a stamp in its folder records. A parent fetched again takes its children with it,
+    so they are fetched after it, in the file's order."""
+    lib = os.path.join(repo, "core", "translate", "lib")
+    with open(os.path.join(lib, "sources.json")) as f:
+        sources = json.load(f)["sources"]
+    refetched = []
+    for s in sources:
+        path = os.path.join(dest, s["path"])
+        patch = os.path.join(lib, "patches", s["patch"]) if s.get("patch") else None
+        want = s["commit"] + " " + (hashlib.sha256(open(patch, "rb").read()).hexdigest() if patch else "-")
+        stamp = os.path.join(path, ".pb-source")
+        inside = any(path.startswith(p + os.sep) for p in refetched)
+        if not inside and os.path.exists(stamp) and open(stamp).read() == want:
+            continue
+        if os.path.exists(path):
+            shutil.rmtree(path)
+        os.makedirs(path)
+        git = lambda *a: subprocess.check_call(["git", "-C", path] + list(a))
+        git("init", "-q")
+        git("fetch", "-q", "--depth", "1", s["url"], s["commit"])
+        git("checkout", "-q", "FETCH_HEAD")
+        if patch:
+            git("apply", patch)
+        with open(stamp, "w") as f:
+            f.write(want)
+        refetched.append(path)
+
+
+def build_pbtranslate(repo, build_dir, lib_dir, target_os, target_cpu, cc=None, cxx_flags=(), link_args=()):
+    """Builds libpbtranslate, translation's library (docs/translate.md), with CMake: Bergamot's
+    own build, with core/translate/lib as its subdirectory, from the pinned sources fetched
+    into a folder under the build's out folder. It copies the library into lib_dir, beside
+    libcore, as build_pbblock does. cc is the C compiler, Chromium's clang, with cxx_flags its
+    target and sysroot, for Linux and Android; the Mac's own on the Mac."""
+    cmake = shutil.which("cmake") or next((p for p in (os.path.expanduser("~/.local/bin/cmake"),
+                                                     "/opt/homebrew/bin/cmake", "/usr/local/bin/cmake")
+                                           if os.path.exists(p)), None)
+    if not cmake:
+        sys.exit("engine/build_go.py: libpbtranslate (core/translate/lib) needs CMake 3.5 or later, and "
+                 "this machine has none, on PATH, in ~/.local/bin or Homebrew's. On the Mac: brew install cmake. In the Android and Linux container "
+                 "pb: apt-get install cmake, the package tools/android-content-fetch.sh installs.")
+    work = os.path.join(build_dir, "pbtranslate")
+    src = os.path.join(work, "src")
+    fetch_translate_sources(repo, src)
+    lib = os.path.join(repo, "core", "translate", "lib")
+    ninja = os.path.abspath(os.path.join(build_dir, "../../third_party/ninja/ninja"))
+    args = [cmake, "-S", os.path.join(src, "bergamot-translator"), "-B", os.path.join(work, "build"),
+            "-G", "Ninja", "-DCMAKE_MAKE_PROGRAM=" + ninja,
+            "-DCMAKE_POLICY_VERSION_MINIMUM=3.5", "-DCMAKE_BUILD_TYPE=Release",
+            "-DCOMPILE_TESTS=OFF", "-DCOMPILE_UNIT_TESTS=OFF", "-DSSPLIT_COMPILE_LIBRARY_ONLY=ON",
+            "-DSSPLIT_USE_INTERNAL_PCRE2=ON", "-DUSE_MKL=OFF", "-DCMAKE_C_STANDARD=11", "-DCMAKE_C_EXTENSIONS=ON",
+            "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
+            # The sources are ours, pinned: Bergamot's build would otherwise fetch every
+            # submodule it names, tests and GPU libraries among them.
+            "-DGIT_SUBMODULE=OFF",
+            "-DPBTR_DIR=" + lib, "-DPBTR_CLD2=" + os.path.join(src, "cld2")]
+    # The matrix code: ruy on arm64; on x64, intgemm, which picks the CPU's instructions as it runs.
+    args.append("-DBUILD_ARCH=" + ("armv8-a" if target_cpu == "arm64" else "x86-64"))
+    env = dict(os.environ)
+    # PCRE2, which ssplit builds as a project of its own, reads this too.
+    env["CMAKE_POLICY_VERSION_MINIMUM"] = "3.5"
+    if target_os == "mac":
+        # The Mac's own architecture: Marian's architecture check knows no "arm64" by that
+        # name, and the app builds for the machine it builds on.
+        args += ["-DCMAKE_OSX_DEPLOYMENT_TARGET=" + os.environ.get("MACOSX_DEPLOYMENT_TARGET", "")]
+        name = "libpbtranslate.dylib"
+    else:
+        # A toolchain file, not settings on the command line: Bergamot's dependencies build
+        # PCRE2 as a project of its own, which is handed the toolchain file alone, and Marian
+        # sets CMAKE_CXX_FLAGS itself, so the target and sysroot go in CMake's own settings.
+        # Linux to CMake on Android too: its Android mode looks for a whole NDK, which
+        # Chromium's copy isn't.
+        target = next(f.split("=", 1)[1] for f in cxx_flags if f.startswith("--target="))
+        sysroot = next(f.split("=", 1)[1] for f in cxx_flags if f.startswith("--sysroot="))
+        flags = " ".join(f for f in cxx_flags if not f.startswith(("--target=", "--sysroot=")))
+        tools = os.path.dirname(cc)
+        lines = [
+            ("CMAKE_SYSTEM_NAME", "Linux"),
+            ("CMAKE_SYSTEM_PROCESSOR", {"arm64": "aarch64", "x64": "x86_64"}[target_cpu]),
+            ("CMAKE_C_COMPILER", cc), ("CMAKE_CXX_COMPILER", os.path.join(tools, "clang++")),
+            ("CMAKE_C_COMPILER_TARGET", target), ("CMAKE_CXX_COMPILER_TARGET", target),
+            ("CMAKE_SYSROOT", sysroot),
+            # Chromium's LLVM has no llvm-ranlib; llvm-ar writes the archives' index itself.
+            ("CMAKE_AR", os.path.join(tools, "llvm-ar")),
+            ("CMAKE_C_ARCHIVE_FINISH", ""), ("CMAKE_CXX_ARCHIVE_FINISH", ""),
+            ("CMAKE_C_FLAGS_INIT", flags), ("CMAKE_CXX_FLAGS_INIT", flags),
+            ("CMAKE_SHARED_LINKER_FLAGS_INIT", " ".join(link_args)),
+            ("CMAKE_EXE_LINKER_FLAGS_INIT", " ".join(link_args)),
+            ("CMAKE_FIND_ROOT_PATH_MODE_PROGRAM", "NEVER"),
+            ("CMAKE_FIND_ROOT_PATH_MODE_LIBRARY", "ONLY"),
+            ("CMAKE_FIND_ROOT_PATH_MODE_INCLUDE", "ONLY"),
+        ]
+        if target_os == "android":
+            # Android's C library holds pthreads, which CMake's probe for Threads misses.
+            lines.append(("CMAKE_HAVE_LIBC_PTHREAD", "1"))
+        toolchain = os.path.join(work, "toolchain.cmake")
+        text = "".join(f'set({k} "{v}")\n' for k, v in lines)
+        old = open(toolchain).read() if os.path.exists(toolchain) else None
+        if old != text:
+            # CMake keeps the compilers of its first configure: a new toolchain needs a
+            # build folder of its own.
+            shutil.rmtree(os.path.join(work, "build"), ignore_errors=True)
+            os.makedirs(work, exist_ok=True)
+            with open(toolchain, "w") as f:
+                f.write(text)
+        args += ["-DCMAKE_TOOLCHAIN_FILE=" + toolchain,
+                 # Bergamot's own Android settings key on the NDK's toolchain file, which
+                 # Chromium's copy of the NDK lacks; this says what they would.
+                 "-DANDROID=" + ("ON" if target_os == "android" else "OFF")]
+        name = "libpbtranslate.so"
+    try:
+        subprocess.check_call(args, env=env)
+        subprocess.check_call([cmake, "--build", os.path.join(work, "build"), "--target", "pbtranslate",
+                               "--parallel", str(os.cpu_count() or 8)], env=env)
+    except (subprocess.CalledProcessError, OSError) as e:
+        sys.exit(f"engine/build_go.py: building libpbtranslate (core/translate/lib) for {target_os} "
+                 f"{target_cpu} failed ({e}); the sources are in {src}, the build in {work}/build.")
+    os.makedirs(lib_dir, exist_ok=True)
+    shutil.copy2(os.path.join(work, "build", "pbtranslate", name), os.path.join(lib_dir, name))
+    return lib_dir
+
+
 def main():
     go, out, depfile, target_os, target_cpu = sys.argv[1:6]
     rest = sys.argv[6:]
@@ -148,6 +275,7 @@ def main():
         pbblock = build_pbblock(repo, build_dir, os.path.dirname(os.path.join(build_dir, out)),
                                 target_os, target_cpu)
         env["CGO_LDFLAGS"] += " -L" + pbblock
+        build_pbtranslate(repo, build_dir, pbblock, target_os, target_cpu)
     elif target_os == "linux":
         clang, sysroot, built = rest[0], rest[1], rest[2:]
         tags += built
@@ -175,6 +303,9 @@ def main():
             linker=os.path.abspath(clang),
             link_args=["--target=" + triple, "--sysroot=" + os.path.abspath(sysroot), "-fuse-ld=lld"])
         env["CGO_LDFLAGS"] = "-L" + pbblock + " -Wl,-rpath,$ORIGIN"
+        build_pbtranslate(repo, build_dir, pbblock, target_os, target_cpu, cc=os.path.abspath(clang),
+                          cxx_flags=["--target=" + triple, "--sysroot=" + os.path.abspath(sysroot)],
+                          link_args=["-fuse-ld=lld"])
         mode = "c-shared"
         ldflags += " -extldflags '-fuse-ld=lld -Wl,-soname,libcore.so'"
     else:
@@ -207,6 +338,11 @@ def main():
             link_args=["--target=aarch64-linux-android" + min_sdk, "--sysroot=" + sysroot,
                        "-fuse-ld=lld", "-Wl,-z,max-page-size=16384"] + ["-L" + d for d in runtime])
         env["CGO_LDFLAGS"] = "-L" + pbblock
+        # Its C++ runtime is the NDK's libc++, linked into it, with the same libunwind.
+        build_pbtranslate(repo, build_dir, pbblock, target_os, target_cpu, cc=os.path.abspath(clang),
+                          cxx_flags=["--target=aarch64-linux-android" + min_sdk, "--sysroot=" + sysroot],
+                          link_args=["-fuse-ld=lld", "-Wl,-z,max-page-size=16384", "-static-libstdc++"] +
+                                    ["-L" + d for d in runtime])
         tags = ["sqlite_fts5"]
         mode = "c-shared"
         # Phones with 16 KB memory pages refuse libraries aligned for 4 KB. The soname is how
@@ -216,8 +352,9 @@ def main():
                    " -extldflags '-fuse-ld=lld --unwindlib=none"
                    " -Wl,-z,max-page-size=16384 -Wl,-soname,libcore.so'")
     open(os.path.join(dist, ".keep"), "w").close()
-    # The blocker's library, built above (core/blocking/native).
-    tags.append("pbblock")
+    # The blocker's library and translation's, built above (core/blocking/native,
+    # core/translate/native).
+    tags += ["pbblock", "pbtranslate"]
 
     # sqlite_fts5 always: the store's search needs SQLite's FTS5 (docs/store.md).
     subprocess.check_call(
@@ -245,7 +382,9 @@ def main():
                 rust = module == "core" and parts[:2] == ["blocking", "lib"] and name.endswith((".rs", ".toml", ".lock"))
                 # The blocker's watcher, which Go embeds (core/blocking/page).
                 watcher = module == "core" and parts[:2] == ["blocking", "page"] and name.endswith(".js")
-                if (rust or watcher or name.endswith((".go", ".mod", ".json", ".c", ".h", ".m"))
+                # Translation's library and the pins and patches it builds from.
+                translate = module == "core" and parts[:2] == ["translate", "lib"]
+                if (rust or watcher or translate or name.endswith((".go", ".mod", ".json", ".c", ".h", ".m"))
                         and not name.endswith("_test.go")):
                     rel = os.path.relpath(os.path.join(root, name), top)
                     deps.append(os.path.join(link, module, rel))

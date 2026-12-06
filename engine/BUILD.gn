@@ -40,19 +40,23 @@ declare_args() {
 # beside Chromium's own, which clash at the link. Only the core links it, and only the
 # processes that load the core map it: on the Mac the main binary, which links libcore.a,
 # finds it as @rpath/libpbblock.dylib, in the app's Frameworks or beside it in the build
-# folder; on Linux libcore.so finds it beside itself.
+# folder; on Linux libcore.so finds it beside itself. Translation's library, libpbtranslate
+# (docs/translate.md), C++ with its own C++ runtime, is built and found the same way.
 if (is_mac) {
   _core = "$target_gen_dir/libcore.a"
   _pbblock = "$target_gen_dir/libpbblock.dylib"
+  _pbtranslate = "$target_gen_dir/libpbtranslate.dylib"
 } else {
   _core = "$root_out_dir/libcore.so"
   _pbblock = "$root_out_dir/libpbblock.so"
+  _pbtranslate = "$root_out_dir/libpbtranslate.so"
 }
 action("core") {
   script = "build_go.py"
   outputs = [
     _core,
     _pbblock,
+    _pbtranslate,
   ]
   depfile = "$target_gen_dir/core.d"
   args = [
@@ -105,19 +109,29 @@ if (is_mac) {
     deps = [ ":core" ]
   }
 
+  # Translation's library, the same way.
+  copy("pbtranslate") {
+    sources = [ _pbtranslate ]
+    outputs = [ "$root_out_dir/libpbtranslate.dylib" ]
+    deps = [ ":core" ]
+  }
+
   source_set("core_lib") {
     public_deps = [
       ":core",
       ":pbblock",
+      ":pbtranslate",
     ]
     # What the archive's cgo needs, which a c-archive leaves to the binary that links it:
     # browserdata reads other browsers' databases with macOS's own SQLite, core/system asks
     # AppKit for the Dock, Finder and the default browser, oskit's notify the notification
     # centre for a page's notifications, and oskit's media AVFoundation for the camera and
-    # microphone permission; and the blocker's library, whose functions core calls.
+    # microphone permission; and the blocker's and translation's libraries, whose functions
+    # core calls.
     libs = [
       "$target_gen_dir/libcore.a",
       "$root_out_dir/libpbblock.dylib",
+      "$root_out_dir/libpbtranslate.dylib",
       "sqlite3",
     ]
     frameworks = [

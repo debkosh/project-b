@@ -1,0 +1,11 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -185,3 +185,8 @@
+   add_subdirectory(bindings/python)
+ endif(COMPILE_PYTHON)
+ 
++
++# Project B's libpbtranslate (core/translate/lib), built with Bergamot's targets.
++if(PBTR_DIR)
++  add_subdirectory(${PBTR_DIR} pbtranslate)
++endif()
