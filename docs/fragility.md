@@ -22,12 +22,12 @@ The seams:
   tap and a hold do needs one rule across the shell, not one per control. Four so far: the
   three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Twelve so far: the mixed package, the emulators' memory, a pushed file another
+  types. Thirteen so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
   swipe Android 17's launcher took and dropped, a page's sizes heard out of order, a
   setting the mock lost to a reload, a download one shell's run left to the next, a timing
   test's median on a busy Mac, an emulator that came up with only GLES 2, Android's data
-  warning over a page.
+  warning over a page, tests that read across goroutines.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -100,6 +100,27 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+
+## Go's race detector found 57 races, all in tests, 2026-12-06
+
+- **Seen:** nothing in the app. The first `go test -race` over core, made by release in
+  gate-tl, reported 57 data races and failed seven tests, four of passwords' and three of
+  core/app's.
+- **Cause:** the tests, not the app. Passwords' save tests kept each offer to save in a
+  slice written on the settle timer's goroutine and read on the test's, with no lock: 52 of
+  the 57. Three core/app tests read from their own goroutine what the engine's main thread
+  wrote: a variable set by posted work, twice, and the Downloads list while a Save added to
+  it. The app posts an offer to its main thread and keeps its managers there.
+- **Seam:** tooling, tests that pass by timing where they need a hand-over between
+  goroutines.
+- **Fix:** the go-races branch: a lock in the save tests' rig, and the three app tests
+  settle the engine, or ask on its main thread, before they read.
+- **Guard:** the first Go step of `tools/test.sh mock` runs under `-race`, so every gate
+  and publish does. It took 70 seconds against 54 plain, and 102 with an empty
+  build cache, the most a first run after Go's sources change can cost. The second Go step and a
+  gate's own stay plain, and core/perf's timing test, which the detector slows past its
+  limits, is left out of the mock already.
+- **Not known:** whether one of the three was the core/app failure below, its output lost.
 
 ## A core/app test failed once and was not seen again, 2026-12-05
 
