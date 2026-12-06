@@ -17,8 +17,8 @@ type Login struct {
 }
 
 // Keys is what unlocks a profile's saved passwords. Secret reads a Chromium browser's
-// "<name> Safe Storage" from the login keychain, which macOS asks the person about
-// (KeychainSecret); Item, when set, is the one item to read, as SafeStorage found it or
+// "<name> Safe Storage" from the login keychain, which macOS asks the person about, or
+// from Linux's Secret Service, which asks only to unlock a locked keyring (KeychainSecret); Item, when set, is the one item to read, as SafeStorage found it or
 // the person chose it, in place of the names the browser goes by. PrimaryPassword is
 // Firefox's, "" when none is set.
 type Keys struct {
@@ -51,7 +51,7 @@ func (p Profile) Logins(keys Keys) ([]Login, error) {
 	}
 	switch k.family {
 	case chromium:
-		return chromiumLogins(p.Dir, k, keys)
+		return chromiumLogins(p.Dir, k, keys, goos)
 	case firefox:
 		return firefoxLogins(p.Dir, keys.PrimaryPassword)
 	}

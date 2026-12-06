@@ -91,15 +91,15 @@ export function aboutBrowser(b) {
   return plural(b.profiles.length, 'profile', 'profiles');
 }
 
-// stepLines is one kind's lines while it comes and once it has: {text, note, state, left},
-// state "doing", "done", "waiting" or "problem"; left is a line of something left out,
+// stepLines is one kind's lines while it comes and once it has, on platform: {text, note,
+// state, left}, state "doing", "done", "waiting" or "problem"; left is a line of something left out,
 // which isn't a problem and didn't come.
-export function stepLines(kind, step, ended = false) {
+export function stepLines(kind, step, ended = false, platform = 'mac') {
   const label = kinds.find((k) => k.id === kind)?.label || kind;
   if (ended && (!step || step.state !== 'done')) return [{ text: label, note: 'Not brought over', state: 'done', left: true }];
   if (!step) return [{ text: label, state: 'waiting' }];
   const r = step.result;
-  if (step.state === 'asking') return [{ text: label, note: "Waiting for your answer to macOS's question", state: 'doing' }];
+  if (step.state === 'asking') return [{ text: label, note: platform === 'mac' ? "Waiting for your answer to macOS's question" : 'Waiting for you to unlock your keyring', state: 'doing' }];
   if (step.state === 'doing') {
     const far = kind === 'extensions' && r?.total ? `${number(r.done)} of ${number(r.total)}` : '';
     return [{ text: label, note: far, state: 'doing' }];

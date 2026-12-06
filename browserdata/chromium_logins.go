@@ -8,6 +8,7 @@ import (
 	"crypto/sha1"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"unicode/utf8"
 )
@@ -17,6 +18,12 @@ import (
 // "v10" then AES-128-CBC. The key is PBKDF2-SHA1 of a random secret the browser keeps in the
 // login keychain as "<name> Safe Storage", with the salt "saltysalt", 1003 rounds; the IV
 // is sixteen spaces. Firefox's own importer reads them so (ChromeMacOSLoginCrypto.sys.mjs).
+//
+// On Linux the same, with one round, and two keys: "v11" under a secret the desktop's
+// Secret Service keeps, an item labelled "<name> Safe Storage" as on the Mac, and "v10"
+// under the word "peanuts", which a browser uses when it finds no Secret Service
+// (Chromium's components/os_crypt, freedesktop_secret_key_provider.cc and
+// posix_key_provider.cc). A browser that keeps its key in KWallet is not read.
 
 var chromiumLoginFiles = []string{"Login Data", "Login Data For Account"}
 
@@ -39,7 +46,7 @@ func chromiumCountLogins(dir string) (int, error) {
 	return n, nil
 }
 
-func chromiumLogins(dir string, k kind, keys Keys) ([]Login, error) {
+func chromiumLogins(dir string, k kind, keys Keys, goos string) ([]Login, error) {
 	type sealed struct {
 		origin, username  string
 		password          []byte
@@ -61,14 +68,28 @@ func chromiumLogins(dir string, k kind, keys Keys) ([]Login, error) {
 	if len(rows) == 0 {
 		return nil, nil
 	}
-	key, err := chromiumKey(dir, k, keys)
-	if err != nil {
-		return nil, err
+	// The key for each tag the passwords begin with.
+	byTag := map[string][]byte{}
+	if goos == "linux" {
+		byTag["v10"], _ = pbkdf2.Key(sha1.New, "peanuts", []byte("saltysalt"), 1, 16)
+		if slices.ContainsFunc(rows, func(s sealed) bool { return bytes.HasPrefix(s.password, []byte("v11")) }) {
+			key, err := chromiumKey(dir, k, keys, 1)
+			if err != nil {
+				return nil, err
+			}
+			byTag["v11"] = key
+		}
+	} else {
+		key, err := chromiumKey(dir, k, keys, 1003)
+		if err != nil {
+			return nil, err
+		}
+		byTag["v10"] = key
 	}
 	var out []Login
 	var bad int
 	for _, s := range rows {
-		password, err := chromiumDecrypt(key, s.password)
+		password, err := chromiumDecrypt(byTag, s.password)
 		if err != nil {
 			bad++
 			continue
@@ -89,8 +110,8 @@ func chromiumLogins(dir string, k kind, keys Keys) ([]Login, error) {
 
 // chromiumKey is the AES key, from keys.Item, or else the first of the browser's keychain
 // names the keychain has: a known browser's own, or for one known by its folder alone the
-// names its folders give, then Chromium's.
-func chromiumKey(dir string, k kind, keys Keys) ([]byte, error) {
+// names its folders give, then Chromium's. rounds is PBKDF2's: 1003 on a Mac, 1 on Linux.
+func chromiumKey(dir string, k kind, keys Keys, rounds int) ([]byte, error) {
 	if keys.Secret == nil {
 		return nil, ErrNoSecret
 	}
@@ -115,16 +136,20 @@ func chromiumKey(dir string, k kind, keys Keys) ([]byte, error) {
 		if err != nil || len(secret) == 0 {
 			continue
 		}
-		return pbkdf2.Key(sha1.New, string(secret), []byte("saltysalt"), 1003, 16)
+		return pbkdf2.Key(sha1.New, string(secret), []byte("saltysalt"), rounds, 16)
 	}
 	return nil, ErrNoSecret
 }
 
-// chromiumDecrypt opens one "v10" password.
-func chromiumDecrypt(key, sealed []byte) (string, error) {
-	data, ok := bytes.CutPrefix(sealed, []byte("v10"))
-	if !ok || len(data) == 0 || len(data)%aes.BlockSize != 0 {
-		return "", errors.New("browserdata: not a v10 password")
+// chromiumDecrypt opens one password with the key for the tag it begins with, "v10" or
+// "v11".
+func chromiumDecrypt(byTag map[string][]byte, sealed []byte) (string, error) {
+	if len(sealed) < 3 || byTag[string(sealed[:3])] == nil {
+		return "", errors.New("browserdata: not a v10 or v11 password")
+	}
+	key, data := byTag[string(sealed[:3])], sealed[3:]
+	if len(data) == 0 || len(data)%aes.BlockSize != 0 {
+		return "", errors.New("browserdata: not a whole password")
 	}
 	block, err := aes.NewCipher(key)
 	if err != nil {

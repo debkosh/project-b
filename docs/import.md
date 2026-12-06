@@ -69,6 +69,13 @@ installed again.
 and folders, Reading List items, pages of history, and each extension installed, installed
 already, failed, or left out. Nothing about an import is kept afterwards.
 
+**Linux.** The same wizard and the same readers. Find looks in each browser's own folder
+under the home, and in its Flatpak's and its snap's, as Ubuntu's Firefox is a snap. A
+Chrome-family browser's key is in the desktop's keyring, the Secret Service, which asks
+only when the keyring is locked; with no keyring the browser sealed its passwords under a
+fixed word, and they come without a question. Our Flatpak may read those folders, read
+only, and talk to the keyring. No Safari, and a key kept in KDE's wallet isn't read.
+
 **Android.** A phone keeps each app's data from the others, so there is nothing to read.
 The package still builds there: its macOS-only parts answer "not on this system", and the
 app finds no browsers, so the phone's welcome has no import step.

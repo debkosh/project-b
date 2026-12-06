@@ -140,6 +140,8 @@ echo '{"profile": {"info_cache": {"Default": {"name": "Me"}}}}' > "$T/Local Stat
 
 # Saved passwords, sealed as each browser seals them: logins.py says which.
 python3 -I logins.py "$C/Default" "$P" "$Z/Profiles/zen.default"
+# And Chrome's as Linux seals them, for the tests' Linux home: linux.py says how.
+mkdir -p linux && python3 -I linux.py linux
 
 # Safari, in Library/Safari: bookmarks in Favorites, a folder and the Reading List, Safari's
 # History proxy that isn't one, an empty Bookmarks Menu; history, with a page not visited

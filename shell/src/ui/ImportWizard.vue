@@ -16,6 +16,9 @@ import { aboutBrowser, choicesOf, holds, imports, passwordsLine, startRun, stepL
 // platform is the one the app runs on, "mac", "linux" or "windows", to name the computer.
 const props = defineProps({ send: Function, heading: { type: String, default: 'h2' }, files: Boolean, platform: { type: String, default: 'mac' } });
 const computer = computed(() => (props.platform === 'mac' ? 'this Mac' : 'this computer'));
+// keyStore is where a Chromium browser keeps its passwords' key: the Mac's keychain, a
+// Linux desktop's keyring.
+const keyStore = computed(() => (props.platform === 'mac' ? 'keychain' : 'keyring'));
 
 const view = ref('browsers');
 const browser = ref(null);
@@ -137,7 +140,7 @@ const fileLines = computed(() => {
 });
 
 const ended = computed(() => !!run.value?.done && run.value.how !== 'done');
-const lines = computed(() => asked.value.flatMap((k) => stepLines(k, run.value?.steps[k], ended.value).map((l) => ({ ...l, kind: k }))));
+const lines = computed(() => asked.value.flatMap((k) => stepLines(k, run.value?.steps[k], ended.value, props.platform).map((l) => ({ ...l, kind: k }))));
 const importingTitle = computed(() => {
   if (!run.value?.done) return `Importing from ${profileTitle.value}`;
   return { cancelled: `Cancelled importing from ${profileTitle.value}`, failed: `Couldn't finish importing from ${profileTitle.value}` }[run.value.how] || `Imported from ${profileTitle.value}`;
@@ -260,10 +263,10 @@ function again() {
         <input v-model="primary" type="password" autocomplete="off" :aria-label="`${browser.name}'s primary password`" />
       </label>
       <div v-if="keychains.length" class="safe-storage">
-        <span class="label">{{ browser.name }}'s key in the keychain</span>
+        <span class="label">{{ browser.name }}'s key in the {{ keyStore }}</span>
         <span v-if="failed" class="state problem" role="alert">The passwords didn't open with {{ failed.service || 'that key' }}. Pick another and import again.</span>
         <span v-else class="state">Its folder doesn't say which of these holds its passwords' key.</span>
-        <div class="list" role="radiogroup" :aria-label="`${browser.name}'s key in the keychain`">
+        <div class="list" role="radiogroup" :aria-label="`${browser.name}'s key in the ${keyStore}`">
           <label v-for="k in keychains" :key="k" class="item">
             <input v-model="safeStorage" type="radio" name="safe-storage" :value="k" />
             <span class="what"><span class="label">{{ k }}</span></span>
