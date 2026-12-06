@@ -73,7 +73,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await w.page.waitForTimeout(500);
   await rows.nth(1).click(); // does: passwordPick
   check('a press on a login fills its username and password into the fields, in that document', await until(async () => (await fills()).length === 1) &&
-    JSON.stringify((await fills())[0]) === JSON.stringify({ document: 'doc-1', frame: 'main', kind: 'fill', payload: { values: { f1: 'work', f2: 'second-one' } }, tab: (await regions()).active }), JSON.stringify((await regions()).formsSent));
+    JSON.stringify((await fills())[0]) === JSON.stringify({ document: 'doc-1', frame: 'main', kind: 'fill', payload: { values: { f1: 'work', f2: 'second-one' } }, tab: (await regions()).active, world: 0 }), JSON.stringify((await regions()).formsSent));
   check('and the list goes', await until(async () => (await list.count()) === 0));
 
   // What takes the list away with nothing filled.

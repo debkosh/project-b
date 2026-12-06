@@ -186,7 +186,7 @@ const H = 915;
   const menuItem = (name) => menu.getByRole('menuitem', { name, exact: true });
   const actionRow = () => menu.locator('.actions').first().locator('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   check('its row of the page\'s actions: Back, Forward, Bookmark, Reload and New tab', await until(async () => JSON.stringify(await actionRow()) === JSON.stringify(['Back', 'Forward', 'Bookmark', 'Reload', 'New Tab'])), JSON.stringify(await actionRow()));
-  check('then the flat list: Workspaces, as there are two', await until(async () => JSON.stringify(await menu.getByRole('menu', { name: 'Page' }).getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))) === JSON.stringify(['Workspaces'])),
+  check('then the flat list: Translate…, as on any web page, and Workspaces, as there are two', await until(async () => JSON.stringify(await menu.getByRole('menu', { name: 'Page' }).getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))) === JSON.stringify(['Translate…', 'Workspaces'])),
     JSON.stringify(await menu.getByRole('menu', { name: 'Page' }).getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))));
   const tileRow = menu.getByRole('menu', { name: 'Places' }).getByRole('menuitem');
   check('History, Bookmarks, Downloads, Find and Print are a second row of icon tiles, named whole', JSON.stringify(await tileRow.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))) === JSON.stringify(['History', 'Bookmarks', 'Downloads', 'Find in page', 'Print…']) &&
