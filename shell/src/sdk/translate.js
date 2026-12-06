@@ -66,7 +66,8 @@ export function cancelTranslate(tab) {
   send({ t: 'translateCancel', tab });
 }
 
-// translateNotNow answers the offer with Not now: it goes quiet on this page.
+// translateNotNow answers the offer with Not now: the panel or card goes, the offer stays
+// (the desktop button too), and a failure is forgotten.
 export function translateNotNow(tab) {
   send({ t: 'translateNotNow', tab });
 }
