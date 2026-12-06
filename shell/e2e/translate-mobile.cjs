@@ -172,8 +172,10 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await ready('https://news.example.es', 'es');
   await until(() => card.isVisible());
   await card.getByRole('button', { name: 'Translate', exact: true }).tap();
-  check('a language that can\'t be downloaded fails, the card one line, Failed: and why, with Try again and ×', (await state('failed')) &&
-    (await until(async () => (await words()).startsWith('Failed: '))) && (await card.getByRole('button', { name: 'Try again' }).isVisible()) && (await card.getByRole('button', { name: 'Not now' }).isVisible()), await words().catch(() => ''));
+  check('a language that can\'t be downloaded fails, the card one line, Failed: couldn\'t download Spanish, with Try again and ×', (await state('failed')) &&
+    (await until(async () => (await words()) === "Failed: couldn't download Spanish")) && (await card.getByRole('button', { name: 'Try again' }).isVisible()) && (await card.getByRole('button', { name: 'Not now' }).isVisible()), await words().catch(() => ''));
+  await until(settled);
+  await lib.settle(w.page);
   await shot('failed');
   await card.getByRole('button', { name: 'Try again' }).tap();
   check('Try again tries again', await state('failed'));

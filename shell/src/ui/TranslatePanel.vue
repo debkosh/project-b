@@ -6,6 +6,7 @@ import {
   cancelTranslate,
   downloadWords,
   languageChoices,
+  failedWords,
   languageName,
   neverTranslateLanguage,
   neverTranslateSite,
@@ -58,11 +59,6 @@ const fromName = computed(() => languageName(tr.value?.from || from.value));
 // through.
 const fetching = computed(() => [tr.value?.from, tr.value?.into].filter((l) => l && l !== 'en').map(languageName).join(' and '));
 const progress = computed(() => (tr.value?.total ? Math.min(100, Math.round((100 * (tr.value.done || 0)) / tr.value.total)) : 0));
-const failedLine = computed(() => {
-  const e = tr.value?.error || '';
-  if (e === "the page couldn't be translated") return 'The page is as it was.';
-  return `${fetching.value || 'The language'} wasn't downloaded.${e === 'no connection' ? ' Check the connection.' : ''}`;
-});
 
 function go() {
   translatePage(id.value, from.value, into.value);
@@ -153,8 +149,8 @@ onUnmounted(() => {
     <template v-else-if="mode === 'failed'">
       <div class="ui-translate-head">
         <div class="ui-translate-title">
-          <h2>Failed: {{ tr.error }}</h2>
-          <p class="ui-translate-sub">{{ failedLine }}</p>
+          <h2>{{ failedWords(tr) }}</h2>
+          <p v-if="tr.error" class="ui-translate-sub">{{ tr.error }}</p>
         </div>
       </div>
       <div class="ui-translate-buttons">

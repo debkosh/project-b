@@ -6,6 +6,7 @@
     alwaysTranslateLanguage,
     cancelTranslate,
     downloadWords,
+    failedWords,
     languageName,
     neverTranslateLanguage,
     neverTranslateSite,
@@ -19,8 +20,9 @@
   // address bar, from the active tab's translate. Offered: "Page in Japanese", Translate in
   // the accent, ⋯ with Never translate Japanese, Always translate Japanese and Never
   // translate this site, and ×, which is Not now; once a page, it goes when the page scrolls
-  // and doesn't come back there. Downloading: two lines, a thin bar and Cancel. Failed: one
-  // line, "Failed: no connection", Try again and ×. Translated: once, "Translated from
+  // and doesn't come back there. Downloading: two lines, a thin bar and Cancel. Failed:
+  // "Failed: couldn't download Spanish" whole, on up to two lines, why under it when it is
+  // known, Try again and ×. Translated: once, "Translated from
   // Japanese · Show original", with no ×; it goes on scroll or after 8 seconds. After that,
   // Show original is in the page menu. hidden, while a sheet is open or a page fills the
   // screen, it draws nothing. The window calls scrolled when the page scrolls.
@@ -121,7 +123,10 @@
           </span>
           <button class="act" onclick={() => cancelTranslate(id)}>Cancel</button>
         {:else if mode === 'failed'}
-          <span class="words">Failed: {tr.error}</span>
+          <span class="words two">
+            <span class="wrap">{failedWords(tr)}</span>
+            {#if tr.error}<small>{tr.error}</small>{/if}
+          </span>
           <button class="act" onclick={() => translatePage(id)}>Try again</button>
           <button class="icon" aria-label="Not now" onclick={() => answer(translateNotNow)}><Icon name="close" /></button>
         {:else}
@@ -193,6 +198,16 @@
   .words.two {
     display: flex;
     flex-direction: column;
+  }
+
+  /* A failure's heading is said whole, on up to two lines, as a long language name would
+     otherwise be cut; Try again and × stay beside it, centred. */
+  .words .wrap {
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   .words small {

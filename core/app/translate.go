@@ -221,7 +221,7 @@ func (t *translator) start(id engine.TabID, from, into string) {
 		t.send(id, "original")
 	}
 	c := *tr
-	c.From, c.Into, c.Error, c.Done, c.Total = from, into, "", 0, 0
+	c.From, c.Into, c.Failed, c.Error, c.Done, c.Total = from, into, "", "", 0, 0
 	var missing []string
 	for _, l := range needs(from, into) {
 		if !t.m.Downloaded(l) {
@@ -248,17 +248,19 @@ func (t *translator) start(id engine.TabID, from, into string) {
 	go func() {
 		var err error
 		var before int64
+		var failed string
 		for _, l := range missing {
 			size := t.m.DownloadSize(l)
 			err = t.m.Download(ctx, l, func(done, total int64) {
 				t.e.Post(func() { t.progress(key, before+done, t.total(missing)) })
 			})
 			if err != nil {
+				failed = l
 				break
 			}
 			before += size
 		}
-		t.e.Post(func() { t.downloaded(key, err) })
+		t.e.Post(func() { t.downloaded(key, failed, err) })
 	}()
 }
 
@@ -281,7 +283,7 @@ func (t *translator) progress(key string, done, total int64) {
 }
 
 // downloaded ends a download: each tab waiting on it translates, or says why not.
-func (t *translator) downloaded(key string, err error) {
+func (t *translator) downloaded(key, failed string, err error) {
 	ids := t.downloading[key]
 	delete(t.downloading, key)
 	delete(t.cancel, key)
@@ -297,26 +299,27 @@ func (t *translator) downloaded(key string, err error) {
 		case errors.Is(err, translate.ErrCancelled):
 			t.set(id, func(tr *tabs.Translation) { tr.State, tr.Done, tr.Total = "offered", 0, 0 })
 		case err != nil:
-			t.set(id, func(tr *tabs.Translation) { tr.State, tr.Error = "failed", plainError(err) })
+			t.set(id, func(tr *tabs.Translation) { tr.State, tr.Failed, tr.Error = "failed", failed, plainError(err) })
 		default:
 			t.start(id, tr.From, tr.Into)
 		}
 	}
 }
 
-// plainError is why a download failed, in plain words.
+// plainError is why a download failed, in a few plain words, or nothing when that isn't
+// known: the shells say which language couldn't be downloaded, and this under it.
 func plainError(err error) string {
 	s := err.Error()
 	switch {
 	case strings.Contains(s, "no such host"), strings.Contains(s, "connection refused"),
 		strings.Contains(s, "network is unreachable"), strings.Contains(s, "i/o timeout"):
-		return "no connection"
+		return "No connection"
 	case strings.Contains(s, "no space left"):
-		return "the disk is full"
+		return "Not enough space"
 	case strings.Contains(s, "catalogue names"):
-		return "the download was damaged"
+		return "The download was damaged"
 	}
-	return "the language couldn't be downloaded"
+	return ""
 }
 
 // send tells every ready frame of a tab, dropping those whose document has gone.
@@ -338,7 +341,7 @@ func (t *translator) blocks(from engine.FormFrame, id int, html bool, blocks []s
 		t.e.Post(func() {
 			if err != nil {
 				timeline.Errorf("translate: %s to %s: %v", src, into, err)
-				t.set(from.Tab, func(tr *tabs.Translation) { tr.State, tr.Error = "failed", "the page couldn't be translated" })
+				t.set(from.Tab, func(tr *tabs.Translation) { tr.State, tr.Failed, tr.Error = "failed", "", "" })
 				return
 			}
 			b, _ := json.Marshal(map[string]any{"id": id, "blocks": out})

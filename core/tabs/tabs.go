@@ -1343,10 +1343,13 @@ type Translation struct {
 	// State: "offered" (a shell may offer it), "quiet" (not offered, but Translate… knows
 	// the language), "downloading", "translating", "translated", "failed".
 	State string `json:"state"`
-	// Done and Total are a download's bytes; Error why it failed, in plain words.
-	Done  int64  `json:"done,omitempty"`
-	Total int64  `json:"total,omitempty"`
-	Error string `json:"error,omitempty"`
+	// Done and Total are a download's bytes. Failed is the language that couldn't be
+	// downloaded, none when the page couldn't be translated; Error why, in a few plain
+	// words, when it is known.
+	Done   int64  `json:"done,omitempty"`
+	Total  int64  `json:"total,omitempty"`
+	Failed string `json:"failed,omitempty"`
+	Error  string `json:"error,omitempty"`
 }
 
 // SetTranslation sets a tab's translation, nil for none.
