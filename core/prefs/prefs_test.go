@@ -355,3 +355,24 @@ func TestTheDefaultNudgePutAway(t *testing.T) {
 		t.Fatalf("now %v, saved %v", m.All().DefaultNudgeAway, New(dir).All().DefaultNudgeAway)
 	}
 }
+
+// The address bar shows the whole address by default; showing only the site's name is set
+// by name, a word other than true or false changes nothing, and it is kept.
+func TestAddressSiteOnly(t *testing.T) {
+	dir := t.TempDir()
+	m := New(dir)
+	if m.All().AddressSiteOnly {
+		t.Fatal("the address bar shows only the site's name by default")
+	}
+	if !m.Set("addressSiteOnly", "true") || !m.All().AddressSiteOnly {
+		t.Fatalf("addressSiteOnly true: %+v", m.All())
+	}
+	m.Set("addressSiteOnly", "yes")
+	if !m.All().AddressSiteOnly {
+		t.Fatal("a word other than true or false turned it off")
+	}
+	m.Close()
+	if !New(dir).All().AddressSiteOnly {
+		t.Fatal("on wasn't kept")
+	}
+}
