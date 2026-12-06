@@ -82,6 +82,22 @@ version not newer than the Dev build out now. On 2026-11-26 every gate ran APKs 
 the published one said 0.3.11-dev.<time>, and that one aborted at every start on Android. A Stable
 release's gate runs after its "Bump the version" commit, so it builds the version itself.
 
+### One platform at a time
+
+A Dev build goes out per platform as each passes its gate (Sudipta, 2026-12-07): the first
+platform to pass publishes at once with `PB_PLATFORMS=mac` or `PB_PLATFORMS=android` beside
+`PB_APP_VERSION` and `PB_GATED_COMMIT`, and release.sh builds, keeps the symbols of,
+launch-checks and publishes that platform alone (`amarit publish -target`, amarit v0.14.0). The
+other follows under the same version and notes once it passes, the same command with its own
+name; release.sh lets the same version through only for a platform the manifest has no file for
+yet. Unset, it is both, as before; a Stable release is always both.
+
+- The second platform goes out under that version only while main is still the gated commit:
+  release.sh's guard stays. Once main has moved, that platform goes out with the next gate's
+  version instead.
+- Until then, Dev's version has no file for that platform, and copies on it are offered nothing
+  new and stay where they are; none is rolled back.
+
 ## Rolling Dev back
 
 A Dev build that is broken for people (on 2026-11-26 the first one on Chromium 158 aborted at
