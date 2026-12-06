@@ -47,6 +47,8 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   };
 
   const card = ui.getByRole('group', { name: 'Translate', exact: true });
+  // The card rises in from nothing: a picture waits for its animations to end.
+  const risen = () => card.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
   const words = async () => (await card.locator('.words').innerText()).replace(/\s+/g, ' ').trim();
   const more = ui.getByRole('menu', { name: 'More translate choices' });
   const menuButton = ui.getByRole('button', { name: 'Menu' });
@@ -94,6 +96,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await tell(jp, 'done');
   check('translated, the card says so once, with Show original and no ×', (await state('translated')) && (await until(async () => (await words()) === 'Translated from Japanese')) &&
     (await card.getByRole('button', { name: 'Show original' }).isVisible()) && (await card.getByRole('button', { name: 'Not now' }).count()) === 0);
+  await risen();
   await shot('translated');
   await card.getByRole('button', { name: 'Show original' }).tap(); // does: translateOriginal
   check('Show original tells the page, and the card goes', await until(async () => (await told('original')) === 1) && (await until(async () => (await card.count()) === 0)));
@@ -122,6 +125,8 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await menu.getByRole('menuitem', { name: 'Translate…' }).tap();
   check('Translate… opens a sheet with From and Into, Japanese into English', await until(() => sheet.isVisible()) &&
     (await sheet.getByRole('combobox', { name: 'From' }).inputValue()) === 'ja' && (await sheet.getByRole('combobox', { name: 'Into' }).inputValue()) === 'en');
+  await until(settled);
+  await lib.settle(w.page);
   await shot('sheet');
   await sheet.getByRole('combobox', { name: 'Into' }).selectOption('fr');
   await sheet.getByRole('button', { name: 'Translate', exact: true }).tap();
@@ -174,8 +179,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await card.getByRole('button', { name: 'Translate', exact: true }).tap();
   check('a language that can\'t be downloaded fails, the card one line, Failed: couldn\'t download Spanish, with Try again and ×', (await state('failed')) &&
     (await until(async () => (await words()) === "Failed: couldn't download Spanish")) && (await card.getByRole('button', { name: 'Try again' }).isVisible()) && (await card.getByRole('button', { name: 'Not now' }).isVisible()), await words().catch(() => ''));
-  await until(settled);
-  await lib.settle(w.page);
+  await risen();
   await shot('failed');
   await card.getByRole('button', { name: 'Try again' }).tap();
   check('Try again tries again', await state('failed'));
