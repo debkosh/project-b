@@ -848,6 +848,7 @@ func startProfile(c profiles.Choice) {
 	})
 	events.Listen(theApp)
 	owner.Serve(func(urls []string) { native.Post(func() { theApp.Handover(urls) }) }, quit)
+	quitWhenAskedToEnd()
 }
 
 // quit ends this copy, as another copy relaunching for an update asks.

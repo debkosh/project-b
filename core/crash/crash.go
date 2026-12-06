@@ -10,8 +10,11 @@
 // a crash would. Only a crash, a native crash or not responding are crashes then; any other
 // reason goes in the timeline, and crash.log with it. Where Android keeps no reason, before
 // 11 or after the phone lost its power, its crash log says whether that process crashed.
-// A desktop says nothing, and there a crash.log left is a crash: a native one leaves
-// nothing in it but its first line.
+// A desktop says nothing, and there a crash.log is left as well by a run that was killed:
+// a Force Quit, a shutdown that didn't wait, the power lost. So where the system says
+// nothing, only a crash that left something is one: Go's report in the log after its first
+// line, a dump crashpad wrote of that process, in the profile's crashes folder, or macOS's
+// own report of it. With none of them the log goes, and the timeline says so.
 //
 // A child process that crashes is one line in crashes.log, which is kept: when, its kind, how
 // it ended, its pid, and for a renderer its page's address, whole: the person reads a report
@@ -20,8 +23,11 @@ package crash
 
 import (
 	"bufio"
+	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -63,6 +69,11 @@ func New(dir, reports string, exitReason func(pid int) string) *Manager {
 			}
 		} else if why != "" {
 			timeline.Infof("crash: the last run, pid %d, ended: %s", pid, why)
+		} else if !leftACrash(m.current, pid, filepath.Join(dir, "crashes"), reports) {
+			timeline.Infof("crash: the last run, pid %d, didn't stop and left no crash: it was killed", pid)
+			if err := os.Remove(m.current); err != nil {
+				timeline.Errorf("crash: %v", err)
+			}
 		}
 	}
 	if info, err := os.Stat(m.current); err == nil {
@@ -92,6 +103,71 @@ func New(dir, reports string, exitReason func(pid int) string) *Manager {
 		timeline.Errorf("crash: %v", err)
 	}
 	return m
+}
+
+// leftACrash says whether the run that wrote the crash log at path, process pid, left
+// what a crash leaves: Go's report in the log, a dump of that process among crashpad's in
+// dumps, or macOS's report of it in reports.
+func leftACrash(path string, pid int, dumps, reports string) bool {
+	info, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	if b, err := os.ReadFile(path); err == nil {
+		if _, rest, _ := bytes.Cut(b, []byte("\n")); len(bytes.TrimSpace(rest)) > 0 {
+			return true
+		}
+	}
+	if reports != "" && osReport(path, info.ModTime(), reports) != reports {
+		return true
+	}
+	// crashpad keeps its dumps in folders of its own under dumps. The log was last written
+	// as the run started, and a dump of it is newer.
+	dumped := false
+	filepath.WalkDir(dumps, func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(name) != ".dmp" {
+			return nil
+		}
+		if at, err := d.Info(); err == nil && !at.ModTime().Before(info.ModTime()) && dumpPID(name) == pid {
+			dumped = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return dumped
+}
+
+// dumpPID is the process id a minidump says it is of, in its MINIDUMP_MISC_INFO stream,
+// or 0 when it has none: a header, "MDMP", with how many streams it has and where their
+// directory is, then each stream's type, size and place.
+func dumpPID(name string) int {
+	f, err := os.Open(name)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+	le := binary.LittleEndian
+	head := make([]byte, 16)
+	if _, err := f.ReadAt(head, 0); err != nil || string(head[:4]) != "MDMP" {
+		return 0
+	}
+	const miscInfo, hasPID = 15, 1
+	streams, at := int(le.Uint32(head[8:])), int64(le.Uint32(head[12:]))
+	for i := 0; i < streams && i < 256; i++ {
+		entry := make([]byte, 12)
+		if _, err := f.ReadAt(entry, at+int64(i)*12); err != nil {
+			return 0
+		}
+		if le.Uint32(entry) != miscInfo || le.Uint32(entry[4:]) < 12 {
+			continue
+		}
+		info := make([]byte, 12)
+		if _, err := f.ReadAt(info, int64(le.Uint32(entry[8:]))); err != nil || le.Uint32(info[4:])&hasPID == 0 {
+			return 0
+		}
+		return int(le.Uint32(info[8:]))
+	}
+	return 0
 }
 
 // loggedPID is the process id a crash.log starts with, or 0 when there is none.

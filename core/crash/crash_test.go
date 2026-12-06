@@ -1,6 +1,7 @@
 package crash
 
 import (
+	"encoding/binary"
 	"fmt"
 	"os"
 	"os/exec"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"projectb/engine"
 )
@@ -83,6 +85,70 @@ func TestAGoCrashIsReportedAtTheNextStartAndKept(t *testing.T) {
 	}
 }
 
+// minidump is a crashpad dump of process pid, as far as its process id: the header, one
+// stream in its directory, and that stream, MINIDUMP_MISC_INFO.
+func minidump(pid int) []byte {
+	le := binary.LittleEndian
+	b := append([]byte("MDMP"), make([]byte, 28+12+12)...)
+	le.PutUint32(b[8:], 1)   // streams
+	le.PutUint32(b[12:], 32) // the directory
+	le.PutUint32(b[32:], 15) // MiscInfoStream
+	le.PutUint32(b[36:], 12)
+	le.PutUint32(b[40:], 44)
+	le.PutUint32(b[44:], 12)
+	le.PutUint32(b[48:], 1) // MINIDUMP_MISC1_PROCESS_ID
+	le.PutUint32(b[52:], uint32(pid))
+	return b
+}
+
+// On a system that keeps no reason, a run that didn't stop and whose log has only its
+// first line crashed if crashpad wrote a dump of that process since; another process's
+// dump, a renderer's, or an older one of a process with the same id, says nothing of it.
+func TestARunThatDidNotStopIsACrashWithACrashpadDump(t *testing.T) {
+	started := time.Now().Add(-time.Hour)
+	for _, c := range []struct {
+		name    string
+		pid     int
+		at      time.Time
+		crashed bool
+	}{{"its own dump", 4242, started.Add(time.Minute), true}, {"a renderer's dump", 4243, started.Add(time.Minute), false}, {"an older run's dump", 4242, started.Add(-time.Minute), false}} {
+		dir := t.TempDir()
+		log := filepath.Join(dir, "crash.log")
+		if err := os.WriteFile(log, []byte("pid 4242, started 2026-11-18 20:43:59\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		dump := filepath.Join(dir, "crashes", "pending", "1.dmp")
+		if err := os.MkdirAll(filepath.Dir(dump), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(dump, minidump(c.pid), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		os.Chtimes(log, started, started)
+		os.Chtimes(dump, c.at, c.at)
+		if got := New(dir, "", noReason).Last() != ""; got != c.crashed {
+			t.Errorf("%s: crashed = %v, want %v", c.name, got, c.crashed)
+		}
+	}
+}
+
+// macOS's report of another process says nothing of a run that was killed.
+func TestARunThatWasKilledIsNoCrashBesideAnotherProcesssReport(t *testing.T) {
+	dir, reports := t.TempDir(), t.TempDir()
+	New(dir, reports, noReason)
+	exe, _ := os.Executable()
+	body := fmt.Sprintf("{\"app_name\":\"x\"}\n{\n  \"pid\" : %d\n}\n", os.Getpid()+1)
+	if err := os.WriteFile(filepath.Join(reports, filepath.Base(exe)+"-2026-11-10-100000.ips"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if m := New(dir, reports, noReason); m.Last() != "" || m.Report() != "" {
+		t.Fatalf("killed, yet last = %q, report = %q", m.Last(), m.Report())
+	}
+	if kept, _ := filepath.Glob(filepath.Join(dir, "crash-*.log")); len(kept) != 0 {
+		t.Fatalf("kept %v", kept)
+	}
+}
+
 func TestARunThatDidNotStopIsACrashWithMacOSReport(t *testing.T) {
 	dir, reports := t.TempDir(), t.TempDir()
 	New(dir, reports, noReason)
@@ -133,13 +199,14 @@ func TestAChildProcessCrashIsALineAndNoNotice(t *testing.T) {
 
 // A crash.log Android's reason says was no crash, as a background app ended for memory or
 // one swiped away, or with no reason kept, no crash in Android's crash log, is no crash:
-// no notice, and the log goes. A crash, a native crash or not responding still is, as is
-// a run the system says nothing of, as a desktop doesn't.
+// no notice, and the log goes. A crash, a native crash or not responding still is. A run
+// the system says nothing of, as a desktop doesn't, that left only its log's first line
+// was killed, and is no crash either.
 func TestAProcessTheSystemEndedIsNoCrash(t *testing.T) {
 	for _, c := range []struct {
 		why     string
 		crashed bool
-	}{{"low memory", false}, {"user requested", false}, {"other", false}, {"no crash logged", false}, {"crash", true}, {"native crash", true}, {"not responding", true}, {"", true}} {
+	}{{"low memory", false}, {"user requested", false}, {"other", false}, {"no crash logged", false}, {"crash", true}, {"native crash", true}, {"not responding", true}, {"", false}} {
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, "crash.log"), []byte("pid 4242, started 2026-11-18 20:43:59\n"), 0o600); err != nil {
 			t.Fatal(err)
