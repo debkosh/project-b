@@ -342,8 +342,9 @@ progress, seems like a good starting rule to evolve from"):
   Each finished extension install is something new. Go's timers count awake time, so a Mac's
   sleep doesn't count, as the updater's 30 s doesn't.
 - **Waiting on the person isn't stalling:** while a Chromium browser's passwords step waits
-  for macOS's keychain question, it says "Waiting for your answer to macOS's question" and
-  has no clock; Cancel still works.
+  for macOS's keychain questions, it says "Waiting for macOS: it may ask for your login
+  password twice", as macOS asks once for the key's item and once for the key (ux,
+  2026-12-07), and has no clock; Cancel still works.
 - **Go:** each import is a run (`importRun`): its step, its clock (`stallAfter`), and the
   extension installs it asked for, which Cancel and Retry drop from the extension manager's
   queue if they haven't started (`DropFromStore`); a step's late answer finds its run gone and
