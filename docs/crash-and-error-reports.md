@@ -68,6 +68,16 @@ replaces them, and `tools/release.sh` keeps a published APK's by version, under
 `~/PW_TOOLS/project-b-release/<version>/symbols`. On most crashes the
 message alone names the cause.
 
+## A run that was killed is no crash
+
+"Project B crashed last time" comes at a start that finds the last run's crash.log, which
+a clean quit deletes. A run that was killed leaves it too: a Force Quit, a shutdown that
+didn't wait, the power lost. Android says why a process ended (docs/fragility.md). The Mac
+and Linux don't, so there a left log is a crash only with what a crash leaves: Go's own
+report in the log, a crashpad dump of that process written since it started, or macOS's
+report of it. With none of them there is no notice, and the log is deleted. SIGTERM is a
+quit: the app quits as from its menu.
+
 ## Failed loads: the network's account
 
 When a navigation in a tab fails and the notice shows, the engine collects what content

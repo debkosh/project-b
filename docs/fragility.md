@@ -101,6 +101,30 @@ The seams:
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
 
+## "Crashed last time" after the app was killed, on the Mac and Linux, 2026-12-07
+
+- **Seen:** in a Mac test VM, "Project B crashed last time" at the start after the VM was
+  stopped with the app open, and again at the first start after an installer quit the
+  running copy to replace it. Neither run had crashed, and the kept log held only its
+  first line.
+- **Cause:** a crash.log left behind is the sign of a crash, and a clean quit deletes it.
+  Android says why a process ended, so a run it ended is told from a crash. The Mac and
+  Linux say nothing, and there every left log was a crash: a Force Quit, a shutdown that
+  didn't wait, the power lost, a kill. The two entries on Android's notices knew this of
+  a desktop and kept it, as a native crash there leaves only the log's first line too.
+- **Seam:** the process lifecycle again: an end that isn't a crash, on systems that keep
+  no record of it.
+- **Fix:** on killed-not-crashed: where the system gives no reason, a left log is a crash
+  only with what a crash leaves (`leftACrash` in core/crash): Go's report after the log's
+  first line, a crashpad dump of that process written since, read by the process id in the
+  dump, or macOS's report of it. With none, the log goes and the timeline says the run was
+  killed. And SIGTERM, which a shutdown and an installer send, is a quit like any other
+  (`quitWhenAskedToEnd`, core/cmd/lib).
+- **Guard:** core/crash's tests: a killed run, a panic, a dump of that process, a
+  renderer's dump, an older dump, macOS's report of it and of another process. And
+  tools/linux/check_one_binary.py, in the real Linux app: a panic and a C++ fault still
+  bring the notice, SIGKILL brings none, and SIGTERM quits cleanly.
+
 ## Go's race detector found 57 races, all in tests, 2026-12-06
 
 - **Seen:** nothing in the app. The first `go test -race` over core, made by release in
