@@ -240,3 +240,32 @@ func TestCanonicalAndDetect(t *testing.T) {
 		t.Error("the declared language isn't taken")
 	}
 }
+
+// A translation from Japanese into English has a space between its sentences, which the
+// engine joins with Japanese's nothing; one into Japanese, and one from German, are left
+// as they are.
+func TestSentencesFromJapaneseAreSpaced(t *testing.T) {
+	m := New(Pretend(t.TempDir(), []string{"ja", "de"}, nil))
+	m.s.Library = spacer{}
+	got, err := m.Translate("ja", "en", []string{`Bring an umbrella.The weather "clears."Then <b i="0">Monday</b>.`}, true)
+	if err != nil || got[0] != `Bring an umbrella. The weather "clears." Then <b i="0">Monday</b>.` {
+		t.Fatalf("ja to en: %q %v", got, err)
+	}
+	for _, d := range [][2]string{{"en", "ja"}, {"de", "en"}} {
+		got, err = m.Translate(d[0], d[1], []string{"One.Two"}, false)
+		if err != nil || got[0] != "One.Two" {
+			t.Fatalf("%s to %s: %q %v", d[0], d[1], got, err)
+		}
+	}
+}
+
+// spacer is a library whose models give back what they are given.
+type spacer struct{}
+
+func (spacer) Detect(string, string) string { return "" }
+func (spacer) Open(string) (Model, error)   { return same{}, nil }
+
+type same struct{}
+
+func (same) Translate(b []string, _ bool) ([]string, error) { return append([]string(nil), b...), nil }
+func (same) Close()                                         {}

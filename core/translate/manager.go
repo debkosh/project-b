@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sync"
 	"time"
 )
@@ -327,8 +328,24 @@ func (m *Manager) Translate(from, to string, blocks []string, html bool) ([]stri
 		}
 		blocks = out
 	}
+	if unspaced(from) && !unspaced(to) {
+		for i, b := range blocks {
+			blocks[i] = sentenceGap.ReplaceAllString(b, "$1 $2")
+		}
+	}
 	return blocks, nil
 }
+
+// unspaced is whether a language's text puts nothing between sentences: a translation
+// from it joins its sentences with nothing either, "go out.The weather", which a space
+// mends for a language that has them.
+func unspaced(lang string) bool {
+	return lang == "ja" || lang == "zh-Hans" || lang == "zh-Hant"
+}
+
+// sentenceGap is a sentence's end, with any closing quote or bracket, run into the next
+// sentence's capital.
+var sentenceGap = regexp.MustCompile(`([.!?]["'”’)]?)(\p{Lu})`)
 
 // model is a direction's open model, opening it, and closing the least used other when
 // MaxOpen are open.
