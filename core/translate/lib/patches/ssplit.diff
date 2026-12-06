@@ -1,0 +1,32 @@
+diff --git a/cmake/FindPCRE2.cmake b/cmake/FindPCRE2.cmake
+index 8ea55cb..e6432b6 100644
+--- a/cmake/FindPCRE2.cmake
++++ b/cmake/FindPCRE2.cmake
+@@ -12,7 +12,7 @@ if(SSPLIT_USE_INTERNAL_PCRE2)
+ 
+   set(PCRE2_VERSION "10.39")
+   set(PCRE2_FILENAME "pcre2-${PCRE2_VERSION}")
+-  set(PCRE2_TARBALL "${PCRE2_FILENAME}.tar.gz")
++  set(PCRE2_TARBALL "${PCRE2_FILENAME}.tar.bz2")
+   set(PCRE2_SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/3rd-party/${PCRE2_FILENAME})
+ 
+   # Download tarball only if we don't have the pcre2 source code yet.
+@@ -23,7 +23,10 @@ if(SSPLIT_USE_INTERNAL_PCRE2)
+   # ${PCRE2_SRC_DIR} via .gitignore.
+   if (EXISTS ${PCRE2_SRC_DIR}/configure)
+     set(PCRE2_URL "")
++    set(PCRE2_HASH "")
+   else()
++    # Project B: the tarball checked by its SHA-256, as Homebrew's pcre2 10.39 has it.
++    set(PCRE2_HASH URL_HASH SHA256=0f03caf57f81d9ff362ac28cd389c055ec2bf0678d277349a1a4bee00ad6d440)
+       set(PCRE2_URL "https://github.com/PhilipHazel/pcre2/releases/download/${PCRE2_FILENAME}/${PCRE2_TARBALL}")
+     message("Downloading pcre2 source code from ${PCRE2_URL}")
+   endif()
+@@ -73,6 +76,7 @@ if(SSPLIT_USE_INTERNAL_PCRE2)
+   ExternalProject_Add(pcre2
+     PREFIX ${CMAKE_BINARY_DIR}/pcre2
+     URL ${PCRE2_URL}
++    ${PCRE2_HASH}
+     DOWNLOAD_DIR ${PCRE2_SRC_DIR}
+     SOURCE_DIR ${PCRE2_SRC_DIR}
+     CONFIGURE_COMMAND ${CMAKE_COMMAND} ${PCRE2_SRC_DIR} ${PCRE2_CONFIGURE_OPTIONS}
