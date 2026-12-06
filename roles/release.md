@@ -23,14 +23,27 @@ published is in `docs/releasing.md`; keep it current as the way you work changes
 - A hotfix runs Go's tests and the mock suite alone, not the desk and Android groups, so
   several can go out in one release and work stays quick: Sudipta, 2026-11-20, "yes hotfixes
   skip tests so that we can merge multiple in one release... and keep our development speedy".
-- A branch that changes the phone shell comes with `tools/test.sh android` run in full on
-  both emulators, emu-37 and emu-29, said in its handover (roles/feature.md). Refuse it until
-  it does.
 - Every Android gate also launches its APK on emu-16k (Android 16, 16 KB pages), and a Stable
   runs all of drive_android there. A gate builds with the version it will publish
   (docs/releasing.md, "Dev builds"), and nothing is published that wasn't installed and
   launched first: the first Chromium 158 Dev build aborted at every start on Android, while
   every gate had run a build that said 0.3.10 (2026-11-26).
+
+## How much to test
+
+Sudipta, 2026-12-07, "we over-test". The gate is release's; a hand-over brings only the
+feature's own tests and one platform's app run, and no full run of its own.
+
+- A full gate (desk, VM, Linux, drive_android on emu-37, emu-29 and emu-16k) only for engine
+  or native changes. A Go-only or shell-only change gets Go, the mock, and the part it touches
+  on one platform.
+- A test-only fix rides in the next batch, with no gate of its own.
+- A one-off failure gets one rerun. If that passes, note it in the publish log and go on; dig in
+  only if it fails twice, or if a person would see the problem.
+- Dev publishes each platform as it passes.
+- These stay whatever the change: the Go step's race guard, the panic and FATAL checks, the
+  symbols kept for each release, and the install-and-launch check and download check of the
+  published files.
 
 ## Learned
 
