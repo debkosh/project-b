@@ -182,9 +182,10 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await state('offered');
   await button.click();
   await panel.getByRole('button', { name: 'Translate', exact: true }).click();
-  check('a language that can\'t be downloaded fails, and says why', (await state('failed')) && !!(await tr()).error, JSON.stringify(await tr()));
-  check('the panel says Failed: and why, a line under it, Not now and Try again', await until(async () => (await panel.getByRole('heading').innerText()).startsWith('Failed: ')) &&
-    (await panel.locator('.ui-translate-sub').innerText()).includes('Spanish') && (await panel.getByRole('button', { name: 'Try again' }).isVisible()), await panel.innerText());
+  check('a language that can\'t be downloaded fails, naming it', (await state('failed')) && (await tr()).failed === 'es', JSON.stringify(await tr()));
+  check('the panel says Failed: couldn\'t download Spanish, no line under it when why isn\'t known, Not now and Try again',
+    (await until(async () => (await panel.getByRole('heading').innerText()) === "Failed: couldn't download Spanish")) &&
+    (await panel.locator('.ui-translate-sub').count()) === 0 && (await panel.getByRole('button', { name: 'Try again' }).isVisible()), await panel.innerText());
   await shot('failed');
   await panel.getByRole('button', { name: 'Try again' }).click();
   check('Try again tries again, and fails again', await state('failed'));

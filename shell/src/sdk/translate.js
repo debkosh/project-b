@@ -9,6 +9,8 @@
 
 import { send } from './channel.js';
 
+import { languageName } from '@/ui/languages.js';
+
 export { languageChoices, languageName } from '@/ui/languages.js';
 
 // The language pages are translated into: Settings' choice, else the system's, which is
@@ -81,4 +83,10 @@ export function alwaysTranslateLanguage(tab) {
 
 export function neverTranslateSite(tab) {
   send({ t: 'translateNeverSite', tab });
+}
+
+// failedWords is a failed translation's heading: the language that couldn't be downloaded,
+// or the page that couldn't be translated. Go's error, when it has one, is the why under it.
+export function failedWords(tr) {
+  return tr?.failed ? `Failed: couldn't download ${languageName(tr.failed)}` : "Failed: couldn't translate the page";
 }

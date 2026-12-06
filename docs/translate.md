@@ -207,7 +207,7 @@ the owner approves the direction.
 - **While a language downloads**, the panel or card says "Downloading Japanese, 24 of 50 MB",
   with Cancel alone, as a download has: a language can't pause, and Try again shows only once
   it has failed or been cancelled ([ux-guide.md](ux-guide.md#anything-that-takes-time)). A
-  failed one reads "Failed: " and why in plain words, with Try again. The page then
+  failed one reads "Failed: couldn't download Spanish", with Try again. The page then
   translates from the top of the screen down.
 - **Translated, desktop:** the button is drawn in the accent colour, as the star is on a
   bookmarked page, not filled; its panel says "Translated from Japanese", with Show original
@@ -231,9 +231,11 @@ site panel and Settings, light and dark) settle these details:
 - **Downloading** is two lines: "Downloading Japanese", with "24 of 50 MB" muted under it,
   then a thin progress bar, and Cancel as the accent text button. The desktop panel stacks
   the same way.
-- **Failed, desktop:** "Failed: " and the reason, a plain line under it saying what didn't
-  happen, Try again filled and Not now beside it. **Phone:** one line, "Failed: no
-  connection", with Try again and ×.
+- **Failed, desktop:** "Failed: couldn't download Spanish", and under it why in plain words
+  when it is known ("No connection", "Not enough space"), no line when it isn't; Try again
+  filled and Not now beside it. **Phone:** one line, "Failed: couldn't download Spanish",
+  with Try again and ×. A page that couldn't be translated reads "Failed: couldn't
+  translate the page".
 - **Both languages as two choosers side by side,** From and Into, in the translated panel
   and in Translate…. The translated panel's one action is Show original, outlined, on the
   right; Translate… has Cancel and Translate.
