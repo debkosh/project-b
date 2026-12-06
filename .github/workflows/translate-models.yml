@@ -1,0 +1,76 @@
+# Mirrors Firefox's translation models onto the release tagged translate-models
+# (docs/translate.md, "Where the models come from"). Each day, tools/translatemodels reads
+# Mozilla's Remote Settings collection, downloads the models the release doesn't have yet,
+# checking each against Mozilla's hash, and writes catalog.json, signed with the lists' key,
+# LISTS_SIGNING_KEY. The app takes only a catalogue that key signed, and each file only if its
+# hash is the catalogue's. Files the catalogue no longer names are deleted.
+#
+# The release is a pre-release and never the latest, as the lists release is, so it never
+# looks like an app release. A run by hand on another branch publishes to the draft release
+# translate-models-draft instead.
+name: Translate models
+
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: translate-models-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    # The first run uploads every model, about 2.5 GB.
+    timeout-minutes: 340
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref == 'refs/heads/main' && 'translate-models' || 'translate-models-draft' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: tools/translatemodels/go.mod
+          cache: false
+      - name: The release, made on the first run
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if [ "$TAG" = translate-models ]; then kind=--prerelease; else kind=--draft; fi
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "$kind" --latest=false --target "$GITHUB_SHA" \
+              --title "Translation models" \
+              --notes "Firefox's translation models (Mozilla, MPL-2.0, https://github.com/mozilla/translations), mirrored for Project B's on-device page translation (docs/translate.md). Not an app release: the app is in the other releases."
+          fi
+      - name: What the release has
+        run: |
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -1)
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" --jq '.[].name' > "$RUNNER_TEMP/have.txt"
+          echo "RELEASE_ID=$id" >> "$GITHUB_ENV"
+          echo "$(wc -l < "$RUNNER_TEMP/have.txt") files"
+      - name: The models
+        env:
+          LISTS_SIGNING_KEY: ${{ secrets.LISTS_SIGNING_KEY }}
+        run: |
+          go -C tools/translatemodels build -o "$RUNNER_TEMP/translatemodels" .
+          "$RUNNER_TEMP/translatemodels" -out "$RUNNER_TEMP/out" -have "$RUNNER_TEMP/have.txt" -keep "$RUNNER_TEMP/keep.txt"
+      - name: Upload what's new
+        run: |
+          out=$RUNNER_TEMP/out
+          # The models first, then the catalogue with its signature, so the catalogue never
+          # names a file that isn't there yet.
+          find "$out" -type f ! -name 'catalog.json*' -print0 |
+            xargs -0 -r -n 10 gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" "$out/catalog.json.sig" "$out/catalog.json" --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Delete what the catalogue no longer names
+        run: |
+          keep=$RUNNER_TEMP/keep.txt
+          grep -qx catalog.json "$keep" || { echo "keep.txt names no catalog.json: deleting nothing"; exit 1; }
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" --jq '.[].name' > "$RUNNER_TEMP/assets.txt"
+          stale=$(grep -vxF -f "$keep" "$RUNNER_TEMP/assets.txt" || true)
+          for n in $stale; do
+            gh release delete-asset "$TAG" "$n" --repo "$GITHUB_REPOSITORY" -y
+          done
+          echo "$(wc -l < "$RUNNER_TEMP/assets.txt") files, $(printf '%s' "$stale" | grep -c . || true) deleted"
