@@ -334,6 +334,7 @@ and a smaller base-memory one for Android.
    Telugu, Marathi, Gujarati, Kannada, Malayalam, Vietnamese, Thai, Turkish, Persian, Malay,
    Tagalog and Ukrainian. A language both ways: Indonesian 28 MB (tiny models), Traditional
    Chinese 72 MB, Simplified Chinese 120 MB (its Chinese to English model is the larger
-   "base", 84 MB, and slower than the ones measured). Major languages Mozilla doesn't have:
+   "base", 84 MB; measured, it is as fast as German but
+   uses 740 MB loaded, so a phone takes Mozilla's smaller Android model). Major languages Mozilla doesn't have:
    Swahili, Punjabi, Hausa, Amharic, Yoruba, Javanese and Burmese; those wait for Mozilla
    or another open model.
