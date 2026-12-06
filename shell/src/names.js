@@ -46,3 +46,28 @@ export function shownAddress(url) {
 export function addressOf(text, address) {
   return address && text === shownAddress(address) ? address : text;
 }
+
+// shownParts is what an address bar shows of a site's address at rest (docs/ux-guide.md,
+// "The address at rest"), in three parts: lead, the scheme when it isn't https ("http://");
+// host, the host by its name with its port; rest, the path, query and fragment as the address
+// has them, none for a bare "/". A user or password before the host never shows. siteOnly
+// shows the host alone. It is null for an address that isn't a site's (http or https), which
+// shows as shownAddress has it.
+export function shownParts(url, siteOnly = false) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.hostname) return null;
+  const host = hostName(url);
+  if (siteOnly) return { lead: '', host, rest: '' };
+  const lead = u.protocol === 'http:' ? 'http://' : '';
+  // The rest from the address itself, from the first / ? or # after its authority.
+  const from = url.indexOf('//') + 2;
+  const at = url.slice(from).search(/[/?#]/);
+  let rest = at < 0 ? '' : url.slice(from + at);
+  if (rest === '/') rest = '';
+  return { lead, host, rest };
+}

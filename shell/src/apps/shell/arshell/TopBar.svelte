@@ -2,6 +2,8 @@
   import WindowButtons from '@/ui/WindowButtons.svelte';
   import { activeTab, controlSpace, drag, send, shell, state } from '@/sdk/svelte.svelte.js';
   import { siteMark } from '@/sdk/sites.js';
+  import { shownAddress, shownParts } from '@/names.js';
+  import AddressShown from '@/ui/AddressShown.svelte';
   import Downloads from './Downloads.svelte';
   import Icon from './Icon.svelte';
   import Nav from './Nav.svelte';
@@ -13,6 +15,10 @@
   let { onaddress, oncopy } = $props();
   const tab = $derived(activeTab(state));
   const host = $derived(g.hostOf(tab.url) || tab.url);
+  // A site's address shows whole, its host in full ink and the rest muted, or the site's name
+  // alone as a setting has it (docs/ux-guide.md, "The address at rest").
+  const parts = $derived(tab.url ? shownParts(tab.url, !!state.prefs.addressSiteOnly) : null);
+  const said = $derived(parts && !state.prefs.addressSiteOnly ? shownAddress(tab.url) : host);
   // Dangerous or Not secure, as the sidebar's field says it.
   const marked = $derived(siteMark(tab));
 </script>
@@ -21,7 +27,7 @@
   <button class="g-icon" aria-label="Show Sidebar" title={hint('Show Sidebar', 'arshell.sidebar')} onclick={() => ((g.win.hidden = false), g.save())}><Icon name="sidebar" /></button>
   <Nav />
   <span class="gap"></span>
-  <button class="field" aria-haspopup="dialog" aria-label="Address bar, {marked ? `${marked}, ` : ''}{host || 'empty'}" onclick={onaddress}>{#if marked}<span class="marked"><Icon name="warn" size={14} />{marked}</span>{/if}{host || 'Search or enter an address'}</button>
+  <button class="field" aria-haspopup="dialog" aria-label="Address bar, {marked ? `${marked}, ` : ''}{said || 'empty'}" onclick={onaddress}>{#if marked}<span class="marked"><Icon name="warn" size={14} />{marked}</span>{/if}{#if parts}<span class="where"><AddressShown {parts} /></span>{:else}{host || 'Search or enter an address'}{/if}</button>
   {#if tab.url}<button class="g-icon" aria-label="Copy Address" onclick={oncopy}><Icon name="link" /></button>{/if}
   <span class="gap"></span>
   <button class="g-icon" aria-label="New Tab" title={hint('New Tab', 'tab.new')} onclick={() => send({ t: 'newTab', workspace: g.spaceId() })}><Icon name="plus" /></button>
@@ -67,6 +73,21 @@
     margin-right: 6px;
     color: var(--danger);
     vertical-align: middle;
+  }
+
+  /* A site's address, centred in its own room in the field, after the warning if any. */
+  .field:has(.where) {
+    display: flex;
+    align-items: center;
+  }
+  .where {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    align-self: stretch;
+  }
+  .where :global(.address-shown) {
+    justify-content: center;
   }
 
   .field:hover {

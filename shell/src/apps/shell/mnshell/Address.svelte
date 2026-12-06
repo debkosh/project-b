@@ -1,6 +1,7 @@
 <script>
-  import { addressOf, shownAddress } from '@/names.js';
-  import { focusPage, send, shell } from '@/sdk/svelte.svelte.js';
+  import { addressOf, shownAddress, shownParts } from '@/names.js';
+  import { focusPage, send, shell, state as app } from '@/sdk/svelte.svelte.js';
+  import AddressShown from '@/ui/AddressShown.svelte';
   import { openSiteSettings, siteMark } from '@/sdk/sites.js';
 
   // The address field: url, the active tab's address, until something is typed in it.
@@ -23,6 +24,11 @@
   let asked = 0;
 
   const open = $derived(items.length > 0);
+  let focused = $state(false);
+  // A site's address at rest, while the field holds it untouched, shows through AddressShown:
+  // whole, its host in full ink and the rest muted, or the site's name alone as a setting has
+  // it (docs/ux-guide.md, "The address at rest").
+  const parts = $derived(!focused && !edited && url && text === shownAddress(url) ? shownParts(url, !!app.prefs.addressSiteOnly) : null);
 
   $effect(() => {
     if (!edited) text = shownAddress(url);
@@ -105,11 +111,17 @@
     spellcheck="false"
     {oninput}
     {onkeydown}
+    class:shown={!!parts}
+    onfocus={() => (focused = true)}
     onblur={() => {
+      focused = false;
       edited = false;
       close();
     }}
   />
+  {#if parts}
+    <AddressShown {parts} />
+  {/if}
   {#if site}
     <button class="words settings" class:insecure={!!marked} aria-label={marked ? `${marked} · Site settings` : 'Site settings'} title={tab.danger ? 'Dangerous · Site settings' : tab.connectionNote || 'Site settings'} onmousedown={(e) => e.preventDefault()} onclick={() => openSiteSettings()}>{marked || 'Site'}</button>
   {/if}
@@ -148,6 +160,22 @@
     background: var(--surface);
     color: var(--text);
     font: 12px var(--mono);
+  }
+
+  /* At rest, the address drawn over the field, inside its hairline and padding, hides the
+     field's own text. */
+  .address :global(.address-shown) {
+    height: 28px;
+    padding: 1px 11px;
+    box-sizing: border-box;
+    font: 12px var(--mono);
+    color: var(--text);
+  }
+  .site :global(.address-shown) {
+    padding-right: 97px;
+  }
+  input.shown {
+    color: transparent;
   }
 
   /* The site's settings: words at the field's end, inside its hairline. */

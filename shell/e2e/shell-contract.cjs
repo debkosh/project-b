@@ -890,7 +890,7 @@ const noNoticeYet = {
         // word for it is the site's, Not secure or Dangerous, never Failed, which reads as the
         // network's fault and hides the reason.
         const markOf = (word, host) => noSiteControlYet[id]
-          ? ui.getByRole('button', { name: new RegExp(`^Address bar, ${word}, ${host.replace(/\./g, '\\.')}`) })
+          ? ui.getByRole('button', { name: new RegExp(`^Address bar, ${word}, (https?://)?${host.replace(/\./g, '\\.')}`) })
           : ui.getByRole('button', { name: `${word} · Site settings` });
         const saysFailed = async () => (await ui.getByText('Failed', { exact: true }).count()) > 0;
         await fire('navigate', 'https://contract.test/down', { tab });

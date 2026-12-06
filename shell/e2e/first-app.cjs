@@ -111,6 +111,21 @@ const stopServer = lib.stop;
   };
   check('the dev window puts the page where the layout says', await until(placed), JSON.stringify(await page.locator('iframe.mock-page').boundingBox()));
   const pageBounds = JSON.stringify(r.bounds);
+  // At rest the bar shows the whole address, the field holding it whole and drawing it in
+  // parts over itself: the host in full ink, the rest after it muted, https:// left out
+  // (docs/ux-guide.md, "The address at rest"); with Show only the site's name on, the host alone.
+  const atRest = () => ui.locator('.field .address-shown').evaluate((el) => {
+    const part = (c) => el.querySelector(`.${c}`);
+    return { lead: part('lead')?.textContent ?? '', host: part('host')?.textContent ?? '', rest: part('rest')?.textContent ?? '',
+      muted: part('rest') ? getComputedStyle(part('rest')).color !== getComputedStyle(part('host')).color : null };
+  }).catch(() => null);
+  check('at rest the bar shows the whole address: its host in full ink, the path muted',
+    await until(async () => JSON.stringify(await atRest()) === JSON.stringify({ lead: '', host: 'example.com', rest: '/docs', muted: true })), JSON.stringify(await atRest()));
+  await fetch(`${base}/shell/send`, { method: 'POST', body: JSON.stringify({ t: 'setPref', name: 'addressSiteOnly', value: 'true' }) });
+  check('with Show only the site\'s name on, the host alone, the field still holding the whole address',
+    await until(async () => JSON.stringify(await atRest()) === JSON.stringify({ lead: '', host: 'example.com', rest: '', muted: null }) && (await bar.inputValue()) === 'https://example.com/docs'), JSON.stringify(await atRest()));
+  await fetch(`${base}/shell/send`, { method: 'POST', body: JSON.stringify({ t: 'setPref', name: 'addressSiteOnly', value: 'false' }) });
+  await until(async () => (await atRest())?.rest === '/docs');
   await visit('https://go.dev/learn', 'https://go.dev/learn');
   await visit('https://example.org/', 'https://example.org/');
   check('address bar shows the final URL', (await bar.inputValue()) === 'https://example.org/');

@@ -189,6 +189,20 @@ const layouts = [
     <Segmented label="Address bar" :options="positions" :model-value="state.addressBarPosition" @update:model-value="send({ t: 'setAddressBarPosition', text: $event })" />
   </Row>
 
+  <!-- Every shell's address bar shows the whole address at rest; on, only the site's name
+       (docs/ux-guide.md, "The address at rest"). -->
+  <Row v-else-if="part === 'addressSiteOnly'" v-slot="{ named }" tag="label" label="Show only the site's name" hint="The full address shows when you edit it">
+    <input
+      v-bind="named"
+      type="checkbox"
+      role="switch"
+      class="switch"
+      :checked="!!state.prefs.addressSiteOnly"
+      :aria-checked="String(!!state.prefs.addressSiteOnly)"
+      @change="setPref('addressSiteOnly', $event.target.checked)"
+    />
+  </Row>
+
   <Row v-else-if="part === 'density'" label="Density">
     <Segmented label="Density" :options="densities" :model-value="state.prefs.density || 'compact'" @update:model-value="setPref('density', $event)" />
   </Row>

@@ -3,6 +3,8 @@
   import { extensionsBuilt } from '@extensions';
   import { activeTab, controlSpace, drag, openPin, send, shell, state, tabLabel, unpin } from '@/sdk/svelte.svelte.js';
   import { siteMark } from '@/sdk/sites.js';
+  import { shownAddress, shownParts } from '@/names.js';
+  import AddressShown from '@/ui/AddressShown.svelte';
   import Extensions from './Extensions.svelte';
   import Favicon from './Favicon.svelte';
   import Downloads from './Downloads.svelte';
@@ -22,8 +24,14 @@
 
   const tab = $derived(activeTab(state));
   const host = $derived(g.hostOf(tab.url) || tab.url);
-  // Dangerous for a site the dangerous sites' lists name, opened anyway, or Not secure: in
-  // words at the field's start, in --danger with the warning, and in the field's name.
+  // A site's address shows whole, its host in full ink and the rest muted, or the site's name
+  // alone as a setting has it (docs/ux-guide.md, "The address at rest").
+  const parts = $derived(tab.url ? shownParts(tab.url, !!state.prefs.addressSiteOnly) : null);
+  const said = $derived(parts && !state.prefs.addressSiteOnly ? shownAddress(tab.url) : host);
+  // Dangerous for a site the dangerous sites' lists name, opened anyway, or Not secure: the
+  // warning alone at the field's start, in --danger, the word in its tooltip and in the field's
+  // name. The narrow field has no room for the word beside a whole address: with it, the host
+  // was cut at its end (ux, 2026-12-07).
   const marked = $derived(siteMark(tab));
   const space = $derived(g.space());
   const favorites = $derived(g.favorites());
@@ -115,9 +123,9 @@
   </div>
 
   <div class="address">
-    <button class="field" aria-haspopup="dialog" aria-label="Address bar, {marked ? `${marked}, ` : ''}{host || 'empty'}" title={hint('Search or enter an address', 'address.focus')} onclick={onaddress}>
-      {#if marked}<span class="marked"><Icon name="warn" size={14} />{marked}</span>{/if}
-      <span class="host">{host || 'Search or enter an address'}</span>
+    <button class="field" aria-haspopup="dialog" aria-label="Address bar, {marked ? `${marked}, ` : ''}{said || 'empty'}" title={hint('Search or enter an address', 'address.focus')} onclick={onaddress}>
+      {#if marked}<span class="marked" title={marked}><Icon name="warn" size={14} /></span>{/if}
+      {#if parts}<span class="where"><AddressShown {parts} /></span>{:else}<span class="host">{host || 'Search or enter an address'}</span>{/if}
     </button>
     {#if tab.url}
       <button class="g-icon copy" aria-label="Copy Address" title={hint('Copy Address', 'arshell.copyAddress')} onclick={oncopy}><Icon name="link" /></button>
@@ -267,10 +275,18 @@
     box-shadow: var(--focus-ring);
   }
 
-  .field:has(.marked) {
+  .field:has(.marked, .where) {
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+
+  /* The address, drawn over its own room in the field. */
+  .where {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    align-self: stretch;
   }
 
   .marked {

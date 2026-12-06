@@ -110,7 +110,24 @@ const H = 915;
   await visit('example.com/docs/release', 'https://example.com/docs/release');
   check('an address and Enter take the tab there', true);
   await settle(page);
-  check('at rest the pill shows the host alone', await until(async () => (await field.inputValue()) === 'example.com'), await field.inputValue());
+  // At rest the pill shows the whole address, the field holding it whole and drawing it in
+  // parts over itself: the host in full ink, the rest after it muted (docs/ux-guide.md, "The
+  // address at rest"); with Show only the site's name on, the host alone.
+  const atRest = () => ui.locator('.address .address-shown').evaluate((el) => {
+    const part = (c) => el.querySelector(`.${c}`);
+    return { lead: part('lead')?.textContent ?? '', host: part('host')?.textContent ?? '', rest: part('rest')?.textContent ?? '',
+      muted: part('rest') ? getComputedStyle(part('rest')).color !== getComputedStyle(part('host')).color : null };
+  }).catch(() => null);
+  check('at rest the pill shows the whole address: its host in full ink, the path muted, https:// left out',
+    await until(async () => (await field.inputValue()) === 'https://example.com/docs/release' &&
+      JSON.stringify(await atRest()) === JSON.stringify({ lead: '', host: 'example.com', rest: '/docs/release', muted: true })),
+    JSON.stringify({ value: await field.inputValue(), shown: await atRest() }));
+  await fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify({ t: 'setPref', name: 'addressSiteOnly', value: 'true' }) });
+  check('with Show only the site\'s name on, the host alone',
+    await until(async () => (await field.inputValue()) === 'example.com' && JSON.stringify(await atRest()) === JSON.stringify({ lead: '', host: 'example.com', rest: '', muted: null })),
+    JSON.stringify({ value: await field.inputValue(), shown: await atRest() }));
+  await fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify({ t: 'setPref', name: 'addressSiteOnly', value: 'false' }) });
+  check('and off again, the whole address', await until(async () => (await field.inputValue()) === 'https://example.com/docs/release'), await field.inputValue());
   check('with a lock, the page being https', (await ui.locator('.address .mark').count()) === 1);
   // A page whose connection isn't secure says so in words at the pill's start, in --danger,
   // and the words are the site's mark, which opens the site's sheet.
@@ -118,6 +135,7 @@ const H = 915;
   check('a secure page has no Not secure', (await notSecure.count()) === 0);
   await visit('http://example.com/plain', 'http://example.com/plain');
   check('an http page says Not secure at the pill\'s start', await until(() => notSecure.isVisible()) && (await notSecure.innerText()).trim() === 'Not secure');
+  check('and shows its scheme, http://, before the host', await until(async () => JSON.stringify(await atRest()) === JSON.stringify({ lead: 'http://', host: 'example.com', rest: '/plain', muted: true })), JSON.stringify(await atRest()));
   const danger = await w.shell().evaluate(() => {
     const probe = document.createElement('i');
     probe.style.color = 'var(--danger)';
@@ -166,7 +184,7 @@ const H = 915;
   await nearest.getByRole('button', { name: /^Edit / }).tap();
   check('↖ puts its address in the field and keeps editing', await until(async () => (await field.inputValue()).endsWith(target) && await inField()), await field.inputValue());
   await page.keyboard.press('Escape');
-  check('Escape puts the address back and gives the page the keyboard', await until(async () => (await field.inputValue()) === 'example.org' && (await regions()).focused === (await regions()).active));
+  check('Escape puts the address back and gives the page the keyboard', await until(async () => (await field.inputValue()) === 'https://example.org/release-notes' && (await regions()).focused === (await regions()).active));
   await field.tap();
   await page.keyboard.type('example.com/docs/re');
   await listAnswers('example.com/docs/re');
@@ -1766,10 +1784,11 @@ const H = 915;
   await setPref('density', 'tiles');
 
   // A site's host too long for the pill is cut from its start, so its end, which names who owns
-  // it, shows; a short one reads as it is, from the left. Both keep their port at the end, the
-  // host isolated left to right inside the right-to-left box (docs/ux-guide.md, Site names).
+  // it, shows, and the path is hidden; a short one reads as it is, from the left. Both keep
+  // their port at the end, the host isolated left to right inside the right-to-left box
+  // (docs/ux-guide.md, "The address at rest").
   const cut = () => w.shell().evaluate(() => {
-    const c = document.querySelector('.address .cut');
+    const c = document.querySelector('.address .address-shown .host');
     const t = c?.querySelector('bdi');
     if (!c || !t) return null;
     const [cr, tr] = [c.getBoundingClientRect(), t.getBoundingClientRect()];
@@ -1779,7 +1798,7 @@ const H = 915;
   await visit(`http://${longHost}:57020/a`, `http://${longHost}:57020/a`);
   check('a host too long for the pill is cut at its start, its end and port whole', await until(async () => {
     const c = await cut();
-    return c && c.text === `${longHost}:57020` && c.startCut && c.endShown && (await field.inputValue()) === `${longHost}:57020`;
+    return c && c.text === `${longHost}:57020` && c.startCut && c.endShown && (await field.inputValue()) === `http://${longHost}:57020/a`;
   }), JSON.stringify(await cut()));
   await shots('pill-long-host-port');
   await visit('http://example.com:57020/a', 'http://example.com:57020/a');
