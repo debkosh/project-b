@@ -1,6 +1,7 @@
 # Translating a page
 
-A design for discussion, 2026-12-04. Nothing here is built. The owner asked for "a page
+A design, 2026-12-04, **approved by the owner on 2026-12-06** ("yes build it"), with the
+recommended answer to each of his choices below. The owner asked for "a page
 translate feature similar to google chrome", and would "prefer on device translation via
 some model downloads or using android native ones". This doc says what exists to build it
 from, how it fits our engine interface, what the person sees, and the choices that are his.
@@ -312,19 +313,21 @@ and a smaller base-memory one for Android.
 5. Drives on the Mac and a phone: a Japanese and a Spanish page, always translate, a
    download cancelled and retried.
 
-## Choices for the owner
+## The owner's choices
 
-1. **One engine everywhere, or Android's own on a phone?** Recommended: Bergamot on every
+All decided 2026-12-06; the first four took the recommendation.
+
+1. **One engine everywhere, or Android's own on a phone?** Decided: Bergamot on every
    platform, so a page translates the same way on each and nothing depends on Google or the
    phone's maker. ML Kit would bring Google's downloads, metrics and attribution;
    Android's own service is missing on many phones.
-2. **Where the models come from:** our own GitHub release, mirrored and signed
-   (recommended), or straight from Mozilla's servers, which saves the workflow but depends on
-   Mozilla's service staying where it is and tells it what each person downloads.
-3. **Native or WebAssembly:** native, recommended after the spike: it built for both
+2. **Where the models come from:** decided: our own GitHub release, mirrored and signed,
+   not straight from Mozilla's servers, which would save the workflow but depend on
+   Mozilla's service staying where it is and tell it what each person downloads.
+3. **Native or WebAssembly:** decided: native: it built for both
    platforms with small patches and is fast; WebAssembly would be several times slower
    without Firefox's own fast path.
-4. **The offer:** a quiet button and panel on the desktop and a card on the phone (recommended, ux agrees), or
+4. **The offer:** decided: a quiet button and panel on the desktop and a card on the phone (ux agrees), not
    a bar over the page everywhere, as Chrome once had.
 5. **Languages at the start:** **decided by the owner, 2026-12-05:** "i want chinese..
    indonasian and some other major languages too". So all of Firefox's languages, each
