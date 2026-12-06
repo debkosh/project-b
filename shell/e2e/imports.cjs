@@ -275,6 +275,28 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await w.page.close();
   await lib.stop();
 
+  // A keychain with one browser's item: it is taken with nothing asked, and an import of
+  // passwords alone has no line about bookmarks under its heading.
+  await lib.start(['-use=pbshell', '-skip-welcome', `-browsers=${home}`, '-password-store', '-keychain=test-safe-storage', '-keychain-items=Chrome']);
+  w = await lib.openWindow(browser, { viewport: { width: 1280, height: 800 } });
+  await lib.fire('menu', 'app.settings');
+  await w.settings.locator('.nav [data-parts~="import"]').click();
+  const one = w.settings.getByRole('region', { name: 'Import' });
+  await lib.fire('choose', path.join(home, 'Elsewhere/Numbat'));
+  await one.getByRole('button', { name: 'From another browser' }).click();
+  await until(() => one.getByRole('heading', { name: 'Numbat', exact: true }).isVisible());
+  await one.getByRole('radio', { name: /Personal/ }).check();
+  for (const name of [/Bookmarks/, /History/]) await one.getByRole('checkbox', { name }).uncheck();
+  check('with one item in the keychain, none is asked for and Import is ready', (await one.getByRole('radiogroup', { name: "Numbat's key in the keychain" }).count()) === 0 &&
+    (await one.getByRole('button', { name: 'Import', exact: true }).isEnabled()));
+  await one.getByRole('button', { name: 'Import', exact: true }).click();
+  // The passwords were brought in the start before, and the store is kept between starts.
+  check('and its passwords open with it', await until(async () => (await said(one, 'Numbat · Personal')).includes('3 saved already')), await said(one, 'Numbat · Personal'));
+  check('with no bookmarks brought, the done page has no line about them', await until(() => one.getByRole('button', { name: 'Import another' }).isVisible()) &&
+    !(await one.innerText()).includes('Bookmarks are on'), await one.innerText());
+  await w.page.close();
+  await lib.stop();
+
   // No browser in the home folder: the step still offers another browser's folder.
   flags({ showWelcome: 'on' });
   await lib.start(['-use=pbshell']);
