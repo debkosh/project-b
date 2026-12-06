@@ -407,13 +407,37 @@ progress, seems like a good starting rule to evolve from"):
   browser does (Python's hashlib and openssl): Chrome · Personal's under "test-safe-storage",
   Firefox's with no primary password, Zen's under "letmein". `browserdata`
   (`TestLogins`, `TestSHA1And3DESKey`, `TestReadExportedFiles`), `core/app`
-  (`TestPasswordsComeOver`) and `shell/e2e/imports.cjs`. The keychain itself is untried:
-  this Mac has no Chrome with saved passwords. A browser no one named is a made-up one,
+  (`TestPasswordsComeOver`) and `shell/e2e/imports.cjs`. The keychain itself was tried once, in
+  a Mac VM, 2026-12-07 (below). A browser no one named is a made-up one,
   its profiles Chrome's copied: `browserdata` (`TestSafeStorageFromTheFolder`,
   `TestLoginsOfABrowserKnownByItsFolder`), `core/app` (`TestAFolderChosenFindsItsSafeStorage`,
   with a keychain that lists its items) and `shell/e2e/imports.cjs`, which picks one
   ([the choice](../build/e2e/settings-safe-storage.png)). The real list was tried once on
   this Mac: it answered at once, with no question.
+
+**The real keychain, tried once** (2026-12-07, in a clone of a Mac test VM, Project B 0.3.14
+against Chrome for Testing 155 with one password saved on a local page):
+
+- Chrome for Testing keeps its profiles in `Google/Chrome for Testing`, which the table
+  doesn't name, so it was Another browser, its folder chosen. It sealed the password "v10"
+  and made the keychain item "Chromium Safe Storage".
+- The wizard listed that item from the real keychain, and macOS asked nothing for the list.
+  The folder's name doesn't match the item's, so the wizard asked which key is the
+  browser's, with that one item to pick.
+- Import brought macOS's own question, naming Project B, and it came twice: first "wants to
+  use your confidential information stored in Chromium Safe Storage", then "wants to access
+  key Chromium Safe Storage", each asking for the login keychain's password. The step said
+  "Waiting for your answer to macOS's question" through both. With both allowed, the wizard
+  showed "1 password" and Settings' Passwords had it.
+- The two questions are macOS's, for one read. With the item chosen, the importer asks the
+  keychain once (`KeychainSecret`, one `SecItemCopyMatching`), and macOS checks two things
+  for an item another app made: the item's list of apps allowed, and its key's. There is
+  no second call of ours to fold in. The key's question wasn't looked up in Apple's docs,
+  so its reason is as read from the two dialogs.
+- Seen and left as they are: one item is still a choice to make, where it could be picked
+  for the person; and the heading's line about bookmarks shows when none came.
+- Not tried: Deny, Always Allow, and a browser the table names, whose item is read with no
+  choice to make.
 
 **Import as a wizard, forks, and a folder chosen** (branch `import-wizard`):
 
