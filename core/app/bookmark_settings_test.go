@@ -44,6 +44,7 @@ func TestSettingsSetsWhereBookmarksShow(t *testing.T) {
 		}
 		folder = f.ID
 	})
+	r.e.Settle()
 	m = r.waitOn(got, func(m map[string]any) bool {
 		list, _ := m["bookmarkFolders"].([]any)
 		return m["t"] == "bookmarkFolders" && len(list) > 0
