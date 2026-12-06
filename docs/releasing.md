@@ -97,6 +97,9 @@ yet. Unset, it is both, as before; a Stable release is always both.
   version instead.
 - Until then, Dev's version has no file for that platform, and copies on it are offered nothing
   new and stay where they are; none is rolled back.
+- The second platform's publish skips the mock when the version's published notes name main
+  HEAD as their commit: the first platform's publish ran it on that commit. The publish log says
+  so ("mock skipped: ..."); the build, symbols and launch check still run.
 
 ## Rolling Dev back
 
