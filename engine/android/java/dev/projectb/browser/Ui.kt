@@ -448,6 +448,26 @@ object SiteNames {
         return if (i < 0) url else url.substring(0, i) + name + url.substring(i + host.length)
     }
 
+    /**
+     * What an address bar shows of a site's address at rest (docs/ux-guide.md, "The address at
+     * rest"), as names.js's shownParts: the scheme when it isn't https, the host by its name
+     * with its port, and the path, query and fragment as the address has them, none for a bare
+     * "/". A user or password before the host never shows. siteOnly shows the host alone. Null
+     * for an address that isn't a site's.
+     */
+    fun parts(url: String, siteOnly: Boolean): Parts? {
+        val u = Uri.parse(url)
+        if ((u.scheme != "http" && u.scheme != "https") || u.host.isNullOrEmpty()) return null
+        val host = siteOf(url) ?: return null
+        if (siteOnly) return Parts("", host, "")
+        val from = url.indexOf("//") + 2
+        val at = url.substring(from).indexOfFirst { it == '/' || it == '?' || it == '#' }
+        val rest = if (at < 0) "" else url.substring(from + at)
+        return Parts(if (u.scheme == "http") "http://" else "", host, if (rest == "/") "" else rest)
+    }
+
+    data class Parts(val lead: String, val host: String, val rest: String)
+
     /** The address a field's text stands for: address itself while the text is still how it shows. */
     fun addressOf(text: String, address: String): String =
         if (address.isNotEmpty() && text == shown(address)) address else text

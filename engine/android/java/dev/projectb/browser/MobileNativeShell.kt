@@ -62,6 +62,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var fit = "compact"
     private var switcherView = "list"
     private var prefsBookmarksNewTab = true
+    // Go's prefs addressSiteOnly: the pill shows only the site's name at rest, not the whole address.
+    private var siteOnly = false
     private var snapshotted = false
     private var shown = false
     private var palette = Palette(null)
@@ -444,6 +446,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             fit = p.optString("density").takeIf { it == "tiles" || it == "list" } ?: "compact"
             switcherView = if (p.optString("switcherView") == "grid") "grid" else "list"
             prefsBookmarksNewTab = p.optBoolean("bookmarksNewTab", true)
+            siteOnly = p.optBoolean("addressSiteOnly")
         }
         if (m.has("crashLog")) crashLog = m.optString("crashLog")
         list("dialogs")?.let { dialogs = it }
@@ -466,7 +469,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val url = tab?.optString("url") ?: ""
         if (!editing && address.text.toString() != host(url)) address.setText(host(url))
         address.atRest = !editing
-        address.siteHost = url.startsWith("http://") || url.startsWith("https://")
+        address.parts = SiteNames.parts(url, siteOnly)
         val page = tab?.optString("page") ?: ""
         if (page.isNotEmpty() && editing) leave()
         ours.visibility = if (page.isNotEmpty()) VISIBLE else GONE
@@ -717,6 +720,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         progress.setBackgroundColor(palette.accent)
         address.setTextColor(palette.text)
         address.setHintTextColor(palette.muted)
+        address.muted = palette.muted
         oursTitle.setTextColor(palette.text)
         for (b in listOf(count, menu, clear, oursClose)) {
             b.ink = palette.icon
@@ -1472,12 +1476,13 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     private fun send(msg: JSONObject) = sender.send(msg.toString())
 
-    /** What the pill shows of an address at rest: its host, as the web shell's does. */
+    /** The field's text at rest, as the web shell's: a site's whole address with its host by
+     * its name, or with siteOnly the host alone, www. kept; any other address as it is. */
     private fun host(url: String): String {
         if (url.isEmpty()) return ""
         val u = android.net.Uri.parse(url)
         return if ((u.scheme == "http" || u.scheme == "https") && u.host != null) {
-            SiteNames.name(u.host!!).removePrefix("www.") + if (u.port != -1) ":${u.port}" else ""
+            if (siteOnly) siteOf(url) ?: url else SiteNames.shown(url)
         } else {
             url
         }
@@ -1489,20 +1494,24 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
      */
     private class AddressField(context: Context) : EditText(context) {
         /**
-         * Not being edited: a host too long for the pill starts with an ellipsis (siteHost), as
-         * the web Mobile shell's does, and the status word beside it stays whole. A TextView ellipsizes only
-         * text it can't edit, so the field draws the cut host itself; its text stays whole, for
-         * TalkBack, Copy and the drivers. While editing, the field scrolls as before.
+         * Not being edited, the field draws its address itself, in parts and cut as the web
+         * Mobile shell's is, and the status word beside it stays whole. A TextView ellipsizes
+         * only text it can't edit, and colours none of it without spans; its text stays whole,
+         * for TalkBack, Copy and the drivers. While editing, the field scrolls as before.
          */
         var atRest = false
             set(v) { if (field != v) { field = v; invalidate() } }
 
         /**
-         * The text at rest is a site's host, cut from its start when too long, so its end, which
-         * names who owns it, always shows (docs/ux-guide.md, Site names); any other address is
-         * cut at its end.
+         * A site's address at rest, drawn in its parts (docs/ux-guide.md, "The address at rest"):
+         * the host in the text's ink, the scheme and the rest muted. The rest gives way first,
+         * cut at its end, then the scheme; a host wider than the pill is cut from its start, so
+         * its end, which names who owns it, always shows. Null for any other address, which
+         * is cut at its end.
          */
-        var siteHost = false
+        var parts: SiteNames.Parts? = null
+            set(v) { if (field != v) { field = v; invalidate() } }
+        var muted = 0
             set(v) { if (field != v) { field = v; invalidate() } }
 
         override fun onDraw(canvas: android.graphics.Canvas) {
@@ -1510,10 +1519,34 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             // Plain words, not the field's own text: its spans would be copied with it, and
             // the field's watchers among them would ask for another draw from each draw.
             val words = text.toString()
+            val x = (scrollX + compoundPaddingLeft).toFloat()
+            val y = (scrollY + baseline).toFloat()
+            val p = parts
+            if (atRest && p != null && room > 0) {
+                val start = android.text.TextUtils.TruncateAt.START
+                if (paint.measureText(p.host) > room) {
+                    val cut = android.text.TextUtils.ellipsize(p.host, paint, room, start)
+                    paint.color = currentTextColor
+                    canvas.drawText(cut, 0, cut.length, x, y, paint)
+                    return
+                }
+                var left = room - paint.measureText(p.host)
+                val lead = if (paint.measureText(p.lead) <= left) p.lead else ""
+                left -= paint.measureText(lead)
+                val rest = android.text.TextUtils.ellipsize(p.rest, paint, left, android.text.TextUtils.TruncateAt.END)
+                var at = x
+                for ((piece, ink) in listOf(lead to muted, p.host to currentTextColor, rest.toString() to muted)) {
+                    if (piece.isEmpty()) continue
+                    paint.color = ink
+                    canvas.drawText(piece, at, y, paint)
+                    at += paint.measureText(piece)
+                }
+                return
+            }
             if (atRest && words.isNotEmpty() && room > 0 && paint.measureText(words) > room) {
-                val cut = android.text.TextUtils.ellipsize(words, paint, room, if (siteHost) android.text.TextUtils.TruncateAt.START else android.text.TextUtils.TruncateAt.END)
+                val cut = android.text.TextUtils.ellipsize(words, paint, room, android.text.TextUtils.TruncateAt.END)
                 paint.color = currentTextColor
-                canvas.drawText(cut, 0, cut.length, (scrollX + compoundPaddingLeft).toFloat(), (scrollY + baseline).toFloat(), paint)
+                canvas.drawText(cut, 0, cut.length, x, y, paint)
                 return
             }
             super.onDraw(canvas)
