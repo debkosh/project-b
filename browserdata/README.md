@@ -1,6 +1,6 @@
 # browserdata
 
-Reads what other browsers on a Mac keep: which are there and their profiles, and from a
+Reads what other browsers on a Mac or a Linux desktop keep: which are there and their profiles, and from a
 profile its bookmarks with their folders, its history and the
 extensions its person installed. It only
 reads, each database from a copy, as the browser may have it open. What to do with what
@@ -8,9 +8,18 @@ it finds is the caller's: Project B's welcome and Settings' Import bring it over
 ([docs/onboarding.md](../docs/onboarding.md)).
 
 It is a Go module of its own, with no import of Project B's `core`, so it could move to a
-repo of its own as it is. It uses nothing but the standard library and macOS's own
+repo of its own as it is. On a Mac it uses nothing but the standard library and macOS's own
 `libsqlite3`, through cgo; Safari's property lists are read by a small reader of
-its own.
+its own. On Linux, which has no SQLite or keychain of its own to count on, it uses two
+libraries: `mattn/go-sqlite3` for the databases and `zalando/go-keyring`'s Secret Service
+client for a Chromium browser's key.
+
+**On Linux** a browser's profiles are looked for in its own folder under the home
+(`~/.config/google-chrome`, `~/.mozilla/firefox`), then its Flatpak's
+(`~/.var/app/<id>/…`) and its snap's (`~/snap/<name>/…`): the table's `linux`. A Chromium
+browser's passwords are "v11", under a secret the Secret Service keeps as "<name> Safe
+Storage", or "v10", under the word "peanuts", when it found no Secret Service; one round of
+PBKDF2 where the Mac has 1003. A key kept in KWallet isn't read. No Safari.
 
 | Browser | Where | Files |
 |---|---|---|
@@ -63,7 +72,8 @@ for _, b := range browserdata.Find(home) {        // the browsers with a profile
   can come.
 - History is web pages alone (http and https), not hidden, visited at least once.
 - Firefox's tags, separators and saved searches (`place:`) aren't bookmarks.
-- SQLite needs macOS; elsewhere they return `ErrNotOnThisSystem`.
+- SQLite needs macOS or Linux; elsewhere (Android, the browser demo) they return
+  `ErrNotOnThisSystem`.
 
 `cmd/browserdata` prints what it finds, for checking against a real browser:
 

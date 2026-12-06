@@ -531,6 +531,36 @@ each (the owner chose both, 2026-11-18).
   mock: a folder of `crx/<id>_<version>.crx`) and `shell/e2e/imports.cjs`, which installs
   the test extension and uBlock Origin Lite from `.tools/extensions`.
 
+**Import on Linux** (branch `linux-import`). The orchestrator, 2026-12-07: the approved
+wizard on another platform, with nothing new to see, so no new design. The plan, and what
+was built:
+
+- **Where it looks:** each known browser's folder under the home, then its Flatpak's and
+  its snap's (`browserdata`'s table, `linux`): Chrome and its Beta and unstable, Edge and
+  its Beta and Dev, Brave, Chromium, Vivaldi and Opera in `~/.config`; Firefox in
+  `~/.mozilla/firefox`, `~/.config/mozilla/firefox`, its Flatpak and its snap; Zen,
+  LibreWolf, Waterfox and Floorp. Another browser is a folder the person chooses, as on
+  the Mac, the dialog opening in `~/.config`. No Safari.
+- **Databases** are read with the SQLite the app is built with (`mattn/go-sqlite3`, which
+  core has already), from a copy as on the Mac (`sqlite_linux.go`).
+- **A Chromium browser's passwords** are sealed "v11" under a secret in the desktop's
+  Secret Service, an item labelled "<name> Safe Storage" as the Mac's keychain item is
+  named, or "v10" under the word "peanuts" when the browser found no Secret Service;
+  PBKDF2 with one round. The Secret Service is read with `zalando/go-keyring`'s client, a
+  library, not ours (`keychain_linux.go`). Listing the items asks nothing; reading one
+  unlocks the keyring first, and a locked one asks the person, while the step says
+  "Waiting for you to unlock your keyring". The wizard says keyring where the Mac's says
+  keychain. A key kept in KWallet isn't read: those passwords come as a CSV file.
+- **Firefox's** are read as on the Mac, with Go's own crypto.
+- **The Flatpak** may read each of those folders, read only, and talk to
+  `org.freedesktop.secrets` (`tools/linux/io.github.sudiptadeb.project-b.yml`). That lets
+  the app ask the keyring for any item, as any app outside a sandbox can; it asks for the
+  one Safe Storage item, when the person brings passwords over.
+- **Testing it:** `browserdata` (`TestFindOnLinux`, `TestLoginsOnLinux`), on a Linux home
+  the tests make of the Mac test home's profiles, with Chrome's passwords as Linux seals
+  them (`testdata/linux.py`). These run on a Mac too, as the folders and keys are picked
+  by a name, not by the system the test runs on.
+
 ## The importer, a module of its own
 
 Reading another browser's data is the Go module `browserdata/` at the repo's root, with its
@@ -550,7 +580,8 @@ reads; what to do with what it finds is the app's.
   crypto. Safari keeps its passwords in iCloud Keychain, which no other app can read, so
   Safari's row brings bookmarks and history only.
 - **SQLite** (Chromium's and Firefox's history, Safari's) through macOS's own `libsqlite3`
-  over cgo: nothing fetched at build time, no third-party code. Each database is copied first,
+  over cgo on a Mac: nothing fetched at build time, no third-party code. On Linux, the
+  SQLite the app is built with. Each database is copied first,
   as the browser may have it open.
 - **A command** `cmd/browserdata` prints what `Find` sees and dumps one profile as JSON, for
   checking an importer against a real browser: `go -C browserdata run ./cmd/browserdata`,

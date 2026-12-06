@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -267,7 +268,7 @@ func (im *importer) look() {
 				im.profiles[p.Dir] = p
 			}
 			im.locked = locked
-			timeline.Infof("imports: found %d browsers on this Mac in %v", len(list), took.Round(time.Millisecond))
+			timeline.Infof("imports: found %d browsers on this computer in %v", len(list), took.Round(time.Millisecond))
 			im.send(map[string]any{"t": "browsers", "browsers": list, "passwords": im.passwords != nil})
 		})
 	}()
@@ -502,7 +503,8 @@ func (im *importer) bring(key string, what []string, primaryPassword, keychain s
 			}, im.e)
 		case "passwords":
 			// A Chromium browser's key is in the login keychain, which macOS asks the
-			// person about: the worker waits for the answer, and the step's clock with it.
+			// person about, or in a Linux desktop's keyring, which asks when it is locked:
+			// the worker waits for the answer, and the step's clock with it.
 			if p.UsesKeychain() {
 				r.asking = true
 				im.progress(key, r, s, "asking", nil, nil)
@@ -658,9 +660,13 @@ type wrongKeyError struct {
 	choices []string
 }
 
+// keyStore is what this system calls where a Chromium browser's key is kept: the Mac's
+// keychain, a Linux desktop's keyring.
+var keyStore = map[bool]string{true: "keyring", false: "keychain"}[runtime.GOOS == "linux"]
+
 func (e *wrongKeyError) Error() string {
 	if e.service == "" {
-		return "the keychain's key didn't open them"
+		return "the " + keyStore + "'s key didn't open them"
 	}
 	return "they didn't open with " + e.service
 }
@@ -671,7 +677,7 @@ func passwordError(err error) error {
 	case errors.Is(err, browserdata.ErrPrimaryPassword):
 		return errors.New("the primary password isn't right")
 	case errors.Is(err, browserdata.ErrNoSecret):
-		return errors.New("the keychain didn't give the browser's key")
+		return errors.New("the " + keyStore + " didn't give the browser's key")
 	}
 	return err
 }

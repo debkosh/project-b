@@ -77,7 +77,8 @@ func halfMatches(i KeychainItem, folder string) bool {
 
 // chromiumFolderNames are the folders a Chromium profile's browser may be named after: the
 // browser's folder (the one above the profile when that one has Local State, past "User
-// Data", as Arc's is), then the vendor's above it when that one is in Application Support.
+// Data", as Arc's is), then the vendor's above it when that one is in Application Support,
+// or in Linux's .config.
 func chromiumFolderNames(dir string) []string {
 	d := filepath.Clean(dir)
 	if exists(filepath.Join(filepath.Dir(d), "Local State")) {
@@ -87,7 +88,7 @@ func chromiumFolderNames(dir string) []string {
 		d = filepath.Dir(d)
 	}
 	out := []string{filepath.Base(d)}
-	if vendor := filepath.Dir(d); filepath.Base(filepath.Dir(vendor)) == "Application Support" {
+	if vendor := filepath.Dir(d); filepath.Base(filepath.Dir(vendor)) == "Application Support" || filepath.Base(filepath.Dir(vendor)) == ".config" {
 		out = append(out, filepath.Base(vendor))
 	}
 	return out

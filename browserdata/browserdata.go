@@ -12,6 +12,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -61,6 +62,10 @@ type Counts struct {
 	Passwords int `json:"passwords,omitempty"`
 }
 
+// goos is the system whose folders and keys are read: this one. The tests read a Mac's
+// home on any system.
+var goos = runtime.GOOS
+
 // ErrNotOnThisSystem is what a read that needs macOS returns elsewhere.
 var ErrNotOnThisSystem = errors.New("browserdata: not on this system")
 
@@ -74,36 +79,40 @@ const (
 )
 
 // kind is a browser this package knows: its id and name, the folder under Application
-// Support its profiles are in (Safari's are in Library), and whose files it keeps. A fork
-// keeps its parent's, so another one is a line here and nothing else.
+// Support its profiles are in on a Mac (Safari's are in Library), and whose files it keeps.
+// A fork keeps its parent's, so another one is a line here and nothing else.
 type kind struct {
 	id, name, data string
 	family         family
+	// linux is the folders its profiles are in on Linux, under the home folder: the
+	// browser's own, then a Flatpak's and a snap's, which keep theirs apart. Chromium's
+	// are those Firefox's importer looks in (ChromeMigrationUtils.sys.mjs).
+	linux []string
 	// keychain is the names a Chromium browser keeps its passwords' key under in the login
 	// keychain, "<name> Safe Storage", the first the keychain has taken.
 	keychain []string
 }
 
 var kinds = []kind{
-	{id: "chrome", name: "Chrome", data: "Google/Chrome", family: chromium, keychain: []string{"Chrome"}},
-	{id: "chrome-beta", name: "Chrome Beta", data: "Google/Chrome Beta", family: chromium, keychain: []string{"Chrome", "Chromium"}},
-	{id: "chrome-canary", name: "Chrome Canary", data: "Google/Chrome Canary", family: chromium, keychain: []string{"Chrome", "Chromium"}},
-	{id: "edge", name: "Edge", data: "Microsoft Edge", family: chromium, keychain: []string{"Microsoft Edge"}},
-	{id: "edge-beta", name: "Edge Beta", data: "Microsoft Edge Beta", family: chromium, keychain: []string{"Microsoft Edge"}},
-	{id: "edge-dev", name: "Edge Dev", data: "Microsoft Edge Dev", family: chromium, keychain: []string{"Microsoft Edge"}},
-	{id: "brave", name: "Brave", data: "BraveSoftware/Brave-Browser", family: chromium, keychain: []string{"Brave Browser", "Brave"}},
+	{id: "chrome", name: "Chrome", data: "Google/Chrome", family: chromium, keychain: []string{"Chrome"}, linux: []string{".config/google-chrome", ".var/app/com.google.Chrome/config/google-chrome"}},
+	{id: "chrome-beta", name: "Chrome Beta", data: "Google/Chrome Beta", family: chromium, keychain: []string{"Chrome", "Chromium"}, linux: []string{".config/google-chrome-beta"}},
+	{id: "chrome-canary", name: "Chrome Canary", data: "Google/Chrome Canary", family: chromium, keychain: []string{"Chrome", "Chromium"}, linux: []string{".config/google-chrome-unstable"}},
+	{id: "edge", name: "Edge", data: "Microsoft Edge", family: chromium, keychain: []string{"Microsoft Edge"}, linux: []string{".config/microsoft-edge", ".var/app/com.microsoft.Edge/config/microsoft-edge"}},
+	{id: "edge-beta", name: "Edge Beta", data: "Microsoft Edge Beta", family: chromium, keychain: []string{"Microsoft Edge"}, linux: []string{".config/microsoft-edge-beta"}},
+	{id: "edge-dev", name: "Edge Dev", data: "Microsoft Edge Dev", family: chromium, keychain: []string{"Microsoft Edge"}, linux: []string{".config/microsoft-edge-dev"}},
+	{id: "brave", name: "Brave", data: "BraveSoftware/Brave-Browser", family: chromium, keychain: []string{"Brave Browser", "Brave"}, linux: []string{".config/BraveSoftware/Brave-Browser", ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser", "snap/brave/current/.config/BraveSoftware/Brave-Browser"}},
 	{id: "arc", name: "Arc", data: "Arc/User Data", family: chromium, keychain: []string{"Arc"}},
-	{id: "chromium", name: "Chromium", data: "Chromium", family: chromium, keychain: []string{"Chromium"}},
-	{id: "vivaldi", name: "Vivaldi", data: "Vivaldi", family: chromium, keychain: []string{"Vivaldi"}},
-	{id: "opera", name: "Opera", data: "com.operasoftware.Opera", family: chromium, keychain: []string{"Opera"}},
+	{id: "chromium", name: "Chromium", data: "Chromium", family: chromium, keychain: []string{"Chromium"}, linux: []string{".config/chromium", ".var/app/org.chromium.Chromium/config/chromium", "snap/chromium/common/chromium"}},
+	{id: "vivaldi", name: "Vivaldi", data: "Vivaldi", family: chromium, keychain: []string{"Vivaldi"}, linux: []string{".config/vivaldi", ".var/app/com.vivaldi.Vivaldi/config/vivaldi"}},
+	{id: "opera", name: "Opera", data: "com.operasoftware.Opera", family: chromium, keychain: []string{"Opera"}, linux: []string{".config/opera"}},
 	{id: "opera-gx", name: "Opera GX", data: "com.operasoftware.OperaGX", family: chromium, keychain: []string{"Opera"}},
 	{id: "yandex", name: "Yandex Browser", data: "Yandex/YandexBrowser", family: chromium, keychain: []string{"Yandex"}},
 	{id: "ulaa", name: "Ulaa", data: "Zoho/Ulaa", family: chromium, keychain: []string{"Ulaa"}},
-	{id: "firefox", name: "Firefox", data: "Firefox", family: firefox},
-	{id: "zen", name: "Zen", data: "zen", family: firefox},
-	{id: "librewolf", name: "LibreWolf", data: "librewolf", family: firefox},
-	{id: "waterfox", name: "Waterfox", data: "Waterfox", family: firefox},
-	{id: "floorp", name: "Floorp", data: "Floorp", family: firefox},
+	{id: "firefox", name: "Firefox", data: "Firefox", family: firefox, linux: []string{".mozilla/firefox", ".config/mozilla/firefox", ".var/app/org.mozilla.firefox/.mozilla/firefox", "snap/firefox/common/.mozilla/firefox"}},
+	{id: "zen", name: "Zen", data: "zen", family: firefox, linux: []string{".zen", ".var/app/app.zen_browser.zen/.zen"}},
+	{id: "librewolf", name: "LibreWolf", data: "librewolf", family: firefox, linux: []string{".librewolf", ".var/app/io.gitlab.librewolf-community/.librewolf"}},
+	{id: "waterfox", name: "Waterfox", data: "Waterfox", family: firefox, linux: []string{".waterfox"}},
+	{id: "floorp", name: "Floorp", data: "Floorp", family: firefox, linux: []string{".floorp"}},
 	{id: "safari", name: "Safari", family: safari},
 	// A folder the person chose of a browser this package doesn't know by name: the
 	// Chromium kind or the Firefox kind, named after the folder.
@@ -126,26 +135,49 @@ func kindOf(id string) (kind, bool) {
 	return kind{}, false
 }
 
-// Support is where the browsers keep their folders under the home folder home: the Mac's
-// Application Support.
-func Support(home string) string { return filepath.Join(home, "Library/Application Support") }
+// Support is where most browsers keep their folders under the home folder home: the Mac's
+// Application Support, Linux's .config.
+func Support(home string) string { return support(home, goos) }
+
+func support(home, goos string) string {
+	if goos == "linux" {
+		return filepath.Join(home, ".config")
+	}
+	return filepath.Join(home, "Library/Application Support")
+}
+
+// folders are where the browser's profiles may be under home on goos.
+func (k kind) folders(home, goos string) []string {
+	if goos == "linux" {
+		out := make([]string, len(k.linux))
+		for i, d := range k.linux {
+			out[i] = filepath.Join(home, filepath.FromSlash(d))
+		}
+		return out
+	}
+	if k.data == "" {
+		return nil
+	}
+	return []string{filepath.Join(support(home, goos), k.data)}
+}
 
 // Find lists the browsers with a profile in the home folder home, each with its profiles,
 // in the order this package knows them.
-func Find(home string) []Browser {
+func Find(home string) []Browser { return find(home, goos) }
+
+func find(home, goos string) []Browser {
 	var out []Browser
 	for _, k := range kinds {
-		if k.data == "" && k.family != safari {
-			continue
-		}
-		dir := filepath.Join(Support(home), k.data)
 		var profiles []Profile
-		switch k.family {
-		case chromium:
-			profiles = chromiumProfiles(k.id, dir)
-		case firefox:
-			profiles = firefoxProfiles(k.id, dir)
-		case safari:
+		for _, dir := range k.folders(home, goos) {
+			switch k.family {
+			case chromium:
+				profiles = append(profiles, chromiumProfiles(k.id, dir)...)
+			case firefox:
+				profiles = append(profiles, firefoxProfiles(k.id, dir)...)
+			}
+		}
+		if k.family == safari && goos != "linux" {
 			profiles = safariProfiles(home)
 		}
 		if len(profiles) == 0 {

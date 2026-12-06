@@ -11,9 +11,6 @@ import "C"
 
 import (
 	"errors"
-	"io"
-	"os"
-	"path/filepath"
 	"unsafe"
 )
 
@@ -38,21 +35,14 @@ func (r row) blob(i int) []byte {
 	return C.GoBytes(p, C.sqlite3_column_bytes(r.s, C.int(i)))
 }
 
-// query runs sql on a copy of the database at path, with its write-ahead log, as the
-// browser may have it open, and calls each with every row.
+// query runs sql on a copy of the database at path (copied), with macOS's own SQLite, and
+// calls each with every row.
 func query(path, sql string, each func(row)) error {
-	tmp, err := os.MkdirTemp("", "browserdata-")
+	copyPath, done, err := copied(path)
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(tmp)
-	copyPath := filepath.Join(tmp, filepath.Base(path))
-	if err := copyFile(path, copyPath); err != nil {
-		return err
-	}
-	if err := copyFile(path+"-wal", copyPath+"-wal"); err != nil && !os.IsNotExist(err) {
-		return err
-	}
+	defer done()
 	cpath := C.CString(copyPath)
 	defer C.free(unsafe.Pointer(cpath))
 	var db *C.sqlite3
@@ -78,21 +68,4 @@ func query(path, sql string, each func(row)) error {
 			return errors.New("browserdata: sqlite: " + C.GoString(C.sqlite3_errmsg(db)) + " in " + path)
 		}
 	}
-}
-
-func copyFile(from, to string) error {
-	in, err := os.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(to, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
 }
