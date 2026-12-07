@@ -125,3 +125,31 @@ func TestWithTheWarningOffASiteWithOnlyHTTPLoads(t *testing.T) {
 		t.Fatalf("%q notice %+v", tab.URL, tab.Notice)
 	}
 }
+
+// An http address is never secure: while the address is a site with only http, under its
+// notice or loading after Continue to site, the https page still shown before it doesn't
+// lend it its connection; Go back to that page is secure again, with no word from the
+// engine, whose page never changed.
+func TestAnHTTPAddressIsNeverSecure(t *testing.T) {
+	m := oneWindow(&loadsEngine{})
+	m.SetHTTPSFirst(&fakeHTTPS{warn: true, allowed: map[string]bool{}})
+	id := m.Create(1)
+	m.HandleNavigationStarting(id, 1, "https://good.example.com/")
+	m.HandleNavigationFinished(id, 1, "https://good.example.com/")
+	m.HandleConnectionChanged(id, engine.Connection{State: engine.ConnectionSecure})
+	m.HandleNavigationStarting(id, 2, "http://old.example.com/")
+	m.HandleNavigationStarting(id, 2, "https://old.example.com/")
+	m.HandleHTTPSFailed(id, 2, "http://old.example.com/", engine.HTTPSTimeout)
+	if tab, _ := m.Get(id); tab.Connection != "insecure" || tab.ConnectionNote == "" {
+		t.Fatalf("under the notice: %q %q", tab.Connection, tab.ConnectionNote)
+	}
+	m.NoticeAction(id, "proceed")
+	m.HandleNavigationStarting(id, 3, "http://old.example.com/")
+	if tab, _ := m.Get(id); tab.URL != "http://old.example.com/" || tab.Notice != nil || tab.Connection != "insecure" {
+		t.Fatalf("after Continue, before it commits: %q %+v %q", tab.URL, tab.Notice, tab.Connection)
+	}
+	m.HandleNavigationFinished(id, 4, "https://good.example.com/")
+	if tab, _ := m.Get(id); tab.Connection != "secure" {
+		t.Fatalf("back on the https page: %q", tab.Connection)
+	}
+}

@@ -59,6 +59,11 @@ type Tab struct {
 	// one line, when there is something to say (docs/daily-driver.md).
 	Connection     string `json:"connection,omitempty"`
 	ConnectionNote string `json:"connectionNote,omitempty"`
+	// shownConn and shownNote are the engine's word on the page shown, which changed() makes
+	// Connection: the address can move to an http one before its page commits, after Continue
+	// to site or typing, while the page shown is still the https one before it, and an http
+	// address is never secure.
+	shownConn, shownNote string
 	// Notice is what a shell draws over its page while it has nothing to show (notice.go).
 	Notice *Notice `json:"notice,omitempty"`
 	// Danger is what the dangerous sites' lists say of its page's site, refused or opened
@@ -1444,10 +1449,10 @@ func (m *Manager) HandleConnectionChanged(id engine.TabID, c engine.Connection) 
 	case engine.ConnectionInsecure:
 		state, note = "insecure", connectionNotes[c.Reason]
 	}
-	if t.Connection == state && t.ConnectionNote == note {
+	if t.shownConn == state && t.shownNote == note {
 		return
 	}
-	t.Connection, t.ConnectionNote = state, note
+	t.shownConn, t.shownNote = state, note
 	m.changed(t)
 }
 
@@ -1513,6 +1518,10 @@ func (m *Manager) changed(t *Tab) {
 	}
 	t.Notice = m.noticeOf(t)
 	t.HTTPAllowedUntil = m.httpAllowedUntil(t)
+	t.Connection, t.ConnectionNote = t.shownConn, t.shownNote
+	if strings.HasPrefix(t.URL, "http://") && t.shownConn == "secure" {
+		t.Connection, t.ConnectionNote = "insecure", connectionNotes["not-encrypted"]
+	}
 	for _, f := range m.onChanged {
 		f(*t)
 	}
