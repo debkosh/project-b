@@ -3672,6 +3672,45 @@ def an_untrusted_root():
         adb("shell", "am", "force-stop", PACKAGE)
 
 
+def a_certificate_view():
+    """View certificate on a certificate's warning, in both Mobile shells, the web one and the
+    native one (docs/cert-error-page.md): untrusted-root.badssl.com's warning has it, which
+    opens the certificate that failed in its own sheet, Not valid, with its fields and Copy
+    all, every control 48dp or more; the back key and the sheet's Back each close it, leaving
+    the warning."""
+    warned = lambda: find("shell", text=lambda t: bool(t) and "authority this device trusts" in t)
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        try:
+            launch()
+            go("https://untrusted-root.badssl.com/")
+            until(warned, 30)
+            view = until(lambda: named("shell", "View certificate"), 10)
+            check(shell + ": an untrusted root's warning has View certificate", view is not None, shown_words("shell")[:300])
+            if view is None:
+                continue
+            tap(middle(view))
+            sheet = until(lambda: find("shell", text=lambda t: bool(t) and t.startswith("Not valid")), 10)
+            words = shown_words("shell")
+            check(shell + ": which opens the certificate that failed, Not valid, with its fields and Copy all",
+                  sheet is not None and "Issued to" in words and "SHA-256 fingerprint" in words and named("shell", "Copy all") is not None, words[:300])
+            shot("certificate-sheet-" + shell)
+            # A control the sheet has scrolled out of sight reads 0dp high: it isn't small.
+            small = [t for t in small_targets() if not re.search(r"x0dp$|^\S* 0x", t)]
+            check(shell + ": every control of the certificate's sheet is 48dp or more each way", not small, ", ".join(small))
+            key(4)
+            check(shell + ": the back key closes it, leaving the warning",
+                  until(lambda: find("shell", text=lambda t: bool(t) and t.startswith("Not valid")) is None) is not None and warned() is not None)
+            tap(middle(until(lambda: named("shell", "View certificate"), 10)))
+            until(lambda: find("shell", text=lambda t: bool(t) and t.startswith("Not valid")), 10)
+            tap(middle(see_named("shell", "Back")))
+            check(shell + ": and so does its Back",
+                  until(lambda: find("shell", text=lambda t: bool(t) and t.startswith("Not valid")) is None) is not None and warned() is not None)
+        finally:
+            adb("shell", "am", "force-stop", PACKAGE)
+    use_shell("")
+
+
 def blocking():
     """The block lists on the phone. With our test lists on: an image from ads.blocking.test
     isn't fetched and the site's sheet counts it, while its exception's image is; on
@@ -4642,7 +4681,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_wrong_clock)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print("--- part " + part.__name__, flush=True)
