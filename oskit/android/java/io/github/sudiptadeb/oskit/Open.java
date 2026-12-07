@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.BaseColumns;
+import android.provider.Settings;
 import android.util.Log;
 import java.io.File;
 
@@ -112,6 +113,18 @@ public final class Open {
             Log.i(TAG, "no app opens the link");
             return false;
         }
+    }
+
+    /** Opens Android's Date & time settings, for a clock that is wrong. */
+    static void openDateSettings() {
+        sMain.post(
+                () -> {
+                    try {
+                        OsKit.activity().startActivity(new Intent(Settings.ACTION_DATE_SETTINGS));
+                    } catch (Exception e) {
+                        Log.w(TAG, "no date settings", e);
+                    }
+                });
     }
 
     /** Shows the phone's Downloads: Android has no file manager to select a file in. */

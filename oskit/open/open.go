@@ -40,6 +40,10 @@ type Opener interface {
 	// false; Linux's portal takes any other and asks the person itself when nothing opens it,
 	// so it answers true once the portal has the link.
 	OpenLink(link string, answered func(opened bool))
+	// OpenDateSettings opens the OS's date and time settings, for a clock that is wrong:
+	// System Settings' Date & Time on the Mac, Android's Date & time. Linux has no one place
+	// for them, and does nothing.
+	OpenDateSettings()
 }
 
 // waits are OpenLink's answers to come, by a number that goes to the OS and comes back with

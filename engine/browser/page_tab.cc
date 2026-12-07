@@ -37,6 +37,7 @@
 #include "net/dns/public/resolve_error_info.h"
 #include "net/http/http_connection_info.h"
 #include "net/ssl/ssl_info.h"
+#include "project_b/engine/browser/certificates.h"
 #include "project_b/engine/browser/engine.h"
 #include "project_b/engine/browser/events.h"
 #include "project_b/engine/browser/hooks.h"
@@ -292,6 +293,7 @@ void PageTab::ReportConnection() {
   content::NavigationEntry* entry = contents_->GetController().GetVisibleEntry();
   int32_t state = PB_CONNECTION_NONE;
   std::string reason;
+  std::string chain;
   if (entry) {
     const GURL& url = entry->GetURL();
     const content::SSLStatus& ssl = entry->GetSSL();
@@ -300,6 +302,7 @@ void PageTab::ReportConnection() {
       reason = "not-encrypted";
     } else if (url.SchemeIs(url::kHttpsScheme)) {
       state = PB_CONNECTION_SECURE;
+      chain = CertificateChainJSON(ssl.certificate.get());
       if (net::IsCertStatusError(ssl.cert_status)) {
         state = PB_CONNECTION_INSECURE;
         reason = "certificate";
@@ -312,15 +315,17 @@ void PageTab::ReportConnection() {
       }
     }
   }
-  if (state == connection_ && reason == connection_reason_) {
+  if (state == connection_ && reason == connection_reason_ && chain == connection_chain_) {
     return;
   }
   connection_ = state;
   connection_reason_ = reason;
+  connection_chain_ = chain;
   hooks::Args args;
   args.Int(id_);
   args.Int(state);
   args.Str(reason);
+  args.Str(chain);
   hooks::Fire(PB_EVENT_CONNECTION_CHANGED, args);
 }
 

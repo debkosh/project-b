@@ -1,17 +1,43 @@
 <script setup>
+import { hostName } from '@/names.js';
 import { runNotice } from '@/sdk/notice.js';
+import { onUnmounted, ref, watch } from 'vue';
+import CertificateView from './CertificateView.vue';
+import { pushEscape } from './escape.js';
 
 // Over a page that failed, crashed, was blocked, has a bad certificate or is a dangerous
 // site's, which otherwise shows blank (docs/daily-driver.md, docs/blocking.md): Go's
 // sentence, its second line, and its actions as buttons, the primary one first. An alert,
 // on the bar's colour, filling its place: the caller puts it over the tab's page and marks
-// it the shell's.
-defineProps({ tab: Object });
+// it the shell's. A certificate's notice has View certificate after Go's actions, which shows
+// the certificate that failed over the notice (docs/cert-error-page.md); a wrong clock's has
+// a clock for its mark.
+const props = defineProps({ tab: Object });
+
+const showCert = ref(false);
+watch(() => props.tab.id, () => (showCert.value = false));
+let pop = null;
+watch(showCert, (on) => {
+  if (on) pop = pushEscape(() => (showCert.value = false));
+  else if (pop) (pop(), (pop = null));
+});
+onUnmounted(() => pop && pop());
+const host = () => {
+  try {
+    return hostName(new URL(props.tab.url).origin);
+  } catch {
+    return '';
+  }
+};
 </script>
 
 <template>
   <div class="ui-notice" role="alert" :data-kind="tab.notice.kind">
-    <svg class="ui-notice-mark" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg v-if="tab.notice.kind === 'clock'" class="ui-notice-mark" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="16" cy="16" r="12" />
+      <path d="M16 9v7l4.5 3" />
+    </svg>
+    <svg v-else class="ui-notice-mark" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M16 5 29 27H3z" />
       <path d="M16 13v7M16 23.5v.01" />
     </svg>
@@ -26,6 +52,10 @@ defineProps({ tab: Object });
         :class="{ primary: a.primary }"
         @click="runNotice(tab, a.id)"
       >{{ a.title }}</button>
+    </div>
+    <button v-if="tab.notice.kind === 'certificate' && tab.certificate" type="button" class="ui-notice-link" data-notice-certificate @click="showCert = true">View certificate</button>
+    <div v-if="showCert && tab.certificate" class="ui-notice-cert" role="dialog" aria-label="Certificate">
+      <CertificateView :cert="tab.certificate" :host="host()" @back="showCert = false" />
     </div>
   </div>
 </template>
@@ -77,5 +107,41 @@ defineProps({ tab: Object });
   display: flex;
   gap: 8px;
   margin-top: 12px;
+}
+
+/* View certificate: a quiet link under the answers, a way to look rather than to go on. */
+.ui-notice-link {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: calc(13 * var(--capped-rem) / 16);
+  cursor: pointer;
+}
+
+.ui-notice-link:focus-visible {
+  outline: none;
+  border-radius: 6px;
+  box-shadow: var(--focus-ring);
+}
+
+/* The certificate over the notice, as the site panel shows it, centred in the page's place. */
+.ui-notice-cert {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 360px;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow-float);
+  text-align: left;
 }
 </style>

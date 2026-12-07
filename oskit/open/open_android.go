@@ -67,6 +67,10 @@ func (a *android) AskDefaultBrowser(answered func(bool)) {
 
 func (a *android) OnOpenURLs(opened func(urls []string)) { a.links.set(opened) }
 
+func (a *android) OpenDateSettings() {
+	jni.Do(func(env unsafe.Pointer) { C.oskit_open_date_settings((*C.JNIEnv)(env)) })
+}
+
 func (a *android) OpenLink(link string, answered func(bool)) {
 	id := a.opens.add(answered)
 	c := C.CString(link)

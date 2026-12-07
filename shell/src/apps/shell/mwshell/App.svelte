@@ -22,6 +22,7 @@
   import TranslateCard from './TranslateCard.svelte';
   import TranslateSheet from './TranslateSheet.svelte';
   import SitePasswordsSheet from './SitePasswordsSheet.svelte';
+  import CertificateSheet from './CertificateSheet.svelte';
   import PageDialog from './PageDialog.svelte';
   import PageNotice from './PageNotice.svelte';
   import PasswordBar from './PasswordBar.svelte';
@@ -53,6 +54,8 @@
   // the page), 'bookmark' (the star's panel) or 'folder' (a folder of the bookmarks bar,
   // sheetFolder), 'hold' (what a hold on something gave, held).
   let sheet = $state('');
+  // The sheet the certificate's sheet goes back to: "site", or "" from a notice.
+  let certFrom = $state('');
   let sheetGroup = $state('');
   let sheetFolder = $state('');
   let cardTab = $state(0);
@@ -607,7 +610,7 @@
   <div class="stage">
     <main use:page={go.active}>
       {#if !full && tab.notice}
-        <PageNotice {tab} />
+        <PageNotice {tab} oncertificate={() => ((certFrom = ''), (sheet = 'certificate'))} />
       {:else if !full && !tab.url && !tab.loading}
         {#key tab.id}<NewTab bind:this={newTabPage} onopenall={openAll} onreopen={reopen} onholdlink={holdLink} onholdfolder={holdFolder} {bookmarkRows} ondensity={chooseDensity} />{/key}
       {/if}
@@ -667,11 +670,17 @@
   {#if sheet === 'menu'}
     <MenuSheet {tab} {group} {workspace} onholdhistory={holdHistory} onclose={() => (sheet = '')} onnewtab={(inGroup) => newTab(inGroup ? go.active : 0)} {onsheet} onworkspace={(id) => (workspace = id)} />
   {:else if sheet === 'site' && /^https?:/.test(tab.url || '')}
-    <SiteSheet {tab} onclose={() => (sheet = '')} onpasswords={() => (sheet = 'passwords')} />
+    <SiteSheet {tab} onclose={() => (sheet = '')} onpasswords={() => (sheet = 'passwords')} oncertificate={() => ((certFrom = 'site'), (sheet = 'certificate'))} />
   {:else if sheet === 'translate' && /^https?:/.test(tab.url || '')}
     <!-- The page menu's Translate…: both languages to choose. -->
     {#key tab.id}
       <TranslateSheet {tab} onclose={() => (sheet = '')} />
+    {/key}
+  {:else if sheet === 'certificate' && tab.certificate}
+    <!-- The certificate, from the site sheet's row or a notice's View certificate; Back goes
+         to the site sheet it came from, or closes. -->
+    {#key tab.id}
+      <CertificateSheet {tab} onclose={() => (sheet = '')} onback={() => (sheet = certFrom)} />
     {/key}
   {:else if sheet === 'passwords' && /^https?:/.test(tab.url || '')}
     <!-- The site's saved passwords, from the site sheet's Passwords row. -->
