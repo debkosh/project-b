@@ -64,6 +64,9 @@ type Tab struct {
 	// to site or typing, while the page shown is still the https one before it, and an http
 	// address is never secure.
 	shownConn, shownNote string
+	// Certificate is its https page's certificate, or the one that failed to load it,
+	// worded for the site panel (certificate.go); nil for none.
+	Certificate *Certificate `json:"certificate,omitempty"`
 	// Notice is what a shell draws over its page while it has nothing to show (notice.go).
 	Notice *Notice `json:"notice,omitempty"`
 	// Danger is what the dangerous sites' lists say of its page's site, refused or opened
@@ -118,6 +121,11 @@ type Tab struct {
 	held bool
 	// blank: made with nothing to load, and nothing asked of it since.
 	blank bool
+	// chain is the certificate chain of its page as the engine last reported it, and
+	// insecureReason why the engine called the connection insecure ("certificate", ...).
+	chain          []engine.Cert
+	chainURL       string
+	insecureReason string
 }
 
 // Gate runs before a navigation. Returning false blocks it, and later gates don't run.
@@ -179,7 +187,9 @@ type Manager struct {
 	onTitle    []func(Tab)
 	onDetails  func(engine.TabID, string)
 	onHTTP3Off func(url string)
-	onList     []func()
+	// onDateSettings opens the OS's date and time settings, nil where there are none to open.
+	onDateSettings func()
+	onList         []func()
 	// batching is set while Batch runs, and listed when the list changed meanwhile.
 	batching, listed bool
 	onClosed         []func(Tab)
@@ -190,9 +200,10 @@ type Manager struct {
 	// groupSeq numbers the groups, for their ids.
 	groupSeq int
 	// certificates is each tab's certificate error, until it navigates again; passed is
-	// the hosts whose certificate errors the person chose to pass, until the app quits.
+	// the hosts whose certificate errors the person chose to pass, until the app quits, each
+	// to the reason it had, for the site panel's words.
 	certificates map[engine.TabID]*certificate
-	passed       map[string]bool
+	passed       map[string]string
 	// danger asks whether an address is a dangerous site's (SetDanger); unsafe is each tab's
 	// refused dangerous site, until it navigates again; passedUnsafe the hosts the person
 	// chose to open anyway, with what the lists said of each, until the app quits.
@@ -268,7 +279,7 @@ type window struct {
 // New returns a manager with no windows, on the profile's workspaces and pins.
 func New(eng engine.Engine, w Workspaces, p Pins) *Manager {
 	o := own{Engine: eng, issued: map[engine.TabID]string{}}
-	return &Manager{eng: o, own: o, workspaces: w, pins: p, search: defaultEngine().For, tabs: map[engine.TabID]*Tab{}, windowOf: map[engine.TabID]engine.WindowID{}, windows: map[engine.WindowID]*window{}, certificates: map[engine.TabID]*certificate{}, passed: map[string]bool{}, unsafe: map[engine.TabID]*unsafeSite{}, httpOnly: map[engine.TabID]string{}, passedUnsafe: map[string]Danger{}, waiting: map[engine.TabID]string{}, asked: map[engine.TabID]bool{}}
+	return &Manager{eng: o, own: o, workspaces: w, pins: p, search: defaultEngine().For, tabs: map[engine.TabID]*Tab{}, windowOf: map[engine.TabID]engine.WindowID{}, windows: map[engine.WindowID]*window{}, certificates: map[engine.TabID]*certificate{}, passed: map[string]string{}, unsafe: map[engine.TabID]*unsafeSite{}, httpOnly: map[engine.TabID]string{}, passedUnsafe: map[string]Danger{}, waiting: map[engine.TabID]string{}, asked: map[engine.TabID]bool{}}
 }
 
 // defaultEngine is the engine a manager searches with until SetSearch says another.
@@ -445,6 +456,7 @@ func (m *Manager) OpenPage(w engine.WindowID, page string) engine.TabID {
 		m.loadURL(id, t.URL)
 	}
 	t.Notice = m.noticeOf(t)
+	t.Certificate = m.certificateFor(t)
 	m.Activate(id)
 	return id
 }
@@ -1442,17 +1454,17 @@ func (m *Manager) HandleConnectionChanged(id engine.TabID, c engine.Connection) 
 	if t == nil {
 		return
 	}
-	state, note := "", ""
+	state, note, reason := "", "", ""
 	switch c.State {
 	case engine.ConnectionSecure:
 		state = "secure"
 	case engine.ConnectionInsecure:
-		state, note = "insecure", connectionNotes[c.Reason]
+		state, note, reason = "insecure", connectionNotes[c.Reason], c.Reason
 	}
-	if t.shownConn == state && t.shownNote == note {
+	if t.shownConn == state && t.shownNote == note && t.insecureReason == reason && sameChain(t.chain, c.Chain) && t.chainURL == t.URL {
 		return
 	}
-	t.shownConn, t.shownNote = state, note
+	t.shownConn, t.shownNote, t.insecureReason, t.chain, t.chainURL = state, note, reason, c.Chain, t.URL
 	m.changed(t)
 }
 
@@ -1522,6 +1534,8 @@ func (m *Manager) changed(t *Tab) {
 	if strings.HasPrefix(t.URL, "http://") && t.shownConn == "secure" {
 		t.Connection, t.ConnectionNote = "insecure", connectionNotes["not-encrypted"]
 	}
+	// After Connection, which certificateFor reads.
+	t.Certificate = m.certificateFor(t)
 	for _, f := range m.onChanged {
 		f(*t)
 	}

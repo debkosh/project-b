@@ -165,10 +165,15 @@ func (e *Events) adapter(id Event, l engine.Listener, r *reader) (Value, bool) {
 	case NotificationClosed:
 		l.NotificationClosed(r.str())
 	case ConnectionChanged:
-		l.ConnectionChanged(engine.TabID(r.int()), engine.Connection{State: engine.ConnectionState(r.int()), Reason: r.str()})
+		tab := engine.TabID(r.int())
+		c := engine.Connection{State: engine.ConnectionState(r.int()), Reason: r.str()}
+		c.Chain = chain(r.str())
+		l.ConnectionChanged(tab, c)
 	case CertificateError:
 		tab := engine.TabID(r.int())
-		return yes(l.CertificateError(tab, engine.CertificateError{URL: r.str(), Reason: r.str(), MainFrame: r.bool(), Passable: r.bool()})), true
+		e := engine.CertificateError{URL: r.str(), Reason: r.str(), MainFrame: r.bool(), Passable: r.bool(), OtherHost: r.str()}
+		e.Chain = chain(r.str())
+		return yes(l.CertificateError(tab, e)), true
 	case SparksFor:
 		scripts := l.SparksFor(engine.TabID(r.int()), r.str(), r.bool())
 		if len(scripts) == 0 {
@@ -216,4 +221,16 @@ func devTools(l engine.Listener, r *reader) (Value, bool) {
 		b, _ = json.Marshal(map[string]any{"error": map[string]any{"code": -32603, "message": err.Error()}})
 	}
 	return Value{S: string(b)}, true
+}
+
+// chain reads a certificate chain the engine sent as JSON, nil for "" or one it can't read.
+func chain(s string) []engine.Cert {
+	if s == "" {
+		return nil
+	}
+	var c []engine.Cert
+	if json.Unmarshal([]byte(s), &c) != nil {
+		return nil
+	}
+	return c
 }

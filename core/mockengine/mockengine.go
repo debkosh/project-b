@@ -5,6 +5,8 @@
 package mockengine
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"maps"
 	"net/url"
@@ -120,8 +122,9 @@ type Engine struct {
 	blocker        unsafe.Pointer
 	blockerChanges int
 	blockingOff    []string
-	// badCerts is the hosts a test gave a bad certificate. Main thread.
-	badCerts map[string]bool
+	// badCerts is the hosts a test gave a bad certificate, each to why it is bad, as
+	// engine.CertificateError says it. Main thread.
+	badCerts map[string]string
 	// httpOnly is the hosts a test gave no https: an upgraded navigation's try fails
 	// there. Main thread.
 	httpOnly map[string]bool
@@ -1204,12 +1207,17 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 			// value is down or up, as a page that scrolls makes content say.
 			e.listener.ScrollDirectionChanged(shown, value == "down")
 		case "certificate":
-			// The page goes to value, whose host has an expired certificate from now on.
-			if e.badCerts == nil {
-				e.badCerts = map[string]bool{}
+			// The page goes to value, whose host has a bad certificate from now on: expired, or
+			// for the reason value starts with, "wrong-host https://example.test/".
+			reason, u, ok := strings.Cut(value, " ")
+			if !ok {
+				reason, u = "expired", value
 			}
-			e.badCerts[hostOf(value)] = true
-			e.navigate(shown, value)
+			if e.badCerts == nil {
+				e.badCerts = map[string]string{}
+			}
+			e.badCerts[hostOf(u)] = reason
+			e.navigate(shown, u)
 		case "httpOnly":
 			// The page goes to value, an http address whose host has no https from now on.
 			if e.httpOnly == nil {
@@ -1375,8 +1383,12 @@ func (e *Engine) load(id engine.TabID, u string, commit func(t *tab, at string))
 			// the address is the tab's entry all the same, as content's error page is, so a
 			// reload asks again.
 			insecure := false
-			if e.badCerts[hostOf(u)] {
-				if !e.listener.CertificateError(id, engine.CertificateError{URL: u, Reason: "expired", MainFrame: true, Passable: true}) {
+			if reason := e.badCerts[hostOf(u)]; reason != "" {
+				ce := engine.CertificateError{URL: u, Reason: reason, MainFrame: true, Passable: true, Chain: mockChain(hostOf(u), reason)}
+				if reason == "wrong-host" {
+					ce.OtherHost = otherName(hostOf(u))
+				}
+				if !e.listener.CertificateError(id, ce) {
 					commit(t, u)
 					t.current = u
 					t.state = "failed"
@@ -1396,7 +1408,7 @@ func (e *Engine) load(id engine.TabID, u string, commit func(t *tab, at string))
 			e.listener.HistoryChanged(id, t.pos > 0, t.pos < len(t.history)-1)
 			e.listener.NavigationFinished(id, nav, u)
 			if insecure {
-				e.listener.ConnectionChanged(id, engine.Connection{State: engine.ConnectionInsecure, Reason: "certificate"})
+				e.listener.ConnectionChanged(id, engine.Connection{State: engine.ConnectionInsecure, Reason: "certificate", Chain: mockChain(hostOf(u), e.badCerts[hostOf(u)])})
 			} else {
 				e.listener.ConnectionChanged(id, connectionOf(u))
 			}
@@ -1503,9 +1515,44 @@ func (f *Feed) Publish(msg []byte) {
 func connectionOf(u string) engine.Connection {
 	switch {
 	case strings.HasPrefix(u, "https://"):
-		return engine.Connection{State: engine.ConnectionSecure}
+		return engine.Connection{State: engine.ConnectionSecure, Chain: mockChain(hostOf(u), "")}
 	case strings.HasPrefix(u, "http://"):
 		return engine.Connection{State: engine.ConnectionInsecure, Reason: "not-encrypted"}
 	}
 	return engine.Connection{}
+}
+
+// mockChain is the certificate chain the mock gives an https host: its own, issued by
+// Example Issuing CA, issued by Example Root CA. An expired one ended 12 April 2015; any other
+// runs from 30 days ago for 90 days. A wrong host's is for its other name.
+func mockChain(host, reason string) []engine.Cert {
+	day := func(t time.Time) float64 { return float64(t.Unix()) }
+	from, until := time.Now().AddDate(0, 0, -30), time.Now().AddDate(0, 0, 60)
+	if reason == "expired" {
+		from, until = time.Date(2015, 4, 9, 12, 0, 0, 0, time.UTC), time.Date(2015, 4, 12, 23, 59, 59, 0, time.UTC)
+	}
+	name := host
+	if reason == "wrong-host" {
+		name = otherName(host)
+	}
+	sum := func(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
+	return []engine.Cert{
+		{Subject: name, Issuer: "Example Issuing CA", IssuerOrg: "Example Trust", NotBefore: day(from), NotAfter: day(until),
+			Serial: sum("serial " + name)[:32], SHA256: sum(name), Key: "ecdsa", KeyBits: 256, Names: []string{name, "*." + name}},
+		{Subject: "Example Issuing CA", SubjectOrg: "Example Trust", Issuer: "Example Root CA", IssuerOrg: "Example Trust",
+			NotBefore: day(time.Date(2024, 3, 13, 0, 0, 0, 0, time.UTC)), NotAfter: day(time.Date(2027, 3, 12, 23, 59, 59, 0, time.UTC)),
+			Serial: sum("serial issuing")[:32], SHA256: sum("issuing"), Key: "ecdsa", KeyBits: 384},
+		{Subject: "Example Root CA", SubjectOrg: "Example Trust", Issuer: "Example Root CA", IssuerOrg: "Example Trust",
+			NotBefore: day(time.Date(2015, 6, 4, 11, 4, 38, 0, time.UTC)), NotAfter: day(time.Date(2035, 6, 4, 11, 4, 38, 0, time.UTC)),
+			Serial: sum("serial root")[:32], SHA256: sum("root"), Key: "rsa", KeyBits: 4096},
+	}
+}
+
+// otherName is host's www. name, or its name without www.: the name a wrong host's
+// certificate is for in the mock, as Chromium's www match finds.
+func otherName(host string) string {
+	if strings.HasPrefix(host, "www.") {
+		return strings.TrimPrefix(host, "www.")
+	}
+	return "www." + host
 }

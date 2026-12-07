@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"projectb/engine"
@@ -196,7 +197,7 @@ func (r *adapterRecorder) NotificationShown(n engine.Notification) bool {
 }
 func (r *adapterRecorder) NotificationClosed(id string) { r.note("closed " + id) }
 func (r *adapterRecorder) CertificateError(tab engine.TabID, e engine.CertificateError) bool {
-	r.note(fmt.Sprintf("certificate %d %s %s main=%v passable=%v", tab, e.URL, e.Reason, e.MainFrame, e.Passable))
+	r.note(fmt.Sprintf("certificate %d %s %s main=%v passable=%v other=%s chain=%s", tab, e.URL, e.Reason, e.MainFrame, e.Passable, e.OtherHost, chainNames(e.Chain)))
 	return false
 }
 func (r *adapterRecorder) HTTPSFailed(engine.TabID, int64, string, engine.HTTPSWhy) bool {
@@ -216,7 +217,7 @@ func (r *adapterRecorder) PrintRequested(tab engine.TabID) bool {
 	return true
 }
 func (r *adapterRecorder) ConnectionChanged(tab engine.TabID, c engine.Connection) {
-	r.note(fmt.Sprintf("connection %d %d %s", tab, c.State, c.Reason))
+	r.note(fmt.Sprintf("connection %d %d %s chain=%s", tab, c.State, c.Reason, chainNames(c.Chain)))
 }
 func (r *adapterRecorder) DevToolsCommand(method string, params []byte) (any, error) {
 	r.note("devtools " + method + " " + string(params))
@@ -321,23 +322,38 @@ func TestNotificationsReachTheListener(t *testing.T) {
 	}
 }
 
+// The chain comes as the engine's JSON (engine/browser/certificates.h); "" and JSON Go can't
+// read are no chain.
 func TestAConnectionChangeReachesTheListener(t *testing.T) {
 	h, r := wired(t)
-	h.Dispatch(ConnectionChanged, pack(3, int(engine.ConnectionInsecure), "certificate"))
-	if !reflect.DeepEqual(r.got, []string{"connection 3 2 certificate"}) {
+	h.Dispatch(ConnectionChanged, pack(3, int(engine.ConnectionInsecure), "certificate", chainJSON))
+	h.Dispatch(ConnectionChanged, pack(3, int(engine.ConnectionSecure), "", ""))
+	h.Dispatch(ConnectionChanged, pack(3, int(engine.ConnectionSecure), "", "{"))
+	want := []string{"connection 3 2 certificate chain=a.test<Example CA(4A7F)", "connection 3 1  chain=", "connection 3 1  chain="}
+	if !reflect.DeepEqual(r.got, want) {
 		t.Fatalf("got %v", r.got)
 	}
 }
 
 func TestACertificateErrorAsksTheListener(t *testing.T) {
 	h, r := wired(t)
-	v, ok := h.Dispatch(CertificateError, pack(3, "https://old.test/", "expired", true, true))
+	v, ok := h.Dispatch(CertificateError, pack(3, "https://a.test/", "wrong-host", true, true, "www.a.test", chainJSON))
 	if !ok || v.I != 0 {
 		t.Fatalf("answered %v %v", ok, v)
 	}
-	if !reflect.DeepEqual(r.got, []string{"certificate 3 https://old.test/ expired main=true passable=true"}) {
+	if !reflect.DeepEqual(r.got, []string{"certificate 3 https://a.test/ wrong-host main=true passable=true other=www.a.test chain=a.test<Example CA(4A7F)"}) {
 		t.Fatalf("got %v", r.got)
 	}
+}
+
+const chainJSON = `[{"subject":"a.test","issuer":"Example CA","notBefore":1,"notAfter":2,"serial":"01","sha256":"4A7F","key":"ecdsa","keyBits":256,"names":["a.test"]}]`
+
+func chainNames(c []engine.Cert) string {
+	var b strings.Builder
+	for _, e := range c {
+		fmt.Fprintf(&b, "%s<%s(%s)", e.Subject, e.Issuer, e.SHA256)
+	}
+	return b.String()
 }
 
 func TestAFrameAsksForItsSparksAndAnAdBlockIsTold(t *testing.T) {

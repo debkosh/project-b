@@ -18,6 +18,8 @@ type Fake struct {
 	noApps bool
 	// gone are the files Exists says aren't there.
 	gone map[string]bool
+	// dateSettings is how many times OpenDateSettings ran.
+	dateSettings int
 }
 
 var _ Opener = (*Fake)(nil)
@@ -96,3 +98,8 @@ func (f *Fake) Links() []string {
 	return append([]string(nil), f.links...)
 }
 func (f *Fake) NoApps(none bool) { f.mu.Lock(); f.noApps = none; f.mu.Unlock() }
+
+func (f *Fake) OpenDateSettings() { f.mu.Lock(); f.dateSettings++; f.mu.Unlock() }
+
+// DateSettingsOpened is how many times OpenDateSettings ran.
+func (f *Fake) DateSettingsOpened() int { f.mu.Lock(); defer f.mu.Unlock(); return f.dateSettings }

@@ -62,6 +62,7 @@ func (s *System) FileExists(path string) bool { return s.opener.Exists(path) }
 func (s *System) OpenLink(link string, answered func(bool)) {
 	s.opener.OpenLink(link, answered)
 }
+func (s *System) OpenDateSettings()                     { s.opener.OpenDateSettings() }
 func (s *System) IsDefaultBrowser() bool                { return s.opener.IsDefaultBrowser() }
 func (s *System) AskDefaultBrowser(answered func(bool)) { s.opener.AskDefaultBrowser(answered) }
 func (s *System) MediaAllowed(kind string) bool         { return s.media.Allowed(kind) }
