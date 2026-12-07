@@ -128,7 +128,9 @@ family and line height on the root, the 14px on `body`.
 | 12px | 400 | Secondary lines: versions, descriptions |
 | 9px | 600 | An extension's badge only |
 
-No monospace in the UI. Code-like strings (a permission name, a host) are body text.
+No monospace in the UI. Code-like strings (a permission name, a host) are body text. Two
+exceptions: a password once shown, and a certificate's serial number and fingerprint, hex in
+colon pairs that a person compares in columns ([cert-error-page.md](cert-error-page.md)).
 
 ### Android's font size
 

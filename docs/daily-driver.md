@@ -743,14 +743,20 @@ page and sends `noticeAction {id, action}`, the tab's id; Go does it. The notice
 the tab loads anything.
 
 **A bad certificate.** The engine asks Go about each certificate error, in our own terms
-(`PB_EVENT_CERTIFICATE_ERROR`, 45: the tab, the address, why, one of `expired`, `untrusted`,
-`wrong-host`, `revoked` or `invalid`, and whether it may be passed; answered at once, allow
-or refuse). Go refuses, so the page doesn't load, and the tab's notice is the warning. Where
-the error may be passed (content says not for a site that demands a valid certificate, as
-HSTS sites do), the notice offers Open anyway: Go then allows that host's certificate
-errors until the app quits, kept nowhere, and loads the page again. A page opened that way
-is `insecure` for `certificate` ([the connection](#permissions)), so the address field's
-slot and the site's view say so for as long as it shows.
+(`PB_EVENT_CERTIFICATE_ERROR`, 45: the tab, the address, why, whether it may be passed, the
+www. name the certificate is for and the chain; answered allow or refuse). Why is Chromium's
+classification (`components/ssl_errors`), one of `expired`, `not-yet-valid`, `clock-behind`,
+`clock-ahead`, `untrusted`, `wrong-host`, `revoked`, `weak`, `interception` or `invalid`;
+a date error is answered once this device's clock is checked against the network's time,
+so a wrong clock isn't called the site's fault ([cert-error-page.md](cert-error-page.md)).
+Go refuses, so the page doesn't load, and the tab's notice is the warning. Where the error
+may be passed (content says not for a site that demands a valid certificate, as HSTS sites
+do, nor for a revoked one or interception software's), the notice offers Open anyway: Go
+then allows that host's certificate errors until the app quits, kept nowhere, and loads the
+page again. A wrong clock's notice, kind `clock`, offers Set date and time and Try again and
+never Open anyway; a wrong host's offers Go to the www. name first. A page opened anyway is
+`insecure` for `certificate` ([the connection](#permissions)), so the address field's slot
+and the site's view say so for as long as it shows, and its certificate says why.
 
 **The shell.** In Standard the notice fills the page's area, on the bar's colour: an icon,
 the title, the detail in the muted colour, and the actions as buttons, the primary one
