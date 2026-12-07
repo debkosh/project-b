@@ -223,7 +223,7 @@ const sectionList = () => [
     id: 'privacy',
     label: 'Privacy and sites',
     icon: 'privacy',
-    cards: [{ heading: 'Protection', rows: ['blockAds', 'warnDangerous', 'blockLists'] }, ['clearData', 'clearOnQuit', 'sites'], ['secureDns', 'dnsProvider', 'dnsCustom']],
+    cards: [{ heading: 'Protection', rows: ['blockAds', 'warnDangerous', 'blockLists'] }, ['clearData', 'clearOnQuit', 'sites'], ['secureDns', 'dnsProvider', 'dnsCustom', 'warnHttp']],
     summary: () => [state.prefs.blockAds ? 'Ads blocked' : 'Ads shown', lists.sites.summary()].filter((x) => x).join(' · '),
   },
   {

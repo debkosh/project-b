@@ -31,6 +31,10 @@ func (r *recorder) NavigationFailed(tab engine.TabID, nav int64, url string, why
 	r.note("failed %d %d %s %s %s %s %v", tab, nav, url, why, code, d.Connection, d.Chain)
 }
 func (r *recorder) NetLogFinished(path string) { r.note("netlog %s", path) }
+func (r *recorder) HTTPSFailed(tab engine.TabID, nav int64, url string, why engine.HTTPSWhy) bool {
+	r.note("https failed %d %d %s %s", tab, nav, url, why)
+	return url == "http://old.example/"
+}
 func (r *recorder) HistoryChanged(tab engine.TabID, back, forward bool) {
 	r.note("history %d %v %v", tab, back, forward)
 }
@@ -143,14 +147,27 @@ func TestTheGateAnswersWithTheAppsDecision(t *testing.T) {
 	for _, c := range []struct {
 		answer engine.Navigation
 		want   int64
-	}{{engine.NavigationProceed, 1}, {engine.NavigationBlock, 0}, {engine.NavigationElsewhere, 2}} {
+	}{{engine.NavigationProceed, 1}, {engine.NavigationBlock, 0}, {engine.NavigationElsewhere, 2}, {engine.NavigationUpgrade, 3}} {
 		r.answer = c.answer
 		if v, ok := e.Dispatch(NavigationStarting, args); !ok || v.I != c.want {
 			t.Fatalf("for %v: %v %v", c.answer, v, ok)
 		}
 	}
-	if len(r.got) != 3 || r.got[0] != "starting 2 41 https://blocked.test/" {
+	if len(r.got) != 4 || r.got[0] != "starting 2 41 https://blocked.test/" {
 		t.Fatalf("got %q", r.got)
+	}
+}
+
+// An upgraded navigation's failed https try asks the app, with its http address and why;
+// its answer is the event's.
+func TestAFailedHTTPSTryAsksTheApp(t *testing.T) {
+	e, r := listening()
+	for u, want := range map[string]int64{"http://old.example/": 1, "http://shop.example/": 0} {
+		r.got = nil
+		v, ok := e.Dispatch(HTTPSFailed, []Value{i(4), i(9), s(u), s("certificate")})
+		if !ok || v.I != want || len(r.got) != 1 || r.got[0] != "https failed 4 9 "+u+" certificate" {
+			t.Fatalf("%s: %v %v %q", u, v, ok, r.got)
+		}
 	}
 }
 

@@ -80,6 +80,9 @@ type Tab struct {
 	// has one tab for a pin at most, and its pinned tabs come first in its order, in the
 	// pins' order. A pinned tab is in no group.
 	Pin string `json:"pin,omitempty"`
+	// HTTPAllowedUntil is when its http page's host stops being allowed over http with no
+	// warning (https.go), in Unix milliseconds, 0 for one that isn't.
+	HTTPAllowedUntil int64 `json:"httpAllowedUntil,omitempty"`
 	// Typed says the navigation that just committed was of an address the person typed or
 	// chose after typing (Typed). Only OnNavigationFinished's subscribers see it set.
 	Typed bool `json:"-"`
@@ -203,6 +206,10 @@ type Manager struct {
 	typing bool
 	// fromApp says the loads asked for now are of links another app sent (FromApp).
 	fromApp bool
+	// httpsFirst is HTTPS first's policy (https.go), and httpOnly each tab's http address
+	// whose https try failed, stopped for its notice to ask, until it navigates again.
+	httpsFirst HTTPSFirst
+	httpOnly   map[engine.TabID]string
 }
 
 // Typed runs f, whose loads are of an address the person typed in an address field and
@@ -256,7 +263,7 @@ type window struct {
 // New returns a manager with no windows, on the profile's workspaces and pins.
 func New(eng engine.Engine, w Workspaces, p Pins) *Manager {
 	o := own{Engine: eng, issued: map[engine.TabID]string{}}
-	return &Manager{eng: o, own: o, workspaces: w, pins: p, search: defaultEngine().For, tabs: map[engine.TabID]*Tab{}, windowOf: map[engine.TabID]engine.WindowID{}, windows: map[engine.WindowID]*window{}, certificates: map[engine.TabID]*certificate{}, passed: map[string]bool{}, unsafe: map[engine.TabID]*unsafeSite{}, passedUnsafe: map[string]Danger{}, waiting: map[engine.TabID]string{}, asked: map[engine.TabID]bool{}}
+	return &Manager{eng: o, own: o, workspaces: w, pins: p, search: defaultEngine().For, tabs: map[engine.TabID]*Tab{}, windowOf: map[engine.TabID]engine.WindowID{}, windows: map[engine.WindowID]*window{}, certificates: map[engine.TabID]*certificate{}, passed: map[string]bool{}, unsafe: map[engine.TabID]*unsafeSite{}, httpOnly: map[engine.TabID]string{}, passedUnsafe: map[string]Danger{}, waiting: map[engine.TabID]string{}, asked: map[engine.TabID]bool{}}
 }
 
 // defaultEngine is the engine a manager searches with until SetSearch says another.
@@ -929,6 +936,11 @@ func (m *Manager) Navigate(w engine.WindowID, text string) {
 		m.eng.Reload(id)
 		return
 	}
+	// An http address typed in full loads over http as typed, its host allowed in the tab's
+	// workspace (https.go), as Chrome takes a typed scheme to be meant.
+	if t := m.tabs[id]; t != nil && t.Page == "" && m.httpsFirst != nil && strings.HasPrefix(strings.ToLower(strings.TrimSpace(text)), "http://") {
+		m.httpsFirst.Allow(t.Workspace, u)
+	}
 	m.loadURL(id, u)
 }
 
@@ -1260,6 +1272,7 @@ func (m *Manager) HandleNavigationStarting(id engine.TabID, nav int64, u string)
 	t.URL, t.Error, t.ErrorCode, t.Crashed, t.Danger = address(u), "", "", false, nil
 	delete(m.certificates, id)
 	delete(m.unsafe, id)
+	delete(m.httpOnly, id)
 	if t.Page == "" && !m.allowed(u) {
 		t.Blocked, t.Loading = true, false
 		m.changed(t)
@@ -1273,7 +1286,7 @@ func (m *Manager) HandleNavigationStarting(id engine.TabID, nav int64, u string)
 	t.shownTitle, t.shownFavicon = t.Title, t.Favicon
 	t.Blocked, t.Title, t.Favicon, t.Progress = false, "", "", 0
 	m.changed(t)
-	return engine.NavigationProceed
+	return m.httpsAnswer(t, u)
 }
 
 // allowed runs the gates, in order, until one says no.
@@ -1499,6 +1512,7 @@ func (m *Manager) changed(t *Tab) {
 		return
 	}
 	t.Notice = m.noticeOf(t)
+	t.HTTPAllowedUntil = m.httpAllowedUntil(t)
 	for _, f := range m.onChanged {
 		f(*t)
 	}

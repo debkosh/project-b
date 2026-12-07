@@ -245,6 +245,9 @@ func (p *Picker) AdBlocked(engine.TabID)                                      {}
 func (p *Picker) PrintRequested(engine.TabID) bool                            { return false }
 func (p *Picker) PageScriptMessage(int, engine.FormFrame, string, string)     {}
 
+// The picker loads no site.
+func (p *Picker) HTTPSFailed(engine.TabID, int64, string, engine.HTTPSWhy) bool { return false }
+
 // The picker shows no notifications.
 func (p *Picker) NotificationShown(engine.Notification) bool { return false }
 func (p *Picker) NotificationClosed(string)                  {}

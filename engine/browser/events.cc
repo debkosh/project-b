@@ -7,10 +7,12 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "project_b/engine/browser/hooks.h"
+#include "project_b/engine/browser/https_first.h"
 #include "project_b/engine/browser/page_tab.h"
 #include "project_b/engine/common/block_rules.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/base/page_transition_types.h"
+#include "url/url_constants.h"
 
 namespace project_b {
 namespace events {
@@ -118,7 +120,15 @@ void OutsideLink(content::WebContents* contents, const GURL& url) {
 }
 
 Gate::Gate(content::NavigationThrottleRegistry& registry)
-    : content::NavigationThrottle(registry) {}
+    : content::NavigationThrottle(registry),
+      contents_(registry.GetNavigationHandle().GetWebContents()
+                    ? registry.GetNavigationHandle().GetWebContents()->GetWeakPtr()
+                    : nullptr),
+      nav_(registry.GetNavigationHandle().GetNavigationId()) {}
+
+Gate::~Gate() {
+  https_first::Forget(contents_.get(), nav_);
+}
 
 content::NavigationThrottle::ThrottleCheckResult Gate::WillStartRequest() {
   return Ask(/*redirect=*/false);
@@ -156,6 +166,22 @@ content::NavigationThrottle::ThrottleCheckResult Gate::Ask(bool redirect) {
   if (!handle->IsInPrimaryMainFrame()) {
     return block_rules::Blocks(handle->GetURL()) ? BLOCK_REQUEST : PROCEED;
   }
+  content::WebContents* contents = handle->GetWebContents();
+  // A failed https try back at its http address: Go says whether it loads over http, or
+  // stops for its notice to ask.
+  https_first::Try* tried = https_first::Find(contents, nav_);
+  if (redirect && tried && tried->fell && handle->GetURL() == tried->fallback) {
+    tried->fell = false;
+    handle->CancelNavigationTimeout();
+    hooks::Args failed;
+    failed.Int(tab);
+    failed.Int(handle->GetNavigationId());
+    failed.Str(tried->fallback.spec());
+    failed.Str(tried->why);
+    PBValue http;
+    return hooks::Ask(PB_EVENT_HTTPS_FAILED, failed, &http) && http.i ? PROCEED
+                                                                       : BLOCK_REQUEST;
+  }
   hooks::Args args;
   args.Int(tab);
   args.Int(handle->GetNavigationId());
@@ -166,6 +192,15 @@ content::NavigationThrottle::ThrottleCheckResult Gate::Ask(bool redirect) {
   }
   switch (result.i) {
     case PB_NAVIGATION_PROCEED:
+      // The https try under way gets its time; then it fails, and falls back.
+      if (tried && tried->upgraded && handle->GetURL().SchemeIs(url::kHttpsScheme)) {
+        handle->SetNavigationTimeout(https_first::kFallbackDelay);
+      }
+      return PROCEED;
+    case PB_NAVIGATION_UPGRADE:
+      if (handle->GetURL().SchemeIs(url::kHttpScheme)) {
+        https_first::Want(contents, nav_, handle->GetURL());
+      }
       return PROCEED;
     case PB_NAVIGATION_ELSEWHERE:
       return CANCEL_AND_IGNORE;

@@ -1140,6 +1140,21 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   }
   await searchBox.fill('');
 
+  // Warn before sites without HTTPS (docs/https-first.md): on by default, under Secure DNS,
+  // saved off and on, and found by what people call it.
+  await show('warnHttp');
+  const warnHttp = page.getByRole('switch', { name: /Warn before sites without HTTPS/ });
+  check('Warn before sites without HTTPS is on by default', await warnHttp.isChecked());
+  await warnHttp.click();
+  check('off, it is saved', await until(() => prefsFile().warnHttp === false));
+  await warnHttp.click();
+  check('and on again', await until(() => prefsFile().warnHttp === true));
+  for (const w of ['https-only', 'secure connections']) {
+    await searchBox.fill(w);
+    check(`searching "${w}" finds Warn before sites without HTTPS`, await until(() => warnHttp.isVisible()));
+  }
+  await searchBox.fill('');
+
   // Clear browsing data asks from when, all time to start, and what goes: history, cookies
   // and site data, and the cache ticked, History saying how many pages; Escape clears nothing.
   await show('clearData');

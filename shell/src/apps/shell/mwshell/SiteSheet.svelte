@@ -1,6 +1,6 @@
 <script>
   import { state as go } from '@/sdk/svelte.svelte.js';
-  import { linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSite, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, siteTranslate, sparkNames, translateChoices } from '@/sdk/sites.js';
+  import { forgetHttpAllowed, httpAllowedUntil, linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSite, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, siteTranslate, sparkNames, translateChoices } from '@/sdk/sites.js';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
 
@@ -8,7 +8,8 @@
   // connection; the ad blocker, with what it kept from this page; whether sparks run on the
   // site; links to other sites; pop-ups, with those blocked on this page and Open it;
   // Translate, Offer or Never;
-  // the permissions the site has set; HTTP/3; and Details, to settings. A choice is a small
+  // the permissions the site has set; an http site allowed without HTTPS, with Remove;
+  // HTTP/3; and Details, to settings. A choice is a small
   // switch on its row's right, and a permission's state a status word in --muted
   // (docs/design-system.md). Every change goes to Go,
   // which answers with the site's settings. Under its name, while the site has saved
@@ -156,8 +157,14 @@
       {/each}
     </div>
   {/if}
-  <!-- HTTP/3 is about the connection, not a permission: a rule sets it apart, as the
-       desktop's panel does. -->
+  <!-- A site allowed without HTTPS (docs/https-first.md), and HTTP/3, are about the
+       connection, not permissions: a rule sets each apart, as the desktop's panel does. -->
+  {#if httpAllowedUntil(tab)}
+    <div class="row connection" data-site-http-allowed>
+      <span class="text"><span>Allowed without HTTPS</span><small>{httpAllowedUntil(tab)}</small></span>
+      <button type="button" class="settings" onclick={() => forgetHttpAllowed(tab)}>Remove</button>
+    </div>
+  {/if}
   {#if http3}
     <label class="row connection">
       <span class="text"><span>Use HTTP/3</span>{#if http3.value === 'off'}<small id="site-http3-note">This site loads without HTTP/3</small>{/if}</span>

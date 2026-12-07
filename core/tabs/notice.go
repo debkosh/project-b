@@ -14,7 +14,8 @@ import (
 
 // Notice is what a tab shows in place of its page.
 type Notice struct {
-	// Kind is "failed", "crashed", "blocked", "certificate" or "unsafe".
+	// Kind is "failed", "crashed", "blocked", "certificate", "unsafe" or "http", a site with
+	// only http (https.go).
 	Kind string `json:"kind"`
 	// Title is one plain sentence; Detail a second line, "" for none.
 	Title   string         `json:"title"`
@@ -114,7 +115,8 @@ func (m *Manager) noticeOf(t *Tab) *Notice {
 	if u != nil && u.url != t.URL {
 		u = nil
 	}
-	if t.URL == "" || t.Loading || !(t.Crashed || t.Blocked || t.Error != "" || u != nil) {
+	h := m.httpOnly[t.ID] != "" && m.httpOnly[t.ID] == t.URL
+	if t.URL == "" || t.Loading || !(t.Crashed || t.Blocked || t.Error != "" || u != nil || h) {
 		return nil
 	}
 	// The name the person reads; hostOf stays the key of what they passed.
@@ -125,6 +127,9 @@ func (m *Manager) noticeOf(t *Tab) *Notice {
 	switch {
 	case u != nil:
 		n.Kind, n.Title, n.Detail = "unsafe", host+unsafeTitles[u.Kind], u.List+" lists it as a "+u.Kind+" site."
+		back.Primary = true
+	case h:
+		n.Kind, n.Title, n.Detail = "http", host+httpTitle, httpDetail
 		back.Primary = true
 	case t.Blocked:
 		n.Kind, n.Title = "blocked", host+" is blocked"
@@ -167,6 +172,9 @@ func (m *Manager) noticeOf(t *Tab) *Notice {
 	}
 	if n.Kind == "certificate" && c.passable || n.Kind == "unsafe" {
 		n.Actions = append(n.Actions, NoticeAction{ID: "proceed", Title: "Open anyway"})
+	}
+	if n.Kind == "http" {
+		n.Actions = append(n.Actions, NoticeAction{ID: "proceed", Title: "Continue to site"})
 	}
 	if (n.Kind == "failed" || n.Kind == "crashed") && m.onDetails != nil {
 		n.Actions = append(n.Actions, NoticeAction{ID: "details", Title: "Details"})
@@ -214,6 +222,14 @@ func (m *Manager) NoticeAction(id engine.TabID, action string) {
 	case "close":
 		m.Close(id)
 	case "proceed":
+		// A site with only http is allowed in the tab's workspace, kept for 15 days, and its
+		// address loads again, now over http.
+		if t.Notice.Kind == "http" {
+			u := m.httpOnly[id]
+			m.httpsFirst.Allow(t.Workspace, u)
+			m.loadURL(id, u)
+			return
+		}
 		// This host passes until the app quits; kept nowhere.
 		if t.Notice.Kind == "unsafe" {
 			// The refused navigation left no entry of its own to reload, so its address

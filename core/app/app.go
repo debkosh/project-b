@@ -17,6 +17,7 @@ import (
 	"projectb/fetch"
 	"projectb/flags"
 	"projectb/history"
+	"projectb/httpsfirst"
 	"projectb/keys"
 	"projectb/later"
 	"projectb/passkeys"
@@ -165,6 +166,8 @@ type App struct {
 	Fetches *fetch.Manager
 	// Sites is each site's settings, what it may use among them, and the prompts open for the rest.
 	Sites *sites.Manager
+	// HTTPAllowed is the hosts allowed over http, by workspace (https_first.go).
+	HTTPAllowed *httpsfirst.Allowed
 	// Sparks are the person's scripts for pages (docs/site-features.md).
 	Sparks *sparks.Manager
 	// Blocking is the block lists, the ad blocker's and Safe Browsing's (docs/blocking.md).
@@ -376,6 +379,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Settings.OnRelaunch(func() { relaunch.Self(); a.quit() })
 	a.Settings.AddPart(a.workspaceSettingsPart(e))
 	a.startSites(e, cfg.ProfileDir)
+	a.startHTTPSFirst(cfg.ProfileDir)
 	a.startBlocking(e, cfg)
 	a.startTranslate(e, cfg)
 	a.startHTTP3(e)

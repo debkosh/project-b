@@ -287,6 +287,27 @@ const layouts = [
     />
   </Row>
 
+  <!-- HTTPS first (docs/https-first.md): every http site is tried over https first either
+       way; on, one with only http asks before it loads. -->
+  <Row
+    v-else-if="part === 'warnHttp'"
+    v-slot="{ named }"
+    tag="label"
+    label="Warn before sites without HTTPS"
+    hint="Every site is tried over HTTPS first. With this on, you're asked before one that has only HTTP"
+    words="https secure connections https-only https-first"
+  >
+    <input
+      v-bind="named"
+      type="checkbox"
+      role="switch"
+      class="switch"
+      :checked="!!state.prefs.warnHttp"
+      :aria-checked="String(!!state.prefs.warnHttp)"
+      @change="setPref('warnHttp', $event.target.checked)"
+    />
+  </Row>
+
   <Row v-else-if="part === 'warnDangerous'" v-slot="{ named }" tag="label" label="Warn before dangerous sites" hint="Malware and phishing, checked on this device; nothing is sent anywhere">
     <input
       v-bind="named"

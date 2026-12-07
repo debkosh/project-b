@@ -45,6 +45,7 @@
 #include "project_b/engine/common/block_rules.h"
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/browser/hooks.h"
+#include "project_b/engine/browser/https_first.h"
 #include "project_b/engine/browser/browser_main_parts.h"
 #include "project_b/engine/browser/engine.h"
 #include "project_b/engine/browser/events.h"
@@ -303,6 +304,19 @@ void ContentBrowserClient::CreateThrottlesForNavigation(
   registry.AddThrottle(std::make_unique<events::Gate>(registry));
   registry.AddThrottle(std::make_unique<NavigationThrottleHooks>(registry));
   blocker::AddThrottle(registry);
+}
+
+std::vector<std::unique_ptr<content::URLLoaderRequestInterceptor>>
+ContentBrowserClient::WillCreateURLLoaderRequestInterceptors(
+    content::NavigationUIData* navigation_ui_data,
+    content::FrameTreeNodeId frame_tree_node_id,
+    int64_t navigation_id,
+    bool force_no_https_upgrade,
+    scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner) {
+  std::vector<std::unique_ptr<content::URLLoaderRequestInterceptor>> interceptors;
+  interceptors.push_back(
+      std::make_unique<https_first::Interceptor>(frame_tree_node_id, navigation_id));
+  return interceptors;
 }
 
 // Content's certificate errors as Go names them; the rest are "invalid".

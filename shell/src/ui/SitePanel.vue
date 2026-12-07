@@ -1,14 +1,15 @@
 <script setup>
 import { hostName } from '@/names.js';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, siteTranslate, sparkNames, translateChoices } from '@/sdk/sites.js';
+import { forgetHttpAllowed, httpAllowedUntil, linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, siteTranslate, sparkNames, translateChoices } from '@/sdk/sites.js';
 import Segmented from './Segmented.vue';
 import { pushEscape } from './escape.js';
 
 // The site panel (docs/site-features.md): what the address field's site icon opens over the
 // page, for the active tab's site. Its host and connection; the ad blocker, with what it
 // kept from this page; whether sparks run on the site; links to other sites; pop-ups, with
-// those blocked on this page and Open it; Translate, Offer or Never; the permissions; HTTP/3, at the foot;
+// those blocked on this page and Open it; Translate, Offer or Never; the permissions; an http
+// site allowed without HTTPS, with Remove; HTTP/3, at the foot;
 // and Details, to settings. A choice sits on its row's right, and a permission's state is a
 // status word in --muted (docs/design-system.md). Every change goes to Go, which answers with the site's new
 // settings. The root floats over the page: the caller marks it the shell's, places it, and
@@ -161,6 +162,17 @@ onUnmounted(() => pop());
         </span>
         <button v-if="osOffNote(p)" type="button" class="text-button" @click="openMediaSettings(p.kind)">Open settings</button>
         <span class="ui-site-value">{{ permissionWord(p.value) }}</span>
+      </div>
+    </div>
+
+    <!-- A site allowed without HTTPS (docs/https-first.md): until when, and Remove. -->
+    <div v-if="httpAllowedUntil(tab)" class="ui-site-group" data-site-http-allowed>
+      <div class="ui-site-row">
+        <span class="ui-site-text">
+          <span>Allowed without HTTPS</span>
+          <small>{{ httpAllowedUntil(tab) }}</small>
+        </span>
+        <button type="button" class="text-button" @click="forgetHttpAllowed(tab)">Remove</button>
       </div>
     </div>
 

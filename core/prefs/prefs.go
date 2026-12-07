@@ -132,6 +132,9 @@ type Prefs struct {
 	SecureDNS   string `json:"secureDns"`
 	DNSProvider string `json:"dnsProvider"`
 	DNSCustom   string `json:"dnsCustom"`
+	// WarnHTTP asks before a site with only http loads; off, it loads with no word. Every
+	// http site is tried over https first either way. docs/https-first.md.
+	WarnHTTP bool `json:"warnHttp"`
 	// NameDownloads is how a download is named (docs/daily-driver.md, "Naming downloads"):
 	// "auto", its own name unless that looks random, "title", after the page's title and
 	// its own name, or "file", always its own name.
@@ -159,7 +162,7 @@ type Prefs struct {
 func Defaults() Prefs {
 	return Prefs{TabLayout: TabsVertical, FrameColor: tones.Brand, Theme: ThemeSystem, Shell: shells.Default(), PhoneShell: shells.DefaultPhone(), AddressBarPosition: AddressBottom, Density: DensityCompact, SwitcherView: SwitcherList, SearchEngine: search.Default, Start: StartContinue,
 		BookmarksNewTab: true, BookmarksCommandBox: true, BlockAds: true, WarnDangerous: true, BlockLists: map[string]bool{}, KeepCookies: []string{},
-		SecureDNS: securedns.Off, DNSProvider: securedns.Default, NameDownloads: NamesAuto,
+		SecureDNS: securedns.Off, DNSProvider: securedns.Default, WarnHTTP: true, NameDownloads: NamesAuto,
 		TranslateOffer: true, TranslateRead: []string{}, TranslateAlways: []string{}, TranslateNever: []string{}}
 }
 
@@ -563,6 +566,9 @@ func (m *Manager) SetBlockAds(on bool) { m.setSwitch(&m.prefs.BlockAds, on) }
 // SetWarnDangerous turns Safe Browsing on or off.
 func (m *Manager) SetWarnDangerous(on bool) { m.setSwitch(&m.prefs.WarnDangerous, on) }
 
+// SetWarnHTTP turns the warning before a site with only http on or off.
+func (m *Manager) SetWarnHTTP(on bool) { m.setSwitch(&m.prefs.WarnHTTP, on) }
+
 // SetBlockLists keeps the lists the person turned on or off, by id: only those that
 // differ from the catalogue's default, which the caller knows.
 func (m *Manager) SetBlockLists(lists map[string]bool) {
@@ -766,6 +772,10 @@ func (m *Manager) Set(name, value string) bool {
 		if value == "true" || value == "false" {
 			m.SetWarnDangerous(value == "true")
 		}
+	case "warnHttp":
+		if value == "true" || value == "false" {
+			m.SetWarnHTTP(value == "true")
+		}
 	case "translateOffer":
 		if value == "true" || value == "false" {
 			m.SetTranslateOffer(value == "true")
@@ -843,6 +853,7 @@ func (m *Manager) Apply(values json.RawMessage) error {
 	m.setKeepCookies(p.KeepCookies)
 	m.SetDownloadFolder(p.DownloadFolder)
 	m.SetSecureDNS(p.SecureDNS, p.DNSProvider, p.DNSCustom)
+	m.SetWarnHTTP(p.WarnHTTP)
 	m.SetTranslateOffer(p.TranslateOffer)
 	m.SetTranslateInto(p.TranslateInto)
 	m.SetTranslateLanguages(p.TranslateRead, p.TranslateAlways, p.TranslateNever)

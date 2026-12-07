@@ -42,7 +42,7 @@ const rules = {
   30: 'A site asking for its camera, microphone or notifications in the active tab brings a dialog named by its question, with Block and Allow, or Block, Always allow and Allow this time; an Allow grants it, Block denies it, Escape dismisses it',
   31: 'On a web page, a control named Site settings opens settings on that site, at once or from its panel\'s Details',
   33: 'The Site settings control opens a panel over the page, a dialog named Site settings for the site\'s host, with a switch named Ad blocker, a switch named Sparks with the names of the sparks that run on the page, a choice of Links to other sites, Allow or Block, and a switch named Use HTTP/3 for an https site, each Go\'s and each changing Go\'s setting; a change that applies when the page loads again says so, with a Reload button; Escape closes it; a popup Links to other sites closed shows in the address field as a button named by its count, which opens the panel; a pop-up opened with no tap closes and counts too, under the panel\'s choice of Pop-ups, Block by default or Allow, beside Open it, which opens the last one in a tab',
-  32: 'A page that failed to load, has a bad certificate or is a dangerous site\'s is covered by an alert with Go\'s sentence and its actions as buttons; Try again loads it again, Turn off HTTP/3 for this site on a QUIC failure does so and loads it again, Go back leaves a dangerous site, and Open anyway opens it, a dangerous one with a control named Dangerous · Site settings, or, in a shell with no site control yet, an address field named Dangerous',
+  32: 'A page that failed to load, has a bad certificate or is a dangerous site\'s is covered by an alert with Go\'s sentence and its actions as buttons; Try again loads it again, Turn off HTTP/3 for this site on a QUIC failure does so and loads it again, Go back leaves a dangerous site, and Open anyway opens it, a dangerous one with a control named Dangerous · Site settings, or, in a shell with no site control yet, an address field named Dangerous; a site with only http brings Go\'s http alert, Go back first, and Continue to site opens it over http, its site panel then saying it is Allowed without HTTPS until a day, with Remove, which forgets it',
 };
 
 // The desktop shells that don't draw the right-click menu yet, and who brings it to each
@@ -925,6 +925,43 @@ const noNoticeYet = {
         rule(32, 'and meanwhile the address says Not secure, not Failed', (await until(() => markOf('Not secure', 'old.test').first().isVisible())) && !(await saysFailed()));
         await warning.getByRole('button', { name: 'Open anyway' }).click();
         rule(32, 'Open anyway opens the page, which is then not secure', (await loaded('https://old.test/')) && (await tabNow()).connection === 'insecure' && (await until(async () => (await ui.getByRole('alert').count()) === 0)));
+        // HTTPS first (docs/https-first.md): a site with only http stops on Go's http notice,
+        // Go back first; Continue to site opens it over http and allows its host, which its
+        // site panel says, with Remove.
+        await fire('httpOnly', 'http://old.example.com/menu', { tab });
+        const httpOnly = alert("old.example.com doesn't support a secure connection");
+        rule(32, 'a site with only http brings an alert that says so, with Go back first, then Continue to site',
+          (await until(() => httpOnly.isVisible())) &&
+          (await until(async () => (await httpOnly.getByRole('button').evaluateAll((bs) => bs.map((b) => b.textContent.trim()))).join(',') === 'Go back,Continue to site')));
+        await settle(page);
+        await page.screenshot({ path: path.join(__dirname, `../../build/e2e/notice-http-${id}.png`) });
+        await httpOnly.getByRole('button', { name: 'Continue to site' }).click();
+        rule(32, 'Continue to site opens it over http, not secure, its host allowed',
+          (await loaded('http://old.example.com/menu')) && (await until(async () => {
+            const t = await tabNow();
+            return t.connection === 'insecure' && t.httpAllowedUntil > 0;
+          })));
+        if (!noPanelYet[id] && !noSiteControlYet[id]) {
+          await fire('focusTab', '', { tab });
+          await ui.getByRole('button', { name: /Site settings/ }).first().click();
+          const sitePanel = ui.getByRole('dialog', { name: 'Site settings for old.example.com' });
+          const remove = sitePanel.getByRole('button', { name: 'Remove', exact: true });
+          rule(32, 'its site panel says it is allowed without HTTPS, until a day, with Remove',
+            (await until(() => remove.isVisible())) && (await sitePanel.getByText('Allowed without HTTPS').isVisible()) && /Until \d+ [A-Z][a-z]+/.test(await sitePanel.textContent()));
+          await page.waitForTimeout(200);
+          await page.screenshot({ path: path.join(__dirname, `../../build/e2e/site-panel-http-allowed-${id}.png`) });
+          await remove.click();
+          rule(32, 'Remove forgets it', await until(async () => !(await tabNow()).httpAllowedUntil && (await remove.count()) === 0));
+          await page.keyboard.press('Escape');
+          await until(async () => (await sitePanel.count()) === 0);
+        }
+        // Two plain pages after it, for the checks after these: a refused site adds no entry,
+        // so their Go back goes to the page before the one shown, which is then a plain one,
+        // not old.example.com, which warns again once removed.
+        for (const after of ['https://contract.test/after-http', 'https://contract.test/after-http-2']) {
+          await fire('navigate', after, { tab });
+          await loaded(after);
+        }
         // A site the dangerous sites' lists name (the dev app's test hosts, as
         // tools/lists/test-phishing.txt has them): the unsafe notice, Go back first.
         const unsafe = alert('phishing.blocking.test may be trying to steal your information');
