@@ -141,7 +141,8 @@ never Failed.
   Only the engine's classification shows these: a certificate made here would be refused as
   untrusted before its date or name was looked at.
 - Real app, on Android: `drive_android.py an_untrusted_root` checks untrusted-root.badssl.com's
-  warning comes within 30 seconds; `a_wrong_clock` sets the emulator's date to 2020 as root,
+  warning comes within 30 seconds; `a_certificate_view` opens its View certificate in Mobile
+  and Mobile (native), and closes it by Back and the back key; `a_wrong_clock` sets the emulator's date to 2020 as root,
   types the bare name example.com, and checks the clock's notice comes within 30 seconds,
   through HTTPS first's try, with Set date and time opening Android's Date & time, then sets
   the clock right. While it runs, the emulator refuses port 80 (iptables, as root): under a
