@@ -20,11 +20,15 @@ The engine's `AllowCertificateError` asks Go about each certificate error
 `components/ssl_errors` (`engine/browser/certificates.cc`):
 
 - `ErrorInfo::NetErrorToErrorType` names the error.
-- A date error waits for `GetClockState`: this device's clock against the network's time
-  (`components/network_time`, one request to Google's time service, on demand, as Chrome
-  makes it), or the build's date when there is no answer within 3 seconds. A clock more than
-  a few minutes off is `clock-behind` or `clock-ahead`; otherwise `expired`, or
-  `not-yet-valid` before the certificate's start.
+- A date error asks `GetClockState`, with `components/network_time`'s tracker, which never
+  asks the network: this device's clock against the build's date. A clock more than 2 days
+  before it is `clock-behind`, more than a year after it `clock-ahead`; otherwise `expired`,
+  or `not-yet-valid` before the certificate's start. Chrome asks Google's time service
+  first, over plain http, which would tell it, and anyone on the way, that this person had
+  a certificate date error; we don't. So a clock a few hours or days off is called the
+  site's fault (`expired`), as Chrome calls it when its time service can't be reached.
+  **Decided 2026-12-07** (the orchestrator): privacy before the finer clock check. To
+  undo it, give the tracker a URL loader and ask it to fetch before classifying.
 - A name error asks `GetWWWSubDomainMatch`: whether the certificate is for the site's www.
   name, or the name without it. The event carries that name.
 

@@ -336,37 +336,25 @@ void ContentBrowserClient::AllowCertificateError(
   // a valid one can't be passed.
   const bool passable = !strict_enforcement && cert_error != net::ERR_CERT_REVOKED &&
                         cert_error != net::ERR_CERT_KNOWN_INTERCEPTION_BLOCKED;
-  // Go is asked once the reason is known: for a date error, once this device's clock has
-  // been checked against the network's, so a wrong clock isn't called the site's fault.
-  auto ask = base::BindOnce(
-      [](int64_t tab, int cert_error, const net::SSLInfo& ssl_info, const GURL& url,
-         bool main_frame, bool passable,
-         base::OnceCallback<void(content::CertificateRequestResultType)> callback) {
-        std::string other_host;
-        std::string reason = CertificateErrorReason(cert_error, ssl_info, url, &other_host);
-        const net::X509Certificate* chain =
-            ssl_info.cert ? ssl_info.cert.get() : ssl_info.unverified_cert.get();
-        hooks::Args args;
-        args.Int(tab);
-        args.Str(url.spec());
-        args.Str(reason);
-        args.Bool(main_frame);
-        args.Bool(passable);
-        args.Str(other_host);
-        args.Str(main_frame ? CertificateChainJSON(chain) : "");
-        PBValue allow;
-        bool go = hooks::Ask(PB_EVENT_CERTIFICATE_ERROR, args, &allow) && allow.i;
-        std::move(callback).Run(go ? content::CERTIFICATE_REQUEST_RESULT_TYPE_CONTINUE
-                                   : content::CERTIFICATE_REQUEST_RESULT_TYPE_DENY);
-      },
-      tab, cert_error, ssl_info, request_url, is_primary_main_frame_request, passable,
-      std::move(callback));
-  if (cert_error == net::ERR_CERT_DATE_INVALID && is_primary_main_frame_request &&
-      web_contents) {
-    WhenClockKnown(web_contents->GetBrowserContext(), std::move(ask));
-    return;
-  }
-  std::move(ask).Run();
+  // Why, by Chromium's classification; a date error's clock is judged on this device
+  // (certificates.cc), so Go is asked at once.
+  std::string other_host;
+  const std::string reason =
+      CertificateErrorReason(cert_error, ssl_info, request_url, &other_host);
+  const net::X509Certificate* chain =
+      ssl_info.cert ? ssl_info.cert.get() : ssl_info.unverified_cert.get();
+  hooks::Args args;
+  args.Int(tab);
+  args.Str(request_url.spec());
+  args.Str(reason);
+  args.Bool(is_primary_main_frame_request);
+  args.Bool(passable);
+  args.Str(other_host);
+  args.Str(is_primary_main_frame_request ? CertificateChainJSON(chain) : "");
+  PBValue allow;
+  const bool go = hooks::Ask(PB_EVENT_CERTIFICATE_ERROR, args, &allow) && allow.i;
+  std::move(callback).Run(go ? content::CERTIFICATE_REQUEST_RESULT_TYPE_CONTINUE
+                             : content::CERTIFICATE_REQUEST_RESULT_TYPE_DENY);
 }
 
 // What Chrome reports, "Chrome/<CHROMIUM_VERSION>": DevTools' /json/version and
