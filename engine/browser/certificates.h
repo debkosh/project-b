@@ -3,13 +3,7 @@
 
 #include <string>
 
-#include "base/functional/callback_forward.h"
-
 class GURL;
-
-namespace content {
-class BrowserContext;
-}
 
 namespace net {
 class SSLInfo;
@@ -31,12 +25,6 @@ std::string CertificateErrorReason(int cert_error,
                                    const net::SSLInfo& ssl_info,
                                    const GURL& request_url,
                                    std::string* other_host);
-
-// Runs done once this device's clock can be checked against the network's time: at once
-// when it can be already or the time can't be asked for, else when the answer comes, or
-// after 3 seconds, as Chrome waits (ssl_error_handler.cc). One request to Google's time
-// service, only on a date error.
-void WhenClockKnown(content::BrowserContext* context, base::OnceClosure done);
 
 }  // namespace project_b
 

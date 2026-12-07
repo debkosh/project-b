@@ -4,16 +4,15 @@
 #include <utility>
 #include <vector>
 
-#include "base/functional/bind.h"
 #include "base/json/json_writer.h"
 #include "base/memory/ref_counted.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
-#include "base/task/single_thread_task_runner.h"
 #include "base/time/default_clock.h"
 #include "base/time/default_tick_clock.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "components/network_time/network_time_pref_names.h"
 #include "components/network_time/network_time_tracker.h"
 #include "components/prefs/in_memory_pref_store.h"
 #include "components/prefs/pref_registry_simple.h"
@@ -21,11 +20,10 @@
 #include "components/prefs/pref_service_factory.h"
 #include "components/ssl_errors/error_classification.h"
 #include "components/ssl_errors/error_info.h"
-#include "content/public/browser/browser_context.h"
-#include "content/public/browser/storage_partition.h"
 #include "net/base/net_errors.h"
 #include "net/cert/x509_certificate.h"
 #include "net/ssl/ssl_info.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "third_party/boringssl/src/include/openssl/pool.h"
 #include "url/gurl.h"
 
@@ -92,51 +90,34 @@ base::DictValue Describe(CRYPTO_BUFFER* buffer) {
   return d;
 }
 
-// The clock check's own prefs and tracker, made on the first date error and kept, in
-// memory: what the network said of the time is asked again after a restart.
-struct Clock {
-  std::unique_ptr<PrefService> prefs;
-  std::unique_ptr<network_time::NetworkTimeTracker> tracker;
-};
-
-Clock& TheClock() {
+// The clock check's tracker: Chromium's own, with in-memory prefs, made on the first date
+// error and kept. It never asks the network for the time: it has no URL loader, it is never
+// asked to fetch, and its pref for queries is off. So it never knows the network's time,
+// and GetClockState judges this device's clock by the build's date alone, as Chrome does
+// when its time service can't be reached: more than 2 days before it is behind, more than
+// a year after it ahead (docs/cert-error-page.md). Asking Google's time service, as Chrome
+// does, would tell it this person had a certificate date error, over plain http.
+network_time::NetworkTimeTracker* Tracker() {
+  struct Clock {
+    std::unique_ptr<PrefService> prefs;
+    std::unique_ptr<network_time::NetworkTimeTracker> tracker;
+  };
   static base::NoDestructor<Clock> clock;
-  return *clock;
-}
-
-network_time::NetworkTimeTracker* Tracker(content::BrowserContext* context) {
-  Clock& c = TheClock();
-  if (!c.tracker && context) {
+  Clock& c = *clock;
+  if (!c.tracker) {
     auto registry = base::MakeRefCounted<PrefRegistrySimple>();
     network_time::NetworkTimeTracker::RegisterPrefs(registry.get());
     PrefServiceFactory factory;
     factory.set_user_prefs(base::MakeRefCounted<InMemoryPrefStore>());
     c.prefs = factory.Create(registry);
+    c.prefs->SetBoolean(network_time::prefs::kNetworkTimeQueriesEnabled, false);
     c.tracker = std::make_unique<network_time::NetworkTimeTracker>(
         std::make_unique<base::DefaultClock>(),
-        std::make_unique<base::DefaultTickClock>(), c.prefs.get(),
-        context->GetDefaultStoragePartition()
-            ->GetURLLoaderFactoryForBrowserProcess(),
+        std::make_unique<base::DefaultTickClock>(), c.prefs.get(), nullptr,
         network_time::NetworkTimeTracker::FETCHES_ON_DEMAND_ONLY);
   }
   return c.tracker.get();
 }
-
-// done, run by whichever comes first: the time's answer or the wait's end.
-class Once : public base::RefCounted<Once> {
- public:
-  explicit Once(base::OnceClosure done) : done_(std::move(done)) {}
-  void Run() {
-    if (done_) {
-      std::move(done_).Run();
-    }
-  }
-
- private:
-  friend class base::RefCounted<Once>;
-  ~Once() = default;
-  base::OnceClosure done_;
-};
 
 }  // namespace
 
@@ -164,16 +145,13 @@ std::string CertificateErrorReason(int cert_error,
   switch (ssl_errors::ErrorInfo::NetErrorToErrorType(cert_error)) {
     case ssl_errors::ErrorInfo::CERT_DATE_INVALID: {
       const base::Time now = base::Time::NowFromSystemTime();
-      network_time::NetworkTimeTracker* tracker = Tracker(nullptr);
-      if (tracker) {
-        switch (ssl_errors::GetClockState(now, tracker)) {
-          case ssl_errors::CLOCK_STATE_PAST:
-            return "clock-behind";
-          case ssl_errors::CLOCK_STATE_FUTURE:
-            return "clock-ahead";
-          default:
-            break;
-        }
+      switch (ssl_errors::GetClockState(now, Tracker())) {
+        case ssl_errors::CLOCK_STATE_PAST:
+          return "clock-behind";
+        case ssl_errors::CLOCK_STATE_FUTURE:
+          return "clock-ahead";
+        default:
+          break;
       }
       return cert && now < cert->valid_start() ? "not-yet-valid" : "expired";
     }
@@ -199,17 +177,6 @@ std::string CertificateErrorReason(int cert_error,
     default:
       return "invalid";
   }
-}
-
-void WhenClockKnown(content::BrowserContext* context, base::OnceClosure done) {
-  network_time::NetworkTimeTracker* tracker = Tracker(context);
-  auto once = base::MakeRefCounted<Once>(std::move(done));
-  if (!tracker || !tracker->StartTimeFetch(base::BindOnce(&Once::Run, once))) {
-    once->Run();
-    return;
-  }
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, base::BindOnce(&Once::Run, once), base::Seconds(3));
 }
 
 }  // namespace project_b

@@ -747,8 +747,8 @@ the tab loads anything.
 www. name the certificate is for and the chain; answered allow or refuse). Why is Chromium's
 classification (`components/ssl_errors`), one of `expired`, `not-yet-valid`, `clock-behind`,
 `clock-ahead`, `untrusted`, `wrong-host`, `revoked`, `weak`, `interception` or `invalid`;
-a date error is answered once this device's clock is checked against the network's time,
-so a wrong clock isn't called the site's fault ([cert-error-page.md](cert-error-page.md)).
+a date error's clock is judged against the build's date, on the device, so a clock well off
+isn't called the site's fault ([cert-error-page.md](cert-error-page.md)).
 Go refuses, so the page doesn't load, and the tab's notice is the warning. Where the error
 may be passed (content says not for a site that demands a valid certificate, as HSTS sites
 do, nor for a revoked one or interception software's), the notice offers Open anyway: Go
