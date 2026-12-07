@@ -2782,10 +2782,21 @@ def action_checks():
         def real_key(combo):
             """A key from the Mac's own keyboard, to the window in front, which is the app's."""
             subprocess.run(["deskrig", "key", combo], capture_output=True, timeout=20)
-        run("address.focus")
-        app.wait("document.activeElement&&document.activeElement.matches('input')", 5)
-        real_key("f6")  # does: focus.nextPane
         page_has = lambda: bool(app.js("document.hasFocus()", page=True))
+        # F6 goes by the side it is pressed in, so it waits until the shell has the keyboard
+        # for certain: the find bar gone, whose closing gives the page the keyboard, and the
+        # shell's own document focused in a field that isn't find's. Find's field is an input
+        # too, and Escape and address.focus both act later, so an input alone passed while the
+        # find bar was still closing, and F6 then landed in the page (18 of 74 runs).
+        bar = "document.querySelector('[role=search] input, .find-bar input')"
+        app.wait(f"!{bar}", 5)
+        run("address.focus")
+        in_shell = app.wait(f"document.hasFocus()&&!!document.activeElement&&document.activeElement.matches('input')&&!{bar}", 5)
+        deadline = time.time() + 5
+        while page_has() and time.time() < deadline:
+            time.sleep(0.1)
+        check("the address bar has the keyboard before F6", bool(in_shell) and not page_has())
+        real_key("f6")  # does: focus.nextPane
         deadline = time.time() + 5
         while not page_has() and time.time() < deadline:
             time.sleep(0.1)
