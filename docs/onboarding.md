@@ -16,11 +16,16 @@ The owner on the first mocks, 2026-11-17: "nice mocks... the only thing is not t
 color i donot like the current green thing... also first time the welcome should come as full app
 screen... with a nice splash screen and stuff". So:
 
-- **A profile starts in the logo's teal.** At first no colour was chosen for the user (a grey
-  frame, `tones.None`); since 2026-11-21, with the new logo, the owner: "the default theme needs
-  to match with the logo color and the aesthetics of our homepage". So `frameColor` starts as
-  `tones.Brand`, `#0d7d86`, the Teal swatch. "None" stays the first swatch, a light grey frame
-  with ink for the accent and its dark twin, with no dot on the Dock icon.
+- **A profile starts in Sky, the family's look.** At first no colour was chosen for the user (a
+  grey frame, `tones.None`); from 2026-11-21, with the logo then, the owner: "the default theme
+  needs to match with the logo color and the aesthetics of our homepage", so it started in the
+  logo's teal. Since 2026-12-07, with the family's mark: "change the project b also to match our
+  styling.. you can change the default color scheme also to match". So `frameColor` starts as
+  `tones.Brand`, `#0ea5e9`, the Sky swatch: the family's greys with sky for the accent
+  ([design-system.md](design-system.md#colour)). "None" stays the first swatch, a light grey
+  frame with ink for the accent and its dark twin, with no dot on the Dock icon. Sky took Teal's
+  place among the swatches, so the row still fits a phone; a profile kept in teal shows it as
+  Custom, its colour unchanged.
 - **The welcome takes the whole window,** with no browser UI around it: a splash (the mark draws
   itself, the name fades in), then the welcome, with a window behind the words that changes colour
   as it waits. The browser's UI comes in around the page at Start browsing. The phone's welcome

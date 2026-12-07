@@ -51,7 +51,7 @@ its parts (data-parts), which the tests click by. Moving a part is that list alo
 
 On a desktop the list is at the left, with an icon for each section; the tab's title is
 Settings › and the section's name, the first section, Profile, when Go names none. On a phone
-the page is the list, each section with a line saying what it is set to (System · Teal, Where
+the page is the list, each section with a line saying what it is set to (System · Sky, Where
 you left off · DuckDuckGo; Sparks, how many are on, or None yet); a press opens the section
 under its own heading, with a back
 button to the list. Each section's name, and its line, stay on one line however narrow the

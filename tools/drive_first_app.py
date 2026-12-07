@@ -1573,10 +1573,11 @@ def browsing_checks():
     check_mac("the controls' space survives resizing", app.js("document.querySelector('[aria-label$=sidebar]').getBoundingClientRect().x") == window["buttonsEnd"] + 8)
 
     # The frame colour has one owner: Go gave it to the window and to the shell. A fresh
-    # profile starts in the logo's teal (tones.Brand), the same frame in light and dark
-    # (core/tones).
+    # profile starts in Sky (tones.Brand), whose frame is the family's grey in light and its
+    # near-black in dark (core/tones), so the Mac's appearance decides which.
     frame = app.js("getComputedStyle(document.documentElement).getPropertyValue('--frame').trim()")
-    check("the window and the shell paint the frame colour Go owns", frame == "#0d7d86" and app.cmd("color") == frame, (frame, app.cmd("color")))
+    want = "#0a0a0a" if app.js("matchMedia('(prefers-color-scheme: dark)').matches") in (True, "true") else "#eceff4"
+    check("the window and the shell paint the frame colour Go owns", frame == want and app.cmd("color") == frame, (frame, want, app.cmd("color")))
     check("the window already had the frame colour when it went on screen", app.cmd("showncolor") == frame, app.cmd("showncolor"))
 
     # The shell is not a page: nothing scrolls, and a trackpad swipe must not rubber-band it.

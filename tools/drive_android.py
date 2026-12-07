@@ -1155,7 +1155,7 @@ def custom_colour():
     menu("Settings")
     settings_section("Appearance", "Theme")
     # The frame colour it had, to give back after.
-    presets = ("None", "Teal", "Blue", "Amber", "Red", "Slate")
+    presets = ("None", "Sky", "Blue", "Amber", "Red", "Slate")
     had = find("settings", label=lambda l: l in presets, checked="true")
     tap(middle(see("settings", label="Custom colour")))
     check("its + opens the Custom colour sheet, with Hue, five shades and Hex",

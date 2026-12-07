@@ -333,12 +333,12 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
 
   await show('theme');
   await page.getByRole('radio', { name: 'Dark' }).check();
-  check('Dark turns the shell dark and is saved', await until(async () => (await root('--text')) === '#e8eaed' && prefsFile().theme === 'dark'), await root('--text'));
+  check('Dark turns the shell dark and is saved', await until(async () => (await root('--text')) === '#fafafa' && prefsFile().theme === 'dark'), await root('--text'));
   check('and the settings page too', await until(async () => (await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)) === 'dark'));
   await shell.screenshot({ path: shot('window-settings-dark') });
   check('in dark the page shows through the shell, which Chrome paints opaque if their schemes differ', await seesThrough(shot('window-dark')));
   await page.getByRole('radio', { name: 'Light' }).check();
-  check('Light turns it back', await until(async () => (await root('--text')) === '#1f1f1f' && prefsFile().theme === 'light'));
+  check('Light turns it back', await until(async () => (await root('--text')) === '#0f1419' && prefsFile().theme === 'light'));
   check('and in light too', await seesThrough(shot('window-light')));
   await page.getByRole('radio', { name: 'System' }).check();
   await until(() => prefsFile().theme === 'system');
@@ -439,9 +439,12 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
       await show('theme');
       await page.getByRole('radio', { name: theme }).check();
       await page.getByRole('radio', { name: p.name, exact: true }).click();
-      // None paints its grey for the theme (core/tones); its swatch is struck through.
-      const frame = p.name === 'None' ? (theme === 'Dark' ? '#3a3f4a' : '#dcdee2') : toHex(p.rgb);
-      const shown = await until(async () => (await rootOf(page, '--frame')) === frame && (await rootOf(page, '--text')) === (theme === 'Dark' ? '#e8eaed' : '#1f1f1f'));
+      // None paints its grey for the theme (core/tones); its swatch is struck through. Sky
+      // paints the family's grey, with its ink, its swatch the sky of its accent.
+      const dark = theme === 'Dark';
+      const frame = p.name === 'None' ? (dark ? '#3a3f4a' : '#dcdee2') : p.name === 'Sky' ? (dark ? '#0a0a0a' : '#eceff4') : toHex(p.rgb);
+      const text = p.name === 'Sky' ? (dark ? '#fafafa' : '#0f1419') : (dark ? '#e8eaed' : '#1f1f1f');
+      const shown = await until(async () => (await rootOf(page, '--frame')) === frame && (await rootOf(page, '--text')) === text);
       await show('workspaces');
       await page.getByRole('button', { name: 'New workspace…' }).click();
       const answer = page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true });
@@ -602,7 +605,7 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   const wsName = wsDialog.getByLabel('Name', { exact: true });
   check('New workspace… opens a dialog with the name ready to type', await until(async () => await wsName.evaluate((e) => e === document.activeElement)));
   check('its colours are gulal\'s seven hues and a +, and it starts on the one farthest from Main\'s', (await wsDialog.getByRole('radio').count()) === 7 &&
-    (await wsDialog.getByRole('radio', { name: 'Rose' }).getAttribute('aria-checked')) === 'true' && (await wsDialog.getByLabel('Custom colour').getAttribute('type')) === 'color');
+    (await wsDialog.getByRole('radio', { name: 'Olive' }).getAttribute('aria-checked')) === 'true' && (await wsDialog.getByLabel('Custom colour').getAttribute('type')) === 'color');
   await wsDialog.getByLabel('Custom colour').fill('#c2410c');
   await wsName.fill('Work');
   await wsName.press('Enter');

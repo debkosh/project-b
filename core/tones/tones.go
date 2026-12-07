@@ -30,9 +30,10 @@ type Both struct {
 	Hues  []Hue   `json:"hues"`
 }
 
-// Brand is Project B's own colour, the logo's teal: the frame a profile starts with
-// (docs/onboarding.md).
-const Brand = "#0d7d86"
+// Brand is Sky, the family's look and the frame a profile starts with (docs/onboarding.md):
+// not a palette made from a frame colour but the family's own tokens (brand), its neutral
+// greys and ink with sky for the accent. As a colour, it is the sky of the mark's bar.
+const Brand = "#0ea5e9"
 
 // None is no colour picked: a light grey frame,
 // or a dark grey one in dark, and ink for the accent, the frame being too pale, or too
@@ -45,10 +46,20 @@ const (
 	noneDark  = "#3a3f4a"
 )
 
+// The frames of Brand, light and dark: the family's neutral greys.
+const (
+	brandLight = "#eceff4"
+	brandDark  = "#0a0a0a"
+)
+
 // Frame is the colour the window paints for frame, light or dark: frame itself, or one of
-// None's greys.
+// None's greys or Brand's.
 func Frame(frame string, dark bool) string {
 	switch {
+	case frame == Brand && dark:
+		return brandDark
+	case frame == Brand:
+		return brandLight
 	case frame != None:
 		return frame
 	case dark:
@@ -69,8 +80,11 @@ func Of(frame string) *Both {
 
 // For is one palette of frame, "#rrggbb" or None: dark's, or light's.
 func For(frame string, dark bool) Palette {
-	if frame == None {
+	switch frame {
+	case None:
 		return none(dark)
+	case Brand:
+		return brand(dark)
 	}
 	c, _ := parse(frame)
 	toward := func(target [3]float64, t float64) string { return hex(mix(c, target, t)) }
@@ -134,6 +148,51 @@ func none(dark bool) Palette {
 	p["--icon"] = "#4a4f58"
 	p["--accent-soft"], p["--accent-tint"] = "rgba(35, 39, 47, 0.12)", "rgba(35, 39, 47, 0.06)"
 	return p
+}
+
+// brand is Brand's palette: the family's tokens (debkosh.com's assets/css/tokens.css), its
+// greys for the frame, bar and surfaces, its ink and fg-2 for text, and for the accent the
+// sky its text reads in. Sky itself, #0ea5e9, is 2.8:1 on white, too pale for text or a
+// control's edge, so light's accent is sky-700, 5.9:1 with white on it, and dark's the
+// family's sky-400 with the ink on it, 8.6:1. Its fg-3 and fg-4 carry no text: they read
+// below 4.5:1 (docs/design-system.md).
+func brand(dark bool) Palette {
+	if dark {
+		return Palette{
+			"--frame":       brandDark,
+			"--accent":      "#38bdf8",
+			"--on-accent":   "#0f1419",
+			"--bar":         "#141414",
+			"--surface":     "#1f1f1f",
+			"--icon":        "#bfbfbf",
+			"--accent-soft": "rgba(14, 165, 233, 0.24)",
+			"--accent-tint": "rgba(14, 165, 233, 0.12)",
+			"--text":        "#fafafa",
+			"--muted":       "#bfbfbf",
+			"--line":        "rgba(255, 255, 255, 0.1)",
+			"--hover":       "rgba(255, 255, 255, 0.08)",
+			"--press":       "rgba(255, 255, 255, 0.14)",
+			"--danger":      danger[true],
+			"--on-danger":   "#1f1f1f",
+		}
+	}
+	return Palette{
+		"--frame":       brandLight,
+		"--accent":      "#0369a1",
+		"--on-accent":   "#ffffff",
+		"--bar":         "#f6f8fa",
+		"--surface":     "#ffffff",
+		"--icon":        "#4a5567",
+		"--accent-soft": "rgba(14, 165, 233, 0.16)",
+		"--accent-tint": "rgba(14, 165, 233, 0.08)",
+		"--text":        "#0f1419",
+		"--muted":       "#4a5567",
+		"--line":        "rgba(15, 20, 25, 0.1)",
+		"--hover":       "rgba(15, 20, 25, 0.05)",
+		"--press":       "rgba(15, 20, 25, 0.1)",
+		"--danger":      danger[false],
+		"--on-danger":   "#ffffff",
+	}
 }
 
 func parse(frame string) ([3]float64, bool) {
