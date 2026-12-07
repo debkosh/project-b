@@ -25,8 +25,8 @@ ls \$s/stage/files" || exit 1
 for f in project-b.sh io.github.sudiptadeb.project-b.desktop icon-64.png icon-128.png; do
   docker cp "$here/$f" "pb:/work/linux-stage/$cpu/stage/$f"
 done
-# The app's icon, the logo as it fills its square, as GNOME's and KDE's icons do; and drawn at
-# 64 (the small logo, as the app has below 64) and 128, which the repository's AppStream data
+# The app's icon, the mark on its tile (docs/brand), as GNOME's and KDE's icons are; and drawn at
+# 64 and 128, which the repository's AppStream data
 # carries so a software centre shows it before the app is installed.
 docker cp "$here/../../core/cmd/dev/icon.svg" "pb:/work/linux-stage/$cpu/stage/icon.svg"
 # The metainfo carries the release: VERSION and today's date.

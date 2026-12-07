@@ -17,7 +17,7 @@ mkdir -p "$OUT"
 rm -rf "${OUT:?}"/*
 (cd "$CORE" && GOOS=js GOARCH=wasm go build -tags sqlite_fts5 -trimpath -ldflags='-s -w' -o "$OUT/core.wasm" ./cmd/webdemo)
 cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$OUT/"
-cp "$HERE/web/index.html" "$HERE/web/fs.js" "$HERE/web/shim.js" "$HERE/web/stage.css" "$HERE/web/stage.js" "$DEV/icon.svg" "$DEV/icon-small.svg" "$OUT/"
+cp "$HERE/web/index.html" "$HERE/web/fs.js" "$HERE/web/shim.js" "$HERE/web/stage.css" "$HERE/web/stage.js" "$DEV/icon.svg" "$OUT/"
 
 # webui.js names its channel by the first folder of the page's address; here the demo may
 # sit under a path of its own, so the channel is the first folder under the demo's.

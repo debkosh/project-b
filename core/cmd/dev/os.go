@@ -15,7 +15,7 @@ import (
 // OS's other parts (notifications, the person check, the default-browser question, the
 // dialogs) are each one more part there (os.js).
 //
-//go:embed os.html os.js icon.svg icon-small.svg
+//go:embed os.html os.js icon.svg
 var osPages embed.FS
 
 // osRoutes are the OS page and what it reads and does: the app's menu and the items of
@@ -42,7 +42,6 @@ func osRoutes(mux *http.ServeMux, e *mockengine.Engine, app func() *app.App) {
 	mux.HandleFunc("GET /mock/os", file("os.html", "text/html; charset=utf-8"))
 	mux.HandleFunc("GET /mock/os.js", file("os.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /mock/icon.svg", file("icon.svg", "image/svg+xml"))
-	mux.HandleFunc("GET /mock/icon-small.svg", file("icon-small.svg", "image/svg+xml"))
 	mux.HandleFunc("GET /mock/menu", func(w http.ResponseWriter, r *http.Request) { answer(w, e.Menu()) })
 	mux.HandleFunc("GET /mock/menulist", func(w http.ResponseWriter, r *http.Request) {
 		var items engine.Menu

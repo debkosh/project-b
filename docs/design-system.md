@@ -564,6 +564,25 @@ bar. On Linux and Windows the frame is ours, so the shell draws them:
   closes and F10 opens the first menu. The menus are the context menus' surface, with
   shortcuts written as the platform does (Ctrl+R, F11).
 
+## The mark
+
+Project B's mark is the leaf window: a white b drawn as a stem and a leaf, with a browser window's
+sky pane and its two white dots in the bowl, on an ink `#0F1419` tile with 22%
+corners, sky `#0EA5E9` only on the pane
+([docs/brand](brand/README.md)). One drawing serves every size, from the Dock to a 16px
+favicon. Where it lives in the app:
+
+| Where | File |
+|---|---|
+| The Mac's app icon | `engine/mac/icon.svg` (macOS's tile at 824 in 1024, with its shadow), made into `engine/mac/AppIcon.icns` with `iconutil` |
+| Android's launcher | `engine/android/res/drawable/icon_foreground.xml` on `icon_background.xml`'s ink, scaled 0.8 from 14 into the safe zone; `drawable/icon.xml` before Android 8 |
+| Linux | `core/cmd/dev/icon.svg`, with `tools/linux/icon-64.png` and `icon-128.png` drawn from it |
+| The mock OS and the homepage demo | `core/cmd/dev/icon.svg`; the homepage's own copy in `core/cmd/webdemo/web/page.html` |
+| The welcome's splash and hello | Drawn inline in `shell/src/apps/welcome/WelcomeApp.vue`, white on ink, or ink on white in dark: the one place our UI writes colours of its own, as the mark keeps them whatever the theme |
+
+A change to the mark is made by debkosh.com's `scripts/brand`, copied into `docs/brand`, then
+into each of these.
+
 ## Shells with a character of their own
 
 A shell may keep a look of its own where it is the point of the shell. What is listed here

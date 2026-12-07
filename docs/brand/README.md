@@ -7,3 +7,5 @@ It shares the family's rules: Space Grotesk at weight 700 with square ends, whit
 `#0EA5E9` only on the pane. The wordmark and lockup come in light and dark; the PNGs are the
 tile at 512, 180, 64 and 32. They are made by debkosh.com's `scripts/brand`; change them there
 and copy them here.
+
+Where the app uses them: [design-system.md](../design-system.md#the-mark).
