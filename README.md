@@ -1,4 +1,9 @@
-# Project B
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lockup-dark.svg">
+    <img src="docs/brand/lockup.svg" alt="Project B" height="56">
+  </picture>
+</h1>
 
 **An experiment in better browser architecture. Development is ongoing.** It is not a finished
 product or an enterprise browser: it asks what the browser part of a browser looks like when
