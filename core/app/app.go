@@ -379,6 +379,11 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.startBlocking(e, cfg)
 	a.startTranslate(e, cfg)
 	a.startHTTP3(e)
+	// A wrong clock's notice opens the OS's date and time settings, where the OS has one
+	// place for them: not Linux, whose desktop keeps its own (docs/cert-error-page.md).
+	if a.System.Desktop() == "" {
+		a.Tabs.OnDateSettings(a.System.OpenDateSettings)
+	}
 	a.Settings.AddPart(a.startSettingsPart())
 	a.welcome = newWelcome(a, e, cfg.ProfileDir)
 	a.Shell.AddPart(a.welcome.shellPart())

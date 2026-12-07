@@ -701,6 +701,26 @@ type Listener interface {
 type Connection struct {
 	State  ConnectionState
 	Reason string
+	// Chain is an https page's certificate chain, the site's own first; nil for none.
+	Chain []Cert
+}
+
+// Cert is one certificate of a chain, as the engine reads it (engine/browser/certificates.h):
+// whom it is for and who issued it, by name and organisation; when it is valid, in Unix
+// seconds; its serial number and SHA-256 fingerprint in hex; its key, "rsa" or "ecdsa", and
+// size; and the DNS names it covers.
+type Cert struct {
+	Subject    string   `json:"subject"`
+	SubjectOrg string   `json:"subjectOrg"`
+	Issuer     string   `json:"issuer"`
+	IssuerOrg  string   `json:"issuerOrg"`
+	NotBefore  float64  `json:"notBefore"`
+	NotAfter   float64  `json:"notAfter"`
+	Serial     string   `json:"serial"`
+	SHA256     string   `json:"sha256"`
+	Key        string   `json:"key"`
+	KeyBits    int      `json:"keyBits"`
+	Names      []string `json:"names"`
 }
 
 // ConnectionState matches PBConnection.
@@ -712,15 +732,19 @@ const (
 	ConnectionInsecure
 )
 
-// CertificateError is what is wrong with a site's certificate: the address asked for,
-// why ("expired", "untrusted", "wrong-host", "revoked" or "invalid"), whether the request
-// is for a tab's own page, and whether the person may pass it: not for a site that
-// demands a valid certificate.
+// CertificateError is what is wrong with a site's certificate: the address asked for; why,
+// by Chromium's classification ("expired", "not-yet-valid", "clock-behind", "clock-ahead",
+// "untrusted", "wrong-host", "revoked", "weak", "interception" or "invalid"); whether the
+// request is for a tab's own page; whether the person may pass it, not for a site that
+// demands a valid certificate; for "wrong-host", the www. name the certificate is for, or
+// ""; and, for a tab's own page, the chain.
 type CertificateError struct {
 	URL       string
 	Reason    string
 	MainFrame bool
 	Passable  bool
+	OtherHost string
+	Chain     []Cert
 }
 
 // Notification is one a page shows: the engine's id for it, the origin showing it, the

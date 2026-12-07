@@ -38,6 +38,11 @@ func (m *mac) OpenFile(path string)    { withPath(path, func(c *C.char) { C.oski
 func (m *mac) Reveal(path string)      { withPath(path, func(c *C.char) { C.oskit_open_reveal(c) }) }
 func (m *mac) Exists(path string) bool { return onDisk(path) }
 
+// dateSettings is System Settings' Date & Time.
+const dateSettings = "x-apple.systempreferences:com.apple.Date-Time-Settings.extension"
+
+func (m *mac) OpenDateSettings() { m.OpenLink(dateSettings, func(bool) {}) }
+
 // OpenLink: macOS has no intent: links, which no app takes.
 func (m *mac) OpenLink(link string, answered func(bool)) {
 	id := m.opens.add(answered)

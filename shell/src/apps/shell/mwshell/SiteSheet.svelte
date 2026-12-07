@@ -1,6 +1,7 @@
 <script>
   import { state as go } from '@/sdk/svelte.svelte.js';
   import { linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSite, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, siteTranslate, sparkNames, translateChoices } from '@/sdk/sites.js';
+  import { certificateRow } from '@/sdk/certificate.js';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
 
@@ -12,8 +13,11 @@
   // switch on its row's right, and a permission's state a status word in --muted
   // (docs/design-system.md). Every change goes to Go,
   // which answers with the site's settings. Under its name, while the site has saved
-  // passwords, a Passwords row with how many, which opens them (onpasswords).
-  let { tab, onclose, onpasswords } = $props();
+  // passwords, a Passwords row with how many, which opens them (onpasswords). Right under the
+  // connection, a Certificate row, which opens the certificate's sheet (oncertificate,
+  // docs/cert-error-page.md).
+  let { tab, onclose, onpasswords, oncertificate } = $props();
+  const cert = $derived(certificateRow(tab.certificate));
   const saved = $derived(go.sitePasswords?.[tab.id] || 0);
 
   const origin = $derived(siteOrigin(tab));
@@ -77,6 +81,12 @@
     <h2>{host}</h2>
     <p>{said}</p>
   </div>
+  {#if cert}
+    <button type="button" class="row link" data-site-certificate onclick={oncertificate}>
+      <span class="text"><span class:danger={!tab.certificate.valid}>{cert.title}</span>{#if cert.note}<small>{cert.note}</small>{/if}</span>
+      <Icon name="chevron" size={16} />
+    </button>
+  {/if}
   {#if saved}
     <button type="button" class="row passwords" onclick={onpasswords}>
       <Icon name="key" />
@@ -203,6 +213,23 @@
     min-height: 52px;
     padding: 4px 20px;
     font-size: calc(15rem / 16);
+  }
+  /* Certificate: a row that opens a sheet, a chevron at its end, a rule under it. */
+  .link {
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: none;
+    color: var(--icon);
+    font: inherit;
+    font-size: calc(15rem / 16);
+    text-align: left;
+  }
+  .link .text {
+    color: var(--text);
+  }
+  .danger {
+    color: var(--danger);
   }
   /* Passwords: a row that opens a sheet, its count and a chevron at its end. */
   .passwords {

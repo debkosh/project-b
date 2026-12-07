@@ -17,5 +17,7 @@ int oskit_open_exists(JNIEnv* env, const char* path);
 void oskit_open_ask_default_browser(JNIEnv* env);
 // Starts the app for link; oskitOpenLinkOpened answers with id.
 void oskit_open_link(JNIEnv* env, int64_t id, const char* link);
+// Opens Android's Date & time settings.
+void oskit_open_date_settings(JNIEnv* env);
 
 #endif  // OSKIT_OPEN_OPEN_ANDROID_H_

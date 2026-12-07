@@ -134,11 +134,11 @@ export function hasSite(tab) {
 // siteMark is the word the site control says before Site settings, in --danger with the
 // warning mark: Dangerous for a site the dangerous sites' lists name, Go's tab.danger,
 // refused or opened anyway (docs/blocking.md); Not secure for a page whose connection
-// isn't, or whose bad certificate has it refused; '' for neither. The control is then named
+// isn't, or whose certificate has it refused, a bad one or a wrong clock's; '' for neither. The control is then named
 // "<word> · Site settings".
 export function siteMark(tab) {
   if (tab?.danger) return 'Dangerous';
-  if (tab?.notice?.kind === 'certificate') return 'Not secure';
+  if (certificateRefused(tab)) return 'Not secure';
   return tab?.connection && tab.connection !== 'secure' ? 'Not secure' : '';
 }
 
@@ -146,7 +146,13 @@ export function siteMark(tab) {
 // site or a bad certificate, under its notice. Nothing failed, so a shell's word for it is
 // siteMark's, never Failed, which would read as the network's fault and hide the reason.
 export function refused(tab) {
-  return tab?.notice?.kind === 'unsafe' || tab?.notice?.kind === 'certificate';
+  return tab?.notice?.kind === 'unsafe' || certificateRefused(tab);
+}
+
+// certificateRefused is whether a tab's page was refused for its certificate: a bad one, or
+// one this device's wrong clock can't check (kind clock, docs/cert-error-page.md).
+function certificateRefused(tab) {
+  return tab?.notice?.kind === 'certificate' || tab?.notice?.kind === 'clock';
 }
 
 // The site panel (docs/site-features.md). Go sends state.openSites: by origin, each site a

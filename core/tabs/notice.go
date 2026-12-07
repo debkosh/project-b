@@ -14,7 +14,8 @@ import (
 
 // Notice is what a tab shows in place of its page.
 type Notice struct {
-	// Kind is "failed", "crashed", "blocked", "certificate" or "unsafe".
+	// Kind is "failed", "crashed", "blocked", "certificate", "clock" (a certificate that
+	// failed because this device's clock is wrong) or "unsafe".
 	Kind string `json:"kind"`
 	// Title is one plain sentence; Detail a second line, "" for none.
 	Title   string         `json:"title"`
@@ -23,29 +24,52 @@ type Notice struct {
 }
 
 // NoticeAction is one thing the person can do: "reload", "back", "close", "proceed",
-// "details", the report of a failed load or a crash (docs/crash-and-error-reports.md), or
-// "http3off", HTTP/3 off for the site (docs/http3.md).
+// "details", the report of a failed load or a crash (docs/crash-and-error-reports.md),
+// "http3off", HTTP/3 off for the site (docs/http3.md), "www", the site under the other name
+// its certificate is for, or "datetime", the OS's date and time settings
+// (docs/cert-error-page.md).
 type NoticeAction struct {
 	ID      string `json:"id"`
 	Title   string `json:"title"`
 	Primary bool   `json:"primary,omitempty"`
 }
 
-// certificate is a tab's certificate error: the address that had it, why, and whether
-// the person may pass it.
+// certificate is a tab's certificate error: the address that had it, why, whether the
+// person may pass it, the www. name the certificate is for instead, if one, and its chain.
 type certificate struct {
-	url      string
-	reason   string
-	passable bool
+	url       string
+	reason    string
+	passable  bool
+	otherHost string
+	chain     []engine.Cert
 }
 
-// certificateTitles say what is wrong with a site's certificate, after its host, by reason.
+// certificateTitles say what is wrong with a site's certificate, after its host, by reason
+// (Chromium's classification, components/ssl_errors). A wrong clock and interception
+// software have titles of their own, as they aren't the site's doing.
 var certificateTitles = map[string]string{
-	"expired":    "'s certificate has expired",
-	"untrusted":  "'s certificate isn't from an authority this Mac trusts",
-	"wrong-host": "'s certificate is for another site",
-	"revoked":    "'s certificate was revoked",
-	"invalid":    "'s certificate isn't valid",
+	"expired":       "'s certificate has expired",
+	"not-yet-valid": "'s certificate isn't valid yet",
+	"untrusted":     "'s certificate isn't from an authority this device trusts",
+	"wrong-host":    "'s certificate is for another site",
+	"revoked":       "'s certificate was revoked",
+	"weak":          "'s certificate uses weak security",
+	"invalid":       "'s certificate isn't valid",
+	"clock-behind":  "",
+	"clock-ahead":   "",
+	"interception":  "",
+}
+
+// interceptionTitle is the notice of a certificate known interception software made.
+const interceptionTitle = "Software on this device is reading your secure connections"
+
+// interceptionDetail is what it means.
+const interceptionDetail = "Something installed on this device, often security or network software, is stepping into secure connections. Sites can't be checked while it does."
+
+// clockTitles name a wrong clock, by reason.
+var clockTitles = map[string]string{
+	"clock-behind": "Your clock is behind",
+	"clock-ahead":  "Your clock is ahead",
 }
 
 // certificateDetail is what a certificate warning means, under its title.
@@ -132,6 +156,24 @@ func (m *Manager) noticeOf(t *Tab) *Notice {
 	case t.Crashed:
 		n.Kind, n.Title = "crashed", "This page crashed"
 		n.Actions = append(n.Actions, NoticeAction{ID: "reload", Title: "Reload", Primary: true})
+	case c != nil && c.url == t.URL && clockTitles[c.reason] != "":
+		// The site can't be checked until the clock is right; the way out is to set it.
+		n.Kind, n.Title = "clock", clockTitles[c.reason]
+		n.Detail = "This device says it's " + date(timeNow()) + ", so " + host + "'s secure connection can't be checked. Set the right date and time, then try again."
+		if m.onDateSettings != nil {
+			n.Actions = append(n.Actions, NoticeAction{ID: "datetime", Title: "Set date and time", Primary: true})
+		}
+		n.Actions = append(n.Actions, NoticeAction{ID: "reload", Title: "Try again", Primary: m.onDateSettings == nil})
+		return n
+	case c != nil && c.url == t.URL && c.reason == "interception":
+		n.Kind, n.Title, n.Detail = "certificate", interceptionTitle, interceptionDetail
+		back.Primary = true
+	case c != nil && c.url == t.URL && c.otherHost != "":
+		// The certificate is for the site's www. name or the name without it: going there is
+		// the safe way on.
+		n.Kind, n.Title = "certificate", host+certificateTitles[c.reason]
+		n.Detail = "It's for " + sites.Name(c.otherHost) + ". This could be a mistake by the site, or someone pretending to be it."
+		n.Actions = append(n.Actions, NoticeAction{ID: "www", Title: "Go to " + sites.Name(c.otherHost), Primary: true})
 	case c != nil && c.url == t.URL:
 		n.Kind, n.Title, n.Detail = "certificate", host+certificateTitles[c.reason], certificateDetail
 		back.Primary = true
@@ -180,15 +222,21 @@ func (m *Manager) noticeOf(t *Tab) *Notice {
 // loads is let through only from a host they passed.
 func (m *Manager) HandleCertificateError(id engine.TabID, e engine.CertificateError) bool {
 	host := hostOf(e.URL)
-	if e.Passable && m.passed[host] {
+	if e.Passable && m.passed[host] != "" {
 		return true
 	}
 	if t := m.tabs[id]; t != nil && e.MainFrame {
 		reason := e.Reason
-		if certificateTitles[reason] == "" {
+		if _, ok := certificateTitles[reason]; !ok {
 			reason = "invalid"
 		}
-		m.certificates[id] = &certificate{url: address(e.URL), reason: reason, passable: e.Passable}
+		// A wrong clock fails every site; passing one would only move the failure on.
+		passable := e.Passable && clockTitles[reason] == ""
+		other := ""
+		if reason == "wrong-host" {
+			other = e.OtherHost
+		}
+		m.certificates[id] = &certificate{url: address(e.URL), reason: reason, passable: passable, otherHost: other, chain: e.Chain}
 	}
 	return false
 }
@@ -223,8 +271,13 @@ func (m *Manager) NoticeAction(id engine.TabID, action string) {
 			m.loadURL(id, u.url)
 			return
 		}
-		m.passed[hostOf(m.certificates[id].url)] = true
+		c := m.certificates[id]
+		m.passed[hostOf(c.url)] = c.reason
 		m.eng.Reload(id)
+	case "www":
+		m.loadURL(id, withHost(m.certificates[id].url, m.certificates[id].otherHost))
+	case "datetime":
+		m.onDateSettings()
 	}
 }
 
@@ -239,6 +292,23 @@ func (m *Manager) NoticeTitle(id engine.TabID) string {
 // OnDetails says who opens a tab's report, as the person chose Details on its notice: kind
 // is the notice's, "failed" or "crashed". Without it, no notice offers Details.
 func (m *Manager) OnDetails(f func(tab engine.TabID, kind string)) { m.onDetails = f }
+
+// OnDateSettings says who opens the OS's date and time settings, as the person chose on a
+// wrong clock's notice. Without it, the notice offers only Try again.
+func (m *Manager) OnDateSettings(f func()) { m.onDateSettings = f }
+
+// withHost is u with its host changed to host, its path and query kept.
+func withHost(u, host string) string {
+	p, err := url.Parse(u)
+	if err != nil {
+		return u
+	}
+	if port := p.Port(); port != "" {
+		host += ":" + port
+	}
+	p.Host = host
+	return p.String()
+}
 
 // OnHTTP3Off says who turns HTTP/3 off for the site of url, as the person chose on a QUIC
 // failure's notice. Without it, no notice offers it.

@@ -20,6 +20,8 @@ type System struct {
 	dismiss   bool
 	isDefault bool
 	desktop   string
+	// dateSettings is how many times OpenDateSettings ran.
+	dateSettings int
 	// mediaOS is MediaOS's answer, and mediaRefused the kinds the OS refuses, as the person
 	// refused them; mediaAsked is each AskMedia's kinds, mediaOpened OpenMediaSettings's, and
 	// returned OnMediaReturn's func.
@@ -140,6 +142,20 @@ func (s *System) Delete(path string) {
 		s.gone = map[string]bool{}
 	}
 	s.gone[path] = true
+}
+
+// OpenDateSettings counts the times the app opened the OS's date settings, for DateSettingsOpened.
+func (s *System) OpenDateSettings() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.dateSettings++
+}
+
+// DateSettingsOpened is how many times the app opened the OS's date and time settings.
+func (s *System) DateSettingsOpened() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.dateSettings
 }
 
 func (s *System) IsDefaultBrowser() bool {

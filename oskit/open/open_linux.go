@@ -38,6 +38,9 @@ func New() Opener { return linux{} }
 
 func (linux) OpenFile(path string) { go openURI("OpenFile", path) }
 
+// OpenDateSettings: Linux desktops keep the date and time in settings of their own.
+func (linux) OpenDateSettings() {}
+
 // Reveal is OpenURI's OpenDirectory: the file's folder, the file selected.
 func (linux) Reveal(path string) { go openURI("OpenDirectory", path) }
 
