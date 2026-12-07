@@ -65,7 +65,6 @@ person's sheet goes away) and the twin returns the context's error.
 ```go
 v, err := verify.Wait(ctx, v, check)     // Verified, Denied or NoScreenLock
 ok, err := notify.AskWait(ctx, n)
-ok, err := open.AskDefaultBrowserWait(ctx, o)
 key, err := secret.DeviceKey(ctx, "Project B", true) // waits already: it has no callback form
 ```
 

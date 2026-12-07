@@ -4,7 +4,6 @@
 package open
 
 import (
-	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -70,15 +69,6 @@ func (w *waits) answer(id int64, v bool) {
 	if answered != nil {
 		oskit.Post(func() { answered(v) })
 	}
-}
-
-// AskDefaultBrowserWait is AskDefaultBrowser that waits for the answer, or for ctx to end. Not
-// on the main thread.
-func AskDefaultBrowserWait(ctx context.Context, o Opener) (bool, error) {
-	return oskit.Wait(ctx, func(answered func(bool)) func() {
-		o.AskDefaultBrowser(answered)
-		return nil
-	})
 }
 
 // links holds OnOpenURLs' func, and the links that came before it, as a link that started the
