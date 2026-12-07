@@ -102,6 +102,31 @@ The seams:
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
 
+## A wrong clock's warning that timed out on a phone, 2026-12-07
+
+- **Seen:** on an Android emulator dated 2020, on the office network, example.com said it
+  took too long to answer after 30 seconds, instead of "Your clock is behind". Found by the
+  wrong-clock part of the Android drive.
+- **Cause:** under a wrong clock no certificate path is valid, so Chromium's verifier goes
+  on looking for another one: it fetches the issuers the certificates name, over plain
+  http. The office network drops port 80 without a word, so each fetch waits 10 seconds,
+  and the TLS handshake's 30-second limit ends the page first. Today's Chromium does the
+  same on the same network: its net log ends the page at 30.0 seconds, as ours does, and
+  only its auto-reload of error pages (components/error_page) shows its clock page later,
+  from the verifier's answer that came meanwhile. In our app, Try again does the same.
+  Where port 80 is refused, as on most networks, the fetches fail at once and the warning
+  shows at once. Our first reading, that Android's own verifier did the fetching, was
+  wrong: the app was already on Chromium's.
+- **Seam:** none of ours: Chromium's behaviour on a network that drops port 80, met by a
+  test that assumed a network that refuses it.
+- **Fix:** none in the app (decided 2026-12-07). A person on a network that drops port 80
+  still sees "took too long" under a wrong clock, until Try again; whether the app reloads
+  failed pages by itself, as Chromium does, is an open decision. The drive refuses port 80
+  on the emulator while the clock's part runs, so it tests the warning, not the office
+  network; that rule fixes nothing for a person.
+- **Guard:** drive_android's a_wrong_clock: the clock's warning within 30 seconds of the
+  bare name, with port 80 refused.
+
 ## The driver's stats went unanswered on Linux, 2026-12-07
 
 - **Seen:** in gate-ce, Linux headless only, twice: the driver's stats command got no
