@@ -120,11 +120,18 @@ typedef enum PBEvent {
   // 43 was a notification's click, which reaches Go from the system now (core/system).
   PB_EVENT_CONNECTION_CHANGED = 44,     // i: tab, i: PBConnection, s: why it is insecure:
                                         // "not-encrypted", "certificate" or
-                                        // "mixed-content", "" when it isn't
+                                        // "mixed-content", "" when it isn't, s: an
+                                        // https page's certificate chain as JSON, ""
+                                        // for none (engine/browser/certificates.h)
   PB_EVENT_CERTIFICATE_ERROR = 45,      // i: tab or 0, s: the address asked for, s: why:
-                                        // "expired", "untrusted", "wrong-host", "revoked"
-                                        // or "invalid", i: it is a tab's own page, i: it
-                                        // may be passed; answers i: 1 to let it through
+                                        // "expired", "not-yet-valid", "clock-behind",
+                                        // "clock-ahead", "untrusted", "wrong-host",
+                                        // "revoked", "weak", "interception" or
+                                        // "invalid", i: it is a tab's own page, i: it
+                                        // may be passed, s: for "wrong-host", the www.
+                                        // name the certificate is for or "", s: the
+                                        // chain as JSON, for a tab's own page; answers
+                                        // i: 1 to let it through
   PB_EVENT_PRINT_REQUESTED = 46,        // i: tab; a frame of its page asked to print, as
                                         // window.print() does; answers i: 1 to print it,
                                         // through the system's panel as print does

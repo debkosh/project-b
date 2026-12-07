@@ -3,7 +3,7 @@
 #include "_cgo_export.h"
 
 static jclass open_;
-static jmethodID open_file, reveal, exists, is_default, ask_default, open_link;
+static jmethodID open_file, reveal, exists, is_default, ask_default, open_link, date_settings;
 
 static void JNICALL DefaultBrowserAnswered(JNIEnv* env, jclass cls, jboolean yes) {
   oskitOpenDefaultBrowser(yes ? 1 : 0);
@@ -33,6 +33,7 @@ int oskit_open_register(JNIEnv* env) {
   is_default = (*env)->GetStaticMethodID(env, open_, "isDefaultBrowser", "()Z");
   ask_default = (*env)->GetStaticMethodID(env, open_, "askDefaultBrowser", "()V");
   open_link = (*env)->GetStaticMethodID(env, open_, "openLink", "(JLjava/lang/String;)V");
+  date_settings = (*env)->GetStaticMethodID(env, open_, "openDateSettings", "()V");
   static const JNINativeMethod natives[] = {
       {"defaultBrowserAnswered", "(Z)V", (void*)DefaultBrowserAnswered},
       {"opened", "(Ljava/lang/String;)V", (void*)Opened},
@@ -79,4 +80,11 @@ void oskit_open_link(JNIEnv* env, int64_t id, const char* link) {
   jstring j = (*env)->NewStringUTF(env, link);
   (*env)->CallStaticVoidMethod(env, open_, open_link, (jlong)id, j);
   (*env)->DeleteLocalRef(env, j);
+}
+
+void oskit_open_date_settings(JNIEnv* env) {
+  (*env)->CallStaticVoidMethod(env, open_, date_settings);
+  if ((*env)->ExceptionCheck(env)) {
+    (*env)->ExceptionClear(env);
+  }
 }

@@ -195,6 +195,8 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
   // What Go was last told of the connection: a PBConnection, and its reason.
   int32_t connection_ = 0;
   std::string connection_reason_;
+  // The certificate chain last reported with it, as JSON (certificates.h).
+  std::string connection_chain_;
   const std::string workspace_;
   const bool internal_;
   int64_t window_ = 0;
