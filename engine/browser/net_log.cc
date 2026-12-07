@@ -5,6 +5,7 @@
 #include "base/command_line.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
@@ -12,6 +13,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/values.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
@@ -28,8 +30,15 @@ namespace project_b {
 
 namespace {
 
-// The most the net log keeps on disk; the oldest events go first.
-constexpr uint64_t kMostBytes = 20 * 1024 * 1024;
+// The net log is unbounded within a file, and goes on in the other file, emptied, once its
+// own has passed this: the two keep 20 MB, give or take what it writes between looks. A
+// bounded exporter would keep the bound itself, but it first makes a scratch folder in the
+// temp folder, and the Mac's network sandbox writes only under the copy's folder, so there
+// it failed with ERR_INSUFFICIENT_RESOURCES on every start.
+constexpr int64_t kFileBytes = 10 * 1024 * 1024;
+
+// How often the running file's size is looked at.
+constexpr base::TimeDelta kLookEvery = base::Seconds(10);
 
 // How long after the network service went away the net log starts again in the one that
 // replaces it.
@@ -44,6 +53,9 @@ struct NetLog {
   // answered.
   bool running = false;
   bool stopping = false;
+  // tell: FinishNetLog is waiting for the file being closed.
+  bool tell = false;
+  base::RepeatingTimer look;
 };
 
 NetLog& State() {
@@ -69,6 +81,11 @@ void Lost() {
   NetLog& s = State();
   s.running = s.stopping = false;
   s.exporter.reset();
+  if (s.tell) {
+    // The file being closed is lost with it.
+    s.tell = false;
+    Finished(base::FilePath());
+  }
   base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(FROM_HERE, base::BindOnce(&Begin),
                                                                   kRestartAfter);
 }
@@ -99,7 +116,8 @@ void Begin() {
           return;
         }
         s.exporter->Start(std::move(file), base::DictValue(), net::NetLogCaptureMode::kDefault,
-                          net::NetLogFileFormat::kJson, kMostBytes,
+                          net::NetLogFileFormat::kJson,
+                          network::mojom::NetLogExporter::kUnlimitedFileSize,
                           base::BindOnce([](int32_t error) {
                             State().running = error == net::OK;
                             if (error != net::OK) {
@@ -109,26 +127,10 @@ void Begin() {
       }));
 }
 
-}  // namespace
-
-void StartNetLog(content::BrowserContext* context) {
-  if (base::CommandLine::ForCurrentProcess()->HasSwitch("pb-no-net-log")) {
-    return;
-  }
-  State().context = context;
-  Begin();
-}
-
-void FinishNetLog() {
+// Close closes the running log and starts the next in the other file; when it is closed,
+// FinishNetLog is answered if it asked.
+void Close() {
   NetLog& s = State();
-  if (s.stopping) {
-    // The one stopping now is told when it is closed, and that answers this too.
-    return;
-  }
-  if (!s.running) {
-    Finished(base::FilePath());
-    return;
-  }
   s.running = false;
   s.stopping = true;
   s.exporter->Stop(base::DictValue(), base::BindOnce([](int32_t error) {
@@ -137,14 +139,66 @@ void FinishNetLog() {
                      const base::FilePath done = PathOf(s.file);
                      s.file = 1 - s.file;
                      Begin();
-                     Finished(error == net::OK ? done : base::FilePath());
+                     if (s.tell) {
+                       s.tell = false;
+                       Finished(error == net::OK ? done : base::FilePath());
+                     }
                    }));
+}
+
+// Look goes on in the other file once the running one has passed kFileBytes.
+void Look() {
+  NetLog& s = State();
+  if (!s.running || s.stopping) {
+    return;
+  }
+  const int file = s.file;
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
+      base::BindOnce([](base::FilePath path) { return base::GetFileSize(path).value_or(0); },
+                     PathOf(file)),
+      base::BindOnce(
+          [](int file, int64_t bytes) {
+            NetLog& s = State();
+            if (s.running && !s.stopping && s.file == file && bytes >= kFileBytes) {
+              Close();
+            }
+          },
+          file));
+}
+
+}  // namespace
+
+void StartNetLog(content::BrowserContext* context) {
+  if (base::CommandLine::ForCurrentProcess()->HasSwitch("pb-no-net-log")) {
+    return;
+  }
+  NetLog& s = State();
+  s.context = context;
+  s.look.Start(FROM_HERE, kLookEvery, base::BindRepeating(&Look));
+  Begin();
+}
+
+void FinishNetLog() {
+  NetLog& s = State();
+  if (s.stopping) {
+    // The one stopping now is told when it is closed, and that answers this too.
+    s.tell = true;
+    return;
+  }
+  if (!s.running) {
+    Finished(base::FilePath());
+    return;
+  }
+  s.tell = true;
+  Close();
 }
 
 void StopNetLog() {
   NetLog& s = State();
+  s.look.Stop();
   s.exporter.reset();
-  s.running = s.stopping = false;
+  s.running = s.stopping = s.tell = false;
   s.context = nullptr;
 }
 
