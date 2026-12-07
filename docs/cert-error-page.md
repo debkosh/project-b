@@ -122,3 +122,11 @@ a certificate's does, never Failed.
   another name, and checks each warning, View certificate, Open anyway and the panel's row.
   Only the engine's classification shows these: a certificate made here would be refused as
   untrusted before its date or name was looked at.
+- Real app, on Android: `drive_android.py an_untrusted_root` checks untrusted-root.badssl.com's
+  warning comes within 30 seconds; `a_wrong_clock` sets the emulator's date to 2020 as root,
+  types the bare name example.com, and checks the clock's notice comes within 30 seconds,
+  through HTTPS first's try, with Set date and time opening Android's Date & time, then sets
+  the clock right. While it runs, the emulator refuses port 80 (iptables, as root): under a
+  wrong clock Chromium's verifier fetches issuers over http, and on a network that drops
+  port 80 the page times out at 30 seconds instead, as Chromium's own does
+  (docs/fragility.md).
