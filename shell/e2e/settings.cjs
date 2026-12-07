@@ -1149,6 +1149,18 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   check('off, it is saved', await until(() => prefsFile().warnHttp === false));
   await warnHttp.click();
   check('and on again', await until(() => prefsFile().warnHttp === true));
+  // Its card, in light and in dark, for ux's review, the theme set as a person sets it.
+  for (const [theme, name] of [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']]) {
+    await show('theme');
+    await page.getByRole('radio', { name }).check();
+    await until(() => prefsFile().theme === theme);
+    if (theme === 'system') break;
+    await until(async () => (await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)) === theme);
+    await show('warnHttp');
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: shot(`settings-warn-http-${theme}`) });
+  }
+  await show('warnHttp');
   for (const w of ['https-only', 'secure connections']) {
     await searchBox.fill(w);
     check(`searching "${w}" finds Warn before sites without HTTPS`, await until(() => warnHttp.isVisible()));
