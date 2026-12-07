@@ -24,6 +24,7 @@ import os
 import re
 import shlex
 import shutil
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -3166,29 +3167,90 @@ def a_failed_load_has_details():
     shot("16a-failed-load-report")
 
 
+class LyingDNS:
+    """A DNS server on this Mac that answers every name under suffix with 127.0.0.1, where
+    nothing listens on 443, and any other with no address; the emulator's own lookups go to
+    it while it runs, by a nat rule. It keeps the names it was asked. As a network whose DNS
+    blocks or lies does, which Secure DNS is there to get round."""
+
+    def __init__(self, suffix):
+        self.suffix, self.asked = suffix, []
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.bind(("127.0.0.1", 0))
+        self.port = self.sock.getsockname()[1]
+        threading.Thread(target=self.serve, daemon=True).start()
+        self.rule = ["-t", "nat", "OUTPUT", "-p", "udp", "--dport", "53", "-j", "DNAT", "--to-destination", "10.0.2.2:%d" % self.port]
+        adb("shell", "iptables", self.rule[0], self.rule[1], "-A", *self.rule[2:])
+
+    def serve(self):
+        while True:
+            try:
+                q, addr = self.sock.recvfrom(512)
+            except OSError:
+                return
+            labels, i = [], 12
+            while i < len(q) and q[i]:
+                labels.append(q[i + 1:i + 1 + q[i]].decode("ascii", "replace"))
+                i += 1 + q[i]
+            name, qtype = ".".join(labels).lower(), struct.unpack(">H", q[i + 1:i + 3])[0]
+            self.asked.append(name)
+            lies = name == self.suffix or name.endswith("." + self.suffix)
+            answer = b""
+            if lies and qtype == 1:
+                answer = b"\xc0\x0c" + struct.pack(">HHIH", 1, 1, 5, 4) + bytes([127, 0, 0, 1])
+            flags = 0x8180 if lies else 0x8183
+            self.sock.sendto(q[:2] + struct.pack(">HHHHH", flags, 1, 1 if answer else 0, 0, 0) + q[12:i + 5] + answer, addr)
+
+    def close(self):
+        adb("shell", "iptables", self.rule[0], self.rule[1], "-D", *self.rule[2:])
+        self.sock.close()
+
+
 def http3_off_for_a_site():
     """A site with HTTP/3 off goes through the app's tunnel (docs/http3.md), and only it, on
     the phone as on the desktop: the tunnel is in libcore.so and the engine's proxy config the
-    same. The names exist nowhere, so a request through the tunnel fails as the tunnel's,
-    ERR_TUNNEL_CONNECTION_FAILED, and one that goes direct as the name's lookup does, or as
-    ERR_INTERNET_DISCONNECTED on an emulator with no network."""
-    adb("shell", "am", "force-stop", PACKAGE)
+    same. The tunnel looks a name up through the engine, with the profile's Secure DNS, never
+    the phone's own DNS, which here lies about h3off.test, answering 127.0.0.1, where nothing
+    listens on 443. With Secure DNS Off, the engine's lookup is the phone's: the tunnel gets
+    the lie and its connection is refused, ERR_TUNNEL_CONNECTION_FAILED, which only a load
+    through the tunnel fails with. A site with HTTP/3 on goes direct, its name looked up and
+    not found. With Secure DNS Secure, and a provider no one can reach, the phone's DNS is
+    never asked for the site, and the tab shows the name's error, as a load without the
+    tunnel does (docs/fragility.md, 2026-12-07)."""
+    prefs = profile_json("prefs.json")
     sites = "/data/data/%s/%s/sites.json" % (PACKAGE, PROFILE)
-    adb("shell", "echo '%s' > %s" % (json.dumps({"https://h3off.test": {"http3": "off"}}), sites))
-    launch()
-    code = lambda c: first(lambda: find("shell", text=c), lambda: find("shell", label=lambda t: c in (t or "")))
-    go("https://h3off.test/a")
-    check("a site with HTTP/3 off goes through the app's tunnel", until(lambda: code("ERR_TUNNEL_CONNECTION_FAILED"), 30) is not None, shown_words("shell")[:300])
-    go("https://media.h3off.test/b")
-    check("and so does a host under its domain", until(lambda: code("ERR_TUNNEL_CONNECTION_FAILED"), 30) is not None, shown_words("shell")[:300])
-    shot("native-failed-notice")
-    # Direct, the name's lookup fails, or on an emulator with no network the engine says so
-    # first; either way not the tunnel's error.
-    go("https://direct.test/c")
-    direct = until(lambda: first(lambda: code("ERR_NAME_NOT_RESOLVED"), lambda: code("ERR_INTERNET_DISCONNECTED")), 30)
-    check("a site with HTTP/3 on goes direct, as before", direct is not None and "ERR_TUNNEL" not in shown_words("shell"), shown_words("shell")[:300])
-    adb("shell", "rm", "-f", sites)
-    adb("shell", "am", "force-stop", PACKAGE)
+    lying = LyingDNS("h3off.test")
+    try:
+        profile_file("prefs.json", {**prefs, "secureDns": "off"})
+        adb("shell", "echo '%s' > %s" % (json.dumps({"https://h3off.test": {"http3": "off"}}), sites))
+        launch()
+        code = lambda c: first(lambda: find("shell", text=c), lambda: find("shell", label=lambda t: c in (t or "")))
+        go("https://h3off.test/a")
+        check("a site with HTTP/3 off goes through the app's tunnel", until(lambda: code("ERR_TUNNEL_CONNECTION_FAILED"), 30) is not None, shown_words("shell")[:300])
+        go("https://media.h3off.test/b")
+        check("and so does a host under its domain", until(lambda: code("ERR_TUNNEL_CONNECTION_FAILED"), 30) is not None, shown_words("shell")[:300])
+        shot("native-failed-notice")
+        # Direct, the name's lookup fails, or on an emulator with no network the engine says so
+        # first; either way not the tunnel's error.
+        go("https://direct.test/c")
+        direct = until(lambda: first(lambda: code("ERR_NAME_NOT_RESOLVED"), lambda: code("ERR_INTERNET_DISCONNECTED")), 30)
+        check("a site with HTTP/3 on goes direct, as before", direct is not None and "ERR_TUNNEL" not in shown_words("shell"), shown_words("shell")[:300])
+        profile_file("prefs.json", {**prefs, "secureDns": "secure", "dnsProvider": "custom",
+                                    "dnsCustom": "https://127.0.0.1:9/dns-query{?dns}"})
+        adb("shell", "echo '%s' > %s" % (json.dumps({"https://h3off.test": {"http3": "off"}}), sites))
+        launch()
+        lying.asked.clear()
+        go("https://secure.h3off.test/d")
+        shown = until(lambda: first(lambda: code("ERR_NAME_NOT_RESOLVED"), lambda: code("ERR_TUNNEL_CONNECTION_FAILED")), 30)
+        check("with Secure DNS Secure, the tunnel's lookup is the engine's: the phone's DNS isn't asked for the site",
+              not [n for n in lying.asked if n.endswith("h3off.test")], str(lying.asked))
+        check("and the tab shows the name's error, not the proxy's",
+              shown is not None and code("ERR_NAME_NOT_RESOLVED") is not None and "ERR_TUNNEL" not in shown_words("shell"), shown_words("shell")[:300])
+    finally:
+        lying.close()
+        adb("shell", "rm", "-f", sites)
+        profile_file("prefs.json", prefs)
+        adb("shell", "am", "force-stop", PACKAGE)
 
 
 def a_renderer_check_fails():
