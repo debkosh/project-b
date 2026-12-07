@@ -102,8 +102,7 @@ The mocks are drawn in [screenshots/onboarding/mocks.html](screenshots/onboardin
    switches ([mock](screenshots/onboarding/mock-d2.png)).
    Safari's row asks for Full Disk Access once ([mock](screenshots/onboarding/mock-d2b.png)): the
    page opens that pane of System Settings and goes on by itself when access is given. Then
-   what came over ([mock](screenshots/onboarding/mock-d2c.png)). Open tabs come over as a
-   workspace named after the browser.
+   what came over ([mock](screenshots/onboarding/mock-d2c.png)).
 3. **Pick your style:** a picture of the browser beside the choices: tabs on the side, on top,
    or Curve, each drawn as that shell draws itself; the colour, None first; theme. The picture and
    the page itself, with its window's frame, take each choice at once
@@ -152,7 +151,6 @@ page's sections ([settings.md](settings.md)) it is Run setup again once more, un
 | Bookmark folders, built ([bookmark-folders.md](bookmark-folders.md)) | `core/bookmarks`, the Bookmarks page, the star's panel | 2 |
 | Importers: the Chromium family (Chrome, Edge, Brave, Arc), Firefox, with each browser's logo: bookmarks and history, built | `browserdata`, a module of its own (below); the welcome's Bring your things over; Settings' Import | 3 |
 | History import, built | `core/history` | 3 |
-| Open tabs, as a workspace named after the browser | `browserdata`: Chromium's session files, Arc's sidebar, Firefox's session store | not yet given one |
 | Safari, behind Full Disk Access: bookmarks and history, built | `browserdata` (`safari.go`, `plist.go`); the welcome's and Settings' Allow access | 4 |
 | Passwords, read, built; they come over once the passwords store is there | `browserdata` (`chromium_logins.go`, `firefox_logins.go`, `keychain_mac.go`); the store is the passwords session's (`core/passwords`, `Store.Import`) | 5 |
 | Files a person exported, built: bookmarks (HTML) now, passwords (CSV) with the store | `browserdata` (`files.go`); Settings' Import | 5 |
@@ -274,7 +272,7 @@ Each slice goes out through a release of its own.
   rows, each with the icon macOS gave its stand-in app, and Bring over brought Chrome ·
   Personal's 4 bookmarks in 5 folders, 3 pages and Bing, as `imports.json` and `prefs.json`
   said. No real Chrome or Firefox was on hand, so their own files and logos are untried.
-- **Not yet:** open tabs and passwords (slice 5). Safari came in slice 4, extensions after.
+- **Not yet:** passwords (slice 5). Safari came in slice 4, extensions after.
 
 **Slice 4, Safari** (branch `safari`):
 
