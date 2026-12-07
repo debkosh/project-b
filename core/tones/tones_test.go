@@ -65,7 +65,7 @@ func TestNoColourIsGreyWithAnAccentThatReads(t *testing.T) {
 // Every preset's primary button reads, light and dark: its label is white or the ink,
 // whichever APCA says contrasts more with the frame, and reaches Lc 60 on the accent.
 func TestEveryPresetsLabelReadsByAPCA(t *testing.T) {
-	for _, frame := range []string{None, "#0faaaa", "#5b7fd6", "#faa804", "#d82b1f", "#384562"} {
+	for _, frame := range []string{None, Brand, "#0faaaa", "#5b7fd6", "#faa804", "#d82b1f", "#384562"} {
 		for _, dark := range []bool{false, true} {
 			p := For(frame, dark)
 			a, _ := parse(p["--accent"])
@@ -79,6 +79,32 @@ func TestEveryPresetsLabelReadsByAPCA(t *testing.T) {
 	for _, frame := range []string{"#0faaaa", "#5b7fd6"} {
 		if on := For(frame, false)["--on-accent"]; on != "#ffffff" {
 			t.Errorf("%s light: label %s, want white", frame, on)
+		}
+	}
+}
+
+// Sky, the family's look, is its tokens, not the frame's tones: grey frames, sky only for
+// the accent. Every text in it passes WCAG AA, 4.5:1, on the bar and on a surface: the text,
+// the muted text, and the accent, which is also a link's and a quiet button's colour.
+func TestSkyIsTheFamilysTokensAndItsTextPassesAA(t *testing.T) {
+	b := Of(Brand)
+	if b.Light["--frame"] != Frame(Brand, false) || b.Dark["--frame"] != Frame(Brand, true) || Frame(Brand, false) == Brand {
+		t.Fatalf("Sky's frames: %s %s", b.Light["--frame"], b.Dark["--frame"])
+	}
+	for _, p := range []Palette{b.Light, b.Dark} {
+		for _, bg := range []string{"--bar", "--surface"} {
+			for _, text := range []string{"--text", "--muted", "--accent", "--icon"} {
+				fg, _ := parse(p[text])
+				back, _ := parse(p[bg])
+				if c := contrast(fg, back); c < 4.5 {
+					t.Errorf("%s %s on %s %s is %.2f:1", text, p[text], bg, p[bg], c)
+				}
+			}
+		}
+		a, _ := parse(p["--accent"])
+		on, _ := parse(p["--on-accent"])
+		if c := contrast(on, a); c < 4.5 {
+			t.Errorf("%s on %s is %.2f:1", p["--on-accent"], p["--accent"], c)
 		}
 	}
 }

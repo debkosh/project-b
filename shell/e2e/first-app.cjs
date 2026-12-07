@@ -351,9 +351,9 @@ const stopServer = lib.stop;
   check('the control itself is shell, not drag', (await regions({ x: windowLeft + 12, y: 16 })).hit === 'shell');
   await toolbarDrags('tabs on the side');
   // The frame colour has one owner: Go gave it to the window and to the shell. A profile
-  // starts in the logo's teal, tones.Brand (core/tones).
+  // starts in Sky, tones.Brand, whose frame is the family's grey (core/tones).
   const frame = await shellFrame().evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--frame').trim());
-  check('the window and the shell paint the frame colour Go owns', frame === '#0d7d86' && (await regions()).windowColor === frame, `${frame} ${(await regions()).windowColor}`);
+  check('the window and the shell paint the frame colour Go owns', frame === '#eceff4' && (await regions()).windowColor === frame, `${frame} ${(await regions()).windowColor}`);
   check('the window already had the frame colour when it went on screen', (await regions()).shownColor === frame, (await regions()).shownColor);
 
   // The shell is not a page: nothing scrolls, and a trackpad swipe must not rubber-band it.
@@ -378,7 +378,7 @@ const stopServer = lib.stop;
   // The window draws its frame band over the shell and the page, and its controls where
   // the engine reports them; full screen has none.
   const band = await page.locator('.band').evaluate((el) => { const s = getComputedStyle(el); return [s.borderTopColor, s.borderLeftWidth, s.borderRadius]; });
-  check('the window draws the frame band in the frame colour, the frame width wide', JSON.stringify(band) === JSON.stringify(['rgb(13, 125, 134)', '4px', '26px']), JSON.stringify(band));
+  check('the window draws the frame band in the frame colour, the frame width wide', JSON.stringify(band) === JSON.stringify(['rgb(236, 239, 244)', '4px', '26px']), JSON.stringify(band));
   const controls = page.locator('.controls');
   const controlsBox = await controls.boundingBox();
   check('and its controls where the engine reports them', JSON.stringify(controlsBox) === JSON.stringify({ x: 19, y: 19, width: 60, height: 14 }), JSON.stringify(controlsBox));
@@ -811,14 +811,14 @@ const stopServer = lib.stop;
   check('a tab in a workspace shows a dot in its colour, with the tabs on the side',
     (await sideRows.nth(1).locator('.workspace').count()) === 1 && (await dotColor(sideRows.nth(1))) === 'rgb(91, 127, 214)' &&
       (await sideRows.nth(1).locator('.workspace').getAttribute('aria-label')) === 'In Work');
-  check('and a tab in Main shows Main\'s', (await dotColor(sideRows.first())) === (await ui.locator('body').evaluate(() => { const p = document.body.appendChild(document.createElement('i')); p.style.background = '#0d7d86'; const c = getComputedStyle(p).backgroundColor; p.remove(); return c; })) && (await sideRows.first().locator('.workspace').getAttribute('aria-label')) === 'In Main');
+  check('and a tab in Main shows Main\'s', (await dotColor(sideRows.first())) === (await ui.locator('body').evaluate(() => { const p = document.body.appendChild(document.createElement('i')); p.style.background = '#0ea5e9'; const c = getComputedStyle(p).backgroundColor; p.remove(); return c; })) && (await sideRows.first().locator('.workspace').getAttribute('aria-label')) === 'In Main');
   await settle(page);
   await page.screenshot({ path: path.join(out, '11-workspace-dot-side.png') });
   await ui.getByRole('button', { name: 'Tabs on top' }).click();
   await ui.locator('.strip').waitFor();
   const topRows = ui.locator('.strip [role=tab]');
   check('and with the tabs on top', (await topRows.nth(1).locator('.workspace').count()) === 1 && (await dotColor(topRows.nth(1))) === 'rgb(91, 127, 214)');
-  check('where Main\'s tab shows Main\'s', (await dotColor(topRows.first())) === (await ui.locator('body').evaluate(() => { const p = document.body.appendChild(document.createElement('i')); p.style.background = '#0d7d86'; const c = getComputedStyle(p).backgroundColor; p.remove(); return c; })));
+  check('where Main\'s tab shows Main\'s', (await dotColor(topRows.first())) === (await ui.locator('body').evaluate(() => { const p = document.body.appendChild(document.createElement('i')); p.style.background = '#0ea5e9'; const c = getComputedStyle(p).backgroundColor; p.remove(); return c; })));
   await settle(page);
   await page.screenshot({ path: path.join(out, '12-workspace-dot-top.png') });
   await ui.getByRole('button', { name: 'Tabs on the side' }).click();
