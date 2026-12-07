@@ -10,6 +10,20 @@ code (Go's actions and what the shells send on a gesture), where the app offers 
 tests that do it, the real app's apart. `tools/test.sh mock` fails while one has no test and
 no reason in `tools/action-coverage-exempt.json`.
 
+## Every host the engine reaches is allowed
+
+Each app the real-app driver starts writes content's own streaming net log, at the default
+capture (no cookies or credentials), to `build/real-netlogs/`, one file per start. Once the
+parts end, `tools/net_hosts.py` reads them all, and the run fails on any host the network
+service reached that its allowlist doesn't name: the test servers, the sites the drivers
+visit, the Secure DNS providers and our own hosts, each line with its reason. An AIA fetch
+passes by what it is, the CA Issuers address in a certificate already in the log, not by its
+host. A new host is a finding for the orchestrator before it goes on the list: the
+certificate work once sent every date error to a time service, and no page check saw it.
+
+It can't see what Go fetches itself (the update check, sync), which doesn't go through the
+network service.
+
 ## Test results
 
 Every test that `tools/test.sh` runs goes through `tools/results.py run`, which passes its

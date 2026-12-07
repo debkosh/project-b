@@ -60,6 +60,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from go_panics import crashes  # noqa: E402
 import links_page  # noqa: E402
 import mp4_length  # noqa: E402
+import net_hosts  # noqa: E402
 from server_kinds import SERVER_KINDS  # noqa: E402
 import timeline  # noqa: E402
 import web_features  # noqa: E402
@@ -71,6 +72,8 @@ BIN = os.environ.get("PB_BIN") or os.path.join(ROOT, "build/pb/project_b")
 # (tools/linux/headless.sh).
 ARGS = shlex.split(os.environ.get("PB_ARGS", ""))
 OUT = os.path.join(ROOT, "build/real")
+# Beside OUT, not in it: browsing_checks empties OUT, and with it every log before it.
+NETLOGS = os.path.join(ROOT, "build/real-netlogs")
 BAR_Y = 26  # The middle of the top row, where the window buttons centre.
 BLOCKED = "blocked.test"
 # A blocked host that resolves, to this machine as every *.localhost does, so a request
@@ -421,8 +424,15 @@ class App:
         self.cond = threading.Condition()
         self.next = 0
         self.started = time.time()
+        # Content's own net log, streamed, one file per start: tools/net_hosts.py reads them
+        # all once the parts end, for any host nobody allowed.
+        if not App.started:  # Only this run's: an earlier run's would name its hosts again.
+            shutil.rmtree(NETLOGS, ignore_errors=True)
+            os.makedirs(NETLOGS)
+        netlog = os.path.join(NETLOGS, f"{len(App.started):03d}-{PART}.json")
         self.proc = subprocess.Popen(
             [bin or BIN, *([f"--user-data-dir={profile}"] if profile else []), f"--block={BLOCKED},{BLOCKED_LOCAL}", f"--pb-driver={self.fifo}", "--disable-backgrounding-occluded-windows",
+             f"--log-net-log={netlog}", "--net-log-capture-mode=Default",
              # A first start would open the welcome over the window (docs/onboarding.md):
              # these checks start past it, as its Skip setup does.
              *([] if welcome else ["--skip-welcome"]), *ARGS, *extra],
@@ -886,6 +896,17 @@ def check_app_logs():
               "; ".join(s.splitlines()[0] for s in found))
 
 
+def check_net_hosts():
+    """Fails the run on a host the engine reached that nobody allowed (tools/net_hosts.py):
+    the certificate work sent every date error to a time service, and no page check saw it."""
+    found = {}
+    for name in sorted(os.listdir(NETLOGS)) if App.started else []:
+        for host, event in net_hosts.findings(os.path.join(NETLOGS, name)).items():
+            found.setdefault(host, f"{name}: {event}")
+    check("the engine reached no host that tools/net_hosts.py doesn't allow", not found,
+          "; ".join(f"{h} ({e})" for h, e in sorted(found.items())))
+
+
 def run_parts(parts):
     """Runs each part and exits with the result. A part that stops early, because the app
     exited or a wait ran out, is one failure, and the app it left open is stopped."""
@@ -905,6 +926,7 @@ def run_parts(parts):
             app.proc.kill()
             App.running.remove(app)
     check_app_logs()
+    check_net_hosts()
     print("\nall passed" if failures == 0 else f"\n{failures} FAILED", flush=True)
     sys.exit(1 if failures else 0)
 
