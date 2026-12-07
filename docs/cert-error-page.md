@@ -110,9 +110,9 @@ design system's second exception after a shown password: hex in colon pairs read
 so two fingerprints can be checked side by side.
 
 The shells with no site panel (Curve, Minimal, Terminal and Mobile (native)) show the new
-notices with their usual warning mark, and all but Mobile (native) have View certificate on
-a certificate's notice; a wrong clock's notice says Not secure in the address field, as a
-certificate's does, never Failed.
+notices with their usual warning mark, and every one has View certificate on a certificate's
+notice; a wrong clock's notice says Not secure in the address field, as a certificate's does,
+never Failed.
 
 - Terminal draws the desktop's notice, and its view.
 - Curve and Minimal: a quiet link under the answers, in the shell's muted words, never a
@@ -121,7 +121,11 @@ certificate's does, never Failed.
   as the desktop's view, in each shell's own tokens). Back and Escape close it, and the
   keyboard goes back to the link. Minimal keeps it: it strips chrome, not ways of knowing
   why a page stopped.
-- Mobile (native) has none yet.
+- Mobile (native): View certificate in accent words after the answers, before Open anyway,
+  as Mobile's. It opens a sheet laid out as Mobile's (`Certificate.kt`): the status, the
+  chain as rows to choose from, the chosen one's fields in place, hex wrapping between pairs
+  and never cut short, Copy and Copy all. Its Back, the sheet's close and the phone's back
+  key all leave the notice.
 
 ## Tests
 
