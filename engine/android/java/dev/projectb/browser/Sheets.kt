@@ -527,9 +527,12 @@ private fun hairline(context: Context, palette: Palette) = View(context).apply {
  * a bad certificate or is a dangerous site's: Go's notice (docs/daily-driver.md,
  * docs/blocking.md), its sentence, its second line under it, and its actions as buttons, the
  * primary one first and filled. act runs one by its id; a failed or crashed page's Details is
- * one of Go's actions too, opening its report (docs/crash-and-error-reports.md).
+ * one of Go's actions too, opening its report (docs/crash-and-error-reports.md). A
+ * certificate's notice has View certificate in accent words, after its answers and before
+ * the way past, Open anyway, which opens the certificate that failed (viewCertificate,
+ * docs/cert-error-page.md).
  */
-class PageNotice(context: Context, private val act: (String) -> Unit) : LinearLayout(context) {
+class PageNotice(context: Context, private val act: (String) -> Unit, private val viewCertificate: () -> Unit) : LinearLayout(context) {
     private val mark = IconView(context, "warn", 0, 32f)
     private val said = TextView(context)
     private val detail = TextView(context)
@@ -556,8 +559,8 @@ class PageNotice(context: Context, private val act: (String) -> Unit) : LinearLa
         addView(actions, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })
     }
 
-    /** Draws notice, the tab's, as Go sends it: {kind, title, detail, actions}. */
-    fun show(palette: Palette, notice: JSONObject) {
+    /** Draws notice, the tab's, as Go sends it: {kind, title, detail, actions}; certificate: the tab has the one that failed. */
+    fun show(palette: Palette, notice: JSONObject, certificate: Boolean = false) {
         setBackgroundColor(palette.bar)
         val kind = notice.optString("kind")
         val crashed = kind == "crashed"
@@ -572,9 +575,32 @@ class PageNotice(context: Context, private val act: (String) -> Unit) : LinearLa
         actions.removeAllViews()
         quiet.removeAllViews()
         val list = notice.optJSONArray("actions")
+        val viewing = kind == "certificate" && certificate
+        fun view() {
+            val b = TextView(context).apply {
+                text = "View certificate"
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+                typeface = medium
+                gravity = Gravity.CENTER
+                setPadding(dp(12), 0, dp(12), 0)
+                isClickable = true
+                setTextColor(palette.accent)
+                background = android.graphics.drawable.StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_pressed), rounded(palette.press, dpf(8)))
+                }
+                setOnClickListener { viewCertificate() }
+            }
+            asButton(b, "View certificate")
+            quiet.addView(b, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
+        }
+        var viewed = false
         for (i in 0 until (list?.length() ?: 0)) {
             val a = list!!.getJSONObject(i)
             val primary = a.optBoolean("primary")
+            if (viewing && !viewed && a.optString("id") == "proceed") {
+                view()
+                viewed = true
+            }
             val b = TextView(context).apply {
                 text = a.optString("title")
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
@@ -594,6 +620,7 @@ class PageNotice(context: Context, private val act: (String) -> Unit) : LinearLa
             if (primary) actions.addView(b, LayoutParams(LayoutParams.MATCH_PARENT, dp(48)).apply { bottomMargin = dp(8) })
             else quiet.addView(b, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
         }
+        if (viewing && !viewed) view()
         if (quiet.childCount > 0) actions.addView(quiet, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
 

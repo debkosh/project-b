@@ -167,7 +167,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val notice = PageNotice(context, act = { action ->
         send(JSONObject().put("t", "noticeAction").put("id", active).put("action", action))
         if (action != "back") focusPage()
-    })
+    }, viewCertificate = { open("certificate") })
     // The bars: the address bar on top, when the setting has it there; and at the foot the
     // crash notice, the group strip, and the address bar.
     private val topStack = LinearLayout(context)
@@ -564,7 +564,12 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         // Go's notice, over a page that has nothing to show.
         val said = if (full()) null else tab?.optJSONObject("notice")
         notice.visibility = if (said != null) VISIBLE else GONE
-        if (said != null) notice.show(palette, said)
+        if (said != null) notice.show(palette, said, tab?.optJSONObject("certificate") != null)
+        // The certificate's sheet shows only over its notice: gone with it, or with the tab.
+        if (sheet == "certificate" && (said?.optString("kind") != "certificate" || tab?.optJSONObject("certificate") == null)) {
+            open("")
+            return
+        }
         if (newsHidden()) hideNews()
         placeBar()
         if (sheet == "switcher") {
@@ -809,6 +814,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             "held" -> Sheet(context, heldName, palette) { back(heldBack) }.also { heldFill(it) }
             "bookmark" -> bookmarkSheetView()
             "ask" -> askSheetView()
+            "certificate" -> certificateSheetView()
             else -> null
         }
         if (made != null) sheets.addView(made, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -866,6 +872,18 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             answerAsk(p, choice)
             asking = null
             open("")
+        }
+        return s
+    }
+
+    // A certificate notice's View certificate: the active tab's certificate, the one that
+    // failed. Back, the sheet's close and the phone's back key all leave the notice.
+    private fun certificateSheetView(): View? {
+        val tab = activeTab() ?: return null
+        val cert = tab.optJSONObject("certificate") ?: return null
+        val s = Sheet(context, "Certificate", palette) { open("") }
+        certificateSheet(s, palette, cert, hostOf(tab.optString("url")), back = { open("") }) { text ->
+            send(JSONObject().put("t", "copyText").put("text", text))
         }
         return s
     }
