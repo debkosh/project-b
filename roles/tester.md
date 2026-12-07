@@ -44,6 +44,10 @@ He thinks we over-test. Hold every session to these when it asks for a slot:
 The safety checks stay as they are: the race guard, the panic and FATAL checks, the symbols, and
 the check on the published files.
 
+Fewer runs is not fewer builds: an engine change builds on every platform whose code it touches
+before the hand-over, even with one platform's run. Cert's change ran on the Mac alone, and its
+gate stopped at the APK on a component the Android target didn't link (2026-12-07).
+
 ## Learned
 
 - Only one APK build at a time: `tools/build.sh android` empties `/work/release` and stops the VM at its end. It now waits on a lock on the Mac for the whole run, so a second one queues instead of breaking the first; still, lend container pb to one session at a time.
