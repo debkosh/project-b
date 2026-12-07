@@ -176,6 +176,7 @@ func (r *adapterRecorder) FolderChosen(engine.WindowID, string) {}
 func (r *adapterRecorder) AppLink(engine.TabID, string)         {}
 func (r *adapterRecorder) ImageSaved(string, bool)              {}
 func (r *adapterRecorder) SecureDNSChecked(string, bool)        {}
+func (r *adapterRecorder) HostResolved(int64, []string, string) {}
 func (r *adapterRecorder) Fetched(f engine.Fetched) {
 	r.note(fmt.Sprintf("fetched %+v", f))
 }

@@ -14,7 +14,10 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/features.h"
+#include "net/base/address_list.h"
 #include "net/base/host_port_pair.h"
+#include "net/base/net_errors.h"
+#include "net/base/schemeful_site.h"
 #include "net/base/network_anonymization_key.h"
 #include "net/dns/public/dns_config_overrides.h"
 #include "net/dns/public/dns_over_https_config.h"
@@ -25,6 +28,7 @@
 #include "services/network/public/mojom/host_resolver.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/network_service.mojom.h"
+#include "url/gurl.h"
 
 namespace secure_dns {
 
@@ -111,6 +115,68 @@ class Probe final : public network::mojom::ResolveHostClient {
   mojo::Receiver<network::mojom::ResolveHostClient> receiver_{this};
 };
 
+// One lookup for the tunnel: asked once of the network context, it fires the event with the
+// answer and goes. A network service that goes away first answers as a failed lookup.
+class Lookup final : public network::mojom::ResolveHostClient {
+ public:
+  Lookup(content::BrowserContext* context, int64_t id, const std::string& host)
+      : id_(id) {
+    // Keyed by the host's own site, as a top-level load of it is, so its lookups share
+    // that load's cache partition and no other site's.
+    net::NetworkAnonymizationKey key = net::NetworkAnonymizationKey::CreateSameSite(
+        net::SchemefulSite(GURL("https://" + host)));
+    auto parameters = network::mojom::ResolveHostParameters::New();
+    parameters->initial_priority = net::RequestPriority::HIGHEST;
+    context->GetDefaultStoragePartition()->GetNetworkContext()->ResolveHost(
+        network::mojom::HostResolverHost::NewHostPortPair(net::HostPortPair(host, 443)),
+        key, std::move(parameters), receiver_.BindNewPipeAndPassRemote());
+    receiver_.set_disconnect_handler(base::BindOnce(
+        &Lookup::Done, base::Unretained(this), net::ERR_NAME_NOT_RESOLVED, net::AddressList()));
+  }
+
+  static std::set<std::unique_ptr<Lookup>, std::less<>>& Running() {
+    static base::NoDestructor<std::set<std::unique_ptr<Lookup>, std::less<>>> running;
+    return *running;
+  }
+
+  // network::mojom::ResolveHostClient:
+  void OnComplete(int32_t result,
+                  const net::ResolveErrorInfo& error,
+                  const net::AddressList& addresses,
+                  const net::HostResolverEndpointResults&) override {
+    Done(result, addresses);
+  }
+  void OnTextResults(const std::vector<std::string>&) override {}
+  void OnHostnameResults(const std::vector<net::HostPortPair>&) override {}
+
+ private:
+  // Fires the answer, each address on a line, and deletes this lookup.
+  void Done(int result, const net::AddressList& addresses) {
+    std::string lines;
+    for (const net::IPEndPoint& a : addresses) {
+      lines += a.ToStringWithoutPort() + "\n";
+    }
+    if (result == net::OK && lines.empty()) {
+      result = net::ERR_NAME_NOT_RESOLVED;
+    }
+    project_b::hooks::Args args;
+    args.Int(id_);
+    args.Str(result == net::OK ? lines : std::string());
+    args.Str(result == net::OK ? std::string() : net::ErrorToShortString(result));
+    project_b::hooks::Fire(PB_EVENT_HOST_RESOLVED, args);
+    auto& running = Running();
+    for (auto it = running.begin(); it != running.end(); ++it) {
+      if (it->get() == this) {
+        running.erase(it);  // Deletes this.
+        return;
+      }
+    }
+  }
+
+  const int64_t id_;
+  mojo::Receiver<network::mojom::ResolveHostClient> receiver_{this};
+};
+
 }  // namespace
 
 void Set(int mode, const std::string& doh_template) {
@@ -160,6 +226,10 @@ void Check(content::BrowserContext* context, const std::string& doh_template) {
   }
   Probe::Running().insert(
       std::make_unique<Probe>(context, doh_template, std::move(*doh)));
+}
+
+void Resolve(content::BrowserContext* context, int64_t id, const std::string& host) {
+  Lookup::Running().insert(std::make_unique<Lookup>(context, id, host));
 }
 
 }  // namespace secure_dns

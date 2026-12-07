@@ -1,6 +1,7 @@
 #ifndef PROJECT_B_ENGINE_BROWSER_SECURE_DNS_H_
 #define PROJECT_B_ENGINE_BROWSER_SECURE_DNS_H_
 
+#include <cstdint>
 #include <string>
 
 namespace content {
@@ -27,6 +28,12 @@ void Apply(network::mojom::NetworkService* service);
 // network context, as Chrome's DnsProbeRunner does, and fires
 // PB_EVENT_SECURE_DNS_CHECKED with the answer.
 void Check(content::BrowserContext* context, const std::string& doh_template);
+
+// Looks host up through context's network context, as a load there would, with the mode
+// and server Set last said: in Secure mode never the system's resolver. Fires
+// PB_EVENT_HOST_RESOLVED with id, the addresses and the error. For the app's tunnel
+// (docs/http3.md), which Chromium hands a name and not an address.
+void Resolve(content::BrowserContext* context, int64_t id, const std::string& host);
 
 }  // namespace secure_dns
 
