@@ -3754,13 +3754,20 @@ def certificate_checks():
 def http3_checks():
     """A site with HTTP/3 off goes through the app's tunnel (docs/http3.md), and only it: the
     engine's proxy config names the site's domain and the hosts under it, so Chromium, which
-    uses no HTTP/3 through a proxy, loads them over TCP. The names exist nowhere: a request
-    through the tunnel fails as the tunnel's, ERR_TUNNEL_CONNECTION_FAILED, as the tunnel
-    can't reach the host, and one that goes direct fails as the name's lookup does."""
+    uses no HTTP/3 through a proxy, loads them over TCP. The tunnel looks a name up only
+    through the engine, so Chromium's own --host-resolver-rules give it the test's names:
+    h3off.test, the hosts under it and h3on.test are 127.0.0.1, at a port where nothing
+    listens. Through the tunnel, its connection is refused and the load fails as the
+    tunnel's, ERR_TUNNEL_CONNECTION_FAILED; direct, as the connection's,
+    ERR_CONNECTION_REFUSED. A site with HTTP/3 off that the engine can't find fails as the
+    name's lookup does, ERR_NAME_NOT_RESOLVED, through the tunnel as without it."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
     profile = tempfile.mkdtemp(prefix="pb-profile-")
     with open(os.path.join(profile, "sites.json"), "w") as f:
-        json.dump({"https://h3off.test": {"http3": "off"}}, f)
-    app = App(profile)
+        json.dump({"https://h3off.test": {"http3": "off"}, "https://h3gone.test": {"http3": "off"}}, f)
+    app = App(profile, extra=["--host-resolver-rules=MAP h3off.test 127.0.0.1, MAP *.h3off.test 127.0.0.1, MAP h3on.test 127.0.0.1"])
 
     def error_of(url):
         try:
@@ -3776,12 +3783,14 @@ def http3_checks():
         return code
 
     try:
-        got = error_of("https://h3off.test/a")
+        got = error_of(f"https://h3off.test:{port}/a")
         check("a site with HTTP/3 off goes through the app's tunnel", got == "ERR_TUNNEL_CONNECTION_FAILED", got)
-        got = error_of("https://media.h3off.test/b")
+        got = error_of(f"https://media.h3off.test:{port}/b")
         check("and so does a host under its domain", got == "ERR_TUNNEL_CONNECTION_FAILED", got)
-        got = error_of("https://h3on.test/c")
-        check("a site with HTTP/3 on goes direct, as before", got == "ERR_NAME_NOT_RESOLVED", got)
+        got = error_of(f"https://h3on.test:{port}/c")
+        check("a site with HTTP/3 on goes direct, as before", got == "ERR_CONNECTION_REFUSED", got)
+        got = error_of(f"https://h3gone.test:{port}/d")
+        check("a site with HTTP/3 off the engine can't find shows the name's error, not the tunnel's", got == "ERR_NAME_NOT_RESOLVED", got)
     finally:
         app.close()
 
