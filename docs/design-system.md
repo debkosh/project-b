@@ -111,8 +111,39 @@ How it is built (`core/tones/hues.go`, `shell/src/ui/hues.js`):
   picked colours counting by their hue (`tones.Next`, and `next` in `hues.js` for a dialog
   that shows it before Go makes the item).
 
-Check light and dark with four frame colours: the default (the logo's teal, `tones.Brand`), None (a grey frame with ink for the
-accent), a dark one, a light one and a mid one such as `#4f9e9e`. `core/tones` must keep every pair readable.
+**Sky, the default, is the family's look** (`tones.Brand`, `#0ea5e9`), the debkosh tokens
+rather than tones made from a frame colour. The owner, 2026-12-07: "change the project b also
+to match our styling.. you can change the default color scheme also to match". Its frame and
+bars are the family's neutral greys and its text its ink; sky is the one living colour, the
+accent. Its swatch shows the sky, and its frame the grey, as None's shows a grey:
+
+| Token | Light | Dark |
+|---|---|---|
+| `--frame` | `#eceff4` surface-2 | `#0a0a0a` bg |
+| `--bar` | `#f6f8fa` surface-1 | `#141414` surface-1 |
+| `--surface` | `#ffffff` bg | `#1f1f1f` surface-2 |
+| `--text` | `#0f1419` fg-1 | `#fafafa` fg-1 |
+| `--muted`, `--icon` | `#4a5567` fg-2 | `#bfbfbf` fg-2 |
+| `--accent` | `#0369a1` sky-700, white on it | `#38bdf8` sky-400, ink on it |
+| `--line` | border | border |
+
+What the tokens can't carry as text, by WCAG AA's 4.5:1: sky itself, `#0ea5e9`, is 2.8:1 on
+white, too pale for a link or a control's edge, so light's accent is sky-700, 5.9:1 (white on
+it 5.9:1), and dark's the family's sky-400, 7.7:1 on its surface (ink on it 8.6:1). Sky stays
+the mark's bar and the swatch. fg-3 and fg-4 carry no text (fg-3 is 3.0:1 on white and 4.3:1 on
+dark's surface-1); muted text is fg-2. `core/tones`'s tests hold Sky's text to 4.5:1 on the bar
+and on a surface. A colour someone picked stays as it was: a profile saved with the old
+default, Teal, keeps it, shown as Custom, until Sky is picked.
+
+**The family's fonts stay in the mark.** Space Grotesk and Space Mono are the family's, but the
+UI keeps the system font: Space Grotesk is wide and loose at the 12 to 14px most of the UI is,
+where the system font is drawn for reading, and a browser's frame reads best as its OS does.
+The mark and wordmark carry Space Grotesk as outlines, so the app ships no font. ux,
+2026-12-07.
+
+Check light and dark with five frame colours: the default (Sky, `tones.Brand`), None (a grey
+frame with ink for the accent), a dark one, a light one and a mid one such as `#4f9e9e`.
+`core/tones` must keep every pair readable.
 
 ## Type
 
