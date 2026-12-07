@@ -84,6 +84,9 @@ class Pages(http.server.BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if self.path.startswith("http://"):  # Asked as a proxy.
             path = "/a"
+        if path == "/hf-to":
+            # A redirect to the address after ?u=, so a test's http address is no typed one.
+            return self.page("", 302, [("Location", self.path.split("?u=", 1)[1])])
         if path == "/slow":
             time.sleep(4)
             return self.page("<title>Slow</title>slow")
@@ -136,6 +139,20 @@ _ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 _ctx.load_cert_chain(f"{_certs}/cert.pem", f"{_certs}/key.pem")
 _https.socket = _ctx.wrap_socket(_https.socket, server_side=True)
 HTTPS = f"https://127.0.0.1:{serve(_https)}"
+
+# HTTPS first (docs/https-first.md): secure.example.com has https, with a certificate for it the
+# app is told to trust by its key (--ignore-certificate-errors-spki-list), and old.example.com
+# has only http; both are this machine, their ports 80 and 443 mapped to the servers here.
+subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=secure.example.com",
+                "-addext", "subjectAltName=DNS:secure.example.com", "-keyout", f"{_certs}/hf-key.pem", "-out", f"{_certs}/hf-cert.pem"],
+               capture_output=True, check=True)
+_hf = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Pages)
+_hf_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+_hf_ctx.load_cert_chain(f"{_certs}/hf-cert.pem", f"{_certs}/hf-key.pem")
+_hf.socket = _hf_ctx.wrap_socket(_hf.socket, server_side=True)
+HF_PORT = serve(_hf)
+_hf_spki = subprocess.run(f"openssl x509 -in {_certs}/hf-cert.pem -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64",
+                          shell=True, capture_output=True, text=True, check=True).stdout.strip()
 
 
 def closed_port():
@@ -614,6 +631,46 @@ def a28(app):
     return unsafe_site(app, "malware", " may harm your device")
 
 
+def https_first(app, warn):
+    """HTTPS first, from a redirect, as a link reaches a site: http://secure.example.com/a
+    lands on its https address; http://old.example.com/a, with only http, stops on the http
+    notice, Go back first, whose Continue to site loads it over http, its host kept for 15
+    days, or with the warning off loads over http with no notice and is kept the same."""
+    go(app, P + "/a")
+    seen.clear()
+    go(app, f"{P}/hf-to?u=http://secure.example.com/a")
+    secure = wait_for(lambda: (t := active_tab(app)).get("url") == "https://secure.example.com/a" and not t.get("loading"), 15)
+    if not secure or title(app) != "A" or ("secure.example.com", "/a") not in seen:
+        return False, f"a site with https: {active_tab(app).get('url')!r}, title {title(app)!r}, asked {seen}"
+    go(app, f"{P}/hf-to?u=http://old.example.com/a", wait=False)
+    if warn:
+        notice = wait_for(lambda: active_tab(app).get("notice"), 15) or {}
+        actions = [(a["id"], bool(a.get("primary"))) for a in notice.get("actions", [])]
+        if notice.get("kind") != "http" or notice.get("title") != "old.example.com doesn't support a secure connection" or actions != [("back", True), ("proceed", False)]:
+            return False, f"a site with only http: notice {notice}, at {active_tab(app).get('url')!r}"
+        said = wait_for(lambda: app.js(NOTICE), 5)
+        if notice["title"] not in said:
+            return False, f"Go's notice is {notice['title']!r}, the shell shows {said!r}"
+        if not app.js(PRESS.format(name=json.dumps("Continue to site"))):
+            return False, f"the shell's warning offers no Continue to site: {said!r}"
+    loaded = wait_for(lambda: (t := active_tab(app)).get("url") == "http://old.example.com/a" and not t.get("loading") and not t.get("notice") and t.get("httpAllowedUntil"), 15)
+    if not loaded or title(app) != "A":
+        return False, f"over http: {active_tab(app)}, title {title(app)!r}"
+    kept = json.load(open(os.path.join(app.profile, "https.json")))
+    return any("old.example.com" in hosts for hosts in kept.values()), f"https.json is {kept}"
+
+
+def a49(app):
+    return https_first(app, warn=True)
+
+
+def a50(app):
+    return https_first(app, warn=False)
+
+
+a50.prefs = {"warnHttp": False}
+
+
 def a29(app):
     go(app, P + "/a")
     send = app.js("typeof (window.chrome&&window.chrome.send)", page=True)
@@ -883,6 +940,8 @@ AREAS = [
     (46, "block lists: page parts hidden, on their host and on any site, those added later too", a46, (LISTED_HOSTS,)),
     (47, "block lists: the test list's scriptlet runs before the page's own scripts", a47, (LISTED_HOSTS,)),
     (48, "block lists: with the site's blocker off, its page parts show", a48, (LISTED_HOSTS,)),
+    (49, "HTTPS first: an http link to a site with https lands on it; a site with only http warns, and Continue to site opens it", a49, ("HF_RULES",)),
+    (50, "HTTPS first: with the warning off, a site with only http opens over http with no warning", a50, ("HF_RULES",)),
 ]
 
 
@@ -891,6 +950,11 @@ STUCK = 60  # Seconds a check may take before its area is marked stuck.
 
 def attempt(fn, extra, out):
     extra = [e.replace("PROXY", f"127.0.0.1:{PORT}") for e in extra]
+    if "HF_RULES" in extra:
+        extra = [e for e in extra if e != "HF_RULES"] + [
+            f"--host-resolver-rules=MAP secure.example.com:443 127.0.0.1:{HF_PORT}, MAP secure.example.com:80 127.0.0.1:{PORT}, "
+            f"MAP old.example.com:80 127.0.0.1:{PORT}, MAP old.example.com:443 127.0.0.1:{closed_port()}",
+            f"--ignore-certificate-errors-spki-list={_hf_spki}"]
     try:
         app = None
         if fn not in (a11, a34, a38):
