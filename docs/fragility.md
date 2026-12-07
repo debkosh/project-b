@@ -9,11 +9,12 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Twelve so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Thirteen so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
-  letter that ran a menu item, a second Cmd+W that reached nobody.
+  letter that ran a menu item, a second Cmd+W that reached nobody, the driver's stats
+  that went unanswered.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -127,22 +128,23 @@ The seams:
 - **Guard:** drive_android's a_wrong_clock: the clock's warning within 30 seconds of the
   bare name, with port 80 refused.
 
-## The driver's stats went unanswered on Linux, 2026-12-07
+## The driver's stats went unanswered, 2026-12-07
 
-- **Seen:** in gate-ce, Linux headless only, twice: the driver's stats command got no
-  answer within 60 seconds, right after the resize burst in browsing_checks. Every check
-  before it passed, and so did the parts after it.
+- **Seen:** in gate-ce, in Linux headless twice and then in the Mac app run: the driver's
+  stats command got no answer within 60 seconds, in browsing_checks. Every check before it
+  passed, and so did the parts after it.
 - **Cause:** stats times a tab's DidChangeVisibleSecurityState a million times, twice.
   The certificate work made that call word the page's whole certificate chain as JSON,
   parsing each certificate and hashing it, before asking whether anything had changed. On
-  an https tab, on the container's slower cores, the two loops ran past the wait. A person's
+  an https tab, at over 30 microseconds a call, the two loops ran past the wait. A person's
   tab paid the same cost on each security change of a page, far less often.
 - **Seam:** engine and adapter: a content callback that comes often, doing work on each call
   that only a change needs.
 - **Fix:** on cert-stats: the tab keeps the certificate itself, compares it by its bytes,
   usually the same object, and words it as JSON only when it changed
   (engine/browser/page_tab.cc, ReportConnection).
-- **Guard:** browsing_checks' stats, in Linux headless, with its 60-second wait.
+- **Guard:** browsing_checks' stats, with its 60-second wait, on Linux and the Mac: a
+  hooked call now takes under a microsecond.
 
 ## An http address was called secure until its page loaded, 2026-12-07
 
