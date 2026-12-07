@@ -3674,6 +3674,71 @@ def proxy_checks():
         server.shutdown()
 
 
+def certificate_checks():
+    """A site's certificate on the real engine (docs/cert-error-page.md): a secure site's chain,
+    as the engine reads it with net::X509Certificate, in the site panel's Certificate view; and
+    certificates that fail, from badssl.com's public test hosts, each classified by Chromium
+    (components/ssl_errors) and worded by Go: an expired one, with View certificate on its
+    notice and, opened anyway, Certificate not valid with why in the panel; a self-signed one;
+    and one for another name."""
+    app = App(tempfile.mkdtemp(prefix="pb-profile-"))
+    notice = "document.querySelector('.ui-notice')"
+    said = f"({notice}?.querySelector('.ui-notice-title')?.textContent||'')"
+    panel = "document.querySelector('.ui-site-panel')"
+    view = "document.querySelector('.ui-cert')"
+    view_text = f"({view}?.innerText||'').replace(/\\s+/g,' ')"
+
+    def active():
+        t = tabs_of(app)
+        return next((x for x in t["tabs"] if x["id"] == t["active"]), {})
+
+    def go(url):
+        try:
+            visit(app, url)
+        except TimeoutError:
+            pass
+
+    try:
+        go("https://example.com/")
+        cert = active().get("certificate") or {}
+        chain = cert.get("chain") or []
+        leaf = chain[0] if chain else {}
+        check("a secure site has its certificate, valid, with its chain up to an issuer", cert.get("valid") is True and len(chain) >= 2, json.dumps(cert)[:300])
+        check("the site's own first, covering example.com, with its fingerprint in colon pairs",
+              any(n in ("example.com", "*.example.com") for n in leaf.get("names", [])) and re.fullmatch(r"([0-9A-F]{2}:){31}[0-9A-F]{2}", leaf.get("sha256", "")) is not None,
+              json.dumps(leaf)[:300])
+        click(app, "button.slot.site")
+        app.wait(f"!!{panel}?.querySelector('[data-site-certificate]')", 10)
+        check("the site panel has a Certificate row", app.js(f"{panel}.querySelector('[data-site-certificate]').innerText.trim()") == "Certificate")
+        click(app, ".ui-site-panel [data-site-certificate]")
+        check("which opens the certificate, valid, Issued to the site", holds(app, f"{view_text}.includes('Valid, and from an authority this device trusts')&&{view_text}.includes({json.dumps(leaf.get('name', ''))})"),
+              app.js(view_text))
+        app.cmd("key", "escape")
+        app.cmd("key", "escape")
+
+        go("https://expired.badssl.com/")
+        check("an expired certificate's notice says so", holds(app, f"{said}===\"expired.badssl.com's certificate has expired\"", 20), app.js(said))
+        check("with View certificate", holds(app, "!!document.querySelector('[data-notice-certificate]')"))
+        click(app, "[data-notice-certificate]")
+        check("which shows the certificate that failed, expired on 12 April 2015", holds(app, f"{view_text}.includes('Not valid: Expired on 12 April 2015')"), app.js(view_text))
+        app.cmd("key", "escape")
+        proceed = "[...document.querySelectorAll('.ui-notice-actions button')].find(b=>b.textContent.trim()==='Open anyway')"
+        x, y = app.js(f"(()=>{{const r={proceed}.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()")
+        click_at(app, x, y, "Open anyway")
+        check("Open anyway opens it", holds(app, f"!{notice}", 20))
+        click(app, "button.slot.site")
+        row = f"({panel}?.querySelector('[data-site-certificate]')?.innerText||'').replace(/\\s+/g,' ').trim()"
+        check("and its panel says Certificate not valid, with why", holds(app, f"{row}==='Certificate not valid Expired on 12 April 2015'"), app.js(row))
+        app.cmd("key", "escape")
+
+        go("https://self-signed.badssl.com/")
+        check("a self-signed certificate isn't from a trusted authority", holds(app, f"{said}===\"self-signed.badssl.com's certificate isn't from an authority this device trusts\"", 20), app.js(said))
+        go("https://wrong.host.badssl.com/")
+        check("a certificate for another name says so", holds(app, f"{said}===\"wrong.host.badssl.com's certificate is for another site\"", 20), app.js(said))
+    finally:
+        app.close()
+
+
 def http3_checks():
     """A site with HTTP/3 off goes through the app's tunnel (docs/http3.md), and only it: the
     engine's proxy config names the site's domain and the hosts under it, so Chromium, which
@@ -4882,7 +4947,7 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
