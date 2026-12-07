@@ -153,6 +153,11 @@ Take an item off when it lands or is dropped.
 
 ## Small fixes
 
+- Mobile (native)'s certificate sheet (`Certificate.kt`, [cert-error-page.md](cert-error-page.md#the-certificate)):
+  a serial number's row keeps Copy's 48dp as its height, about 15dp more under it than under
+  the other fields. Let Copy reach past its row unseen, as the web Mobile sheet's does, the
+  next time the native sheets are touched for another reason (ux, 2026-12-07: not worth a
+  build alone). Spacing: no Notes line.
 - On Android, a tap on the address field selects the whole address, and WebView raises its
   Cut/Copy/Select all menu with it, over the page's row. ux, 2026-11-20: keep the address
   selected but hold the menu back, as Chrome does, showing it only on a long press or a drag
