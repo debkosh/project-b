@@ -933,6 +933,7 @@ const noNoticeYet = {
         rule(32, 'a site with only http brings an alert that says so, with Go back first, then Continue to site',
           (await until(() => httpOnly.isVisible())) &&
           (await until(async () => (await httpOnly.getByRole('button').evaluateAll((bs) => bs.map((b) => b.textContent.trim()))).join(',') === 'Go back,Continue to site')));
+        rule(32, 'and meanwhile its address says Not secure, not Failed', (await until(() => markOf('Not secure', 'old.example.com').first().isVisible())) && !(await saysFailed()));
         await settle(page);
         await page.screenshot({ path: path.join(__dirname, `../../build/e2e/notice-http-${id}.png`) });
         await httpOnly.getByRole('button', { name: 'Continue to site' }).click();
