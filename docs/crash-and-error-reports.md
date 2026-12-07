@@ -142,7 +142,8 @@ Android, the Mac and Linux. Windows and iOS take it up when they ship.
 - **The real app**, each check run once without the change and once with it:
   - `drive_first_app.py` (the Mac, Linux): a Go panic from a bad access is still
     recovered and leaves no dump; a page whose renderer fails a CHECK leaves a dump, and
-    its Details shows the renderer, the CHECK's message and frames;
+    its Details shows the renderer, the CHECK's message and frames; a refused load's
+    Details has the net log's account of the request;
   - `drive_android.py`: `the_page_renderer_dies` through Details and the Report page;
     `a_failed_load_has_details`, a refused load's report with its net log account;
     `a_renderer_check_fails`, a renderer's CHECK's dump in the saved report.
