@@ -126,14 +126,14 @@ onMounted(() => heading.value?.focus());
 <template>
   <div class="welcome" :class="{ whole: state.whole, phone: state.phone }">
     <div v-if="splash" class="splash" aria-hidden="true">
-      <span class="mark"><svg viewBox="0 0 32 32"><rect x="7" y="9" width="18" height="14" rx="3" /><path d="M16 9v14" /></svg></span>
+      <span class="mark"><svg viewBox="0 0 100 100"><rect class="tile" width="100" height="100" rx="22" /><path class="ink" d="M21 22Q21 19 24 19H35Q38 19 38 22V53Q29 58 24.5 76.5Q23.5 79 21 77Z" /><path class="ink" d="M27 82Q32 60 44 53H79Q82 53 82 56V63Q82 82 63 82Z" /><g class="sky"><path d="M44 22Q44 19 47 19H57Q80 19 82 43Q82 48 78 48H44Z" /><circle class="dot" cx="50" cy="27.5" r="2.2" /><circle class="dot" cx="50" cy="36.5" r="2.8" /></g></svg></span>
       <span class="name">Project B</span>
     </div>
 
     <main v-if="state.ready" class="content">
       <!-- Hello: the mark, the name, one line, and the way in or past. -->
       <section v-if="step === 'hello'" class="hello" aria-labelledby="hello">
-        <span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="7" y="9" width="18" height="14" rx="3" /><path d="M16 9v14" /></svg></span>
+        <span class="mark" aria-hidden="true"><svg viewBox="0 0 100 100"><rect class="tile" width="100" height="100" rx="22" /><path class="ink" d="M21 22Q21 19 24 19H35Q38 19 38 22V53Q29 58 24.5 76.5Q23.5 79 21 77Z" /><path class="ink" d="M27 82Q32 60 44 53H79Q82 53 82 56V63Q82 82 63 82Z" /><g class="sky"><path d="M44 22Q44 19 47 19H57Q80 19 82 43Q82 48 78 48H44Z" /><circle class="dot" cx="50" cy="27.5" r="2.2" /><circle class="dot" cx="50" cy="36.5" r="2.8" /></g></svg></span>
         <h1 id="hello" ref="heading" tabindex="-1">Welcome to Project B</h1>
         <p class="line">A browser you shape to fit.</p>
         <div class="actions">
@@ -379,23 +379,35 @@ h1 {
   outline: none;
 }
 
+/* The mark (docs/design-system.md#the-mark), in its own colours, the one drawing that keeps
+   them whatever the theme: white on its ink tile, or in dark ink on white, as the family
+   draws it on a dark ground. */
 .mark {
-  display: grid;
-  place-items: center;
+  display: block;
   width: 64px;
   height: 64px;
-  border-radius: 16px;
-  background: var(--accent);
-  transition: background var(--motion) var(--ease);
 }
 
 .mark svg {
-  width: 32px;
-  height: 32px;
-  fill: none;
-  stroke: var(--on-accent);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mark .tile {
+  fill: light-dark(#0f1419, #ffffff);
+}
+
+.mark .ink {
+  fill: light-dark(#ffffff, #0f1419);
+}
+
+.mark .sky {
+  fill: #0ea5e9;
+}
+
+.mark .sky .dot {
+  fill: #ffffff;
 }
 
 /* The splash: the mark draws itself and the name fades in, then the welcome comes. */
@@ -415,24 +427,18 @@ h1 {
 .splash .mark {
   width: 88px;
   height: 88px;
-  border-radius: 22px;
   animation: grow 500ms var(--ease) both;
 }
 
-.splash .mark svg {
-  width: 44px;
-  height: 44px;
+/* The b and its leaf, then the window's sky pane. */
+.splash .mark .ink {
+  opacity: 0;
+  animation: fade-in 400ms var(--ease) 300ms forwards;
 }
 
-.splash .mark rect,
-.splash .mark path {
-  stroke-dasharray: 64;
-  stroke-dashoffset: 64;
-  animation: draw 700ms var(--ease) 300ms forwards;
-}
-
-.splash .mark path {
-  animation-delay: 700ms;
+.splash .mark .sky {
+  opacity: 0;
+  animation: fade-in 300ms var(--ease) 800ms forwards;
 }
 
 .splash .name {
@@ -446,12 +452,6 @@ h1 {
   from {
     transform: scale(0.6);
     opacity: 0;
-  }
-}
-
-@keyframes draw {
-  to {
-    stroke-dashoffset: 0;
   }
 }
 
