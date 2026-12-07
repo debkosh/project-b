@@ -13,7 +13,9 @@ import (
 // HTTPS first (docs/https-first.md), through the mock engine: a page's http link to a site
 // with https lands on its https address; one with only http stops on the http notice,
 // whose Continue to site loads it over http and keeps its host, which the site panel's
-// Remove forgets; an http address typed in full loads as typed; with the warning off, a
+// Remove forgets; a try failed by this device's clock shows the clock's notice instead,
+// and one failed by the site's certificate falls back; an http address typed in full loads
+// as typed; with the warning off, a
 // site with only http loads with no word; Clear browsing data's site data clears the list.
 func TestHTTPSFirstTriesHTTPSAndAsksBeforeASiteWithOnlyHTTP(t *testing.T) {
 	dir := t.TempDir()
@@ -33,6 +35,20 @@ func TestHTTPSFirstTriesHTTPSAndAsksBeforeASiteWithOnlyHTTP(t *testing.T) {
 	r.e.Post(func() { r.e.Fire(1, id, "navigate", "http://secure.example.com/menu") })
 	r.waitForTab(func(t map[string]any) bool {
 		return t["url"] == "https://secure.example.com/menu" && t["loading"] == false && t["connection"] == "secure"
+	})
+
+	// A try whose certificate fails for this device's clock doesn't fall back: the clock's
+	// notice shows, as it would for every site until the clock is right.
+	r.e.Post(func() { r.e.Fire(1, id, "certificate", "clock-behind http://clock.example.com/menu") })
+	r.waitForTab(func(t map[string]any) bool {
+		n, _ := t["notice"].(map[string]any)
+		return t["url"] == "https://clock.example.com/menu" && n != nil && n["kind"] == "clock"
+	})
+	// One that fails for the site's own certificate falls back as a site with no https does.
+	r.e.Post(func() { r.e.Fire(1, id, "certificate", "expired http://expired.example.com/menu") })
+	r.waitForTab(func(t map[string]any) bool {
+		n, _ := t["notice"].(map[string]any)
+		return t["url"] == "http://expired.example.com/menu" && n != nil && n["kind"] == "http"
 	})
 
 	r.e.Post(func() { r.e.Fire(1, id, "httpOnly", "http://old.example.com/menu") })

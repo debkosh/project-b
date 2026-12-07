@@ -1333,10 +1333,17 @@ func (e *Engine) load(id engine.TabID, u string, commit func(t *tab, at string))
 	// Tried over https first, as the engine's interceptor does (docs/https-first.md): a
 	// host the test gave no https asks the app, and loads over http or stops, blocked; any
 	// other goes on at its https address, a redirect the app hears of.
-	httpOnly := false
+	httpOnly, why := false, engine.HTTPSError
 	if answer == engine.NavigationUpgrade && strings.HasPrefix(u, "http://") {
-		if e.httpOnly[hostOf(u)] {
+		// A host with a bad certificate falls back to http as one with no https does, unless
+		// its certificate failed for this device's clock: that try fails, and shows the clock's
+		// notice (docs/https-first.md).
+		bad := e.badCerts[hostOf(u)]
+		if e.httpOnly[hostOf(u)] || bad != "" && bad != "clock-behind" && bad != "clock-ahead" {
 			httpOnly = true
+			if bad != "" {
+				why = engine.HTTPSCertificate
+			}
 		} else {
 			u = "https://" + strings.TrimPrefix(u, "http://")
 			answer = e.listener.NavigationStarting(id, nav, u)
@@ -1368,7 +1375,7 @@ func (e *Engine) load(id engine.TabID, u string, commit func(t *tab, at string))
 			if e.tabs[id] != t || seq != t.navSeq {
 				return
 			}
-			if httpOnly && !e.listener.HTTPSFailed(id, nav, u, engine.HTTPSError) {
+			if httpOnly && !e.listener.HTTPSFailed(id, nav, u, why) {
 				// Stopped, as the engine blocks it: its error page is the tab's entry.
 				commit(t, u)
 				t.current = u
@@ -1383,7 +1390,7 @@ func (e *Engine) load(id engine.TabID, u string, commit func(t *tab, at string))
 			// the address is the tab's entry all the same, as content's error page is, so a
 			// reload asks again.
 			insecure := false
-			if reason := e.badCerts[hostOf(u)]; reason != "" {
+			if reason := e.badCerts[hostOf(u)]; reason != "" && strings.HasPrefix(u, "https://") {
 				ce := engine.CertificateError{URL: u, Reason: reason, MainFrame: true, Passable: true, Chain: mockChain(hostOf(u), reason)}
 				if reason == "wrong-host" {
 					ce.OtherHost = otherName(hostOf(u))
