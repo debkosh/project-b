@@ -3597,6 +3597,54 @@ def lists_checked_again():
     return every_two_seconds(lambda: any(t == "the manifest hasn't changed" or " compiled from " in t for _, t in blocking_lines()), 120)
 
 
+def right_clock():
+    """Sets the emulator's clock right: automatic time on, and, as root, the date from this
+    Mac's, since automatic time alone takes its time to come back. a_wrong_clock leaves it so,
+    and so does every run's start, as a run killed or restarted mid-part runs no finally."""
+    adb("shell", "settings", "put", "global", "auto_time", "1")
+    if adb("shell", "id", "-u").strip() == "0":
+        adb("shell", "date", "-u", time.strftime("%m%d%H%M%Y.%S", time.gmtime()))
+
+
+def a_wrong_clock():
+    """A wrong clock (docs/cert-error-page.md): with the emulator's date in January 2020,
+    example.com's real certificate isn't valid yet, and the engine, finding this device's
+    clock behind Google's time or the build's date, calls it the clock's fault: Go's notice
+    says Your clock is behind, with Set date and time and Try again and no Open anyway, and the
+    address Not secure, never Failed; Set date and time opens Android's own Date & time. The
+    date needs root, as the restarted emulators have."""
+    if adb("shell", "id", "-u").strip() != "0":
+        check("a wrong clock needs adb root to set the date", False, "adb shell id -u is %r" % adb("shell", "id", "-u").strip())
+        return
+    if adb("shell", "settings", "get", "secure", "enabled_accessibility_services").strip() not in ("", "null"):
+        talkback(False)
+    try:
+        adb("shell", "settings", "put", "global", "auto_time", "0")
+        adb("shell", "date", "-u", "010112002020.00")
+        launch()
+        go("example.com")
+        said = until(lambda: find("shell", text=lambda t: bool(t) and t.startswith("Your clock is behind")), 30)
+        settings, again, anyway = named("shell", "Set date and time"), named("shell", "Try again"), named("shell", "Open anyway")
+        mark = until(lambda: find("shell", label=lambda l: bool(l) and l.startswith("Not secure")) or named("shell", "Not secure"), 10)
+        shot("wrong-clock-notice")
+        words = shown_words("shell")
+        check("a certificate that fails for this device's wrong clock says so: Your clock is behind, with Set date and time and Try again and no Open anyway, the address Not secure, not Failed",
+              said is not None and settings is not None and again is not None and anyway is None and mark is not None and "Failed" not in words.split(" | "),
+              "notice %s, Set date and time %s, Try again %s, Open anyway %s, Not secure %s; the shell says %s"
+              % (said is not None, settings is not None, again is not None, anyway is not None, mark is not None, words[:300]))
+        if settings is None:
+            return
+        tap(middle(settings))
+        front = lambda: adb("shell", "dumpsys", "window", "displays").split("mCurrentFocus", 1)[-1].split("\n", 1)[0]
+        opened = until(lambda: "DateTimeSettings" in front() or "DateTime" in front(), 10)
+        shot("wrong-clock-date-settings")
+        check("Set date and time opens Android's Date & time", bool(opened), front())
+    finally:
+        right_clock()
+        adb("shell", "am", "force-stop", "com.android.settings")
+        adb("shell", "am", "force-stop", PACKAGE)
+
+
 def blocking():
     """The block lists on the phone. With our test lists on: an image from ads.blocking.test
     isn't fetched and the site's sheet counts it, while its exception's image is; on
@@ -4556,6 +4604,8 @@ def main():
     # never to a file the driver reads, and parts clear the log: the run keeps every such
     # line from its start, read live through a pipe, and fails on one, at a quit too, but
     # those tools/go_panics.py names as asked for or known.
+    # A run killed mid-part leaves the clock as a_wrong_clock set it: every run starts right.
+    right_clock()
     adb("logcat", "-c")
     go_lines = []
     go_reader = subprocess.Popen(ADB + ["logcat", "-v", "raw", "-T", "1", "-s", "Go:*", "chromium:F"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
@@ -4565,7 +4615,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, a_wrong_clock)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print("--- part " + part.__name__, flush=True)
