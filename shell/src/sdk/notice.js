@@ -8,3 +8,12 @@ import { send } from './channel.js';
 export function runNotice(tab, action) {
   send({ t: 'noticeAction', id: tab.id, action });
 }
+
+// noticeAnswers is a notice's actions in the order a shell draws them, with the way past a
+// warning, id proceed (Open anyway, Continue to site), last whatever order Go sent it in: a
+// warning's way past is its quietest answer, and its last (docs/ux-guide.md). A shell draws
+// it as muted text, with no border or fill.
+export function noticeAnswers(notice) {
+  const all = notice?.actions || [];
+  return [...all.filter((a) => a.id !== 'proceed'), ...all.filter((a) => a.id === 'proceed')];
+}
