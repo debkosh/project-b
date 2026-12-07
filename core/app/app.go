@@ -135,6 +135,8 @@ type App struct {
 	dns secureDNS
 	// tunnel is the proxy the sites with HTTP/3 off go through, nil when it couldn't start.
 	tunnel *tunnel.Tunnel
+	// lookups are the tunnel's lookups the engine is making.
+	lookups lookups
 
 	// System is the OS's door, Config's.
 	System  system.System
@@ -737,6 +739,7 @@ func (a *App) NavigationFinished(tab engine.TabID, nav int64, url string) {
 }
 
 func (a *App) NavigationFailed(tab engine.TabID, nav int64, url string, why engine.Failure, code string, d engine.LoadDetail) {
+	why, code = a.tunnelFailure(url, why, code)
 	a.keepFailure(tab, url, why, code, d)
 	a.Tabs.HandleNavigationFailed(tab, nav, url, why, code)
 }

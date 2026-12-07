@@ -727,6 +727,11 @@ void CallCheckSecureDns(const char* doh_template) {
   secure_dns::Check(g_engine->browser_context(), doh_template);
 }
 
+void CallResolveHost(int64_t id, const char* host) {
+  CheckMainThread();
+  secure_dns::Resolve(g_engine->browser_context(), id, host);
+}
+
 void CallSetBlocker(const PBBlockerHooks* hooks) {
   CheckMainThread();
   blocker::Set(hooks);
@@ -890,6 +895,7 @@ const PBEngineCalls* Engine::Calls() {
       .set_secure_dns = CallSetSecureDns,
       .check_secure_dns = CallCheckSecureDns,
       .set_http3_off = CallSetHttp3Off,
+      .resolve_host = CallResolveHost,
       .content_hooks = CallContentHooks,
       .post_wakeup = CallPostWakeup,
 #if BUILDFLAG(IS_ANDROID)

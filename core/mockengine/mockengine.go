@@ -286,6 +286,16 @@ func (e *Engine) HTTP3Off() []string { return e.http3Off }
 // SecureDNS is what the app set, in order. On the main thread.
 func (e *Engine) SecureDNS() []string { return e.secureDNS }
 
+// ResolveHost answers 127.0.0.1 for any name but one ending in .invalid, which no name
+// server can have, and which fails as ERR_NAME_NOT_RESOLVED.
+func (e *Engine) ResolveHost(id int64, host string) {
+	if strings.HasSuffix(host, ".invalid") {
+		e.Post(func() { e.listener.HostResolved(id, nil, "ERR_NAME_NOT_RESOLVED") })
+		return
+	}
+	e.Post(func() { e.listener.HostResolved(id, []string{"127.0.0.1"}, "") })
+}
+
 // CheckSecureDNS answers that the server looked a name up, but one whose host ends in
 // .invalid, which no server can have, so a test and the shell's contract can show both.
 func (e *Engine) CheckSecureDNS(template string) {

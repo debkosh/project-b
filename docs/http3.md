@@ -45,7 +45,12 @@ the sites with HTTP/3 off go through a proxy of the app's own:
   when one already is, and closes when the last is turned on again, so a profile with none
   off listens on no port, as without the setting. It takes `CONNECT host:port` and nothing else, refuses a host that no site's
   setting names, opens a TCP connection to it and passes bytes both ways until either side
-  closes. TLS stays end to end between the page and the site: the tunnel sees only the host
+  closes. Chromium hands a proxy the host's name, not an address, so the tunnel looks the
+  name up itself, and only through the engine (`resolve_host`, the profile's network
+  context's ResolveHost): with the profile's Secure DNS, as every other load, and in Secure
+  mode never the system's resolver. A name the engine can't find is refused, and the tab
+  shows the name's error, ERR_NAME_NOT_RESOLVED, as without the tunnel, rather than the
+  ERR_TUNNEL_CONNECTION_FAILED Chromium makes of any refusal of a proxy's. TLS stays end to end between the page and the site: the tunnel sees only the host
   name it was asked for. Its address is never offered outside the device.
 - The engine's proxy config (engine/browser/proxy_configs.cc) is the person's own when it
   is a proxy or a PAC script: then every site goes through their proxy, where HTTP/3 isn't

@@ -207,6 +207,10 @@ type Engine interface {
 	// request as before. The app sets them at start, before any tab, and whenever they
 	// change; none, or port 0, sends nothing through the tunnel.
 	SetHTTP3Off(port int, domains []string)
+	// ResolveHost looks host up for the app's tunnel, as a load of it would, with the
+	// Secure DNS SetSecureDNS last set: in Secure mode never the system's resolver.
+	// HostResolved follows with id.
+	ResolveHost(id int64, host string)
 	// CheckSecureDNS asks template's server alone, over DNS-over-HTTPS, to look a known
 	// name up; SecureDNSChecked follows with template.
 	CheckSecureDNS(template string)
@@ -650,6 +654,9 @@ type Listener interface {
 	// SecureDNSChecked is how CheckSecureDNS ended: whether template's server looked a
 	// name up.
 	SecureDNSChecked(template string, ok bool)
+	// HostResolved is how ResolveHost ended: host's addresses, or the error that left none,
+	// as a failed load names it, "ERR_NAME_NOT_RESOLVED".
+	HostResolved(id int64, addresses []string, err string)
 	// DownloadNotificationCommand is a phone's notification of a download, by the id
 	// ShowDownload gave it, asking to cancel, pause or resume it.
 	DownloadNotificationCommand(id int, c DownloadCommand)

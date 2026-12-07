@@ -241,6 +241,9 @@ typedef enum PBEvent {
                                         // navigation answered PB_NAVIGATION_UPGRADE failed
                                         // over https. Answers i: 1 to load it over http,
                                         // 0 to stop it, blocked
+  PB_EVENT_HOST_RESOLVED = 90,          // i: the lookup, as resolve_host had it, s: its
+                                        // addresses, one a line, or "", s: its error,
+                                        // "ERR_NAME_NOT_RESOLVED", or "" when it found some
   PB_EVENT_PAGE_MESSAGE = 23,           // i: tab, s: the page's name ("settings",
                                         // "history", "bookmarks", "downloads", "report",
                                         // "welcome"), s: json, from the page of ours
@@ -682,6 +685,10 @@ typedef struct PBEngineCalls {
   // line, each covering the hosts under it. Go sets it at start, before any tab, and
   // whenever it changes; "" or port 0 sends nothing through the tunnel.
   void (*set_http3_off)(int32_t port, const char* domains);
+  // Looks host up for the app's tunnel, as a load of it would, with the Secure DNS
+  // set_secure_dns last set: in Secure mode never the system's resolver. Chromium hands a
+  // proxy the name, not an address. PB_EVENT_HOST_RESOLVED answers with id.
+  void (*resolve_host)(int64_t id, const char* host);
   // What an engine built on Chromium's content layer adds: its generated hooks, the
   // table in pb_content_abi.h. Null in an engine without them.
   const struct PBContentHooks* (*content_hooks)(void);

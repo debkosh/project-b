@@ -23,6 +23,7 @@ static inline void call_set_block_rules(const PBEngineCalls* c, const char* host
 static inline void call_set_http3_off(const PBEngineCalls* c, int32_t port, const char* d) { c->set_http3_off(port, d); }
 static inline void call_set_secure_dns(const PBEngineCalls* c, int32_t mode, const char* t) { c->set_secure_dns(mode, t); }
 static inline void call_check_secure_dns(const PBEngineCalls* c, const char* t) { c->check_secure_dns(t); }
+static inline void call_resolve_host(const PBEngineCalls* c, int64_t id, const char* h) { c->resolve_host(id, h); }
 static inline void call_set_blocker(const PBEngineCalls* c, const PBBlockerHooks* hooks) { c->set_blocker(hooks); }
 static inline void call_blocker_changed(const PBEngineCalls* c) { c->blocker_changed(); }
 static inline void call_set_blocking_off(const PBEngineCalls* c, const char* origins) { c->set_blocking_off(origins); }
@@ -471,6 +472,12 @@ func (e *nativeEngine) CheckSecureDNS(template string) {
 	c := C.CString(template)
 	defer C.free(unsafe.Pointer(c))
 	C.call_check_secure_dns(e.calls, c)
+}
+
+func (e *nativeEngine) ResolveHost(id int64, host string) {
+	c := C.CString(host)
+	defer C.free(unsafe.Pointer(c))
+	C.call_resolve_host(e.calls, C.int64_t(id), c)
 }
 
 // SetBlocker hands the engine the blocker's table: C memory the blocking package keeps

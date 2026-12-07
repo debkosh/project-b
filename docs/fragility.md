@@ -9,12 +9,13 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Thirteen so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Fourteen so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
   letter that ran a menu item, a second Cmd+W that reached nobody, the driver's stats
-  that went unanswered.
+  that went unanswered, a site with HTTP/3 off looked up outside
+  Secure DNS.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -102,6 +103,28 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+
+## A site with HTTP/3 off was looked up outside Secure DNS, 2026-12-07
+
+- **Seen:** on a phone with Secure DNS set to Secure, a site failed with a QUIC error, and
+  after HTTP/3 off for it, through the app's tunnel, its connection closed just after the
+  TLS hello. Proven on an emulator whose own DNS lied about a test host: direct, the host
+  loaded over Secure DNS; with HTTP/3 off for it, the load failed, and the lying DNS server
+  had been asked. Turning HTTP/3 off quietly took the site off Secure DNS: a privacy leak,
+  and on a network whose DNS blocks, a failure.
+- **Cause:** Chromium hands a proxy the host's name, not an address, and the tunnel dialed
+  that name with Go's net.DialTimeout, which asks the system's resolver, never Secure DNS.
+- **Seam:** the engine and Go: a duty Chromium leaves to a proxy, the lookup, taken up in
+  Go without the engine's Secure DNS.
+- **Fix:** on tunnel-secure-dns: the tunnel looks a name up only through the engine, the new
+  resolve_host and PB_EVENT_HOST_RESOLVED, the profile's network context's ResolveHost, so
+  with the same Secure DNS, mode and cache as a load. A name it can't find is refused, never
+  tried another way, and the tab shows ERR_NAME_NOT_RESOLVED, as without the tunnel.
+- **Guard:** core/tunnel's TestItLooksNamesUpOnlyThroughItsResolver asks for a .invalid
+  name, which no system resolver has and the test's resolver answers: the old tunnel,
+  dialing the name, failed it with 502. core/app's TestTheTunnelLooksSitesUpThroughTheEngine
+  goes through the mock engine and checks the name's error on the tab. drive_android's
+  http3_off_for_a_site loads a host the emulator's own DNS answers falsely.
 
 ## A wrong clock's warning that timed out on a phone, 2026-12-07
 

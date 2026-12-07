@@ -8,6 +8,7 @@ package abi
 import (
 	"encoding/json"
 	"runtime"
+	"strings"
 
 	"projectb/engine"
 	"projectb/timeline"
@@ -56,6 +57,7 @@ const (
 	HistoryListed     Event = 87
 	NetLogFinished    Event = 88
 	HTTPSFailed       Event = 89
+	HostResolved      Event = 90
 )
 
 var names = map[Event]string{
@@ -87,6 +89,7 @@ var names = map[Event]string{
 	Fetched:                "engine.Fetched",
 	NetLogFinished:         "engine.NetLogFinished",
 	HTTPSFailed:            "engine.HTTPSFailed",
+	HostResolved:           "engine.HostResolved",
 }
 
 // linksAndImagesOnly is a phone's way: only a long press on a link or an image is the
@@ -203,6 +206,9 @@ func (e *Events) Dispatch(id Event, args []Value) (Value, bool) {
 		l.DownloadPublished(r.str(), r.str())
 	case SecureDNSChecked:
 		l.SecureDNSChecked(r.str(), r.bool())
+	case HostResolved:
+		id, lines, err := r.int(), r.str(), r.str()
+		l.HostResolved(id, strings.Fields(lines), err)
 	case Fetched:
 		l.Fetched(engine.Fetched{ID: engine.FetchID(r.int()), Outcome: engine.FetchOutcome(r.int()), Status: int(r.int()),
 			Space: engine.AddressSpace(r.int()), URL: r.str(), Mime: r.str(), Name: r.str()})
