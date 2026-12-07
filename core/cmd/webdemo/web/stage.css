@@ -2,19 +2,20 @@
    desktop itself, its menu bar and windows are the OS page's (core/cmd/dev/os.html).
    Tokens on :root, dark under the system's setting. */
 :root {
-  --brand-a: #0d7d86; --brand-b: #05515a; --mint: #5ff5cf;
-  --page: #ffffff; --text: #1f1f1f; --muted: #5c6270;
-  --menu: rgba(250, 251, 251, 0.95); --menu-line: rgba(15, 20, 25, 0.12);
+  --brand-a: #0369a1; --brand-b: #0369a1; --mint: #0ea5e9;
+  --page: #ffffff; --text: #0f1419; --muted: #4a5567;
+  --menu: rgba(255, 255, 255, 0.95); --menu-line: rgba(15, 20, 25, 0.12);
   --log: rgba(255, 255, 255, 0.86); --log-line: rgba(15, 20, 25, 0.1);
   --font: system-ui, -apple-system, "Segoe UI", sans-serif;
-  --intro-line: rgba(13, 125, 134, 0.28); --chip: rgba(13, 125, 134, 0.08);
+  --intro-line: rgba(14, 165, 233, 0.28); --chip: rgba(14, 165, 233, 0.1);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #000000; --text: #e8eaed; --muted: #9aa0a6;
-    --menu: rgba(32, 38, 40, 0.95); --menu-line: rgba(255, 255, 255, 0.12);
-    --log: rgba(14, 26, 28, 0.86); --log-line: rgba(255, 255, 255, 0.1);
-    --intro-line: rgba(95, 245, 207, 0.28); --chip: rgba(95, 245, 207, 0.09);
+    --brand-a: #0284c7; --brand-b: #0284c7;
+    --page: #0a0a0a; --text: #fafafa; --muted: #bfbfbf;
+    --menu: rgba(31, 31, 31, 0.95); --menu-line: rgba(255, 255, 255, 0.12);
+    --log: rgba(20, 20, 20, 0.86); --log-line: rgba(255, 255, 255, 0.1);
+    --intro-line: rgba(14, 165, 233, 0.28); --chip: rgba(14, 165, 233, 0.12);
   }
 }
 
@@ -32,7 +33,7 @@ button { font: inherit; color: inherit; }
 #fs-prompt .eyebrow { font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 #fs-prompt .row { display: flex; gap: 10px; align-items: center; }
 #fs-prompt button { border: 0; cursor: pointer; border-radius: 999px; padding: 10px 18px; font-size: 15px; }
-#fs-prompt .go { background: linear-gradient(135deg, var(--brand-a), var(--brand-b)); color: #fff; font-weight: 600; box-shadow: 0 6px 18px rgba(5, 40, 45, 0.18); }
+#fs-prompt .go { background: var(--brand-a); color: #fff; font-weight: 600; box-shadow: 0 6px 18px rgba(15, 20, 25, 0.16); }
 #fs-prompt .go svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 7px; }
 #fs-prompt .later { background: transparent; color: var(--muted); }
 #fs-prompt .later:hover { color: var(--text); }
@@ -77,7 +78,7 @@ button { font: inherit; color: inherit; }
   color: var(--muted); padding: 7px 12px; border-radius: 99px; background: var(--chip);
 }
 #intro .l4 span::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 1px var(--brand-a); animation: intro-pulse 2s infinite; }
-@keyframes intro-pulse { 0% { box-shadow: 0 0 0 1px var(--brand-a), 0 0 0 0 rgba(95, 245, 207, 0.6); } 70% { box-shadow: 0 0 0 1px var(--brand-a), 0 0 0 7px rgba(95, 245, 207, 0); } 100% { box-shadow: 0 0 0 1px var(--brand-a), 0 0 0 0 rgba(95, 245, 207, 0); } }
+@keyframes intro-pulse { 0% { box-shadow: 0 0 0 1px var(--brand-a), 0 0 0 0 rgba(14, 165, 233, 0.6); } 70% { box-shadow: 0 0 0 1px var(--brand-a), 0 0 0 7px rgba(14, 165, 233, 0); } 100% { box-shadow: 0 0 0 1px var(--brand-a), 0 0 0 0 rgba(14, 165, 233, 0); } }
 #intro-status, #intro-hint {
   position: absolute; left: 0; right: 0; text-align: center; opacity: 0; transition: opacity 0.5s ease;
   font-size: 12.5px; color: var(--muted);
@@ -121,17 +122,17 @@ button { font: inherit; color: inherit; }
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
 }
 #log-toggle { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 0; background: none; font-weight: 600; text-align: left; cursor: default; }
-#log-toggle .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 2px rgba(95, 245, 207, 0.25); }
+#log-toggle .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.25); }
 #log-lines { margin: 0; padding: 0 12px 10px; list-style: none; overflow-y: auto; font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
 #log-lines li { padding: 2px 0; color: var(--muted); border-top: 1px solid var(--log-line); }
 #log-lines li b { font-weight: 600; color: var(--text); }
 #log-lines li.fresh { animation: fresh 1.2s ease; }
-@keyframes fresh { from { background: rgba(95, 245, 207, 0.25); } to { background: transparent; } }
+@keyframes fresh { from { background: rgba(14, 165, 233, 0.25); } to { background: transparent; } }
 #log.collapsed #log-lines { display: none; }
 /* While the tour runs, only its last three lines, out of the window's way. */
 #log.touring #log-lines li:not(:nth-last-child(-n+3)) { display: none; }
 #log.ping .dot { animation: ping 1.2s ease 3; }
-@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(95, 245, 207, 0.7); } 100% { box-shadow: 0 0 0 10px rgba(95, 245, 207, 0); } }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(14, 165, 233, 0.7); } 100% { box-shadow: 0 0 0 10px rgba(14, 165, 233, 0); } }
 /* Where the keyboard is. */
 #download-button:focus-visible, #fullscreen:focus-visible, #layers-button:focus-visible, #log-toggle:focus-visible, .menu a:focus-visible {
   outline: 2px solid var(--brand-a); outline-offset: 2px;

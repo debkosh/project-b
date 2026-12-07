@@ -8,25 +8,25 @@
 <meta name="description" content="Project B: a browser in three separate parts, shell, core and renderer, each built and tested on its own. For Mac, Android and Linux. Free and open source.">
 <style>
 /* The demo's page: Project B's homepage, which every tab of the demo shows, as the demo has
-   no renderer to load another (core/cmd/webdemo). The brand's colours, the logo's deep teal
-   and mint, light and dark by the reader's setting. Links out open in the reader's own browser;
+   no renderer to load another (core/cmd/webdemo). The family's colours (docs/design-system.md),
+   ink and its greys with sky for what is living, light and dark by the reader's setting. Links out open in the reader's own browser;
    the downloads point at GitHub's latest Stable release. */
 :root {
-  --bg: #f4f7f7; --surface: #ffffff; --raised: #ffffff; --text: #10191b; --muted: #55646a;
-  --faint: #8a979b; --line: rgba(5, 81, 90, 0.13); --line-strong: rgba(5, 81, 90, 0.26);
-  --grid: rgba(13, 125, 134, 0.07); --brand: #0d7d86; --brand-deep: #05515a; --mint: #5ff5cf;
-  --ink: #0a6e76; --on-brand: #ffffff; --chip: rgba(13, 125, 134, 0.08); --code: #eef4f4;
-  --shadow: 0 1px 2px rgba(5, 40, 45, 0.06), 0 12px 32px rgba(5, 40, 45, 0.1);
-  --shadow-big: 0 2px 6px rgba(5, 40, 45, 0.08), 0 30px 70px rgba(5, 40, 45, 0.18);
+  --bg: #ffffff; --surface: #f6f8fa; --text: #0f1419; --muted: #4a5567;
+  --faint: #4a5567; --line: rgba(15, 20, 25, 0.1); --line-strong: rgba(15, 20, 25, 0.18);
+  --brand: #0f1419; --sky: #0ea5e9; --ink: #0369a1; --on-brand: #ffffff;
+  --chip: rgba(14, 165, 233, 0.12); --code: #f6f8fa;
+  --shadow: 0 1px 2px rgba(15, 20, 25, 0.05);
+  --shadow-big: 0 2px 6px rgba(15, 20, 25, 0.06), 0 20px 48px rgba(15, 20, 25, 0.1);
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0a1113; --surface: #0f1a1d; --raised: #132226; --text: #e4eeee; --muted: #98aeb2;
-    --faint: #6d8388; --line: rgba(95, 245, 207, 0.11); --line-strong: rgba(95, 245, 207, 0.24);
-    --grid: rgba(95, 245, 207, 0.045); --ink: #5ff5cf; --chip: rgba(95, 245, 207, 0.09); --code: #0b1517;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.35);
-    --shadow-big: 0 2px 6px rgba(0, 0, 0, 0.4), 0 30px 70px rgba(0, 0, 0, 0.55);
+    --bg: #0a0a0a; --surface: #141414; --text: #fafafa; --muted: #bfbfbf;
+    --faint: #bfbfbf; --line: rgba(255, 255, 255, 0.1); --line-strong: rgba(255, 255, 255, 0.18);
+    --brand: #fafafa; --ink: #38bdf8; --on-brand: #0f1419; --chip: rgba(14, 165, 233, 0.18); --code: #141414;
+    --shadow: none;
+    --shadow-big: 0 20px 48px rgba(0, 0, 0, 0.5);
   }
 }
 * { box-sizing: border-box; }
@@ -35,8 +35,6 @@ body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 15px/1.6 -apple-system, "system-ui", "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
-  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 24px 24px;
 }
 a { color: inherit; }
 .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
@@ -64,7 +62,7 @@ h1 { font-size: clamp(26px, 3.4vw, 40px); line-height: 1.08; margin: 14px auto 1
 .downloads { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 34px 0 18px; }
 .dl { display: flex; align-items: center; gap: 12px; padding: 13px 20px 13px 16px; border-radius: 14px; text-decoration: none; text-align: left; background: var(--surface); border: 1px solid var(--line-strong); transition: transform 0.15s, box-shadow 0.15s; }
 .dl:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
-.dl.primary { background: linear-gradient(135deg, var(--brand), var(--brand-deep)); color: var(--on-brand); border-color: transparent; box-shadow: var(--shadow); }
+.dl.primary { background: var(--brand); color: var(--on-brand); border-color: transparent; box-shadow: var(--shadow); }
 .dl svg { width: 24px; height: 24px; flex: none; }
 .dl span { display: flex; flex-direction: column; line-height: 1.25; }
 .dl b { font-size: 15px; font-weight: 600; }
@@ -93,8 +91,8 @@ h2 { font-size: clamp(22px, 2.5vw, 28px); line-height: 1.15; margin: 12px 0 14px
 .layer.stand .state { background: transparent; color: var(--faint); border: 1px dashed var(--line-strong); }
 .layer.stand { background: transparent; box-shadow: none; border-style: dashed; border-color: var(--line-strong); }
 .layer.shell { border-color: var(--line-strong); }
-.layer.shell::after { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 3px; background: var(--mint); }
-@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(95, 245, 207, 0.6); } 70% { box-shadow: 0 0 0 7px rgba(95, 245, 207, 0); } 100% { box-shadow: 0 0 0 0 rgba(95, 245, 207, 0); } }
+.layer.shell::after { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 3px; background: var(--sky); }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(14, 165, 233, 0.5); } 70% { box-shadow: 0 0 0 7px rgba(14, 165, 233, 0); } 100% { box-shadow: 0 0 0 0 rgba(14, 165, 233, 0); } }
 .try { margin-top: 18px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .try div { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); font-size: 13.5px; color: var(--muted); background: color-mix(in srgb, var(--surface) 60%, transparent); }
 .try b { color: var(--text); font-weight: 600; display: block; margin-bottom: 2px; }
@@ -171,10 +169,10 @@ h3.sub + .lead { margin-bottom: 16px; }
 .lyrs .scene { position: relative; height: 360px; }
 .lyrs .stack { position: absolute; left: 50%; top: 58%; width: 380px; height: 250px; margin: -125px 0 0 -190px; transform-style: preserve-3d; transform: scale(0.82) rotateX(55deg) rotateZ(-28deg); }
 .lyrs .p { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.lyrs .os { border-radius: 22px; background: linear-gradient(135deg, var(--brand), var(--brand-deep)); box-shadow: 0 22px 40px rgba(5, 40, 45, 0.25); }
+.lyrs .os { border-radius: 22px; background: var(--brand); box-shadow: var(--shadow-big); }
 .lyrs .content { left: 96px; top: 54px; right: 8px; bottom: 8px; background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong); }
 .lyrs .content i { display: block; height: 6px; border-radius: 3px; background: var(--line-strong); margin: 14px 16px 0; }
-.lyrs .shell { background: color-mix(in srgb, var(--mint) 52%, var(--surface)); box-shadow: 0 0 0 1px var(--line-strong);
+.lyrs .shell { background: color-mix(in srgb, var(--sky) 52%, var(--surface)); box-shadow: 0 0 0 1px var(--line-strong);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 0, 25.3% 21.6%, 25.3% 96.8%, 97.9% 96.8%, 97.9% 21.6%, 25.3% 21.6%); }
 .lyrs .shell b { position: absolute; left: 96px; top: 15px; width: 250px; height: 20px; border-radius: 10px; background: var(--surface); }
 .lyrs .frame { border-radius: 22px; box-shadow: inset 0 0 0 7px var(--brand); }
