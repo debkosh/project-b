@@ -182,7 +182,7 @@ nothing. Its `actions` is every action in the menus that can run then, `{id, tit
 the menus' order, for a shell that lists them to run by name (`run`).
 
 A tab is `{id, url, title, loading, progress, blocked, crashed, error, errorCode, favicon,
-thumb, canGoBack, canGoForward, workspace, group, page, pin, connection, connectionNote, notice, danger}`,
+thumb, canGoBack, canGoForward, workspace, group, page, pin, connection, connectionNote, certificate, notice, danger}`,
 `thumb` the address of a picture of its page as it last looked, a small image for an `<img>`
 that changes with each new picture, absent before the first and once the tab commits a page at
 another address (a reload or a new `#fragment` keeps it); a shell shows the favicon without it.
@@ -190,7 +190,11 @@ Only a phone shell's windows get pictures (`captureTab`). `group` the id of its 
 for, absent when it is open for none (a window's pinned tabs come first in its list, in
 the pins' order); `connection` how its page reached it, `secure` or `insecure`, absent when
 it isn't a site, and `connectionNote` why, in one line
-([daily-driver.md](daily-driver.md#permissions)). `error` says why its page failed to load, absent when it didn't:
+([daily-driver.md](daily-driver.md#permissions)); `certificate` its https page's certificate,
+or the one that failed to load it, worded by Go: `{valid, problem, chain}`, the chain the
+site's own first, each `{name, org, issuerName, issuerOrg, validFrom, validUntil, expired,
+notYetValid, names, key, serial, sha256}`, absent for none (`sdk/certificate.js`,
+[cert-error-page.md](cert-error-page.md)). `error` says why its page failed to load, absent when it didn't:
 `not-found`, `offline`, `refused`, `unreachable`, `timeout`, `tls`, `proxy`, `redirects`,
 `bad-response`, `blocked`, `file` or `other` (engine.Failure). `errorCode` is the engine's
 own name for the error, such as `ERR_NAME_NOT_RESOLVED`, to show under the sentence and
