@@ -58,8 +58,6 @@ Take an item off when it lands or is dropped.
   catching keys at the window (the late keys after clicking a suggestion), the menu editor,
   the in-app menu for Windows and Linux. Ctrl+Cmd+F works through the driver; the VM test
   should confirm it with AppKit's own dispatch.
-- **The certificate error page.** Mock and two ways to wire it (in the tab, or painted by the
-  shell) in `project-b-research/morning-2026-11-10/cert-error-mock-notes.md`.
 - **Certificate revocation.** Recommendation: Go fetches Google's CRLSet, with a copy in the
   bundle. `revocation.md` in the same folder.
 - **Browser contexts for automation** (what Playwright needs). `browser-contexts.md` in the same
