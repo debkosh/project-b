@@ -31,8 +31,9 @@ The seams:
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
-  committing and aborting a load. Two so far: Stay on this site, the back key in full
-  screen.
+  committing and aborting a load. What Go says of a tab before its page commits, the
+  address, has to agree with what it says of the page still shown, its connection. Three
+  so far: Stay on this site, the back key in full screen, an http address called secure.
 - **The phone's shared storage.** What the app puts in Android's shared folders meets
   other apps' files there, which it can't see. Three so far: a download named as a file
   already in Downloads, Delete on the older of two same-named downloads, a deleted download
@@ -100,6 +101,30 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+
+## An http address was called secure until its page loaded, 2026-12-07
+
+- **Seen:** in the release check of HTTPS first, the real Mac app, right after Continue to
+  site on a site with only http: the tab's address was the http one, with no warning over
+  it, but its connection still said secure and its title was the site's name, not the
+  page's. A person would see the address with no Not secure beside it, and the site panel,
+  opened then, would say the connection is secure, for as long as the http page took to
+  load. No lock showed; no shell draws one.
+- **Cause:** Go moves the tab's address to the http one as soon as the https try fails,
+  before any page commits, while the tab's connection was only the engine's word on the
+  page shown, which was still the https page before it. The engine speaks again only when
+  its page's state changes, at the commit. Under the warning itself it was the same.
+- **Seam:** a page's own navigations: what Go says before a commit next to what the engine
+  says of the page still shown.
+- **Fix:** on https-first-conn: the tab keeps the engine's word apart, and Connection is
+  made from it each time the tab changes, an http address's always insecure (core/tabs,
+  `changed`). Going back to the https page is secure again with no new word from the
+  engine, whose page never changed. And check_basics 49 waits for the page to commit, its
+  title and its connection, not for the address to change first.
+- **Guard:** core/tabs' TestAnHTTPAddressIsNeverSecure feeds the sequence itself: an https
+  page the engine called secure, the http try that fails, Continue to site and the http
+  navigation's start with no commit, then back. It fails on the code before the fix, at
+  "under the notice: secure".
 
 ## "Crashed last time" after the app was killed, on the Mac and Linux, 2026-12-07
 
