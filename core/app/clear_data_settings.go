@@ -93,6 +93,10 @@ func (a *App) clearDataSettingsPart(e engine.Engine) settings.Part {
 				if since == 0 && c.SiteData {
 					a.forgetSiteData()
 				}
+				// The hosts allowed over http go with the sites' data (docs/https-first.md).
+				if c.SiteData {
+					a.HTTPAllowed.Clear(since)
+				}
 			}
 			timeline.Infof("settings: cleared since %q: history %v, site data %v, cache %v, the downloads list %v", c.Since, c.History, c.SiteData, c.Cache, c.Downloads)
 			a.Settings.Send(map[string]any{"t": "dataCleared", "since": c.Since, "history": c.History, "siteData": c.SiteData, "cache": c.Cache, "downloads": c.Downloads})

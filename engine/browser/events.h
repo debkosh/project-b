@@ -6,6 +6,9 @@
 #ifndef PROJECT_B_ENGINE_BROWSER_EVENTS_H_
 #define PROJECT_B_ENGINE_BROWSER_EVENTS_H_
 
+#include <cstdint>
+
+#include "base/memory/weak_ptr.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "project_b/engine/abi/pb_abi.h"
 
@@ -51,9 +54,13 @@ void OutsideLink(content::WebContents* contents, const GURL& url);
 // never on a desktop, where Chrome asks first.
 bool ChainOpensApps(content::WebContents* contents);
 
+// An http navigation Go answers PB_NAVIGATION_UPGRADE is tried over https first
+// (https_first.h); the gate gives the try its time, and when it comes back to its http
+// address asks Go, PB_EVENT_HTTPS_FAILED, whether it loads over http.
 class Gate : public content::NavigationThrottle {
  public:
   explicit Gate(content::NavigationThrottleRegistry& registry);
+  ~Gate() override;
 
   // content::NavigationThrottle:
   ThrottleCheckResult WillStartRequest() override;
@@ -62,6 +69,9 @@ class Gate : public content::NavigationThrottle {
 
  private:
   ThrottleCheckResult Ask(bool redirect);
+  // The tab's https try, kept until the navigation ends.
+  base::WeakPtr<content::WebContents> contents_;
+  const int64_t nav_;
 };
 
 }  // namespace events

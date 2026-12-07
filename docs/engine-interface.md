@@ -64,9 +64,17 @@ app's own, `project-b:`, or another app's ([outside-links.md](outside-links.md))
 **Rules an engine must keep:**
 - `NavigationStarting` is asked synchronously, before a tab's top-level navigation starts and
   on every redirect, including back and forward, reloads and POSTs. Its answer is one of
-  three (`engine.Navigation`, `PBNavigation`): go on; block, and the tab shows it was blocked;
-  or elsewhere, which drops the navigation with nothing shown, because the app has taken the
-  address to another tab. Any other answer blocks it.
+  four (`engine.Navigation`, `PBNavigation`): go on; block, and the tab shows it was blocked;
+  elsewhere, which drops the navigation with nothing shown, because the app has taken the
+  address to another tab; or upgrade, which tries an http address over https first
+  (docs/https-first.md). Any other answer blocks it.
+- An upgraded navigation goes to its https address as a redirect inside the same navigation,
+  which `NavigationStarting` is asked about, except where Chromium's HTTPS-Upgrades leaves an
+  address as asked (the machine itself, a name of one label or no public suffix, a port of
+  its own) or HSTS already makes it https. If the https try fails (a certificate error, no
+  answer in 5 seconds, a redirect back to http or any other failure but the network's own),
+  the navigation comes back to its http address and asks `HTTPSFailed` instead: yes loads it
+  over http, no blocks it.
 - `TabOpened` reaches Go before the new tab's first `NavigationStarting`.
 - A navigation to one of the app's own links, `project-b:`, goes nowhere, wherever it starts,
   and is never asked of `NavigationStarting`. Only one a user's gesture started at the top of a

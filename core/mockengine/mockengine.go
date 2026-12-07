@@ -122,6 +122,9 @@ type Engine struct {
 	blockingOff    []string
 	// badCerts is the hosts a test gave a bad certificate. Main thread.
 	badCerts map[string]bool
+	// httpOnly is the hosts a test gave no https: an upgraded navigation's try fails
+	// there. Main thread.
+	httpOnly map[string]bool
 	// printed is the tabs whose pages the app printed, in order. Under mu.
 	printed []engine.TabID
 	// The page scripts the app gave, by world, the document each frame that spoke has, and
@@ -1207,6 +1210,13 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 			}
 			e.badCerts[hostOf(value)] = true
 			e.navigate(shown, value)
+		case "httpOnly":
+			// The page goes to value, an http address whose host has no https from now on.
+			if e.httpOnly == nil {
+				e.httpOnly = map[string]bool{}
+			}
+			e.httpOnly[hostOf(value)] = true
+			e.navigate(shown, value)
 		case "fail":
 			// value is why, as engine.Failure says it, then the error's own name.
 			if t != nil {
@@ -1280,20 +1290,23 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 
 // navigate is a new page: it replaces whatever was ahead of the current one.
 func (e *Engine) navigate(id engine.TabID, u string) {
-	e.load(id, u, func(t *tab) {
-		t.history = append(t.history[:t.pos+1], u)
+	e.load(id, u, func(t *tab, at string) {
+		t.history = append(t.history[:t.pos+1], at)
 		t.pos = len(t.history) - 1
 	})
 }
 
 // moveTo loads a page already in the history.
 func (e *Engine) moveTo(id engine.TabID, pos int) {
-	e.load(id, e.tabs[id].history[pos], func(t *tab) { t.pos = pos })
+	e.load(id, e.tabs[id].history[pos], func(t *tab, at string) {
+		t.history[pos] = at
+		t.pos = pos
+	})
 }
 
 // load behaves like a real load: gates first, then later the commit, unless a newer
-// navigation replaced it.
-func (e *Engine) load(id engine.TabID, u string, commit func(*tab)) {
+// navigation replaced it. commit is given the address the load ends at.
+func (e *Engine) load(id engine.TabID, u string, commit func(t *tab, at string)) {
 	t := e.tabs[id]
 	if t == nil {
 		return
@@ -1308,7 +1321,20 @@ func (e *Engine) load(id engine.TabID, u string, commit func(*tab)) {
 	}
 	e.nextNav++
 	nav := e.nextNav
-	switch e.listener.NavigationStarting(id, nav, u) {
+	answer := e.listener.NavigationStarting(id, nav, u)
+	// Tried over https first, as the engine's interceptor does (docs/https-first.md): a
+	// host the test gave no https asks the app, and loads over http or stops, blocked; any
+	// other goes on at its https address, a redirect the app hears of.
+	httpOnly := false
+	if answer == engine.NavigationUpgrade && strings.HasPrefix(u, "http://") {
+		if e.httpOnly[hostOf(u)] {
+			httpOnly = true
+		} else {
+			u = "https://" + strings.TrimPrefix(u, "http://")
+			answer = e.listener.NavigationStarting(id, nav, u)
+		}
+	}
+	switch answer {
 	case engine.NavigationElsewhere:
 		// The app took the address to another tab: this one stays as it was.
 		return
@@ -1334,13 +1360,24 @@ func (e *Engine) load(id engine.TabID, u string, commit func(*tab)) {
 			if e.tabs[id] != t || seq != t.navSeq {
 				return
 			}
+			if httpOnly && !e.listener.HTTPSFailed(id, nav, u, engine.HTTPSError) {
+				// Stopped, as the engine blocks it: its error page is the tab's entry.
+				commit(t, u)
+				t.current = u
+				t.state = "blocked"
+				e.listener.HistoryChanged(id, t.pos > 0, t.pos < len(t.history)-1)
+				e.listener.LoadingChanged(id, false)
+				e.listener.NavigationFailed(id, nav, u, engine.FailBlocked, "ERR_BLOCKED_BY_CLIENT", mockDetail(u, "ERR_BLOCKED_BY_CLIENT"))
+				e.showPage(id, t.state, u)
+				return
+			}
 			// A host the test gave a bad certificate: the app says whether it loads. Refused,
 			// the address is the tab's entry all the same, as content's error page is, so a
 			// reload asks again.
 			insecure := false
 			if e.badCerts[hostOf(u)] {
 				if !e.listener.CertificateError(id, engine.CertificateError{URL: u, Reason: "expired", MainFrame: true, Passable: true}) {
-					commit(t)
+					commit(t, u)
 					t.current = u
 					t.state = "failed"
 					e.listener.HistoryChanged(id, t.pos > 0, t.pos < len(t.history)-1)
@@ -1353,7 +1390,7 @@ func (e *Engine) load(id engine.TabID, u string, commit func(*tab)) {
 				}
 				insecure = true
 			}
-			commit(t)
+			commit(t, u)
 			t.current = u
 			t.state = "loaded"
 			e.listener.HistoryChanged(id, t.pos > 0, t.pos < len(t.history)-1)

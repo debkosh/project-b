@@ -676,6 +676,12 @@ type Listener interface {
 	// True lets the request through; false refuses it.
 	CertificateError(tab TabID, e CertificateError) bool
 
+	// HTTPSFailed asks about a navigation NavigationStarting upgraded whose https try
+	// failed (docs/https-first.md): url is the http address it was asked for, why one of
+	// the HTTPSWhy words. True loads url over http; false stops the navigation, and the
+	// tab shows that it was stopped.
+	HTTPSFailed(tab TabID, nav int64, url string, why HTTPSWhy) bool
+
 	// SparksFor is the scripts a frame of tab's runs in the page it is about to show at
 	// url, each in a world of its own: mainFrame says it is the tab's own.
 	SparksFor(tab TabID, url string, mainFrame bool) []Script
@@ -1011,6 +1017,16 @@ const (
 	FailOther       Failure = "other"
 )
 
+// HTTPSWhy is why a navigation's https try failed.
+type HTTPSWhy string
+
+const (
+	HTTPSCertificate HTTPSWhy = "certificate"   // A certificate error.
+	HTTPSTimeout     HTTPSWhy = "timeout"       // No answer in time.
+	HTTPSLoop        HTTPSWhy = "redirect-loop" // The https address sends back to http.
+	HTTPSError       HTTPSWhy = "error"         // Any other failure to load it.
+)
+
 // Navigation is what becomes of a navigation a tab is about to make.
 type Navigation int
 
@@ -1022,6 +1038,10 @@ const (
 	// NavigationElsewhere stops it, and the tab stays as it was: the app has taken the
 	// address to another tab.
 	NavigationElsewhere
+	// NavigationUpgrade lets an http navigation go on over https first (docs/https-first.md):
+	// one that fails there asks HTTPSFailed. The engine goes on over http as asked for an
+	// address no public certificate can have, as Chromium's HTTPS-Upgrades exempts it.
+	NavigationUpgrade
 )
 
 // ErrUnknownCommand is DevToolsCommand's answer for a method it doesn't have.

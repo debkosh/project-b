@@ -133,6 +133,14 @@ func (a *App) suggestShellPart(e engine.Engine) shell.Part {
 						a.Tabs.Load(active, c.Row.URL)
 					}
 				}
+				// An http address typed in full loads over http as typed (https_first.go).
+				if c.Row.Typed && c.Row.Kind == suggest.KindAddress {
+					ws := a.Tabs.NewTabWorkspace(w)
+					if t, ok := a.Tabs.Get(active); ok && !c.NewTab && t.Page == "" {
+						ws = t.Workspace
+					}
+					a.allowTypedHTTP(ws, c.Row.URL)
+				}
 				// An address chosen after typing is a typed one; a search is not.
 				if c.Row.Typed && c.Row.Kind != suggest.KindSearch {
 					a.Tabs.Typed(load)

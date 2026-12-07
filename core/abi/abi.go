@@ -55,6 +55,7 @@ const (
 	Fetched           Event = 86
 	HistoryListed     Event = 87
 	NetLogFinished    Event = 88
+	HTTPSFailed       Event = 89
 )
 
 var names = map[Event]string{
@@ -85,6 +86,7 @@ var names = map[Event]string{
 	SecureDNSChecked:       "engine.SecureDNSChecked",
 	Fetched:                "engine.Fetched",
 	NetLogFinished:         "engine.NetLogFinished",
+	HTTPSFailed:            "engine.HTTPSFailed",
 }
 
 // linksAndImagesOnly is a phone's way: only a long press on a link or an image is the
@@ -140,6 +142,8 @@ func (e *Events) Dispatch(id Event, args []Value) (Value, bool) {
 		l.NavigationFailed(tab, nav, u, why, code, detail)
 	case NetLogFinished:
 		l.NetLogFinished(r.str())
+	case HTTPSFailed:
+		return yes(l.HTTPSFailed(engine.TabID(r.int()), r.int(), r.str(), engine.HTTPSWhy(r.str()))), true
 	case HistoryChanged:
 		l.HistoryChanged(engine.TabID(r.int()), r.bool(), r.bool())
 	case HistoryListed:
@@ -222,6 +226,7 @@ var navigationAnswers = map[engine.Navigation]int64{
 	engine.NavigationBlock:     0,
 	engine.NavigationProceed:   1,
 	engine.NavigationElsewhere: 2,
+	engine.NavigationUpgrade:   3,
 }
 
 func yes(b bool) Value {

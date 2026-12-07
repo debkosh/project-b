@@ -199,6 +199,9 @@ func (r *adapterRecorder) CertificateError(tab engine.TabID, e engine.Certificat
 	r.note(fmt.Sprintf("certificate %d %s %s main=%v passable=%v", tab, e.URL, e.Reason, e.MainFrame, e.Passable))
 	return false
 }
+func (r *adapterRecorder) HTTPSFailed(engine.TabID, int64, string, engine.HTTPSWhy) bool {
+	return false
+}
 func (r *adapterRecorder) SparksFor(tab engine.TabID, url string, mainFrame bool) []engine.Script {
 	r.note(fmt.Sprintf("sparks %d %s main=%v", tab, url, mainFrame))
 	return []engine.Script{{ID: "ab12cd34", Source: "1", RunAt: "document-end"}}

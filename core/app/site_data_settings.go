@@ -144,6 +144,7 @@ func (a *App) siteDataSettingsPart(e engine.Engine) settings.Part {
 				}
 				timeline.Infof("settings: cleared every site's data")
 				a.forgetSiteData()
+				a.HTTPAllowed.Clear(0)
 			default:
 				return false
 			}

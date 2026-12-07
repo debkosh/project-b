@@ -90,6 +90,15 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
 #endif
   void CreateThrottlesForNavigation(
       content::NavigationThrottleRegistry& registry) override;
+  // A tab's top-level http navigation Go answered PB_NAVIGATION_UPGRADE is tried over https
+  // first (https_first.h).
+  std::vector<std::unique_ptr<content::URLLoaderRequestInterceptor>>
+  WillCreateURLLoaderRequestInterceptors(
+      content::NavigationUIData* navigation_ui_data,
+      content::FrameTreeNodeId frame_tree_node_id,
+      int64_t navigation_id,
+      bool force_no_https_upgrade,
+      scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner) override;
   // A navigation to a scheme nothing here loads, another app's (tel:, mailto:, geo:,
   // intent:): Go hears of one a press started in a tab's own page (events::OutsideLink),
   // or, on Android, one in a chain a press or another app's link started

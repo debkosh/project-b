@@ -228,6 +228,12 @@ typedef enum PBEvent {
                                         // found, the tab's session history, oldest first
   PB_EVENT_NET_LOG_FINISHED = 88,       // s: the net log finish_net_log closed, complete,
                                         // or "" when none was running
+  PB_EVENT_HTTPS_FAILED = 89,           // i: tab, i: navigation, s: the http address it
+                                        // was asked for, s: why: "certificate",
+                                        // "timeout", "redirect-loop" or "error"; a
+                                        // navigation answered PB_NAVIGATION_UPGRADE failed
+                                        // over https. Answers i: 1 to load it over http,
+                                        // 0 to stop it, blocked
   PB_EVENT_PAGE_MESSAGE = 23,           // i: tab, s: the page's name ("settings",
                                         // "history", "bookmarks", "downloads", "report",
                                         // "welcome"), s: json, from the page of ours
@@ -241,6 +247,9 @@ typedef enum PBNavigation {
   PB_NAVIGATION_PROCEED = 1,    // it goes on
   PB_NAVIGATION_ELSEWHERE = 2,  // it stops with nothing shown, the tab staying as it was:
                                 // the app took the address to another tab
+  PB_NAVIGATION_UPGRADE = 3,    // an http one goes on over https first, and asks
+                                // PB_EVENT_HTTPS_FAILED if that fails; over http as asked
+                                // where Chromium's HTTPS-Upgrades exempts the address
 } PBNavigation;
 
 // When the engine asks about a key. Matches engine.KeyPhase.

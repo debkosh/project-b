@@ -179,6 +179,19 @@ export function setSiteSetting(origin, kind, value) {
   send({ t: 'setSiteSetting', origin, kind, value });
 }
 
+// httpAllowedUntil is the day the host of tab's http page stops being allowed without HTTPS,
+// "Until 22 December", or '' while it isn't (docs/https-first.md).
+export function httpAllowedUntil(tab) {
+  if (!tab?.httpAllowedUntil) return '';
+  return `Until ${new Date(tab.httpAllowedUntil).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`;
+}
+
+// forgetHttpAllowed is the site's Remove: the host of tab's page, allowed without HTTPS in
+// its workspace, is tried over https again from its next visit.
+export function forgetHttpAllowed(tab) {
+  send({ t: 'forgetHttpAllowed', tab: tab.id });
+}
+
 // reloadPage reloads the active tab, for a change that applies when the page loads again.
 export function reloadPage() {
   send({ t: 'reload' });
