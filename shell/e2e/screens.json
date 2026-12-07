@@ -6278,6 +6278,174 @@
   }
  },
  {
+  "id": "popup.site.certificate",
+  "kind": "popup",
+  "name": "Site panel: a certificate",
+  "when": "The Certificate row of an https site's panel: the certificate in the panel's place, whether it is valid, the chain from the root down to the site, and the chosen one's fields with Copy.",
+  "doc": "docs/cert-error-page.md#the-certificate",
+  "covers": [
+   "tabField:certificate"
+  ],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Site settings"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Certificate"
+    }
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Certificate"
+  }
+ },
+ {
+  "id": "sheet.site.certificate",
+  "kind": "sheet",
+  "name": "Site settings: a certificate",
+  "when": "On a phone, a tap on the site sheet's Certificate row: the certificate's own sheet, with Back to the site sheet.",
+  "doc": "docs/cert-error-page.md#the-certificate",
+  "covers": [
+   "tabField:certificate"
+  ],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Site settings"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Certificate"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Certificate"
+  }
+ },
+ {
+  "id": "popup.site.certificateNotValid",
+  "kind": "popup",
+  "name": "Site panel: Certificate not valid",
+  "when": "The panel of a site opened anyway past a certificate warning: the row says Certificate not valid, in --danger, with why under it.",
+  "doc": "docs/cert-error-page.md#the-certificate",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "certificate",
+     "https://old.test/"
+    ]
+   },
+   {
+    "wait": {
+     "role": "alert",
+     "name": "/old\\.test's certificate has expired/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Open anyway"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/Site settings/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "/^Certificate not valid/"
+  }
+ },
+ {
+  "id": "sheet.site.certificateNotValid",
+  "kind": "sheet",
+  "name": "Site settings: Certificate not valid",
+  "when": "On a phone, the site sheet of a site opened anyway past a certificate warning: the row says Certificate not valid, with why.",
+  "doc": "docs/cert-error-page.md#the-certificate",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "certificate",
+     "https://old.test/"
+    ]
+   },
+   {
+    "wait": {
+     "role": "alert",
+     "name": "/old\\.test's certificate has expired/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Open anyway"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/Site settings/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "/^Certificate not valid/"
+  }
+ },
+ {
   "id": "popup.site.http3",
   "kind": "popup",
   "name": "Site settings panel: HTTP/3",
@@ -9666,20 +9834,105 @@
  {
   "id": "notice.certificate.other",
   "kind": "notice",
-  "name": "Certificate untrusted / wrong host / revoked / invalid",
-  "when": "A site's certificate is untrusted, for another host, revoked or otherwise invalid.",
-  "doc": "docs/daily-driver.md#error-pages-and-certificate-warnings",
+  "name": "Certificate untrusted / revoked / invalid",
+  "when": "A site's certificate isn't from a trusted authority, was revoked, uses weak security or is otherwise invalid.",
+  "doc": "docs/cert-error-page.md#the-warning",
   "covers": [
    "certReason:untrusted",
-   "certReason:wrong-host",
    "certReason:revoked",
-   "certReason:invalid"
+   "certReason:weak",
+   "certReason:invalid",
+   "certReason:not-yet-valid"
   ],
-  "steps": [],
-  "todo": "mock always reports Reason \"expired\" (core/mockengine/mockengine.go:1242); needs a reason in the certificate fire",
+  "steps": [
+   {
+    "fire": [
+     "certificate",
+     "untrusted https://self.test/"
+    ]
+   }
+  ],
   "shows": {
    "role": "alert",
-   "name": "/'s certificate (isn't from an authority|is for another site|was revoked|isn't valid)/"
+   "name": "/self\\.test's certificate isn't from an authority this device trusts/"
+  }
+ },
+ {
+  "id": "notice.certificate.view",
+  "kind": "notice",
+  "name": "Certificate warning: View certificate",
+  "when": "View certificate on a certificate warning: the certificate that failed, over the notice on a desktop, in its own sheet on a phone.",
+  "doc": "docs/cert-error-page.md#the-warning",
+  "covers": [],
+  "steps": [
+   {
+    "fire": [
+     "certificate",
+     "https://old.test/"
+    ]
+   },
+   {
+    "wait": {
+     "role": "alert",
+     "name": "/old\\.test's certificate has expired/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "View certificate"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Certificate"
+  }
+ },
+ {
+  "id": "notice.certificate.clock",
+  "kind": "notice",
+  "name": "Your clock is behind",
+  "when": "A certificate's dates fail because this device's clock is wrong: Set date and time and Try again, and no Open anyway.",
+  "doc": "docs/cert-error-page.md#the-warning",
+  "covers": [
+   "notice:clock",
+   "certReason:clock-behind",
+   "certReason:clock-ahead"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "certificate",
+     "clock-behind https://late.test/"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/Your clock is behind/"
+  }
+ },
+ {
+  "id": "notice.certificate.wrongHost",
+  "kind": "notice",
+  "name": "Certificate for the www. name",
+  "when": "A site's certificate is for its www. name: Go to that name first, then Go back, then Open anyway.",
+  "doc": "docs/cert-error-page.md#the-warning",
+  "covers": [
+   "certReason:wrong-host"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "certificate",
+     "wrong-host https://shop.test/"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alert",
+   "name": "/It's for www\\.shop\\.test/"
   }
  },
  {
