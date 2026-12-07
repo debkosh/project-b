@@ -146,6 +146,7 @@ mock() {
     run "our libraries' own sources rebuild when their bytes change, whatever their file times (engine/build_go.py's mirror)" python3 -I engine/build_go_test.py
     run "a Dev publish keeps the Dev build before it, and a rollback moves only Dev (docs/releasing.md)" python3 tools/release_versions_test.py
     run "the drivers' test certificates: each test name presents its own, and the phone's proxy tunnels only those names (tools/test_certs.py)" python3 -I tools/test_certs.py
+    run "the net log reader names each host the engine reached that nobody allowed (tools/net_hosts.py)" python3 -I tools/net_hosts_test.py
     run "the field matching built into the form script is the one recorded (docs/password-autofill.md, Detection)" tools/form-matching.sh check
     run "build the shell" npm --prefix shell run build
     run "the shell on the mock engine" node shell/e2e/first-app.cjs
