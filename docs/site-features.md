@@ -31,6 +31,9 @@ Go's state: `state.openSites`, by origin, each site a web tab is open on, `{sett
 `setSiteSetting {origin, kind, value}`, as Site settings uses. Rows, top to bottom:
 
 - **The site:** its host and its connection (secure, or not secure and why).
+- **Certificate**, for an https page: a row that opens the certificate in the panel's place,
+  "Certificate not valid" in `--danger` with why when it was opened anyway
+  ([cert-error-page.md](cert-error-page.md)).
 - **Ad blocker** (switch), with how many requests it blocked on this page.
 - **Sparks** (switch): whether sparks run on this site, all of them or none, with the names
   of those that are on and match the page ("A and B", "A, B and 2 more"). Shown only when
