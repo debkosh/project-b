@@ -1,8 +1,11 @@
 # HTTPS first
 
-A spec, for his yes before any code (todo item 19). A site asked for over `http` is tried over
-`https` first; one that has only `http` loads after a warning. Chrome 158 does both by
-default, and so do we.
+Todo item 19. A site asked for over `http` is tried over `https` first; one that has only
+`http` loads after a warning. Chrome 158 does both by default, and so do we.
+
+**Decided** (7 December 2026, through the orchestrator): "approved HTTPS first, on by default,
+as specced", with all three recommendations: on by default, one switch, and Continue
+remembered for 15 days per workspace.
 
 ## What a person sees
 
@@ -53,8 +56,12 @@ Search finds the row by "HTTPS", "secure connections", "HTTPS-Only" and "HTTPS-F
   goes straight to http without trying https again.
 - By workspace: a host allowed in one workspace warns again in another, as each workspace
   has its own storage.
-- Go keeps the list in the profile's store. Clear browsing data's "Site settings" clears it,
-  and the site's view's Remove clears one host.
+- Go keeps the list in the profile's folder, `https.json` (core/httpsfirst). Clear browsing
+  data's cookies and site data clears it, from the time chosen, as does Sites' Clear all; the
+  site panel's Remove clears one host; a deleted workspace's go with it. (Clear browsing data
+  has no "Site settings" choice; the list goes with the sites' data.)
+- A visit to an allowed host keeps it allowed for 15 days from then, as Chrome renews a host
+  still in use; the site panel shows the day it ends.
 - Typing `http://` in full into the address field loads http as typed, with no warning, and
   allows the host as Continue does (Chrome does the same: someone who types the scheme means
   it).
@@ -71,16 +78,24 @@ those dependencies removed, about 400 lines of the 1,200:
   a main-frame `GET` to `http`, not exempt (above), not already https by HSTS, and not on
   Go's list, is answered with an internal 307 redirect to the same address on `https`,
   inside the same navigation, so history has one entry.
-- **The fallback** (the throttle, on the upgraded navigation): the https load failing for any
-  reason, a certificate error included (no certificate warning for it), a redirect back to
-  http, or no answer within 3 seconds (5 when the warning is on, as Chrome), ends the try.
-  The engine then asks Go, which either loads http and remembers the host (switch off) or
-  shows the notice (switch on).
+- **The fallback** (the gate, events::Gate, on the upgraded navigation): the https load
+  failing, a certificate error included (no certificate warning for it), a redirect back to
+  http, or no answer within 5 seconds, ends the try. Chrome waits 3 seconds with no warning
+  and 5 with one; one wait here, the longer, so a slow site isn't taken for one without
+  https. A failure that is the network's (the name doesn't resolve, no connection, the
+  network changed) shows its error page instead, as Chrome does with its warning on: http
+  would fail the same way. The engine then asks Go, which either loads http and remembers the
+  host (switch off) or shows the notice (switch on).
+- **The exemptions** are checked twice: Go answers Proceed for them (core/httpsfirst's
+  Tried, with the public suffix list), and the engine leaves them as asked with Chromium's own
+  `net::IsLocalhost`, `IsHostnameNonUnique` and `GetSuperdomain`, as Chrome's interceptor
+  does. A host with HSTS is left to the network's own upgrade, so it never falls back.
 - **Go decides policy**, the engine does the mechanics. One answer value and one event:
   - `NavigationStarting`'s answer gains `NavigationUpgrade`: Go answers it for an http
     navigation it wants tried over https (switch, exemptions, its list, typed `http://`).
     The engine upgrades only navigations Go answered so.
-  - `PB_EVENT_HTTPS_FAILED` (tab, the http address, why): Go answers fall back or warn.
+  - `PB_EVENT_HTTPS_FAILED` (89: tab, navigation, the http address, why: `certificate`,
+    `timeout`, `redirect-loop` or `error`): Go answers fall back or warn.
     Continue on the notice loads the http address again; Go answers Proceed for it from
     then on, as the host is now on its list.
 - Android, the Mac and Linux alike: nothing here is per platform.
@@ -95,11 +110,18 @@ those dependencies removed, about 400 lines of the 1,200:
   detector, which we don't build. A portal that answers http only gets the warning, and
   Continue gets through. Worth a follow-up if it annoys.
 
-## Tests, when built
+## Tests
 
-- Go: which navigations are answered `NavigationUpgrade` (the exemptions, the list, typed
-  `http://`, the switch), and the 15 days.
-- Mock engine: an http-only host gives the `http` notice; Continue loads it and its slot
-  says Not secure; the switch off falls back with no notice.
-- drive_android and the Mac's real-app driver, one part each: a local test server reached by
-  a public-looking name (host-resolver rules) with https and with http only.
+- Go: core/httpsfirst (which addresses are tried, the 15 days, by workspace, Remove, Clear,
+  a deleted workspace), core/tabs' https_test (the upgrade answer, the notice and its
+  actions, Continue, the switch off), core/app's https_first_test through the mock engine
+  (https lands on https, the notice, Continue keeps the host, Remove, a typed `http://`, the
+  switch off, Clear browsing data), core/abi (the answer's number and event 89).
+- Mock engine, every shell (shell-contract.cjs, rule 32): a site with only http brings the
+  alert, Go back first, then Continue to site, which opens it over http; the site panel says
+  Allowed without HTTPS until a day, and Remove forgets it. settings.cjs: the switch is on by
+  default, saved off and on, and found by "https-only" and "secure connections".
+- The real app on the Mac (tools/check_basics.py 49 and 50): two local servers reached by
+  public names through host-resolver rules, secure.example.com with https under a certificate
+  the app trusts by its key, and old.example.com with only http; the warning, Continue, and the
+  switch off.
