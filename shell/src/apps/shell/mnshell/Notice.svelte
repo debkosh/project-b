@@ -1,6 +1,6 @@
 <script>
   import { shell } from '@/sdk/svelte.svelte.js';
-  import { runNotice } from '@/sdk/notice.js';
+  import { noticeAnswers, runNotice } from '@/sdk/notice.js';
 
   // Over a page with nothing to show: Go's sentence, its second line, and its actions as
   // buttons, the primary one first. An alert, flat on the bar's colour.
@@ -12,8 +12,8 @@
   {#if tab.notice.detail}<p class="detail">{tab.notice.detail}</p>{/if}
   {#if tab.notice.actions.length}
     <div class="actions">
-      {#each tab.notice.actions as a (a.id)}
-        <button class="words" class:primary={a.primary} onclick={() => runNotice(tab, a.id)}>{a.title}</button>
+      {#each noticeAnswers(tab.notice) as a (a.id)}
+        <button class="words" class:primary={a.primary} class:past={a.id === 'proceed'} onclick={() => runNotice(tab, a.id)}>{a.title}</button>
       {/each}
     </div>
   {/if}
@@ -55,5 +55,12 @@
     display: flex;
     gap: 8px;
     margin-top: 8px;
+  }
+
+  /* The way past a warning, Open anyway or Continue to site: muted words with no line, last,
+     the quietest answer (docs/ux-guide.md). */
+  .past {
+    border-color: transparent;
+    color: var(--muted);
   }
 </style>

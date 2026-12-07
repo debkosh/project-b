@@ -1,17 +1,24 @@
 <script>
   import { focusPage, shell } from '@/sdk/svelte.svelte.js';
-  import { runNotice } from '@/sdk/notice.js';
+  import { noticeAnswers, runNotice } from '@/sdk/notice.js';
   import Icon from './Icon.svelte';
 
   // Over a page that failed, crashed, was blocked or has a bad certificate, which otherwise
   // shows blank: Go's notice (docs/daily-driver.md), its sentence, its second line and its
   // actions as buttons, the primary one first. A failed or crashed page's Details is one of
   // Go's actions, which opens its report in a tab (docs/crash-and-error-reports.md).
-  // A certificate's notice has View certificate under Go's actions, which opens the
-  // certificate's sheet (oncertificate, docs/cert-error-page.md); a wrong clock's has a clock
-  // for its mark.
+  // A certificate's notice has View certificate, which opens the certificate's sheet
+  // (oncertificate, docs/cert-error-page.md); a wrong clock's has a clock for its mark.
+  // A warning's answers, a certificate's, a clock's or any with a way past, stand one under
+  // another: the safe one filled, the others in accent words, then View certificate, and
+  // last the way past, Open anyway or Continue to site, in muted words, the quietest answer
+  // (docs/ux-guide.md).
   let { tab, oncertificate } = $props();
   const notice = $derived(tab.notice);
+  const answers = $derived(noticeAnswers(notice).filter((a) => a.id !== 'proceed'));
+  const past = $derived(notice.actions.find((a) => a.id === 'proceed'));
+  const stack = $derived(notice.kind === 'certificate' || notice.kind === 'clock' || !!past);
+  const viewable = $derived(notice.kind === 'certificate' && !!tab.certificate && !!oncertificate);
 
   function run(id) {
     runNotice(tab, id);
@@ -23,15 +30,18 @@
   <span class="mark"><Icon name={notice.kind === 'crashed' ? 'reload' : notice.kind === 'clock' ? 'clock' : 'warn'} size={32} /></span>
   <p class="said">{notice.title}</p>
   {#if notice.detail}<p class="code">{notice.detail}</p>{/if}
-  {#if notice.actions.length}
-    <div class="actions" class:stack={notice.kind === 'certificate' && notice.actions.length > 2}>
-      {#each notice.actions as a (a.id)}
-        <button class="text-button" class:primary={a.primary} class:quiet={!a.primary} class:plain={a.id === 'proceed'} onclick={() => run(a.id)}>{a.title}</button>
+  {#if notice.actions.length || viewable}
+    <div class="actions" class:stack>
+      {#each answers as a (a.id)}
+        <button class="text-button" class:primary={a.primary} class:quiet={!a.primary} class:link={stack && !a.primary} onclick={() => run(a.id)}>{a.title}</button>
       {/each}
+      {#if viewable}
+        <button class="text-button link" data-notice-certificate onclick={oncertificate}>View certificate</button>
+      {/if}
+      {#if past}
+        <button class="text-button quiet past" onclick={() => run(past.id)}>{past.title}</button>
+      {/if}
     </div>
-  {/if}
-  {#if notice.kind === 'certificate' && tab.certificate && oncertificate}
-    <button class="view" data-notice-certificate onclick={oncertificate}>View certificate</button>
   {/if}
 </div>
 
@@ -93,26 +103,33 @@
     flex: 1 0 100%;
   }
 
-  /* A certificate's three answers, as a wrong host's (Go to www., Go back, Open anyway),
-     stand one under another, each the width of the first; Open anyway, the unsafe one, is
-     plain text. */
-  .stack button {
-    flex: 1 0 100%;
+  /* A warning's answers stand one under another, each the width of the first. */
+  .stack {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0;
   }
 
-  .stack .plain {
+  /* flex: none, as the row's 100% basis would be a height in a column. */
+  .stack button {
+    flex: none;
+    width: 100%;
+  }
+
+  .stack .primary {
+    margin-bottom: 8px;
+  }
+
+  /* Its other answers and View certificate: accent words, no line or fill. */
+  .link {
     border-color: transparent;
     background: none;
     color: var(--accent);
   }
 
-  /* View certificate: a quiet link under the answers, a way to look rather than to go on. */
-  .view {
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    font-size: calc(14 * var(--capped-rem) / 16);
+  /* The way past a warning: muted words, last, the quietest answer. */
+  .past {
+    color: var(--muted);
   }
 
   /* The native Mobile shell's corner, 8: a text button's 6 at a phone's size. */

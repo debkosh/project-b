@@ -1,6 +1,6 @@
 <script>
   import { focusPage, shell } from '@/sdk/svelte.svelte.js';
-  import { runNotice } from '@/sdk/notice.js';
+  import { noticeAnswers, runNotice } from '@/sdk/notice.js';
   import Icon from './Icon.svelte';
 
   // Over a pane's page that failed, crashed, was blocked, has a bad certificate or is a
@@ -23,7 +23,7 @@
   {#if notice.detail}<p class="detail">{notice.detail}</p>{/if}
   {#if notice.actions.length}
     <div class="actions">
-      {#each notice.actions as a (a.id)}
+      {#each noticeAnswers(notice) as a (a.id)}
         <button type="button" class="text-button" class:primary={a.primary} class:quiet={!a.primary} onclick={() => run(a.id)}>{a.title}</button>
       {/each}
     </div>

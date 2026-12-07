@@ -1,6 +1,6 @@
 <script setup>
 import { hostName } from '@/names.js';
-import { runNotice } from '@/sdk/notice.js';
+import { noticeAnswers, runNotice } from '@/sdk/notice.js';
 import { onUnmounted, ref, watch } from 'vue';
 import CertificateView from './CertificateView.vue';
 import { pushEscape } from './escape.js';
@@ -45,11 +45,11 @@ const host = () => {
     <p v-if="tab.notice.detail" class="ui-notice-detail">{{ tab.notice.detail }}</p>
     <div v-if="tab.notice.actions.length" class="ui-notice-actions">
       <button
-        v-for="a in tab.notice.actions"
+        v-for="a in noticeAnswers(tab.notice)"
         :key="a.id"
         type="button"
         class="text-button"
-        :class="{ primary: a.primary }"
+        :class="{ primary: a.primary, quiet: a.id === 'proceed', 'ui-notice-past': a.id === 'proceed' }"
         @click="runNotice(tab, a.id)"
       >{{ a.title }}</button>
     </div>
@@ -107,6 +107,12 @@ const host = () => {
   display: flex;
   gap: 8px;
   margin-top: 12px;
+}
+
+/* The way past a warning, Open anyway or Continue to site: muted words, last in the row, the
+   quietest answer (docs/ux-guide.md). */
+.ui-notice-past {
+  color: var(--muted);
 }
 
 /* View certificate: a quiet link under the answers, a way to look rather than to go on. */
