@@ -1233,6 +1233,43 @@ def crash_report_checks():
         app.close()
 
 
+def failed_load_checks():
+    """A page that can't load, a port nothing listens on, gets Details on its notice, which
+    opens its report with the net log's own account of the request
+    (docs/crash-and-error-reports.md). On the Mac the bounded net log never started in the
+    sandboxed network service, and every report said "(no net log is kept)"."""
+    profile = tempfile.mkdtemp(prefix="pb-profile-")
+    app = App(profile)
+    try:
+        visit(app, URL_A)
+        # Port 81, on which nothing listens: Chromium blocks 9 and other well-known ports, and
+        # its error is then ERR_UNSAFE_PORT, not a refused connection. The page never loads,
+        # so the shell's navigate message goes instead of visit, which waits for a load.
+        app.js(f"(chrome.send('shell',[{json.dumps(json.dumps({'t': 'navigate', 'text': 'http://127.0.0.1:81/refused'}))}]),1)")
+        details = "[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Details')"
+        try:
+            app.wait(f"!!{details}", 20)
+            shown = True
+        except TimeoutError:
+            shown = False
+        check("a refused load shows its notice, with Details", shown)
+        if not shown:
+            return
+        app.js(f"{details}.click()")
+        text = ""
+        deadline = time.time() + 20
+        while time.time() < deadline and "URL_REQUEST" not in text:
+            try:
+                text = app.js("(document.querySelector('pre')||{}).textContent||''", page=True, timeout=3) or ""
+            except Exception:
+                pass
+            time.sleep(0.3)
+        check("its report names the error, and has the net log's account of the request",
+              "ERR_CONNECTION_REFUSED" in text and "URL_REQUEST" in text and "no net log" not in text, text[-800:])
+    finally:
+        app.close()
+
+
 def browsing_checks():
     """The window, the address bar, pages, tabs and crashes in the real app."""
     if os.path.exists(OUT):
@@ -4968,12 +5005,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, action_checks, settings_checks, filling_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)
