@@ -170,7 +170,7 @@
   .field {
     display: grid;
     grid-template-columns: 1fr auto;
-    align-items: center;
+    align-items: start;
     column-gap: 8px;
     padding: 6px 8px 6px 20px;
   }
@@ -211,6 +211,12 @@
     font: inherit;
     font-size: calc(14rem / 16);
     font-weight: 600;
+  }
+  /* A field's Copy has its words on the value's first line, and its 48px for a finger
+     reaches past them unseen, into the line above and below: so the value sits right under
+     its label, as every other field's does. */
+  .field .copy {
+    margin-block: calc((1.5 * 13rem / 16 - 48px) / 2);
   }
   .more {
     align-self: flex-start;
