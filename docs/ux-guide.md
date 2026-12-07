@@ -89,6 +89,12 @@ guide has the rules every feature follows.
 - **Danger is red at the last step only:** "Clear all site data…" is an outlined button; the
   red fill is on the confirm in its dialog.
 - On a phone the same panel is a sheet (Sheet.svelte), with the same fields and words.
+- **A warning's way past is its quietest answer, and its last.** On a notice (a certificate,
+  a site without HTTPS), the safe answer is filled; Go back and Try again are outlined on the
+  desktop and accent text on a phone; Open anyway and Continue to site are text in --muted,
+  never accent, never filled. View certificate is accent link text. On a phone they stack full
+  width in that order, the way past at the foot. Its slot names one state: Not secure, not
+  Failed beside it. ux 2026-12-07, over the built certificate notices.
 
 ## The phone
 
