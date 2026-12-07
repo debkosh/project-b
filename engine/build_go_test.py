@@ -59,5 +59,16 @@ os.remove(os.path.join(src, "sub", "b.h"))
 build_go.mirror(src, dst, skip=("target",))
 check("a folder left empty goes too", not os.path.exists(os.path.join(dst, "sub")))
 
+# A build folder copied from another out folder: CMake refuses its cache, so it starts again.
+here = os.path.join(top, "sky", "build")
+os.makedirs(here)
+with open(os.path.join(here, "CMakeCache.txt"), "w") as f:
+    f.write("# This is the CMakeCache file.\nCMAKE_CACHEFILE_DIR:INTERNAL=" + os.path.join(top, "pb", "build") + "\n")
+check("a build folder whose cache names another folder was made elsewhere", build_go.made_elsewhere(here))
+with open(os.path.join(here, "CMakeCache.txt"), "w") as f:
+    f.write("CMAKE_CACHEFILE_DIR:INTERNAL=" + here + "\n")
+check("one whose cache names itself was not", not build_go.made_elsewhere(here))
+check("nor one with no cache yet", not build_go.made_elsewhere(os.path.join(top, "new", "build")))
+
 shutil.rmtree(top)
 sys.exit(1 if failed else 0)
