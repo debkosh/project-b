@@ -653,7 +653,9 @@ def https_first(app, warn):
             return False, f"Go's notice is {notice['title']!r}, the shell shows {said!r}"
         if not app.js(PRESS.format(name=json.dumps("Continue to site"))):
             return False, f"the shell's warning offers no Continue to site: {said!r}"
-    loaded = wait_for(lambda: (t := active_tab(app)).get("url") == "http://old.example.com/a" and not t.get("loading") and not t.get("notice") and t.get("httpAllowedUntil"), 15)
+    # Its page committed, not only the address moved to it: the title is the page's.
+    loaded = wait_for(lambda: (t := active_tab(app)).get("url") == "http://old.example.com/a" and not t.get("loading") and not t.get("notice")
+                      and t.get("httpAllowedUntil") and t.get("connection") == "insecure" and title(app) == "A", 15)
     if not loaded or title(app) != "A":
         return False, f"over http: {active_tab(app)}, title {title(app)!r}"
     kept = json.load(open(os.path.join(app.profile, "https.json")))
