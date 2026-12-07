@@ -89,6 +89,7 @@ source_set("browser") {
     "//content/public/browser",
     "//content/public/common",
     "//net",
+    "//services/cert_verifier/public/mojom",
     "//services/network/public/cpp",
     "//services/network/public/mojom",
     "//skia",

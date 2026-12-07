@@ -9,11 +9,12 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Twelve so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Thirteen so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
-  letter that ran a menu item, a second Cmd+W that reached nobody.
+  letter that ran a menu item, a second Cmd+W that reached nobody, a phone's certificates
+  checked by Android's verifier.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -101,6 +102,32 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+
+## A wrong clock's warning that never came on a phone, 2026-12-07
+
+- **Seen:** on an Android emulator with its date set to 2020, example.com never showed the
+  "Your clock is behind" warning: the page stayed blank for 40 seconds, then said it took
+  too long to answer. Chrome on the same emulator showed its clock warning at once, and our
+  own expired-certificate warning worked there with the clock right. Found by the
+  wrong-clock part of the Android drive, on the office network.
+- **Cause:** Chrome on Android tells Chromium to check certificates against Chromium's own
+  root store; our engine never did, so on Android certificates went to Android's own
+  verifier. When that verifier finds no trusted path, as every chain has under a wrong
+  clock, it fetches up to 5 issuer certificates from the addresses the certificates name,
+  over plain http. A network that drops port 80, as the office's does and many hotel and
+  office networks do, holds each fetch until it times out, and the page with it. The Mac
+  and Linux only ever use Chromium's own, so the Mac drive passed.
+- **Seam:** engine and adapter: a duty Chromium leaves to the embedder, set in Chrome's own
+  browser code rather than in content.
+- **Fix:** on cert-android-crs: the Android engine makes Chrome's call,
+  `SetUseChromeRootStore(true)`, before the first network context
+  (engine/android/browser_main_parts_android.cc). The phone now trusts the roots Chrome on
+  Android and our desktop trust, and checks a chain with no http fetch for an issuer it
+  already has.
+- **Guard:** drive_android's a_wrong_clock, on a network with port 80 closed, sets the
+  emulator's date to 2020 and waits 30 seconds at most for the clock's warning, typing the
+  bare name so HTTPS first's upgrade is covered too; and an untrusted root's warning must
+  come within the same time.
 
 ## An http address was called secure until its page loaded, 2026-12-07
 

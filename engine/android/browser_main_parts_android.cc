@@ -6,6 +6,8 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "content/public/browser/network_service_instance.h"
+#include "services/cert_verifier/public/mojom/cert_verifier_service_factory.mojom.h"
 #include "project_b/engine/browser/browser_context.h"
 #include "project_b/engine/browser/child_processes.h"
 #include "project_b/engine/browser/engine.h"
@@ -52,6 +54,13 @@ BrowserMainParts* BrowserMainParts::Get() {
 // the Mac. Java asks for StartApp once content says it's ready.
 int BrowserMainParts::PreMainMessageLoopRun() {
   timeline::Mark("content.ready");
+  // Certificates are checked against Chromium's own root store, as Chrome on Android does
+  // (system_network_context_manager.cc) and as the desktop does always, not by Android's
+  // verifier. Android's, on a chain it can't trust, a wrong clock's included, fetches up to
+  // 5 issuers over plain http, and on a network that drops port 80 the page waits until
+  // it times out instead of showing why it failed (docs/fragility.md). Before the first
+  // network context, so every one starts with it.
+  content::GetCertVerifierServiceFactory()->SetUseChromeRootStore(true, base::DoNothing());
   CHECK(base::CreateDirectory(ChromiumDataDir()));
   browser_context_ = std::make_unique<BrowserContext>(ChromiumDataDir());
   RegisterShellWebUI(browser_context_.get());
