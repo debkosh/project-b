@@ -19,6 +19,8 @@
 #include "net/http/http_status_code.h"
 #include "net/http/http_util.h"
 #include "net/url_request/redirect_info.h"
+#include "project_b/engine/browser/certificates.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "url/url_constants.h"
@@ -81,6 +83,21 @@ bool Exempt(const GURL& url) {
 bool NetworksFailure(int error) {
   return net::IsHostnameResolutionError(error) || error == net::ERR_NETWORK_CHANGED ||
          error == net::ERR_INTERNET_DISCONNECTED || error == net::ERR_ADDRESS_UNREACHABLE;
+}
+
+// A certificate that fails on this device's wrong clock: every https site would fail the
+// same way, so the clock's notice shows, with its Set date and time, rather than the site
+// being taken for one without https and loaded over http with no word of the clock
+// (docs/cert-error-page.md). The engine already checked the clock when it asked Go about
+// this error, so the classification here is the same one.
+bool ClocksFault(const network::URLLoaderCompletionStatus& status, const GURL& url) {
+  if (status.error_code != net::ERR_CERT_DATE_INVALID || !status.ssl_info) {
+    return false;
+  }
+  std::string other_host;
+  const std::string reason =
+      CertificateErrorReason(status.error_code, *status.ssl_info, url, &other_host);
+  return reason == "clock-behind" || reason == "clock-ahead";
 }
 
 }  // namespace
@@ -182,7 +199,7 @@ bool Interceptor::MaybeCreateLoaderForResponse(
     return false;
   }
   t->upgraded = false;
-  if (NetworksFailure(status.error_code)) {
+  if (NetworksFailure(status.error_code) || ClocksFault(status, request.url)) {
     return false;
   }
   t->fell = true;

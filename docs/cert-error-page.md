@@ -45,6 +45,10 @@ for a revoked certificate, interception software's, or a wrong clock, where pass
 move the failure to the next site. Passed, a host's errors pass until the app quits, kept
 nowhere, as before. Go back is there when the tab has a page to go back to.
 
+A wrong clock's notice shows for an address typed without https too: HTTPS first's try
+over https doesn't fall back to http on a clock's failure (docs/https-first.md, The
+fallback).
+
 Set date and time opens System Settings' Date & Time on the Mac and Android's Date & time
 (`oskit/open`'s `OpenDateSettings`). Linux desktops keep the date in settings of their own, so
 there Try again is the only answer.
