@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**316 screens, 62 not yet brought up by the runner.**
+**323 screens, 61 not yet brought up by the runner.**
 
 ## Pages
 
@@ -325,6 +325,10 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example.com/account/sign-in"}`; wait for the page to load; click the button **Site settings**.
 - **Passwords for the site (phone)** `sheet.passwords` ([doc](password-autofill.md#the-key-its-panel-and-editing)): The Passwords row of the site sheet opens the site's saved passwords as a sheet, a row each with Show, Copy and Edit, and Manage passwords… at the foot.
   on a phone; fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example.com/account/sign-in"}`; wait for the page to load; click the button **Site settings**; click the button **/^Passwords/**.
+- **Site settings: a certificate** `sheet.site.certificate` ([doc](cert-error-page.md#the-certificate)): On a phone, a tap on the site sheet's Certificate row: the certificate's own sheet, with Back to the site sheet.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**; click the button **Certificate**.
+- **Site settings: Certificate not valid** `sheet.site.certificateNotValid` ([doc](cert-error-page.md#the-certificate)): On a phone, the site sheet of a site opened anyway past a certificate warning: the row says Certificate not valid, with why.
+  on a phone; fire `certificate https://old.test/`; wait for the alert **/old\.test's certificate has expired/**; click the button **Open anyway**; wait for the page to load; click the button **/Site settings/**.
 
 ## Popups
 
@@ -376,6 +380,10 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a desktop; fire `download https://example.com/files/report.pdf`.
 - **Site settings panel** `popup.site` ([doc](site-features.md#the-site-panel)): Someone clicks the site button at the start of the address field on a web page.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**.
+- **Site panel: a certificate** `popup.site.certificate` ([doc](cert-error-page.md#the-certificate)): The Certificate row of an https site's panel: the certificate in the panel's place, whether it is valid, the chain from the root down to the site, and the chosen one's fields with Copy.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**; click the button **Certificate**.
+- **Site panel: Certificate not valid** `popup.site.certificateNotValid` ([doc](cert-error-page.md#the-certificate)): The panel of a site opened anyway past a certificate warning: the row says Certificate not valid, in --danger, with why under it.
+  on a desktop; fire `certificate https://old.test/`; wait for the alert **/old\.test's certificate has expired/**; click the button **Open anyway**; wait for the page to load; click the button **/Site settings/**.
 - **Site settings panel: HTTP/3** `popup.site.http3` ([doc](http3.md)): An https site's panel, at its foot under a rule: Use HTTP/3, on unless turned off for the site, then saying it loads without.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**.
 - **Site panel after a blocked pop-up** `popup.site.popups` ([doc](site-features.md#pop-ups)): A page opens a pop-up without a click, it's blocked, and someone clicks the address field's '1 pop-up blocked' count.
@@ -629,8 +637,14 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   start with `-block=blocked.test`; the shell sends `{"t": "navigate", "text": "https://www.blocked.test/secret"}`; wait 500 ms.
 - **Certificate expired** `notice.certificate.expired` ([doc](daily-driver.md#error-pages-and-certificate-warnings)): A site's certificate has expired.
   fire `certificate https://old.test/`.
-- **Certificate untrusted / wrong host / revoked / invalid** `notice.certificate.other` ([doc](daily-driver.md#error-pages-and-certificate-warnings)): A site's certificate is untrusted, for another host, revoked or otherwise invalid.
-  Not brought up yet: mock always reports Reason "expired" (core/mockengine/mockengine.go:1242); needs a reason in the certificate fire
+- **Certificate untrusted / revoked / invalid** `notice.certificate.other` ([doc](cert-error-page.md#the-warning)): A site's certificate isn't from a trusted authority, was revoked, uses weak security or is otherwise invalid.
+  fire `certificate untrusted https://self.test/`.
+- **Certificate warning: View certificate** `notice.certificate.view` ([doc](cert-error-page.md#the-warning)): View certificate on a certificate warning: the certificate that failed, over the notice on a desktop, in its own sheet on a phone.
+  fire `certificate https://old.test/`; wait for the alert **/old\.test's certificate has expired/**; click the button **View certificate**.
+- **Your clock is behind** `notice.certificate.clock` ([doc](cert-error-page.md#the-warning)): A certificate's dates fail because this device's clock is wrong: Set date and time and Try again, and no Open anyway.
+  fire `certificate clock-behind https://late.test/`.
+- **Certificate for the www. name** `notice.certificate.wrongHost` ([doc](cert-error-page.md#the-warning)): A site's certificate is for its www. name: Go to that name first, then Go back, then Open anyway.
+  fire `certificate wrong-host https://shop.test/`.
 - **Dangerous site: phishing** `notice.unsafe.phishing` ([doc](blocking.md#3-safe-browsing)): Safe Browsing lists the site as phishing.
   the shell sends `{"t": "navigate", "text": "https://phishing.blocking.test/login"}`.
 - **Dangerous site: malware** `notice.unsafe.malware` ([doc](blocking.md#3-safe-browsing)): Safe Browsing lists the site as malware.
