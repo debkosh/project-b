@@ -15,6 +15,7 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/common/referrer.h"
+#include "net/cert/x509_certificate.h"
 #include "project_b/engine/browser/hooks_gen.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/geometry/size.h"
@@ -195,8 +196,10 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
   // What Go was last told of the connection: a PBConnection, and its reason.
   int32_t connection_ = 0;
   std::string connection_reason_;
-  // The certificate chain last reported with it, as JSON (certificates.h).
-  std::string connection_chain_;
+  // The certificate chain last reported with it. Compared by its bytes, and worded as JSON
+  // (certificates.h) only when it changed: content calls DidChangeVisibleSecurityState
+  // often, and the driver's stats a million times.
+  scoped_refptr<net::X509Certificate> connection_cert_;
   const std::string workspace_;
   const bool internal_;
   int64_t window_ = 0;
