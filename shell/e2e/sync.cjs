@@ -252,6 +252,9 @@ const taken = [];
   await shot(21, 'first-suggested');
   const passphrase = await field('Passphrase').inputValue();
   await field('Type it again').fill(passphrase);
+  // The code is made after this, and the row below is read later: a run across midnight
+  // may see either day, so the row is checked against the days between (2026-12-08).
+  const turnedOn = new Date();
   await button('Turn on sync').click();
   // The second step: the backup code (docs/sync.md, "Backup code").
   const titled = async (title, ms = 10000) => until(async () => (await dialog().getAttribute('aria-label').catch(() => '')) === title, ms);
@@ -286,8 +289,9 @@ const taken = [];
 
   // The backup code's row: when it was made, Check… and New code….
   const backupRow = () => card().locator('.row', { hasText: 'Backup code' });
-  const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  check('the Backup code row says when it was made, with Check… and New code…', (await backupRow().innerText()).replace(/\s+/g, ' ').trim() === `Backup code Made ${today} Check… New code…`, await backupRow().innerText());
+  const day = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const made = [day(turnedOn), day(new Date())].map((d) => `Backup code Made ${d} Check… New code…`);
+  check('the Backup code row says when it was made, with Check… and New code…', made.includes((await backupRow().innerText()).replace(/\s+/g, ' ').trim()), await backupRow().innerText());
   await button('Check…', card()).click();
   await titled('Check your backup code');
   await field('Backup code').fill('0000-0000-0000-0000-0000-0000');
