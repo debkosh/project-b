@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The adaptive icon's front layer: the drafted B and its points, inside the 66dp safe zone
-     (res/drawable-anydpi-v26/icon.xml). -->
+<!-- The adaptive icon's front layer: the mark (docs/brand/icon.svg), drawn on its 100-unit grid
+     and scaled into the 66dp safe zone (res/drawable-anydpi-v26/icon.xml). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:translateX="16.5" android:translateY="16.5" android:scaleX="0.75" android:scaleY="0.75">
-        <path android:pathData="M32,24H52Q67,24 67,37Q67,45 60,48Q71,51 71,63Q71,76 54,76H32Z" android:fillColor="#FFFFFF" />
-        <path android:pathData="M29,24 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0M49,24 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0M57,48 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0M51,76 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0M29,76 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" android:fillColor="#FF5FF5CF" />
+    <group android:scaleX="0.8" android:scaleY="0.8" android:translateX="14" android:translateY="14">
+        <path android:pathData="M21 22Q21 19 24 19H35Q38 19 38 22V53H79Q82 53 82 56V63Q82 82 63 82H24Q21 82 21 79Z" android:fillColor="#FFFFFF" />
+        <path android:pathData="M17 88Q28 52 56 51" android:strokeColor="#0F1419" android:strokeWidth="4" />
+        <path android:pathData="M38 47H44V55H38Z" android:fillColor="#0F1419" />
+        <path android:pathData="M44 22Q44 19 47 19H57Q80 19 82 43Q82 48 78 48H44Z" android:fillColor="#0EA5E9" />
+        <path android:pathData="M47.8,27.5a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0zM47.2,36.5a2.8,2.8 0 1,0 5.6,0a2.8,2.8 0 1,0 -5.6,0z" android:fillColor="#FFFFFF" />
     </group>
 </vector>

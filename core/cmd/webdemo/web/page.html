@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Project B</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%230d7d86%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%2305515a%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%22100%22%20height=%22100%22%20rx=%2222%22%20fill=%22url%28%23g%29%22/%3E%3Cpath%20d=%22M28,20%20H53%20Q71,20%2071,36%20Q71,45%2063,48.5%20Q75,52%2075,64%20Q75,80%2055,80%20H28%20Z%22%20fill=%22%23fff%22/%3E%3Ccircle%20cx=%2228%22%20cy=%2220%22%20r=%225%22%20fill=%22%235ff5cf%22/%3E%3Ccircle%20cx=%2228%22%20cy=%2280%22%20r=%225%22%20fill=%22%235ff5cf%22/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20100%20100%22%3E%3Crect%20width=%22100%22%20height=%22100%22%20rx=%2222%22%20fill=%22%230F1419%22/%3E%3Cpath%20d=%22M21%2022Q21%2019%2024%2019H35Q38%2019%2038%2022V53H79Q82%2053%2082%2056V63Q82%2082%2063%2082H24Q21%2082%2021%2079Z%22%20fill=%22%23FFFFFF%22/%3E%3Cpath%20d=%22M17%2088Q28%2052%2056%2051%22%20fill=%22none%22%20stroke=%22%230F1419%22%20stroke-width=%224%22/%3E%3Cpath%20d=%22M38%2047H44V55H38Z%22%20fill=%22%230F1419%22/%3E%3Cpath%20d=%22M44%2022Q44%2019%2047%2019H57Q80%2019%2082%2043Q82%2048%2078%2048H44Z%22%20fill=%22%230EA5E9%22/%3E%3Ccircle%20cx=%2250%22%20cy=%2227.5%22%20r=%222.2%22%20fill=%22%23FFFFFF%22/%3E%3Ccircle%20cx=%2250%22%20cy=%2236.5%22%20r=%222.8%22%20fill=%22%23FFFFFF%22/%3E%3C/svg%3E">
 <meta name="description" content="Project B: a browser in three separate parts, shell, core and renderer, each built and tested on its own. For Mac, Android and Linux. Free and open source.">
 <style>
 /* The demo's page: Project B's homepage, which every tab of the demo shows, as the demo has
@@ -51,10 +51,6 @@ nav a:hover { color: var(--text); }
 /* Hero */
 .hero { position: relative; padding: clamp(40px, 9vw, 96px) 0 clamp(32px, 6vw, 64px); text-align: center; }
 .hero .icon { width: clamp(68px, 8vw, 88px); height: auto; display: block; margin: 0 auto 22px; border-radius: 24%; box-shadow: var(--shadow-big); }
-.hero .icon .guide { stroke-dasharray: 200; stroke-dashoffset: 200; animation: draw 1.4s 0.2s ease-out forwards; }
-.hero .icon .pt { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: pop 0.35s ease-out forwards; }
-@keyframes draw { to { stroke-dashoffset: 0; } }
-@keyframes pop { to { transform: scale(1); } }
 .eyebrow { display: inline-flex; align-items: center; gap: 8px; font: 12px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); }
 .eyebrow::before { content: ""; width: 18px; height: 1px; background: currentColor; }
 h1 { font-size: clamp(26px, 3.4vw, 40px); line-height: 1.08; margin: 14px auto 18px; letter-spacing: -0.035em; font-weight: 750; max-width: 14ch; }
@@ -198,8 +194,6 @@ h3.sub + .lead { margin-bottom: 16px; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .reveal { opacity: 1; transform: none; transition: none; }
-  .hero .icon .guide { animation: none; stroke-dashoffset: 0; }
-  .hero .icon .pt { animation: none; transform: none; }
   .layer.live .state::before { animation: none; }
   .stage picture { transition: none; }
   .lyrs .p { transition: none; }
@@ -232,7 +226,7 @@ h3.sub + .lead { margin-bottom: 16px; }
   <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/></symbol>
   <symbol id="i-import" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
   <symbol id="i-spaces" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="12" height="10" rx="2"/><path d="M9 19h10a2 2 0 002-2V9"/></symbol>
-  <symbol id="logo-small" viewBox="0 0 100 100"><defs><linearGradient id="lg-s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d7d86"/><stop offset="1" stop-color="#05515a"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#lg-s)"/><path d="M28,20 H53 Q71,20 71,36 Q71,45 63,48.5 Q75,52 75,64 Q75,80 55,80 H28 Z" fill="#fff"/><circle cx="28" cy="20" r="5" fill="#5ff5cf"/><circle cx="28" cy="80" r="5" fill="#5ff5cf"/></symbol>
+  <symbol id="logo-small" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0F1419"/><path d="M21 22Q21 19 24 19H35Q38 19 38 22V53H79Q82 53 82 56V63Q82 82 63 82H24Q21 82 21 79Z" fill="#FFFFFF"/><path d="M17 88Q28 52 56 51" fill="none" stroke="#0F1419" stroke-width="4"/><path d="M38 47H44V55H38Z" fill="#0F1419"/><path d="M44 22Q44 19 47 19H57Q80 19 82 43Q82 48 78 48H44Z" fill="#0EA5E9"/><circle cx="50" cy="27.5" r="2.2" fill="#FFFFFF"/><circle cx="50" cy="36.5" r="2.8" fill="#FFFFFF"/></symbol>
 </svg>
 
 <div class="wrap">
@@ -243,13 +237,7 @@ h3.sub + .lead { margin-bottom: 16px; }
   </header>
 
   <div class="hero">
-    <svg class="icon" viewBox="0 0 100 100" role="img" aria-label="Project B">
-      <defs><linearGradient id="lg-h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d7d86"/><stop offset="1" stop-color="#05515a"/></linearGradient><pattern id="lg-grid" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M8,0 V8 H0" fill="none" stroke="#fff" stroke-width=".35" opacity=".22"/></pattern></defs>
-      <rect width="100" height="100" rx="22" fill="url(#lg-h)"/><rect width="100" height="100" rx="22" fill="url(#lg-grid)"/>
-      <g stroke="#fff" stroke-width=".8" opacity=".45" fill="none"><path class="guide" d="M32,10 V90"/><path class="guide" d="M10,24 H90"/><path class="guide" d="M10,48 H90"/><path class="guide" d="M10,76 H90"/><circle class="guide" cx="54" cy="36" r="12.5"/><circle class="guide" cx="56" cy="62" r="14.5"/></g>
-      <path d="M32,24 H52 Q67,24 67,37 Q67,45 60,48 Q71,51 71,63 Q71,76 54,76 H32 Z" fill="#fff"/>
-      <g fill="#5ff5cf"><circle class="pt" style="animation-delay:1.1s" cx="32" cy="24" r="2.6"/><circle class="pt" style="animation-delay:1.2s" cx="52" cy="24" r="2.6"/><circle class="pt" style="animation-delay:1.3s" cx="60" cy="48" r="2.6"/><circle class="pt" style="animation-delay:1.4s" cx="54" cy="76" r="2.6"/><circle class="pt" style="animation-delay:1.5s" cx="32" cy="76" r="2.6"/></g>
-    </svg>
+    <svg class="icon" viewBox="0 0 100 100" role="img" aria-label="Project B"><rect width="100" height="100" rx="22" fill="#0F1419"/><path d="M21 22Q21 19 24 19H35Q38 19 38 22V53H79Q82 53 82 56V63Q82 82 63 82H24Q21 82 21 79Z" fill="#FFFFFF"/><path d="M17 88Q28 52 56 51" fill="none" stroke="#0F1419" stroke-width="4"/><path d="M38 47H44V55H38Z" fill="#0F1419"/><path d="M44 22Q44 19 47 19H57Q80 19 82 43Q82 48 78 48H44Z" fill="#0EA5E9"/><circle cx="50" cy="27.5" r="2.2" fill="#FFFFFF"/><circle cx="50" cy="36.5" r="2.8" fill="#FFFFFF"/></svg>
     <span class="eyebrow">An experiment in browser architecture</span>
     <h1>A browser in three separate parts.</h1>
     <p class="tag">Shell, core, renderer. Each one builds, tests and runs on its own. Free and open source; an experiment, used every day.</p>
