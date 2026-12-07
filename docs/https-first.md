@@ -24,10 +24,11 @@ remembered for 15 days per workspace.
   secure, as for any http page today, and the address keeps its `http://`. The site's
   panel lists it, "Allowed without HTTPS", with the day it ends ("Until 22 December") and
   Remove.
-- **The look** (ux's mocks, `~/PW_TOOLS/ux-pass/https-first/hf.png`): on the desktop Go
-  back is filled and Continue to site outlined; on the phone Go back is a full-width
-  button with Continue to site as a text button under it, and with nothing to go back to
-  Continue to site is the only, outlined, button.
+- **The look** (ux's mocks, `~/PW_TOOLS/ux-pass/https-first/hf.png`, and docs/ux-guide.md's
+  rule that a warning's way past is its quietest answer): Go back is filled, full width on
+  the phone; Continue to site is text in --muted, last, on the desktop and the phone, never
+  outlined or in the accent. With nothing to go back to it is still muted text, under the
+  notice's words. The certificate warning's Open anyway is drawn the same way.
 - **One warning look**: the certificate warning is this same Go notice (core/tabs/notice.go),
   and stays so (`docs/cert-error-page.md`, branch cert-error-spec), so both match.
 - **No warning** for a site on the local network or the machine itself: `localhost`, an IP
