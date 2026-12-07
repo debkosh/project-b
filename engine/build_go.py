@@ -106,6 +106,19 @@ def mirror(src, dst, skip=()):
     return dst
 
 
+def made_elsewhere(build):
+    """Says whether CMake's build folder build was made at another path, as in a copy of an out
+    folder (cp -c -Rp out/pb out/sky): its cache names the folder it was made in, and CMake
+    refuses a cache from another, so such a folder has to start again. Its objects would all
+    rebuild anyway, as every command names the folder's path."""
+    try:
+        with open(os.path.join(build, "CMakeCache.txt")) as f:
+            made = next((l.split("=", 1)[1].strip() for l in f if l.startswith("CMAKE_CACHEFILE_DIR:")), None)
+    except OSError:
+        return False
+    return made is not None and os.path.realpath(made) != os.path.realpath(build)
+
+
 def build_pbblock(repo, build_dir, lib_dir, target_os, target_cpu, linker=None, link_args=(),
                   unstripped=False):
     """Builds libpbblock, the blocker's library (docs/blocking.md), with cargo for the target,
@@ -271,6 +284,8 @@ def build_pbtranslate(repo, build_dir, lib_dir, target_os, target_cpu, cc=None, 
                  # Chromium's copy of the NDK lacks; this says what they would.
                  "-DANDROID=" + ("ON" if target_os == "android" else "OFF")]
         name = "libpbtranslate.so"
+    if made_elsewhere(os.path.join(work, "build")):
+        shutil.rmtree(os.path.join(work, "build"))
     try:
         subprocess.check_call(args, env=env)
         subprocess.check_call([cmake, "--build", os.path.join(work, "build"), "--target", "pbtranslate",
