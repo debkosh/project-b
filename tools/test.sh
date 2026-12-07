@@ -176,6 +176,8 @@ mock() {
     run "translating a page on a phone: the card, the menu sheet and the site sheet (docs/translate.md)" node shell/e2e/translate-mobile.cjs
     run "a site's certificate on the desktop: the site panel's Certificate row and view, a failed one's notice, a wrong clock and a wrong host (docs/cert-error-page.md)" node shell/e2e/certificate.cjs
     run "a site's certificate on a phone: the site sheet's row, the certificate's sheet and the notices (docs/cert-error-page.md)" node shell/e2e/certificate-mobile.cjs
+    run "View certificate in Curve: the certificate that failed over its notice (docs/cert-error-page.md)" node shell/e2e/certificate-shells.cjs arshell
+    run "View certificate in Minimal: the certificate that failed over its notice (docs/cert-error-page.md)" node shell/e2e/certificate-shells.cjs mnshell
     run "a download of a file the list has already asks first, in every shell" node shell/e2e/download-again.cjs
     run "a passkey request's steps, on every desktop shell" node shell/e2e/passkeys.cjs
     run "Settings' Passkeys, on the mock engine" node shell/e2e/passkey-settings.cjs

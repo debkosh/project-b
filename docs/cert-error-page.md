@@ -132,8 +132,9 @@ never Failed.
 - Go: `core/tabs/certificate_test.go` (the wording, the view before and after Open anyway, the
   clock's notice with and without settings to open, the www. answer, each reason's title) and
   `core/abi/events_test.go` (the chain and the www. name from the engine).
-- Mock: `shell/e2e/certificate.cjs` (Standard) and `certificate-mobile.cjs` (Mobile), with
-  light and dark pictures, on the mock engine's chain for example.com.
+- Mock: `shell/e2e/certificate.cjs` (Standard), `certificate-mobile.cjs` (Mobile) and
+  `certificate-shells.cjs` (Curve and Minimal's View certificate), with light and dark
+  pictures, on the mock engine's chain for example.com.
 - Real app, on the Mac: `drive_first_app.py certs` reads example.com's real chain in the
   panel's view, then opens badssl.com's public test hosts, expired, self-signed and for
   another name, and checks each warning, View certificate, Open anyway and the panel's row.
