@@ -458,11 +458,12 @@ const names = ['Example Domain', 'Mail · Work', 'Project B on GitHub', 'Weather
   check('no errors logged', w.errors.length === 0, w.errors.join(' | '));
   await page.close();
 
-  // The notices. The last run crashed: Go finds the crash log it left in the profile. And
+  // The notices. The last run crashed: Go finds the crash log it left in the profile, with
+  // Go's report after its first line, as a log with only that is a run that was killed. And
   // an update is ready: the real updater fetches a release from a server of the test's own
   // and stages it.
   await lib.stop();
-  fs.writeFileSync(path.join(lib.profile, 'crash.log'), 'pid 1, started 2026-11-13 09:00:00\n');
+  fs.writeFileSync(path.join(lib.profile, 'crash.log'), 'pid 1, started 2026-11-13 09:00:00\npanic: the last run\n');
   const releases = fs.mkdtempSync(path.join(os.tmpdir(), 'project-b-releases-'));
   const fakeApp = (dir, version) => {
     const app = path.join(dir, 'Project B.app');
