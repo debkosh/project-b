@@ -108,6 +108,14 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   check('an expired certificate brings its notice', await until(async () => (await text(warning)).includes("old.example.com's certificate has expired")));
   const viewIt = warning.getByRole('button', { name: 'View certificate' });
   check('with View certificate, after Go\'s actions', await until(() => viewIt.isVisible()));
+  // The way past is the quietest answer, and the last: muted words, as the detail's, with no
+  // line or fill (docs/ux-guide.md).
+  const past = await warning.locator('.ui-notice-actions button').evaluateAll((bs) => {
+    const b = bs[bs.length - 1], s = getComputedStyle(b);
+    return [b.textContent.trim(), s.color === getComputedStyle(document.querySelector('.ui-notice-detail')).color, s.borderTopColor === 'rgba(0, 0, 0, 0)', s.backgroundColor === 'rgba(0, 0, 0, 0)'];
+  });
+  check('Open anyway last, in muted words with no line or fill', JSON.stringify(past) === JSON.stringify(['Open anyway', true, true, true]), JSON.stringify(past));
+  await shoot('notice-expired');
   await viewIt.click();
   const over = warning.getByRole('dialog', { name: 'Certificate' });
   check('which shows the certificate that failed over the notice', await until(() => over.isVisible()) && (await text(over)).includes('Not valid: Expired on 12 April 2015'), await text(over));
@@ -115,7 +123,6 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await shoot('notice-view');
   await w.page.keyboard.press('Escape');
   check('Escape closes it, leaving the notice', await until(async () => (await over.count()) === 0) && (await viewIt.isVisible()));
-  await shoot('notice-expired');
   await warning.getByRole('button', { name: 'Open anyway' }).click();
   await until(async () => (await active()).url === 'https://old.example.com/' && !(await active()).notice);
   const notSecure = ui.getByRole('button', { name: /Site settings/ }).first();
