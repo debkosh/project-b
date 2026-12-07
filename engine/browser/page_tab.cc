@@ -293,7 +293,7 @@ void PageTab::ReportConnection() {
   content::NavigationEntry* entry = contents_->GetController().GetVisibleEntry();
   int32_t state = PB_CONNECTION_NONE;
   std::string reason;
-  std::string chain;
+  scoped_refptr<net::X509Certificate> cert;
   if (entry) {
     const GURL& url = entry->GetURL();
     const content::SSLStatus& ssl = entry->GetSSL();
@@ -302,7 +302,7 @@ void PageTab::ReportConnection() {
       reason = "not-encrypted";
     } else if (url.SchemeIs(url::kHttpsScheme)) {
       state = PB_CONNECTION_SECURE;
-      chain = CertificateChainJSON(ssl.certificate.get());
+      cert = ssl.certificate;
       if (net::IsCertStatusError(ssl.cert_status)) {
         state = PB_CONNECTION_INSECURE;
         reason = "certificate";
@@ -315,17 +315,20 @@ void PageTab::ReportConnection() {
       }
     }
   }
-  if (state == connection_ && reason == connection_reason_ && chain == connection_chain_) {
+  const bool same_cert =
+      cert == connection_cert_ ||
+      (cert && connection_cert_ && cert->EqualsIncludingChain(connection_cert_.get()));
+  if (state == connection_ && reason == connection_reason_ && same_cert) {
     return;
   }
   connection_ = state;
   connection_reason_ = reason;
-  connection_chain_ = chain;
+  connection_cert_ = cert;
   hooks::Args args;
   args.Int(id_);
   args.Int(state);
   args.Str(reason);
-  args.Str(chain);
+  args.Str(CertificateChainJSON(cert.get()));
   hooks::Fire(PB_EVENT_CONNECTION_CHANGED, args);
 }
 
