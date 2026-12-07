@@ -104,8 +104,11 @@ retries the error code hides: QUIC tried and marked broken, the same request aga
 TCP, each DNS lookup and its answer, each proxy tried.
 
 - **Always on**, at the default capture level, which leaves out cookies and credentials.
-  It runs through the network context's `NetLogExporter`, bounded at 20 MB, which keeps
-  the newest events and drops the oldest.
+  It runs through the network context's `NetLogExporter`, unbounded, into one of two
+  files in the profile; once the running file passes 10 MB it goes on in the other,
+  emptied, so the two keep about 20 MB. The exporter's own bound is not used: it first
+  makes a scratch folder in the temp folder, which the Mac's sandboxed network service may
+  not write, and it failed there on every start.
 - **Read when asked.** The log is only complete once stopped, so Details and Save report
   stop it, start the next one at once, and read the finished file.
 - **The excerpt.** Go finds the failed request in it by its address and time and follows

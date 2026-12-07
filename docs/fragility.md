@@ -9,13 +9,13 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Fourteen so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Fifteen so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
   letter that ran a menu item, a second Cmd+W that reached nobody, the driver's stats
   that went unanswered, a site with HTTP/3 off looked up outside
-  Secure DNS.
+  Secure DNS, the Mac's missing net log.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -103,6 +103,26 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+
+## Failure reports on the Mac had no net log, 2026-12-07
+
+- **Seen:** the tester found "(no net log is kept)" in a failed load's report on the Mac,
+  where the reports promise the net log's account of the request. app.log said "net log:
+  ERR_INSUFFICIENT_RESOURCES", and every drive profile's netlog-0.json was empty. It
+  happened on every start on the Mac, and never on Linux or Android.
+- **Cause:** the net log asked Chromium's exporter to keep itself to 20 MB. To do that the
+  exporter first makes a scratch folder in the temp folder, inside the network service. On
+  the Mac that service always runs sandboxed, and its sandbox lets it write only under the
+  copy's folder, so the folder was refused and the log never started. Linux doesn't
+  sandbox the service by default, and Android's runs in the app.
+- **Seam:** engine and adapter: a Chromium piece whose default needs a folder our sandbox
+  doesn't give, failing in a warning no check read.
+- **Fix:** on mac-net-log: the exporter runs unbounded, and the engine looks at the running
+  file's size every 10 seconds; once past 10 MB the log goes on in the other file, so the
+  two keep about 20 MB (engine/browser/net_log.cc).
+- **Guard:** drive_first_app.py's failed_load_checks, in the crashes part: a refused load's
+  Details must have the net log's account of the request. Nothing on the desktop read a
+  report's net log before; only Android's a_failed_load_has_details did.
 
 ## A site with HTTP/3 off was looked up outside Secure DNS, 2026-12-07
 
