@@ -85,7 +85,11 @@ those dependencies removed, about 400 lines of the 1,200:
   and 5 with one; one wait here, the longer, so a slow site isn't taken for one without
   https. A failure that is the network's (the name doesn't resolve, no connection, the
   network changed) shows its error page instead, as Chrome does with its warning on: http
-  would fail the same way. The engine then asks Go, which either loads http and remembers the
+  would fail the same way. So does a certificate that fails on this device's wrong clock
+  (`clock-behind`, `clock-ahead`, Chromium's classification, docs/cert-error-page.md): every
+  https site fails the same way until the clock is set, so the clock's notice shows, with
+  Set date and time, whatever the switch says, rather than the site going to http with no
+  word of the clock (his decision, 2026-12-07). The engine then asks Go, which either loads http and remembers the
   host (switch off) or shows the notice (switch on).
 - **The exemptions** are checked twice: Go answers Proceed for them (core/httpsfirst's
   Tried, with the public suffix list), and the engine leaves them as asked with Chromium's own
