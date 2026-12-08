@@ -350,6 +350,25 @@ draws, opened at the pointer, so the shells that want the default look share
   as; for a tab, New tab below, Duplicate, Pin, Add to tab group, Move to workspace, Move
   to new window, then the closing ones. A shell lists only what Go can run today.
 
+### The saved passwords list
+
+The list under a sign-in field, in every desktop shell, is a floating menu named "Saved
+passwords for <site>", hung from the field and flipping above it without room. ux,
+2026-12-08, from Standard's as built:
+
+- **A login is one line,** 36px: the key at 16px in `--icon`, the username, then the
+  password as dots; "No username" in `--muted` when there is none. A second line, "saved
+  for <host>", only for a login saved for another host: the list is already named for its
+  site, so a site line on every row would repeat it.
+- **Generate password**, at a field for a new password, comes straight under the logins (the
+  key with a small +); **Manage passwords…** is last, after a separator.
+- **An http page** puts "This page isn't secure: what you fill could be read on the way."
+  at the top in `--muted`, not `--danger`, which is for errors and destructive answers: it
+  is a fact to weigh, and the address already says Not secure. A framed sign-in's "This
+  sign-in is from…" line is the same weight.
+- The page keeps the focus; Go moves the highlighted row from the field's arrow keys, and
+  each shell only draws it. A phone shows the same logins in its keyboard bar instead.
+
 ### The address field's slot
 
 The owner, 2026-11-14: one icon for the address field, attached to its start rather than
