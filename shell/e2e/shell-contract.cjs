@@ -1134,7 +1134,9 @@ const noNoticeYet = {
         await page.keyboard.press('Escape');
         rule(34, 'Escape takes it away with nothing filled', await until(async () => (await list.count()) === 0) && (await formsSent('fill')).length === filled + 1);
       } catch (e) {
-        rule(34, 'its checks ran to their end', false, e.message.split('\n')[0]);
+        // Playwright's call log says why a press waited: covered, moving, or gone.
+        await page.screenshot({ path: path.join(__dirname, `../../build/e2e/contract-34-failed-${id}.png`) }).catch(() => {});
+        rule(34, 'its checks ran to their end', false, e.message.split('\n').filter((l) => l.trim()).slice(0, 1).concat(e.message.split('\n').filter((l) => l.trim()).slice(-6)).join(' | '));
       }
     }
 
