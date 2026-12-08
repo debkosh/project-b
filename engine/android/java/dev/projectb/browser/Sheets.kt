@@ -1,6 +1,5 @@
 package dev.projectb.browser
 
-import android.app.AlertDialog
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
@@ -120,13 +119,8 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
             closeGroup()
             return
         }
-        AlertDialog.Builder(context)
-            .setTitle("Close ${members.size} tabs?")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Close") { _, _ -> closeGroup() }
-            .show()
-            // The red is the ask's: Close group… itself is drawn as its neighbours are.
-            .getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(palette.danger)
+        // The red is the ask's: Close group… itself is drawn as its neighbours are.
+        s.ask(Confirm(context, palette, "Close ${members.size} tabs?", "", "Close", danger = true) { yes -> if (yes) closeGroup() })
     }
 
     // ⋮'s menu: over the sheet at ⋮'s corner, a tap outside it closing it. It is the shell's
@@ -387,11 +381,7 @@ private fun heldRow(s: Sheet, palette: Palette, r: HeldRow): View {
     val context = s.context
     val row = sheetRow(context, palette, r.icon, r.label, nameColor = if (r.danger) palette.danger else palette.text, note = r.note) {
         when {
-            r.ask != null -> AlertDialog.Builder(context)
-                .setTitle(r.ask)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton(r.label) { _, _ -> r.run("") }
-                .show()
+            r.ask != null -> s.ask(Confirm(context, palette, r.ask, "", r.label, r.danger) { yes -> if (yes) r.run("") })
             r.name != null -> nameField(s, palette, r)
             else -> r.run("")
         }

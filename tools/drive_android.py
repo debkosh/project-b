@@ -1321,7 +1321,7 @@ def folder_hold():
     """A held bookmark folder on the new tab page, in both Mobile shells, the web one and the
     native one (docs/shells.md, What a hold gives): Delete takes an empty one away; Open all
     opens a folder's own bookmarks, the first here and the rest behind it, and Open all in a
-    group opens them in a group named after it, and of sixteen asks first; Move to… lists the folders it can go into,
+    group opens them in a group named after it, and of sixteen asks first; Delete on a folder that holds things asks first too; Move to… lists the folders it can go into,
     not itself nor one it holds, and Move puts it in the one chosen; a folder with nowhere
     else to go has no Move to…; and Rename names it."""
     for shell in ("mwshell", "mkshell"):
@@ -1410,27 +1410,78 @@ def folder_hold():
             long_press(middle(see_named("shell", "Many")))
             served.clear()
             tap(middle(see_named("shell", "Open all")))
-            # The question is a web shell's dialog, in the shell, and the native shell's is
-            # Android's own, a window of its own: found by its words anywhere on screen, its
-            # buttons in either case, as Android 10 writes a dialog's in capitals.
-            def asks(words, button=False):
+            # The question is each shell's own small dialog, over the shell or over the sheet
+            # that asked: found by its words anywhere on screen, the last so named, as a
+            # sheet's row under it can say the same as its button.
+            def asks(words):
                 out = adb("exec-out", "uiautomator", "dump", "/dev/tty")
                 if "</hierarchy>" not in out:
                     return None
                 root = ET.fromstring(out[:out.rindex("</hierarchy>") + len("</hierarchy>")])
-                same = (lambda t: (t or "").lower() == words.lower()) if button else (lambda t: t == words)
-                return next((n for n in root.iter("node") if same(n.get("text")) or same(n.get("content-desc"))), None)
+                # The native shell's question is in the shell's own window, over a sheet that
+                # can have a row of the same name: its words are looked for inside it.
+                inside = [n for n in root.iter("node") if n.get("class") == "android.app.AlertDialog"]
+                found = [n for n in (inside[-1] if inside else root).iter("node") if words in (n.get("text"), n.get("content-desc"))]
+                return found[-1] if found else None
             check(shell + ": Open all of sixteen bookmarks asks first, in Go's words, and opens nothing",
                   until(lambda: asks("Open 16 bookmarks?")) is not None and asks("Each opens in a new tab.") is not None and not served, str(served))
             shot("41-open-all-ask-" + shell)
-            tap(middle(asks("Cancel", button=True)))
+            tap(middle(asks("Cancel")))
             time.sleep(1)
             check(shell + ": Cancel opens nothing", asks("Open 16 bookmarks?") is None and not served, str(served))
             long_press(middle(see_named("shell", "Many")))
             tap(middle(see_named("shell", "Open all")))
             until(lambda: asks("Open 16 bookmarks?"))
-            tap(middle(asks("Open all", button=True)))
+            tap(middle(asks("Open all")))
             check(shell + ": its Open all opens them", until(lambda: len([s for s in served if s.startswith("/a?stop=")]) >= 16, 40) is not None, str(served))
+
+            # Delete on a folder that holds things asks first, in the shell's own dialog, the
+            # sheet under it: the back key is Cancel, and its Delete takes the folder away.
+            menu("New Tab")
+            long_press(middle(see_named("shell", "Soon")))
+            tap(middle(see_named("shell", "Delete")))
+            check(shell + ": Delete on a folder that holds things asks first", until(lambda: asks("Delete Soon and all it holds?")) is not None, "the shell says %s" % shown_words("shell")[:300])
+            small = small_targets()
+            check(shell + ": the question's buttons are 48dp or more each way", not small, ", ".join(small))
+            shot("41-delete-ask-" + shell)
+            adb("shell", "input", "keyevent", "4")
+            time.sleep(1)
+            check(shell + ": the back key is Cancel: the folder stays", asks("Delete Soon and all it holds?") is None and "f3" in folders(), folders())
+
+            # Both questions in dark too, for the owner: the theme chosen in settings, then
+            # light again.
+            if asks("Delete") is not None:
+                adb("shell", "input", "keyevent", "4")
+            menu("Settings")
+            settings_section("Appearance", "Theme")
+            tap(middle(see("settings", text="Dark")))
+            close_settings()
+            menu("New Tab")
+            long_press(middle(see_named("shell", "Soon")))
+            tap(middle(see_named("shell", "Delete")))
+            until(lambda: asks("Delete Soon and all it holds?"))
+            shot("41-delete-ask-dark-" + shell)
+            tap(middle(asks("Cancel")))
+            time.sleep(1)
+            if asks("Delete") is not None:
+                adb("shell", "input", "keyevent", "4")
+            tap(middle(see_named("shell", "Soon")))
+            long_press(middle(see_named("shell", "Many")))
+            tap(middle(see_named("shell", "Open all")))
+            until(lambda: asks("Open 16 bookmarks?"))
+            shot("41-open-all-ask-dark-" + shell)
+            tap(middle(asks("Cancel")))
+            menu("Settings")
+            settings_section("Appearance", "Theme")
+            tap(middle(see("settings", text="Light")))
+            close_settings()
+            menu("New Tab")
+            if asks("Delete") is None:
+                long_press(middle(see_named("shell", "Soon")))
+            tap(middle(see_named("shell", "Delete")))
+            until(lambda: asks("Delete Soon and all it holds?"))
+            tap(middle(asks("Delete")))
+            check(shell + ": its Delete takes the folder and all it holds away", until(lambda: not folders()) is not None, folders())
         except TimeoutError:
             stopped_here("folder_hold", "folder_hold-" + shell)
             raise

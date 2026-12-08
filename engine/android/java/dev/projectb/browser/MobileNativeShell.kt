@@ -387,6 +387,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 report()
             }
             "backKey" -> when {
+                confirmShown != null -> confirmShown!!.end(false)
                 dialogShown != null -> dialogShown!!.answer(false)
                 sheet.isNotEmpty() -> open("")
                 finding() -> findBar.close()
@@ -890,7 +891,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     }
 
     private fun backClosesNow() {
-        val on = sheet.isNotEmpty() || editing || dialogShown != null || finding()
+        val on = sheet.isNotEmpty() || editing || dialogShown != null || confirmShown != null || finding()
         if (on != backCloses) {
             backCloses = on
             send(JSONObject().put("t", "backCloses").put("on", on))
@@ -1290,25 +1291,25 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // A folder's Open all, as the web Mobile shell's: Go opens its own bookmarks (openFolder),
     // the first in this tab and the rest behind it, in a group named after the folder when
     // asked so. Of a big folder Go asks first (openFolderAsk, docs/bookmark-folders.md): its
-    // question shows as Android's dialog, as a folder's Delete asks, in Go's words, and only
-    // its Open all opens them; Cancel, the back key or a tap outside answers no.
+    // question shows as the shell's own (Confirm), as a folder's Delete asks, in Go's words, and
+    // only its Open all opens them; Cancel, the back key or a tap outside answers no.
     private fun openFolder(id: String, asGroup: Boolean) {
         send(JSONObject().put("t", "openFolder").put("bookmark", id).put("asGroup", asGroup).put("here", true))
     }
+    private var confirmShown: Confirm? = null
     private fun askOpenFolder(ask: JSONObject) {
-        var answered = false
-        fun answer(open: Boolean) {
-            if (answered) return
-            answered = true
+        confirmShown?.end(false)
+        val v = Confirm(context, palette, ask.optString("title"), ask.optString("line"), ask.optString("yes"), danger = false) { open ->
+            confirmShown = null
             send(JSONObject().put("t", "openFolderAnswer").put("id", ask.optInt("id")).put("open", open))
+            backClosesNow()
+            report()
         }
-        android.app.AlertDialog.Builder(context)
-            .setTitle(ask.optString("title"))
-            .setMessage(ask.optString("line"))
-            .setNegativeButton("Cancel") { _, _ -> answer(false) }
-            .setPositiveButton(ask.optString("yes")) { _, _ -> answer(true) }
-            .setOnDismissListener { answer(false) }
-            .show()
+        confirmShown = v
+        // Over everything, a page's dialog too, which is drawn anew as dialogs come and go.
+        addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        backClosesNow()
+        report()
     }
 
     // A workspace chip's: Rename, Colour and Workspace settings.
@@ -1505,8 +1506,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val shell = JSONArray()
         // A sheet covers the window, the switcher all but the bars; the bars are always the
         // shell's, and the suggestions and a page's notice while they show.
-        // A page's dialog covers the whole window too.
-        if (sheet.isNotEmpty() || dialogShown != null) {
+        // A page's dialog covers the whole window too, and the shell's own question.
+        if (sheet.isNotEmpty() || dialogShown != null || confirmShown != null) {
             shell.put(rect(0.0, 0.0, w, h))
         } else {
             if (topH > 0) shell.put(rect(0.0, 0.0, w, topH))
