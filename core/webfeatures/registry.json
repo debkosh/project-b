@@ -742,7 +742,7 @@
     "status": {"mac": "works", "linux": "works", "android": "works"},
     "why": "H.264 and AAC play everywhere: each build has Chromium's own decoders for them",
     "needs": ["build"],
-    "test": ["basics:41"]
+    "test": ["basics:41", "check:drive_first_app codecs"]
   },
   {
     "id": "eme",
