@@ -5042,39 +5042,37 @@ def filling_checks(shell=""):
         time.sleep(0.1)
     check("and fills with the password that was saved", filled == ["work@example.org", fresh], [filled[0], len(filled[1]) if len(filled) > 1 else None])
 
-    # Standard's alone: the other shells have no key with the site's count yet.
-    if not shell:
-        # The key with the site's count (docs/password-autofill.md, "The key, its panel and
-        # editing"): two logins saved for this site now. A press opens them.
-        site = urllib.parse.urlparse(PAGES).netloc
-        COUNT = "document.querySelector('[data-site-passwords-key]')"
-        PASSWORDS = "document.querySelector('[role=dialog][aria-label=\"Passwords for %s\"]')" % site
-        row = lambda user: "[...(%s?.querySelectorAll('.ui-site-passwords-row') || [])].find(r => r.textContent.includes(%s))" % (PASSWORDS, json.dumps(user))
-        page_click(app, "#aside")
-        app.wait(f"{COUNT}?.getAttribute('aria-label') === '2 saved passwords for this site'", 10)
-        check("the key in the address field says the site has two saved passwords", app.js(f"{COUNT}.querySelector('.badge').textContent.trim()") == "2", app.js(f"{COUNT}?.getAttribute('aria-label')"))
-        click(app, "[data-site-passwords-key]")  # does: sitePasswordsList
-        app.wait(f"!!{PASSWORDS} && {PASSWORDS}.querySelectorAll('.ui-site-passwords-row').length === 2", 10)
-        check("a press on it opens the site's passwords, a row each, with no password", app.js(f"!!{row('asha@example.org')} && !!{row('work@example.org')}") and secret not in app.js("document.documentElement.outerHTML"))
-        print(app.cmd("capture", os.path.join(OUT, "filling-site-passwords.png")), flush=True)
-        # Copy and Edit have the OS check the person first: on the Mac its sheet waits for a
-        # person, which a run has none of; Linux has no check, the keyring being what is unlocked.
-        if MAC:
-            print("skip Copy and Edit in the key's panel: macOS checks the person, and a run has none", flush=True)
-        else:
-            click(app, "[aria-label=\"Copy the password for asha@example.org\"]")  # does: sitePasswordCopy
-            app.wait(f"{row('asha@example.org')}?.textContent.includes('Password copied')", 10)
-            check("Copy puts the password on the clipboard, and the row says so", True)
-            click(app, "[aria-label=\"Edit work@example.org\"]")  # does: sitePasswordEdit
-            FORM = "document.querySelector('form[aria-label=\"Edit work@example.org\"]')"
-            app.wait(f"!!{FORM} && {FORM}.querySelectorAll('input')[1].value === {json.dumps(fresh)}", 10)
-            check("Edit turns the row into its username and password", True)
-            app.js(f"(() => {{ const i = {FORM}.querySelector('input'); i.value = 'work.renamed@example.org'; i.dispatchEvent(new Event('input')); return 1; }})()")
-            click(app, "form[aria-label=\"Edit work@example.org\"] button[type=submit]")  # does: sitePasswordSave
-            app.wait(f"!!{row('work.renamed@example.org')} && {row('work.renamed@example.org')}.textContent.includes('Saved')", 10)
-            check("Save keeps the new username, which the list shows", not app.js(f"!!{row('work@example.org')}"))
-        app.cmd("key", "escape")
-        app.wait(f"!{PASSWORDS}", 10)
+    # The key with the site's count (docs/password-autofill.md, "The key, its panel and
+    # editing"): two logins saved for this site now. A press opens them.
+    site = urllib.parse.urlparse(PAGES).netloc
+    COUNT = "document.querySelector('[data-site-passwords-key]')"
+    PASSWORDS = "document.querySelector('[role=dialog][aria-label=\"Passwords for %s\"]')" % site
+    row = lambda user: "[...(%s?.querySelectorAll('.ui-site-passwords-row') || [])].find(r => r.textContent.includes(%s))" % (PASSWORDS, json.dumps(user))
+    page_click(app, "#aside")
+    app.wait(f"{COUNT}?.getAttribute('aria-label') === '2 saved passwords for this site'", 10)
+    check("the key in the address field says the site has two saved passwords", re.findall(r"9\+|\d+", app.js(f"{COUNT}.textContent") or "")[:1] == ["2"], app.js(f"{COUNT}?.getAttribute('aria-label')"))
+    click(app, "[data-site-passwords-key]")  # does: sitePasswordsList
+    app.wait(f"!!{PASSWORDS} && {PASSWORDS}.querySelectorAll('.ui-site-passwords-row').length === 2", 10)
+    check("a press on it opens the site's passwords, a row each, with no password", app.js(f"!!{row('asha@example.org')} && !!{row('work@example.org')}") and secret not in app.js("document.documentElement.outerHTML"))
+    print(app.cmd("capture", os.path.join(OUT, f"filling-site-passwords{'-' + shell if shell else ''}.png")), flush=True)
+    # Copy and Edit have the OS check the person first: on the Mac its sheet waits for a
+    # person, which a run has none of; Linux has no check, the keyring being what is unlocked.
+    if MAC:
+        print("skip Copy and Edit in the key's panel: macOS checks the person, and a run has none", flush=True)
+    else:
+        click(app, "[aria-label=\"Copy the password for asha@example.org\"]")  # does: sitePasswordCopy
+        app.wait(f"{row('asha@example.org')}?.textContent.includes('Password copied')", 10)
+        check("Copy puts the password on the clipboard, and the row says so", True)
+        click(app, "[aria-label=\"Edit work@example.org\"]")  # does: sitePasswordEdit
+        FORM = "document.querySelector('form[aria-label=\"Edit work@example.org\"]')"
+        app.wait(f"!!{FORM} && {FORM}.querySelectorAll('input')[1].value === {json.dumps(fresh)}", 10)
+        check("Edit turns the row into its username and password", True)
+        app.js(f"(() => {{ const i = {FORM}.querySelector('input'); i.value = 'work.renamed@example.org'; i.dispatchEvent(new Event('input')); return 1; }})()")
+        click(app, "form[aria-label=\"Edit work@example.org\"] button[type=submit]")  # does: sitePasswordSave
+        app.wait(f"!!{row('work.renamed@example.org')} && {row('work.renamed@example.org')}.textContent.includes('Saved')", 10)
+        check("Save keeps the new username, which the list shows", not app.js(f"!!{row('work@example.org')}"))
+    app.cmd("key", "escape")
+    app.wait(f"!{PASSWORDS}", 10)
 
     # Generating, at a sign-up with a real form: Generate password at its new password, a
     # pick filling the password and its confirm field alike, and the login in Settings'
@@ -5101,16 +5099,11 @@ def filling_checks(shell=""):
     loaded(app, PAGES + "clicks")
     time.sleep(3)
     check("the sign-up, gone through, asks nothing more", not app.js("!!document.querySelector('[role=dialog][aria-label$=\"password?\"]')"))
-    if shell:
-        # No key with the site's count there yet: Settings' Passwords as the list's Manage
-        # passwords… opens it.
-        app.js(f"(chrome.send('shell',[{json.dumps(json.dumps({'t': 'passwordsManage'}))}]),1)")
-    else:
-        click(app, "[data-site-passwords-key]")
-        # The panel draws Manage passwords… at once and its rows as Go answers, which move it
-        # down: a click aimed before the rows lands on a row.
-        app.wait(f"!!{PASSWORDS} && {PASSWORDS}.querySelectorAll('.ui-site-passwords-row').length >= 2", 10)
-        click(app, ".ui-site-passwords-manage")  # does: passwordsManage
+    click(app, "[data-site-passwords-key]")
+    # The panel draws Manage passwords… at once and its rows as Go answers, which move it down:
+    # a click aimed before the rows lands on a row.
+    app.wait(f"!!{PASSWORDS} && {PASSWORDS}.querySelectorAll('.ui-site-passwords-row').length >= 2", 10)
+    click(app, ".ui-site-passwords-manage")  # does: passwordsManage
     deadline = time.time() + 15
     listed = []
     while not any("alex@example.org" in t for t in listed) and time.time() < deadline:
