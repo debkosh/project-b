@@ -276,6 +276,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `forgetPage` | `url` | Takes the one page at `url` out of history, as a held suggestion's Remove from history does |
 | `forgetClosed` | `url` | Takes the newest closed tab at `url` out of Recently Closed, as a held closed tab's Remove from list does |
 | `renameBookmark` | `bookmark`, `title` | Names a folder, or a bookmark, anew, as a held folder's Rename does |
+| `moveBookmark` | `bookmark`, `parent` | Puts a folder, or a bookmark, first in folder `parent`, `""` the top, as a held folder's Move to… does. Go refuses a folder into itself or one it holds |
 | `bookmark` | `url`, `title`, `on` | Bookmarks the address, or takes its bookmark away: the address bar's star |
 | `chooseSuggestion` | `row`, `newTab` | Runs a row: Go loads its address or search in the active tab, or a new one, shows its tab, reopens a `closed` tab, or runs its action. A row of a list for typed text carries `typed`, and its address is a typed one once it loads |
 | `run` | `text`: an action's id | Runs an action, as its menu item would |

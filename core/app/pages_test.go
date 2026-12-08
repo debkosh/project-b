@@ -122,6 +122,33 @@ func TestBookmarksFromTheShellAndThePage(t *testing.T) {
 
 	say(`{"t":"moveBookmark","id":%q,"parent":""}`, b)
 	next(t, got, "bookmarks")
+	// A shell's moveBookmark, a phone's held folder's Move to…: a folder goes into another,
+	// and not into itself nor into one it holds.
+	say(`{"t":"newFolder","parent":"","title":"Later"}`)
+	next(t, got, "bookmarks")
+	var later string
+	for _, e := range r.a.Bookmarks.All() {
+		if e.Kind == "folder" && e.Title == "Later" {
+			later = e.ID
+		}
+	}
+	r.shell(fmt.Sprintf(`{"t":"moveBookmark","bookmark":%q,"parent":%q}`, later, reading))
+	next(t, got, "bookmarks")
+	if e, _ := r.a.Bookmarks.Get(later); e.Parent != reading {
+		t.Fatalf("a shell's moveBookmark left Later in %q", e.Parent)
+	}
+	r.shell(fmt.Sprintf(`{"t":"moveBookmark","bookmark":%q,"parent":%q}`, reading, later))
+	r.shell(fmt.Sprintf(`{"t":"moveBookmark","bookmark":%q,"parent":%q}`, reading, reading))
+	r.shell(fmt.Sprintf(`{"t":"moveBookmark","bookmark":%q,"parent":""}`, later))
+	next(t, got, "bookmarks")
+	if e, _ := r.a.Bookmarks.Get(reading); e.Parent != "" {
+		t.Fatalf("Reading went into itself or a folder it holds: %q", e.Parent)
+	}
+	if e, _ := r.a.Bookmarks.Get(later); e.Parent != "" {
+		t.Fatalf("Later didn't come back to the top: %q", e.Parent)
+	}
+	say(`{"t":"removeBookmark","id":%q}`, later)
+	next(t, got, "bookmarks")
 	say(`{"t":"editBookmark","id":%q,"title":"Home","url":"https://a.test/"}`, b)
 	if m := next(t, got, "error"); m["id"] != b {
 		t.Fatalf("an address bookmarked already: %v", m)
