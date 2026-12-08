@@ -1,4 +1,5 @@
 <script>
+  import SaveKey from './SaveKey.svelte';
   import { addressOf, shownAddress, shownParts } from '@/names.js';
   import { focusPage, send, shell, state as app } from '@/sdk/svelte.svelte.js';
   import AddressShown from '@/ui/AddressShown.svelte';
@@ -123,7 +124,10 @@
     <AddressShown {parts} />
   {/if}
   {#if site}
-    <button class="words settings" class:insecure={!!marked} aria-label={marked ? `${marked} · Site settings` : 'Site settings'} title={tab.danger ? 'Dangerous · Site settings' : tab.connectionNote || 'Site settings'} onmousedown={(e) => e.preventDefault()} onclick={() => openSiteSettings()}>{marked || 'Site'}</button>
+    <span class="tools">
+      <SaveKey {tab} />
+      <button class="words settings" class:insecure={!!marked} aria-label={marked ? `${marked} · Site settings` : 'Site settings'} title={tab.danger ? 'Dangerous · Site settings' : tab.connectionNote || 'Site settings'} onmousedown={(e) => e.preventDefault()} onclick={() => openSiteSettings()}>{marked || 'Site'}</button>
+    </span>
   {/if}
   {#if open}
     <!-- The keyboard stays in the field, which chooses with Up and Down: a press on the
@@ -179,10 +183,19 @@
   }
 
   /* The site's settings: words at the field's end, inside its hairline. */
-  .settings {
+  /* At the field's end: the word for a password waiting to be saved, then Site. */
+  .tools {
     position: absolute;
     top: 0;
     right: 0;
+    display: flex;
+  }
+
+  .address:has(:global([data-password-key])) input {
+    padding-right: 230px;
+  }
+
+  .settings {
     font: 12px var(--mono);
     color: var(--muted);
   }

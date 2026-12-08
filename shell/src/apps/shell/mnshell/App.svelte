@@ -1,5 +1,6 @@
 <script>
   import MenuBar from '@/ui/MenuBar.svelte';
+  import PasswordOffer from '@/ui/PasswordOffer.svelte';
   import NewTabSections from '@/ui/NewTabSections.svelte';
   import { newTabSuggestions } from '@/ui/newTab.js';
   import { untrack } from 'svelte';
@@ -99,6 +100,8 @@
       </main>
     </div>
     <PageMenu />
+    <!-- The saved logins Go offers at a page's field, under it, square and flat. -->
+    <PasswordOffer flat />
   </div>
 {/if}
 
