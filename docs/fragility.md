@@ -124,6 +124,26 @@ The seams:
   Details must have the net log's account of the request. Nothing on the desktop read a
   report's net log before; only Android's a_failed_load_has_details did.
 
+## A published Mac build's crash reports had no message and no symbols, 2026-12-08
+
+- **Seen:** the crashes part's report check failed on a published Dev copy only: a
+  renderer's CHECK left a dump with the process and the frames, but no "Check failed"
+  message. The same check passed on every local and gate build.
+- **Cause:** a published Mac build is Chromium's official build, and there a CHECK crashes
+  at once and writes no message, to keep the code small. Its libraries ship stripped, and
+  the unstripped copies Chromium leaves in out/rel went with the next release build, so
+  such a report's frames could never be named either. Android and Linux ship builds that
+  aren't official, and keep the message.
+- **Seam:** tooling and test machines: no gate ran the official build. A gate's app came
+  from plain tools/build.sh, so only a published copy behaved this way. From the gate after
+  gate-mn, a gate's app is built with RELEASE=1, as published.
+- **Fix:** on mac-symbols: release.sh keeps a published Mac build's unstripped copies by
+  version, each checked against the shipped binary's UUID, so tools/symbolize.py names its
+  frames. On check-message-official: the driver's checkpage says whether the build writes
+  CHECK messages, and the check asks for one only then.
+- **Guard:** drive_first_app's crashes part, in every gate's desk run on its official app:
+  the report has the process and the frames, and no Message line.
+
 ## A site with HTTP/3 off was looked up outside Secure DNS, 2026-12-07
 
 - **Seen:** on a phone with Secure DNS set to Secure, a site failed with a QUIC error, and
