@@ -3,7 +3,7 @@
   import { closeInnermost } from '@/ui/escape.js';
   import { tick } from 'svelte';
   import { activeTab, connect, drag, focusPage, foldersAtATime, goToHistory, historyRows, listHistory, page, searchBookmarks, send, setFrame, shell, showingFolders, state as go } from '@/sdk/svelte.svelte.js';
-  import { bookmarksUnder, byId, hasFolder } from '@/ui/bookmarks.js';
+  import { bookmarksUnder, byId, foldersFor, hasFolder } from '@/ui/bookmarks.js';
   import { untrack } from 'svelte';
   import { chooseSuggestion } from '@/sdk/suggest.js';
   import { extensionsBuilt } from '@extensions';
@@ -18,6 +18,7 @@
   import LinkSheet from './LinkSheet.svelte';
   import MarksBar from './MarksBar.svelte';
   import MenuSheet from './MenuSheet.svelte';
+  import MoveSheet from './MoveSheet.svelte';
   import SiteSheet from './SiteSheet.svelte';
   import TranslateCard from './TranslateCard.svelte';
   import TranslateSheet from './TranslateSheet.svelte';
@@ -377,10 +378,12 @@
     ];
   }
   // A folder's: Open all, in this tab and new ones behind it; Open all in a group; Rename;
+  // Move to…, a sheet of the folders it can go into, while there is another to go into;
   // and Delete, which asks first while it holds anything.
   // Its bookmarks may not have come when Mobile asks for a folder at a time (sdk/folders.js):
   // whether it has any of its own and holds anything are then Go's, its tile's sites and its
   // count, every folder being there; their addresses are asked of Go as Open all is pressed.
+  let moving = $state('');
   function holdFolder(f) {
     const list = go.bookmarks;
     const all = list.filter((e) => e.parent === f.id);
@@ -399,6 +402,10 @@
         own && { icon: 'tab', label: 'Open all', run: async () => openEach(await urls()) },
         own && { icon: 'group', label: 'Open all in a group', run: async () => openAll(f.title, await urls()) },
         { icon: 'edit', label: 'Rename', name: { value: f.title, onsave: (title) => send({ t: 'renameBookmark', bookmark: f.id, title }) } },
+        foldersFor(list, f.id).some((p) => p.id !== f.parent) && { icon: 'folder', label: 'Move to…', run: () => {
+          moving = f.id;
+          sheet = 'move';
+        } },
         {
           icon: 'close',
           label: 'Delete',
@@ -696,6 +703,10 @@
   {:else if sheet === 'bookmark' && markedBookmark}
     {#key marked.key}
       <BookmarkSheet bookmark={markedBookmark} list={go.bookmarks} added={marked.new} onclose={() => (sheet = '')} />
+    {/key}
+  {:else if sheet === 'move' && byId(go.bookmarks, moving)}
+    {#key moving}
+      <MoveSheet entry={byId(go.bookmarks, moving)} list={go.bookmarks} onclose={() => (sheet = '')} />
     {/key}
   {:else if sheet === 'group' && shownGroup}
     {#key shownGroup.id}

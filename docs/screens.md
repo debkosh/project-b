@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**323 screens, 61 not yet brought up by the runner.**
+**324 screens, 62 not yet brought up by the runner.**
 
 ## Pages
 
@@ -287,8 +287,10 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/closed"}`; wait for the page to load; click the button **Tabs**; click the button **/^Close /**; click the button **/^Recently closed/**; wait for the group **Recently closed**; hold the group **Recently closed**.
 - **Held bookmark** `hold.bookmark` ([doc](shells.md#the-mobile-shell)): A hold on a bookmark tile on the new tab page: the link sheet, then Edit bookmark and Delete.
   on a phone; the shell sends `{"t": "bookmark", "url": "https://shop.example.com/", "title": "Shop"}`; wait for the dialog **Bookmarked**; press Escape; wait for the list **Bookmarks**; hold the button **Shop**.
-- **Folder actions** `hold.folder` ([doc](shells.md#the-mobile-shell)): A hold on a folder tile on the new tab page: Open all, Open all in a group, Rename and Delete.
+- **Folder actions** `hold.folder` ([doc](shells.md#the-mobile-shell)): Someone holds a folder on a phone: Open all, Open all in a group, Rename, Move to… when there is another folder, and Delete.
   Not brought up yet: needs a bookmark folder, and only the Bookmarks page can make one (newFolder); after that: hold {role:button,name:<folder>} on the new tab page
+- **Move a folder** `hold.folder.move` ([doc](shells.md#the-mobile-shell)): Someone holds a folder, presses Move to… and picks the folder it goes into.
+  Not brought up yet: (phone) needs two bookmark folders, and only the Bookmarks page can make one (newFolder); after that: hold {role:button,name:<folder>} on the new tab page, then Move to…
 - **Group actions** `hold.group` ([doc](shells.md#the-mobile-shell)): A hold on a group's card in the switcher: Rename, Colour, Ungroup and Close group.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**; wait for the group **/^Group /**; the shell sends `{"t": "newTab"}`; wait for the region **New tab**; click the button **Tabs**; hold the button **/^Group /**.
 - **Colour** `hold.colour` ([doc](shells.md#the-mobile-shell)): Colour in a held group's or workspace's sheet lists the colours, with the current one ticked.

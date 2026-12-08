@@ -26,6 +26,19 @@ export function folders(list) {
   return out;
 }
 
+// foldersFor is the folders entry id can go into, as folders gives them: every one for a
+// bookmark; for a folder, not itself nor one it holds, which Go refuses too.
+export function foldersFor(list, id) {
+  const out = [];
+  let inside = 0;
+  for (const f of folders(list)) {
+    if (inside && f.depth > inside) continue;
+    inside = f.id === id ? f.depth : 0;
+    if (!inside) out.push(f);
+  }
+  return out;
+}
+
 // Each list's index, made once: Go sends a new list for each change, never changing one, and
 // a shell asks of it at every draw, folder by folder, so reading thousands of entries for each
 // question showed (core/perf's big profile). byId is each entry by its id; under what each
