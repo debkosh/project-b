@@ -30,6 +30,7 @@ import subprocess
 import sys
 import threading
 import struct
+import tempfile
 import time
 import traceback
 import urllib.parse
@@ -41,6 +42,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from go_panics import crashes  # noqa: E402
 import links_page  # noqa: E402
 import mp4_length  # noqa: E402
+import test_certs  # noqa: E402
 import web_features  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -3719,33 +3721,68 @@ def a_wrong_clock():
         adb("shell", "am", "force-stop", PACKAGE)
 
 
+class test_hosts:
+    """The phone's proxy is this run's certificate server (tools/test_certs.py), through adb
+    reverse, while the with block lasts: a phone takes no switches. It answers only the test
+    names, so nothing else loads through it."""
+    port = None
+
+    def __enter__(self):
+        if test_hosts.port is None:
+            test_hosts.port = test_certs.proxy(test_certs.make(tempfile.mkdtemp(prefix="pb-certs-")))
+        adb("reverse", "tcp:%d" % test_hosts.port, "tcp:%d" % test_hosts.port)
+        adb("shell", "settings", "put", "global", "http_proxy", "127.0.0.1:%d" % test_hosts.port)
+
+    def __exit__(self, *_):
+        adb("shell", "settings", "put", "global", "http_proxy", ":0")
+        adb("reverse", "--remove", "tcp:%d" % test_hosts.port)
+
+
+UNTRUSTED = "https://%s/" % test_certs.UNTRUSTED_ROOT
+
+
+def untrusted_warning():
+    return find("shell", text=lambda t: bool(t) and "authority this device trusts" in t)
+
+
 def an_untrusted_root():
-    """A certificate from a root nobody trusts (badssl.com's public test host): its warning
-    comes within 30 seconds, with Open anyway (docs/cert-error-page.md)."""
+    """A certificate from a root nobody trusts, this run's own (tools/test_certs.py): its
+    warning comes within 30 seconds, with Open anyway (docs/cert-error-page.md). Then, as a
+    smoke check that can't fail a run, badssl.com's public host of the same kind, said as info."""
     try:
-        launch()
+        with test_hosts():
+            launch()
+            go(UNTRUSTED)
+            said = until(untrusted_warning, 30)
+            anyway = named("shell", "Open anyway")
+            shot("untrusted-root-notice")
+            check("an untrusted root's warning comes within 30 seconds, with Open anyway",
+                  said is not None and anyway is not None, "the shell says %s" % shown_words("shell")[:300])
         go("https://untrusted-root.badssl.com/")
-        said = until(lambda: find("shell", text=lambda t: bool(t) and "authority this device trusts" in t), 30)
-        anyway = named("shell", "Open anyway")
-        shot("untrusted-root-notice")
-        check("an untrusted root's warning comes within 30 seconds, with Open anyway",
-              said is not None and anyway is not None, "the shell says %s" % shown_words("shell")[:300])
+        public = until(lambda: find("shell", text=lambda t: bool(t) and "untrusted-root.badssl.com's certificate isn't" in t), 45)
+        print("info: badssl.com's untrusted root, the public smoke check: %s" %
+              ("its warning came" if public else "no warning in 45 seconds; the shell says %s" % shown_words("shell")[:200]), flush=True)
     finally:
         adb("shell", "am", "force-stop", PACKAGE)
 
 
 def a_certificate_view():
     """View certificate on a certificate's warning, in both Mobile shells, the web one and the
-    native one (docs/cert-error-page.md): untrusted-root.badssl.com's warning has it, which
-    opens the certificate that failed in its own sheet, Not valid, with its fields and Copy
-    all, every control 48dp or more; the back key and the sheet's Back each close it, leaving
-    the warning."""
-    warned = lambda: find("shell", text=lambda t: bool(t) and "authority this device trusts" in t)
+    native one (docs/cert-error-page.md): the warning for a certificate from this run's own
+    untrusted root (tools/test_certs.py) has it, which opens the certificate that failed in
+    its own sheet, Not valid, with its fields and Copy all, every control 48dp or more; the
+    back key and the sheet's Back each close it, leaving the warning."""
+    with test_hosts():
+        certificate_sheets()
+
+
+def certificate_sheets():
+    warned = untrusted_warning
     for shell in ("mwshell", "mkshell"):
         use_shell(shell)
         try:
             launch()
-            go("https://untrusted-root.badssl.com/")
+            go(UNTRUSTED)
             until(warned, 30)
             view = until(lambda: named("shell", "View certificate"), 10)
             check(shell + ": an untrusted root's warning has View certificate", view is not None, shown_words("shell")[:300])
