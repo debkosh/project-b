@@ -33,7 +33,7 @@ const rules = {
   14: 'Before Go\'s data comes it draws a splash of its own, marked aria-busy="true", with none of its controls; when the data comes the splash goes and the UI shows',
   15: 'A page\'s alert, confirm and prompt show as an alertdialog with Go\'s buttons by name, a prompt with a field; the answer reaches the page; another tab shown hides it, and back shows it',
   16: 'On a desktop, a right click in a page opens a menu of Go\'s actions there; choosing one makes Go do it; Escape, or a press outside, closes it',
-  17: 'A control named Downloads shows once there is a download, and opens a list of them by file name, in the shell or in the Downloads page, a finished one with Show in Finder (on a phone, Show in Downloads, which may be in its ⋮)',
+  17: 'A control named Downloads shows once there is a download, and opens a list of them by file name, in the shell or in the Downloads page, a finished one with Show in Finder (on a phone, Show in Downloads, which may be in its ⋮), and Details, its whole address with Copy link (on a phone, Copy link in its ⋮)',
   18: 'A new tab has nothing loaded: New Tab shows one, active, and the shell draws its new tab where the page goes, as its own; closing the last tab closes the window',
   19: 'For one of our tabs, it shows the page\'s title where the address goes, with a way to close the tab, and no field to type in',
   20: 'The find key (on a phone, the menu) opens a text box named Find in page with the keyboard in it; typing searches and shows the count; Enter shows the next match; Escape (a phone\'s back key) closes it',
@@ -1029,6 +1029,22 @@ const noNoticeYet = {
         if (await actions.count()) {
           await actions.click();
           holder = page.frameLocator('iframe.our-page[data-page="downloads"]').getByRole('dialog', { name: 'contract.pdf' });
+        }
+        // Its Details (docs/daily-driver.md, "Details"): a row opens out at its Details
+        // control to its whole address, with Copy link; a phone's sheet has Copy link.
+        const from = 'https://contract.test/files/contract.pdf';
+        if (holder === entry) {
+          const more = entry.getByRole('button', { name: 'Details of contract.pdf' });
+          rule(17, 'it has Details, closed', (await more.count()) === 1 && (await more.getAttribute('aria-expanded')) === 'false');
+          if (await more.count()) {
+            await more.click();
+            const opened = entry.locator('dl');
+            rule(17, 'which open out to say where it came from, its whole address', await until(async () => (await opened.count()) === 1 && (await opened.innerText()).includes(from)));
+            await opened.getByRole('button', { name: 'Copy link' }).click();
+            rule(17, 'with Copy link, which copies it', await until(async () => (await regions()).clipboard === from), (await regions()).clipboard);
+          }
+        } else {
+          rule(17, 'its sheet has Copy link', await until(async () => (await holder.getByRole('button', { name: 'Copy link' }).count()) === 1));
         }
         rule(17, `finished, it has ${reveal}`, await until(async () => (await holder.getByRole('button', { name: reveal }).count()) === 1));
         await holder.getByRole('button', { name: reveal }).click();
