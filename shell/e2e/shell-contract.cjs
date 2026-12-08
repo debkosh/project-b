@@ -42,6 +42,8 @@ const rules = {
   30: 'A site asking for its camera, microphone or notifications in the active tab brings a dialog named by its question, with Block and Allow, or Block, Always allow and Allow this time; an Allow grants it, Block denies it, Escape dismisses it',
   31: 'On a web page, a control named Site settings opens settings on that site, at once or from its panel\'s Details',
   33: 'The Site settings control opens a panel over the page, a dialog named Site settings for the site\'s host, with a switch named Ad blocker, a switch named Sparks with the names of the sparks that run on the page, a choice of Links to other sites, Allow or Block, and a switch named Use HTTP/3 for an https site, each Go\'s and each changing Go\'s setting; a change that applies when the page loads again says so, with a Reload button; Escape closes it; a popup Links to other sites closed shows in the address field as a button named by its count, which opens the panel; a pop-up opened with no tap closes and counts too, under the panel\'s choice of Pop-ups, Block by default or Allow, beside Open it, which opens the last one in a tab',
+  34: 'On a desktop, a press on a page\'s field with saved logins shows a menu named Saved passwords for the site, under the field, as the shell\'s own area over the page, with each login by its username and no password; a press on one after its first half second fills it, and the menu goes; Escape takes it away with nothing filled',
+  35: 'On a desktop, a sign-in that went through brings a control named Save password, with a dialog named Save password? open: the username in a text box named Username, Save, Not now and Never for this site, and no password; Save saves the login, and both go',
   32: 'A page that failed to load, has a bad certificate or is a dangerous site\'s is covered by an alert with Go\'s sentence and its actions as buttons; Try again loads it again, Turn off HTTP/3 for this site on a QUIC failure does so and loads it again, Go back leaves a dangerous site, and Open anyway opens it, a dangerous one with a control named Dangerous · Site settings, or, in a shell with no site control yet, an address field named Dangerous; a site with only http brings Go\'s http alert, Go back first, and Continue to site opens it over http, its site panel then saying it is Allowed without HTTPS until a day, with Remove, which forgets it',
 };
 
@@ -1065,6 +1067,97 @@ const noNoticeYet = {
         rule(20, `${shell.phone ? 'The back key' : 'Escape'} closes it, and Go ends the search`, await until(async () => (await field.count()) === 0 && (await regions()).findsStopped?.length > 0));
       } catch (e) {
         rule(20, 'its checks ran to their end', false, e.message.split('\n')[0]);
+      }
+    }
+
+    // 34. The saved logins at a page's field. Every desktop shell draws the list: without
+    // it a saved login never fills (docs/password-autofill.md). A phone's is its keyboard
+    // bar, which password-fill-mobile.cjs checks.
+    // The mock runs no page, so the check plays the form script of the page's frame.
+    const tellForm = (frame, kind, payload) => lib.fire('form', JSON.stringify({ frame, kind, payload }));
+    const formFields = { fields: [
+      { ref: 'f1', form: 'F1', tag: 'input', type: 'email', name: 'email', guess: 'username', visible: true, focusable: true, empty: true },
+      { ref: 'f2', form: 'F1', tag: 'input', type: 'password', name: 'password', guess: 'password', visible: true, focusable: true, empty: true },
+    ] };
+    const formsSent = async (kind) => ((await regions()).formsSent || []).filter((m) => m.kind === kind);
+    if (shell.phone) {
+      rule(34, 'a phone lists saved logins in its keyboard bar (password-fill-mobile.cjs)', true);
+    } else {
+      try {
+        await lib.fire('logins', JSON.stringify([{ Origin: 'https://contract.test', Username: 'contract-user', Password: 'contract-secret' }]));
+        const tab = (await regions()).active;
+        await fire('navigate', 'https://contract.test/login', { tab });
+        await until(async () => (await regions()).tabs.some((t) => t.id === tab && t.url === 'https://contract.test/login' && !t.loading));
+        const frame = { frame: 'main', document: 'contract-doc-1', origin: 'https://contract.test', top: true, secure: true, x: 0, y: 0 };
+        const box = { x: 40, y: 60, w: 280, h: 32 };
+        const list = ui.getByRole('menu', { name: 'Saved passwords for contract.test' });
+        const up = async () => {
+          await tellForm(frame, 'pressed', { ref: 'f2', box });
+          return until(() => list.isVisible());
+        };
+        await tellForm(frame, 'fields', formFields);
+        rule(34, 'a press on a field with saved logins shows a menu named Saved passwords for the site', await up());
+        const login = list.getByRole('menuitem').filter({ hasText: 'contract-user' });
+        rule(34, 'with the login by its username, and no password in the shell', (await login.count()) === 1 && !(await ui.locator('body').innerHTML()).includes('contract-secret'));
+        const v = (await regions()).visible[0].rect;
+        const at = await list.boundingBox();
+        const shellFrame = await page.locator('iframe.shell').boundingBox();
+        const x = at.x - shellFrame.x;
+        const y = at.y - shellFrame.y;
+        rule(34, 'it lies under the field', y >= v.y + box.y + box.h - 1 && y <= v.y + box.y + box.h + 12 && Math.abs(x - (v.x + box.x)) <= 8, JSON.stringify({ x, y, v, box }));
+        await settle(page);
+        rule(34, 'and is the shell\'s own area over the page', await until(async () => (await regions({ x: x + 20, y: y + 12 })).hit === 'shell'), (await regions({ x: x + 20, y: y + 12 })).hit);
+        const filled = (await formsSent('fill')).length;
+        await login.click();
+        rule(34, 'a press in its first half second fills nothing', (await formsSent('fill')).length === filled && (await list.isVisible()));
+        await page.waitForTimeout(600);
+        await login.click();
+        rule(34, 'a press on the login after that fills it, and the menu goes', await until(async () => (await formsSent('fill')).length === filled + 1) && (await until(async () => (await list.count()) === 0)));
+        await up();
+        await list.getByRole('menuitem').first().focus();
+        await page.keyboard.press('Escape');
+        rule(34, 'Escape takes it away with nothing filled', await until(async () => (await list.count()) === 0) && (await formsSent('fill')).length === filled + 1);
+      } catch (e) {
+        rule(34, 'its checks ran to their end', false, e.message.split('\n')[0]);
+      }
+    }
+
+    // 35. The offer to save a login. Every desktop shell draws it: without it no login is
+    // ever saved to fill. A phone's is its own sheet, which password-save-mobile.cjs checks.
+    if (shell.phone) {
+      rule(35, 'a phone offers to save in its own sheet (password-save-mobile.cjs)', true);
+    } else {
+      try {
+        const tab = (await regions()).active;
+        const visit = async (url) => {
+          await fire('navigate', url, { tab });
+          await until(async () => (await regions()).tabs.some((t) => t.id === tab && t.url === url && !t.loading));
+        };
+        await visit('https://contract.test/signin');
+        const frame = { frame: 'main', document: 'contract-doc-2', origin: 'https://contract.test', top: true, secure: true, x: 0, y: 0 };
+        await tellForm(frame, 'fields', formFields);
+        await tellForm(frame, 'submitted', { form: 'F1', values: { f1: 'new-person', f2: 'new-secret' } });
+        await visit('https://contract.test/account');
+        const save = ui.getByRole('dialog', { name: 'Save password?' });
+        const key = ui.getByRole('button', { name: 'Save password', exact: true });
+        rule(35, 'a sign-in that went through brings a control named Save password, with a dialog named Save password? open', await until(() => save.isVisible(), 8000) && (await key.count()) === 1);
+        const name = save.getByRole('textbox', { name: 'Username' });
+        rule(35, 'the username in a text box named Username, Save, Not now and Never for this site, and no password', (await name.inputValue()) === 'new-person' &&
+          (await save.getByRole('button', { name: 'Save', exact: true }).count()) === 1 && (await save.getByRole('button', { name: 'Not now' }).count()) === 1 &&
+          (await save.getByRole('button', { name: 'Never for this site' }).count()) === 1 && !(await ui.locator('body').innerHTML()).includes('new-secret'));
+        await save.getByRole('button', { name: 'Save', exact: true }).click();
+        rule(35, 'Save saves the login, and both go', await until(async () => (await save.count()) === 0 && (await key.count()) === 0));
+        await visit('https://contract.test/login');
+        const frame3 = { frame: 'main', document: 'contract-doc-3', origin: 'https://contract.test', top: true, secure: true, x: 0, y: 0 };
+        await tellForm(frame3, 'fields', formFields);
+        await tellForm(frame3, 'pressed', { ref: 'f2', box: { x: 40, y: 60, w: 280, h: 32 } });
+        const list = ui.getByRole('menu', { name: 'Saved passwords for contract.test' });
+        rule(35, 'and the saved login is offered at the field', await until(async () => (await list.getByRole('menuitem').filter({ hasText: 'new-person' }).count()) === 1));
+        await list.getByRole('menuitem').first().focus();
+        await page.keyboard.press('Escape');
+        await until(async () => (await list.count()) === 0);
+      } catch (e) {
+        rule(35, 'its checks ran to their end', false, e.message.split('\n')[0]);
       }
     }
 

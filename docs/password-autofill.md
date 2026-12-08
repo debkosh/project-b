@@ -59,8 +59,10 @@ research papers).
     included.
   - **The shells.** What every shell does with the offer is in `shell/src/sdk/passwords.js`:
     the offer showing, where the list goes, the half second before a press picks, and the
-    answers. Standard: `ui/PasswordOffer.vue`, the design system's floating menu under
-    the field. Mobile: `PasswordBar.svelte`, chips in a bar over the foot of the page,
+    answers. Every desktop shell draws the design system's floating menu under the field,
+    each in its own tokens: Standard, Fox and Terminal with `ui/PasswordOffer.vue`, Curve
+    and Minimal with `ui/PasswordOffer.svelte`; Terminal's rows are its other lists', with
+    no key. The shell check holds each to it (docs/shells.md, rule 34). Mobile: `PasswordBar.svelte`, chips in a bar over the foot of the page,
     above the keyboard when it is up. The state and the messages are in
     [shells.md](shells.md) (`passwordOffer`, `passwordPick`, `passwordAt`,
     `passwordDismiss`, `passwordsManage`).
@@ -104,9 +106,12 @@ research papers).
   - **Never, undone.** Settings' Passwords lists the sites under Never saved, each with
     Remove (`Manager.NeverSites`, `Allow`; `passwordNeverRemove`). The list stays on the
     device: it doesn't sync.
-  - **The shells.** Standard: a key in the address field, with `PasswordSavePanel.vue`
-    hanging from it as the star's panel does, open as the offer comes; Escape or a press
-    outside closes the panel and the key brings it back. Mobile: `PasswordSaveSheet.svelte`,
+  - **The shells.** Every desktop shell: a key at the address, with `PasswordSavePanel.vue`
+    (`.svelte` in Curve and Minimal) hanging from it as the star's panel does, open as the
+    offer comes; Escape or a press outside closes the panel and the key brings it back.
+    Standard and Fox put the key in the address field, Curve beside Copy Address, Minimal
+    as a word beside Site, Terminal among the prompt line's tools, its panel over the line.
+    The shell check holds each to it (docs/shells.md, rule 35). Mobile: `PasswordSaveSheet.svelte`,
     the shell's bottom sheet; a tap outside it or a swipe down is Not now. The state and the
     messages are in [shells.md](shells.md) (`passwordSave`, `passwordSaveShown`,
     `passwordSaveAnswer`, `passwordSaveShow`).
@@ -151,8 +156,8 @@ research papers).
   nothing more to save. A generated password for a login already saved is kept only once the
   site took it, the form gone through, and then without asking: saved at the pick, a change
   the site refused would leave no password that works (`Filler.PickGenerated`,
-  `wentThrough`). Standard draws it in
-  `PasswordOffer.vue`, the Mobile shell in its logins bar (`PasswordBar.svelte`). The
+  `wentThrough`). The desktop shells draw it in
+  their list (`ui/PasswordOffer.vue`, `.svelte`), the Mobile shell in its logins bar (`PasswordBar.svelte`). The
   messages are in [shells.md](shells.md). Tests: `core/passwords/generate_test.go`,
   `TestGeneratingAPasswordAtASignUp` in `core/app`, `shell/e2e/password-generate.cjs` and
   `password-generate-mobile.cjs`.

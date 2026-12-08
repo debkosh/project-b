@@ -1,20 +1,24 @@
-// Filling a saved login, in the Standard shell on the mock engine (docs/password-autofill.md).
+// Filling a saved login, in Standard, or the desktop shell named, on the mock engine (docs/password-autofill.md).
 // The mock runs no page, so this test plays the form script of a page's frame, as an engine
 // would carry it: the frame's fields, then a press on one. The shell lists the site's saved
 // logins beside the field, outside the page and as its own area; a press on one fills, with
 // the password going to the page and never to the shell; a press elsewhere on the page, the
 // tab going on, and Escape each take the list away; a frame of another site says whose
 // logins they are; Manage passwords… opens Settings at Passwords.
-// Run: node shell/e2e/password-fill.cjs   (from the repo root, after `npm run build` in shell/)
+// Run: node shell/e2e/password-fill.cjs [shell]   (from the repo root, after `npm run build` in shell/;
+// another desktop shell than Standard, pbshell, by its id: its shots are named for it)
 
 const path = require('path');
 const { chromium } = require('playwright');
 const lib = require('./lib.cjs');
 const { regions, settle, until } = lib;
 const check = (name, ok, detail) => lib.check(name, ok, detail);
+const shell = process.argv[2] || 'pbshell';
+// Standard's shots keep their names; another shell's carry its id.
+const named = (stem) => (shell === 'pbshell' ? stem : `${stem}-${shell}`);
 
 (async () => {
-  await lib.start(['-use=pbshell']);
+  await lib.start([`-use=${shell}`]);
   await lib.fire('logins', JSON.stringify([
     { Origin: 'https://shop.example', Username: 'asha@example.org', Password: 'correct horse battery' },
     { Origin: 'https://shop.example', Username: 'work', Password: 'second-one' },
@@ -26,7 +30,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   ]));
   const browser = await chromium.launch();
   const w = await lib.openWindow(browser);
-  const shot = (name) => w.page.screenshot({ path: path.join(lib.out, `password-fill-${name}.png`) });
+  const shot = (name) => w.page.screenshot({ path: path.join(lib.out, `${named('password-fill')}-${name}.png`) });
   await fetch(`${lib.base}/shell/send`, { method: 'POST', body: JSON.stringify({ t: 'navigate', text: 'https://shop.example/login' }) });
   await until(async () => (await regions()).tabs.some((t) => t.url === 'https://shop.example/login'));
 
@@ -48,8 +52,11 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await tell(page, 'pressed', { ref: 'f2', box });
   check('a press on the password field lists the site\'s logins, its own first, then another host\'s said to be saved for it, then Manage passwords…', await until(() => list.isVisible()) &&
     JSON.stringify(await names()) === '["asha@example.org ••••••••","work ••••••••","sibling •••••••• saved for accounts.shop.example","Manage passwords…"]', JSON.stringify(await names()));
-  const key = await rows.first().locator('svg.key').evaluate((k) => ({ w: k.getBoundingClientRect().width, stroke: getComputedStyle(k).strokeWidth, box: k.getAttribute('viewBox') }));
-  check('each login has the key, a true 16px at a 1.5px stroke', key.w === 16 && key.stroke === '1.5px' && key.box === '0 0 16 16', JSON.stringify(key));
+  // Terminal's lists have no icons, and its list has no key (docs/password-autofill.md).
+  if (shell !== 'tmshell') {
+    const key = await rows.first().locator('svg.key').evaluate((k) => ({ w: k.getBoundingClientRect().width, stroke: getComputedStyle(k).strokeWidth, box: k.getAttribute('viewBox') }));
+    check('each login has the key, a true 16px at a 1.5px stroke', key.w === 16 && key.stroke === '1.5px' && key.box === '0 0 16 16', JSON.stringify(key));
+  }
   const lines = await rows.nth(2).evaluate((r) => { const n = r.querySelector('.name').getBoundingClientRect(), d = r.querySelector('.dots').getBoundingClientRect(), f = r.querySelector('.for').getBoundingClientRect(); return { sameLine: Math.abs(n.top - d.top) < 6, under: f.top >= n.bottom - 1, wide: f.right >= d.right - 1, cut: r.querySelector('.for').scrollWidth > r.querySelector('.for').clientWidth }; });
   check('where a login was saved for is on a line of its own under the username, the row\'s width, and not cut off', lines.sameLine && lines.under && lines.wide && !lines.cut, JSON.stringify(lines));
   check('no password is in the shell', !(await w.ui.locator('body').innerHTML()).includes('correct horse') && !(await w.ui.locator('body').innerHTML()).includes('second-one'));

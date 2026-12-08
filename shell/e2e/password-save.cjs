@@ -1,4 +1,4 @@
-// Saving a password, in the Standard shell on the mock engine (docs/password-autofill.md).
+// Saving a password, in Standard, or the desktop shell named, on the mock engine (docs/password-autofill.md).
 // The mock runs no page, so this test plays the form script of a page's frame: its fields,
 // then its form sent with what it held. A form sent offers nothing by itself; a sign-in that
 // comes back to a sign-in offers nothing; once the tab has gone on and stayed there, a key
@@ -8,20 +8,24 @@
 // login, which the fill list then offers; a saved username with another password asks to
 // update it; Never for this site has the site not offered on again, until Settings'
 // Passwords takes it off its Never saved list.
-// Run: node shell/e2e/password-save.cjs   (from the repo root, after `npm run build` in shell/)
+// Run: node shell/e2e/password-save.cjs [shell]   (from the repo root, after `npm run build` in shell/;
+// another desktop shell than Standard, pbshell, by its id: its shots are named for it)
 
 const path = require('path');
 const { chromium } = require('playwright');
 const lib = require('./lib.cjs');
 const { regions, settle, until } = lib;
 const check = (name, ok, detail) => lib.check(name, ok, detail);
+const shell = process.argv[2] || 'pbshell';
+// Standard's shots keep their names; another shell's carry its id.
+const named = (stem) => (shell === 'pbshell' ? stem : `${stem}-${shell}`);
 
 (async () => {
-  await lib.start(['-use=pbshell']);
+  await lib.start([`-use=${shell}`]);
   await lib.fire('logins', JSON.stringify([{ Origin: 'https://shop.example', Username: 'asha@example.org', Password: 'correct horse battery' }]));
   const browser = await chromium.launch();
   const w = await lib.openWindow(browser);
-  const shot = (name) => w.page.screenshot({ path: path.join(lib.out, `password-save-${name}.png`) });
+  const shot = (name) => w.page.screenshot({ path: path.join(lib.out, `${named('password-save')}-${name}.png`) });
   const go = async (url) => {
     await fetch(`${lib.base}/shell/send`, { method: 'POST', body: JSON.stringify({ t: 'navigate', text: url }) });
     await until(async () => (await regions()).tabs.some((t) => t.url === url));
@@ -71,7 +75,12 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   const at = await save.boundingBox();
   const frame = await w.page.locator('iframe.shell').boundingBox();
   const keyAt = await key.boundingBox();
-  check('it hangs from the field\'s end, under the key', at.y >= keyAt.y + keyAt.height && at.x + at.width >= keyAt.x + keyAt.width - 40 && at.x < keyAt.x, JSON.stringify({ at, keyAt }));
+  if (shell === 'tmshell') {
+    // Terminal's key is on the line at the window's foot: its panel opens over it, as its lists do.
+    check('it opens over the key, from its left edge', at.y + at.height <= keyAt.y && Math.abs(at.x - keyAt.x) <= 1, JSON.stringify({ at, keyAt }));
+  } else {
+    check('it hangs from the field\'s end, under the key', at.y >= keyAt.y + keyAt.height && at.x + at.width >= keyAt.x + keyAt.width - 40 && at.x < keyAt.x, JSON.stringify({ at, keyAt }));
+  }
   await settle(w.page);
   check('and is the shell\'s own area over the page', await until(async () => (await regions({ x: at.x - frame.x + 20, y: at.y - frame.y + at.height - 20 })).hit === 'shell'));
   await shot('panel');
@@ -159,7 +168,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   const never = w.settings.getByLabel('Never saved', { exact: true });
   check('Settings\' Passwords lists the site under Never saved', await until(() => never.isVisible(), 10000) && (await never.locator('.row').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).join('|') === 'shop.example Remove', JSON.stringify(await never.locator('.row').allInnerTexts().catch(() => [])));
   await w.settings.locator('.never-title').scrollIntoViewIfNeeded();
-  await w.page.screenshot({ path: path.join(lib.out, 'password-save-never.png') });
+  await w.page.screenshot({ path: path.join(lib.out, `${named('password-save')}-never.png`) });
   await never.getByRole('button', { name: 'Remove shop.example from never saved' }).click(); // does: passwordNeverRemove
   check('Remove takes the site off, and the list goes with its last site', await until(async () => (await w.settings.getByText('Never saved').count()) === 0));
 
