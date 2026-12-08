@@ -61,6 +61,7 @@ from go_panics import crashes  # noqa: E402
 import links_page  # noqa: E402
 import mp4_length  # noqa: E402
 from server_kinds import SERVER_KINDS  # noqa: E402
+import test_certs  # noqa: E402
 import timeline  # noqa: E402
 import web_features  # noqa: E402
 from drive_chromedriver import cdp, ws_open  # noqa: E402
@@ -3728,14 +3729,30 @@ def proxy_checks():
         server.shutdown()
 
 
+# A load from a public test host that failed before any certificate came: its network's, not
+# the app's. Such a check says SKIP with why, never FAIL (roles/release.md).
+NETWORK_FAILED = ("ERR_CONNECTION_RESET", "ERR_CONNECTION_CLOSED", "ERR_CONNECTION_TIMED_OUT", "ERR_TIMED_OUT",
+                  "ERR_NAME_NOT_RESOLVED", "ERR_CONNECTION_REFUSED", "ERR_ADDRESS_UNREACHABLE",
+                  "ERR_INTERNET_DISCONNECTED", "ERR_NETWORK_CHANGED")
+
+
+def skip(name, why):
+    print("SKIP " + name + " -> " + why, flush=True)
+
+
 def certificate_checks():
     """A site's certificate on the real engine (docs/cert-error-page.md): a secure site's chain,
     as the engine reads it with net::X509Certificate, in the site panel's Certificate view; and
-    certificates that fail, from badssl.com's public test hosts, each classified by Chromium
-    (components/ssl_errors) and worded by Go: an expired one, with View certificate on its
-    notice and, opened anyway, Certificate not valid with why in the panel; a self-signed one;
-    and one for another name."""
-    app = App(tempfile.mkdtemp(prefix="pb-profile-"))
+    certificates that fail, each classified by Chromium (components/ssl_errors) and worded by Go.
+    A self-signed one and one from a root nobody trusts come from this run's own server
+    (tools/test_certs.py), mapped by --host-resolver-rules. An expired one, with View certificate
+    on its notice and, opened anyway, Certificate not valid with why in the panel, and one for
+    another name come from badssl.com's public hosts, as only a root the device trusts gives
+    those errors: a load there that fails before any certificate comes is loaded twice more on
+    a reset, and then said as SKIP, not FAIL."""
+    certs = test_certs.make(tempfile.mkdtemp(prefix="pb-certs-"))
+    port = test_certs.https(certs)
+    app = App(tempfile.mkdtemp(prefix="pb-profile-"), extra=["--host-resolver-rules=MAP *.certs.test 127.0.0.1:%d" % port])
     notice = "document.querySelector('.ui-notice')"
     said = f"({notice}?.querySelector('.ui-notice-title')?.textContent||'')"
     panel = "document.querySelector('.ui-site-panel')"
@@ -3751,6 +3768,36 @@ def certificate_checks():
             visit(app, url)
         except TimeoutError:
             pass
+
+    def public(url, title):
+        """Loads a badssl.com host until its notice reads title; returns None then, or why it
+        never came when the load failed at the network, after two more tries on a reset."""
+        for attempt in range(3):
+            go(url)
+            if holds(app, f"{said}==={json.dumps(title)}", 20):
+                return None
+            m = re.search(r"ERR_[A-Z_0-9]+", app.js("document.body.innerText") or "")
+            code = m.group(0) if m else ""
+            if code not in NETWORK_FAILED:
+                return ""
+            if code != "ERR_CONNECTION_RESET" or attempt == 2:
+                return url + " failed before any certificate came: " + code
+            print("info: %s reset the connection; loading it again" % url, flush=True)
+            time.sleep(5)
+
+    def expired_checks():
+        check("with View certificate", holds(app, "!!document.querySelector('[data-notice-certificate]')"))
+        click(app, "[data-notice-certificate]")
+        check("which shows the certificate that failed, expired on 12 April 2015", holds(app, f"{view_text}.includes('Not valid: Expired on 12 April 2015')"), app.js(view_text))
+        app.cmd("key", "escape")
+        proceed = "[...document.querySelectorAll('.ui-notice-actions button')].find(b=>b.textContent.trim()==='Open anyway')"
+        x, y = app.js(f"(()=>{{const r={proceed}.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()")
+        click_at(app, x, y, "Open anyway")
+        check("Open anyway opens it", holds(app, f"!{notice}", 20))
+        click(app, "button.slot.site")
+        row = f"({panel}?.querySelector('[data-site-certificate]')?.innerText||'').replace(/\\s+/g,' ').trim()"
+        check("and its panel says Certificate not valid, with why", holds(app, f"{row}==='Certificate not valid Expired on 12 April 2015'"), app.js(row))
+        app.cmd("key", "escape")
 
     try:
         go("https://example.com/")
@@ -3770,25 +3817,22 @@ def certificate_checks():
         app.cmd("key", "escape")
         app.cmd("key", "escape")
 
-        go("https://expired.badssl.com/")
-        check("an expired certificate's notice says so", holds(app, f"{said}===\"expired.badssl.com's certificate has expired\"", 20), app.js(said))
-        check("with View certificate", holds(app, "!!document.querySelector('[data-notice-certificate]')"))
-        click(app, "[data-notice-certificate]")
-        check("which shows the certificate that failed, expired on 12 April 2015", holds(app, f"{view_text}.includes('Not valid: Expired on 12 April 2015')"), app.js(view_text))
-        app.cmd("key", "escape")
-        proceed = "[...document.querySelectorAll('.ui-notice-actions button')].find(b=>b.textContent.trim()==='Open anyway')"
-        x, y = app.js(f"(()=>{{const r={proceed}.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()")
-        click_at(app, x, y, "Open anyway")
-        check("Open anyway opens it", holds(app, f"!{notice}", 20))
-        click(app, "button.slot.site")
-        row = f"({panel}?.querySelector('[data-site-certificate]')?.innerText||'').replace(/\\s+/g,' ').trim()"
-        check("and its panel says Certificate not valid, with why", holds(app, f"{row}==='Certificate not valid Expired on 12 April 2015'"), app.js(row))
-        app.cmd("key", "escape")
-
-        go("https://self-signed.badssl.com/")
-        check("a self-signed certificate isn't from a trusted authority", holds(app, f"{said}===\"self-signed.badssl.com's certificate isn't from an authority this device trusts\"", 20), app.js(said))
-        go("https://wrong.host.badssl.com/")
-        check("a certificate for another name says so", holds(app, f"{said}===\"wrong.host.badssl.com's certificate is for another site\"", 20), app.js(said))
+        why = public("https://expired.badssl.com/", "expired.badssl.com's certificate has expired")
+        if why:
+            skip("an expired certificate's notice, its View certificate, and Open anyway", why)
+        else:
+            check("an expired certificate's notice says so", why is None, app.js(said))
+            if why is None:
+                expired_checks()
+        go("https://self-signed.certs.test/")
+        check("a self-signed certificate isn't from a trusted authority", holds(app, f"{said}===\"self-signed.certs.test's certificate isn't from an authority this device trusts\"", 20), app.js(said))
+        go("https://untrusted-root.certs.test/")
+        check("nor is one from a root this device doesn't trust", holds(app, f"{said}===\"untrusted-root.certs.test's certificate isn't from an authority this device trusts\"", 20), app.js(said))
+        why = public("https://wrong.host.badssl.com/", "wrong.host.badssl.com's certificate is for another site")
+        if why:
+            skip("a certificate for another name says so", why)
+        else:
+            check("a certificate for another name says so", why is None, app.js(said))
     finally:
         app.close()
 
