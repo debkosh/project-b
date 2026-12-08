@@ -24,12 +24,13 @@ The seams:
   tap and a hold do needs one rule across the shell, not one per control. Four so far: the
   three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Thirteen so far: the mixed package, the emulators' memory, a pushed file another
+  types. Fourteen so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
   swipe Android 17's launcher took and dropped, a page's sizes heard out of order, a
   setting the mock lost to a reload, a download one shell's run left to the next, a timing
   test's median on a busy Mac, an emulator that came up with only GLES 2, Android's data
-  warning over a page, tests that read across goroutines.
+  warning over a page, tests that read across goroutines, gates that never ran the official
+  build a published Mac copy is.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
