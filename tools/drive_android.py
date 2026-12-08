@@ -1319,14 +1319,20 @@ def bookmark_star():
 
 def folder_hold():
     """A held bookmark folder on the new tab page, in both Mobile shells, the web one and the
-    native one (docs/shells.md, What a hold gives): Delete takes an empty one away; Move to…
-    lists the folders it can go into, not itself nor one it holds, and Move puts it in the one
-    chosen; a folder with nowhere else to go has no Move to…; and Rename names it."""
+    native one (docs/shells.md, What a hold gives): Delete takes an empty one away; Open all
+    opens a folder's own bookmarks, the first here and the rest behind it, and Open all in a
+    group opens them in a group named after it, and of sixteen asks first; Move to… lists the folders it can go into,
+    not itself nor one it holds, and Move puts it in the one chosen; a folder with nowhere
+    else to go has no Move to…; and Rename names it."""
     for shell in ("mwshell", "mkshell"):
-        # Reading holds Recipes; Later and Empty are beside it at the top.
+        # Reading holds Recipes and two bookmarks; Later and Empty are beside it at the top.
         folder = lambda id, parent, title, place: {"id": id, "parent": parent, "kind": "folder", "title": title, "added": 1, "modified": 1, "place": place}
+        mark = lambda id, parent, title, path, place: {"id": id, "parent": parent, "kind": "bookmark", "title": title, "url": url(path), "added": 1, "modified": 1, "place": place}
         profile_file("bookmarks.json", {"version": 2, "last": "", "entries": [
-            folder("f1", "", "Reading", "a"), folder("f2", "f1", "Recipes", "a"), folder("f3", "", "Later", "b"), folder("f4", "", "Empty", "c")]})
+            folder("f1", "", "Reading", "a"), folder("f2", "f1", "Recipes", "a"), mark("b1", "f1", "Page A", "/a", "b"), mark("b2", "f1", "Page B", "/b", "c"),
+            folder("f3", "", "Later", "b"), folder("f4", "", "Empty", "c"),
+            # Sixteen bookmarks, the count Open all asks first from, in a folder inside Later.
+            folder("f5", "f3", "Many", "a")] + [mark("m%d" % i, "f5", "Stop %d" % i, "/a?stop=%d" % i, "a%02d" % i) for i in range(16)]})
         use_shell(shell)
         try:
             launch()
@@ -1345,11 +1351,31 @@ def folder_hold():
             tap(middle(see_named("shell", "Delete")))
             check(shell + ": Delete takes an empty folder away", until(lambda: "f4" not in folders()) is not None, folders())
 
+            # Open all and Open all in a group, of a folder with bookmarks of its own.
+            long_press(middle(see_named("shell", "Reading")))
+            check(shell + ": a held folder with bookmarks of its own gives Open all and Open all in a group too",
+                  until(lambda: rows("Open all", "Open all in a group", "Rename", "Move to…", "Delete")) is not None, "the shell says %s" % shown_words("shell")[:300])
+            shot("41-hold-folder-open-all-" + shell)
+            served.clear()
+            tap(middle(see_named("shell", "Open all")))
+            check(shell + ": Open all opens its bookmarks, the first here and the rest behind it, in no group",
+                  asked("/a") and asked("/b") and until(lambda: find("page", label="to b")) is not None
+                  and find("shell", label=lambda l: (l or "").startswith("Group ")) is None, str(served))
+            menu("New Tab")
+            long_press(middle(see_named("shell", "Reading")))
+            served.clear()
+            tap(middle(see_named("shell", "Open all in a group")))
+            group = lambda: first(lambda: find("shell", label=lambda l: (l or "").startswith("Group Reading")), lambda: find("shell", text=lambda l: (l or "").startswith("Group Reading")))
+            check(shell + ": Open all in a group opens them in a group named after the folder",
+                  asked("/a") and asked("/b") and until(group) is not None, "%s; the shell says %s" % (served, shown_words("shell")[:300]))
+            shot("41-folder-group-" + shell)
+            menu("New Tab")
+
             long_press(middle(see_named("shell", "Reading")))
             tap(middle(see_named("shell", "Move to…")))
             see_named("shell", "Move “Reading” to")
             check(shell + ": Move to… lists the folders it can go into, not itself nor one it holds",
-                  until(lambda: places() == ["Bookmarks", "Later"]) is not None, places())
+                  until(lambda: places() == ["Bookmarks", "Later", "Many"]) is not None, places())
             shot("41-move-folder-" + shell)
             small = small_targets()
             check(shell + ": every control of the Move to sheet is 48dp or more each way", not small, ", ".join(small))
@@ -1376,6 +1402,35 @@ def folder_hold():
             type_text("Soon")
             key(66)
             check(shell + ": Rename names the folder", until(lambda: folders().get("f3", ("", ""))[1] == "Soon") is not None, folders())
+
+            # A big folder's Open all asks first, in Go's words, and only its Open all opens them
+            # (docs/bookmark-folders.md, Open all). Many is inside the folder now named Soon.
+            menu("New Tab")
+            tap(middle(see_named("shell", "Soon")))
+            long_press(middle(see_named("shell", "Many")))
+            served.clear()
+            tap(middle(see_named("shell", "Open all")))
+            # The question is a web shell's dialog, in the shell, and the native shell's is
+            # Android's own, a window of its own: found by its words anywhere on screen, its
+            # buttons in either case, as Android 10 writes a dialog's in capitals.
+            def asks(words, button=False):
+                out = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+                if "</hierarchy>" not in out:
+                    return None
+                root = ET.fromstring(out[:out.rindex("</hierarchy>") + len("</hierarchy>")])
+                same = (lambda t: (t or "").lower() == words.lower()) if button else (lambda t: t == words)
+                return next((n for n in root.iter("node") if same(n.get("text")) or same(n.get("content-desc"))), None)
+            check(shell + ": Open all of sixteen bookmarks asks first, in Go's words, and opens nothing",
+                  until(lambda: asks("Open 16 bookmarks?")) is not None and asks("Each opens in a new tab.") is not None and not served, str(served))
+            shot("41-open-all-ask-" + shell)
+            tap(middle(asks("Cancel", button=True)))
+            time.sleep(1)
+            check(shell + ": Cancel opens nothing", asks("Open 16 bookmarks?") is None and not served, str(served))
+            long_press(middle(see_named("shell", "Many")))
+            tap(middle(see_named("shell", "Open all")))
+            until(lambda: asks("Open 16 bookmarks?"))
+            tap(middle(asks("Open all", button=True)))
+            check(shell + ": its Open all opens them", until(lambda: len([s for s in served if s.startswith("/a?stop=")]) >= 16, 40) is not None, str(served))
         except TimeoutError:
             stopped_here("folder_hold", "folder_hold-" + shell)
             raise

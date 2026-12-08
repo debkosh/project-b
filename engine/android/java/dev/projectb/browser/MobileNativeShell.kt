@@ -373,6 +373,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 marked = it
                 open("bookmark")
             }
+            "openFolderAsk" -> m.optJSONObject("openFolderAsk")?.let { askOpenFolder(it) }
             "downloadNews" -> news(m)
             "siteTiles" -> SiteTiles.take(m)
             "suggestions" -> if (!newTabPage.answer(m.optInt("id"), m.optJSONArray("items") ?: JSONArray()) && m.optInt("id") == asked && editing) {
@@ -1252,16 +1253,20 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
     }
 
-    // A bookmark folder's, on the new tab page: Rename; Move to…, a sheet of the folders it
-    // can go into, while there is another to go into; and Delete, which asks first while it
-    // holds anything.
+    // A bookmark folder's, on the new tab page: Open all, its own bookmarks in this tab and
+    // new ones behind it, and Open all in a group, while it has any of its own; Rename; Move
+    // to…, a sheet of the folders it can go into, while there is another to go into; and
+    // Delete, which asks first while it holds anything.
     private fun holdFolder(f: JSONObject) {
         val id = f.getString("id")
         val title = f.optString("title")
+        val own = bookmarks.any { it.optString("parent") == id && it.optString("kind") == "bookmark" }
         val holds = bookmarks.any { it.optString("parent") == id }
         val elsewhere = foldersFor(bookmarks, id).any { it.id != f.optString("parent") }
         hold("Folder actions") { s ->
             rowsSheet(s, palette, title, listOfNotNull(
+                if (own) HeldRow("tab", "Open all") { open(""); openFolder(id, false) } else null,
+                if (own) HeldRow("group", "Open all in a group") { open(""); openFolder(id, true) } else null,
                 HeldRow("edit", "Rename", name = title) { v ->
                     open("")
                     if (v.isNotEmpty()) send(JSONObject().put("t", "renameBookmark").put("bookmark", id).put("title", v))
@@ -1280,6 +1285,30 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 },
             ))
         }
+    }
+
+    // A folder's Open all, as the web Mobile shell's: Go opens its own bookmarks (openFolder),
+    // the first in this tab and the rest behind it, in a group named after the folder when
+    // asked so. Of a big folder Go asks first (openFolderAsk, docs/bookmark-folders.md): its
+    // question shows as Android's dialog, as a folder's Delete asks, in Go's words, and only
+    // its Open all opens them; Cancel, the back key or a tap outside answers no.
+    private fun openFolder(id: String, asGroup: Boolean) {
+        send(JSONObject().put("t", "openFolder").put("bookmark", id).put("asGroup", asGroup).put("here", true))
+    }
+    private fun askOpenFolder(ask: JSONObject) {
+        var answered = false
+        fun answer(open: Boolean) {
+            if (answered) return
+            answered = true
+            send(JSONObject().put("t", "openFolderAnswer").put("id", ask.optInt("id")).put("open", open))
+        }
+        android.app.AlertDialog.Builder(context)
+            .setTitle(ask.optString("title"))
+            .setMessage(ask.optString("line"))
+            .setNegativeButton("Cancel") { _, _ -> answer(false) }
+            .setPositiveButton(ask.optString("yes")) { _, _ -> answer(true) }
+            .setOnDismissListener { answer(false) }
+            .show()
     }
 
     // A workspace chip's: Rename, Colour and Workspace settings.
