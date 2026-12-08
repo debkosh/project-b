@@ -24,13 +24,13 @@ The seams:
   tap and a hold do needs one rule across the shell, not one per control. Four so far: the
   three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Fourteen so far: the mixed package, the emulators' memory, a pushed file another
+  types. Fifteen so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
   swipe Android 17's launcher took and dropped, a page's sizes heard out of order, a
   setting the mock lost to a reload, a download one shell's run left to the next, a timing
   test's median on a busy Mac, an emulator that came up with only GLES 2, Android's data
   warning over a page, tests that read across goroutines, gates that never ran the official
-  build a published Mac copy is.
+  build a published Mac copy is, a public test host that reset its connections.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -104,6 +104,24 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+
+## A public test host reset its connections in a gate, 2026-12-08
+
+- **Seen:** gate-om's phone drives failed a_certificate_view: untrusted-root.badssl.com
+  answered ERR_CONNECTION_RESET for both shells on emu-29 and mkshell on emu-37, minutes
+  after the same host had loaded in an_untrusted_root. One rerun failed mwshell again, and
+  curl from this Mac timed out on one try in six. The APK's network and TLS libraries had
+  the published Dev's BuildIDs, and nothing in the gate touched the phone.
+- **Cause:** badssl.com is someone else's public server. Now and then it resets a
+  connection, and a check that loads it once fails on its network, not on the app.
+- **Seam:** tooling and test machines: a check that leans on a host we don't run, with one
+  try.
+- **Fix:** on r4-badssl-reset: drive_android.py loads the host through badssl(), which loads
+  it twice more, 5 seconds apart, only when the shell shows ERR_CONNECTION_RESET, and says
+  so as an info line. Any other error, or a reset three times, fails as before.
+- **Guard:** proved on emu-37 with gate-om's APK, with a rule on the phone that reset the
+  host's opened connections until the driver saw it: both shells passed after the reload.
+  Each reload is an info line in the drive's log, so a host that resets often shows there.
 
 ## Failure reports on the Mac had no net log, 2026-12-07
 
