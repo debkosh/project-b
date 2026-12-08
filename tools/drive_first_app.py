@@ -3837,6 +3837,13 @@ def http3_checks():
         app.close()
 
 
+def filling_shells_checks():
+    """Filling and saving, as filling_checks, in each desktop shell besides Standard: every
+    one draws the list and the save offer (docs/shells.md, rules 34 and 35)."""
+    for shell in ["arshell", "mnshell", "fxshell", "tmshell"]:
+        print(f"--- filling in {shell}", flush=True)
+        filling_checks(shell)
+
 def browser_signal_checks():
     """What a site reads to tell Chrome from an embedded or automated browser is Chrome's: the
     client hints, navigator.userAgentData and the Sec-CH-UA headers, name Chromium at the user
@@ -4784,15 +4791,29 @@ def outside_link_checks():
     app.close()
 
 
-def filling_checks():
-    """Filling a saved login on the real engine (docs/password-autofill.md). A login for this
+def filling_checks(shell=""):
+    """Filling a saved login on the real engine (docs/password-autofill.md), in Standard or
+    the desktop shell named, which a new profile's prefs start on. A login for this
     Mac's test site comes in through Settings' passwords file. On its sign-in page a press
     on the password field brings the shell's list beside the field, as the shell's own area;
     a press on a login fills the username and the password into the page; a press elsewhere
     on the page takes a list away; and the page's own scripts see nothing of the form
     script, which runs in a world of its own. Then saving: a sign-in typed with a login that
     isn't saved is offered to be saved once it has gone through."""
-    app = App(tempfile.mkdtemp(prefix="pb-profile-"))
+    profile = tempfile.mkdtemp(prefix="pb-profile-")
+    if shell:
+        with open(os.path.join(profile, "prefs.json"), "w") as f:
+            json.dump({"shell": shell}, f)
+    app = App(profile)
+
+    def open_tab(url):
+        """A new tab with url's page: Standard's way, its command box; another shell's, its
+        own newTab message, which every shell answers (docs/shells.md)."""
+        if not shell:
+            return new_tab(app, url)
+        app.js(f"(chrome.send('shell',[{json.dumps(json.dumps({'t': 'newTab', 'text': url}))}]),1)")
+        loaded(app, url)
+        return tabs_of(app)["active"]
     secret = "correct-horse-battery"
     settings = lambda expr: json.loads(app.cmd("evalsettings", expr))
     app.cmd("key", "cmd+,")
@@ -4819,9 +4840,11 @@ def filling_checks():
     check("a login for the test site comes in through Settings", "1 password" in came, came[-200:])
 
     # In a tab of its own: Settings' tab has no address field to type in.
-    new_tab(app, PAGES + "signin")
+    open_tab(PAGES + "signin")
     LIST = "document.querySelector('[role=menu][aria-label^=\"Saved passwords for\"]')"
-    rows = lambda: app.js(f"[...({LIST}?.querySelectorAll('[role=menuitem]') || [])].map(e => e.textContent.replace(/\\s+/g, ' ').trim())")
+    # A row's words, with none before its dots: the Svelte shells keep a space between the
+    # name and the dots that the Vue ones don't, and neither draws it.
+    rows = lambda: app.js(f"[...({LIST}?.querySelectorAll('[role=menuitem]') || [])].map(e => e.textContent.replace(/\\s+/g, ' ').replace(/ •/g, '•').trim())")
     check("the page's own scripts see nothing of the form script", app.js("window.seen", page=True) == "undefined,undefined,undefined,undefined", app.js("window.seen", page=True))
     check("a page's fields alone bring no list", not app.js(f"!!{LIST}"))
     page_click(app, "#password")
@@ -4887,7 +4910,7 @@ def filling_checks():
     fresh = "second-horse-staple"
     KEY = "document.querySelector('[data-password-key]')"
     PANEL = "document.querySelector('[role=dialog][aria-label=\"Save password?\"]')"
-    new_tab(app, PAGES + "signin-go")
+    open_tab(PAGES + "signin-go")
     check("a page with nothing sent shows no key", not app.js(f"!!{KEY}"))
     page_click(app, "#email")
     app.cmd("type", "work@example.org")
@@ -4914,7 +4937,7 @@ def filling_checks():
     click(app, "[role=dialog][aria-label=\"Save password?\"] button[type=submit]")
     app.wait(f"!{PANEL}&&!{KEY}", 10)
     check("Save takes the panel and the key away", True)
-    new_tab(app, PAGES + "signin")
+    open_tab(PAGES + "signin")
     page_click(app, "#password")
     app.wait(f"!!{LIST}", 10)
     check("the saved login is listed at the site's sign-in, with the one brought in", sorted(rows()[:-1]) == ["asha@example.org••••••••", "work@example.org••••••••"], rows())
@@ -4927,42 +4950,44 @@ def filling_checks():
         time.sleep(0.1)
     check("and fills with the password that was saved", filled == ["work@example.org", fresh], [filled[0], len(filled[1]) if len(filled) > 1 else None])
 
-    # The key with the site's count (docs/password-autofill.md, "The key, its panel and
-    # editing"): two logins saved for this site now. A press opens them.
-    site = urllib.parse.urlparse(PAGES).netloc
-    COUNT = "document.querySelector('[data-site-passwords-key]')"
-    PASSWORDS = "document.querySelector('[role=dialog][aria-label=\"Passwords for %s\"]')" % site
-    row = lambda user: "[...(%s?.querySelectorAll('.ui-site-passwords-row') || [])].find(r => r.textContent.includes(%s))" % (PASSWORDS, json.dumps(user))
-    page_click(app, "#aside")
-    app.wait(f"{COUNT}?.getAttribute('aria-label') === '2 saved passwords for this site'", 10)
-    check("the key in the address field says the site has two saved passwords", app.js(f"{COUNT}.querySelector('.badge').textContent.trim()") == "2", app.js(f"{COUNT}?.getAttribute('aria-label')"))
-    click(app, "[data-site-passwords-key]")  # does: sitePasswordsList
-    app.wait(f"!!{PASSWORDS} && {PASSWORDS}.querySelectorAll('.ui-site-passwords-row').length === 2", 10)
-    check("a press on it opens the site's passwords, a row each, with no password", app.js(f"!!{row('asha@example.org')} && !!{row('work@example.org')}") and secret not in app.js("document.documentElement.outerHTML"))
-    print(app.cmd("capture", os.path.join(OUT, "filling-site-passwords.png")), flush=True)
-    # Copy and Edit have the OS check the person first: on the Mac its sheet waits for a
-    # person, which a run has none of; Linux has no check, the keyring being what is unlocked.
-    if MAC:
-        print("skip Copy and Edit in the key's panel: macOS checks the person, and a run has none", flush=True)
-    else:
-        click(app, "[aria-label=\"Copy the password for asha@example.org\"]")  # does: sitePasswordCopy
-        app.wait(f"{row('asha@example.org')}?.textContent.includes('Password copied')", 10)
-        check("Copy puts the password on the clipboard, and the row says so", True)
-        click(app, "[aria-label=\"Edit work@example.org\"]")  # does: sitePasswordEdit
-        FORM = "document.querySelector('form[aria-label=\"Edit work@example.org\"]')"
-        app.wait(f"!!{FORM} && {FORM}.querySelectorAll('input')[1].value === {json.dumps(fresh)}", 10)
-        check("Edit turns the row into its username and password", True)
-        app.js(f"(() => {{ const i = {FORM}.querySelector('input'); i.value = 'work.renamed@example.org'; i.dispatchEvent(new Event('input')); return 1; }})()")
-        click(app, "form[aria-label=\"Edit work@example.org\"] button[type=submit]")  # does: sitePasswordSave
-        app.wait(f"!!{row('work.renamed@example.org')} && {row('work.renamed@example.org')}.textContent.includes('Saved')", 10)
-        check("Save keeps the new username, which the list shows", not app.js(f"!!{row('work@example.org')}"))
-    app.cmd("key", "escape")
-    app.wait(f"!{PASSWORDS}", 10)
+    # Standard's alone: the other shells have no key with the site's count yet.
+    if not shell:
+        # The key with the site's count (docs/password-autofill.md, "The key, its panel and
+        # editing"): two logins saved for this site now. A press opens them.
+        site = urllib.parse.urlparse(PAGES).netloc
+        COUNT = "document.querySelector('[data-site-passwords-key]')"
+        PASSWORDS = "document.querySelector('[role=dialog][aria-label=\"Passwords for %s\"]')" % site
+        row = lambda user: "[...(%s?.querySelectorAll('.ui-site-passwords-row') || [])].find(r => r.textContent.includes(%s))" % (PASSWORDS, json.dumps(user))
+        page_click(app, "#aside")
+        app.wait(f"{COUNT}?.getAttribute('aria-label') === '2 saved passwords for this site'", 10)
+        check("the key in the address field says the site has two saved passwords", app.js(f"{COUNT}.querySelector('.badge').textContent.trim()") == "2", app.js(f"{COUNT}?.getAttribute('aria-label')"))
+        click(app, "[data-site-passwords-key]")  # does: sitePasswordsList
+        app.wait(f"!!{PASSWORDS} && {PASSWORDS}.querySelectorAll('.ui-site-passwords-row').length === 2", 10)
+        check("a press on it opens the site's passwords, a row each, with no password", app.js(f"!!{row('asha@example.org')} && !!{row('work@example.org')}") and secret not in app.js("document.documentElement.outerHTML"))
+        print(app.cmd("capture", os.path.join(OUT, "filling-site-passwords.png")), flush=True)
+        # Copy and Edit have the OS check the person first: on the Mac its sheet waits for a
+        # person, which a run has none of; Linux has no check, the keyring being what is unlocked.
+        if MAC:
+            print("skip Copy and Edit in the key's panel: macOS checks the person, and a run has none", flush=True)
+        else:
+            click(app, "[aria-label=\"Copy the password for asha@example.org\"]")  # does: sitePasswordCopy
+            app.wait(f"{row('asha@example.org')}?.textContent.includes('Password copied')", 10)
+            check("Copy puts the password on the clipboard, and the row says so", True)
+            click(app, "[aria-label=\"Edit work@example.org\"]")  # does: sitePasswordEdit
+            FORM = "document.querySelector('form[aria-label=\"Edit work@example.org\"]')"
+            app.wait(f"!!{FORM} && {FORM}.querySelectorAll('input')[1].value === {json.dumps(fresh)}", 10)
+            check("Edit turns the row into its username and password", True)
+            app.js(f"(() => {{ const i = {FORM}.querySelector('input'); i.value = 'work.renamed@example.org'; i.dispatchEvent(new Event('input')); return 1; }})()")
+            click(app, "form[aria-label=\"Edit work@example.org\"] button[type=submit]")  # does: sitePasswordSave
+            app.wait(f"!!{row('work.renamed@example.org')} && {row('work.renamed@example.org')}.textContent.includes('Saved')", 10)
+            check("Save keeps the new username, which the list shows", not app.js(f"!!{row('work@example.org')}"))
+        app.cmd("key", "escape")
+        app.wait(f"!{PASSWORDS}", 10)
 
     # Generating, at a sign-up with a real form: Generate password at its new password, a
     # pick filling the password and its confirm field alike, and the login in Settings'
     # Passwords once the sign-up has gone through, under the name it was sent with.
-    new_tab(app, PAGES + "create-account")
+    open_tab(PAGES + "create-account")
     page_click(app, "#email")
     app.cmd("type", "alex@example.org")
     page_click(app, "#password")
@@ -4984,11 +5009,16 @@ def filling_checks():
     loaded(app, PAGES + "clicks")
     time.sleep(3)
     check("the sign-up, gone through, asks nothing more", not app.js("!!document.querySelector('[role=dialog][aria-label$=\"password?\"]')"))
-    click(app, "[data-site-passwords-key]")
-    # The panel draws Manage passwords… at once and its rows as Go answers, which move it down:
-    # a click aimed before the rows lands on a row.
-    app.wait(f"!!{PASSWORDS} && {PASSWORDS}.querySelectorAll('.ui-site-passwords-row').length >= 2", 10)
-    click(app, ".ui-site-passwords-manage")  # does: passwordsManage
+    if shell:
+        # No key with the site's count there yet: Settings' Passwords as the list's Manage
+        # passwords… opens it.
+        app.js(f"(chrome.send('shell',[{json.dumps(json.dumps({'t': 'passwordsManage'}))}]),1)")
+    else:
+        click(app, "[data-site-passwords-key]")
+        # The panel draws Manage passwords… at once and its rows as Go answers, which move it
+        # down: a click aimed before the rows lands on a row.
+        app.wait(f"!!{PASSWORDS} && {PASSWORDS}.querySelectorAll('.ui-site-passwords-row').length >= 2", 10)
+        click(app, ".ui-site-passwords-manage")  # does: passwordsManage
     deadline = time.time() + 15
     listed = []
     while not any("alex@example.org" in t for t in listed) and time.time() < deadline:
@@ -5010,7 +5040,7 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
