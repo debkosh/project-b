@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { send, state } from '@/sdk/vue.js';
+import { state } from '@/sdk/vue.js';
+import { answerSave, savedShown, saveTitle, savesAsUpdate, showSaved } from '@/sdk/passwords.js';
 import { pushEscape } from './escape.js';
 
 // The offer to save a password (docs/password-autofill.md), after a sign-in went through:
@@ -16,20 +17,20 @@ const emit = defineEmits(['close']);
 
 const root = ref(null);
 const primary = ref(null);
-const shown = computed(() => (state.passwordSaveShown?.offer === props.offer.id ? state.passwordSaveShown.password : ''));
+const shown = computed(() => savedShown(state, props.offer));
 const showing = ref(false);
 const username = ref(props.offer.username);
-const update = computed(() => (props.offer.usernames || []).includes(username.value.trim()));
-const title = computed(() => (update.value ? 'Update password?' : 'Save password?'));
+const update = computed(() => savesAsUpdate(props.offer, username.value));
+const title = computed(() => saveTitle(props.offer, username.value));
 
 // The answer carries the name in the field, which Save saves under, changed or not.
 function answer(choice) {
-  send({ t: 'passwordSaveAnswer', offer: props.offer.id, choice, username: username.value });
+  answerSave(props.offer, choice, username.value);
   emit('close');
 }
 function show() {
   showing.value = !showing.value;
-  if (showing.value && !shown.value) send({ t: 'passwordSaveShow', offer: props.offer.id });
+  if (showing.value && !shown.value) showSaved(props.offer);
 }
 function outside(e) {
   if (!root.value?.contains(e.target) && !e.target.closest?.('[data-password-key]')) emit('close');
