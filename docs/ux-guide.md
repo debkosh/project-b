@@ -89,6 +89,12 @@ guide has the rules every feature follows.
 - **Danger is red at the last step only:** "Clear all site data…" is an outlined button; the
   red fill is on the confirm in its dialog.
 - On a phone the same panel is a sheet (Sheet.svelte), with the same fields and words.
+- **A confirm is ours, never the system's.** Every shell draws it the same way: our surface,
+  radius and border, the question as its title, a muted line under it when there is one, then
+  Cancel outlined and the answer filled on the right, in the accent, or in --danger for one
+  that deletes. Sentence case. On a phone both buttons are 48px each way, the page is dimmed
+  behind, and Back or a tap outside is Cancel. Android's own dialog brought capitals and its
+  default teal into native Mobile, so native draws its own. ux 2026-12-08.
 - **A warning's way past is its quietest answer, and its last.** On a notice (a certificate,
   a site without HTTPS), the safe answer is filled; Go back and Try again are outlined on the
   desktop and accent text on a phone; Open anyway and Continue to site are text in --muted,
