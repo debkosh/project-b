@@ -167,6 +167,23 @@ echo "=== $(date '+%F %T') package"
 OUT=out/rel tools/package.sh
 cp build/project-b.dmg "$DIST/Project-B-$VERSION.dmg"
 ditto -c -k --keepParent "build/package/Project B.app" "$DIST/Project-B-$VERSION-darwin-arm64.zip"
+# The symbols for this build's crash reports, kept by version under the names it ships
+# (tools/symbolize.py): an official Mac build ships stripped, and Chromium keeps each binary's
+# unstripped copy beside it in out/rel, which the next release build replaces. About 320 MB;
+# every Stable's are kept, and the newest five Devs'.
+MAC_SYMBOLS=${PB_SYMBOLS_DIR:-$HOME/PW_TOOLS/project-b-release/$VERSION/symbols}/mac-arm64
+mkdir -p "$MAC_SYMBOLS" || { echo "RESULT=failed no $MAC_SYMBOLS; nothing was published"; exit 1; }
+for f in libproject_b_content.dylib project_b project_b_helper chrome_crashpad_handler libvk_swiftshader.dylib libvulkan.dylib; do
+  cp "$ROOT/chromium/src/out/rel/$f.unstripped" "$MAC_SYMBOLS/$f" ||
+    { echo "RESULT=failed $f's unstripped copy didn't go to $MAC_SYMBOLS; nothing was published"; exit 1; }
+  # A copy left from an older build, of a target that didn't link again, would be kept under
+  # this version: each must be the shipped binary's own build.
+  shipped=$(find "build/package/Project B.app" -type f -name "$f" | head -1)
+  [ -n "$shipped" ] && [ "$(dwarfdump --uuid "$MAC_SYMBOLS/$f" | awk '{print $2}')" = "$(dwarfdump --uuid "$shipped" | awk '{print $2}')" ] ||
+    { echo "RESULT=failed $f's symbols don't match the app; nothing was published"; exit 1; }
+done
+ls -dt "$HOME"/PW_TOOLS/project-b-release/*-dev.*/symbols/mac-arm64 2>/dev/null | tail -n +6 |
+  while read -r old; do rm -rf "${old:?}"; done
 fi
 
 if on android; then
