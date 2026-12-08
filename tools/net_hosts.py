@@ -55,19 +55,21 @@ ALLOWED = [
 # (drive_first_app writes NNN-<part>.json): sites it loads on purpose.
 PART_ALLOWED = {
     "secure_dns_checks": [("google.com", "the part loads it and checks the test's DoH server was asked")],
+    "web_store_checks": [("lh3.googleusercontent.com", "the item's icon, which the browser fetches for the install prompt")],
 }
 
-# Parts that load real sites of every kind (tools/server_kinds.py), with whatever their pages
-# pull in: there, what a page asked for passes, and what the browser started itself is still
+# Parts that load real pages on purpose, with whatever those pull in: real sites of every kind
+# (tools/server_kinds.py), drive_extensions' test ad that the blocker has to stop, and the
+# Web Store with an item's install. There, what a page asked for passes, and what the browser started itself is still
 # checked. A page's request names the page's origin as its initiator, or is a navigation, a
 # main or sub frame; the browser's own have no origin and are "other", as the time request
 # to clients2.google.com was. The network isolation key can't tell them apart: the browser's
 # own carry their destination's site as their key.
-PAGE_LOADS = {"web_server_kinds_checks"}
+PAGE_LOADS = {"web_server_kinds_checks", "extension_checks", "web_store_checks"}
 
 
 def by_page(params):
-    return params.get("initiator", "not an origin") != "not an origin" or params.get("request_type") in ("main frame", "sub frame")
+    return params.get("initiator", "not an origin") != "not an origin" or params.get("request_type") in ("main frame", "subframe")
 
 # AIA fetches are allowed by what they are, not by host: a URL request for the CA Issuers
 # address named inside a certificate the log already holds. When a site sends an
