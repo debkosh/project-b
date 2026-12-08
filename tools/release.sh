@@ -221,6 +221,14 @@ for serial in ${PB_LAUNCH_EMULATORS:-emulator-5602 emulator-5604}; do
 done
 fi
 if on mac; then
+# The VM runs in a window on this Mac's desktop, which a locked screen doesn't draw: the check
+# would fail with "the VM didn't start", as the Mac half of 0.3.15-dev.202612080702 did on
+# 2026-12-08. A locked screen waits instead, with one line the releaser passes on at once.
+if deskrig --target local status 2>/dev/null | grep -q '^screen locked: true'; then
+  echo "=== $(date '+%F %T') the Mac's screen is locked; waiting for an unlock"
+  while deskrig --target local status 2>/dev/null | grep -q '^screen locked: true'; do sleep 30; done
+  echo "=== $(date '+%F %T') the screen is unlocked; the launch check goes on"
+fi
 tools/vm/run.sh "$DIST/Project-B-$VERSION.dmg" windows > "$LAUNCH/vm.txt" 2>&1 ||
   { tail -20 "$LAUNCH/vm.txt"; echo "RESULT=failed the DMG in the VM ($LAUNCH/vm.txt); nothing was published"; exit 1; }
 fi
