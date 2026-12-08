@@ -12,6 +12,7 @@ import PasswordSavePanel from '@/ui/PasswordSavePanel.vue';
 import SitePasswordsPanel from '@/ui/SitePasswordsPanel.vue';
 import TranslatePanel from '@/ui/TranslatePanel.vue';
 import { translated, translateShown } from '@/sdk/translate.js';
+import { saveOfferFor } from '@/sdk/passwords.js';
 import { addressBar, nextQuery, translateAsk } from './state.js';
 import { addressOf, shownAddress, shownParts } from '@/names.js';
 import AddressShown from '@/ui/AddressShown.vue';
@@ -298,7 +299,7 @@ function follow(made) {
 watch(() => state.active, follow);
 onMounted(() => follow(true));
 // The offer to save a password, when it is for the tab shown: its panel opens as it comes.
-const saveOffer = computed(() => (state.passwordSave && Number(state.passwordSave.tab) === activeTab.value?.id ? state.passwordSave : null));
+const saveOffer = computed(() => saveOfferFor(state, activeTab.value?.id));
 const saveOpen = ref(false);
 watch(
   () => saveOffer.value?.id,
