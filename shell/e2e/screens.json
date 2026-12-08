@@ -5377,6 +5377,9 @@
   ],
   "steps": [
    {
+    "desktop": true
+   },
+   {
     "fire": [
      "logins",
      "[{\"Origin\":\"https://shop.example\",\"Username\":\"asha@example.org\",\"Password\":\"correct horse battery\"}]"
@@ -6023,6 +6026,9 @@
    "downloadState:cancelled"
   ],
   "steps": [
+   {
+    "desktop": true
+   },
    {
     "fire": [
      "download",
@@ -6694,6 +6700,9 @@
   "covers": [],
   "steps": [
    {
+    "desktop": true
+   },
+   {
     "fire": [
      "menu",
      "bookmarks.show"
@@ -6798,6 +6807,9 @@
   "covers": [],
   "steps": [
    {
+    "desktop": true
+   },
+   {
     "fire": [
      "download",
      "https://example.com/files/quarterly-report.zip"
@@ -6834,6 +6846,9 @@
    "downloadState:failed"
   ],
   "steps": [
+   {
+    "desktop": true
+   },
    {
     "fire": [
      "download",
@@ -7170,6 +7185,9 @@
   "doc": "docs/bookmark-folders.md#what-the-person-sees",
   "covers": [],
   "steps": [
+   {
+    "desktop": true
+   },
    {
     "fire": [
      "menu",
@@ -7729,6 +7747,9 @@
    "passkeyStep:phone"
   ],
   "steps": [
+   {
+    "desktop": true
+   },
    {
     "fire": [
      "passkey",
@@ -9317,6 +9338,9 @@
   "doc": "docs/bookmark-folders.md#what-the-person-sees",
   "covers": [],
   "steps": [
+   {
+    "desktop": true
+   },
    {
     "fire": [
      "menu",
