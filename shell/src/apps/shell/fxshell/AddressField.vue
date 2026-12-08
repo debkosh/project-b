@@ -8,6 +8,7 @@ import { activeTab, focusPage, send, state, workspaceOf } from '@/sdk/vue.js';
 import { hasSite, openSite, popupsWord, promptFor, siteMark } from '@/sdk/sites.js';
 import PermissionPrompt from '@/ui/PermissionPrompt.vue';
 import SitePanel from '@/ui/SitePanel.vue';
+import SaveKey from './SaveKey.vue';
 
 // The active tab's address. Focused, it selects everything and grows a little; typing
 // asks Go for suggestions, which open in a panel attached under it, as wide as it. Up and
@@ -239,6 +240,7 @@ const marked = computed(() => siteMark(activeTab.value));
       </svg>
       <span>{{ activeTab.popupsBlocked }}</span>
     </button>
+    <SaveKey />
     <span v-if="workspace" class="workspace">
       <span class="dot" :style="{ background: paint(workspace.color) }"></span>
       {{ workspace.name }}
