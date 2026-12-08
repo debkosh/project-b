@@ -20,13 +20,24 @@ type bookmarkMessage struct {
 	Parent   string `json:"parent"`
 }
 
+// openFolderMessage is a shell's Open all and the answer to its question (open_folder.go).
+type openFolderMessage struct {
+	Bookmark string `json:"bookmark"`
+	Group    bool   `json:"asGroup"`
+	Here     bool   `json:"here"`
+	ID       int    `json:"id"`
+	Open     bool   `json:"open"`
+}
+
 // bookmarksShellPart gives every shell the profile's bookmarks and folders, for the star on
 // an address that is bookmarked and the panel it opens, and takes what they do
 // (docs/bookmark-folders.md): bookmark {url, title}, the star, bookmarks the page into the
 // folder last saved in and shows the panel; saveBookmark {bookmark, title, parent}, the panel's
 // Enter; removeBookmark {bookmark}, its Remove; renameBookmark {bookmark, title}, a folder's
 // Rename on a phone's new tab page; moveBookmark {bookmark, parent}, its Move to…, which
-// the store refuses for a folder into itself or one it holds.
+// the store refuses for a folder into itself or one it holds; openFolder {bookmark, asGroup,
+// here}, a folder's Open all, and openFolderAnswer {id, open}, the answer to the question
+// Go asks first of a big one (open_folder.go).
 func (a *App) bookmarksShellPart(e engine.Engine) shell.Part {
 	folders := a.bookmarkFolders()
 	a.Bookmarks.OnChanged(func() {
@@ -77,6 +88,14 @@ func (a *App) bookmarksShellPart(e engine.Engine) shell.Part {
 				if err := a.Bookmarks.Move(m.Bookmark, m.Parent); err != nil {
 					timeline.Warnf("%v", err)
 				}
+			case "openFolder":
+				var o openFolderMessage
+				json.Unmarshal(msg, &o)
+				a.openFolder(w, folderOpen{Folder: o.Bookmark, Group: o.Group, Here: o.Here})
+			case "openFolderAnswer":
+				var o openFolderMessage
+				json.Unmarshal(msg, &o)
+				a.answerOpenFolder(w, o.ID, o.Open)
 			default:
 				return false
 			}

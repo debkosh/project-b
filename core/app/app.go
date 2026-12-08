@@ -221,6 +221,8 @@ type App struct {
 	startedIn map[engine.DownloadID]engine.WindowID
 	// again holds a page's download of a file the list has already (download_again.go).
 	again *downloadAgain
+	// opens is the Open all each window has asked about (open_folder.go).
+	opens folderOpens
 	// pages are the History and Bookmarks pages shown in tabs.
 	pages *ourPages
 	// reports keeps each tab's failed load, and reportPages shows reports.

@@ -174,6 +174,33 @@ Cmd+D is the action `bookmarks.toggle`, Bookmark This Page…, which does what t
 for the active tab of the window in front. Go gives the shell the focus with the panel, so
 Enter and Escape reach it.
 
+### Open all
+
+A folder's Open all opens its own bookmarks, each in a tab, and is Go's: a shell sends
+`openFolder {bookmark, asGroup, here}` and Go opens them, the first in the active tab
+(`here`, a phone's way) or in a new tab, the rest behind it, and as a group named after the
+folder with `asGroup`. A tab already in a group adds them to it as it is.
+
+**A big folder asks first** (the orchestrator's decision, 2026-12-08, matching Chrome;
+reported to the owner. The count, the words and the place are ux's). From 16 bookmarks on,
+Go opens nothing and sends the window `openFolderAsk {id, count, title, line, yes}`: "Open
+20 bookmarks?", "Each opens in a new tab.", or "Open 20 bookmarks in a group?", "They open
+as a new tab group."; the primary is Open all, with Cancel beside it. The shell asks where
+the press was, with the confirm it already draws for deleting a folder, never on the tab's
+prompt card, which is the page's. Its answer is `openFolderAnswer {id, open}`, and only an
+answer to the question last asked of that window opens anything, so no shell opens that
+many without asking. The count lives in `core/app/open_folder.go` alone; its test is
+`TestOpenAllAsksFirstOfABigFolder`.
+
+The shells with an Open all are Standard (the new tab's folder panel, the bookmarks bar's
+folder menu and the command box's Shift+Enter, each as a group), the web Mobile shell and
+the native one (a held folder's Open all and Open all in a group, and the new tab card's
+Open all). Standard asks with the design system's dialog over the page's place
+(`OpenFolderAsk.vue`), web Mobile with its small dialog (`OpenFolderAsk.svelte`), native
+with Android's. Checked in `shell/e2e/shells/pbshell-bookmarks.cjs`, `mwshell-holds.cjs`
+and `tools/drive_android.py folder_hold`, each with sixteen bookmarks: the words, Cancel
+opening nothing, and Open all opening them.
+
 Settings gets the folders as `bookmarkFolders` (in its snapshot, and as a message of that
 name at each change), for the bookmarks bar's folder list, and every entry as `bookmarks`,
 unless its `ready` says `without: ["bookmarks"]`, as ours does: a page names there the
