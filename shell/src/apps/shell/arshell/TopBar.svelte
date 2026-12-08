@@ -6,7 +6,7 @@
   import AddressShown from '@/ui/AddressShown.svelte';
   import Downloads from './Downloads.svelte';
   import Icon from './Icon.svelte';
-  import SaveKey from './SaveKey.svelte';
+  import PasswordKey from './PasswordKey.svelte';
   import Nav from './Nav.svelte';
   import * as g from './arshell.svelte.js';
   import { hint } from './hint.js';
@@ -29,7 +29,7 @@
   <Nav />
   <span class="gap"></span>
   <button class="field" aria-haspopup="dialog" aria-label="Address bar, {marked ? `${marked}, ` : ''}{said || 'empty'}" onclick={onaddress}>{#if marked}<span class="marked"><Icon name="warn" size={14} />{marked}</span>{/if}{#if parts}<span class="where"><AddressShown {parts} /></span>{:else}{host || 'Search or enter an address'}{/if}</button>
-  <SaveKey />
+  <PasswordKey />
   {#if tab.url}<button class="g-icon" aria-label="Copy Address" onclick={oncopy}><Icon name="link" /></button>{/if}
   <span class="gap"></span>
   <button class="g-icon" aria-label="New Tab" title={hint('New Tab', 'tab.new')} onclick={() => send({ t: 'newTab', workspace: g.spaceId() })}><Icon name="plus" /></button>
