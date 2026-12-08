@@ -153,6 +153,10 @@ Take an item off when it lands or is dropped.
 
 ## Small fixes
 
+- The phone's Tabs page could have a menu of its own in ⋯'s place, with Close all tabs and the
+  like, as Chrome's tab switcher has; its bar shows only the count and ⋯ now (ux, 2026-12-08,
+  [ux-guide.md](ux-guide.md), The phone). Both Mobile shells. A Notes line.
+
 - Mobile (native)'s certificate sheet (`Certificate.kt`, [cert-error-page.md](cert-error-page.md#the-certificate)):
   a serial number's row keeps Copy's 48dp as its height, about 15dp more under it than under
   the other fields. Let Copy reach past its row unseen, as the web Mobile sheet's does, the
