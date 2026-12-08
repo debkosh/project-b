@@ -4559,7 +4559,7 @@
   "id": "hold.folder",
   "kind": "sheet",
   "name": "Folder actions",
-  "when": "A hold on a folder tile on the new tab page: Open all, Open all in a group, Rename and Delete.",
+  "when": "Someone holds a folder on a phone: Open all, Open all in a group, Rename, Move to… when there is another folder, and Delete.",
   "doc": "docs/shells.md#the-mobile-shell",
   "covers": [],
   "steps": [],
@@ -4567,6 +4567,20 @@
   "shows": {
    "role": "dialog",
    "name": "Folder actions"
+  }
+ },
+ {
+  "id": "hold.folder.move",
+  "kind": "sheet",
+  "name": "Move a folder",
+  "when": "Someone holds a folder, presses Move to… and picks the folder it goes into.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [],
+  "todo": "(phone) needs two bookmark folders, and only the Bookmarks page can make one (newFolder); after that: hold {role:button,name:<folder>} on the new tab page, then Move to…",
+  "shows": {
+   "role": "dialog",
+   "name": "Move “<folder>” to"
   }
  },
  {

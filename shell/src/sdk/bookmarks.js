@@ -5,7 +5,7 @@
 import { send } from './channel.js';
 import { asksFolders, foldersAtATime as atATime } from './folders.js';
 
-export { folders, topFolder } from '@/ui/bookmarks.js';
+export { folders, foldersFor, topFolder } from '@/ui/bookmarks.js';
 export { searchBookmarks, showFolders } from './folders.js';
 
 // foldersAtATime has the shell ask for its bookmarks a folder at a time (folders.js). Call it
@@ -26,6 +26,12 @@ export function saveBookmark(id, title, parent) {
 // removeBookmark is the panel's Remove.
 export function removeBookmark(id) {
   send({ t: 'removeBookmark', bookmark: id });
+}
+
+// moveBookmark puts a folder, or a bookmark, first in folder parent, '' the top: a held
+// folder's Move to… on a phone.
+export function moveBookmark(id, parent) {
+  send({ t: 'moveBookmark', bookmark: id, parent });
 }
 
 // The addresses bookmarked in each list, made once: Go sends a new list for each change.

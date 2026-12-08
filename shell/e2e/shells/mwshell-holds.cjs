@@ -177,6 +177,10 @@ const H = 915;
   await fetch(`${lib.base}/bookmarks/send?tab=${manager}`, { method: 'POST', body: JSON.stringify({ t: 'newFolder', parent: '', title: 'Travel' }) });
   await until(() => entries().some((e) => e.kind === 'folder' && e.title === 'Travel'));
   const travel = entries().find((e) => e.kind === 'folder' && e.title === 'Travel').id;
+  // And a second folder, for the first to move into.
+  await fetch(`${lib.base}/bookmarks/send?tab=${manager}`, { method: 'POST', body: JSON.stringify({ t: 'newFolder', parent: '', title: 'Later' }) });
+  await until(() => entries().some((e) => e.kind === 'folder' && e.title === 'Later'));
+  const later = entries().find((e) => e.kind === 'folder' && e.title === 'Later').id;
   const newBookmark = async (title, url, parent = '') => {
     await shellSend({ t: 'bookmark', url, title });
     await until(() => entries().some((e) => e.url === url));
@@ -244,8 +248,8 @@ const H = 915;
   check('Delete takes the bookmark away', await until(() => !entries().some((e) => e.url === 'https://shop.example.com/')));
 
   await markTiles.filter({ hasText: 'Travel' }).click({ button: 'right' });
-  check('a held folder gives Open all, Open all in a group, Rename and Delete', await until(() => sheet('Folder actions').isVisible()) &&
-    JSON.stringify(await rowsOf('Folder actions')) === '["Open all","Open all in a group","Rename","Delete"]', JSON.stringify(await rowsOf('Folder actions').catch(() => [])));
+  check('a held folder gives Open all, Open all in a group, Rename, Move to… and Delete', await until(() => sheet('Folder actions').isVisible()) &&
+    JSON.stringify(await rowsOf('Folder actions')) === '["Open all","Open all in a group","Rename","Move to…","Delete"]', JSON.stringify(await rowsOf('Folder actions').catch(() => [])));
   await shot('folder');
   await sheet('Folder actions').getByRole('menuitem', { name: 'Rename' }).tap();
   const nameField = sheet('Folder actions').getByRole('textbox');
@@ -254,6 +258,45 @@ const H = 915;
   // does: renameBookmark
   await sheet('Folder actions').getByRole('button', { name: 'Save' }).tap();
   check('Rename names the folder anew', await until(() => entries().find((e) => e.id === travel)?.title === 'Trips'));
+  // Move to…: the folders it can go into, the one it is in chosen, without itself and those
+  // it holds.
+  await markTiles.filter({ hasText: 'Trips' }).click({ button: 'right' });
+  await until(() => sheet('Folder actions').isVisible());
+  await sheet('Folder actions').getByRole('menuitem', { name: 'Move to…' }).tap();
+  const moveSheet = sheet('Move “Trips” to');
+  const moveButton = moveSheet.getByRole('button', { name: 'Move', exact: true });
+  const places = moveSheet.getByRole('radio');
+  const placesNow = async () => Promise.all((await places.all()).map(async (r) => `${(await r.locator('.title').innerText()).trim()}${(await r.getAttribute('aria-checked')) === 'true' ? ' ✓' : ''}`));
+  check('Move to… lists the folders it can go into, the one it is in chosen, and not itself', await until(() => moveSheet.isVisible()) &&
+    JSON.stringify(await placesNow()) === '["Bookmarks ✓","Later"]', JSON.stringify(await placesNow().catch(() => [])));
+  check('Move waits for a folder other than the one it is in', await moveButton.isDisabled());
+  await places.filter({ hasText: 'Later' }).tap();
+  check('the folder chosen has its tick, and Move is ready', JSON.stringify(await placesNow()) === '["Bookmarks","Later ✓"]' &&
+    (await places.filter({ hasText: 'Later' }).locator('.tick').count()) === 1 && (await places.locator('.tick').count()) === 1 && await moveButton.isEnabled(), JSON.stringify(await placesNow()));
+  // Cancel and Move are the sheet's foot (Sheet.svelte): whole, inside the sheet, under the
+  // folders, which alone scroll.
+  const boxes = await moveSheet.evaluate((el) => {
+    const r = (n) => { const b = n.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, height: b.height }; };
+    return { sheet: r(el), move: r(el.querySelector('.foot button.primary')), body: r(el.querySelector('.body')), inBody: !!el.querySelector('.body button.primary'), window: innerHeight };
+  });
+  check('Move is whole and inside the sheet, at its foot under the folders', !boxes.inBody && boxes.move.height >= 48 && boxes.move.top >= boxes.body.bottom &&
+    boxes.move.bottom <= boxes.sheet.bottom && boxes.sheet.bottom <= boxes.window, JSON.stringify(boxes));
+  await shot('folder-move');
+  // does: moveBookmark
+  await moveButton.tap();
+  check('Move puts the folder in the one chosen', await until(() => entries().find((e) => e.id === travel)?.parent === later) && await until(async () => !(await moveSheet.isVisible())));
+  await until(async () => (await markTiles.filter({ hasText: 'Trips' }).count()) === 0);
+  await markTiles.filter({ hasText: 'Later' }).click({ button: 'right' });
+  check('a folder with nowhere else to go, the others being inside it, has no Move to…', await until(() => sheet('Folder actions').isVisible()) &&
+    JSON.stringify(await rowsOf('Folder actions')) === '["Rename","Delete"]', JSON.stringify(await rowsOf('Folder actions').catch(() => [])));
+  await page.keyboard.press('Escape');
+  await until(async () => !(await sheet('Folder actions').isVisible()));
+  // Back to the top, and Later gone, for the checks that follow.
+  await shellSend({ t: 'moveBookmark', bookmark: travel, parent: '' });
+  await until(() => entries().find((e) => e.id === travel)?.parent === '');
+  await shellSend({ t: 'removeBookmark', bookmark: later });
+  await until(() => !entries().some((e) => e.id === later));
+  await until(async () => (await markTiles.filter({ hasText: 'Trips' }).count()) === 1);
   await markTiles.filter({ hasText: 'Trips' }).click({ button: 'right' });
   await sheet('Folder actions').getByRole('menuitem', { name: 'Open all', exact: true }).tap();
   check('Open all opens its bookmarks, the first here and the rest behind, in no group', await tabCount(3) &&

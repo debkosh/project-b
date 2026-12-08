@@ -1,7 +1,6 @@
 <script>
   import { folders, removeBookmark, saveBookmark } from '@/sdk/svelte.svelte.js';
-  import Icon from './Icon.svelte';
-  import { folderMark, tints } from '@/ui/tint.js';
+  import FolderPicker from './FolderPicker.svelte';
   import Sheet from './Sheet.svelte';
 
   // The star's panel as a sheet (docs/bookmark-folders.md): what the menu's Bookmark shows
@@ -36,17 +35,7 @@
     </label>
     {#if places.length > 1}
       <p class="label" id="bookmark-folder">Folder</p>
-      <!-- Each folder is its whole 48px row, a radio by its role, named by its title: a
-           hidden radio input reached Android's accessibility tree as a 1px radio with no name
-           and no state (docs/fragility.md, "The phone's star and folders with no names"). -->
-      <div class="folders" role="radiogroup" aria-labelledby="bookmark-folder">
-        {#each places as f (f.id)}
-          <button type="button" class="folder" class:on={parent === f.id} role="radio" aria-checked={parent === f.id} style:padding-left="{20 + f.depth * 20}px" onclick={() => (parent = f.id)}>
-            <span class="tint" style:color={f.id ? ($tints, folderMark(f.id)) : undefined}><Icon name="folder" /></span>
-            <span>{f.title}</span>
-          </button>
-        {/each}
-      </div>
+      <FolderPicker {places} bind:value={parent} labelledby="bookmark-folder" />
     {/if}
     <div class="buttons">
       <button type="button" class="quiet" onclick={remove}>Remove</button>
@@ -88,39 +77,6 @@
     margin: 0;
     padding: 4px 20px 6px;
   }
-  .folders {
-    max-height: 40vh;
-    overflow-y: auto;
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-  }
-  .folder {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 48px;
-    padding-right: 20px;
-    border: 0;
-    background: none;
-    font: inherit;
-    font-size: calc(15rem / 16);
-    text-align: left;
-    color: var(--text);
-  }
-  .folder :global(svg) {
-    flex: none;
-    color: var(--icon);
-  }
-  .folder span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .folder.on {
-    background: var(--accent-soft);
-    font-weight: 600;
-  }
   .buttons {
     display: flex;
     justify-content: flex-end;
@@ -145,10 +101,5 @@
     background: var(--accent);
     color: var(--on-accent);
     font-weight: 600;
-  }
-
-  /* A folder's icon in its folder's colour, laid out as the icon alone. */
-  .tint {
-    display: contents;
   }
 </style>
