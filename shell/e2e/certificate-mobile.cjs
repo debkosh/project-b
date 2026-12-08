@@ -116,6 +116,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
       shown: r.top >= s.top && r.bottom <= s.bottom + 0.5 && r.bottom <= innerHeight + 0.5 && r.height >= 48,
       scrolls: body.scrollHeight > body.clientHeight,
       floor: Math.abs(s.bottom - innerHeight) < 1,
+      at: [s.top, s.bottom, r.top, r.bottom, innerHeight, body.scrollTop, body.scrollHeight, body.clientHeight].map(Math.round),
     };
   }, last);
   const heights = [];
@@ -125,8 +126,12 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
     for (const h of heights) {
       await w.page.setViewportSize({ width: 412, height: h });
       await settle(w.page);
-      const f = await fits(dlg, last);
-      if (!f.shown || !f.floor) bad.push(h);
+      // A row the sheet draws a moment late, as the menu's, makes the body taller after the
+      // scroll to its foot: measure again until it holds, so only a foot that stays out of
+      // view fails.
+      let f;
+      await until(async () => (f = await fits(dlg, last)).shown && f.floor, 3000);
+      if (!f.shown || !f.floor) bad.push({ h, at: f.at });
       if (f.scrolls) scrolled.push(h);
     }
     await w.page.setViewportSize({ width: 412, height: 860 });
