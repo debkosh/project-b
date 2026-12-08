@@ -277,6 +277,8 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `forgetClosed` | `url` | Takes the newest closed tab at `url` out of Recently Closed, as a held closed tab's Remove from list does |
 | `renameBookmark` | `bookmark`, `title` | Names a folder, or a bookmark, anew, as a held folder's Rename does |
 | `moveBookmark` | `bookmark`, `parent` | Puts a folder, or a bookmark, first in folder `parent`, `""` the top, as a held folder's Move to… does. Go refuses a folder into itself or one it holds |
+| `openFolder` | `bookmark`, `asGroup`, `here` | A folder's Open all: its own bookmarks, each in a tab, the first in the active tab with `here` or else in a new one, the rest behind it; with `asGroup`, in a group named after the folder. From 16 bookmarks on Go opens nothing and sends the window `openFolderAsk` instead ([bookmark-folders.md](bookmark-folders.md#open-all)) |
+| `openFolderAnswer` | `id`, `open` | The answer to the question Go sent the window as `openFolderAsk`, `{id, count, title, line, yes}`, `state.openFolderAsk` in the SDK: `open` opens what was asked about, anything else drops it. The shell shows the question with the confirm it has, in Go's words. A shell that adds an Open all sends `openFolder`, and never opens a folder's bookmarks with a loop of `newTab` of its own: the question is Go's to ask |
 | `bookmark` | `url`, `title`, `on` | Bookmarks the address, or takes its bookmark away: the address bar's star |
 | `chooseSuggestion` | `row`, `newTab` | Runs a row: Go loads its address or search in the active tab, or a new one, shows its tab, reopens a `closed` tab, or runs its action. A row of a list for typed text carries `typed`, and its address is a typed one once it loads |
 | `run` | `text`: an action's id | Runs an action, as its menu item would |
@@ -1024,8 +1026,7 @@ address field, and a menu button at the far right, in our tones.
   chosen, under Move “name” to, with Cancel and Move, which waits for a folder other than
   the one it is in; the folder chosen has a tick at its end as well as its tint, in the
   star's panel too (ux, 2026-12-08). The row is there only while there is another folder
-  to go into. The native Mobile shell's folder gives Rename, Move to… and Delete: it has no Open
-  all yet. In the switcher a group's card gives Rename, Colour, Ungroup and Close group,
+  to go into. The native Mobile shell's folder gives the same five. In the switcher a group's card gives Rename, Colour, Ungroup and Close group,
   and a workspace's chip Rename, Colour and Workspace settings, which opens Settings at
   Workspaces (`openWorkspaceSettings`); either goes back to the switcher once done. In the
   group strip a favicon gives its card's menu. On our pages a History row gives New tab,
