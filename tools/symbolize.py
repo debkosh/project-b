@@ -7,7 +7,7 @@ app ships its libraries stripped:
     #03 0x00000071a2c4f1d0 libproject_b_content.so+0x4c1f1d0 (9f2c...)
 
 This finds each module, unstripped, in the build folders given (an Android build's
-lib.unstripped, the Mac's or Linux's out folder), and asks Chromium's llvm-symbolizer for each
+lib.unstripped, a published version's symbols folder, the Mac's or Linux's out folder), and asks Chromium's llvm-symbolizer for each
 offset. A module whose build id differs from the frame's is said so, and left as it is: only
 the build the report came from has the right symbols.
 
@@ -26,9 +26,11 @@ FRAME = re.compile(r"^(\s*#\d+ 0x[0-9a-f]+ )(\S+)\+0x([0-9a-f]+)(?: \(([0-9a-f]+
 
 
 def find_module(name, folders):
-    """The module's unstripped file in one of folders: in lib.unstripped first, then anywhere."""
+    """The module's unstripped file in one of folders: in lib.unstripped first, then the Mac's
+    official out folder's name.unstripped, then the name itself."""
     for folder in folders:
-        for candidate in (os.path.join(folder, "lib.unstripped", name), os.path.join(folder, name)):
+        for candidate in (os.path.join(folder, "lib.unstripped", name), os.path.join(folder, name + ".unstripped"),
+                          os.path.join(folder, name)):
             if os.path.isfile(candidate):
                 return candidate
     return None
