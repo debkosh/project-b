@@ -114,6 +114,27 @@ onUnmounted(() => {
 </template>
 
 <style>
+/* The count at the corner of a shell's key while the site has saved logins: the shells'
+   keys carry it, each in its own place. */
+.ui-site-passwords-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  min-width: calc(13 * var(--capped-rem) / 16);
+  height: calc(13 * var(--capped-rem) / 16);
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0 0 1.5px var(--surface);
+  font-size: calc(9 * var(--capped-rem) / 16);
+  font-weight: 700;
+  line-height: calc(13 * var(--capped-rem) / 16);
+  text-align: center;
+  pointer-events: none;
+}
+
 /* As the save panel: 340px, hanging from the key. */
 .ui-site-passwords {
   display: flex;
