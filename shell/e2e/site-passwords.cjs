@@ -8,8 +8,10 @@
 // the key; another tab closes it; a waiting offer to save takes the key, with no badge. The
 // logins are brought as an import brings them, through the mock's own request; the mock
 // plays the device's check (personCheck) and keeps what was copied as a secret.
-// It leaves screenshots in build/e2e/site-passwords-<name>-<light|dark>.png.
-// Run: node shell/e2e/site-passwords.cjs   (from the repo root, after `npm run build` in shell/)
+// Every desktop shell draws them: give the shell's id, Standard's (pbshell) by default. The
+// count is a badge at the key's corner, or, where the shell writes it, words beside it.
+// It leaves screenshots in build/e2e/site-passwords-<name>[-<shell>]-<light|dark>.png.
+// Run: node shell/e2e/site-passwords.cjs [shell]   (from the repo root, after `npm run build` in shell/)
 
 const path = require('path');
 const { chromium } = require('playwright');
@@ -17,8 +19,12 @@ const lib = require('./lib.cjs');
 const { regions, settle, until } = lib;
 const check = (name, ok, detail) => lib.check(name, ok, detail);
 
+const shell = process.argv[2] || 'pbshell';
+// Standard's shots keep their names, which the docs and the README use.
+const named = (stem) => (shell === 'pbshell' ? stem : `${stem}-${shell}`);
+
 (async () => {
-  await lib.start(['-use=pbshell']);
+  await lib.start([`-use=${shell}`]);
   const many = Array.from({ length: 10 }, (_, i) => ({ Origin: 'https://many.example.net', Username: `user${i}@example.org`, Password: `many-${i}` }));
   await lib.fire('logins', JSON.stringify([
     { Origin: 'https://shop.example.com', Username: 'asha@example.org', Password: 'correct horse battery' },
@@ -29,21 +35,26 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   const browser = await chromium.launch();
   const w = await lib.openWindow(browser);
   const send = (msg) => fetch(`${lib.base}/shell/send`, { method: 'POST', body: JSON.stringify(msg) });
+  // At rest: a shell that keeps the keyboard in its address after Enter gives it up, as a
+  // press on the page does, so the key is seen as it is while the page is read.
   const go = async (url) => {
     await send({ t: 'navigate', text: url });
     await until(async () => (await regions()).tabs.some((t) => t.url === url));
+    await w.ui.locator('body').evaluate(() => document.activeElement?.blur());
   };
   const shoot = async (name) => {
     for (const scheme of ['light', 'dark']) {
       await w.page.emulateMedia({ colorScheme: scheme });
       await settle(w.page);
-      await w.page.screenshot({ path: path.join(lib.out, `site-passwords-${name}-${scheme}.png`) });
+      await w.page.screenshot({ path: path.join(lib.out, `site-passwords-${named(name)}-${scheme}.png`) });
     }
     await w.page.emulateMedia({ colorScheme: 'light' });
   };
   const key = w.ui.locator('[data-site-passwords-key]');
   const saveKey = w.ui.locator('[data-password-key]');
-  const badge = key.locator('.badge');
+  // The count the key shows, by itself or in its words: "2", "9+".
+  const badge = { innerText: async () => ((await key.innerText()).match(/9\+|\d+/) || [''])[0] };
+  const badgeEl = key.locator('.badge, .ui-site-passwords-badge');
   const html = () => w.ui.locator('body').innerHTML();
   const checks = async () => ((await regions()).personChecks || []).length;
   const passwords = ['correct horse battery', 'tulip-Harbor-42-violet', 'sibling-one'];
@@ -56,16 +67,29 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   check('with two logins saved for the site, the key shows with a badge saying 2', await until(() => key.isVisible()) && (await badge.innerText()) === '2', await badge.innerText().catch(() => ''));
   check('and is named "2 saved passwords for this site"', (await key.getAttribute('aria-label')) === '2 saved passwords for this site' && (await key.getAttribute('title')) === '2 saved passwords for this site', await key.getAttribute('aria-label'));
   // The badge sits at the button's lower right corner, clear of the key's glyph centre.
-  const at = await key.evaluate((k) => {
-    const box = (e) => e.getBoundingClientRect().toJSON();
-    return { button: box(k), badge: box(k.querySelector('.badge')), glyph: box(k.querySelector('svg')) };
-  });
-  const centre = { x: at.glyph.x + at.glyph.width / 2, y: at.glyph.y + at.glyph.height / 2 };
-  const corner = at.badge.x + at.badge.width / 2 > at.button.x + at.button.width / 2 && at.badge.y + at.badge.height / 2 > at.button.y + at.button.height / 2 &&
-    at.badge.right <= at.button.right + 4 && at.badge.bottom <= at.button.bottom + 4;
-  const clear = !(centre.x >= at.badge.left && centre.x <= at.badge.right && centre.y >= at.badge.top && centre.y <= at.badge.bottom);
-  check('the badge sits within the button\'s lower right corner and doesn\'t cover the key\'s centre', corner && clear, JSON.stringify(at));
+  if (await badgeEl.count()) {
+    const at = await key.evaluate((k) => {
+      const box = (e) => e.getBoundingClientRect().toJSON();
+      return { button: box(k), badge: box(k.querySelector('.badge, .ui-site-passwords-badge')), glyph: box(k.querySelector('svg')) };
+    });
+    const centre = { x: at.glyph.x + at.glyph.width / 2, y: at.glyph.y + at.glyph.height / 2 };
+    const corner = at.badge.x + at.badge.width / 2 > at.button.x + at.button.width / 2 && at.badge.y + at.badge.height / 2 > at.button.y + at.button.height / 2 &&
+      at.badge.right <= at.button.right + 4 && at.badge.bottom <= at.button.bottom + 4;
+    const clear = !(centre.x >= at.badge.left && centre.x <= at.badge.right && centre.y >= at.badge.top && centre.y <= at.badge.bottom);
+    check('the badge sits within the button\'s lower right corner and doesn\'t cover the key\'s centre', corner && clear, JSON.stringify(at));
+  } else {
+    check('the count is in the words beside the key, which say 2', (await badge.innerText()) === '2', await key.innerText());
+  }
   await shoot('key');
+  // Where the key is in the address field, the count waits while the address is being edited,
+  // and comes back once it isn't.
+  if (['pbshell', 'fxshell', 'mnshell'].includes(shell)) {
+    const field = w.ui.getByRole('textbox', { name: 'Address', exact: true }).or(w.ui.getByRole('combobox', { name: 'Address', exact: true }));
+    await field.focus();
+    check('while the address is being edited, the count waits', await until(async () => (await key.count()) === 0));
+    await w.ui.locator('body').evaluate(() => document.activeElement?.blur());
+    check('and is back once it isn\'t', await until(() => key.isVisible()));
+  }
   await go('https://www.example.org/');
   check('one login reads "1 saved password for this site"', await until(async () => (await key.getAttribute('aria-label').catch(() => '')) === '1 saved password for this site') && (await badge.innerText()) === '1', await key.getAttribute('aria-label').catch(() => ''));
   await go('https://many.example.net/');
@@ -95,7 +119,12 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   check('listing had the device check nobody', (await checks()) === 0);
   const panelAt = await panel.boundingBox();
   const keyAt = await key.boundingBox();
-  check('it hangs from the field\'s end, under the key', panelAt.y >= keyAt.y + keyAt.height && panelAt.x + panelAt.width >= keyAt.x + keyAt.width - 40 && panelAt.x < keyAt.x, JSON.stringify({ panelAt, keyAt }));
+  if (shell === 'tmshell') {
+    // Terminal's lists open over its prompt line, from the key's left edge.
+    check('it opens over the key, from its left edge', panelAt.y + panelAt.height <= keyAt.y && Math.abs(panelAt.x - keyAt.x) <= 8, JSON.stringify({ panelAt, keyAt }));
+  } else {
+    check('it hangs from the field\'s end, under the key', panelAt.y >= keyAt.y + keyAt.height && panelAt.x + panelAt.width >= keyAt.x + keyAt.width - 40 && panelAt.x < keyAt.x, JSON.stringify({ panelAt, keyAt }));
+  }
   await shoot('panel');
 
   // Show: the device's check, then the password in monospace, and the button is Hide.
@@ -191,7 +220,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await tell(doc, 'submitted', { form: 'F1', values: { f1: 'third', f2: 'third-one' } });
   await go('https://shop.example.com/account');
   const save = w.ui.getByRole('dialog', { name: 'Save password?' });
-  check('a waiting offer to save takes the key, with no badge', await until(() => save.isVisible(), 6000) && (await saveKey.isVisible()) && (await key.count()) === 0 && (await w.ui.locator('.field .badge').count()) === 0);
+  check('a waiting offer to save takes the key, with no badge', await until(() => save.isVisible(), 6000) && (await saveKey.isVisible()) && (await key.count()) === 0 && (await saveKey.locator('.badge, .ui-site-passwords-badge').count()) === 0);
   await save.getByRole('button', { name: 'Not now' }).click();
   check('answered, the key with the count is back', await until(async () => (await saveKey.count()) === 0 && (await key.isVisible()) && (await badge.innerText()) === '2'));
 

@@ -126,12 +126,17 @@ research papers).
   for the window's panel. Edit saves only while that check holds (`Manager.Edit`, which
   changes the row as an update does, so it syncs the same way), refuses a username another
   login of the same origin has, and the list sent again after a save ends no hold.
-  `shell/src/ui/SitePasswordsPanel.vue` hangs from the key. The state and the messages are in
+  `shell/src/ui/SitePasswordsPanel.vue` hangs from the key; since 2026-12-08 every desktop
+  shell draws the key and its panel, on `shell/src/sdk/sitePasswords.js`, with
+  `SitePasswordsPanel.svelte` for the Svelte shells: Curve's key beside Copy Address, a
+  count word beside Site in Minimal, Fox's key in its field and Terminal's on its prompt
+  line, each where its save key is, the two never showing together (shells.md, rule 36).
+  The state and the messages are in
   [shells.md](shells.md) (`sitePasswords`, `sitePasswordsList`, `sitePasswordShow`,
   `sitePasswordCopy`, `sitePasswordEdit`, `sitePasswordSave`, `sitePasswordsClosed`).
   Tests: `TestTheSitesSavedPasswordsAtTheKey` and `TestEditingASavedPasswordFromTheKeysPanel`
-  in `core/app`, `TestEditingALogin` in `core/passwords`, `shell/e2e/site-passwords.cjs` on
-  the mock engine.
+  in `core/app`, `TestEditingALogin` in `core/passwords`, `shell/e2e/site-passwords.cjs
+  [shell]` on the mock engine, and `shell-contract.cjs` rule 36 in every desktop shell.
 - **On a phone, 2026-12-01**, in the Mobile shell: the site sheet, from a tap on the lock,
   has a Passwords row with the site's count while it has some (`SiteSheet.svelte`, from
   `sitePasswords`), which opens the same list as a sheet, `SitePasswordsSheet.svelte`: Show,

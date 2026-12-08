@@ -44,6 +44,7 @@ const rules = {
   33: 'The Site settings control opens a panel over the page, a dialog named Site settings for the site\'s host, with a switch named Ad blocker, a switch named Sparks with the names of the sparks that run on the page, a choice of Links to other sites, Allow or Block, and a switch named Use HTTP/3 for an https site, each Go\'s and each changing Go\'s setting; a change that applies when the page loads again says so, with a Reload button; Escape closes it; a popup Links to other sites closed shows in the address field as a button named by its count, which opens the panel; a pop-up opened with no tap closes and counts too, under the panel\'s choice of Pop-ups, Block by default or Allow, beside Open it, which opens the last one in a tab',
   34: 'On a desktop, a press on a page\'s field with saved logins shows a menu named Saved passwords for the site, under the field, as the shell\'s own area over the page, with each login by its username and no password; a press on one after its first half second fills it, and the menu goes; Escape takes it away with nothing filled',
   35: 'On a desktop, a sign-in that went through brings a control named Save password, with a dialog named Save password? open: the username in a text box named Username, Save, Not now and Never for this site, and no password; Save saves the login, and both go',
+  36: 'On a desktop, a site with saved logins shows a control in the address area named "N saved passwords for this site", whose press opens a dialog named Passwords for the site, as the shell\'s own area over the page, with a row per login by its username and no password, and Manage passwords…, which opens Settings',
   32: 'A page that failed to load, has a bad certificate or is a dangerous site\'s is covered by an alert with Go\'s sentence and its actions as buttons; Try again loads it again, Turn off HTTP/3 for this site on a QUIC failure does so and loads it again, Go back leaves a dangerous site, and Open anyway opens it, a dangerous one with a control named Dangerous · Site settings, or, in a shell with no site control yet, an address field named Dangerous; a site with only http brings Go\'s http alert, Go back first, and Continue to site opens it over http, its site panel then saying it is Allowed without HTTPS until a day, with Remove, which forgets it',
 };
 
@@ -1197,6 +1198,45 @@ const noNoticeYet = {
         await until(async () => (await list.count()) === 0);
       } catch (e) {
         rule(35, 'its checks ran to their end', false, e.message.split('\n')[0]);
+      }
+    }
+
+    // 36. A site's saved passwords at a key in the address area. Every desktop shell draws it:
+    // without it a site's logins are only in Settings. A phone's is its site sheet's Passwords
+    // row, which site-passwords-mobile.cjs checks.
+    if (shell.phone) {
+      rule(36, 'a phone lists the site\'s saved passwords in its site sheet (site-passwords-mobile.cjs)', true);
+    } else {
+      try {
+        await lib.fire('logins', JSON.stringify([
+          { Origin: 'https://count.test', Username: 'count-one', Password: 'count-secret-1' },
+          { Origin: 'https://count.test', Username: 'count-two', Password: 'count-secret-2' },
+        ]));
+        const tab = (await regions()).active;
+        await fire('navigate', 'https://count.test/', { tab });
+        await until(async () => (await regions()).tabs.some((t) => t.id === tab && t.url === 'https://count.test/' && !t.loading));
+        // At rest, as while the page is read: a count in the address field waits while the
+        // address is being edited.
+        await ui.locator('body').evaluate(() => document.activeElement?.blur());
+        const key = ui.getByRole('button', { name: '2 saved passwords for this site', exact: true });
+        rule(36, 'a site with saved logins shows a control named "2 saved passwords for this site"', await until(() => key.isVisible(), 8000));
+        await key.click();
+        const panel = ui.getByRole('dialog', { name: 'Passwords for count.test' });
+        const rows = panel.locator('.ui-site-passwords-row');
+        rule(36, 'a press opens a dialog named "Passwords for count.test", with a row per login', await until(async () => (await rows.count()) === 2));
+        const html = await ui.locator('body').innerHTML();
+        rule(36, 'with each username and no password', (await panel.innerText()).includes('count-one') && (await panel.innerText()).includes('count-two') && !html.includes('count-secret'));
+        rule(36, 'and is the shell\'s own area over the page', await until(async () => {
+          const at = await panel.boundingBox();
+          const shellFrame = await page.locator('iframe.shell').boundingBox();
+          return (await regions({ x: at.x - shellFrame.x + 20, y: at.y - shellFrame.y + 20 })).hit === 'shell';
+        }));
+        await panel.getByRole('button', { name: 'Manage passwords…' }).click();
+        rule(36, 'Manage passwords… opens Settings, and the dialog goes', (await settingsShown()) && (await until(async () => (await panel.count()) === 0)));
+        await closeSettings();
+      } catch (e) {
+        await page.screenshot({ path: path.join(__dirname, `../../build/e2e/contract-36-failed-${id}.png`) }).catch(() => {});
+        rule(36, 'its checks ran to their end', false, e.message.split('\n').filter((l) => l.trim()).slice(0, 1).concat(e.message.split('\n').filter((l) => l.trim()).slice(-4)).join(' | '));
       }
     }
 
