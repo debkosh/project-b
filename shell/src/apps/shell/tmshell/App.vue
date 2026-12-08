@@ -3,6 +3,7 @@ import { computed, watchEffect } from 'vue';
 import PaneTree from './PaneTree.vue';
 import MenuBar from '@/ui/MenuBar.vue';
 import PageMenu from '@/ui/PageMenu.vue';
+import PasswordOffer from '@/ui/PasswordOffer.vue';
 import { findBar } from '@/ui/find.js';
 import PromptLine from './PromptLine.vue';
 import TopStrip from './TopStrip.vue';
@@ -72,6 +73,9 @@ connect({
     </div>
     <div v-show="!pageFull" class="band across"></div>
     <PageMenu />
+    <!-- The saved logins Go offers at a page's field, under it: in this shell's ink, square,
+         its rows as its other lists', without the key. -->
+    <PasswordOffer class="tm-offer" />
   </div>
 </template>
 
@@ -157,4 +161,35 @@ connect({
 }
 
 /* A word button, hairline and square-cornered as the strip's chips are. */
+
+/* The saved passwords list, as this shell's other lists: square, 24px rows in the line's
+   monospace, the current one tinted, and no key. */
+.tm-offer.password-offer,
+.tm-offer.password-offer .ui-menu-item {
+  border-radius: 0;
+}
+
+.tm-offer.password-offer {
+  padding: 4px 0;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+.tm-offer.password-offer .login,
+.tm-offer.password-offer .made {
+  min-height: 24px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.tm-offer.password-offer .login {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.tm-offer.password-offer .login .key {
+  display: none;
+}
+
+.tm-offer.password-offer .for {
+  grid-column: 1 / 3;
+}
 </style>
