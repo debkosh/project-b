@@ -2862,14 +2862,16 @@ def action_checks():
         deadline = time.time() + 5
         while not page_has() and time.time() < deadline:
             time.sleep(0.1)
-        check("focus.nextPane moves the keyboard to the page", page_has())
-        if not page_has():
+        moved = page_has()
+        check("focus.nextPane moves the keyboard to the page", moved)
+        if not moved:
             key_evidence()
         real_key("shift+f6")  # does: focus.previousPane
         deadline = time.time() + 5
         while page_has() and time.time() < deadline:
             time.sleep(0.1)
-        check("focus.previousPane moves it back to the shell", not page_has() and bool(app.js("document.hasFocus()")))
+        # Only after F6 moved it: with the keyboard still in the shell this passed on no key at all.
+        check("focus.previousPane moves it back to the shell", moved and not page_has() and bool(app.js("document.hasFocus()")))
     run("address.focus")
     check("address.focus gives the address bar the keyboard", bool(app.wait("document.activeElement&&document.activeElement.matches('input')", 5)))
     app.cmd("key", "escape")
