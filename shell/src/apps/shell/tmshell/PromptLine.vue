@@ -7,6 +7,7 @@ import { hasSite, openSiteSettings, siteMark } from '@/sdk/sites.js';
 import { heirAsked } from './panes.js';
 import { prompt } from './prompt.js';
 import { openLine } from './newTabLines.js';
+import SaveKey from './SaveKey.vue';
 
 // The foot of the window: back, forward and reload for the active pane, then its address
 // after a prompt mark. Typing asks Go for suggestions, listed above the line. On a new tab
@@ -179,6 +180,7 @@ watch(
     >
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M1 3h4M8 3h3M1 9h2M6 9h5"/><rect x="5" y="1.5" width="3" height="3"/><rect x="3" y="7.5" width="3" height="3"/></svg>
     </button>
+    <SaveKey />
     <!-- One of our tabs, such as settings, has nothing to type: its title, after the mark. -->
     <span v-if="ours" class="field ours"><span class="mark" aria-hidden="true">&gt;</span><span class="page-name">{{ tabLabel(activeTab) }}</span></span>
     <form v-else class="field" @submit.prevent="go()">
