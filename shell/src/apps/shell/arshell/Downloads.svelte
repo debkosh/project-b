@@ -1,5 +1,7 @@
 <script>
   import { clearDownloads, downloadAction, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { SvelteSet } from 'svelte/reactivity';
+  import DownloadDetails from '@/ui/DownloadDetails.svelte';
   import { cutMiddle, nameParts } from '@/ui/downloads.js';
   import { pushEscape } from '@/ui/escape.js';
 
@@ -9,6 +11,10 @@
   let open = $state(false);
   let button = $state();
   let at = $state({ left: 0, top: 0, bottom: 0, up: false });
+
+  // The rows opened out at their Details control, by id.
+  const opened = new SvelteSet();
+  const toggle = (id) => (opened.has(id) ? opened.delete(id) : opened.add(id));
 
   const running = $derived(go.downloads.filter((d) => d.state === 'progress'));
   const progress = $derived.by(() => {
@@ -107,20 +113,28 @@
             <div class="status">{status(d)}</div>
             <div class="actions">
               {#if d.state === 'done'}
-                <button type="button" class="text-button quiet" onclick={() => downloadAction(d.id, 'open')}>Open</button>
-                <button type="button" class="text-button quiet" onclick={() => downloadAction(d.id, 'reveal')}>Show in Finder</button>
+                <!-- Icons, so the name has the row: Open, an arrow out; Show in Finder, a folder. -->
+                <button type="button" class="g-icon act" aria-label="Open" title="Open" onclick={() => downloadAction(d.id, 'open')}>
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 8 8M12 9.5v4H2.5V4h4" /></svg>
+                </button>
+                <button type="button" class="g-icon act" aria-label="Show in Finder" title="Show in Finder" onclick={() => downloadAction(d.id, 'reveal')}>
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 3.75h4.5l1.5 1.5h6.5v7.5H1.75z" /></svg>
+                </button>
               {:else if d.state === 'progress'}
                 <button type="button" class="text-button quiet" onclick={() => downloadAction(d.id, d.paused ? 'resume' : 'pause')}>{d.paused ? 'Resume' : 'Pause'}</button>
                 <button type="button" class="text-button quiet" onclick={() => downloadAction(d.id, 'cancel')}>Cancel</button>
               {:else}
                 <!-- No Retry where trying again can't help: a protected video, a format not read. -->
                 {#if !d.noRetry}<button type="button" class="text-button quiet" onclick={() => downloadAction(d.id, 'retry')}>Retry</button>{/if}
-                <button type="button" class="text-button quiet" onclick={() => downloadAction(d.id, 'copyLink')}>Copy link</button>
               {/if}
+              <button type="button" class="g-icon more" aria-expanded={opened.has(d.id)} aria-controls="download-details-{d.id}" aria-label="Details of {d.name}" title="Details" onclick={() => toggle(d.id)}>
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3" /></svg>
+              </button>
               <button type="button" class="g-icon remove" aria-label="Remove {d.name} from the list" title="Remove from the list" onclick={() => downloadAction(d.id, 'remove')}>
                 <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m2 2 6 6M8 2 2 8" /></svg>
               </button>
             </div>
+            {#if opened.has(d.id)}<DownloadDetails {d} id="download-details-{d.id}" />{/if}
           </li>
         {/each}
       </ul>
@@ -243,5 +257,13 @@
     height: 26px;
     padding: 0 8px;
     font-size: 12px;
+  }
+
+  .more svg {
+    transition: transform 0.15s;
+  }
+
+  .more[aria-expanded='true'] svg {
+    transform: rotate(180deg);
   }
 </style>
