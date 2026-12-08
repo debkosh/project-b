@@ -4127,9 +4127,13 @@ def holds():
             x, y = (left + right) // 2, (top + bottom) // 2
             adb("shell", "input", "swipe", str(x), str(y), str(x), str(y - 300), "250")
             check(shell + ": a swipe up along the bar opens the switcher", until(lambda: find("shell", label="Close Page A")) is not None)
+            # The bar is the Tabs page's then: no address to see or edit (docs/ux-guide.md, The phone).
+            # No field at all: with one tab, the switcher's search waits behind its button; and
+            # the web shell's field isn't labelled Address to the driver, so it is found by kind.
+            check(shell + ": the Tabs page shows no address and leaves no field focused",
+                  until(lambda: find("shell", kind=FIELD) is None, 5) and not keyboard_shown(), str(find("shell", kind=FIELD)))
             key(4)
             until(lambda: find("shell", label="Close Page A") is None, 5)
-
             long_press(middle(see_named("page", "to b")))
             tap(middle(see_named("shell", "In group")))
             strip_tab = until(lambda: find("shell", label=lambda l: (l or "").startswith("Go to ")))
@@ -4190,6 +4194,32 @@ def holds():
                          if n.get("content-desc") or n.get("text")][:30]
             check(shell + ": its Rename names the group, the switcher back", renamed, shown or "")
             key(4)
+
+            # The count stays live while the address is edited; tapped then, it ends the edit.
+            # With the bar on top: at the foot the keyboard going moves the count from under
+            # the tap, which only closes the keyboard (as before this check, 2026-12-08).
+            # On a fresh profile, with Page A its one tab, so the switcher's search waits behind its button.
+            clear_data()
+            use_shell(shell)
+            prefs = profile_json("prefs.json")
+            prefs["addressBarPosition"] = "top"
+            profile_file("prefs.json", prefs)
+            launch()
+            go(BASE + "/a")
+            see("page", label="to b")
+            tap(middle(see("shell", kind=FIELD)))
+            until(keyboard_shown, 5)
+            type_text("half")
+            press("Tabs")
+            check(shell + ": the count tapped mid-edit opens Tabs with the edit ended, the keyboard down",
+                  until(lambda: find("shell", label="Close Page A")) is not None
+                  and until(lambda: not keyboard_shown() and find("shell", kind=FIELD, focused="true") is None, 5)
+                  and find("shell", kind=FIELD) is None, str(find("shell", kind=FIELD)))
+            shot("66-tabs-mid-edit-" + shell)
+            key(4)
+            until(lambda: find("shell", label="Close Page A") is None, 5)
+            # The next shell starts as this one did, with the bar where it was.
+            clear_data()
         except TimeoutError:
             stopped_here("holds", "holds-" + shell)
             raise
