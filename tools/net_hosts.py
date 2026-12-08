@@ -18,6 +18,7 @@ through the network service.
 import fnmatch
 import ipaddress
 import json
+import glob
 import os
 import re
 import sys
@@ -207,8 +208,12 @@ def findings(path):
 
 
 def main(paths):
+    """Each path is a net log, or a folder of them (its *.json)."""
     bad = 0
+    files = []
     for path in paths:
+        files += sorted(glob.glob(os.path.join(path, "*.json"))) if os.path.isdir(path) else [path]
+    for path in files:
         for host, event in sorted(findings(path).items()):
             print(f"{path}: {host}: {event}")
             bad += 1
