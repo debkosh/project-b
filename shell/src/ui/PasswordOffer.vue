@@ -1,8 +1,8 @@
 <script setup>
 import { hostName } from '@/names.js';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { send, state } from '@/sdk/vue.js';
-import { pageRect } from '@/sdk/regions.js';
+import { state } from '@/sdk/vue.js';
+import { dismissOffer, escapeOffer, generatedFor, generatePasswords, managePasswords, offerPicks, offerShowing, overOffer, placeOffer, shortHost } from '@/sdk/passwords.js';
 import { pushEscape } from '@/ui/escape.js';
 import LineIcon from '@/ui/LineIcon.vue';
 
@@ -23,11 +23,7 @@ import LineIcon from '@/ui/LineIcon.vue';
 // the current one, and Escape goes back to the list. Go fills only what it made: a pick
 // names the kind.
 
-// The offer, when its tab's page shows in this window.
-const offer = computed(() => {
-  const o = state.passwordOffer;
-  return o && pageRect(Number(o.tab)) ? o : null;
-});
+const offer = computed(() => offerShowing(state));
 // The page's own host, for a field in a frame of another site: the list says both.
 const pageHost = computed(() => {
   const tab = offer.value && state.tabs.find((t) => t.id === Number(offer.value.tab));
@@ -37,28 +33,19 @@ const pageHost = computed(() => {
     return '';
   }
 });
-// A long host keeps its two ends, where the site is, and loses its middle.
-// What fits the narrowest list beside "saved for".
-const short = (host) => (host.length > 24 ? `${host.slice(0, 9)}…${host.slice(-14)}` : host);
 
 const el = ref(null);
 const pos = ref({ left: 0, top: 0, width: 0 });
-// A press in its first half second is no pick: a page can't bring the list up under a
-// press already on its way.
-let since = 0;
+const picks = offerPicks();
 let pop = null;
 
 async function place() {
-  const o = offer.value;
-  const page = o && pageRect(Number(o.tab));
-  if (!page) return;
-  const width = Math.min(Math.max(o.box.w, 260), 380);
-  const left = Math.max(4, Math.min(page.left + o.box.x, window.innerWidth - width - 4));
-  pos.value = { left, top: page.top + o.box.y + o.box.h + 4, width };
+  const at = placeOffer(offer.value);
+  if (!at) return;
+  pos.value = at;
   await nextTick();
-  const r = el.value?.getBoundingClientRect();
-  // With no room under the field, over it.
-  if (r && r.bottom > window.innerHeight - 4) pos.value = { left, top: Math.max(4, page.top + o.box.y - r.height - 4), width };
+  const h = el.value?.getBoundingClientRect().height;
+  if (h) pos.value = placeOffer(offer.value, h) || pos.value;
 }
 
 watch(
@@ -67,53 +54,29 @@ watch(
     pop?.();
     pop = null;
     if (!id) return;
-    since = performance.now();
-    pop = pushEscape(escape);
+    picks.shown();
+    pop = pushEscape(() => escapeOffer(offer.value));
     place();
   },
   { immediate: true },
 );
 
-function dismiss() {
-  if (offer.value) send({ t: 'passwordDismiss', offer: offer.value.id });
-}
-// Escape in the generated passwords goes back to the list; in the list, it takes it away.
-function escape() {
-  if (offer.value?.generating) send({ t: 'passwordGenerateBack', offer: offer.value.id });
-  else dismiss();
-}
-
-// What Go generated for this offer, while the list shows it. Each new set has its own
-// half second before a press on it picks, as the list has.
-const generated = computed(() => (offer.value?.generating && state.passwordGenerated?.offer === offer.value.id ? state.passwordGenerated : null));
+const generated = computed(() => generatedFor(state, offer.value));
 watch(generated, (g) => {
-  if (g) since = performance.now();
+  if (g) picks.shown();
   place();
 });
-const generate = (length = 0) => send({ t: 'passwordGenerate', offer: offer.value.id, length });
-function pickKind(k) {
-  if (performance.now() - since < 500) return;
-  send({ t: 'passwordGeneratePick', offer: offer.value.id, kind: k.kind });
-}
-function pick(login) {
-  if (performance.now() - since < 500) return;
-  send({ t: 'passwordPick', offer: offer.value.id, login: login.id });
-}
-function manage() {
-  dismiss();
-  send({ t: 'passwordsManage' });
-}
-// The list has one current login, whichever of the field's arrow keys and the pointer
-// moved last: Go keeps it (offer.at), so Enter in the field fills the one the pointer is
-// over too. A pointer that only lies there while a key moves says nothing.
-function over(i) {
-  if (offer.value.at !== i) send({ t: 'passwordAt', offer: offer.value.id, at: i });
-}
+const generate = (length = 0) => generatePasswords(offer.value, length);
+const pickKind = (k) => picks.pickKind(offer.value, k);
+const pick = (login) => picks.pick(offer.value, login);
+const manage = () => managePasswords(offer.value);
+const over = (i) => overOffer(offer.value, i);
+const short = shortHost;
 
 // A press on the shell outside it takes it away. A press on the page is the page's, and
 // its form script tells Go, which takes it away.
 function onOutside(e) {
-  if (offer.value && el.value && !el.value.contains(e.target)) dismiss();
+  if (offer.value && el.value && !el.value.contains(e.target)) dismissOffer(offer.value);
 }
 window.addEventListener('pointerdown', onOutside, true);
 window.addEventListener('resize', place);
@@ -189,28 +152,29 @@ function onKey(e) {
   </div>
 </template>
 
-<style scoped>
+<style>
+/* Not scoped: the Svelte shells' PasswordOffer.svelte draws the same list with these. */
 .password-offer {
   position: fixed;
   box-sizing: border-box;
   z-index: 40;
 }
 
-.whose {
+.password-offer .whose {
   padding: 6px 12px 8px;
   color: var(--muted);
   font-size: calc(12rem / 16);
   line-height: calc(16rem / 16);
 }
 
-.whose b {
+.password-offer .whose b {
   color: var(--text);
   font-weight: 600;
 }
 
 /* A login: the key, the username and the password's dots on one line; and where it was
    saved for, when that isn't here, on a line of its own under the username, the row's width. */
-.login {
+.password-offer .login {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;
   column-gap: 10px;
@@ -224,38 +188,38 @@ function onKey(e) {
 
 /* One current login, drawn as a row under the pointer is: the one the field's arrow keys
    or the pointer moved to last. A row the pointer only lies on isn't it. */
-.login:hover:not(.at) {
+.password-offer .login:hover:not(.at) {
   background: none;
 }
 
-.login.at {
+.password-offer .login.at {
   background: var(--accent-tint);
 }
 
-.key {
+.password-offer .key {
   color: var(--icon);
 }
 
-.name,
-.for {
+.password-offer .name,
+.password-offer .for {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.for {
+.password-offer .for {
   grid-column: 2 / 4;
   font-size: calc(12rem / 16);
   line-height: calc(16rem / 16);
 }
 
-.none,
-.dots {
+.password-offer .none,
+.password-offer .dots {
   color: var(--muted);
 }
 
 /* The generated passwords' heading: Generate, then − length + and ↻ at its end. */
-.generate-head {
+.password-offer .generate-head {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -264,11 +228,11 @@ function onKey(e) {
   font-size: calc(12rem / 16);
 }
 
-.generate-title {
+.password-offer .generate-title {
   flex: 1;
 }
 
-.step {
+.password-offer .step {
   width: 24px;
   height: 24px;
   color: var(--accent);
@@ -276,7 +240,7 @@ function onKey(e) {
   font-size: calc(15rem / 16);
 }
 
-.generate-length {
+.password-offer .generate-length {
   min-width: 2ch;
   color: var(--text);
   font-size: calc(13rem / 16);
@@ -285,7 +249,7 @@ function onKey(e) {
 
 /* A kind: 32px, the password in monospace so l, 1, I, 0 and O differ, all of it there,
    and its tag muted at the end. */
-.made {
+.password-offer .made {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -294,15 +258,15 @@ function onKey(e) {
   text-align: left;
 }
 
-.made:hover:not(.at) {
+.password-offer .made:hover:not(.at) {
   background: none;
 }
 
-.made.at {
+.password-offer .made.at {
   background: var(--accent-tint);
 }
 
-.made-password {
+.password-offer .made-password {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -310,7 +274,7 @@ function onKey(e) {
   font-size: calc(13rem / 16);
 }
 
-.made-tag {
+.password-offer .made-tag {
   flex: none;
   color: var(--muted);
   font-size: calc(12rem / 16);

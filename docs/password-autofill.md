@@ -57,7 +57,9 @@ research papers).
     (`insecure`), and the list carries one line over the logins: what is filled there
     could be read on the way. It is the address field's own "Not secure" rule, localhost
     included.
-  - **The shells.** Standard: `PasswordOffer.vue`, the design system's floating menu under
+  - **The shells.** What every shell does with the offer is in `shell/src/sdk/passwords.js`:
+    the offer showing, where the list goes, the half second before a press picks, and the
+    answers. Standard: `ui/PasswordOffer.vue`, the design system's floating menu under
     the field. Mobile: `PasswordBar.svelte`, chips in a bar over the foot of the page,
     above the keyboard when it is up. The state and the messages are in
     [shells.md](shells.md) (`passwordOffer`, `passwordPick`, `passwordAt`,
