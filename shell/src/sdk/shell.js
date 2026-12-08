@@ -110,6 +110,9 @@ export const state = {
   // has just made the bookmark id; null until the first. Each ask is a new object, so a
   // shell that closed the panel sees the next.
   bookmarkPanel: null,
+  // The question Go asks this window before a big folder's Open all, {id, count, title,
+  // line, yes} (bookmarks.js, openFolder); null until the first. Each is a new object.
+  openFolderAsk: null,
   // The search engine typed words go to, {id, name}, for a field's placeholder.
   searchEngine: { id: '', name: '' },
   // The dialogs pages wait on, oldest first, each {id, tab, kind, title, message,
@@ -186,7 +189,7 @@ export const state = {
 
 // The messages that are only state: each sets the fields it carries, whole. The one
 // exception is tabs, whose tabs carry no favicon: each keeps the one it had (below).
-const updates = new Set(['theme', 'windowColor', 'controls', 'keys', 'workspaces', 'update', 'crashLog', 'tabLayout', 'addressBarPosition', 'extensions', 'profileData', 'contextMenu', 'downloads', 'dialogs', 'prefs', 'find', 'pageFullScreen', 'welcome', 'searchEngine', 'permissionPrompts', 'openSites', 'bookmarks', 'bookmarkPanel', 'pins', 'menu', 'barMenu', 'passwordOffer', 'passwordSave', 'passwordSaveShown', 'bookmarkedTabs', 'sitePasswords', 'sitePasswordsList', 'translateLanguages']);
+const updates = new Set(['theme', 'windowColor', 'controls', 'keys', 'workspaces', 'update', 'crashLog', 'tabLayout', 'addressBarPosition', 'extensions', 'profileData', 'contextMenu', 'downloads', 'dialogs', 'prefs', 'find', 'pageFullScreen', 'welcome', 'searchEngine', 'permissionPrompts', 'openSites', 'bookmarks', 'bookmarkPanel', 'openFolderAsk', 'pins', 'menu', 'barMenu', 'passwordOffer', 'passwordSave', 'passwordSaveShown', 'bookmarkedTabs', 'sitePasswords', 'sitePasswordsList', 'translateLanguages']);
 
 const listeners = [];
 

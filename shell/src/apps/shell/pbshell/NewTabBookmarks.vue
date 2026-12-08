@@ -10,7 +10,7 @@ import { useTints } from '@/ui/useTints.js';
 // The new tab's bookmarks, under the command box (docs/bookmark-folders.md, "Where bookmarks
 // show"), in the Tiles density: the top folder as tiles, its folders first, each folder a
 // tile with a folder mark, as every density's is (docs/design-system.md). A folder opens in place, in a panel under its row, with its own folders and
-// bookmarks and Open all as a group; a bookmark loads where the box's rows do.
+// bookmarks and Open all in a group; a bookmark loads where the box's rows do.
 
 const top = computed(() => inFolder(state.bookmarks, ''));
 // The folder whose tile is open, and the one its panel shows: it or a folder in it.
@@ -93,7 +93,7 @@ const label = (e) => e.title || (e.kind === 'folder' ? 'Folder' : host(e.url));
               </template>
               <span class="count">{{ bookmarksUnder(state.bookmarks, at) }}</span>
             </nav>
-            <button type="button" class="text-button" :disabled="!marks.length" @click="openGroup(marks.map((m) => m.url), trail[trail.length - 1].title)">Open all as a group</button>
+            <button type="button" class="text-button" :disabled="!marks.length" @click="openGroup(trail[trail.length - 1].id)">Open all in a group</button>
           </div>
           <div v-if="shown.length" class="tiles inner">
             <button

@@ -853,7 +853,7 @@ tab page does, `history` alone for the sites and `closed` alone for the closed t
   once, and a row reopens that tab in the new tab's place.
 - **Bookmarks,** while `bookmarksNewTab` is on: the top folder, two rows at most, with All
   bookmarks for the rest. A folder is a square with a folder mark and opens in place, its
-  path in the heading; in Standard the heading then has Open all as a group.
+  path in the heading; in Standard the heading then has Open all in a group.
 
 The shapes are fixed, in the density chosen (the pref `density`, shared with the phone;
 Settings, Appearance): Compact's 30px squares, Tiles' 56px, List's one-line rows. In

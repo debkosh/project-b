@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import CrashNotice from './CrashNotice.vue';
 import FindBar from '@/ui/FindBar.vue';
 import PageDialog from '@/ui/PageDialog.vue';
+import OpenFolderAsk from './OpenFolderAsk.vue';
 import UpdateNotice from './UpdateNotice.vue';
 import PageNotice from '@/ui/PageNotice.vue';
 import CommandBox from './CommandBox.vue';
@@ -24,6 +25,7 @@ const shown = computed(() => !state.pageFullScreen && isNewTab(activeTab.value))
       <PageNotice v-if="activeTab.notice" v-shell :tab="activeTab" />
       <FindBar />
       <PageDialog />
+      <OpenFolderAsk />
       <UpdateNotice />
     </div>
   </div>
