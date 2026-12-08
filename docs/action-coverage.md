@@ -4,7 +4,7 @@ Every action a person can take, where the app offers it, and the tests that do i
 `tools/action_coverage.py` from the code; `tools/test.sh mock` fails while an action has no
 test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 
-**264 actions and messages, 256 with a test, 8 exempt with a reason, 0 with none; 28 of Go's actions done by no test of the real app.**
+**266 actions and messages, 258 with a test, 8 exempt with a reason, 0 with none; 28 of Go's actions done by no test of the real app.**
 
 ## Go's actions: the menu bar, keys and the shells' own menus
 
@@ -117,7 +117,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `askNotifications` | page:welcome | yes | `drive_android.py` |
 | `back` | arshell, mkshell | **no** | `fullscreen_test.go` |
 | `backCloses` | mkshell, mwshell | **no** | exempt: not a person's action: the Mobile shell tells the engine whether the back key closes something of its own |
-| `bookmark` | mkshell | **no** | `bookmark_folders_test.go`, `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs` and 1 more |
+| `bookmark` | mkshell | **no** | `bookmark_folders_test.go`, `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs` and 2 more |
 | `cancelImport` | ui | **no** | `imports_extensions_test.go` |
 | `cancelUpdate` | fxshell, page:settings | **no** | `settings_messages_test.go` |
 | `captureTab` | mwshell | **no** | `thumbs_test.go` |
@@ -185,6 +185,8 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `notificationsOffered` | mkshell, mwshell | **no** | `download_offer_test.go` |
 | `open` | page:bookmarks, page:history, page:picker | **no** | `events_test.go`, `pages_test.go`, `picker_test.go` |
 | `openAccess` | ui | **no** | `imports_test.go` |
+| `openFolder` | mkshell | **no** | `open_folder_test.go`, `mwshell-holds.cjs`, `pbshell-bookmarks.cjs` |
+| `openFolderAnswer` | mkshell | **no** | `open_folder_test.go`, `mwshell-holds.cjs`, `pbshell-bookmarks.cjs` |
 | `openHelp` | page:settings | **no** | `help_settings_test.go`, `password-settings.cjs` |
 | `openInWorkspace` | page:settings | **no** | `app_test.go` |
 | `openWorkspaceSettings` | mkshell, mwshell | **no** | `mwshell-holds.cjs` |
@@ -220,7 +222,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `retryUpdate` | fxshell, page:settings | **no** | `settings_messages_test.go` |
 | `run` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `settings_prepare_test.go`, `check_clipboard.py`, `drive_first_app.py` |
 | `save` | page:report | **no** | `downloads_test.go`, `report_page_test.go`, `crash-report.cjs`, `download-details.cjs` |
-| `saveBookmark` | mkshell | **no** | `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs` |
+| `saveBookmark` | mkshell | **no** | `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs`, `pbshell-bookmarks.cjs` |
 | `search` | page:history | **no** | `pages_test.go` |
 | `setAddressBarPosition` | page:settings | **no** | `settings_messages_test.go`, `mwshell-holds.cjs` |
 | `setAutoUpdate` | page:settings, page:welcome | **no** | `app_test.go` |
