@@ -475,6 +475,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val page = tab?.optString("page") ?: ""
         if (page.isNotEmpty() && editing) leave()
         ours.visibility = if (page.isNotEmpty()) VISIBLE else GONE
+        // While the switcher is open the bar is the Tabs page's: no address, nothing to edit,
+        // the count pressed to go back to the tab, and ⋯ (docs/ux-guide.md, The phone). The
+        // pill keeps its room, so nothing moves as the switcher opens and closes.
+        pill.visibility = if (sheet == "switcher") INVISIBLE else VISIBLE
         // A tab with nothing in it shows the new tab page, behind what is typed in the address.
         val blank = tab != null && url.isEmpty() && page.isEmpty() && !tab.optBoolean("loading") && !full()
         if (blank && newTabShown != tab!!.getLong("id")) {
@@ -537,6 +541,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
         count.count = tabs.size
         count.isSelected = sheet == "switcher"
+        count.invalidate()
         paint()
         val group = activeGroup()
         strip.visibility = if (group != null) VISIBLE else GONE
@@ -1682,7 +1687,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
     }
 
-    /** The tab count: a rounded square with the number of tabs, :D past 99, as Chrome has it. */
+    /** The tab count: a rounded square with the number of tabs, :D past 99, as Chrome has it;
+     *  filled with the accent, pressed, while the switcher is open. */
     private inner class CountButton(context: Context) : IconButton(context, "", "Tabs") {
         var count = 0
             set(v) { field = v; invalidate() }
@@ -1697,10 +1703,11 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             val side = dpf(20)
             val cx = width / 2f
             val cy = height / 2f
-            box.color = color
+            box.color = if (isSelected) palette.accent else color
+            box.style = if (isSelected) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
             box.strokeWidth = dpf(1.5)
             canvas.drawRoundRect(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2, dpf(5), dpf(5), box)
-            digits.color = color
+            digits.color = if (isSelected) palette.onAccent else color
             digits.textSize = dpf(11)
             canvas.drawText(if (count > 99) ":D" else count.toString(), cx, cy - (digits.descent() + digits.ascent()) / 2, digits)
         }
