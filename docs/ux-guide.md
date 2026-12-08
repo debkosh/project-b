@@ -110,6 +110,12 @@ guide has the rules every feature follows.
   ([shells.md](shells.md#bars-that-hide-on-scroll)): they slide away as the page scrolls down
   and come back on a scroll up, as phone browsers do. 2026-11-19, over always shown and hiding
   once the page loads: "ok with you".
+- **The Tabs page owns the bar.** While Tabs is open, the bar, on top or at the foot, shows no
+  address and nothing to edit: the pill's place is empty, the count is drawn pressed and takes
+  the person back to their tab, and ⋯ stays. Opening Tabs mid-edit ends the edit and the
+  keyboard goes; it comes up only for Search tabs, and a new address starts from +, a new tab.
+  2026-12-08: "when in tabs page why current url and editing allowed which doesnot make sense
+  right"; the look, ux.
 - **Our pages are tabs**, decided 2026-11-14 ([windows.md](windows.md#our-own-pages-are-tabs-decided-2026-11-14)).
 - **Our own pages pinch, and never zoom by themselves.** A person who needs bigger words can
   pinch Settings and the rest as they pinch a web page, and Android's display size makes the
