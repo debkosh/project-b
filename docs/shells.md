@@ -601,6 +601,14 @@ it there; a phone shell may be left out of a rule for a desktop feature.
     Never for this site, each `passwordSaveAnswer`. Escape or a press outside only closes the
     dialog, and the control brings it back. Drawn with `@/ui/PasswordSavePanel.vue` or
     `.svelte`. A phone's is its own sheet.
+36. **On a desktop, a site's saved passwords at the address:** while `state.sitePasswords`
+    has a count for the tab shown and no offer to save waits there, a control named "N saved
+    passwords for this site" ("1 saved password for this site") shows at the address, with
+    the count on it, marked `data-site-passwords-key`; a press opens a `dialog` named
+    "Passwords for <site>" as the shell's own area, a row per login by its username with no
+    password, Show, Copy and Edit, and Manage passwords…, which opens Settings
+    (`passwordsManage`). Drawn with `@/ui/SitePasswordsPanel.vue` or `.svelte`, on
+    `@/sdk/sitePasswords.js`. A phone's is its site sheet's Passwords row.
 
 **The names a shell gives its basic controls.** Each is a button, or a menu item in a menu
 one of the shell's controls opens; a menu item's name may end with its key.
