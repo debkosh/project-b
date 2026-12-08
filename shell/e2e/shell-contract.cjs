@@ -1124,15 +1124,36 @@ const noNoticeYet = {
         await settle(page);
         rule(34, 'and is the shell\'s own area over the page', await until(async () => (await regions({ x: x + 20, y: y + 12 })).hit === 'shell'), (await regions({ x: x + 20, y: y + 12 })).hit);
         const filled = (await formsSent('fill')).length;
-        await login.click();
-        rule(34, 'a press in its first half second fills nothing', (await formsSent('fill')).length === filled && (await list.isVisible()));
+        await list.getByRole('menuitem').first().focus();
+        await page.keyboard.press('Escape');
+        rule(34, 'Escape takes it away with nothing filled', await until(async () => (await list.count()) === 0) && (await formsSent('fill')).length === filled);
+        // The early press is timed in the shell, from the list's own coming: a press from
+        // here comes after round trips to the mock, which under load take longer than the
+        // half second itself. A new press on the field is a new offer, with a new half
+        // second; two frames after its first login shows, the press lands on it.
+        const inShell = await (await page.locator('iframe.shell').elementHandle()).contentFrame();
+        await inShell.evaluate(() => {
+          window.__early = null;
+          const find = () => [...document.querySelectorAll('[role=menu][aria-label="Saved passwords for contract.test"] [role=menuitem]')].find((e) => e.textContent.includes('contract-user'));
+          const watch = new MutationObserver(() => {
+            const item = find();
+            if (!item) return;
+            watch.disconnect();
+            const shown = performance.now();
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+              item.click();
+              window.__early = Math.round(performance.now() - shown);
+            }));
+          });
+          watch.observe(document.body, { childList: true, subtree: true });
+        });
+        await up();
+        await until(async () => (await inShell.evaluate(() => window.__early)) !== null);
+        const early = await inShell.evaluate(() => window.__early);
+        rule(34, 'a press in its first half second fills nothing', early !== null && early < 400 && (await formsSent('fill')).length === filled && (await list.isVisible()), `pressed ${early} ms after the list showed`);
         await page.waitForTimeout(600);
         await login.click();
         rule(34, 'a press on the login after that fills it, and the menu goes', await until(async () => (await formsSent('fill')).length === filled + 1) && (await until(async () => (await list.count()) === 0)));
-        await up();
-        await list.getByRole('menuitem').first().focus();
-        await page.keyboard.press('Escape');
-        rule(34, 'Escape takes it away with nothing filled', await until(async () => (await list.count()) === 0) && (await formsSent('fill')).length === filled + 1);
       } catch (e) {
         // Playwright's call log says why a press waited: covered, moving, or gone.
         await page.screenshot({ path: path.join(__dirname, `../../build/e2e/contract-34-failed-${id}.png`) }).catch(() => {});
