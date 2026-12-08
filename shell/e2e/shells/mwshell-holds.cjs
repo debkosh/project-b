@@ -15,6 +15,12 @@ const lib = require('../lib.cjs');
 const { check, fire, regions, until } = lib;
 
 const id = 'mwshell';
+// The test extension, as tools/pack-test-extension.py packs it into the mock store.
+const packaged = path.join(lib.root, '.tools/extensions/crx/oepjjojhhaclfhmopocgmdfbeiffpheh_1.0.crx');
+if (!fs.existsSync(packaged)) {
+  console.error('No mock store: run tools/pack-test-extension.py first.');
+  process.exit(2);
+}
 const W = 412;
 const H = 915;
 
@@ -528,6 +534,27 @@ const H = 915;
     await until(async () => (await ui.getByRole('group', { name: /^Group / }).getAttribute('aria-label').catch(() => '')) === 'Group Many'), JSON.stringify([(await regions()).tabs.length, tabsBefore]));
 
   check('it logged no errors', w.errors.length === 0, w.errors.join(' | '));
+
+  // An extension's install asks in the shell too, with buttons a finger's size as well. With
+  // the Extensions flag on, which the profile's flags.json holds from the start, the install
+  // is begun as the settings tab's Install package… begins it, and the mock engine answers
+  // its file chooser with the mock store's package.
+  await page.close();
+  await lib.stop();
+  fs.writeFileSync(path.join(lib.profile, 'flags.json'), JSON.stringify({ extensions: 'on' }));
+  await lib.start([`-use=${id}`]);
+  const again = await lib.openWindow(browser, { viewport: { width: W, height: H }, hasTouch: true });
+  again.page.setDefaultTimeout(5000);
+  await fire('menu', 'app.settings');
+  await until(async () => (await regions()).settings !== 0);
+  await fetch(`${lib.base}/mock/extensions/fire`, { method: 'POST', body: new URLSearchParams({ kind: 'choose', extension: '', value: packaged }) });
+  await fetch(`${lib.base}/settings/send?tab=${(await regions()).settings}`, { method: 'POST', body: JSON.stringify({ t: 'extensionInstallPackage' }) });
+  const addAsk = again.ui.locator('.pbx-prompt');
+  check('an extension\'s install asks in the shell, its Cancel and Add extension 48px or more each way', await until(() => addAsk.isVisible()) &&
+    (await smallButtons(addAsk)).length === 0, JSON.stringify(await smallButtons(addAsk).catch(() => [])));
+  if (await addAsk.isVisible()) await addAsk.getByRole('button', { name: 'Cancel' }).tap();
+  check('Cancel answers no: the question goes', await until(async () => (await addAsk.count()) === 0));
+  check('it logged no errors there either', again.errors.length === 0, again.errors.join(' | '));
   await browser.close();
   await lib.done();
 })();
