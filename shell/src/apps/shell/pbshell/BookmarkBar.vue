@@ -12,7 +12,7 @@ import { useTints } from '@/ui/useTints.js';
 // (docs/bookmark-folders.md, "Where bookmarks show"): bookmarksBarFolder's entries in their
 // places, the top's when that folder is gone. A bookmark loads in the active tab, or in a
 // new one behind it on a middle press; a folder drops down its bookmarks, its folders as
-// submenus, and Open all as a group. What doesn't fit goes in a » menu at the end. It sits
+// submenus, and Open all in a group. What doesn't fit goes in a » menu at the end. It sits
 // above the page, which is laid out under it, so the page's region starts below it.
 
 const folder = computed(() => {
@@ -55,12 +55,12 @@ const items = async (entries) => {
   return entries.map((e) => item(e, subs));
 };
 
-// A folder's menu: what it holds, then Open all as a group for its own bookmarks.
+// A folder's menu: what it holds, then Open all in a group for its own bookmarks.
 async function folderItems(f) {
   const inside = childrenOf(state.bookmarks, f.id);
   const marks = inside.filter((e) => e.kind === 'bookmark');
   const out = await items(inside);
-  if (marks.length) out.push({ separator: true }, { label: 'Open all as a group', run: () => openGroup(marks.map((e) => e.url), f.title) });
+  if (marks.length) out.push({ separator: true }, { label: 'Open all in a group', run: () => openGroup(f.id) });
   if (!out.length) out.push({ label: 'This folder is empty', disabled: true });
   return out;
 }

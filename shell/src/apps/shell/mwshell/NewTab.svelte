@@ -237,7 +237,7 @@
                 <span class="title">{cardTitle}</span>
                 {#if cardHeld}<span class="count">· {cardBookmarks.length}</span>{/if}
                 {#if cardBookmarks.length}
-                  <button class="open-all" onclick={() => onopenall(cardTitle, cardBookmarks.map((b) => b.url))}>Open all</button>
+                  <button class="open-all" onclick={() => onopenall(shown)}>Open all</button>
                 {/if}
               </div>
               {#if card.length}

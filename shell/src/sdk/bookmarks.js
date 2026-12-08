@@ -34,6 +34,19 @@ export function moveBookmark(id, parent) {
   send({ t: 'moveBookmark', bookmark: id, parent });
 }
 
+// openFolder is a folder's Open all: Go opens its own bookmarks, each in a tab, the first in
+// the active tab with here or else in a new one, and as a group named after the folder
+// with asGroup. A shell never opens them with a loop of its own: of a big folder Go asks
+// first, with state.openFolderAsk, {id, count, title, line, yes}, which the shell shows
+// with the confirm it has and answers with answerOpenFolder: open, or not.
+export function openFolder(id, { asGroup = false, here = false } = {}) {
+  send({ t: 'openFolder', bookmark: id, asGroup, here });
+}
+
+export function answerOpenFolder(ask, open) {
+  send({ t: 'openFolderAnswer', id: ask.id, open });
+}
+
 // The addresses bookmarked in each list, made once: Go sends a new list for each change.
 const addresses = new WeakMap();
 

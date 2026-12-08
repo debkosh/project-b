@@ -18,7 +18,7 @@ settings page sets them by name with `setPref`, as a shell does.
 
 | Pref | Default | Standard | Mobile |
 |---|---|---|---|
-| `bookmarksNewTab` | on | the new tab shows the top folder as tiles, folders first; a folder opens in place, with Open all as a group | the same, on its new tab page |
+| `bookmarksNewTab` | on | the new tab shows the top folder as tiles, folders first; a folder opens in place, with Open all in a group | the same, on its new tab page |
 | `bookmarksSidebar` | off | the folders as a tree under the tabs | the switcher has Tabs and Bookmarks |
 | `bookmarksCommandBox` | on | `*` in the command box narrows it to bookmarks, the folders on its left | the address tapped on a page shows every bookmark as one row of tiles, and typed rows include bookmarks |
 | `bookmarksBar`, `bookmarksBarFolder` | off, the top | a bar of the folder's bookmarks under the address bar; a folder in it drops down | a strip of them above the bars, which hides with them |
@@ -35,9 +35,8 @@ How Standard shows them (`shell/src/apps/shell/pbshell/`, `bookmarks.js` for wha
   favicon of its own: a tile shows an open tab's, else its site's letter on its site's
   colour. A folder's tile is a folder mark; it opens under its row, its folders and
   bookmarks as tiles with a path back up. A bookmark loads where the box's rows do. Open
-  all as a group has no message of its own in Go: the first bookmark opens in a new tab,
-  the rest join it with `newTab` and `groupWith`, which makes the group, and `editGroup`
-  names it after the folder.
+  all in a group is Go's `openFolder` (Open all, below): a new tab for the first bookmark,
+  the rest in a group with it, named after the folder.
 - **Beside the tabs** (`SidebarBookmarks.vue`): under the tabs, half the sidebar at most and
   scrolling on its own; a heading that folds it, and the tree, every folder folded at first.
   What is unfolded lasts while the shell runs. A bookmark shows the tab that has its address

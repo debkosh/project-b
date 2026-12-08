@@ -2,8 +2,8 @@
 // a bookmark's mark, and the ways one or a folder of them opens. Each place shows only while
 // its pref is on, read from state.prefs where it is drawn.
 
-import { reactive, watch } from 'vue';
-import { send, state } from '@/sdk/vue.js';
+import { reactive } from 'vue';
+import { openFolder, send, state } from '@/sdk/vue.js';
 import { folders, inFolder, topFolder } from '@/ui/bookmarks.js';
 import { find } from '@/ui/filter.js';
 import { hostName } from '@/names.js';
@@ -43,33 +43,10 @@ export function openTab(url) {
 // section, and the folders unfolded, every one folded at first.
 export const sidebarTree = reactive({ open: true, folders: new Set() });
 
-// openGroup opens urls as a new tab group named name, the first tab in front. Go has no one
-// message for it: the first opens on its own, and each of the rest joins it once Go has
-// made it, which starts the group (docs/groups.md); the group takes the name once it is.
-export function openGroup(urls, name) {
-  if (!urls.length) return;
-  const had = new Set(state.tabs.map((t) => t.id));
-  send({ t: 'newTab', text: urls[0] });
-  if (urls.length === 1) return;
-  const stop = watch(
-    () => state.tabs,
-    (tabs) => {
-      const first = tabs.find((t) => !had.has(t.id));
-      if (!first) return;
-      stop();
-      for (const url of urls.slice(1)) send({ t: 'newTab', groupWith: first.id, text: url, background: true });
-      const named = watch(
-        () => state.groups,
-        (groups) => {
-          const g = (groups || []).find((x) => x.tabs.includes(first.id));
-          if (!g) return;
-          named();
-          send({ t: 'editGroup', group: g.id, name });
-        },
-        { immediate: true },
-      );
-    },
-  );
+// openGroup opens a folder's own bookmarks as a new tab group named after it, the first tab
+// in front: Go's openFolder, which asks first of a big folder (OpenFolderAsk.vue).
+export function openGroup(folder) {
+  openFolder(folder, { asGroup: true });
 }
 
 // What the command box's bookmarks list on their left: All bookmarks, then every folder under

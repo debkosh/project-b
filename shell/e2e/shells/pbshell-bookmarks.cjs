@@ -74,7 +74,7 @@ fs.writeFileSync(path.join(lib.profile, 'bookmarks.json'), JSON.stringify({ vers
   await small.nth(1).click();
   check('a folder opens in place, its folders first, its path in the heading', await until(async () => JSON.stringify(await smallNames()) === JSON.stringify(['Weeknight', 'Pasta with tomatoes', 'Lentil soup', 'Curry'])) &&
     (await marksSection.getByRole('heading').innerText()).replace(/\s+/g, ' ').startsWith('Bookmarks › Recipes'), await marksSection.getByRole('heading').innerText().catch(() => ''));
-  check('with Open all as a group in its heading', await marksSection.getByRole('button', { name: 'Open all as a group' }).isVisible());
+  check('with Open all in a group in its heading', await marksSection.getByRole('button', { name: 'Open all in a group' }).isVisible());
   await settle(page);
   await page.screenshot({ path: path.join(lib.out, 'standard-bookmarks-newtab-compact.png') });
   await marksSection.getByRole('heading').getByRole('button', { name: 'Bookmarks' }).click();
@@ -98,9 +98,9 @@ fs.writeFileSync(path.join(lib.profile, 'bookmarks.json'), JSON.stringify({ vers
   await ui.getByRole('navigation', { name: 'Path' }).getByRole('button', { name: 'Recipes' }).click();
   check('and the path goes back up', await until(() => panel.isVisible()));
 
-  // Open all as a group: a tab for each of its bookmarks, in a group named for the folder.
-  await panel.getByRole('button', { name: 'Open all as a group' }).click();
-  check('Open all as a group opens a tab for each bookmark, the first in front', await until(async () => (await goTabs()).length === had + 3 && (await activeURL()) === 'https://recipes.example.com/pasta'), JSON.stringify(await goTabs()));
+  // Open all in a group: a tab for each of its bookmarks, in a group named for the folder.
+  await panel.getByRole('button', { name: 'Open all in a group' }).click();
+  check('Open all in a group opens a tab for each bookmark, the first in front', await until(async () => (await goTabs()).length === had + 3 && (await activeURL()) === 'https://recipes.example.com/pasta'), JSON.stringify(await goTabs()));
   check('in a group named for the folder', await until(async () => (await ui.locator('.sidebar .group').innerText().catch(() => '')).includes('Recipes') && (await ui.locator('.sidebar [role=tab].grouped').count()) === 3));
 
   // A bookmark tile loads in a tab with nothing in it.
@@ -241,7 +241,7 @@ fs.writeFileSync(path.join(lib.profile, 'bookmarks.json'), JSON.stringify({ vers
   check('a bookmark loads in the active tab', await until(async () => (await activeURL()) === 'https://bank.example.com/' && (await goTabs()).length === had3));
   await bar.locator('.chip', { hasText: 'Recipes' }).click();
   const barMenu = ui.getByRole('menu', { name: 'Folder Recipes' });
-  check('a folder drops down what it holds, then Open all as a group', await until(async () => JSON.stringify(await barMenu.getByRole('menuitem').allInnerTexts()) === JSON.stringify(['Weeknight', 'Pasta with tomatoes', 'Lentil soup', 'Curry', 'Open all as a group'])), JSON.stringify(await barMenu.getByRole('menuitem').allInnerTexts()));
+  check('a folder drops down what it holds, then Open all in a group', await until(async () => JSON.stringify(await barMenu.getByRole('menuitem').allInnerTexts()) === JSON.stringify(['Weeknight', 'Pasta with tomatoes', 'Lentil soup', 'Curry', 'Open all in a group'])), JSON.stringify(await barMenu.getByRole('menuitem').allInnerTexts()));
   await barMenu.getByRole('menuitem', { name: 'Weeknight' }).hover();
   check('its folder a submenu of its bookmarks', await until(() => ui.getByRole('menu', { name: 'Weeknight' }).getByRole('menuitem', { name: 'Flatbread' }).isVisible()));
   await settle(page);
@@ -300,6 +300,39 @@ fs.writeFileSync(path.join(lib.profile, 'bookmarks.json'), JSON.stringify({ vers
   await setPref('bookmarksBar', false);
   check('with its pref off the bar goes, and the page takes its room', await until(async () => (await bar.count()) === 0 && (await pageTop()) === topOnTop - barOnTop.height));
   await fire('menu', 'view.tabsSide');
+
+  // A big folder's Open all asks first (docs/bookmark-folders.md, Open all): Go's question,
+  // in its words, and nothing opens until Open all is pressed. Recipes gets sixteen bookmarks.
+  for (let i = 4; i <= 16; i++) {
+    const url = `https://recipes.example.com/more/${i}`;
+    await send({ t: 'bookmark', url, title: `Recipe ${i}` });
+    await until(() => lib.bookmarks().some((e) => e.url === url));
+    await send({ t: 'saveBookmark', bookmark: lib.bookmarks().find((e) => e.url === url).id, title: `Recipe ${i}`, parent: recipes });
+    await until(() => lib.bookmarks().find((e) => e.url === url).parent === recipes);
+  }
+  await page.keyboard.press('Escape');
+  await setPref('density', 'tiles');
+  await setPref('bookmarksNewTab', true);
+  await ui.locator('.sidebar .new-tab').click();
+  await until(async () => (await tiles.filter({ hasText: 'Recipes' }).count()) === 1);
+  await tiles.filter({ hasText: 'Recipes' }).click();
+  await until(() => panel.isVisible());
+  const tabsBefore = (await goTabs()).length;
+  const grouped = await ui.locator('.sidebar [role=tab].grouped').count();
+  // does: openFolder
+  await panel.getByRole('button', { name: 'Open all in a group' }).click();
+  const askOpen = ui.getByRole('alertdialog', { name: 'Open 16 bookmarks in a group?' });
+  check('Open all in a group of sixteen bookmarks asks first, in Go\'s words, and opens nothing', await until(() => askOpen.isVisible()) &&
+    (await askOpen.innerText()).includes('They open as a new tab group.') && (await goTabs()).length === tabsBefore, await askOpen.innerText().catch(() => ''));
+  await page.screenshot({ path: path.join(lib.out, 'standard-bookmarks-open-all-ask.png') });
+  await page.keyboard.press('Escape');
+  check('Escape is Cancel: nothing opens', await until(async () => (await askOpen.count()) === 0) && (await goTabs()).length === tabsBefore);
+  await panel.getByRole('button', { name: 'Open all in a group' }).click();
+  await until(() => askOpen.isVisible());
+  // does: openFolderAnswer
+  await askOpen.getByRole('button', { name: 'Open all' }).click();
+  check('its Open all opens a tab for each, in a group named for the folder', await until(async () => (await goTabs()).length === tabsBefore + 16) &&
+    await until(async () => (await ui.locator('.sidebar [role=tab].grouped').count()) === grouped + 16 && (await ui.locator('.sidebar .group').last().innerText()).includes('Recipes')), JSON.stringify([(await goTabs()).length, tabsBefore, await ui.locator('.sidebar [role=tab].grouped').count(), grouped]));
 
   check('no errors in the pages', w.errors.length === 0, w.errors.join(' | '));
   await browser.close();

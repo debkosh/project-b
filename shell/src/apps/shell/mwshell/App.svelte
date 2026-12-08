@@ -2,7 +2,7 @@
   import { shownAddress } from '@/names.js';
   import { closeInnermost } from '@/ui/escape.js';
   import { tick } from 'svelte';
-  import { activeTab, connect, drag, focusPage, foldersAtATime, goToHistory, historyRows, listHistory, page, searchBookmarks, send, setFrame, shell, showingFolders, state as go } from '@/sdk/svelte.svelte.js';
+  import { activeTab, answerOpenFolder, connect, drag, focusPage, foldersAtATime, goToHistory, historyRows, listHistory, openFolder as openAllOf, page, searchBookmarks, send, setFrame, shell, showingFolders, state as go } from '@/sdk/svelte.svelte.js';
   import { bookmarksUnder, byId, foldersFor, hasFolder } from '@/ui/bookmarks.js';
   import { untrack } from 'svelte';
   import { chooseSuggestion } from '@/sdk/suggest.js';
@@ -19,6 +19,7 @@
   import MarksBar from './MarksBar.svelte';
   import MenuSheet from './MenuSheet.svelte';
   import MoveSheet from './MoveSheet.svelte';
+  import OpenFolderAsk from './OpenFolderAsk.svelte';
   import SiteSheet from './SiteSheet.svelte';
   import TranslateCard from './TranslateCard.svelte';
   import TranslateSheet from './TranslateSheet.svelte';
@@ -382,7 +383,7 @@
   // and Delete, which asks first while it holds anything.
   // Its bookmarks may not have come when Mobile asks for a folder at a time (sdk/folders.js):
   // whether it has any of its own and holds anything are then Go's, its tile's sites and its
-  // count, every folder being there; their addresses are asked of Go as Open all is pressed.
+  // count, every folder being there; Go opens them (openFolder).
   let moving = $state('');
   function holdFolder(f) {
     const list = go.bookmarks;
@@ -390,17 +391,12 @@
     const there = hasFolder(list, f.id);
     const own = there ? all.some((e) => e.kind === 'bookmark') : (list.sites?.get(f.id)?.own || 0) > 0;
     const holds = all.length > 0 || bookmarksUnder(list, f.id) > 0;
-    const urls = async () => {
-      if (there) return all.filter((e) => e.kind === 'bookmark').map((e) => e.url);
-      const { found } = await searchBookmarks('', f.id, 0, 100000);
-      return found.filter((e) => e.parent === f.id).sort((a, b) => (a.place < b.place ? -1 : a.place > b.place ? 1 : 0)).map((e) => e.url);
-    };
     hold({
       label: 'Folder actions',
       head: f.title,
       rows: [
-        own && { icon: 'tab', label: 'Open all', run: async () => openEach(await urls()) },
-        own && { icon: 'group', label: 'Open all in a group', run: async () => openAll(f.title, await urls()) },
+        own && { icon: 'tab', label: 'Open all', run: () => openAllOf(f.id, { here: true }) },
+        own && { icon: 'group', label: 'Open all in a group', run: () => openAll(f.id) },
         { icon: 'edit', label: 'Rename', name: { value: f.title, onsave: (title) => send({ t: 'renameBookmark', bookmark: f.id, title }) } },
         foldersFor(list, f.id).some((p) => p.id !== f.parent) && { icon: 'folder', label: 'Move to…', run: () => {
           moving = f.id;
@@ -416,12 +412,6 @@
       ].filter(Boolean),
     });
   }
-  function openEach(urls) {
-    const [first, ...rest] = urls;
-    send({ t: 'navigate', text: first });
-    for (const url of rest) send({ t: 'newTab', workspace, text: url, background: true });
-  }
-
   // The colours a group or a workspace can take, as rows, the one it has marked.
   function colourRows(current, onpick) {
     return swatches().map((c) => ({ dot: c.paint, label: c.name, current: c.color === current, run: () => onpick(c.color) }));
@@ -463,22 +453,20 @@
 
   // Open all, on a bookmark folder of the new tab page: the first bookmark in this tab, the
   // rest behind it, in a group with it named after the folder, as Chrome's Open all in a
-  // new tab group. Go starts the group with the second tab and says nothing of its id, so
-  // the name follows once the group shows; a tab already in a group adds them to it as
-  // they are.
-  let naming = $state(null);
-  function openAll(name, urls) {
-    const [first, ...rest] = urls;
-    naming = rest.length && !group ? { tab: go.active, name } : null;
-    send({ t: 'navigate', text: first });
-    for (const url of rest) send({ t: 'newTab', groupWith: go.active, text: url, background: true });
+  // new tab group. Go opens them (the SDK's openFolder), and of a big folder asks first: its question,
+  // go.openFolderAsk, shows as a small dialog in its words, as a held folder's Delete asks.
+  function openAll(folder) {
+    openAllOf(folder, { asGroup: true, here: true });
   }
+  let openAsk = $state(null);
   $effect(() => {
-    const made = naming && groupOf(go.groups, naming.tab);
-    if (!made) return;
-    send({ t: 'editGroup', group: made.id, name: naming.name });
-    naming = null;
+    openAsk = go.openFolderAsk;
   });
+  function answerOpen(open) {
+    const ask = openAsk;
+    openAsk = null;
+    answerOpenFolder(ask, open);
+  }
 
   // A closed tab, from the new tab page: Go reopens it and shows it, and the new tab it was
   // chosen on then goes, unless it has started a page of its own.
@@ -784,6 +772,11 @@
     <Extensions extensions={go.extensions} open={sheet === 'extensions'} onclose={() => (sheet = '')} />
   {/if}
 </div>
+{#if openAsk}
+  {#key openAsk.id}
+    <OpenFolderAsk ask={openAsk} onanswer={answerOpen} />
+  {/key}
+{/if}
 <PageDialog bind:this={pageDialog} />
 
 <style>

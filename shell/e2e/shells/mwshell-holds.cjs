@@ -489,6 +489,40 @@ const H = 915;
   }), await rowsOf('Forward history').catch(() => []));
   await page.keyboard.press('Escape');
 
+  // A big folder's Open all asks first (docs/bookmark-folders.md, Open all): Go's question,
+  // in its words, and nothing opens until Open all is pressed. Every bookmark is gone by
+  // here, so a new folder, Many, gets sixteen.
+  await fire('menu', 'bookmarks.show');
+  await until(() => newFolderButton.isVisible());
+  const makerTab = (await regions()).active;
+  await fetch(`${lib.base}/bookmarks/send?tab=${makerTab}`, { method: 'POST', body: JSON.stringify({ t: 'newFolder', parent: '', title: 'Many' }) });
+  await until(() => entries().some((e) => e.kind === 'folder' && e.title === 'Many'));
+  const many = entries().find((e) => e.kind === 'folder' && e.title === 'Many').id;
+  await lib.closeTab(makerTab);
+  for (let i = 1; i <= 16; i++) await newBookmark(`Stop ${i}`, `https://stops.example.com/${i}`, many);
+  await page.keyboard.press('Escape');
+  await until(async () => !(await sheet('Bookmarked').isVisible()));
+  await fire('menu', 'tab.new');
+  await until(() => newTabPage().isVisible());
+  const tabsBefore = (await regions()).tabs.length;
+  await markTiles.filter({ hasText: 'Many' }).click({ button: 'right' });
+  // does: openFolder
+  await sheet('Folder actions').getByRole('menuitem', { name: 'Open all', exact: true }).tap();
+  const askOpen = ui.getByRole('dialog', { name: 'Open 16 bookmarks?' });
+  check('Open all of sixteen bookmarks asks first, in Go\'s words, and opens nothing', await until(() => askOpen.isVisible()) &&
+    (await askOpen.innerText()).includes('Each opens in a new tab.') && (await regions()).tabs.length === tabsBefore, await askOpen.innerText().catch(() => ''));
+  await askOpen.getByRole('button', { name: 'Cancel' }).tap();
+  check('Cancel opens nothing', await until(async () => !(await askOpen.isVisible())) && (await regions()).tabs.length === tabsBefore && (await active()).url === '');
+  await markTiles.filter({ hasText: 'Many' }).click({ button: 'right' });
+  await sheet('Folder actions').getByRole('menuitem', { name: 'Open all in a group' }).tap();
+  const askGroup = ui.getByRole('dialog', { name: 'Open 16 bookmarks in a group?' });
+  check('Open all in a group of sixteen asks so', await until(() => askGroup.isVisible()) && (await askGroup.innerText()).includes('They open as a new tab group.'), await askGroup.innerText().catch(() => ''));
+  await shot('open-all-ask');
+  // does: openFolderAnswer
+  await askGroup.getByRole('button', { name: 'Open all' }).tap();
+  check('its Open all opens them, the first here and the rest behind, in a group named after the folder', await tabCount(tabsBefore + 15) &&
+    await until(async () => (await ui.getByRole('group', { name: /^Group / }).getAttribute('aria-label').catch(() => '')) === 'Group Many'), JSON.stringify([(await regions()).tabs.length, tabsBefore]));
+
   check('it logged no errors', w.errors.length === 0, w.errors.join(' | '));
   await browser.close();
   await lib.done();
