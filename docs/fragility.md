@@ -24,13 +24,13 @@ The seams:
   tap and a hold do needs one rule across the shell, not one per control. Four so far: the
   three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Fourteen so far: the mixed package, the emulators' memory, a pushed file another
+  types. Fifteen so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
   swipe Android 17's launcher took and dropped, a page's sizes heard out of order, a
   setting the mock lost to a reload, a download one shell's run left to the next, a timing
   test's median on a busy Mac, an emulator that came up with only GLES 2, Android's data
   warning over a page, tests that read across goroutines, gates that never ran the official
-  build a published Mac copy is.
+  build a published Mac copy is, certificate checks on a public host that went away.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -104,6 +104,30 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+
+## Certificate checks failed when a public test host went away, 2026-12-08
+
+- **Seen:** gate-om's phone drives failed a_certificate_view: untrusted-root.badssl.com
+  answered ERR_CONNECTION_RESET for both shells on emu-29 and mkshell on emu-37, minutes
+  after the same host had loaded, and again on a rerun; curl from this Mac timed out on one
+  try in six. The APK's network and TLS libraries were the published Dev's, to the BuildID.
+- **Cause:** every certificate that fails, on the desktop and the phone, came from
+  badssl.com, someone else's public server, loaded once. When it reset or went quiet, the
+  check failed on its network, not on the app.
+- **Seam:** tooling and test machines: checks that lean on a host we don't run.
+- **Fix:** on r4-local-certs: tools/test_certs.py makes a self-signed certificate and a root
+  nobody trusts for each run, and serves them on this Mac: to the desktop by
+  --host-resolver-rules, to a phone as its proxy through adb reverse. Those cases no longer
+  touch a public host. An expired certificate and one for another name stay on badssl.com,
+  as only a root the device trusts gives those errors, and a load there that fails before
+  any certificate comes says SKIP with why, after two more loads on a reset; a gate isn't
+  failed by a SKIP, but a batch that touches certificates sees them run before it publishes
+  (roles/release.md). The phone keeps one badssl.com load as an info line.
+- **Guard:** the checks themselves. Proved on the official gate-om app and APK: every check
+  passed on the local certificates; with badssl.com mapped to a closed port, both public
+  cases said SKIP and the run passed. Moving to a short local certificate also showed a
+  sheet bug the long public chain had hidden: mwshell's certificate sheet cut Copy all at
+  the screen's bottom (sent to ux).
 
 ## Failure reports on the Mac had no net log, 2026-12-07
 

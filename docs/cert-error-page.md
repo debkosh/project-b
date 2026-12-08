@@ -136,12 +136,21 @@ never Failed.
   `certificate-shells.cjs` (Curve and Minimal's View certificate), with light and dark
   pictures, on the mock engine's chain for example.com.
 - Real app, on the Mac: `drive_first_app.py certs` reads example.com's real chain in the
-  panel's view, then opens badssl.com's public test hosts, expired, self-signed and for
-  another name, and checks each warning, View certificate, Open anyway and the panel's row.
-  Only the engine's classification shows these: a certificate made here would be refused as
-  untrusted before its date or name was looked at.
-- Real app, on Android: `drive_android.py an_untrusted_root` checks untrusted-root.badssl.com's
-  warning comes within 30 seconds; `a_certificate_view` opens its View certificate in Mobile
+  panel's view; checks the warnings for a self-signed certificate and one from a root nobody
+  trusts, which `tools/test_certs.py` makes for the run and serves on this Mac, mapped by
+  --host-resolver-rules; then opens badssl.com's public test hosts for an expired certificate
+  and one for another name, and checks each warning, View certificate, Open anyway and the
+  panel's row. Those two stay public: Chromium puts an untrusted authority before a date or a
+  name, so a certificate made here would read as untrusted. When such a load fails before
+  any certificate comes (a reset, a timeout, a name that won't resolve), the check says SKIP
+  with why, not FAIL; a reset is loaded twice more first. A batch that touches certificates,
+  the error page or the verifier sees them run, not skip, before it publishes
+  (roles/release.md).
+- Real app, on Android: `drive_android.py an_untrusted_root` checks the warning for this run's
+  own untrusted root, untrusted-root.certs.test, comes within 30 seconds: a phone takes no
+  switches, so its proxy is `tools/test_certs.py`'s, through adb reverse, while the part runs.
+  It then loads untrusted-root.badssl.com as a smoke check, said as info, which can't fail a
+  run. `a_certificate_view` opens the local one's View certificate in Mobile
   and Mobile (native), and closes it by Back and the back key; `a_wrong_clock` sets the emulator's date to 2020 as root,
   types the bare name example.com, and checks the clock's notice comes within 30 seconds,
   through HTTPS first's try, with Set date and time opening Android's Date & time, then sets
