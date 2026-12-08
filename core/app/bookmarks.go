@@ -25,7 +25,8 @@ type bookmarkMessage struct {
 // (docs/bookmark-folders.md): bookmark {url, title}, the star, bookmarks the page into the
 // folder last saved in and shows the panel; saveBookmark {bookmark, title, parent}, the panel's
 // Enter; removeBookmark {bookmark}, its Remove; renameBookmark {bookmark, title}, a folder's
-// Rename on a phone's new tab page.
+// Rename on a phone's new tab page; moveBookmark {bookmark, parent}, its Move to…, which
+// the store refuses for a folder into itself or one it holds.
 func (a *App) bookmarksShellPart(e engine.Engine) shell.Part {
 	folders := a.bookmarkFolders()
 	a.Bookmarks.OnChanged(func() {
@@ -68,6 +69,12 @@ func (a *App) bookmarksShellPart(e engine.Engine) shell.Part {
 					return true
 				}
 				if err := a.Bookmarks.Edit(m.Bookmark, m.Title, b.URL); err != nil {
+					timeline.Warnf("%v", err)
+				}
+			case "moveBookmark":
+				// A folder, or a bookmark, into another folder, from a phone's held tile.
+				json.Unmarshal(msg, &m)
+				if err := a.Bookmarks.Move(m.Bookmark, m.Parent); err != nil {
 					timeline.Warnf("%v", err)
 				}
 			default:
