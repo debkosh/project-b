@@ -10,6 +10,7 @@ import NewTabSections from '@/ui/NewTabSections.vue';
 import PageDialog from '@/ui/PageDialog.vue';
 import PageMenu from '@/ui/PageMenu.vue';
 import PageNotice from '@/ui/PageNotice.vue';
+import PasswordOffer from '@/ui/PasswordOffer.vue';
 import { activeTab, isNewTab, send, setFrame, state } from '@/sdk/vue.js';
 
 // The tabs on top, the navigation bar under them, any notice under that, then the page,
@@ -46,6 +47,8 @@ watchEffect(() => setFrame(pageFull.value ? 0 : 4));
     </div>
     <div v-show="!pageFull" class="edge foot"></div>
     <PageMenu />
+    <!-- The saved logins Go offers at a page's field, under it. -->
+    <PasswordOffer />
   </div>
 </template>
 
