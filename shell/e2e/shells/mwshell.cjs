@@ -440,10 +440,16 @@ const H = 915;
   await fire('menu', 'tab.select2');
   await until(async () => (await active()).url === 'https://example.net/mail');
 
-  // The switcher.
+  // The switcher, opened by the count while the address is edited: the count stays live then.
+  await field.tap();
+  await until(() => field.evaluate((el) => el === document.activeElement));
+  await page.keyboard.type('half typed');
   await tabsButton.tap();
   // Once it has slid in.
   check('the count opens the switcher over the page, the toolbar still under it', await until(async () => await switcher.isVisible() && (await box('.switcher')).bottom === H - 48), JSON.stringify(await box('.switcher')));
+  // The bar is the Tabs page's: no address shown or focused, the count pressed (docs/ux-guide.md, The phone).
+  check('opening it ends the edit: no field has the keyboard and the address isn\'t shown', await until(async () => !(await field.isVisible()) && await w.shell().evaluate(() => !document.activeElement?.matches('input, textarea'))), await w.shell().evaluate(() => document.activeElement?.outerHTML.slice(0, 120)));
+  check('and the count shows pressed', (await tabsButton.getAttribute('aria-expanded')) === 'true' && /\bon\b/.test(await tabsButton.getAttribute('class')));
   const captures = (await w.shell().evaluate(() => window.sent)).filter((m) => m.t === 'captureTab');
   check('opening, it asks Go for a picture of the page first, before it covers it', captures.length === 1 && captures[0].switcher === false, JSON.stringify(captures));
   check('a card per tab, the active one selected', (await cards.count()) === 2 && (await cards.nth(1).getAttribute('aria-selected')) === 'true');
