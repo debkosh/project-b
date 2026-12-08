@@ -41,6 +41,12 @@ feature's own tests and one platform's app run, and no full run of its own.
 - A one-off failure gets one rerun. If that passes, note it in the publish log and go on; dig in
   only if it fails twice, or if a person would see the problem.
 - Dev publishes each platform as it passes.
+- A gate's desk part runs on the official Mac build, the one published: its app comes from
+  `RELEASE=1 OUT=out/rel tools/build.sh` and `OUT=out/rel tools/package.sh`, run as one under
+  `out/.pb-build.lock`, so a publish can't build or pack in out/rel between them. Every gate had
+  run a plain build, and a published Mac copy's crash reports lacked the CHECK message they all
+  had (the orchestrator, 2026-12-08). Android and Linux have no official build: the gate's is
+  the one published.
 - These stay whatever the change: the Go step's race guard, the panic and FATAL checks, the
   symbols kept for each release, and the install-and-launch check and download check of the
   published files.
