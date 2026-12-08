@@ -17,7 +17,7 @@ export { goToHistory, historyRows, listHistory } from './history.js';
 export { openPin, pinTab, unpin } from './pins.js';
 export { requestBarMenu, requestMenu, runMenuItem } from './menu.js';
 export { chooseSuggestion, suggest, suggestionKinds, typedFirst } from './suggest.js';
-export { bookmark, folders, foldersAtATime, isBookmarked, removeBookmark, saveBookmark, searchBookmarks, topFolder } from './bookmarks.js';
+export { bookmark, folders, foldersAtATime, foldersFor, isBookmarked, moveBookmark, removeBookmark, saveBookmark, searchBookmarks, topFolder } from './bookmarks.js';
 import { showFolders } from './folders.js';
 export { asksFolders } from './folders.js';
 
