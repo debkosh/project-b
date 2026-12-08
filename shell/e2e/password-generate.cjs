@@ -1,4 +1,4 @@
-// Generating a password, in the Standard shell on the mock engine (docs/password-autofill.md,
+// Generating a password, in Standard, or the desktop shell named, on the mock engine (docs/password-autofill.md,
 // recommendation 7). The mock runs no page, so this test plays the form script of a sign-up's
 // frame: its fields, then a press on its new password. The list offers Generate password and
 // nothing opens by itself; Generate opens in the list's place, with − length + and ↻, and a
@@ -7,23 +7,27 @@
 // once, so the sign-up, sent, asks nothing more and names the login. A field that asks for
 // digits gets the 123 row, at the length its pattern sets.
 // It leaves screenshots in build/e2e/password-generate-<name>-<light|dark>.png.
-// Run: node shell/e2e/password-generate.cjs   (from the repo root, after `npm run build` in shell/)
+// Run: node shell/e2e/password-generate.cjs [shell]   (from the repo root, after `npm run build` in shell/;
+// another desktop shell than Standard, pbshell, by its id: its shots are named for it)
 
 const path = require('path');
 const { chromium } = require('playwright');
 const lib = require('./lib.cjs');
 const { regions, settle, until } = lib;
 const check = (name, ok, detail) => lib.check(name, ok, detail);
+const shell = process.argv[2] || 'pbshell';
+// Standard's shots keep their names; another shell's carry its id.
+const named = (stem) => (shell === 'pbshell' ? stem : `${stem}-${shell}`);
 
 (async () => {
-  await lib.start(['-use=pbshell']);
+  await lib.start([`-use=${shell}`]);
   const browser = await chromium.launch();
   const w = await lib.openWindow(browser);
   const shoot = async (name) => {
     for (const scheme of ['light', 'dark']) {
       await w.page.emulateMedia({ colorScheme: scheme });
       await settle(w.page);
-      await w.page.screenshot({ path: path.join(lib.out, `password-generate-${name}-${scheme}.png`) });
+      await w.page.screenshot({ path: path.join(lib.out, `${named('password-generate')}-${name}-${scheme}.png`) });
     }
     await w.page.emulateMedia({ colorScheme: 'light' });
   };
@@ -70,7 +74,9 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   const passwords = async () => made.locator('.made-password').allInnerTexts();
   const first = await passwords();
   const looks = await made.evaluateAll((rows) => rows.map((r) => ({ h: Math.round(r.getBoundingClientRect().height), font: getComputedStyle(r.querySelector('.made-password')).fontFamily })));
-  check('each kind\'s row 32px, its password in monospace, 20 long', looks.every((l) => l.h >= 32 && /monospace|Menlo|SFMono/.test(l.font)) && first.every((p) => p.length === 20), JSON.stringify(looks));
+  // Terminal's rows are its other lists', 24px (docs/password-autofill.md).
+  const rowHeight = shell === 'tmshell' ? 24 : 32;
+  check(`each kind's row ${rowHeight}px, its password in monospace, 20 long`, looks.every((l) => l.h >= rowHeight && /monospace|Menlo|SFMono/.test(l.font)) && first.every((p) => p.length === 20), JSON.stringify(looks));
   check('easy is three groups of six, with no l, 1, I, 0 or O', /^[^-l1I0O]{6}-[^-l1I0O]{6}-[^-l1I0O]{6}$/.test(first[2]), first[2]);
   check('the first is current, so Enter takes it', JSON.stringify(await current()) === JSON.stringify([(await kinds())[0]]), JSON.stringify(await current()));
   check('the length between Shorter and Longer is named for a screen reader', await list.getByRole('status', { name: 'Length, 20 characters' }).isVisible());
