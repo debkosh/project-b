@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { pushEscape } from '@/ui/escape.js';
-import { downloadsPanel, nameParts, vCutMiddle } from '@/ui/downloads.js';
+import { downloadsPanel, folder, nameParts, vCutMiddle } from '@/ui/downloads.js';
 import { size } from '@/ui/size.js';
 import { clearDownloads, downloadAction, focusPage, send, state } from '@/sdk/vue.js';
 
@@ -83,9 +83,6 @@ function copyLink(d) {
   clearTimeout(copiedTimer);
   copiedTimer = setTimeout(() => (copied.value = 0), 1500);
 }
-
-// A phone's finished download is its copy in the shared Downloads, a content:// address.
-const folder = (path) => (path.startsWith('content://') ? 'Downloads' : path.slice(0, path.lastIndexOf('/')) || '/');
 
 async function show() {
   const r = button.value.getBoundingClientRect();
