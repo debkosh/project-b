@@ -57,6 +57,10 @@ PART_ALLOWED = {
     "secure_dns_checks": [("google.com", "the part loads it and checks the test's DoH server was asked")],
     "web_store_checks": [("lh3.googleusercontent.com", "the item's icon, which the browser fetches for the install prompt")],
 }
+# drive_extensions' test ad (its AD_URL), which a part's test page asks for to see the blocker
+# stop it: allowed in each of its parts, so a part that starts using the ad still passes.
+for _part in ("extension", "import", "workspace", "internal", "flag_off", "fonts_ninja", "web_store"):
+    PART_ALLOWED.setdefault(_part + "_checks", []).append(("ad.doubleclick.net", "drive_extensions' test ad, which the blocker has to stop"))
 
 # Parts that load real pages on purpose, with whatever those pull in: real sites of every kind
 # (tools/server_kinds.py), drive_extensions' test ad that the blocker has to stop, and the

@@ -114,6 +114,11 @@ own = [("URL_REQUEST_START_JOB", {"url": "http://clients2.google.com/time/1/curr
                                   "request_type": "other", "network_isolation_key": "http://google.com http://google.com"})]
 found = net_hosts.findings(log(page + own, part="web_server_kinds_checks"))
 check("but a request the browser started itself is named there, whatever its isolation key", list(found) == ["clients2.google.com"], found)
+ad = [("URL_REQUEST_START_JOB", {"url": "https://ad.doubleclick.net/ddm/ad/pb", "initiator": "http://127.0.0.1:5000", "request_type": "other"})]
+found = net_hosts.findings(log(ad, part="internal_checks"))
+check("drive_extensions' test ad passes in any of its parts", found == {}, found)
+found = net_hosts.findings(log(ad, part="browsing_checks"))
+check("but not in drive_first_app's", list(found) == ["ad.doubleclick.net"], found)
 found = net_hosts.findings(log(page, part="browsing_checks"))
 check("and in any other part, a page's hosts are named as before", sorted(found) == ["cdn.example.net", "real.example.org", "widget.example.com"], found)
 
