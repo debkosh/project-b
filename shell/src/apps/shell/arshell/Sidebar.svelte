@@ -9,6 +9,7 @@
   import Favicon from './Favicon.svelte';
   import Downloads from './Downloads.svelte';
   import Icon from './Icon.svelte';
+  import SaveKey from './SaveKey.svelte';
   import Nav from './Nav.svelte';
   import TabRow from './TabRow.svelte';
   import { favoriteMenu, folderMenu, newSpace, pinMenu, spaceMenu, tabMenu } from './menus.js';
@@ -128,7 +129,10 @@
       {#if parts}<span class="where"><AddressShown {parts} /></span>{:else}<span class="host">{host || 'Search or enter an address'}</span>{/if}
     </button>
     {#if tab.url}
-      <button class="g-icon copy" aria-label="Copy Address" title={hint('Copy Address', 'arshell.copyAddress')} onclick={oncopy}><Icon name="link" /></button>
+      <span class="tools">
+        <SaveKey />
+        <button class="g-icon" aria-label="Copy Address" title={hint('Copy Address', 'arshell.copyAddress')} onclick={oncopy}><Icon name="link" /></button>
+      </span>
     {/if}
   </div>
 
@@ -305,10 +309,15 @@
     white-space: nowrap;
   }
 
-  .copy {
+  /* Copy Address, and before it the key while a password waits to be saved. */
+  .tools {
     position: absolute;
     right: 4px;
-    width: 28px;
+    display: flex;
+  }
+
+  .address:has(:global([data-password-key])) .field {
+    padding-right: 64px;
   }
 
   .favorites {

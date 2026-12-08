@@ -1,5 +1,6 @@
 <script>
   import MenuBar from '@/ui/MenuBar.svelte';
+  import PasswordOffer from '@/ui/PasswordOffer.svelte';
   import { newTabSuggestions } from '@/ui/newTab.js';
   import { tick } from 'svelte';
   import { activeTab, chooseContextItem, closeContextMenu, connect, contextMenuPoint, drag, focusPage, page, send, setFrame, state as go } from '@/sdk/svelte.svelte.js';
@@ -199,6 +200,8 @@
     <Panes hidden={g.win.hidden} bind:find />
   </div>
   {/if}
+  <!-- The saved logins Go offers at a page's field, under it. -->
+  <PasswordOffer />
   {#if g.ui.bar}
     <CommandBar bind:this={bar} close={closeBar} />
   {/if}
