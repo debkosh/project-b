@@ -586,6 +586,21 @@ it there; a phone shell may be left out of a rule for a desktop feature.
     ("1 pop-up blocked"), which opens the panel. Standard
     and Fox draw the shared `@/ui/SitePanel.vue`; Mobile, a sheet. Minimal goes straight to
     settings; Terminal and Curve, from their sessions.
+34. **On a desktop, the saved logins at a page's field** ([password-autofill.md](password-autofill.md)):
+    while `state.passwordOffer` is for a tab it shows, a `menu` named "Saved passwords for
+    <site>" hangs under the field, as the shell's own area over the page, each login by its
+    username and never its password. A press on one in the list's first half second is no
+    pick; after it, `passwordPick` fills it and the menu goes. Escape takes it away
+    (`passwordDismiss`). What every shell does with the offer is in `@/sdk/passwords.js`;
+    the Vue shells draw `@/ui/PasswordOffer.vue`, the Svelte ones `@/ui/PasswordOffer.svelte`,
+    each in its own tokens. A phone's is its keyboard bar.
+35. **On a desktop, the offer to save a login:** while `state.passwordSave` is for the tab
+    shown, a control named Save password (Update password) waits at the address, with a
+    `dialog` named "Save password?" ("Update password?") open as it comes: the username in a
+    text box named Username, the password as dots with Show, and Save (Update), Not now and
+    Never for this site, each `passwordSaveAnswer`. Escape or a press outside only closes the
+    dialog, and the control brings it back. Drawn with `@/ui/PasswordSavePanel.vue` or
+    `.svelte`. A phone's is its own sheet.
 
 **The names a shell gives its basic controls.** Each is a button, or a menu item in a menu
 one of the shell's controls opens; a menu item's name may end with its key.
