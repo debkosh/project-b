@@ -1,6 +1,7 @@
 // A download's details: on the desktop opened out of its row in Standard's Downloads panel,
 // saying where it came from, its whole address with Copy link, and the folder it is saved
-// in; on a phone in the sheet of the Downloads page's ⋮. A crash report kept by the Report
+// in; on a phone in the sheet of the Downloads page's ⋮; and on Linux, Show in folder in place
+// of Show in Finder, in each desktop shell's list and on the Downloads page. A crash report kept by the Report
 // page's Save report says it is a crash report instead, with no address. Screenshots, light and dark, go to
 // build/e2e/download-details-*.png.
 // Run: node shell/e2e/download-details.cjs   (from the repo root, after `npm run build` in shell/)
@@ -254,6 +255,41 @@ async function closeReport() {
   await phonePage(page, w);
   await phoneRows(page, w);
   check('no errors in the page', w.errors.length === 0, w.errors.join(' | '));
+  await w.page.close();
+  await lib.stop();
+
+  // Linux has no Finder: Show in Finder is Show in folder there, in each desktop shell's own
+  // list and on the Downloads page (revealWords).
+  // Each its own file, so no run's download repeats one the profile's list already has.
+  const names = (row) => row.getByRole('button').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label') || b.textContent.trim()));
+  for (const id of ['pbshell', 'arshell', 'mnshell']) {
+    await lib.start([`-use=${id}`, '-platform=linux']);
+    w = await lib.openWindow(browser);
+    await until(async () => (await regions()).shell === id);
+    const file = `linux-${id}.zip`;
+    await fire('download', `https://example.com/files/${file}`);
+    const list = w.ui.getByRole('dialog', { name: 'Downloads' });
+    const control = w.ui.getByRole('button', { name: 'Downloads' });
+    // A press on the control opens Curve's and Minimal's list, and makes Standard's, which
+    // peeks by itself for five seconds, the person's.
+    await until(() => control.isVisible());
+    await control.click();
+    await until(() => list.isVisible());
+    const row = list.getByRole('listitem', { name: file });
+    check(`on Linux, ${id}'s list has Show in folder, and no Show in Finder`, await until(async () =>
+      (await row.getByRole('button', { name: 'Show in folder' }).count()) === 1 && (await row.getByRole('button', { name: 'Show in Finder' }).count()) === 0),
+      JSON.stringify(await names(row).catch((e) => e.message.split('\n')[0])));
+    if (id === 'pbshell') {
+      await fire('menu', 'downloads.show');
+      const onPage = w.page.frameLocator('iframe.our-page[data-page="downloads"]').getByRole('listitem', { name: file });
+      check('and so has the Downloads page', await until(async () =>
+        (await onPage.getByRole('button', { name: 'Show in folder' }).count()) === 1 && (await onPage.getByRole('button', { name: 'Show in Finder' }).count()) === 0),
+        JSON.stringify(await names(onPage).catch((e) => e.message.split('\n')[0])));
+    }
+    check('no errors in the page', w.errors.length === 0, w.errors.join(' | '));
+    await w.page.close();
+    await lib.stop();
+  }
 
   await browser.close();
   await lib.done();

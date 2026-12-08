@@ -13,6 +13,8 @@ export const state = reactive({
   ready: false,
   theme: 'system',
   tones: null,
+  // Go's platform, "mac" or "linux", for revealWords.
+  platform: 'mac',
   downloads: [],
 });
 
@@ -28,7 +30,7 @@ export function connect() {
     (m) => {
       switch (m.t) {
         case 'snapshot':
-          Object.assign(state, { ready: true, theme: m.theme, tones: m.tones, downloads: m.downloads || [] });
+          Object.assign(state, { ready: true, theme: m.theme, tones: m.tones, platform: m.platform, downloads: m.downloads || [] });
           break;
         case 'downloads':
           state.downloads = m.downloads || [];

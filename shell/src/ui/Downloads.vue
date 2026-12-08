@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { pushEscape } from '@/ui/escape.js';
-import { downloadsPanel, folder, nameParts, vCutMiddle } from '@/ui/downloads.js';
+import { downloadsPanel, folder, nameParts, revealWords, vCutMiddle } from '@/ui/downloads.js';
 import { size } from '@/ui/size.js';
 import { clearDownloads, downloadAction, focusPage, send, state } from '@/sdk/vue.js';
 
@@ -257,11 +257,11 @@ onUnmounted(() => {
             <div class="status">{{ status(d) }}</div>
             <div class="actions">
               <template v-if="d.state === 'done'">
-                <!-- Icons, so the name has the row: Open, an arrow out; Show in Finder, a folder. -->
+                <!-- Icons, so the name has the row: Open, an arrow out; Show in Finder (revealWords), a folder. -->
                 <button type="button" class="icon-button act" aria-label="Open" title="Open" @click="downloadAction(d.id, 'open')">
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 8 8M12 9.5v4H2.5V4h4" /></svg>
                 </button>
-                <button type="button" class="icon-button act" aria-label="Show in Finder" title="Show in Finder" @click="downloadAction(d.id, 'reveal')">
+                <button type="button" class="icon-button act" :aria-label="revealWords(state.platform)" :title="revealWords(state.platform)" @click="downloadAction(d.id, 'reveal')">
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 3.75h4.5l1.5 1.5h6.5v7.5H1.75z" /></svg>
                 </button>
               </template>

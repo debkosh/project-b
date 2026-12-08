@@ -2,7 +2,7 @@
   import { clearDownloads, downloadAction, shell, state as go } from '@/sdk/svelte.svelte.js';
   import { SvelteSet } from 'svelte/reactivity';
   import DownloadDetails from '@/ui/DownloadDetails.svelte';
-  import { cutMiddle, nameParts } from '@/ui/downloads.js';
+  import { cutMiddle, nameParts, revealWords } from '@/ui/downloads.js';
   import { pushEscape } from '@/ui/escape.js';
 
   // The Downloads control, there once the profile has a download, ringed with the running
@@ -113,11 +113,11 @@
             <div class="status">{status(d)}</div>
             <div class="actions">
               {#if d.state === 'done'}
-                <!-- Icons, so the name has the row: Open, an arrow out; Show in Finder, a folder. -->
+                <!-- Icons, so the name has the row: Open, an arrow out; Show in Finder (revealWords), a folder. -->
                 <button type="button" class="g-icon act" aria-label="Open" title="Open" onclick={() => downloadAction(d.id, 'open')}>
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 8 8M12 9.5v4H2.5V4h4" /></svg>
                 </button>
-                <button type="button" class="g-icon act" aria-label="Show in Finder" title="Show in Finder" onclick={() => downloadAction(d.id, 'reveal')}>
+                <button type="button" class="g-icon act" aria-label={revealWords(go.platform)} title={revealWords(go.platform)} onclick={() => downloadAction(d.id, 'reveal')}>
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 3.75h4.5l1.5 1.5h6.5v7.5H1.75z" /></svg>
                 </button>
               {:else if d.state === 'progress'}

@@ -1,3 +1,5 @@
+import { phone } from '@/phone.js';
+
 // The Downloads control's answer to Go's downloadStarted, set once a Downloads control that
 // peeks is mounted: a shell's connect gives downloadStarted: () => downloadsPanel.started().
 export const downloadsPanel = {
@@ -7,6 +9,12 @@ export const downloadsPanel = {
 // The folder a download is saved in, for its Details: a phone's finished download is its
 // copy in the shared Downloads, a content:// address.
 export const folder = (path) => (path.startsWith('content://') ? 'Downloads' : path.slice(0, path.lastIndexOf('/')) || '/');
+
+// revealWords names a download's 'reveal' for the system the file is shown in, platform being
+// Go's ("mac", "linux"; a phone's says "linux" too): Show in Downloads on a phone, the phone's
+// Downloads app; Show in Finder on the Mac; Show in folder on Linux, whose file managers
+// have no one name.
+export const revealWords = (platform) => (phone ? 'Show in Downloads' : platform === 'mac' ? 'Show in Finder' : 'Show in folder');
 
 // nameParts cuts a file's name in two for a line that may be too narrow for it
 // (docs/design-system.md): the end, its last 12 characters with the extension, always

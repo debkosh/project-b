@@ -2,7 +2,7 @@
 import { computed, reactive, watchEffect } from 'vue';
 import { paintTheme } from '@/theme.js';
 import { phone } from '@/phone.js';
-import { nameParts, vCutMiddle } from '@/ui/downloads.js';
+import { nameParts, revealWords, vCutMiddle } from '@/ui/downloads.js';
 import { act, clear, state } from './state.js';
 import { status } from './words.js';
 import PhoneDownloads from './PhoneDownloads.vue';
@@ -15,7 +15,7 @@ import PhoneDownloads from './PhoneDownloads.vue';
 // with Copy link, or what the app made it as, and where it is saved.
 watchEffect(() => paintTheme(state.tones, state.theme));
 
-const reveal = phone ? 'Show in Downloads' : 'Show in Finder';
+const reveal = computed(() => revealWords(state.platform));
 const finished = computed(() => state.downloads.some((d) => d.state !== 'progress'));
 
 // The rows opened out, by id, and the one whose link was just copied.
