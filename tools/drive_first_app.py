@@ -1205,7 +1205,8 @@ def crash_report_checks():
         time.sleep(1)
         check("and leaves no crash dump", dumps() == before, dumps())
         visit(app, URL_A)
-        app.cmd("checkpage")
+        # An official build, as published, leaves the CHECK's message out of the dump.
+        message = app.cmd("checkpage") == "ok"
         try:
             app.wait("document.querySelector('.status')&&document.querySelector('.status').innerText==='Crashed'", 10)
         except TimeoutError:
@@ -1225,8 +1226,12 @@ def crash_report_checks():
             except Exception:
                 pass
             time.sleep(0.3)
-        check("its Details opens the crash report, with the dump's process and Chromium's message",
-              "Process: renderer" in text and "Check failed" in text, text[-800:])
+        if message:
+            check("its Details opens the crash report, with the dump's process and Chromium's message",
+                  "Process: renderer" in text and "Check failed" in text, text[-800:])
+        else:
+            check("its Details opens the crash report, with the dump's process; an official build writes no message",
+                  "Process: renderer" in text and "Message:" not in text, text[-800:])
         check("and the frames of the thread that crashed, each as module and offset",
               re.search(r"#00 0x[0-9a-f]+ \S+\+0x[0-9a-f]+", text) is not None, text[-800:])
     finally:
