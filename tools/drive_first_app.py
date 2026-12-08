@@ -2843,8 +2843,13 @@ def action_checks():
     # F6 moves the keyboard between the shell and the page, and Shift+F6 back: by the real
     # keys, as the action goes by which side the last key was pressed in, and the driver's
     # own key command has no F keys. From the address bar first, so it starts in the shell.
+    # A locked screen takes no keys and brings no window to the front, and deskrig's key still
+    # answers ok, so F6 there failed as the app's (5 of 5 runs after the Mac locked).
+    locked = MAC and "screen locked: true" in subprocess.run(["deskrig", "status"], capture_output=True, text=True, timeout=20).stdout
     if not MAC:
         print("skip focus.nextPane and focus.previousPane by the real F6 keys (the Mac's keyboard, through deskrig)", flush=True)
+    elif locked:
+        print("SKIP focus.nextPane and focus.previousPane by the real F6 keys: the Mac's screen is locked (deskrig status), so no window takes them", flush=True)
     else:
         def real_key(combo):
             """A key from the Mac's own keyboard, to the window in front, which is the app's."""
