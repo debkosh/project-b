@@ -4195,31 +4195,36 @@ def holds():
             check(shell + ": its Rename names the group, the switcher back", renamed, shown or "")
             key(4)
 
-            # The count stays live while the address is edited; tapped then, it ends the edit.
-            # With the bar on top: at the foot the keyboard going moves the count from under
-            # the tap, which only closes the keyboard (as before this check, 2026-12-08).
-            # On a fresh profile, with Page A its one tab, so the switcher's search waits behind its button.
-            clear_data()
-            use_shell(shell)
-            prefs = profile_json("prefs.json")
-            prefs["addressBarPosition"] = "top"
-            profile_file("prefs.json", prefs)
-            launch()
-            go(BASE + "/a")
-            see("page", label="to b")
-            tap(middle(see("shell", kind=FIELD)))
-            until(keyboard_shown, 5)
-            type_text("half")
-            press("Tabs")
-            check(shell + ": the count tapped mid-edit opens Tabs with the edit ended, the keyboard down",
-                  until(lambda: find("shell", label="Close Page A")) is not None
-                  and until(lambda: not keyboard_shown() and find("shell", kind=FIELD, focused="true") is None, 5)
-                  and find("shell", kind=FIELD) is None, str(find("shell", kind=FIELD)))
-            shot("66-tabs-mid-edit-" + shell)
-            key(4)
-            until(lambda: find("shell", label="Close Page A") is None, 5)
+            # The count stays live while the address is edited; one tap on it then ends the edit
+            # and opens Tabs, with the bar on top and at the foot, where the keyboard going drops
+            # the bar under the finger: the count acts on the press while editing (docs/ux-guide.md).
+            # launch() starts with no tabs kept, so Page A is the one tab and the switcher's
+            # search waits behind its button. Not clear_data(): a start right after it was
+            # killed by the clearing's own late task removal, and hung (2026-12-08).
+            for at in ("top", "bottom"):
+                adb("shell", "am", "force-stop", PACKAGE)
+                prefs = profile_json("prefs.json")
+                prefs["addressBarPosition"] = at
+                profile_file("prefs.json", prefs)
+                launch()
+                go(BASE + "/a")
+                see("page", label="to b")
+                tap(middle(see("shell", kind=FIELD)))
+                until(keyboard_shown, 5)
+                type_text("half")
+                press("Tabs")
+                check(shell + ": the count tapped once mid-edit, the bar " + ("on top" if at == "top" else "at the foot") + ", opens Tabs with the edit ended, the keyboard down",
+                      until(lambda: find("shell", label="Close Page A")) is not None
+                      and until(lambda: not keyboard_shown() and find("shell", kind=FIELD, focused="true") is None, 5)
+                      and find("shell", kind=FIELD) is None, str(find("shell", kind=FIELD)))
+                shot("66-tabs-mid-edit-%s-%s" % (at, shell))
+                key(4)
+                until(lambda: find("shell", label="Close Page A") is None, 5)
             # The next shell starts as this one did, with the bar where it was.
-            clear_data()
+            adb("shell", "am", "force-stop", PACKAGE)
+            prefs = profile_json("prefs.json")
+            prefs.pop("addressBarPosition", None)
+            profile_file("prefs.json", prefs)
         except TimeoutError:
             stopped_here("holds", "holds-" + shell)
             raise
