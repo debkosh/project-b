@@ -347,7 +347,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **macOS refused camera/mic** `permission.os.macos` ([doc](media-permissions.md)): The site is allowed, but macOS hasn't let Project B use the camera or microphone.
   the shell sends `{"t": "navigate", "text": "https://os.test/call"}`; wait for the page to load; fire `permission camera`; click the button **Always allow**; fire `mediaOS refuse camera`; fire `permission camera`.
 - **Saved passwords list** `password.fill` ([doc](password-autofill.md#the-ui)): The person presses a sign-in field on a site that has saved logins.
-  fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example/login"}`; wait for the page to load; fire `form …`; fire `form …`.
+  on a desktop; fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example/login"}`; wait for the page to load; fire `form …`; fire `form …`.
 - **Save password?** `password.save` ([doc](password-autofill.md#the-ui)): The person signed in with a new login and the tab went on to another page: Save password?, with the username in a field to correct and the password as dots, with Show.
   the shell sends `{"t": "navigate", "text": "https://shop.example/login"}`; wait for the page to load; fire `form …`; fire `form …`; the shell sends `{"t": "navigate", "text": "https://shop.example/account"}`; wait for the dialog **Save password?**.
 - **Update password?** `password.update` ([doc](password-autofill.md#the-ui)): The person signed in to a saved username with a different password, or corrected the name in Save password? to one the site has: Update password?.
@@ -365,7 +365,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Generated passwords: numbers only** `password.generate.digits` ([doc](password-autofill.md#recommendations)): Someone chooses Generate password on a box that only takes numbers, such as a six-digit PIN: just one password of numbers, as long as the box wants.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://shop.example/join"}`; wait for the page to load; fire `form …`; fire `form …`; click the menuitem **Generate password**.
 - **Downloads panel** `downloads.panel` ([doc](daily-driver.md#downloads)): A download starts and the person opens Downloads.
-  fire `download https://example.com/files/quarterly-report.zip`; click the button **Downloads**.
+  on a desktop; fire `download https://example.com/files/quarterly-report.zip`; click the button **Downloads**.
 - **Bookmarked panel** `bookmark.panel` ([doc](daily-driver.md#history-and-bookmarks)): The star, or Bookmark in the menu, bookmarks the page and opens a panel (a sheet on a phone) to change its name or folder.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu bookmarks.toggle`.
 - **Extension popup** `extensions.popup` ([doc](extensions.md#the-ui)): The person presses an extension's button; the engine draws its popup.
@@ -401,7 +401,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Clear history choices** `history.clear` ([doc](daily-driver.md#history-and-bookmarks)): On a desktop, someone presses Clear history….
   on a desktop; fire `menu history.show`; click the button **Clear history…**.
 - **A bookmark's menu** `bookmarks.menu` ([doc](bookmark-folders.md#what-the-person-sees)): Someone presses ⋯ on a folder or bookmark.
-  fire `menu bookmarks.show`; click the button **New folder**; click the textbox **New folder name**; type `Reading`; click the button **Make**; click the button **Actions for Reading**.
+  on a desktop; fire `menu bookmarks.show`; click the button **New folder**; click the textbox **New folder name**; type `Reading`; click the button **Make**; click the button **Actions for Reading**.
 - **Video downloader: folded** `spark.video.button` ([doc](site-features.md#the-built-in-sparks)): On a page with a video, while the Video downloader spark is on, a round button with a download mark sits at the page's edge.
   Not brought up yet: core/sparks/builtin/video-downloader.user.js runs in a web page; the mock engine's pages run no sparks (video-downloader.cjs drives it in a real browser)
 - **Video downloader: open** `spark.video.panel` ([doc](site-features.md#the-built-in-sparks)): Someone presses the Video downloader's button: Videos on this page lists each video with its site and Download, and has a menu for more.
@@ -414,9 +414,9 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 ## Cards
 
 - **Download details** `downloads.details` ([doc](daily-driver.md#downloads)): The person opens a download row's details: source address, Copy link, folder.
-  fire `download https://example.com/files/quarterly-report.zip`; click the button **Downloads**; wait 1500 ms; click the button **Details of quarterly-report.zip**.
+  on a desktop; fire `download https://example.com/files/quarterly-report.zip`; click the button **Downloads**; wait 1500 ms; click the button **Details of quarterly-report.zip**.
 - **Failed download row** `downloads.failed` ([doc](daily-driver.md#downloads)): A running download fails and its row says why, with Retry.
-  fire `download https://example.com/files/broken.zip`; fire `downloadsStall`; fire `downloadsFail`; click the button **Downloads**.
+  on a desktop; fire `download https://example.com/files/broken.zip`; fire `downloadsStall`; fire `downloadsFail`; click the button **Downloads**.
 - **Update ready** `update.ready` ([doc](updates.md#the-notice)): A downloaded release is ready to relaunch into: Standard shows a card over the page's bottom-left corner with Later and Relaunch; Mobile a bar over the toolbar with Later and Install; Minimal a Relaunch to update button; Curve a Relaunch to update row in the sidebar; Terminal "ready" and Relaunch at the end of its prompt line; Fox a bar with Relaunch to update; Mobile (native) an Install update row in its menu.
   Not brought up yet: needs launch with -version=0.3.6 -releases=<server> -app=<path> as in shell/e2e/update-notice.cjs
 - **New tab: open folder card** `newtab.folder` ([doc](bookmark-folders.md#on-the-mobile-web-shell)): A tap on a folder's tile on the new tab page opens a card under its row with what the folder holds and Open all.
@@ -444,7 +444,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **New folder field** `bookmarks.newFolder` ([doc](bookmark-folders.md#what-the-person-sees)): Someone presses New folder in Bookmark Manager.
   fire `menu bookmarks.show`; click the button **New folder**.
 - **Rename in place** `bookmarks.rename` ([doc](bookmark-folders.md#what-the-person-sees)): Someone picks Rename… or Edit… on an entry.
-  fire `menu bookmarks.show`; click the button **New folder**; click the textbox **New folder name**; type `Reading`; click the button **Make**; click the button **Actions for Reading**; click the menuitem **Rename…**.
+  on a desktop; fire `menu bookmarks.show`; click the button **New folder**; click the textbox **New folder name**; type `Reading`; click the button **Make**; click the button **Actions for Reading**; click the menuitem **Rename…**.
 - **New profile** `picker.new` ([doc](profiles.md#profiles)): Someone presses New Profile in the picker.
   Not brought up yet: needs -root and -picker; then click button 'New Profile'
 - **Sync card: a problem** `settings.sync.problem` ([doc](sync.md#the-screens)): Sync can't run and its server row says why: The server signed this device out (with Reconnect…), Couldn't reach the server, The server answered with an error, Stopped: nothing arrived for 30 seconds, the keyring gave no key (with Learn more), or The server has no sync bucket at this address; each with Try again.
@@ -489,7 +489,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Choose an account** `passkey.account` ([doc](passkeys.md#the-steps-as-the-person-sees-them)): The key holds several accounts for the site and one must be picked.
   fire `passkey get`; fire `passkeyStep …`.
 - **Use your phone (QR)** `passkey.phone` ([doc](passkeys.md#the-qr-code)): The person chose a phone, and the card shows a QR code to scan.
-  fire `passkey create`; click the button **Use a phone**.
+  on a desktop; fire `passkey create`; click the button **Use a phone**.
 - **Use your phone, Bluetooth off** `passkey.phone.bluetooth-off` ([doc](passkeys.md#phone-as-key-on-the-mac)): The phone step shows while Bluetooth is off, offering to turn it on.
   fire `passkey create`; fire `passkeyStep …`.
 - **Use your phone, Bluetooth refused** `passkey.phone.bluetooth-denied` ([doc](passkeys.md#phone-as-key-on-the-mac)): The phone step shows while the OS refuses the app Bluetooth.
@@ -605,7 +605,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Discard changed shortcuts?** `settings.keyboard.discard` ([doc](menus-shortcuts.md#the-settings-page)): Someone picks another Keys template after changing a shortcut.
   on a desktop; fire `menu app.settings`; click the button **/^Keyboard/**; click the button **/^New Tab/**; click the button **Add key**; press Meta+Shift+KeyK; wait 300 ms; click the radio **Chrome**.
 - **Move “…” to** `bookmarks.move` ([doc](bookmark-folders.md#what-the-person-sees)): Someone picks Move to… on an entry.
-  fire `menu bookmarks.show`; click the button **New folder**; click the textbox **New folder name**; type `Reading`; click the button **Make**; click the button **Actions for Reading**; click the menuitem **Move to…**.
+  on a desktop; fire `menu bookmarks.show`; click the button **New folder**; click the textbox **New folder name**; type `Reading`; click the button **Make**; click the button **Actions for Reading**; click the menuitem **Move to…**.
 - **Delete “<folder>”?** `bookmarks.deleteFolder` ([doc](bookmark-folders.md#what-the-person-sees)): Someone deletes a folder that has something in it.
   on a desktop; fire `menu bookmarks.show`; click the button **New folder**; click the textbox **New folder name**; type `Reading`; click the button **Make**; click the button **/^Reading \d+$/**; click the button **New folder**; click the textbox **New folder name**; type `Later`; click the button **Make**; click the button **Bookmarks**; click the button **Actions for Reading**; click the menuitem **Delete**.
 - **Delete <file>?** `downloads.phone.delete` ([doc](daily-driver.md#downloads)): On a phone, someone picks Delete on a finished download.
