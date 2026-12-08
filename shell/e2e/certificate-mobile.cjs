@@ -103,6 +103,38 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await viewIt.tap();
   check('which opens the certificate that failed', await until(async () => (await sheet.isVisible()) && (await text(sheet)).includes('Not valid: Expired on 12 April 2015')), await text(sheet));
   await shoot('notice-sheet');
+  // A sheet's foot stays in view, whatever the window's height: only the body above it
+  // scrolls (docs/design-system.md, On a phone). A certificate just short enough not to need the
+  // scroll, or just long enough to, left Copy all half under the sheet's fold on a phone.
+  const fits = (dlg, last) => dlg.evaluate((d, last) => {
+    const s = d.getBoundingClientRect();
+    const body = d.querySelector(':scope > .body');
+    body.scrollTop = body.scrollHeight;
+    const b = [...d.querySelectorAll('button')].filter((x) => x.textContent.trim() === last).pop();
+    const r = b.getBoundingClientRect();
+    return {
+      shown: r.top >= s.top && r.bottom <= s.bottom + 0.5 && r.bottom <= innerHeight + 0.5 && r.height >= 48,
+      scrolls: body.scrollHeight > body.clientHeight,
+      floor: Math.abs(s.bottom - innerHeight) < 1,
+    };
+  }, last);
+  const heights = [];
+  for (let h = 360; h <= 1500; h += 40) heights.push(h);
+  const sweep = async (dlg, last) => {
+    const bad = [], scrolled = [];
+    for (const h of heights) {
+      await w.page.setViewportSize({ width: 412, height: h });
+      await settle(w.page);
+      const f = await fits(dlg, last);
+      if (!f.shown || !f.floor) bad.push(h);
+      if (f.scrolls) scrolled.push(h);
+    }
+    await w.page.setViewportSize({ width: 412, height: 860 });
+    await settle(w.page);
+    return { bad, scrolled };
+  };
+  const cert = await sweep(sheet, 'Copy all');
+  check('Copy all whole and in view at every window height, scrolled or not', cert.bad.length === 0 && cert.scrolled.length > 0 && cert.scrolled.length < heights.length, JSON.stringify(cert));
   await sheet.getByRole('button', { name: 'Back' }).tap();
   check('Back from there closes it, leaving the notice', await until(async () => (await sheet.count()) === 0) && (await viewIt.isVisible()));
   await notice.getByRole('button', { name: 'Open anyway' }).tap();
@@ -113,6 +145,17 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await shoot('site-not-valid');
   await w.page.keyboard.press('Escape');
   await until(async () => (await oldSite.count()) === 0);
+
+  // A sheet with no foot, the menu, still sits on the window's floor, its last row reached by
+  // its scroll.
+  await ui.getByRole('button', { name: 'Menu', exact: true }).first().tap();
+  const menu = ui.getByRole('dialog', { name: 'Menu' });
+  await until(() => menu.isVisible());
+  const lastItem = await menu.locator('button').evaluateAll((bs) => bs.map((b) => b.textContent.trim()).filter(Boolean).pop());
+  const noFoot = await sweep(menu, lastItem);
+  check('a sheet with no foot sits on the floor, its last row reached at every height', noFoot.bad.length === 0 && noFoot.scrolled.length > 0 && noFoot.scrolled.length < heights.length, JSON.stringify({ lastItem, ...noFoot }));
+  await w.page.keyboard.press('Escape');
+  await until(async () => (await menu.count()) === 0);
 
   // A wrong clock.
   await fire('certificate', 'clock-ahead https://late.example.com/');
