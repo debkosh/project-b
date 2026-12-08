@@ -1317,6 +1317,72 @@ def bookmark_star():
             use_shell("")
 
 
+def folder_hold():
+    """A held bookmark folder on the new tab page, in both Mobile shells, the web one and the
+    native one (docs/shells.md, What a hold gives): Delete takes an empty one away; Move to…
+    lists the folders it can go into, not itself nor one it holds, and Move puts it in the one
+    chosen; a folder with nowhere else to go has no Move to…; and Rename names it."""
+    for shell in ("mwshell", "mkshell"):
+        # Reading holds Recipes; Later and Empty are beside it at the top.
+        folder = lambda id, parent, title, place: {"id": id, "parent": parent, "kind": "folder", "title": title, "added": 1, "modified": 1, "place": place}
+        profile_file("bookmarks.json", {"version": 2, "last": "", "entries": [
+            folder("f1", "", "Reading", "a"), folder("f2", "f1", "Recipes", "a"), folder("f3", "", "Later", "b"), folder("f4", "", "Empty", "c")]})
+        use_shell(shell)
+        try:
+            launch()
+            menu("New Tab")
+            folders = lambda: {id: (parent, title) for id, parent, title in store_rows("SELECT id, parent, title FROM bookmarks WHERE kind = 'folder'")}
+            rows = lambda *names: all(named("shell", n) is not None for n in names)
+            places = lambda: [n.get("content-desc") or n.get("text") for n in (lambda v: v.iter("node") if v is not None else ())(screen_parts().get("shell"))
+                              if n.get("class") == "android.widget.RadioButton"]
+
+            long_press(middle(see_named("shell", "Empty")))
+            check(shell + ": a held folder gives Rename, Move to… and Delete",
+                  until(lambda: rows("Rename", "Move to…", "Delete")) is not None, "the shell says %s" % shown_words("shell")[:300])
+            shot("41-hold-folder-" + shell)
+            small = small_targets()
+            check(shell + ": every row of the folder's sheet is 48dp or more each way", not small, ", ".join(small))
+            tap(middle(see_named("shell", "Delete")))
+            check(shell + ": Delete takes an empty folder away", until(lambda: "f4" not in folders()) is not None, folders())
+
+            long_press(middle(see_named("shell", "Reading")))
+            tap(middle(see_named("shell", "Move to…")))
+            see_named("shell", "Move “Reading” to")
+            check(shell + ": Move to… lists the folders it can go into, not itself nor one it holds",
+                  until(lambda: places() == ["Bookmarks", "Later"]) is not None, places())
+            shot("41-move-folder-" + shell)
+            small = small_targets()
+            check(shell + ": every control of the Move to sheet is 48dp or more each way", not small, ", ".join(small))
+            # Move waits for a folder other than the one it is in: a tap on it before one is
+            # chosen moves nothing and leaves the sheet up.
+            tap(middle(see_named("shell", "Move")))
+            time.sleep(1)
+            check(shell + ": Move does nothing while the folder it is in is the one chosen",
+                  named("shell", "Move “Reading” to") is not None and folders().get("f1", ("?",))[0] == "", folders())
+            tap(middle(see("shell", kind="android.widget.RadioButton", **({"label": "Later"} if shell == "mkshell" else {"text": "Later"}))))
+            tap(middle(see_named("shell", "Move")))
+            check(shell + ": Move puts the folder in the one chosen",
+                  until(lambda: folders().get("f1", ("",))[0] == "f3") is not None
+                  and until(lambda: named("shell", "Move “Reading” to") is None) is not None, folders())
+
+            long_press(middle(see_named("shell", "Later")))
+            see_named("shell", "Rename")
+            check(shell + ": a folder with nowhere else to go has no Move to…", named("shell", "Move to…") is None, "the shell says %s" % shown_words("shell")[:300])
+            tap(middle(see_named("shell", "Rename")))
+            see("shell", kind=FIELD, focused="true", label=lambda l: l != "Address")
+            key(123)
+            for _ in range(8):
+                key(67)
+            type_text("Soon")
+            key(66)
+            check(shell + ": Rename names the folder", until(lambda: folders().get("f3", ("", ""))[1] == "Soon") is not None, folders())
+        except TimeoutError:
+            stopped_here("folder_hold", "folder_hold-" + shell)
+            raise
+        finally:
+            use_shell("")
+
+
 def settings_ahead():
     """Settings made ahead as the menu opens, in both Mobile shells, the web one and the native
     one (docs/windows.md): the menu opening starts the settings page out of sight, no tab to
@@ -4779,7 +4845,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.

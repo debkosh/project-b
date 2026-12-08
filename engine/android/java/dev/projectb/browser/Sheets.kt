@@ -708,6 +708,134 @@ fun folders(list: List<JSONObject>): List<Folder> {
 }
 
 /**
+ * The folders something can go into, one chosen, between two rules: the star's panel's and a
+ * held folder's Move to…, as the web Mobile shell's FolderPicker. Each is its whole 48dp row.
+ */
+private fun folderPicker(c: LinearLayout, palette: Palette, places: List<Folder>, chosen: () -> String, choose: (String) -> Unit) {
+    val context = c.context
+    val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    val views = mutableListOf<Pair<Folder, LinearLayout>>()
+    fun mark() {
+        for ((f, row) in views) {
+            val on = f.id == chosen()
+            row.isSelected = on
+            row.background = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), android.graphics.drawable.ColorDrawable(palette.press))
+                addState(intArrayOf(), android.graphics.drawable.ColorDrawable(if (on) palette.accentSoft else android.graphics.Color.TRANSPARENT))
+            }
+            (row.getChildAt(1) as TextView).typeface = if (on) semiBold else android.graphics.Typeface.DEFAULT
+            // The chosen one's tick at its end: its tint is faint in dark, and a colour alone.
+            row.getChildAt(2).visibility = if (on) View.VISIBLE else View.INVISIBLE
+        }
+    }
+    for (f in places) {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(48)
+            setPadding(dp(20 + f.depth * 20), 0, dp(20), 0)
+            isClickable = true
+        }
+        // The web row's numbers: the 20dp icon at 20 + depth × 20 from the left, then 12 to the title.
+        row.addView(IconView(context, "folder", palette.icon), LinearLayout.LayoutParams(row.dp(20), row.dp(24)).apply { marginEnd = row.dp(12) })
+        row.addView(label(context, 15f, palette.text).apply { text = f.title },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(label(context, 14f, palette.accent).apply { text = "✓" })
+        row.contentDescription = f.title
+        // A choice of one, to a screen reader and the driver, checked while it is the folder.
+        row.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = "android.widget.RadioButton"
+                info.isCheckable = true
+                info.isChecked = f.id == chosen()
+            }
+        }
+        row.setOnClickListener { choose(f.id); mark() }
+        views.add(f to row)
+        rows.addView(row)
+    }
+    mark()
+    val scroll = object : android.widget.ScrollView(context) {
+        // At most 40% of the screen, as the web sheet's 40vh, scrolling past that.
+        override fun onMeasure(w: Int, h: Int) {
+            val most = (resources.displayMetrics.heightPixels * 0.4f).toInt()
+            super.onMeasure(w, MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST))
+        }
+    }
+    scroll.addView(rows)
+    c.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
+    c.addView(scroll)
+    c.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
+}
+
+/**
+ * The folders entry id can go into, as folders gives them: for a folder, not itself nor one
+ * it holds, which Go refuses too.
+ */
+fun foldersFor(list: List<JSONObject>, id: String): List<Folder> {
+    val out = mutableListOf<Folder>()
+    var inside = 0
+    for (f in folders(list)) {
+        if (inside > 0 && f.depth > inside) continue
+        inside = if (f.id == id) f.depth else 0
+        if (inside == 0) out.add(f)
+    }
+    return out
+}
+
+/**
+ * A held folder's Move to… (docs/shells.md, What a hold gives), the web Mobile shell's
+ * MoveSheet: the folders it can go into, the one it is in chosen. Move gives the one chosen;
+ * Cancel, the back key, a tap outside or a swipe down leaves it where it is.
+ */
+fun moveSheet(s: Sheet, palette: Palette, entry: JSONObject, list: List<JSONObject>, move: (String) -> Unit, cancel: () -> Unit) {
+    val context = s.context
+    val c = s.content
+    var parent = entry.optString("parent")
+    c.addView(label(context, 16f, palette.text).apply {
+        text = "Move “${entry.optString("title")}” to"
+        typeface = semiBold
+        setSingleLine(true)
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        setPadding(dp(20), dp(4), dp(20), dp(12))
+    })
+    val buttons = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
+    buttons.setPadding(buttons.dp(20), buttons.dp(12), buttons.dp(20), buttons.dp(4))
+    sheetButton(buttons, palette, "Cancel", false, cancel)
+    val go = sheetButton(buttons, palette, "Move", true) { move(parent) }
+    // Move waits for a folder other than the one it is in: dimmed, and a press does nothing.
+    fun ready() {
+        val changed = parent != entry.optString("parent")
+        go.isEnabled = changed
+        go.isClickable = changed
+        go.alpha = if (changed) 1f else 0.5f
+    }
+    folderPicker(c, palette, foldersFor(list, entry.optString("id")), { parent }) { parent = it; ready() }
+    ready()
+    c.addView(buttons)
+}
+
+// One of a sheet's buttons at its foot: the quiet one, or the primary, filled with the accent.
+private fun sheetButton(buttons: LinearLayout, palette: Palette, text: String, primary: Boolean, run: () -> Unit): View {
+    val b = label(buttons.context, 15f, if (primary) palette.onAccent else palette.muted, bold = primary).apply {
+        this.text = text
+        gravity = Gravity.CENTER
+        minWidth = dp(48)
+        setPadding(dp(18), 0, dp(18), 0)
+        isClickable = true
+        setOnClickListener { run() }
+        background = android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), rounded(if (primary) Palette.alpha(palette.accent, 0.85f) else palette.press, dpf(10)))
+            addState(intArrayOf(), rounded(if (primary) palette.accent else android.graphics.Color.TRANSPARENT, dpf(10)))
+        }
+    }
+    asButton(b, text)
+    buttons.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, buttons.dp(48)).apply { marginStart = buttons.dp(8) })
+    return b
+}
+
+/**
  * The star's panel as a sheet (docs/bookmark-folders.md), the web Mobile shell's BookmarkSheet:
  * what the menu's Bookmark shows once Go has bookmarked the page into the folder last saved in.
  * Its name and its folder can change: Done, or Enter in the name, saves them, and the next
@@ -754,79 +882,13 @@ fun bookmarkSheet(s: Sheet, palette: Palette, bookmark: JSONObject, added: Boole
             text = "Folder"
             setPadding(dp(20), dp(4), dp(20), dp(6))
         })
-        val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val views = mutableListOf<Pair<Folder, LinearLayout>>()
-        fun mark() {
-            for ((f, row) in views) {
-                val on = f.id == parent
-                row.isSelected = on
-                row.background = android.graphics.drawable.StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_pressed), android.graphics.drawable.ColorDrawable(palette.press))
-                    addState(intArrayOf(), android.graphics.drawable.ColorDrawable(if (on) palette.accentSoft else android.graphics.Color.TRANSPARENT))
-                }
-                (row.getChildAt(1) as TextView).typeface = if (on) semiBold else android.graphics.Typeface.DEFAULT
-            }
-        }
-        for (f in places) {
-            val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(48)
-                setPadding(dp(20 + f.depth * 20), 0, dp(20), 0)
-                isClickable = true
-            }
-            // The web row's numbers: the 20dp icon at 20 + depth × 20 from the left, then 12 to the title.
-            row.addView(IconView(context, "folder", palette.icon), LinearLayout.LayoutParams(row.dp(20), row.dp(24)).apply { marginEnd = row.dp(12) })
-            row.addView(label(context, 15f, palette.text).apply { text = f.title },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            row.contentDescription = f.title
-            // A choice of one, to a screen reader and the driver, checked while it is the folder.
-            row.accessibilityDelegate = object : View.AccessibilityDelegate() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.className = "android.widget.RadioButton"
-                    info.isCheckable = true
-                    info.isChecked = f.id == parent
-                }
-            }
-            row.setOnClickListener { parent = f.id; mark() }
-            views.add(f to row)
-            rows.addView(row)
-        }
-        mark()
-        val scroll = object : android.widget.ScrollView(context) {
-            // At most 40% of the screen, as the web sheet's 40vh, scrolling past that.
-            override fun onMeasure(w: Int, h: Int) {
-                val most = (resources.displayMetrics.heightPixels * 0.4f).toInt()
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST))
-            }
-        }
-        scroll.addView(rows)
-        c.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
-        c.addView(scroll)
-        c.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
+        folderPicker(c, palette, places, { parent }) { parent = it }
     }
 
     val buttons = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
     buttons.setPadding(buttons.dp(20), buttons.dp(12), buttons.dp(20), buttons.dp(4))
-    fun button(text: String, primary: Boolean, run: () -> Unit) {
-        val b = label(context, 15f, if (primary) palette.onAccent else palette.muted, bold = primary).apply {
-            this.text = text
-            gravity = Gravity.CENTER
-            minWidth = dp(48)
-            setPadding(dp(18), 0, dp(18), 0)
-            isClickable = true
-            setOnClickListener { run() }
-            background = android.graphics.drawable.StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_pressed), rounded(if (primary) Palette.alpha(palette.accent, 0.85f) else palette.press, dpf(10)))
-                addState(intArrayOf(), rounded(if (primary) palette.accent else android.graphics.Color.TRANSPARENT, dpf(10)))
-            }
-        }
-        asButton(b, text)
-        buttons.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, buttons.dp(48)).apply { marginStart = buttons.dp(8) })
-    }
-    button("Remove", false, remove)
-    button("Done", true) { done() }
+    sheetButton(buttons, palette, "Remove", false, remove)
+    sheetButton(buttons, palette, "Done", true) { done() }
     c.addView(buttons)
 }
 
