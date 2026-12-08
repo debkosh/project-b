@@ -1,5 +1,5 @@
 <script>
-  import SaveKey from './SaveKey.svelte';
+  import PasswordKey from './PasswordKey.svelte';
   import { addressOf, shownAddress, shownParts } from '@/names.js';
   import { focusPage, send, shell, state as app } from '@/sdk/svelte.svelte.js';
   import AddressShown from '@/ui/AddressShown.svelte';
@@ -125,7 +125,7 @@
   {/if}
   {#if site}
     <span class="tools">
-      <SaveKey {tab} />
+      <PasswordKey {tab} editing={focused} />
       <button class="words settings" class:insecure={!!marked} aria-label={marked ? `${marked} · Site settings` : 'Site settings'} title={tab.danger ? 'Dangerous · Site settings' : tab.connectionNote || 'Site settings'} onmousedown={(e) => e.preventDefault()} onclick={() => openSiteSettings()}>{marked || 'Site'}</button>
     </span>
   {/if}
@@ -191,7 +191,7 @@
     display: flex;
   }
 
-  .address:has(:global([data-password-key])) input {
+  .address:has(:global([data-password-key], [data-site-passwords-key])) input {
     padding-right: 230px;
   }
 
