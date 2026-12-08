@@ -71,7 +71,10 @@ agreed.
   ships no codec with the app, serves apps that link the runtime's libavcodec, which
   Chromium's media code doesn't by default (an unbundled build would, and would break as the
   two versions drift). His call, 2026-12-01: build them in, and check the licensing later
-  (Open, 3).
+  (Open, 3). drive_first_app's `codecs` part checks they play, in the gate's headless run:
+  a two-second clip of each, one codec to a file (tools/media, made by its make.sh), H.264,
+  AAC and MP3 with Chromium's own VP8, VP9, AV1, Opus, Vorbis and FLAC, each one
+  canPlayType answers and whose time moves on with frames or sound decoded.
 
 ## 2. The window
 
