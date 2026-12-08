@@ -13,7 +13,7 @@ no reason in `tools/action-coverage-exempt.json`.
 ## Every host the engine reaches is allowed
 
 Each app the real-app driver starts writes content's own streaming net log, at the default
-capture (no cookies or credentials), to `build/real-netlogs/`, one file per start. Once the
+capture (no cookies or credentials), to `build/real-netlogs/<driver>/`, one file per start. Once the
 parts end, `tools/net_hosts.py` reads them all, and the run fails on any host the network
 service reached that its allowlist doesn't name: the test servers, the sites the drivers
 visit, the Secure DNS providers and our own hosts, each line with its reason. An AIA fetch

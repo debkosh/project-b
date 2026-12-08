@@ -73,8 +73,10 @@ BIN = os.environ.get("PB_BIN") or os.path.join(ROOT, "build/pb/project_b")
 # (tools/linux/headless.sh).
 ARGS = shlex.split(os.environ.get("PB_ARGS", ""))
 OUT = os.path.join(ROOT, "build/real")
-# Beside OUT, not in it: browsing_checks empties OUT, and with it every log before it.
-NETLOGS = os.path.join(ROOT, "build/real-netlogs")
+# Beside OUT, not in it: browsing_checks empties OUT, and with it every log before it. One
+# folder per driver, by the script run (drive_first_app, drive_extensions, ...): test.sh app
+# runs them one after another, and each run empties only its own.
+NETLOGS = os.path.join(ROOT, "build/real-netlogs", os.path.splitext(os.path.basename(sys.argv[0]))[0])
 BAR_Y = 26  # The middle of the top row, where the window buttons centre.
 BLOCKED = "blocked.test"
 # A blocked host that resolves, to this machine as every *.localhost does, so a request
