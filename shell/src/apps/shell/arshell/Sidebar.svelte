@@ -9,7 +9,7 @@
   import Favicon from './Favicon.svelte';
   import Downloads from './Downloads.svelte';
   import Icon from './Icon.svelte';
-  import SaveKey from './SaveKey.svelte';
+  import PasswordKey from './PasswordKey.svelte';
   import Nav from './Nav.svelte';
   import TabRow from './TabRow.svelte';
   import { favoriteMenu, folderMenu, newSpace, pinMenu, spaceMenu, tabMenu } from './menus.js';
@@ -130,7 +130,7 @@
     </button>
     {#if tab.url}
       <span class="tools">
-        <SaveKey />
+        <PasswordKey />
         <button class="g-icon" aria-label="Copy Address" title={hint('Copy Address', 'arshell.copyAddress')} onclick={oncopy}><Icon name="link" /></button>
       </span>
     {/if}
@@ -316,7 +316,7 @@
     display: flex;
   }
 
-  .address:has(:global([data-password-key])) .field {
+  .address:has(:global([data-password-key], [data-site-passwords-key])) .field {
     padding-right: 64px;
   }
 
