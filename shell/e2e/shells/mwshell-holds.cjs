@@ -369,6 +369,9 @@ const H = 915;
   await drag(card.x + 10, card.y + card.height / 2, 300, 0);
   const confirm = ui.getByRole('dialog', { name: 'Close group' });
   check('a group card swiped away asks first for more than one tab', await until(() => confirm.isVisible()) && (await confirm.locator('h2').innerText()) === 'Close 2 tabs?');
+  // A question's buttons are a finger's size, 48px or more each way.
+  const smallButtons = (dialog) => dialog.getByRole('button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect()).filter((r) => r.width < 48 || r.height < 48).map((r) => `${r.width}x${r.height}`));
+  check('its Cancel and Close are 48px or more each way', (await smallButtons(confirm)).length === 0, JSON.stringify(await smallButtons(confirm)));
   await confirm.getByRole('button', { name: 'Cancel' }).tap();
   check('Cancel keeps it', await tabCount(5));
   await page.keyboard.press('Escape');
@@ -517,6 +520,7 @@ const H = 915;
   await sheet('Folder actions').getByRole('menuitem', { name: 'Open all in a group' }).tap();
   const askGroup = ui.getByRole('dialog', { name: 'Open 16 bookmarks in a group?' });
   check('Open all in a group of sixteen asks so', await until(() => askGroup.isVisible()) && (await askGroup.innerText()).includes('They open as a new tab group.'), await askGroup.innerText().catch(() => ''));
+  check('its Cancel and Open all are 48px or more each way', (await smallButtons(askGroup)).length === 0, JSON.stringify(await smallButtons(askGroup)));
   await shot('open-all-ask');
   // does: openFolderAnswer
   await askGroup.getByRole('button', { name: 'Open all' }).tap();
