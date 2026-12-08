@@ -116,7 +116,7 @@ function onMarksKeydown(e) {
     const f = folder.value;
     treeNow().then((t) => {
       const urls = inFolder(t, f.id).filter((x) => x.kind === 'bookmark').map((x) => x.url);
-      if (f.id && urls.length) openGroup(urls, f.title);
+      if (f.id && urls.length) openGroup(f.id);
     });
   } else if (e.key === 'Enter') {
     if (n) openHere(results.value[highlight.value].e.url);

@@ -16,7 +16,7 @@ import './newTab.css';
 // heading. A press loads the site or bookmark in this tab (tab, when a shell shows several
 // new tabs at once), and reopens a closed tab in its place. on is what it sits on,
 // 'surface' or 'bar'; marks false leaves the bookmarks to the shell; openAll, when a shell
-// has groups, opens a folder's bookmarks as one (urls, name).
+// has groups, opens a folder's bookmarks as one (the folder's id).
 const props = defineProps({
   tab: { type: Number, default: 0 },
   on: { type: String, default: 'surface' },
@@ -115,7 +115,7 @@ defineExpose({ openFirst: () => sites.value[0] && open(sites.value[0].url) });
           </template>
           <span v-if="here">{{ bookmarksUnder(state.bookmarks, here) }}</span>
         </h2>
-        <button v-if="here && openAll" type="button" :disabled="!urls.length" @click="openAll(urls, trail[trail.length - 1].title)">Open all as a group</button>
+        <button v-if="here && openAll" type="button" :disabled="!urls.length" @click="openAll(here)">Open all in a group</button>
         <button type="button" class="all" @click="send({ t: 'run', text: 'bookmarks.show' })">All bookmarks ›</button>
       </div>
       <ul v-if="density === 'list' && few.length" class="ui-new-tab-rows" role="list">
