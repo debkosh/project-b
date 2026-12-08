@@ -92,7 +92,7 @@ of it.
 | `@/sdk/shell.js` | `state`: everything Go sends, as a plain object; a field is replaced whole when it changes, never changed in place, except that a `tabs` message's tabs keep the favicon each had. Its `loaded` is false until Go's snapshot is in, and true from then on ([the splash](#the-splash)). `onChange(fn)`: calls `fn(fields)` after each change, with the fields that changed. `connect(handlers, afterDraw)`: says `ready`, keeps `state`, calls the shell's `handlers[kind](message)` after each message, and once the snapshot is drawn reports the layout and says `shown`. `send(msg)`. `saveData(value)`. `saveProfileData(value)`. `setPref(name, value)`. `focusPage()`. `setFrame(width)`. The helpers, each given the state it reads: `activeTab(state)`, `workspaceOf(state, tab)`, `controlSpace(state)`, `keyLabel(state, action)`, `tabLabel(tab)`, and `isNewTab(tab)`, true for a tab with nothing loaded, which has no page under the shell: the shell draws its new tab there, or a backdrop in the page's colour (`Canvas`). It puts the theme's colours on the root. |
 | `@/sdk/regions.js` | The markers a shell marks its elements with, each with `mark(el)` and `unmark(el)`. `shell`: this element is the shell's, so presses on it reach the shell. `drag`: this element moves the window wherever it has no control: an empty space, or a whole bar of controls, whose gaps then drag; its controls, and anything in it marked `shell`, stay the shell's. `page`: `mark(el, tab)` and `update(el, tab)`, this tab's page shows here; 0 shows none. |
 | `@/sdk/contextmenu.js` | What a shell sends about the right-click menu, `state.contextMenu`: `chooseContextItem(menu, id)`, `closeContextMenu(menu)`, and `contextMenuPoint(menu)`, where in the window the press was. `@/ui/PageMenu.vue` draws it in the design system's look, at the click; a Vue shell mounts it once. |
-| `@/sdk/bookmarks.js` | `bookmark(url, title)`, `saveBookmark(id, title, parent)`, `removeBookmark(id)`, `isBookmarked(state, url)` and `folders(list)`, for a star on `state.bookmarks` and the panel `state.bookmarkPanel` asks for ([bookmark-folders.md](bookmark-folders.md)). |
+| `@/sdk/bookmarks.js` | `bookmark(url, title)`, `saveBookmark(id, title, parent)`, `removeBookmark(id)`, `moveBookmark(id, parent)`, `isBookmarked(state, url)`, `folders(list)` and `foldersFor(list, id)`, for a star on `state.bookmarks` and the panel `state.bookmarkPanel` asks for ([bookmark-folders.md](bookmark-folders.md)). |
 | `@/sdk/suggest.js` | `suggest(id, text, kinds)`, `chooseSuggestion(row, newTab)` and `suggestionKinds`, every kind. `state.searchEngine` names the engine, for a placeholder. |
 | `@/sdk/find.js` | `findText(tab, text)`, `findNext(tab, forward)` and `closeFind(tab)`, for `state.find`, each naming the tab whose bar it is. `@/ui/FindBar.vue` draws the bar, hung from the top right of the box that holds the page; a shell gives `connect({ focusFind: () => findBar.focus() })`, `findBar` from `@/ui/find.js`. |
 | `@/sdk/dialogs.js` | `answerDialog(id, ok, text, password)`, `answerPasskey(id, action, text)` for a passkey request's step ([passkeys.md](passkeys.md); `@/ui/PasskeyCard.vue` and `.svelte` draw one), and `dialogFor(state, tab)`, the dialog a tab's page waits on. `@/ui/PageDialog.vue` draws a page's dialog and a site's sign-in over the box that holds the active page, which is `position: relative`. |
@@ -1018,8 +1018,14 @@ address field, and a menu button at the far right, in our tones.
   the new tab page a site's tile adds Remove (`forgetSite`, the × edit mode gone), a
   closed tab's row Remove from list (`forgetClosed`), a bookmark's tile Edit bookmark,
   which opens the star's panel for it, and Delete; a folder's tile gives Open all, Open all
-  in a group, Rename (`renameBookmark`) and Delete, which asks first while it holds
-  anything. In the switcher a group's card gives Rename, Colour, Ungroup and Close group,
+  in a group, Rename (`renameBookmark`), Move to… (`moveBookmark`) and Delete, which asks
+  first while it holds anything. Move to… opens a sheet of the folders it can go into, the
+  star's panel's list without the folder itself and those it holds, the one it is in
+  chosen, under Move “name” to, with Cancel and Move, which waits for a folder other than
+  the one it is in; the folder chosen has a tick at its end as well as its tint, in the
+  star's panel too (ux, 2026-12-08). The row is there only while there is another folder
+  to go into. The native Mobile shell's folder gives Rename, Move to… and Delete: it has no Open
+  all yet. In the switcher a group's card gives Rename, Colour, Ungroup and Close group,
   and a workspace's chip Rename, Colour and Workspace settings, which opens Settings at
   Workspaces (`openWorkspaceSettings`); either goes back to the switcher once done. In the
   group strip a favicon gives its card's menu. On our pages a History row gives New tab,

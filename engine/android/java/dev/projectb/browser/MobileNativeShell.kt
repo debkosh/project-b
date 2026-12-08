@@ -1006,6 +1006,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             send(JSONObject().put("t", "chooseSuggestion").put("row", row).put("newTab", false))
         }
         override fun holdLink(url: String, title: String, extra: List<HeldRow>) = this@MobileNativeShell.holdLink(url, title, extra)
+        override fun holdFolder(folder: JSONObject) = this@MobileNativeShell.holdFolder(folder)
         // The density, from a section's ⋯: the one choice Settings, Appearance has too.
         override fun density() = hold("Density") { s ->
             rowsSheet(s, palette, "Density", listOf("compact" to "Compact", "tiles" to "Tiles", "list" to "List").map { (value, name) ->
@@ -1247,6 +1248,36 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 },
                 HeldRow("tab", "Ungroup") { back("switcher"); send(JSONObject().put("t", "ungroup").put("group", id)) },
                 HeldRow("close", "Close group", danger = true) { openGroup(id, true) },
+            ))
+        }
+    }
+
+    // A bookmark folder's, on the new tab page: Rename; Move to…, a sheet of the folders it
+    // can go into, while there is another to go into; and Delete, which asks first while it
+    // holds anything.
+    private fun holdFolder(f: JSONObject) {
+        val id = f.getString("id")
+        val title = f.optString("title")
+        val holds = bookmarks.any { it.optString("parent") == id }
+        val elsewhere = foldersFor(bookmarks, id).any { it.id != f.optString("parent") }
+        hold("Folder actions") { s ->
+            rowsSheet(s, palette, title, listOfNotNull(
+                HeldRow("edit", "Rename", name = title) { v ->
+                    open("")
+                    if (v.isNotEmpty()) send(JSONObject().put("t", "renameBookmark").put("bookmark", id).put("title", v))
+                },
+                if (elsewhere) HeldRow("folder", "Move to…") {
+                    hold("Move “$title” to") { m ->
+                        moveSheet(m, palette, f, bookmarks, move = { parent ->
+                            open("")
+                            send(JSONObject().put("t", "moveBookmark").put("bookmark", id).put("parent", parent))
+                        }, cancel = { open("") })
+                    }
+                } else null,
+                HeldRow("close", "Delete", danger = true, ask = if (holds) "Delete $title and all it holds?" else null) {
+                    open("")
+                    send(JSONObject().put("t", "removeBookmark").put("bookmark", id))
+                },
             ))
         }
     }

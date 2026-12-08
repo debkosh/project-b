@@ -29,6 +29,8 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
         /** A closed tab's row, reopened in this tab's place. */
         fun reopen(row: JSONObject)
         fun holdLink(url: String, title: String, extra: List<HeldRow>)
+        /** A held folder's own rows: Rename, Move to… and Delete. */
+        fun holdFolder(folder: JSONObject)
         fun density()
     }
 
@@ -160,7 +162,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
                         onClick = {
                             if (folder) { here = e.optString("id"); drawn?.invoke() }
                             else on.send(JSONObject().put("t", "navigate").put("text", e.optString("url")))
-                        }, onHold = if (folder) null else ({ on.holdLink(e.optString("url"), e.optString("title"), emptyList()) }))
+                        }, onHold = { if (folder) on.holdFolder(e) else on.holdLink(e.optString("url"), e.optString("title"), emptyList()) })
                 }
                 if (items.isEmpty()) column.addView(label(context, 14f, palette.muted).apply { text = "This folder is empty."; setPadding(dp(4), dp(8), 0, 0) })
                 else column.addView(section(palette, density, perRow, items, "Bookmarks"))
