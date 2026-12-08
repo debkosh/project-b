@@ -153,6 +153,9 @@ Take an item off when it lands or is dropped.
 
 ## Small fixes
 
+- Mobile (native)'s Tabs page has no Search tabs, which the web Mobile shell's has: a search
+  button, and with four or more tabs a field, filtering the cards by title or address
+  (ux, 2026-12-08). A Notes line.
 - The phone's Tabs page could have a menu of its own in ⋯'s place, with Close all tabs and the
   like, as Chrome's tab switcher has; its bar shows only the count and ⋯ now (ux, 2026-12-08,
   [ux-guide.md](ux-guide.md), The phone). Both Mobile shells. A Notes line.
