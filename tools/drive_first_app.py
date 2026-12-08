@@ -2829,6 +2829,18 @@ def action_checks():
         def real_key(combo):
             """A key from the Mac's own keyboard, to the window in front, which is the app's."""
             subprocess.run(["deskrig", "key", combo], capture_output=True, timeout=20)
+        def front_pid():
+            """The pid of the window in front, by deskrig."""
+            out = subprocess.run(["deskrig", "windows"], capture_output=True, text=True, timeout=20).stdout.split("\n")[0].split("\t")
+            return int(out[1]) if len(out) > 1 and out[1].isdigit() else None
+        def key_evidence():
+            """Where the keyboard was, for a failed F6: the windows in front and the focused
+            element on each side."""
+            front = subprocess.run(["deskrig", "windows"], capture_output=True, text=True, timeout=20)
+            for line in front.stdout.splitlines()[:3]:
+                print(f"  in front: {line}", flush=True)
+            where = "document.hasFocus()+' '+(document.activeElement&&(document.activeElement.tagName+'.'+document.activeElement.className))"
+            print(f"  shell: {app.js(where)!r} page: {app.js(where, page=True)!r}", flush=True)
         page_has = lambda: bool(app.js("document.hasFocus()", page=True))
         # F6 goes by the side it is pressed in, so it waits until the shell has the keyboard
         # for certain: the find bar gone, whose closing gives the page the keyboard, and the
@@ -2843,11 +2855,16 @@ def action_checks():
         while page_has() and time.time() < deadline:
             time.sleep(0.1)
         check("the address bar has the keyboard before F6", bool(in_shell) and not page_has())
+        # deskrig's keys go to the window in front, and the shell's document says it has focus
+        # whichever window is in front, so a key to another window failed as the app's.
+        check("the app's window is in front before F6", front_pid() == app.proc.pid, front_pid())
         real_key("f6")  # does: focus.nextPane
         deadline = time.time() + 5
         while not page_has() and time.time() < deadline:
             time.sleep(0.1)
         check("focus.nextPane moves the keyboard to the page", page_has())
+        if not page_has():
+            key_evidence()
         real_key("shift+f6")  # does: focus.previousPane
         deadline = time.time() + 5
         while page_has() and time.time() < deadline:
