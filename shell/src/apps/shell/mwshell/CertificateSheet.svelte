@@ -78,9 +78,11 @@
       </div>
     {/if}
   </dl>
-  <div class="foot">
-    <button type="button" class="copy" onclick={() => copy('all', certificateText(cert, host))}>{copied === 'all' ? 'Copied' : 'Copy all'}</button>
-  </div>
+  {#snippet foot()}
+    <div class="foot">
+      <button type="button" class="copy" onclick={() => copy('all', certificateText(cert, host))}>{copied === 'all' ? 'Copied' : 'Copy all'}</button>
+    </div>
+  {/snippet}
 </Sheet>
 
 <style>
