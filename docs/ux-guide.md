@@ -89,6 +89,10 @@ guide has the rules every feature follows.
 - **Danger is red at the last step only:** "Clear all site data…" is an outlined button; the
   red fill is on the confirm in its dialog.
 - On a phone the same panel is a sheet (Sheet.svelte), with the same fields and words.
+- **A sheet's foot is always in view.** Copy all, Save and the like sit in a foot pinned under
+  the sheet's body; only the body scrolls, however long or short what it holds, and the sheet
+  ends above the phone's gesture bar. The certificate sheet's Copy all was cut by the screen's
+  edge when a short certificate left it just too tall to fit. ux, 2026-12-08.
 - **A warning's way past is its quietest answer, and its last.** On a notice (a certificate,
   a site without HTTPS), the safe answer is filled; Go back and Try again are outlined on the
   desktop and accent text on a phone; Open anyway and Continue to site are text in --muted,
