@@ -272,6 +272,84 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
 
 
 /**
+ * The shell's own question before something that can't be taken back or opens a lot: a held
+ * row's Delete, Close group, Go's question before a big folder's Open all. The web Mobile
+ * shell's small dialog, drawn by us as a page's dialog is: over the dimmed window, the title,
+ * a line under it when there is one, then Cancel and the answer, filled with the accent, or
+ * with the danger colour when it removes. It lies over what it is added to, a sheet or the
+ * shell. A tap outside it is Cancel; so is the back key, which its owner sends to end(false).
+ * answer gets true or false, once.
+ */
+@SuppressLint("ViewConstructor")
+class Confirm(context: Context, palette: Palette, title: String, line: String, yes: String, danger: Boolean,
+              private val answer: (Boolean) -> Unit) : FrameLayout(context) {
+    private var done = false
+
+    init {
+        setBackgroundColor(Palette.alpha(palette.bar, 0.7f))
+        // Over a sheet's panel, which is raised.
+        elevation = dpf(12)
+        setOnClickListener { end(false) }
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(20), dp(16), dp(12))
+            background = rounded(palette.surface, dpf(16), palette.line, dp(1))
+            elevation = dpf(8)
+            isClickable = true
+            contentDescription = title
+        }
+        card.addView(label(context, 16f, palette.text, bold = true).apply { text = title; setSingleLine(false) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) })
+        if (line.isNotEmpty()) card.addView(label(context, 14f, palette.muted).apply { text = line; setSingleLine(false) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8); marginEnd = dp(8) })
+        val buttons = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
+        // Cancel is outlined, as the web Mobile shell's: the border's colour, no fill.
+        buttons.addView(textButton(context, palette, "Cancel", color = palette.text) { end(false) }.apply {
+            background = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), rounded(palette.press, dpf(8), palette.line, dp(1)))
+                addState(intArrayOf(), rounded(Color.TRANSPARENT, dpf(8), palette.line, dp(1)))
+            }
+        },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)).apply { marginEnd = dp(8) })
+        buttons.addView(textButton(context, palette, yes, primary = true) { end(true) }.apply {
+            if (danger) background = rounded(palette.danger, dpf(8))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)))
+        card.addView(buttons, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })
+        addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply { marginStart = dp(24); marginEnd = dp(24) })
+        // A dialog says so to a screen reader and the driver, as the web's role=alertdialog.
+        card.accessibilityDelegate = object : AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = "android.app.AlertDialog"
+            }
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // It fades in, never grows, so its 48dp targets are 48dp from the first frame.
+        alpha = 0f
+        animate().alpha(1f).setDuration(Motion.ms(context)).setInterpolator(Motion.ease).start()
+    }
+
+    // Removed with what it lies over, as a sheet the back key closes: that is Cancel.
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        if (done) return
+        done = true
+        answer(false)
+    }
+
+    fun end(yes: Boolean) {
+        if (done) return
+        done = true
+        (parent as? android.view.ViewGroup)?.removeView(this)
+        answer(yes)
+    }
+}
+
+
+/**
  * The download bar, as the web Mobile shell's DownloadBar.svelte: floating over the foot of
  * the page, above the bars, saying Go's download news (core/app/downloads.go) as it comes,
  * its mark, its words in two lines at most, and its buttons. This only draws; the shell says

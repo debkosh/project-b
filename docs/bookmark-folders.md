@@ -196,7 +196,8 @@ folder menu and the command box's Shift+Enter, each as a group), the web Mobile 
 the native one (a held folder's Open all and Open all in a group, and the new tab card's
 Open all). Standard asks with the design system's dialog over the page's place
 (`OpenFolderAsk.vue`), web Mobile with its small dialog (`OpenFolderAsk.svelte`), native
-with Android's. Checked in `shell/e2e/shells/pbshell-bookmarks.cjs`, `mwshell-holds.cjs`
+with its own, the shell's `Confirm` (`Daily.kt`), which a held row's Delete and Close group
+ask with too: no native shell question is Android's stock dialog. Checked in `shell/e2e/shells/pbshell-bookmarks.cjs`, `mwshell-holds.cjs`
 and `tools/drive_android.py folder_hold`, each with sixteen bookmarks: the words, Cancel
 opening nothing, and Open all opening them.
 
