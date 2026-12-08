@@ -581,7 +581,12 @@ const noNoticeYet = {
         await ask.getByRole('button', { name: 'OK' }).click();
         rule(15, "and OK answers with the field's text", await until(async () => (await answers()).at(-1)?.text === 'Ada'));
       } catch (e) {
-        rule(15, 'its checks ran to their end', false, e.message.split('\n')[0]);
+        // What the window was when it stopped: which tab Go had active and showed, and a
+        // picture, so a confirm that never came can be told from one drawn somewhere else.
+        await page.screenshot({ path: path.join(__dirname, `../../build/e2e/contract-15-failed-${id}.png`) }).catch(() => {});
+        const r = await regions().catch(() => ({}));
+        const was = JSON.stringify({ active: r.active, visible: (r.visible || []).map((v) => v.tab), tabs: (r.tabs || []).map((t) => [t.id, t.url, t.loading]), settings: r.settings });
+        rule(15, 'its checks ran to their end', false, `${e.message.split('\n')[0]} | ${was} | alertdialogs ${await ui.getByRole('alertdialog').count().catch(() => '?')}`);
       }
     }
 
