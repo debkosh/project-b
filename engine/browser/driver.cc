@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/check.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -594,10 +595,11 @@ void Run(const std::string& line) {
     Reply(id, "ok");
   } else if (cmd == "checkpage") {
     // The page's renderer fails a CHECK, as content's chrome://checkcrash makes it: a crash
-    // that leaves a dump with Chromium's message (docs/crash-and-error-reports.md).
+    // that leaves a dump (docs/crash-and-error-reports.md). The reply says whether the dump
+    // has Chromium's message: an official build's CHECK crashes at once and writes none.
     Focused()->contents()->GetController().LoadURL(GURL("chrome://checkcrash"), content::Referrer(),
                                                    ui::PAGE_TRANSITION_TYPED, std::string());
-    Reply(id, "ok");
+    Reply(id, CHECK_WILL_STREAM() ? "ok" : "ok, no message");
   } else if (cmd == "crashshell") {
     Current()->shell->contents()->GetPrimaryMainFrame()->GetProcess()->Shutdown(1);
     Reply(id, "ok");
