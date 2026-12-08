@@ -171,7 +171,9 @@
     font-size: calc(13rem / 16);
   }
 
+  /* A finger's least, 48px each way, as the sheet's rows. */
   .answers .text-button {
+    min-width: 48px;
     height: 48px;
   }
 
