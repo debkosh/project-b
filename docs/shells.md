@@ -1125,7 +1125,9 @@ address field, and a menu button at the far right, in our tones.
   and opens the site's sheet, which says why. A secure page keeps the lock. A site the
   dangerous sites' lists name says **Dangerous** the same way, refused or opened anyway,
   named "Dangerous · Site settings", and its sheet says first which list named it.
-- **The switcher** lies over the page, the bar still under it: a card per tab in two
+- **The switcher** lies over the page, the bar still under it, which is the Tabs page's
+  then: no address to see or edit, an edit under way ended as it opens, the count pressed
+  (the accent) to go back to the tab, and ⋯; the keyboard comes only for Search tabs. A card per tab in two
   columns, the workspaces as chips that choose which cards show and where + opens a tab.
   Its cards are the tabs' `role="tab"` elements, kept in the document while it is closed.
   Closing the last tab leaves a new one: the window never has none.

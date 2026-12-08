@@ -3996,7 +3996,7 @@
   "id": "switcher",
   "kind": "sheet",
   "name": "Tab switcher",
-  "when": "A tap on the tab count, or a swipe up along the bar, shows a card per tab in two columns over the page.",
+  "when": "A tap on the tab count, or a swipe up along the bar, shows a card per tab in two columns over the page. The bar is the Tabs page's then: only the count, pressed, and the menu, with no address to see or edit.",
   "doc": "docs/shells.md#the-mobile-shell",
   "covers": [],
   "steps": [
