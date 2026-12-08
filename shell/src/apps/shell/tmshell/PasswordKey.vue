@@ -2,14 +2,21 @@
 import { computed, ref, watch } from 'vue';
 import { activeTab, state } from '@/sdk/vue.js';
 import { saveOfferFor } from '@/sdk/passwords.js';
+import { savedHere, savedWord } from '@/sdk/sitePasswords.js';
 import PasswordSavePanel from '@/ui/PasswordSavePanel.vue';
+import SitePasswordsPanel from '@/ui/SitePasswordsPanel.vue';
 
-// The offer to save a password just signed in with, for the tab shown (docs/password-
-// autofill.md): a key among the prompt line's tools, whose panel opens as the offer comes,
-// over the line, as this shell's lists open. Escape or a press outside closes the panel;
-// the key brings it back, until the offer is answered. It is drawn on the body, out of the
-// line's form.
+// A key among the prompt line's tools, for the tab shown (docs/password-autofill.md). While
+// an offer to save a password just signed in with waits, it is in the accent and its panel
+// opens as the offer comes; Escape or a press outside closes the panel, and the key brings it
+// back until the offer is answered. Otherwise, while the site has saved logins, it says how
+// many beside the key and opens the site's saved passwords. Either panel opens over the line,
+// as this shell's lists open, drawn on the body, out of the line's form.
 const offer = computed(() => saveOfferFor(state, activeTab.value?.id));
+const saved = computed(() => savedHere(state, activeTab.value?.id, offer.value));
+const savedOpen = ref(false);
+watch(() => state.active, () => (savedOpen.value = false));
+watch(saved, (n) => n || (savedOpen.value = false));
 const open = ref(false);
 const key = ref(null);
 const at = ref({ left: 0, bottom: 0 });
@@ -19,8 +26,8 @@ watch(
   { immediate: true },
 );
 // Over the key, at its left edge, 8px inside the window.
-watch([open, key], () => {
-  if (!open.value || !key.value) return;
+watch([open, savedOpen, key], () => {
+  if (!(open.value || savedOpen.value) || !key.value) return;
   const r = key.value.getBoundingClientRect();
   at.value = { left: Math.max(8, Math.min(r.left, window.innerWidth - 340 - 8)), bottom: window.innerHeight - r.top + 8 };
 });
@@ -45,14 +52,35 @@ watch([open, key], () => {
       <path d="M5.5 6.5 10.5 1.5M8.5 3.5l1.25 1.25" />
     </svg>
   </button>
+  <button
+    v-else-if="saved"
+    ref="key"
+    type="button"
+    class="tool counted"
+    :class="{ open: savedOpen }"
+    data-site-passwords-key
+    :aria-label="savedWord(saved)"
+    :title="savedWord(saved)"
+    :aria-expanded="savedOpen"
+    @mousedown.prevent
+    @click="savedOpen = !savedOpen"
+  >
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="3.75" cy="8.25" r="2.5" />
+      <path d="M5.5 6.5 10.5 1.5M8.5 3.5l1.25 1.25" />
+    </svg>
+    <span aria-hidden="true">{{ saved > 9 ? '9+' : saved }}</span>
+  </button>
   <Teleport to="body">
+    <SitePasswordsPanel v-if="!offer && saved && savedOpen" :key="activeTab.id" v-shell class="tm-save" :style="{ left: at.left + 'px', bottom: at.bottom + 'px' }" :tab="activeTab" @close="savedOpen = false" />
     <PasswordSavePanel v-if="offer && open" :key="offer.id" v-shell class="tm-save" :style="{ left: at.left + 'px', bottom: at.bottom + 'px' }" :offer="offer" @close="open = false" />
   </Teleport>
 </template>
 
 <style>
 /* Square, as the rest of this shell, with the shadow its floating lists have. */
-.tm-save.ui-password-save {
+.tm-save.ui-password-save,
+.tm-save.ui-site-passwords {
   position: fixed;
   z-index: 40;
   border-radius: 0;
@@ -60,7 +88,9 @@ watch([open, key], () => {
 }
 
 .tm-save .text-field,
-.tm-save .text-button {
+.tm-save .text-button,
+.tm-save .icon-button,
+.tm-save .ui-site-passwords-edit {
   border-radius: 0;
 }
 </style>
@@ -80,6 +110,15 @@ watch([open, key], () => {
   background: none;
   color: var(--accent);
   cursor: pointer;
+}
+
+/* The site's count: the key and how many, in the line's own words. */
+.tool.counted {
+  gap: 3px;
+  width: auto;
+  padding: 0 4px;
+  color: var(--muted);
+  font: 11px ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
 .tool:hover,
