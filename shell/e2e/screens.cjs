@@ -50,6 +50,9 @@ function isFor(entry, shell) {
   return true;
 }
 
+// Whether the runner brings an entry up: it has steps and something of the shell's to show.
+const runs = (entry) => entry.steps.length > 0 && [entry.shows].flat().some((t) => t.role);
+
 async function step(s, entry, w, phone) {
   const { page } = w;
   const active = async () => {
@@ -93,8 +96,9 @@ async function step(s, entry, w, phone) {
   const shown = {};
   for (const entry of chosen) {
     shown[entry.id] = {};
-    // An entry with no steps yet is listed, with its todo, and run nowhere.
-    if (!entry.steps.length) continue;
+    // An entry with no steps yet, or one the OS or engine draws with nothing of the shell's to
+    // find (an empty "shows"), is listed, with its todo, and run nowhere.
+    if (!runs(entry)) continue;
     for (const shell of shells.filter((s) => isFor(entry, s))) {
       // A profile of its own, with what "start" puts in it, and the mock started with its
       // args: a flag on, a crash last time, the platform (-platform=linux).
@@ -158,7 +162,7 @@ function gallery(chosen, shown) {
       const pics = Object.entries(shown[e.id]).map(([shell, ok]) => ok
         ? `<figure><figcaption>${esc(shell)}</figcaption><picture><source srcset="${esc(`${e.id}-${shell}-dark.png`)}" media="(prefers-color-scheme: dark)"><img src="${esc(`${e.id}-${shell}-light.png`)}" alt="${esc(`${e.name} in ${shell}`)}" loading="lazy"></picture></figure>`
         : `<figure class="failed"><figcaption>${esc(shell)}</figcaption><p>Didn't show</p></figure>`).join('');
-      const todo = e.steps.length ? '' : `<p class="todo">Not brought up yet: ${esc(e.todo || 'no steps')}</p>`;
+      const todo = runs(e) ? '' : `<p class="todo">Not brought up yet: ${esc(e.todo || 'no steps')}</p>`;
       return `<section id="${esc(e.id)}"><h3>${esc(e.name)} <code>${esc(e.id)}</code></h3><p>${esc(e.when)}</p>${todo}<div class="pics">${pics}</div></section>`;
     }).join('');
     return `<h2>${esc(kind)}</h2>${items}`;
