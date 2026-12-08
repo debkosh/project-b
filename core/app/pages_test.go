@@ -234,9 +234,14 @@ func TestTheDownloadsPageListsAndActs(t *testing.T) {
 	r.downloads(func(l []any) bool { return len(l) == 1 && first(l)["state"] == "done" })
 
 	tab, got := r.openPage("downloads.show", "downloads")
-	list := next(t, got, "snapshot")["downloads"].([]any)
+	snap := next(t, got, "snapshot")
+	list := snap["downloads"].([]any)
 	if len(list) != 1 || list[0].(map[string]any)["name"] != "report.pdf" {
 		t.Fatalf("the page's downloads = %v", list)
+	}
+	// The platform names its Show in Finder, Show in folder off the Mac.
+	if snap["platform"] != r.a.Commands.Platform() {
+		t.Fatalf("the page's platform = %v, want %q", snap["platform"], r.a.Commands.Platform())
 	}
 	say := func(msg string) { r.e.Post(func() { r.a.PageMessage(tab, "downloads", []byte(msg)) }) }
 	say(fmt.Sprintf(`{"t":"downloadAction","id":%v,"action":"open"}`, list[0].(map[string]any)["id"]))

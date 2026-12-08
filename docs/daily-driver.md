@@ -169,8 +169,10 @@ after 30 seconds with nothing (below, "A connection that goes silent"), and its 
 then. A running row has no remove button, Cancel being there. Mobile's download bar has
 Pause (or Resume) and Cancel while one runs, as its Downloads page does. Standard
 puts the control in its toolbar and shows a download's progress on it; Open and Show in
-Finder are icons there, so the name has the row. The contract's rule 17 checks it, by role
-and name.
+Finder are icons there, so the name has the row. Show in Finder is named for the system:
+Show in folder on Linux, which has no Finder, and Show in Downloads on a phone
+(`revealWords` in ui/downloads.js, from Go's platform). The contract's rule 17 checks it, by
+role and name.
 
 **Details** (owner, 2026-11-18). Each row of every desktop shell's list and of the Downloads
 page opens out at its Details control (`aria-expanded`): From, the whole address with Copy link

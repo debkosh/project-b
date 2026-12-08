@@ -150,6 +150,8 @@ func (p *ourPages) handle(tab engine.TabID, page engine.Page, msg []byte) {
 			return
 		case "downloads":
 			snapshot["downloads"] = p.a.Downloads.List()
+			// For the name of Show in Finder, which is Show in folder off the Mac.
+			snapshot["platform"] = p.a.Commands.Platform()
 		default:
 			snapshot["density"] = p.a.Prefs.Density()
 			p.views.forget(tab)
