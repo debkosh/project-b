@@ -47,6 +47,11 @@ feature's own tests and one platform's app run, and no full run of its own.
   run a plain build, and a published Mac copy's crash reports lacked the CHECK message they all
   had (the orchestrator, 2026-12-08). Android and Linux have no official build: the gate's is
   the one published.
+- A check that prints SKIP, a public test host's load failing before any certificate came (a
+  reset, a timeout, a name that won't resolve), doesn't fail a gate. A batch that touches
+  certificates, the error page or the verifier must see those checks run, not skip, once
+  before it publishes: rerun the part until they do. badssl.com reset its connections in
+  gate-om's phone drives (the orchestrator, 2026-12-08).
 - These stay whatever the change: the Go step's race guard, the panic and FATAL checks, the
   symbols kept for each release, and the install-and-launch check and download check of the
   published files.
