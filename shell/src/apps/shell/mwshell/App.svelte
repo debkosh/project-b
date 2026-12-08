@@ -524,6 +524,9 @@
       workspace = tab.workspace || '';
     }
     if (name === 'group') sheetGroup = group?.id || '';
+    // A sheet opening ends the address's editing, the typed text dropped and the keyboard
+    // gone, as the native shell's does: the count and ⋯ stay live while it is edited.
+    if (name) address?.blur();
     askClose = false;
     sheet = name;
   }

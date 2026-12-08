@@ -13,7 +13,9 @@
   // switcher; a drag down along the bar on top reloads (onpull), as pulling the page does.
   // Held, the tab count gives New tab, New tab in group and Close this tab (onholdcount), and
   // the address Copy link, Share and Paste and go (onholdaddress); a held suggestion gives
-  // the link sheet (onholdlink).
+  // the link sheet (onholdlink). While the switcher is open the bar is the Tabs page's: no
+  // address, nothing to edit, the count pressed to go back to the tab, and ⋯
+  // (docs/ux-guide.md, The phone).
   let { tab, count, top, sheet, onsheet, onswipe, onedit, onclose, onholdcount, onholdaddress, onholdlink, onpull = () => {}, address = $bindable() } = $props();
   let editing = $state(false);
   let start = null;
@@ -50,19 +52,21 @@
 </script>
 
 <div class="toolbar" role="group" aria-label="Toolbar" class:top class:editing use:shell use:drag onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (start = null)}>
-  {#if tab.page}
+  {#if sheet === 'switcher'}
+    <div class="field"></div>
+  {:else if tab.page}
     <div class="ours">
       <span class="title">{tab.title}</span>
       <button class="close" aria-label="Close {tab.title}" onclick={() => onclose(tab.id)}><Icon name="close" size={18} /></button>
     </div>
   {/if}
-  <div class="field" class:hidden={tab.page}>
+  <div class="field" class:hidden={tab.page || sheet === 'switcher'}>
     <Address bind:this={address} {tab} {top} onsite={() => onsheet('site')} onhold={onholdaddress} {onholdlink} onedit={(on) => {
       editing = on;
       onedit(on);
     }} />
   </div>
-  <button class="count" aria-label="Tabs" aria-haspopup="dialog" aria-expanded={sheet === 'switcher'} onclick={() => onsheet(sheet === 'switcher' ? '' : 'switcher')} oncontextmenu={(e) => {
+  <button class="count" class:on={sheet === 'switcher'} aria-label="Tabs" aria-haspopup="dialog" aria-expanded={sheet === 'switcher'} onclick={() => onsheet(sheet === 'switcher' ? '' : 'switcher')} oncontextmenu={(e) => {
     e.preventDefault();
     onholdcount();
   }}>
@@ -182,5 +186,12 @@
     font-size: calc(11 * var(--capped-rem) / 16);
     font-weight: 600;
     line-height: 1;
+  }
+
+  /* Pressed while the Tabs page is open: the accent, the number on it. */
+  .count.on span {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
   }
 </style>
