@@ -444,7 +444,11 @@ const H = 915;
   await field.tap();
   await until(() => field.evaluate((el) => el === document.activeElement));
   await page.keyboard.type('half typed');
-  await tabsButton.tap();
+  // While editing the count acts on the press: a bar at the foot drops under the finger as the
+  // keyboard goes, and the release lands on the page. The release's click lets it be.
+  await tabsButton.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true });
+  check('while the address is edited, the count opens the switcher on its press', await until(() => switcher.isVisible()));
+  await tabsButton.dispatchEvent('click');
   // Once it has slid in.
   check('the count opens the switcher over the page, the toolbar still under it', await until(async () => await switcher.isVisible() && (await box('.switcher')).bottom === H - 48), JSON.stringify(await box('.switcher')));
   // The bar is the Tabs page's: no address shown or focused, the count pressed (docs/ux-guide.md, The phone).

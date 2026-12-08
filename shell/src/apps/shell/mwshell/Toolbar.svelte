@@ -19,6 +19,28 @@
   let { tab, count, top, sheet, onsheet, onswipe, onedit, onclose, onholdcount, onholdaddress, onholdlink, onpull = () => {}, address = $bindable() } = $props();
   let editing = $state(false);
   let start = null;
+  // While the address is edited the count and ⋯ act on the press, not its release: the
+  // press ends the edit, the keyboard goes, and a bar at the foot drops under the finger,
+  // so the release landed on the page and the tap was lost (docs/ux-guide.md, The phone).
+  // The click the release still gives is then the press's own, and is let go. At rest they
+  // act on the release, as every button does, so a drag that starts on them opens nothing.
+  let pressed = '';
+  function pressDown(e, name) {
+    pressed = '';
+    if (!editing) return;
+    e.preventDefault();
+    pressed = name;
+    // Only the release of this press: a click with no press before it, by a key, still acts.
+    setTimeout(() => pressed === name && (pressed = ''), 1000);
+    onsheet(sheet === name ? '' : name);
+  }
+  function tapped(name) {
+    if (pressed === name) {
+      pressed = '';
+      return;
+    }
+    onsheet(sheet === name ? '' : name);
+  }
 
   function down(e) {
     if (editing) return;
@@ -66,13 +88,13 @@
       onedit(on);
     }} />
   </div>
-  <button class="count" class:on={sheet === 'switcher'} aria-label="Tabs" aria-haspopup="dialog" aria-expanded={sheet === 'switcher'} onclick={() => onsheet(sheet === 'switcher' ? '' : 'switcher')} oncontextmenu={(e) => {
+  <button class="count" class:on={sheet === 'switcher'} aria-label="Tabs" aria-haspopup="dialog" aria-expanded={sheet === 'switcher'} onpointerdown={(e) => pressDown(e, 'switcher')} onclick={() => tapped('switcher')} oncontextmenu={(e) => {
     e.preventDefault();
     onholdcount();
   }}>
     <span>{count > 99 ? ':D' : count}</span>
   </button>
-  <button class="more" aria-label="Menu" aria-haspopup="dialog" aria-expanded={sheet === 'menu'} onclick={() => onsheet(sheet === 'menu' ? '' : 'menu')}>
+  <button class="more" aria-label="Menu" aria-haspopup="dialog" aria-expanded={sheet === 'menu'} onpointerdown={(e) => pressDown(e, 'menu')} onclick={() => tapped('menu')}>
     <Icon name="more" />
   </button>
 </div>
