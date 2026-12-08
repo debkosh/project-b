@@ -65,7 +65,10 @@ the Mac's or Linux's out folder), and says so when a library is another build th
 frame's. An APK build takes the unstripped copies of the APK's libraries out of the
 container with the APK, into `build/android/lib.unstripped`, since the next build there
 replaces them, and `tools/release.sh` keeps a published APK's by version, under
-`~/PW_TOOLS/project-b-release/<version>/symbols`. On most crashes the
+`~/PW_TOOLS/project-b-release/<version>/symbols`. It keeps a published Mac build's there too,
+in `mac-arm64`: the unstripped copies the official build leaves in `out/rel`, about 320 MB a
+version, every Stable's and the newest five Devs'. They name functions, not lines: the
+release build has no debug information (`symbol_level = 0`). On most crashes the
 message alone names the cause, but not in an official build: there Chromium's CHECK
 crashes at once and writes no message (base/check.h), to keep the code small, so a
 published Mac build's report has the process, the exception and the frames, and no
