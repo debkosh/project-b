@@ -105,16 +105,17 @@ found = net_hosts.findings(log(lookup, part="browsing_checks"))
 check("and named in any other part's", list(found) == ["google.com"], found)
 
 page = [("URL_REQUEST_START_JOB", {"url": "https://real.example.org/", "initiator": "not an origin", "request_type": "main frame"}),
+        ("URL_REQUEST_START_JOB", {"url": "https://widget.example.com/frame", "initiator": "not an origin", "request_type": "subframe"}),
         ("URL_REQUEST_START_JOB", {"url": "https://cdn.example.net/lib.js", "initiator": "https://real.example.org", "request_type": "other"}),
         ("HOST_RESOLVER_MANAGER_REQUEST", {"host": "https://cdn.example.net:443"})]
 found = net_hosts.findings(log(page, part="web_server_kinds_checks"))
-check("in the real sites' part, a navigation and what its page loads pass, their lookups too", found == {}, found)
+check("in the real sites' part, a navigation, a frame and what its page loads pass, their lookups too", found == {}, found)
 own = [("URL_REQUEST_START_JOB", {"url": "http://clients2.google.com/time/1/current", "initiator": "not an origin",
                                   "request_type": "other", "network_isolation_key": "http://google.com http://google.com"})]
 found = net_hosts.findings(log(page + own, part="web_server_kinds_checks"))
 check("but a request the browser started itself is named there, whatever its isolation key", list(found) == ["clients2.google.com"], found)
 found = net_hosts.findings(log(page, part="browsing_checks"))
-check("and in any other part, a page's hosts are named as before", sorted(found) == ["cdn.example.net", "real.example.org"], found)
+check("and in any other part, a page's hosts are named as before", sorted(found) == ["cdn.example.net", "real.example.org", "widget.example.com"], found)
 
 print("\nall passed" if failures == 0 else f"\n{failures} FAILED")
 sys.exit(1 if failures else 0)
