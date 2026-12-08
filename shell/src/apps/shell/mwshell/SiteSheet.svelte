@@ -190,11 +190,13 @@
       />
     </label>
   {/if}
-  <div class="foot">
-    <span>{reload ? 'Changes apply when the page reloads' : ''}</span>
-    {#if reload}<button type="button" class="details" onclick={reloadNow}>Reload</button>{/if}
-    <button type="button" class="details" onclick={details}>Details</button>
-  </div>
+  {#snippet foot()}
+    <div class="foot">
+      <span>{reload ? 'Changes apply when the page reloads' : ''}</span>
+      {#if reload}<button type="button" class="details" onclick={reloadNow}>Reload</button>{/if}
+      <button type="button" class="details" onclick={details}>Details</button>
+    </div>
+  {/snippet}
 </Sheet>
 
 <style>

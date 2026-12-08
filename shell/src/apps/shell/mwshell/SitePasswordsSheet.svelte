@@ -168,10 +168,12 @@ import { hostName } from '@/names.js';
         {/if}
       {/each}
     {/if}
+  </div>
+  {#snippet foot()}
     <div class="foot">
       <button type="button" class="manage" onclick={manage}>Manage passwords…</button>
     </div>
-  </div>
+  {/snippet}
 </Sheet>
 
 <style>
