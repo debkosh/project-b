@@ -185,6 +185,8 @@ open class IconButton(context: Context, var icon: String, name: String) : View(c
  * 200ms and which a swipe down on the handle closes. As the web shell's Sheet.svelte.
  */
 class Sheet(context: Context, name: String, palette: Palette, private val onClose: () -> Unit) : FrameLayout(context) {
+    // A question over the sheet (Confirm): it goes with the sheet, which is Cancel.
+    fun ask(confirm: View) = addView(confirm, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
