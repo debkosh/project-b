@@ -57,7 +57,7 @@ camera, all of which work.
 | fullscreen | quiet / quiet | works / works / works | basics 18; the probe's click on the Mac and Linux; Android `page_full_screen` |
 | beforeunload | quiet / quiet | **partly** everywhere | Leaving a page asks; **closing a tab doesn't** (basics 1 fails: "the tab closed without asking") |
 | print | quiet / quiet | works / **quiet** / works | Mac panel and Android sheet; on Linux `ShowPanel` only logs |
-| codecs-h264 | absent / absent | works / works / works | canPlayType "probably", basics 41 plays an MP4. Linux had neither H.264 nor AAC until its build took the Mac's and Android's codec args (docs/research/linux.md, "Codecs") |
+| codecs-h264 | absent / absent | works / works / works | canPlayType "probably", basics 41 plays an MP4, and drive_first_app's `codecs` plays a local clip of each codec built in, H.264, AAC and MP3 with VP8, VP9, AV1, Opus, Vorbis and FLAC, on every desktop and in Linux headless. Linux had neither H.264 nor AAC until its build took the Mac's and Android's codec args (docs/research/linux.md, "Codecs") |
 | eme | absent / absent | partly everywhere | ClearKey answers, Widevine is refused (`absent` means the call throws, and it doesn't) |
 | autofill | absent / absent | partly everywhere | Saved passwords fill and save; no addresses or cards |
 | context-menu | partly / works | works / works / works | Every right-click gets Go's menu; the row was never right |
