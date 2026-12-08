@@ -3719,13 +3719,30 @@ def a_wrong_clock():
         adb("shell", "am", "force-stop", PACKAGE)
 
 
+def badssl(url, warned):
+    """Loads one of badssl.com's public test hosts and waits up to 30 seconds for warned. The
+    host sometimes resets the connection, from this Mac too (gate-om, 2026-12-08), and the
+    shell then shows ERR_CONNECTION_RESET, not the warning: that is its network, not the app,
+    so the load is tried twice more, 5 seconds apart, and said as info. Any other page fails
+    as before."""
+    for attempt in range(3):
+        go(url)
+        if until(warned, 30) is not None:
+            return
+        if "ERR_CONNECTION_RESET" not in shown_words("shell") or attempt == 2:
+            return
+        print("info: %s reset the connection; loading it again" % url, flush=True)
+        time.sleep(5)
+
+
 def an_untrusted_root():
     """A certificate from a root nobody trusts (badssl.com's public test host): its warning
     comes within 30 seconds, with Open anyway (docs/cert-error-page.md)."""
     try:
         launch()
-        go("https://untrusted-root.badssl.com/")
-        said = until(lambda: find("shell", text=lambda t: bool(t) and "authority this device trusts" in t), 30)
+        warned = lambda: find("shell", text=lambda t: bool(t) and "authority this device trusts" in t)
+        badssl("https://untrusted-root.badssl.com/", warned)
+        said = warned()
         anyway = named("shell", "Open anyway")
         shot("untrusted-root-notice")
         check("an untrusted root's warning comes within 30 seconds, with Open anyway",
@@ -3745,8 +3762,7 @@ def a_certificate_view():
         use_shell(shell)
         try:
             launch()
-            go("https://untrusted-root.badssl.com/")
-            until(warned, 30)
+            badssl("https://untrusted-root.badssl.com/", warned)
             view = until(lambda: named("shell", "View certificate"), 10)
             check(shell + ": an untrusted root's warning has View certificate", view is not None, shown_words("shell")[:300])
             if view is None:
