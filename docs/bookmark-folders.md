@@ -168,6 +168,7 @@ What a shell has and sends (`shell/src/sdk/bookmarks.js`, the tree's helpers in
 | `bookmark(url, title)` | the star: `bookmark {url, title}` |
 | `saveBookmark(id, title, parent)` | the panel's Enter: `saveBookmark {bookmark, title, parent}` |
 | `removeBookmark(id)` | the panel's Remove: `removeBookmark {bookmark}` |
+| `moveBookmark(id, parent)` | a held folder's Move to… on a phone: `moveBookmark {bookmark, parent}` |
 
 Cmd+D is the action `bookmarks.toggle`, Bookmark This Page…, which does what the star does
 for the active tab of the window in front. Go gives the shell the focus with the panel, so
@@ -238,9 +239,11 @@ places), `core/app` (`TestBookmarksFromTheShellAndThePage`: Cmd+D, the star, the
 save, and the page's messages; `TestAShellAsksForAFolderAtATime` and
 `TestABookmarksPageAsksForAFolderAtATime`), `shell/e2e/pages.cjs` (the panel, Cmd+D, the folders, a drag,
 Move to…, a search, a folder deleted with what it holds, the panel's folder kept for the
-next), `shell/e2e/shells/mwshell.cjs` (the sheet), `tools/drive_android.py bookmark_star`
+next), `shell/e2e/shells/mwshell.cjs` (the sheet), `shell/e2e/shells/mwshell-holds.cjs` (a
+held folder's rows on a phone, Move to… among them), `tools/drive_android.py bookmark_star`
 (the star and its sheet on a phone, in both Mobile shells: the folder last saved in, Enter,
-the back key, Remove) and `shell/e2e/shells/standard-bookmarks.cjs`
+the back key, Remove) and `folder_hold` (a held folder in both Mobile shells: Delete, Move
+to… and Rename), and `shell/e2e/shells/standard-bookmarks.cjs`
 (Standard's places, each on and off with its pref: the new tab's tiles, a folder opened in
 place and opened as a group; the sidebar's tree, a bookmark showing its tab or opening one; the command box narrowed by
 `*`, its folders, its search and its keys; the bar, its folder, its menus, its » and the page
