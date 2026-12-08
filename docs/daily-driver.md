@@ -172,11 +172,12 @@ puts the control in its toolbar and shows a download's progress on it; Open and 
 Finder are icons there, so the name has the row. The contract's rule 17 checks it, by role
 and name.
 
-**Details** (owner, 2026-11-18). Each row of Standard's list and of the Downloads page opens
-out at its Details control (`aria-expanded`): From, the whole address with Copy link
+**Details** (owner, 2026-11-18). Each row of every desktop shell's list and of the Downloads
+page opens out at its Details control (`aria-expanded`): From, the whole address with Copy link
 (`copyLink`), or for a file the app kept itself what it is (`from`, as Crash report); and
 Saved in, the folder on the Mac or Downloads on a phone, where the file is. A closed row is
-as it was, so the list stays short.
+as it was, so the list stays short. The Vue shells draw it in ui/Downloads.vue, Curve and
+Minimal in ui/DownloadDetails.svelte, and the contract's rule 17 holds every shell to it.
 
 **A download you see start** (owner approved, item 9 of the UX comparison). When a tab of
 the window in front begins a download, Go tells that window's shell, `downloadStarted {id}`,
@@ -197,9 +198,10 @@ without a word, and content waits on it for good. The engine watches every runni
 but a paused one, which never times out: one that receives nothing for 30 seconds of waking
 time, the same 30 as the updater's (updates.md), is interrupted as a network timeout,
 which content resumes at once on a new connection from where the file got to. When resuming
-fails too, the download shows as failed, with Retry and Copy link (`downloadAction` `retry`,
-`copyLink`). Retry resumes one this run still has, or starts it over as a new download of its
-address in the same row (`download_url` with tab 0, the browser's own). The app's own update
+fails too, the download shows as failed, with Retry, and Copy link in its Details
+(`downloadAction` `retry`, `copyLink`). Retry resumes one this run still has, or starts it
+over as a new download of its address in the same row (`download_url` with tab 0, the
+browser's own). The app's own update
 download is watched the same way: one silent for 30 seconds fails, Settings shows Try again,
 and the next check downloads it again.
 

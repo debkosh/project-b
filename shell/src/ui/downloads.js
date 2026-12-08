@@ -4,6 +4,10 @@ export const downloadsPanel = {
   started() {},
 };
 
+// The folder a download is saved in, for its Details: a phone's finished download is its
+// copy in the shared Downloads, a content:// address.
+export const folder = (path) => (path.startsWith('content://') ? 'Downloads' : path.slice(0, path.lastIndexOf('/')) || '/');
+
 // nameParts cuts a file's name in two for a line that may be too narrow for it
 // (docs/design-system.md): the end, its last 12 characters with the extension, always
 // shows whole, and the start is what gives way, so names that differ only at their end stay
