@@ -9,6 +9,7 @@ import { pushEscape } from '@/ui/escape.js';
 import SitePanel from '@/ui/SitePanel.vue';
 import BookmarkPanel from '@/ui/BookmarkPanel.vue';
 import PasswordSavePanel from '@/ui/PasswordSavePanel.vue';
+import { savedBadge, savedHere as savedHere_, savedWord as savedWord_ } from '@/sdk/sitePasswords.js';
 import SitePasswordsPanel from '@/ui/SitePasswordsPanel.vue';
 import TranslatePanel from '@/ui/TranslatePanel.vue';
 import { translated, translateShown } from '@/sdk/translate.js';
@@ -308,8 +309,8 @@ watch(
 );
 // While no offer waits, the key says how many logins the tab's site has saved, and a press
 // opens them: 9+ past nine. Its panel closes with another tab.
-const savedHere = computed(() => (saveOffer.value ? 0 : state.sitePasswords[activeTab.value?.id] || 0));
-const savedWord = computed(() => (savedHere.value === 1 ? '1 saved password for this site' : `${savedHere.value} saved passwords for this site`));
+const savedHere = computed(() => savedHere_(state, activeTab.value?.id, saveOffer.value));
+const savedWord = computed(() => savedWord_(savedHere.value));
 const savedOpen = ref(false);
 watch(() => state.active, () => (savedOpen.value = false));
 watch(savedHere, (n) => n || (savedOpen.value = false));
@@ -520,7 +521,7 @@ function closeMarked() {
         <circle cx="5.25" cy="10.75" r="3.25" />
         <path d="M7.6 8.4 13.75 2.25M11 5l1.75 1.75M13 3l1.5 1.5" />
       </svg>
-      <span class="badge" aria-hidden="true">{{ savedHere > 9 ? '9+' : savedHere }}</span>
+      <span class="badge" aria-hidden="true">{{ savedBadge(savedHere) }}</span>
     </button>
     <button
       v-if="activeTab.url && !ours && !focused"
