@@ -20,6 +20,9 @@ published is in `docs/releasing.md`; keep it current as the way you work changes
 
 - Read each release's `lists-vs-brave:` lines and send any catalogue change they call for as its
   own commit ([docs/releasing.md](../docs/releasing.md), [docs/blocking.md](../docs/blocking.md#the-catalogue)).
+  When they say the lists were last published a day or more ago, tell the orchestrator within
+  the hour: the Lists workflow is failing, and no failed scheduled run tells anyone (it failed
+  from 2026-12-07 to 12-09 unseen).
 - A hotfix runs Go's tests and the mock suite alone, not the desk and Android groups, so
   several can go out in one release and work stays quick: Sudipta, 2026-11-20, "yes hotfixes
   skip tests so that we can merge multiple in one release... and keep our development speedy".
