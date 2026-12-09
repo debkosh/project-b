@@ -997,6 +997,11 @@
       "reason": "Lets consent banners through on sites that advertise on Brave Search: Brave's own arrangement, like its Brave-specific rules."
     },
     {
+      "brave": "86D0622A-FD1C-44F9-B896-7AC87148A080",
+      "title": "Cookie notice supplemental resources",
+      "reason": "Swaps five consent providers' scripts for Brave's stand-ins that answer no (pubtech-reject.js and its like), which the resources we pin don't have yet; without it our Cookie notices list, which starts off, blocks those scripts outright, as before. A later question, with the next resources pin."
+    },
+    {
       "brave": "9E8EC586-4E17-4E5E-99D7-35172C4CEA74",
       "title": "YouTube Shorts blocker",
       "reason": "Changes how one site looks rather than blocking ads or annoyances; a later question."
