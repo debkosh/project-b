@@ -835,3 +835,16 @@ func TestEnterOnTheSameAddressReloads(t *testing.T) {
 		t.Fatalf("another address: %d reloads, loads %v; want it loaded", e.reloads, e.loads)
 	}
 }
+
+// A page can open a tab as the app quits after its last window closed: with no window to
+// take it, it goes.
+func TestATabOpenedWithNoWindowLeftGoes(t *testing.T) {
+	e := &fakeEngine{}
+	m := oneWindow(e)
+	a := m.Create(1)
+	m.RemoveWindow(1)
+	m.HandleTabOpened(a, 7, "https://b.test/", "", true, true)
+	if len(m.All()) != 0 || m.WindowOf(7) != 0 {
+		t.Fatalf("all %v", ids(m.All()))
+	}
+}

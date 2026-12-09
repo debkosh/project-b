@@ -1226,11 +1226,15 @@ func (m *Manager) zoomTo(f float64) {
 // in front when no tab opened it, in the workspace the engine made it in, and in its
 // opener's group, and shows it if the page asked for the foreground, or if it is its
 // window's first. tapped says a real tap reached the opener's page just before: one it
-// opened without is a pop-up, which the guard may refuse.
+// opened without is a pop-up, which the guard may refuse. One opened with no window left
+// to take it, as while the app quits after its last window closed, goes.
 func (m *Manager) HandleTabOpened(opener, id engine.TabID, u, workspace string, foreground, tapped bool) {
 	w := m.windowOf[opener]
 	if w == 0 {
 		w = m.Front()
+	}
+	if m.windows[w] == nil {
+		return
 	}
 	t := m.add(id, w)
 	t.URL, t.Workspace = address(u), workspace
