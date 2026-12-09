@@ -120,6 +120,11 @@ guide has the rules every feature follows.
   keyboard goes; it comes up only for Search tabs, and a new address starts from +, a new tab.
   2026-12-08: "when in tabs page why current url and editing allowed which doesnot make sense
   right"; the look, ux.
+- **A page Android ended in the background just reloads.** Coming back to it shows the normal
+  loading look and nothing else: no notice, no toast, no "Reloaded" line, so the page seems to
+  have stayed, as Chrome on Android does. Until the first paint, the empty page area takes the
+  theme's page background, never white in dark. A page that ends while in front still shows
+  Crashed. 2026-12-09, from his report of a page marked Crashed after 18 s away; the look, ux.
 - **Our pages are tabs**, decided 2026-11-14 ([windows.md](windows.md#our-own-pages-are-tabs-decided-2026-11-14)).
 - **Our own pages pinch, and never zoom by themselves.** A person who needs bigger words can
   pinch Settings and the rest as they pinch a web page, and Android's display size makes the
