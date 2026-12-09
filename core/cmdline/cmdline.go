@@ -4,7 +4,10 @@
 // argument. Arguments are what isn't a switch: the addresses a copy is started with.
 package cmdline
 
-import "strings"
+import (
+	"maps"
+	"strings"
+)
 
 // Line is a command line: the program, then its words as given.
 type Line struct {
@@ -61,6 +64,9 @@ func (l *Line) Has(name string) bool {
 
 // Value is the switch's value, "" when it has none or wasn't given.
 func (l *Line) Value(name string) string { return l.switches[name] }
+
+// Switches are the switches given, by name, each with its value, "" when it has none.
+func (l *Line) Switches() map[string]string { return maps.Clone(l.switches) }
 
 // Args are the words that aren't switches, in order.
 func (l *Line) Args() []string { return l.args }

@@ -150,3 +150,21 @@ func TestBuildFlagsNeedTheBuild(t *testing.T) {
 		}
 	}
 }
+
+// A flag's switch on the command line turns it on for Go too, as for content, over what is
+// saved; a value the flag can't take, or a switch that is no flag's, does nothing.
+func TestASwitchGivenAtLaunchWins(t *testing.T) {
+	dir := t.TempDir()
+	saved := New(dir)
+	saved.Set(RemoteDebugging, "9222")
+	m := New(dir)
+	m.Given(map[string]string{"pb-show-welcome": "", "remote-debugging-port": "9333", "user-data-dir": "/x"})
+	if !m.IsOn(ShowWelcome) || m.launched[RemoteDebugging] != "9333" || m.saved[RemoteDebugging] != "9222" {
+		t.Fatalf("launched %v saved %v", m.launched, m.saved)
+	}
+	m = New(t.TempDir())
+	m.Given(map[string]string{"pb-show-welcome": "yes", "remote-debugging-port": "80"})
+	if m.IsOn(ShowWelcome) || m.IsOn(RemoteDebugging) {
+		t.Fatalf("launched %v", m.launched)
+	}
+}
