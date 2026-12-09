@@ -338,7 +338,12 @@ thing".
 
 So the package is split by list, and a list that changed sends only its change:
 
-- **A scheduled workflow,** `.github/workflows/lists.yml`, every hour and by hand. It
+- **A workflow started each hour.** `.github/workflows/lists.yml` is scheduled hourly, but
+  GitHub starts a schedule when it has room, here every six to fifteen hours. So a small
+  watcher on a machine of the owner's, kept out of this repo, starts it each hour by hand
+  (`gh workflow run lists.yml`), and GitHub's schedule is what is left when that machine is
+  off. The same watcher tells the owner's phone when the release is more than three hours
+  old or the last run failed (orchestrator's decision, 2026-12-09, reported to the owner). It
   reads the catalogue, downloads each source (refusing one that shrank by more than half or
   failed to parse, and keeping the last good one), checks each parses with the `libpbblock`
   the app pins, and publishes the release, tag `lists`.
@@ -383,7 +388,8 @@ So the package is split by list, and a list that changed sends only its change:
 ### Fetching them
 
 - **After the shared start-up wait** ([startup.md](startup.md)): `later.Run(lists.Start)`.
-  Then every hour while the app runs, so a phishing list is at most about two hours old. It
+  Then every hour while the app runs. So a phishing list is at most about two hours old
+  while the watcher runs, and up to fifteen on GitHub's schedule alone. It
   asks for `manifest.json` with the last ETag, so most checks are one small reply that
   nothing changed. On a metered connection the ad lists come at most once a day; the Safe
   Browsing ones still come each hour, being small patches.

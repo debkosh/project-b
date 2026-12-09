@@ -138,7 +138,9 @@ The seams:
 - **Guard:** tools/lists-vs-brave.py, which release.sh runs at every publish, now says when
   the release was last published, and in capitals when that is a day or more ago;
   lists_vs_brave_test.py holds it to that. docs/releasing.md tells the releaser to send it
-  to the orchestrator.
+  to the orchestrator. And a watcher on a machine of the owner's reads the release each hour
+  and tells his phone when it is more than three hours old or the last run failed
+  ([blocking.md](blocking.md), Building and publishing them).
 
 ## Certificate checks failed when a public test host went away, 2026-12-08
 
