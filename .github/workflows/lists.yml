@@ -2,7 +2,8 @@
 # them"). Every hour, tools/lists downloads each source in core/blocking/catalog.json and the
 # resources, and puts on the release tagged lists every list that changed: its whole text, a
 # patch to it from each of its last eight versions, and manifest.json, signed with the one
-# secret, LISTS_SIGNING_KEY. Files the manifest no longer names are deleted.
+# secret, LISTS_SIGNING_KEY. Files the manifest no longer names are deleted. Uploads are paced
+# to GitHub's limit, and a failed run's files are deleted by the next (tools/lists/prune.sh).
 #
 # The resources are put together as Brave puts its own together (brave-core-crx-packager's
 # lib/adBlockRustUtils.js), from the pinned commits below: uBlock Origin's redirect resources,
@@ -37,7 +38,8 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A run after failed ones deletes their files and uploads every list: some twenty minutes.
+    timeout-minutes: 45
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref == 'refs/heads/main' && 'lists' || 'lists-draft' }}
@@ -93,6 +95,23 @@ jobs:
               --title "Blocking lists" \
               --notes "The ad blocking and Safe Browsing lists Project B downloads, updated every hour (docs/blocking.md). Not an app release: the app is in the other releases."
           fi
+      - name: Delete what a failed run left
+        # A run that fails while uploading leaves its files with no manifest naming them, and a
+        # release holds 1000 files at most. So before uploading, the files go that neither the
+        # manifest in the release nor the new one names.
+        run: |
+          live=$RUNNER_TEMP/live
+          mkdir -p "$live"
+          : > "$live/names.txt"
+          # A listing that fails stops the run here: read as "no manifest", it would delete the
+          # files the manifest in the release names.
+          id=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId -q .databaseId)
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" --jq '.[].name' > "$live/assets.txt"
+          if grep -qx manifest.json "$live/assets.txt"; then
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p manifest.json -D "$live"
+            jq -r '[.lists[], .resources[]][] | .file, .patches[]' "$live/manifest.json" > "$live/names.txt"
+          fi
+          tools/lists/prune.sh "$RUNNER_TEMP/keep.txt" "$live/names.txt"
       - name: Upload what changed
         run: |
           out=$RUNNER_TEMP/out
@@ -100,19 +119,23 @@ jobs:
             echo "nothing changed"
             exit 0
           fi
+          # GitHub refuses uploads past about 180 in a minute ("You have exceeded a secondary
+          # rate limit"), and a change to every list is some 500 files. So forty files, then
+          # half a minute; a batch that is refused waits two minutes and goes again.
+          upload() {
+            for try in 1 2 3; do
+              gh release upload "$TAG" "$@" --repo "$GITHUB_REPOSITORY" --clobber && return 0
+              [ "$try" = 3 ] || sleep 120
+            done
+            return 1
+          }
           # The lists and patches first, then the manifest with its signature, so the manifest
           # never names a file that isn't there yet.
-          find "$out" -type f ! -name 'manifest.json*' -print0 |
-            xargs -0 -r -n 40 gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber
-          gh release upload "$TAG" "$out/manifest.json.sig" "$out/manifest.json" --repo "$GITHUB_REPOSITORY" --clobber
-      - name: Delete what the manifest no longer names
-        run: |
-          keep=$RUNNER_TEMP/keep.txt
-          grep -qx manifest.json "$keep" || { echo "keep.txt names no manifest.json: deleting nothing"; exit 1; }
-          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -1)
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" --jq '.[].name' > "$RUNNER_TEMP/assets.txt"
-          stale=$(grep -vxF -f "$keep" "$RUNNER_TEMP/assets.txt" || true)
-          for n in $stale; do
-            gh release delete-asset "$TAG" "$n" --repo "$GITHUB_REPOSITORY" -y
+          mapfile -d '' files < <(find "$out" -type f ! -name 'manifest.json*' -print0)
+          for ((i = 0; i < ${#files[@]}; i += 40)); do
+            upload "${files[@]:i:40}"
+            sleep 30
           done
-          echo "$(wc -l < "$RUNNER_TEMP/assets.txt") files, $(printf '%s' "$stale" | grep -c . || true) deleted"
+          upload "$out/manifest.json.sig" "$out/manifest.json"
+      - name: Delete what the manifest no longer names
+        run: tools/lists/prune.sh "$RUNNER_TEMP/keep.txt"

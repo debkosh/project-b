@@ -6,7 +6,9 @@ lists Brave added or dropped (by uuid), lists whose default_enabled differs from
 sources whose address moved. What the catalogue's "ignored" section names is skipped: a whole
 Brave list, one of its sources ("source"), or its default ("default_enabled", raised again when
 Brave's changes). Then, for the Safe Browsing groups, each list's last change and size from our
-lists release, flagging any unchanged for 7 days. It never fails: it always exits 0.
+lists release, flagging any unchanged for 7 days. First of those lines is when the release was
+last published: some list changes every few hours, so a day without a publish means the Lists
+workflow is failing, and the line says so. It never fails: it always exits 0.
 
   python3 -I tools/lists-vs-brave.py [--brave saved-catalog.json] [--manifest saved-manifest.json]
 """
@@ -21,6 +23,7 @@ BRAVE = "https://raw.githubusercontent.com/brave/adblock-resources/master/filter
 MANIFEST = "https://github.com/debkosh/project-b/releases/download/lists/manifest.json"
 OURS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "core", "blocking", "catalog.json")
 STALE_DAYS = 7
+QUIET_HOURS = 24
 
 
 def fetch_json(where):
@@ -90,6 +93,15 @@ def catalogue_diff(ours, brave):
     return out
 
 
+def published_report(manifest, now):
+    published = datetime.datetime.fromisoformat(manifest["published"].replace("Z", "+00:00"))
+    hours = (now - published).total_seconds() / 3600
+    if hours < QUIET_HOURS:
+        return "lists-vs-brave: our lists were last published %s" % manifest["published"]
+    return ("lists-vs-brave: OUR LISTS WERE LAST PUBLISHED %d HOURS AGO, %s. The Lists workflow is failing or "
+            "not running: tell the orchestrator, and see gh run list --workflow lists.yml" % (hours, manifest["published"]))
+
+
 def safe_report(ours, manifest, now):
     out = []
     safe = {g["id"] for g in ours["groups"] if g["blocker"] == "safe"}
@@ -131,7 +143,10 @@ def main():
     except Exception as e:
         print("lists-vs-brave: no comparison with Brave's catalogue: %s" % e)
     try:
-        lines = safe_report(ours, fetch_json(a.manifest), datetime.datetime.now(datetime.timezone.utc))
+        manifest = fetch_json(a.manifest)
+        now = datetime.datetime.now(datetime.timezone.utc)
+        print(published_report(manifest, now))
+        lines = safe_report(ours, manifest, now)
         print("lists-vs-brave: the Safe Browsing lists in our release:")
         for line in lines:
             print(line)

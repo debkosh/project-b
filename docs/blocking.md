@@ -247,6 +247,11 @@ check if it needs to change our list".
   the catalogue change as its own commit. Lists we chose to leave out are named in the
   catalogue's `ignored` section with a reason, so the check doesn't raise them again.
   `docs/releasing.md` and `roles/release.md` gain the step.
+- **And that the lists are still being published.** The same check prints when the lists
+  release was last published. Some list changes every few hours, so a day without a publish
+  means the workflow is failing, and the line says so in capitals: the releaser tells the
+  orchestrator. The workflow failed for three days in December 2026 with nobody told
+  ([fragility.md](fragility.md)).
 
 ```json
 {
@@ -357,6 +362,12 @@ So the package is split by list, and a list that changed sends only its change:
 - **`manifest.json`**: each list's current SHA-256 and size, and the patches there are to it.
   **`manifest.json.sig`**: its Ed25519 signature. **`LICENSES.txt`**: each list's licence and
   home. Files no manifest of the last eight names are deleted from the release.
+- **Within GitHub's limits.** GitHub refuses uploads to a release past about 180 in a
+  minute, and a release holds 1000 files at most. The workflow is scheduled hourly but GitHub
+  starts it every six to fifteen hours, so a run can find most lists changed, about ten files
+  each. So it uploads forty files, then waits half a minute, and tries a refused batch again
+  after two minutes. A run that fails while uploading leaves files no manifest names; the
+  next run deletes them before it uploads (`tools/lists/prune.sh`).
 - **Signed.** Lists carry scripts that run in every page, so the app takes only a manifest
   signed with our key, whose public half is compiled into core (Go's `crypto/ed25519`). The
   owner: "the keys can be stored in our keykosh or reuse the app sogning keys if possible".

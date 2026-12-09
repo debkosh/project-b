@@ -104,6 +104,41 @@ The seams:
   person left off. Answered as that, it tells them to fix what they can't, in words written
   for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
   save.
+- **GitHub as our only server.** The lists and the app's updates are files on GitHub
+  releases, put there by its workflows, and GitHub has limits it states nowhere near the
+  commands that meet them: uploads in a minute, files in a release, and scheduled runs that
+  come hours apart. One so far: block lists three days old.
+
+## The block lists stopped updating for three days, 2026-12-09
+
+- **Seen:** by nobody for three days. Found on 2026-12-09 while reading the lists release
+  for other work: its manifest was of 2026-12-06 23:28 UTC, and the Lists workflow's five
+  scheduled runs since had each failed. Every copy of the app kept the block lists and the
+  Safe Browsing lists of the 6th.
+- **Cause:** GitHub refuses uploads to a release past about 180 in a minute, "You have
+  exceeded a secondary rate limit", and the workflow uploaded five at a time with no pause.
+  A list that changes sends about ten files: itself, a patch from each of its last eight
+  versions, and the archive of those. The workflow is scheduled hourly, but GitHub starts
+  it every six to fifteen hours, so many lists change between runs. Up to the 6th a run
+  sent about 110 files in 18 seconds and passed. On the 7th, nine hours after the last, 21 lists
+  had changed, and the upload was refused at 31 seconds. A failed run publishes no
+  manifest, so the next run found more lists changed and sent more: 29 by the 9th. And
+  each failed run left the files it had sent, which only a run that passes deleted: the
+  release reached 999 files of the 1000 GitHub allows, so a run that got past the first
+  limit would have met the second.
+- **Seam:** GitHub as our only server. The upload step was written for an hourly run with a
+  few lists changed, and the limit shows only when many change at once.
+- **Why three days:** a failed scheduled run tells only GitHub's own mail. No session reads
+  the workflow's runs, and the release check, tools/lists-vs-brave.py, printed each Safe
+  Browsing list's last change but flagged one only after seven days.
+- **Fix:** the lists-upload-pace branch. The workflow uploads forty files, then waits half a
+  minute, and a batch that is refused waits two minutes and goes again, three times. Before
+  uploading it deletes the files that neither the manifest in the release nor the new one
+  names, a failed run's leavings (tools/lists/prune.sh).
+- **Guard:** tools/lists-vs-brave.py, which release.sh runs at every publish, now says when
+  the release was last published, and in capitals when that is a day or more ago;
+  lists_vs_brave_test.py holds it to that. docs/releasing.md tells the releaser to send it
+  to the orchestrator.
 
 ## Certificate checks failed when a public test host went away, 2026-12-08
 

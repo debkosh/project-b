@@ -42,8 +42,11 @@ want = [
 now = datetime.datetime(2026, 11, 27, tzinfo=datetime.timezone.utc)
 manifest = {"lists": {"bad": {"changed": "2026-11-19T00:00:00Z", "size": 10}, "fresh": {"changed": "2026-11-26T00:00:00Z", "size": 20}}}
 safe = lvb.safe_report(ours, manifest, now)
-ok = got == want and "unchanged for 8 days" in safe[0] and "unchanged" not in safe[1]
+late = lvb.published_report({"published": "2026-11-24T23:00:00Z"}, now)
+soon = lvb.published_report({"published": "2026-11-26T19:00:00Z"}, now)
+ok = (got == want and "unchanged for 8 days" in safe[0] and "unchanged" not in safe[1]
+      and "49 HOURS AGO" in late and "workflow is failing" in late and "failing" not in soon)
 if not ok:
-    print("FAIL lists-vs-brave:\n  " + "\n  ".join(got) + "\n  " + "\n  ".join(safe))
+    print("FAIL lists-vs-brave:\n  " + "\n  ".join(got) + "\n  " + "\n  ".join(safe) + "\n  " + late + "\n  " + soon)
     sys.exit(1)
-print("ok   lists-vs-brave finds Brave's changes and the stale Safe Browsing list")
+print("ok   lists-vs-brave finds Brave's changes, the stale Safe Browsing list and a release not published for a day")
