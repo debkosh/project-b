@@ -86,6 +86,13 @@ PAGES = {
             " onclick=\"fetch('/tapped')\">tap</button>",
     "/tall": "<title>Tall</title><div style='height:5000px'>tall</div>"
              "<script>onscroll=()=>fetch('/scrolled?y='+Math.round(scrollY))</script>",
+    # A field and a tall page, which says where it is and what its field holds once it has
+    # loaded, as it comes back after Android ends its renderer in the background
+    # (a_page_ended_in_the_background); and that a swipe scrolled it.
+    "/held": "<title>Held</title><input id=q style='width:100%;height:200px;font-size:40px'>"
+             "<div style='height:5000px'>held</div>"
+             "<script>onscroll=()=>fetch('/moved');var say=()=>fetch('/state?y='+Math.round(scrollY)+'&v='+encodeURIComponent(q.value));"
+             "addEventListener('load',()=>{setTimeout(say,1000);setTimeout(say,3000)})</script>",
     "/busy": "<title>Busy</title><button style='width:100%;height:200px' onclick='for(;;);'>busy</button>",
     "/form": "<title>Form</title><form method=post action=http://blocked.test/>"
              "<button style='width:100%;height:200px'>post</button></form>",
@@ -3324,6 +3331,53 @@ def page_renderer_dies():
     shot("17-reloaded-after-crash")
 
 
+def a_page_ended_in_the_background():
+    """A page whose renderer Android ends while the app is in the background, as it ends a
+    background app's renderers for memory, is no crash: back in front, it loads again by
+    itself where it was scrolled, its field holding what was typed, with no Crashed on the
+    bar, as Chrome's does (page_tab.cc; a Samsung A55's report, 2026-12-09). One that dies
+    with its page in front is still Crashed (the_page_renderer_dies)."""
+    launch()
+    go(BASE + "/held")
+    asked("/held")
+    tap(middle(see("page", kind=FIELD)))
+    see("page", kind=FIELD, focused="true")
+    type_text("kept")
+    see("page", kind=FIELD, text="kept")
+    left, top, right, bottom = box(see("page"))
+    across, high = (left + right) // 2, bottom - top
+    served.clear()
+    adb("shell", "input", "swipe", str(across), str(top + high * 3 // 4), str(across), str(top + high // 4), "300")
+    asked("/moved")
+    # Settled: the fling over, and a second more, as content keeps a page's scroll in its
+    # history entry a moment after it stops (RenderFrameImpl's delayed state sync).
+    settled = lambda: (lambda n: time.sleep(1) or len(served) == n)(len(served))
+    until(settled, 10)
+    time.sleep(2)
+    # Home, then its page's renderers ended as Android ends them: every one but the shell's.
+    key(3)
+    until(lambda: not in_front(), 10)
+    before = renderers()
+    served.clear()
+    for pid in before[1:]:
+        adb("shell", "kill", "-9", str(pid))
+    ended = until(lambda: not set(before[1:]) & set(renderers()), 10) is not None
+    check("in the background, its page's renderer ends, and the app lives, loading nothing till it's back",
+          ended and alive() and asked("/held", 3) is None,
+          "renderers %s killed %s now %s, asked %s" % (before, before[1:], renderers(), served))
+    # Back in front, as from its icon.
+    adb("shell", "am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
+        "-n", PACKAGE + "/" + ACTIVITY)
+    check("back in front, the page loads again by itself", asked("/held", 20), str(served))
+    # Its second word, after scroll restoration, which may come after the load.
+    said = until(lambda: ([s for s in served if s.startswith("/state?")][1:] or [None])[0], 15)
+    state = urllib.parse.parse_qs(urllib.parse.urlsplit(said or "").query)
+    check("where it was scrolled, its field still holding what was typed",
+          int(state.get("y", ["0"])[0]) > 0 and state.get("v", [""])[0] == "kept", said or "it never said")
+    check("with no Crashed on the bar", status(url("/held"), "Crashed") is None)
+    shot("17b-reloaded-after-background-kill")
+
+
 def a_failed_load_has_details():
     """A page that can't load, a port nothing listens on, gets Details on its notice, which
     opens its report: the error, and the net log's own account of the request
@@ -4986,7 +5040,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
