@@ -76,6 +76,22 @@ PAGE_LOADS = {"web_server_kinds_checks", "extension_checks", "web_store_checks"}
 def by_page(params):
     return params.get("initiator", "not an origin") != "not an origin" or params.get("request_type") in ("main frame", "subframe")
 
+
+# The extensions drive_extensions installs (its TEST_ID, UBOL_ID and FN_ID): their own fetches
+# name their chrome-extension:// origin as the initiator and are theirs, like a page's, in
+# every part. Fonts Ninja began fetching push.fonts.ninja from its service worker in gate-br.
+# Any other extension's fetch, one the app ships among them, is checked like the browser's own.
+INSTALLED_EXTENSIONS = {
+    "oepjjojhhaclfhmopocgmdfbeiffpheh": "Project B test extension",
+    "ddkjiahejlhfcafbddmgiahcphecmpfh": "uBlock Origin Lite",
+    "eljapbgkmlngdpckoiiibecpemleclhh": "Fonts Ninja",
+}
+
+
+def by_extension(params):
+    initiator = params.get("initiator", "")
+    return initiator.startswith("chrome-extension://") and initiator[len("chrome-extension://"):].strip("/") in INSTALLED_EXTENSIONS
+
 # AIA fetches are allowed by what they are, not by host: a URL request for the CA Issuers
 # address named inside a certificate the log already holds. When a site sends an
 # incomplete chain, the engine fetches the missing issuer from that address, as Chrome and
@@ -154,7 +170,7 @@ def findings(path):
     events = log["events"]
     aia = set()  # CA Issuers URLs of certificates seen so far.
     fetched = set()  # Hosts of the AIA fetches made: their lookups are the fetch's own.
-    paged = set()  # In a part that loads real sites, hosts a page asked for.
+    paged = set()  # Hosts an extension asked for, or a page in a part that loads real sites.
     named = {}  # host -> first (event, value) a URL request or lookup named it in.
     resolved = {}  # address -> hosts a lookup gave it for.
     connects = {}  # address -> first (event, value) that connected to it.
@@ -168,7 +184,7 @@ def findings(path):
             host = host_of(url)
             if host and url in aia:
                 fetched.add(host)
-            elif host and part in PAGE_LOADS and by_page(p):
+            elif host and (by_extension(p) or part in PAGE_LOADS and by_page(p)):
                 paged.add(host)
             elif host:
                 named.setdefault(host, (kind, url))
