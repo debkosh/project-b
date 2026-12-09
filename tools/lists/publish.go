@@ -643,6 +643,8 @@ func licencesText(c *Catalog, res origin) []byte {
 		"  uBlock Origin's scriptlets and redirect resources, Brave's own from its adblock-resources\n"+
 		"  repository's dist/resources.json, and Project B's own test scriptlet (MIT).\n"+
 		"  uBlock Origin's:\n    Licence: GPL-3.0\n    Home: https://github.com/gorhill/uBlock/tree/%s\n"+
-		"  Brave's:\n    Licence: MPL-2.0\n    Home: %s\n", res.ubo, brave)
+		"  Brave's:\n    Licence: MPL-2.0\n    Home: %s\n"+
+		"  The cookie-consent stand-ins among Brave's (their names end -reject.js, -reject-unblock.js\n"+
+		"  or -accept.js) are consent-rr's:\n    Licence: GPL-3.0\n    Home: https://github.com/ryanbr/consent-rr\n", res.ubo, brave)
 	return b.Bytes()
 }

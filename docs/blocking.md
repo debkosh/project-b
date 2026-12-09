@@ -286,14 +286,56 @@ Icelandic, Latvian, Lithuanian, Macedonian, Nordic, Romanian, Slovenian, Swedish
 the catalogue's `ignored` with its reason, so the release's check against Brave stays quiet
 about them.
 
-Left out for now, 2026-12-09: Brave's "Cookie notice supplemental resources"
-(`brave-elc-resources.txt`), which it added on by default. It takes back EasyList Cookie's
-blocks of five consent providers' scripts and puts Brave's stand-ins in their place, scripts
-that answer the notice with no (`pubtech-reject.js`, `securiti-reject.js`, `termly-reject.js`,
-`transcend-reject.js`, `fundingchoices-reject.js`). The resources the workflow pins, Brave's of
-2026-09-03, have none of them, so the list would name scripts we don't ship; and it only adds
-to Cookie notices, which starts off. Taking it means moving the resources pin first, which
-brings scripts that run in pages and wants its own look.
+### Pinned with the resources
+
+**Orchestrator's decisions, 2026-12-09, on the feature session's recommendation; reported to
+the owner.** Brave's "Cookie notice supplemental resources" (`brave-elc-resources.txt`) takes
+back EasyList Cookie's blocks of some consent providers' scripts and puts stand-ins in their
+place: scripts from the consent-rr project, in Brave's resources, that pretend to be the
+provider's and tell the page the answer was no. So a page that waits for its consent provider
+goes on, where a blocked script left some waiting. Ours is a source of the Cookie notices
+list, not a list of its own, and names four: `pubtech-reject.js`, `termly-reject.js`,
+`transcend-reject.js` and `fundingchoices-reject.js`.
+
+Every other source is followed live, each hour. This one isn't, because its lines choose
+which scripts run in pages, and the scripts are pinned:
+
+- **The list is a copy in the repository,** `tools/lists/cookie-standins.txt`, taken from
+  Brave's adblock-lists at the commit its first lines name. The resources are pinned by
+  `BRAVE_RESOURCES_COMMIT` in the workflow, a commit at least two weeks old.
+- **The two move together, in one commit of ours,** after reading the list's new lines and
+  every script they name for the first time: what it does, and that it loads nothing the page
+  wasn't already holding. A line that names a script the resources pin doesn't have waits for
+  the pin.
+- **The test for a stand-in,** ux's: Cookie notices on leaves a person where a No on the
+  banner would have, never more tracked and never with more allowed. A stand-in may take the
+  page's load as the person's choice only to refuse, never to grant.
+- **Why pinned:** followed live, Brave's file could name a script newer than our pin, which
+  takes a block back and puts nothing in its place, or switch on a script we carry and
+  haven't read. consent-rr is young, one maintainer's project begun in September 2026, so
+  each of its scripts is read before a line of ours may name it.
+- Nothing prompts the move: `tools/lists-vs-brave.py` compares catalogues, not a file's lines.
+  The releaser looks at Brave's file when the resources pin moves for any reason.
+
+**Left out: securiti.ai.** Brave's file has three lines for it, and ours doesn't. Its stand-in,
+`securiti-reject.js`, keeps a random visitor id in a one-year cookie of the site's own, as the
+real provider's script does. With its script blocked, as it stays, the site gets no id at all;
+the orchestrator: "That's a new identifier, and a privacy browser shouldn't add one."
+
+**Never without a decision.** Brave's resources hold more of consent-rr's scripts than any
+line of ours names; they are in the file the app downloads and run nowhere. Read on
+2026-12-09, at the resources pin of 2026-11-30, these are not to be named by a line of ours
+until someone decides so, for the reason beside each:
+
+| Script | Why not |
+|---|---|
+| `tarteaucitron-reject-unblock.js` | Hangs a page that sets up two services the documented way, and loads a file from the provider's own server by itself, then video and social embeds |
+| `zdconsent-accept.js` | Answers yes to everything, and passes over Global Privacy Control |
+| `iubenda-reject-unblock.js`, `onetrust-reject-unblock.js`, `webtoffee-reject-unblock.js`, `ampconsent-reject-unblock.js`, `ketch-reject-unblock.js` | Record a no, then run what the page was holding back for consent, or tell the page's tags consent was given |
+| `inmobi-reject.js`, `onetrust-reject-unblock.js`, `zdconsent-reject.js`, `osano-reject.js` | The no they record keeps "legitimate interest" on |
+
+`didomi-reject.js` and `sourcepoint-reject.js` answer no and load nothing; no line names them
+yet, and they are read again when one would.
 
 ### The person's choices
 

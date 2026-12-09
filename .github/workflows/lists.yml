@@ -12,6 +12,11 @@
 # takes it; one it doesn't, like one whose download failed, keeps its previous version. A pin
 # moves only by a commit, to a commit at least two weeks old.
 #
+# The list that swaps consent providers' scripts for Brave's stand-ins is pinned too: a copy
+# in the repository, tools/lists/cookie-standins.txt, which moves in the same commit as
+# BRAVE_RESOURCES_COMMIT, after its new lines and the scripts they name have been read
+# (docs/blocking.md, "Pinned with the resources").
+#
 # The release is a pre-release and never the latest, so it never looks like an app release:
 # releases/latest/download (the homepage's DMG and APK links, the VM check) skips pre-releases,
 # pages.yml skips them and lists only full releases, release.sh reads only v<version> tags and
@@ -42,7 +47,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref == 'refs/heads/main' && 'lists' || 'lists-draft' }}
       UBO_COMMIT: aa9236cb351e369cbb68113dbe8175b87f3cd134 # gorhill/uBlock 1.76.0, 2026-11-08
-      BRAVE_RESOURCES_COMMIT: 6da9b247c3368baa8b4f24cd02046e18702a6527 # brave/adblock-resources, 2026-09-03
+      BRAVE_RESOURCES_COMMIT: 502dd908896e93a9c02f56354bdb983f80efca94 # brave/adblock-resources, 2026-11-30
       # The toolchain the library builds with (core/blocking/lib/rust-toolchain.toml), for this
       # machine's target only.
       RUSTUP_TOOLCHAIN: 1.100.0

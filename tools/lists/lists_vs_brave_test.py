@@ -15,6 +15,8 @@ ours = {
         {"id": "el", "group": "ads", "on": True, "brave": "default", "sources": [{"url": "https://a/el.txt"}]},
         {"id": "ub", "group": "ads", "on": True, "brave": "default", "sources": [{"url": "https://a/old.txt"}]},
         {"id": "gone", "group": "ads", "on": False, "brave": "G", "sources": [{"url": "https://a/g.txt"}]},
+        # A source of our own beside Brave's isn't one Brave dropped.
+        {"id": "own", "group": "ads", "on": False, "brave": "P", "sources": [{"url": "https://a/p.txt"}, {"url": "https://raw.githubusercontent.com/debkosh/project-b/main/tools/lists/own.txt"}]},
         {"id": "bad", "group": "malware", "on": True, "sources": [{"url": "https://a/bad.txt"}]},
         {"id": "fresh", "group": "malware", "on": True, "sources": [{"url": "https://a/fresh.txt"}]},
     ],
@@ -29,6 +31,7 @@ brave = [
      "sources": [{"url": "https://a/el.txt"}, {"url": "https://a/new.txt"}, {"url": "https://a/brave-specific.txt"}]},
     {"uuid": "Y", "title": "YouTube", "default_enabled": False, "sources": [{"url": "https://a/yt.txt"}]},
     {"uuid": "C", "title": "Cookies", "default_enabled": False, "sources": []},
+    {"uuid": "P", "title": "Pinned", "default_enabled": False, "sources": [{"url": "https://a/p.txt"}]},
     {"uuid": "N", "title": "New", "default_enabled": True, "sources": [{"url": "https://a/n.txt"}]},
 ]
 got = lvb.catalogue_diff(ours, brave)

@@ -3,7 +3,8 @@
 
 Prints what differs between core/blocking/catalog.json and Brave's filter_lists/list_catalog.json:
 lists Brave added or dropped (by uuid), lists whose default_enabled differs from our "on", and
-sources whose address moved. What the catalogue's "ignored" section names is skipped: a whole
+sources whose address moved. A source of our own, in this repository, isn't Brave's to drop
+and is passed over. What the catalogue's "ignored" section names is skipped: a whole
 Brave list, one of its sources ("source"), or its default ("default_enabled", raised again when
 Brave's changes). Then, for the Safe Browsing groups, each list's last change and size from our
 lists release, flagging any unchanged for 7 days. It never fails: it always exits 0.
@@ -19,6 +20,7 @@ import urllib.request
 
 BRAVE = "https://raw.githubusercontent.com/brave/adblock-resources/master/filter_lists/list_catalog.json"
 MANIFEST = "https://github.com/debkosh/project-b/releases/download/lists/manifest.json"
+OWN = "https://raw.githubusercontent.com/debkosh/project-b/"
 OURS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "core", "blocking", "catalog.json")
 STALE_DAYS = 7
 
@@ -77,7 +79,7 @@ def catalogue_diff(ours, brave):
         if u in whole:
             continue
         new = [s["url"] for s in b.get("sources", []) if s["url"] not in our_urls and (u, s["url"]) not in ign_src]
-        gone = [s["url"] for l in ours_by_uuid.get(u, []) for s in l["sources"] if s["url"] not in brave_urls]
+        gone = [s["url"] for l in ours_by_uuid.get(u, []) for s in l["sources"] if s["url"] not in brave_urls and not s["url"].startswith(OWN)]
         for old_url, new_url in zip(gone, new):
             out.append("%s: a source moved, %s -> %s" % (b["title"], old_url, new_url))
         for new_url in new[len(gone):]:
