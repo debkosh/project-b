@@ -67,7 +67,8 @@ Android builds with `project_b_without = "extensions"`.
    wins, so the test tools keep theirs. Android adds none: saved flags don't reach content on a
    phone.
 3. From then on the engine reads only its command line. Go reads the same file when it starts,
-   so both sides agree.
+   and the same command line: a flag's switch given there wins for Go as for content, so both
+   sides agree, and `--pb-show-welcome` on a built app opens the welcome.
 4. Relaunch (`core/relaunch`) starts the program again, with its arguments, once this process
    has exited, then closes the window. The updater uses the same helper. On a phone the app
    quits as it does when its window closes, and Android starts it again, as Chrome restarts:
