@@ -286,6 +286,15 @@ Icelandic, Latvian, Lithuanian, Macedonian, Nordic, Romanian, Slovenian, Swedish
 the catalogue's `ignored` with its reason, so the release's check against Brave stays quiet
 about them.
 
+Left out for now, 2026-12-09: Brave's "Cookie notice supplemental resources"
+(`brave-elc-resources.txt`), which it added on by default. It takes back EasyList Cookie's
+blocks of five consent providers' scripts and puts Brave's stand-ins in their place, scripts
+that answer the notice with no (`pubtech-reject.js`, `securiti-reject.js`, `termly-reject.js`,
+`transcend-reject.js`, `fundingchoices-reject.js`). The resources the workflow pins, Brave's of
+2026-09-03, have none of them, so the list would name scripts we don't ship; and it only adds
+to Cookie notices, which starts off. Taking it means moving the resources pin first, which
+brings scripts that run in pages and wants its own look.
+
 ### The person's choices
 
 The owner, 2026-11-27: "warning default on but welcome screen offers choice same as the
