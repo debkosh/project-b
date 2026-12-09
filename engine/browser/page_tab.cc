@@ -58,6 +58,7 @@
 #include "url/url_constants.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "base/android/application_status_listener.h"
 #include "components/embedder_support/android/delegate/html_color_picker_bridge.h"
 #endif
 
@@ -466,7 +467,42 @@ void PageTab::OnWebContentsFocused(
   WebContentsObserverHooks::OnWebContentsFocused(render_widget_host);
 }
 
+// A page's renderer gone while its tab is hidden or the app is not in front is one Android
+// ended for its memory, as it does to a background app's renderers, and is no crash: the
+// page loads again where it was when it is next shown, with no notice. Only a renderer
+// gone while its page is in front marks the tab Crashed. Chrome on Android tells the two
+// apart so, by the tab and the activity alone (TabWebContentsObserver's
+// primaryMainFrameRenderProcessGone), not by the exit's reason. The load is content's own
+// LoadIfNecessary, from the page's history entry, so its scroll and form come back as a
+// history load restores them: content runs it as the tab is shown again (the controller's
+// SetActive), and when the app comes back in front with the page shown all along, which
+// Chrome does in TabImpl.show. A desktop's renderer ends only by a crash or a kill, so
+// there it is always marked.
 void PageTab::PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) {
+#if BUILDFLAG(IS_ANDROID)
+  content::NavigationController& controller = contents_->GetController();
+  // Already waiting: the renderer it shares with another tab died again (Chrome's note).
+  if (controller.NeedsReload()) {
+    return WebContentsObserverHooks::PrimaryMainFrameRenderProcessGone(status);
+  }
+  bool shown = contents_->GetVisibility() == content::Visibility::VISIBLE;
+  bool in_front = base::android::ApplicationStatusListener::GetState() ==
+                  base::android::APPLICATION_STATE_HAS_RUNNING_ACTIVITIES;
+  if (!shown || !in_front) {
+    controller.SetNeedsReload();
+    if (shown) {
+      app_status_ = base::android::ApplicationStatusListener::New(base::BindRepeating(
+          [](PageTab* tab, base::android::ApplicationState state) {
+            if (state == base::android::APPLICATION_STATE_HAS_RUNNING_ACTIVITIES) {
+              tab->contents_->GetController().LoadIfNecessary();
+              tab->app_status_.reset();
+            }
+          },
+          base::Unretained(this)));
+    }
+    return WebContentsObserverHooks::PrimaryMainFrameRenderProcessGone(status);
+  }
+#endif
   Fire(PB_EVENT_PAGE_CRASHED);
   WebContentsObserverHooks::PrimaryMainFrameRenderProcessGone(status);
 }

@@ -42,7 +42,8 @@ The seams:
   already in Downloads, Delete on the older of two same-named downloads, a deleted download
   asked about as still there.
 - **Android's process lifecycle.** Android ends an app's process when it likes, and
-  says why only if asked. One so far: a crash notice after runs that never crashed.
+  says why only if asked, and its children too. Two so far: a crash notice after runs that
+  never crashed, and a page Android ended in the background called Crashed.
 - **Android's accessibility tree.** What a page says in ARIA or HTML has to reach the tree
   TalkBack and the driver read, with its name and its state; Chromium hands it over only as
   fully as the embedder has set it up to. Three so far: the phone's star and folders with no
@@ -108,6 +109,27 @@ The seams:
   releases, put there by its workflows, and GitHub has limits it states nowhere near the
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
   come hours apart. One so far: block lists three days old.
+
+## A page Android ended in the background called Crashed, 2026-12-09
+
+- **Seen:** on a Samsung A55 with Android 17, Sudipta left the app for 18 seconds just after
+  a page loaded. Android ended both renderers for memory: the shell's, which came back by
+  itself, and the page's. Back in the app, the page was marked Crashed and waited for a
+  Reload.
+- **Cause:** every death of a page's renderer marked its tab Crashed. On a phone, Android
+  ends a background app's renderers whenever it wants their memory, and that is no crash.
+  Chrome on Android tells the two apart by where the page was, not by why it ended: hidden,
+  or the app not in front, the tab only needs a reload; in front, it shows its crash page.
+- **Seam:** Android's process lifecycle: an end that isn't a crash, of a child this time.
+- **Fix:** page_tab.cc copies Chrome's rule (TabWebContentsObserver). A page whose renderer
+  ends while it is hidden, or while the app isn't in front, is set to need a reload and
+  gets no notice. Content reloads it from its history entry as it is shown again, so its
+  scroll and form come back, and the app coming back in front reloads one shown all along,
+  as Chrome's TabImpl.show does. Killed in front, it is still Crashed.
+- **Guard:** drive_android's a_page_ended_in_the_background: a page scrolled and typed
+  into, Home, its renderer killed, back in front: it loads again by itself, scrolled and
+  holding its text, with no Crashed. the_page_renderer_dies still kills one in front and
+  wants Crashed.
 
 ## The block lists stopped updating for three days, 2026-12-09
 

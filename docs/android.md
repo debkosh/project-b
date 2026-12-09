@@ -281,7 +281,9 @@ strip, with a screenshot of each screen in light and dark. See [The shell on a p
 - A blocked host, typed, through a redirect, and as a form POST. A failed load staying out of history.
 - Go in the main process only: not in either renderer, the GPU process or the app zygote.
 - Separate renderers for the shell and the page. A page in an endless loop while the bar takes typing.
-- The page's renderer killed: the bar says Crashed, and reload recovers. The shell's renderer killed: it comes back
+- The page's renderer killed in front: the bar says Crashed, and reload recovers. Killed with the app in the
+  background, as Android ends one for memory: no crash; back in front, the page loads again by itself, where it was
+  scrolled and with its form, as Chrome's does. The shell's renderer killed: it comes back
   and works. The GPU process killed: the app keeps working. The window then takes a new surface, as Chrome's
   `CompositorView` does: the next GPU process never drew to the dead one's, and the window kept its last frame.
 - Real sites over the office network: `example.com`, Wikipedia.

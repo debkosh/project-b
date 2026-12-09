@@ -20,6 +20,12 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/geometry/size.h"
 
+#if BUILDFLAG(IS_ANDROID)
+namespace base::android {
+class ApplicationStatusListener;
+}
+#endif
+
 namespace project_b {
 
 // One tab's connection to content. What is overridden here tells Go what its page does,
@@ -222,6 +228,11 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
   base::TimeTicks last_input_at_;
   // The frame the last menu was opened on, and its referrer policy.
   content::Referrer menu_referrer_;
+#if BUILDFLAG(IS_ANDROID)
+  // While a page Android ended with the app paused, its page still shown, waits for its
+  // reload: the app back in front reloads it (PrimaryMainFrameRenderProcessGone).
+  std::unique_ptr<base::android::ApplicationStatusListener> app_status_;
+#endif
   base::WeakPtrFactory<PageTab> weak_factory_{this};
 };
 
