@@ -132,17 +132,25 @@ func (m *Manager) updateAll() {
 	}
 }
 
-// HandleShellLayout takes a window's shell's report.
+// HandleShellLayout takes a window's shell's report. One for a window that has closed
+// is too late and goes.
 func (m *Manager) HandleShellLayout(id engine.WindowID, l ShellLayout) {
-	m.windows[id].shell = l
+	w := m.windows[id]
+	if w == nil {
+		return
+	}
+	w.shell = l
 	m.update(id)
 }
 
 // HandleShellCrashed drops what the dead shell claimed, so the pages take every press
 // until the reloaded shell reports again. The pages stay where they were, and the band
-// as it was.
+// as it was. A window that has closed has nothing to drop.
 func (m *Manager) HandleShellCrashed(id engine.WindowID) {
 	w := m.windows[id]
+	if w == nil {
+		return
+	}
 	w.shell.Shell = nil
 	w.shell.Controls = nil
 	w.shell.Drag = nil
@@ -161,9 +169,14 @@ func (m *Manager) SetPage(page engine.Page) {
 	}
 }
 
-// HandleWindowChanged takes the engine's report about a window.
+// HandleWindowChanged takes the engine's report about a window. The engine can report a
+// window after Go has forgotten it, as while the app quits after its last window closed:
+// that report goes.
 func (m *Manager) HandleWindowChanged(id engine.WindowID, s engine.WindowState) {
 	w := m.windows[id]
+	if w == nil {
+		return
+	}
 	old := w.state
 	w.state = s
 	m.update(id)
@@ -223,12 +236,23 @@ func (m *Manager) SetTheme(t engine.Theme) {
 	m.updateAll()
 }
 
-// Controls returns where a window's native controls are. Empty when there are none.
-func (m *Manager) Controls(id engine.WindowID) engine.Rect { return m.windows[id].state.Controls }
+// Controls returns where a window's native controls are. Empty when there are none, or
+// no window.
+func (m *Manager) Controls(id engine.WindowID) engine.Rect {
+	if w := m.windows[id]; w != nil {
+		return w.state.Controls
+	}
+	return engine.Rect{}
+}
 
 // CornerRadius returns the radius the OS rounds a window's corners with, in CSS
-// pixels. 0 when the corners are square, as in full screen.
-func (m *Manager) CornerRadius(id engine.WindowID) float64 { return m.windows[id].state.CornerRadius }
+// pixels. 0 when the corners are square, as in full screen, or there is no window.
+func (m *Manager) CornerRadius(id engine.WindowID) float64 {
+	if w := m.windows[id]; w != nil {
+		return w.state.CornerRadius
+	}
+	return 0
+}
 
 // OnControlsChanged subscribes to a window's controls moving, appearing or disappearing,
 // and to its corner radius changing.

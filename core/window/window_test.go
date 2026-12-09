@@ -344,3 +344,18 @@ func TestAnotherPageDropsWhatTheOldOneClaimed(t *testing.T) {
 		t.Fatalf("a new window gets %q", m.page)
 	}
 }
+
+// The engine can report a window after Go has forgotten it, as when the app quits after
+// its last window closed: every report, and every question, about it then goes quietly.
+func TestReportsAboutAClosedWindowGo(t *testing.T) {
+	e := &recorder{}
+	m := one(e)
+	m.Close(1)
+	sent := len(e.layouts)
+	m.HandleWindowChanged(1, engine.WindowState{Bounds: engine.Rect{W: 1280, H: 720}, Controls: mac, CornerRadius: 16})
+	m.HandleShellLayout(1, report)
+	m.HandleShellCrashed(1)
+	if len(e.layouts) != sent || m.Controls(1) != (engine.Rect{}) || m.CornerRadius(1) != 0 || len(m.Windows()) != 0 {
+		t.Fatalf("layouts %d after %d, controls %v, radius %v, windows %v", len(e.layouts), sent, m.Controls(1), m.CornerRadius(1), m.Windows())
+	}
+}
