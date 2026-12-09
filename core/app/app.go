@@ -73,6 +73,9 @@ type Config struct {
 	// known only by the folder the person chose: the login keychain's when nil, a test's
 	// own in the mock.
 	KeychainItems func() ([]browserdata.KeychainItem, error)
+	// Switches are the switches the command line gives, by name: a flag's own there wins
+	// over its saved value (flags.Manager.Given).
+	Switches map[string]string
 	// URLs are the addresses the command line names, which the first window opens as its
 	// tabs at the start, in place of the blank one; ChromeDriver starts the app so.
 	URLs         []string
@@ -316,6 +319,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.startSecureDNS(e)
 	a.shells = newShellPick(a.Prefs, e.Post)
 	a.Flags = flags.New(cfg.ProfileDir)
+	a.Flags.Given(cfg.Switches)
 	a.Window = window.New(e, shells.Page(a.shells.InUse()), a.Prefs.FrameColor(), themeOf(a.Prefs.Theme()), a.Tabs.Front)
 	a.Tabs.OnFrontChanged(a.Window.HandleFrontChanged)
 	a.Tabs.OnMoved(a.Window.HandleTabMoved)

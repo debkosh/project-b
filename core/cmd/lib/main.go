@@ -650,6 +650,8 @@ var (
 	copyDir string
 	// skipWelcome is --skip-welcome: a start that would open the welcome notes it finished.
 	skipWelcome bool
+	// switches are the command line's, by name, which the flags take (app.Config.Switches).
+	switches map[string]string
 )
 
 // PBInit is the wrapper's first call, before content starts and before anything is written
@@ -668,6 +670,7 @@ func PBInit(argc C.int, argv **C.char) **C.char {
 		words[i] = C.GoString(w)
 	}
 	line := cmdline.Parse(words)
+	switches = line.Switches()
 	if line.Has("version") {
 		v := appVersion()
 		if v == "" {
@@ -842,6 +845,7 @@ func startProfile(c profiles.Choice) {
 		Profile:      c.ID,
 		Made:         c.Made,
 		SkipWelcome:  skipWelcome,
+		Switches:     switches,
 		URLs:         startURLs,
 		BlockedHosts: blocked,
 		Update:       updateConfig(c),

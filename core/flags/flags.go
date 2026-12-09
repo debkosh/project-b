@@ -214,6 +214,24 @@ func (m *Manager) Switches() []string {
 	return out
 }
 
+// Given takes the switches the app was started with, by name, as cmdline gives them: a
+// flag's own switch there wins over its saved value, as it does for content, so Go and the
+// engine agree. A boolean's is on with no value; a value the flag can't take is dropped.
+func (m *Manager) Given(switches map[string]string) {
+	for _, f := range All {
+		v, ok := switches[f.Switch]
+		if !ok || !f.built() {
+			continue
+		}
+		if f.Type == Boolean && v == "" {
+			v = "on"
+		}
+		if v, ok := f.normal(v); ok && v != "" {
+			m.launched[f.ID] = v
+		}
+	}
+}
+
 // IsOn says whether a flag was on when the app launched.
 func (m *Manager) IsOn(id string) bool { return m.launched[id] != "" }
 
