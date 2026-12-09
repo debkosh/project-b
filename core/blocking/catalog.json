@@ -653,6 +653,10 @@
         {
           "url": "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/brave-cookie-specific.txt",
           "format": "standard"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/debkosh/project-b/main/tools/lists/cookie-standins.txt",
+          "format": "standard"
         }
       ],
       "licence": "CC-BY-3.0 (Fanboy's), GPL-3.0 (uBlock Origin's), MPL-2.0 (Brave's)",
@@ -999,7 +1003,7 @@
     {
       "brave": "86D0622A-FD1C-44F9-B896-7AC87148A080",
       "title": "Cookie notice supplemental resources",
-      "reason": "Swaps five consent providers' scripts for Brave's stand-ins that answer no (pubtech-reject.js and its like), which the resources we pin don't have yet; without it our Cookie notices list, which starts off, blocks those scripts outright, as before. A later question, with the next resources pin."
+      "reason": "Not a list of its own here: our Cookie notices list takes a copy of its file, tools/lists/cookie-standins.txt, which moves by a commit with the resources pin and leaves some lines out (docs/blocking.md, Pinned with the resources)."
     },
     {
       "brave": "9E8EC586-4E17-4E5E-99D7-35172C4CEA74",
