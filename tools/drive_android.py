@@ -2848,7 +2848,15 @@ def sync_on_the_phone():
         adb("push", os.path.join(folder, "ca.pem"), "/data/misc/keychain/certs-added/project-b-sync-test.0")
         stopped()
         view_link("project-b://sync?address=" + urllib.parse.quote("https://127.0.0.1:%d/sync/phone" % port, safe=""))
-        tap(middle(see("settings", text="Connect", timeout=30)))
+        connect = see("settings", text="Connect", timeout=30)
+        # The cold starts so far, by links that open Settings as the shell starts: no
+        # page was zoomed in without a touch, as Settings was when it was laid out a pixel wide
+        # (docs/fragility.md, "Settings zoomed by itself, found"). The engine's tab.page_scale
+        # line says each time a page's scale leaves 1.
+        zoomed = [l.split("ProjectB:", 1)[-1].strip() for l in adb("logcat", "-d").splitlines()
+                  if "tab.page_scale" in l and "input=none" in l and float(re.search(r" scale=([0-9.]+)", l).group(1)) > 1.01]
+        check("no page is zoomed in by itself at a cold start", not zoomed, zoomed[:3])
+        tap(middle(connect))
         passphrase = "river meadow lantern copper"
         see("settings", text="Choose a sync passphrase", timeout=30)
         fields = lambda: [n for n in screen_parts()["settings"].iter("node") if n.get("class") == FIELD]
