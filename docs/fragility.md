@@ -110,26 +110,6 @@ The seams:
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
   come hours apart. One so far: block lists three days old.
 
-## The web shell's menu checks reach TalkBack with no state, 2026-12-10 (open)
-
-- **Seen:** on emu-37 (Android 17), with TalkBack on, the Mobile web shell's Desktop site
-  item reached Android's tree as a menu item, named, but not checkable and not checked,
-  whether the page was desktop or not. TalkBack would read it with no state. The native
-  shell's item read checkable and checked. Every checkable item in the web shell's menu
-  has the same markup, so all of them have the gap; Desktop site only found it.
-- **Cause:** not found yet. The shell's markup is right: role menuitemcheckbox with
-  aria-checked true or false. Blink gives that role a checked state (AXObject::IsCheckable),
-  and Android's node is checkable whenever there is one (BrowserAccessibilityAndroid::
-  IsCheckable), so the state is lost between them, perhaps in the mode the shell's view
-  gets, or when it gets it. The menu was open before TalkBack started; a page's checkboxes,
-  read after, are checkable (talkback_states).
-- **Seam:** Android's accessibility tree.
-- **Fix:** none yet. Next: open the menu with TalkBack already running, and compare Chrome's
-  on emu-5600.
-- **Guard:** drive_android's desktop_site_both_ways reads the web item with TalkBack on and
-  says it as a known line, not a failure, while this is open; the native item's check is
-  a failure.
-
 ## A page Android ended in the background called Crashed, 2026-12-09
 
 - **Seen:** on a Samsung A55 with Android 17, Sudipta left the app for 18 seconds just after
