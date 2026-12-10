@@ -4355,13 +4355,31 @@ def stream_checks():
     back at its stream's length."""
     streams = os.path.join(ROOT, "core", "streams", "testdata")
     asked = []
+    # Each request's path and its Origin, "" for none.
+    origins = []
     saved = {}
+    page_origin = PAGES.rstrip("/")
 
     class Host(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             path = urllib.parse.urlparse(self.path).path
             referrer = self.headers.get("Referer", "")
+            origin = self.headers.get("Origin", "")
             asked.append((path, referrer))
+            origins.append((path, origin))
+            # Two kinds of video host: /strict/ serves a video's parts only to a request as a
+            # page's player makes, a CORS request carrying the page's Origin, and drops the
+            # connection on any other, while its playlists go to anyone, as the host of a
+            # report's stream did (each save started, and its parts failed); /closed/ answers
+            # no CORS at all, so only a page's plain request reads it.
+            kind = path.split("/")[1]
+            if kind in ("strict", "closed"):
+                path = path[len(kind) + 1:]
+            playlist = path.endswith(".m3u8") or path.endswith(".mpd")
+            if kind == "strict" and not playlist and origin != page_origin:
+                self.close_connection = True
+                self.connection.shutdown(socket.SHUT_RDWR)
+                return
             if path.startswith("/saved/"):
                 file = saved.get(urllib.parse.unquote(path[7:]), "")
             else:
@@ -4383,7 +4401,10 @@ def stream_checks():
             if "attached" in urllib.parse.urlparse(self.path).query:
                 self.send_header("Content-Disposition", "attachment")
             # The page's player reads the playlists from its script, as the spark does.
-            self.send_header("Access-Control-Allow-Origin", "*")
+            if kind == "strict":
+                self.send_header("Access-Control-Allow-Origin", origin or "*")
+            elif kind != "closed":
+                self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -4493,6 +4514,55 @@ def stream_checks():
         check("a name that says something stays, with nothing kept beside it", bool(third) and not third.get("original"), third)
         check("once allowed, the site's next download with no click asks nothing", not app.js(f"!!{many}"))
         whole(third, 3.0, "a plain link to a DASH playlist")
+
+        def newest(after, timeout=40):
+            """The newest finished download with an id past after, or None."""
+            deadline = time.time() + timeout
+            while time.time() < deadline:
+                try:
+                    with open(os.path.join(profile, "downloads.json")) as f:
+                        rows = [x for x in json.load(f)["downloads"] if x["id"] > after]
+                except (OSError, ValueError, KeyError):
+                    rows = []
+                rows.sort(key=lambda x: x["id"])
+                if rows and rows[-1]["state"] != "progress":
+                    return rows[-1]
+                time.sleep(0.3)
+            return None
+
+        def last_id():
+            try:
+                with open(os.path.join(profile, "downloads.json")) as f:
+                    return max([x["id"] for x in json.load(f)["downloads"]] or [0])
+            except (OSError, ValueError, KeyError):
+                return 0
+
+        # A host that serves a video's parts only as its page's player asks for them, with
+        # the page's Origin, and drops the connection on any other request: its stream is
+        # saved, every part asked for as the player does (docs/video-streams.md, "The fetch").
+        before = last_id()
+        del origins[:]
+        visit(app, PAGES + "stream?played=" + urllib.parse.quote(cdn + "/split/master.m3u8") + "&linked=" + urllib.parse.quote(cdn + "/strict/ts/index.m3u8?attached"))
+        holds(app, "document.body.dataset.played==='yes'", 15, page=True)
+        app.js("(document.getElementById('plain').click(), 1)", page=True)
+        fourth = newest(before)
+        parts = [o for p, o in origins if p.startswith("/strict/") and not p.endswith(".m3u8")]
+        check("a host that serves a video only to its player's own requests has every part asked for with the page's Origin",
+              bool(parts) and all(o == page_origin for o in parts), origins)
+        whole(fourth, 4.0, "a stream from a host that drops any request with no Origin")
+
+        # A host that answers no CORS: each part the player's way is refused, so it is asked
+        # again as a page's plain request, and the stream is saved all the same.
+        before = last_id()
+        del origins[:]
+        visit(app, PAGES + "stream?played=" + urllib.parse.quote(cdn + "/split/master.m3u8") + "&linked=" + urllib.parse.quote(cdn + "/closed/ts/index.m3u8?attached"))
+        holds(app, "document.body.dataset.played==='yes'", 15, page=True)
+        app.js("(document.getElementById('plain').click(), 1)", page=True)
+        fifth = newest(before)
+        pieces = [(p, o) for p, o in origins if p.startswith("/closed/") and p.endswith(".ts")]
+        check("a host that answers no CORS has each part asked for again with no Origin",
+              any(o == page_origin for _, o in pieces) and any(o == "" for _, o in pieces), origins)
+        whole(fifth, 4.0, "a stream from a host that answers no CORS")
     finally:
         app.close()
         host.shutdown()
