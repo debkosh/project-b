@@ -3361,13 +3361,42 @@ def desktop_site_both_ways():
         go(BASE + path)
         return report(page, since)
 
-    def item(checked):
-        """The menu's Desktop site, checked or not, the menu then closed with the back key."""
+    def desktop_item(checkable):
+        """The menu's Desktop site node: by its name or its words, as a web item may carry
+        either, and the checkable one when there is one."""
+        view = screen_parts().get("shell")
+        named = [n for n in (view.iter("node") if view is not None else ())
+                 if "Desktop site" in (n.get("content-desc"), n.get("text"))]
+        able = [n for n in named if n.get("checkable") == "true"]
+        return (able or ([] if checkable else named) or [None])[0]
+
+    def item(checked, picture):
+        """The menu's Desktop site, checked or not, the menu then closed with the back key. A
+        web shell's item is read with TalkBack on, as Chromium fills a page's checkable and
+        checked in only for a screen reader (talkback_states); off again on every way out.
+        An emulator without TalkBack, as the Android 10 one, reads the native item alone."""
         for _ in range(3):
             press("Menu")
             if until(lambda: find("shell", label="Desktop site"), 5) is not None:
                 break
-        node = find("shell", label="Desktop site")
+        shot(picture)
+        web = asked_shell != "mkshell"
+        if web and "talkback" not in adb("shell", "pm", "list", "packages", "com.google.android.marvin.talkback"):
+            print("note: the web item's check not read: this emulator has no TalkBack", flush=True)
+            key(4)
+            return True, None
+        try:
+            if web:
+                talkback(True)
+            node = until(lambda: desktop_item(True), 20 if web else 5)
+            if node is None:
+                node = desktop_item(False)
+                # What Android read, to tell an app's missing state from the test's wrong node.
+                with open(OUT + "/" + picture + ".xml", "w") as f:
+                    f.write(adb("exec-out", "uiautomator", "dump", "/dev/tty"))
+        finally:
+            if web:
+                talkback(False)
         ok = node is not None and node.get("checkable") == "true" and node.get("checked") == checked
         key(4)
         until(lambda: find("shell", label="Desktop site") is None, 5)
@@ -3377,7 +3406,7 @@ def desktop_site_both_ways():
     launch()
     phone, mobile = load("/vw", "vw")
     check("a phone page is laid out at the phone's width, its client hints mobile", phone is not None and phone < 600 and mobile == "true", "width %s, mobile %s" % (phone, mobile))
-    ok, got = item("false")
+    ok, got = item("false", "17e-desktop-site-menu-off")
     check("the menu has Desktop site, a checkbox, not checked", ok, "checkable, checked: %s" % (got,))
 
     since, agents_at = len(served), len(agents)
@@ -3388,9 +3417,21 @@ def desktop_site_both_ways():
           width is not None and width >= 980 and mobile == "false", "width %s, mobile %s" % (width, mobile))
     check("with the desktop user agent", asked_as and "X11; Linux x86_64" in asked_as[-1] and "Mobile" not in asked_as[-1], asked_as[-1:] )
     shot("17c-desktop-site-on")
-    ok, got = item("true")
+    ok, got = item("true", "17f-desktop-site-menu-on")
     check("the item is checked while the page is desktop", ok, "checkable, checked: %s" % (got,))
 
+    # The site's sheet has its row, On.
+    lock = until(lambda: find("shell", label=lambda l: (l or "").endswith("Site settings")), 10)
+    if lock is not None:
+        tap(middle(lock))
+    row = until(lambda: first(lambda: find("shell", label="Desktop site"), lambda: find("shell", text="Desktop site")), 10) if lock is not None else None
+    if row is None:
+        with open(OUT + "/17g-desktop-site-sheet.xml", "w") as f:
+            f.write(adb("exec-out", "uiautomator", "dump", "/dev/tty"))
+    shot("17g-desktop-site-sheet")
+    check("the site's sheet has a Desktop site row", row is not None)
+    key(4)
+    until(lambda: find("shell", label="Desktop site") is None, 5)
     width, mobile = load("/other-vw", "other")
     check("another page of the site loads desktop too", width is not None and width >= 980 and mobile == "false", "width %s, mobile %s" % (width, mobile))
 
@@ -3399,7 +3440,7 @@ def desktop_site_both_ways():
     launch()
     width, mobile = load("/vw", "vw")
     check("after a restart the site still loads desktop", width is not None and width >= 980 and mobile == "false", "width %s, mobile %s" % (width, mobile))
-    ok, got = item("true")
+    ok, got = item("true", "17h-desktop-site-native-menu-on")
     check("the native shell's menu has Desktop site, checked", ok, "checkable, checked: %s" % (got,))
     since = len(served)
     menu("Desktop site")
