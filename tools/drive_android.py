@@ -93,6 +93,13 @@ PAGES = {
              "<div style='height:5000px'>held</div>"
              "<script>onscroll=()=>fetch('/moved');var say=()=>fetch('/state?y='+Math.round(scrollY)+'&v='+encodeURIComponent(q.value));"
              "addEventListener('load',()=>{setTimeout(say,1000);setTimeout(say,3000)})</script>",
+    # A phone page, sized to the device by its viewport meta, which says the width it was laid
+    # out at and whether its client hints say mobile (desktop_site_both_ways). Two paths on
+    # one site, neither the start of the other or of what it fetches.
+    "/vw": "<meta name=viewport content='width=device-width,initial-scale=1'><title>Width</title><p>width"
+           "<script>addEventListener('load',()=>setTimeout(()=>fetch('/layout-width?p=vw&w='+innerWidth+'&m='+(navigator.userAgentData||{}).mobile),300))</script>",
+    "/other-vw": "<meta name=viewport content='width=device-width,initial-scale=1'><title>Other width</title><p>other"
+                 "<script>addEventListener('load',()=>setTimeout(()=>fetch('/layout-width?p=other&w='+innerWidth+'&m='+(navigator.userAgentData||{}).mobile),300))</script>",
     "/busy": "<title>Busy</title><button style='width:100%;height:200px' onclick='for(;;);'>busy</button>",
     "/form": "<title>Form</title><form method=post action=http://blocked.test/>"
              "<button style='width:100%;height:200px'>post</button></form>",
@@ -3339,6 +3346,122 @@ def page_renderer_dies():
     shot("17-reloaded-after-crash")
 
 
+def desktop_site_both_ways():
+    """Desktop site, as Chrome on Android's (docs/desktop-site.md): from the menu, the page
+    loads again with the desktop user agent, its client hints not mobile, laid out at a
+    desktop width though its viewport asks for the device's; another page of the site, and
+    the site after a restart, load so too; pressed again, back to the phone's width, which
+    the site then keeps. The item is a checkbox, checked while the page is desktop, in the
+    web Mobile shell and the native one."""
+    def report(page, since):
+        """The page's newest layout report since served[since], as (width, mobile)."""
+        def newest():
+            got = [p for p in served[since:] if p.startswith("/layout-width?p=" + page + "&")]
+            return got[-1] if got else None
+        r = until(newest, 20)
+        if r is None:
+            return None, None
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(r).query)
+        return int(q["w"][0]), q["m"][0]
+
+    def load(path, page):
+        since = len(served)
+        go(BASE + path)
+        return report(page, since)
+
+    def desktop_item(checkable):
+        """The menu's Desktop site node: by its name or its words, as a web item may carry
+        either, and the checkable one when there is one."""
+        view = screen_parts().get("shell")
+        named = [n for n in (view.iter("node") if view is not None else ())
+                 if "Desktop site" in (n.get("content-desc"), n.get("text"))]
+        able = [n for n in named if n.get("checkable") == "true"]
+        return (able or ([] if checkable else named) or [None])[0]
+
+    def item(checked, picture):
+        """The menu's Desktop site, checked or not, the menu then closed with the back key. A
+        web shell's item is read with TalkBack on, as Chromium fills a page's checkable and
+        checked in only for a screen reader (talkback_states); off again on every way out.
+        An emulator without TalkBack, as the Android 10 one, reads the native item alone."""
+        for _ in range(3):
+            press("Menu")
+            if until(lambda: find("shell", label="Desktop site"), 5) is not None:
+                break
+        shot(picture)
+        web = asked_shell != "mkshell"
+        if web and "talkback" not in adb("shell", "pm", "list", "packages", "com.google.android.marvin.talkback"):
+            print("note: the web item's check not read: this emulator has no TalkBack", flush=True)
+            key(4)
+            return True, None
+        try:
+            if web:
+                # As talkback_states: TalkBack takes some seconds to start, and Chromium to hear it.
+                talkback(True)
+                time.sleep(8)
+            node = until(lambda: desktop_item(True), 30 if web else 5)
+            if node is None:
+                node = desktop_item(False)
+                # What Android read, to tell an app's missing state from the test's wrong node.
+                with open(OUT + "/" + picture + ".xml", "w") as f:
+                    f.write(adb("exec-out", "uiautomator", "dump", "/dev/tty"))
+        finally:
+            if web:
+                talkback(False)
+        ok = node is not None and node.get("checkable") == "true" and node.get("checked") == checked
+        key(4)
+        until(lambda: find("shell", label="Desktop site") is None, 5)
+        return ok, None if node is None else (node.get("checkable"), node.get("checked"))
+
+    use_shell("")
+    launch()
+    phone, mobile = load("/vw", "vw")
+    check("a phone page is laid out at the phone's width, its client hints mobile", phone is not None and phone < 600 and mobile == "true", "width %s, mobile %s" % (phone, mobile))
+    ok, got = item("false", "17e-desktop-site-menu-off")
+    check("the menu has Desktop site, a checkbox, not checked", ok, "checkable, checked: %s" % (got,))
+
+    since, agents_at = len(served), len(agents)
+    menu("Desktop site")
+    width, mobile = report("vw", since)
+    asked_as = [a for p, a in zip(served[since:], agents[agents_at:]) if p == "/vw"]
+    check("Desktop site loads the page again at a desktop width, its client hints not mobile",
+          width is not None and width >= 980 and mobile == "false", "width %s, mobile %s" % (width, mobile))
+    check("with the desktop user agent", asked_as and "X11; Linux x86_64" in asked_as[-1] and "Mobile" not in asked_as[-1], asked_as[-1:] )
+    shot("17c-desktop-site-on")
+    ok, got = item("true", "17f-desktop-site-menu-on")
+    check("the item is checked while the page is desktop", ok, "checkable, checked: %s" % (got,))
+
+    # The site's sheet has its row, On.
+    lock = until(lambda: find("shell", label=lambda l: (l or "").endswith("Site settings")), 10)
+    if lock is not None:
+        tap(middle(lock))
+    row = until(lambda: first(lambda: find("shell", label="Desktop site"), lambda: find("shell", text="Desktop site")), 10) if lock is not None else None
+    if row is None:
+        with open(OUT + "/17g-desktop-site-sheet.xml", "w") as f:
+            f.write(adb("exec-out", "uiautomator", "dump", "/dev/tty"))
+    shot("17g-desktop-site-sheet")
+    check("the site's sheet has a Desktop site row", row is not None)
+    key(4)
+    until(lambda: find("shell", label="Desktop site") is None, 5)
+    width, mobile = load("/other-vw", "other")
+    check("another page of the site loads desktop too", width is not None and width >= 980 and mobile == "false", "width %s, mobile %s" % (width, mobile))
+
+    # The native Mobile shell, after a restart: the site still desktop, and its item checked.
+    use_shell("mkshell")
+    launch()
+    width, mobile = load("/vw", "vw")
+    check("after a restart the site still loads desktop", width is not None and width >= 980 and mobile == "false", "width %s, mobile %s" % (width, mobile))
+    ok, got = item("true", "17h-desktop-site-native-menu-on")
+    check("the native shell's menu has Desktop site, checked", ok, "checkable, checked: %s" % (got,))
+    since = len(served)
+    menu("Desktop site")
+    width, mobile = report("vw", since)
+    check("Desktop site again loads the page at the phone's width", width is not None and width < 600 and mobile == "true", "width %s, mobile %s" % (width, mobile))
+    shot("17d-desktop-site-off")
+    width, mobile = load("/other-vw", "other")
+    check("and the site stays so", width is not None and width < 600 and mobile == "true", "width %s, mobile %s" % (width, mobile))
+    use_shell("")
+
+
 def a_page_ended_in_the_background():
     """A page whose renderer Android ends while the app is in the background, as it ends a
     background app's renderers for memory, is no crash: back in front, it loads again by
@@ -5048,7 +5171,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
