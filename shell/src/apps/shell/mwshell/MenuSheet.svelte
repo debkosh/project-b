@@ -37,8 +37,9 @@
   // Settings is a tap away: Go starts its page out of sight now, so the tap shows it drawn.
   send({ t: 'menuOpened' });
   const placed = new Set(['app.settings', 'find.open', 'history.show', 'bookmarks.show', 'downloads.show', 'page.print']);
-  const lifted = $derived((go.menu || []).filter((item) => item.action && !item.items && !placed.has(item.action)));
-  const liftedIcons = { 'page.print': 'print' };
+  // A check that can't apply here isn't shown, as Chrome hides Desktop site on its own pages.
+  const lifted = $derived((go.menu || []).filter((item) => item.action && !item.items && !placed.has(item.action) && !(item.checkable && !item.enabled)));
+  const liftedIcons = { 'page.print': 'print', 'page.desktopSite': 'desktop' };
   // An action's item in the tree, wherever it is, for whether it can run now.
   function find(items, action) {
     for (const item of items || []) {
@@ -135,9 +136,10 @@
     </div>
     <div class="rows" role="menu" aria-label="Page">
       {#each lifted as item (item.action)}
-        <button class="row" role="menuitem" aria-label={item.title} disabled={!item.enabled} onclick={() => run(item.action)}>
+        <button class="row" role={item.checkable ? 'menuitemcheckbox' : 'menuitem'} aria-label={item.title} aria-checked={item.checkable ? String(!!item.checked) : undefined} disabled={!item.enabled} onclick={() => run(item.action)}>
           {#if liftedIcons[item.action]}<Icon name={liftedIcons[item.action]} />{:else}<span class="blank"></span>{/if}
           <span class="name">{item.title}</span>
+          {#if item.checked}<span class="tick">✓</span>{/if}
         </button>
       {/each}
       <!-- Translate… on every web page, with both languages to choose; Show original on a

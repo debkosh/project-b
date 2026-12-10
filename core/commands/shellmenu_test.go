@@ -54,3 +54,24 @@ func TestTheShellsMenu(t *testing.T) {
 		t.Fatalf("on a phone the shell's menu is\n%s\nnot\n%s", g, phone)
 	}
 }
+
+// An entry only for Android shows there alone, though Android keys as Linux; one whose
+// check is off still says it has one.
+func TestAnAndroidEntry(t *testing.T) {
+	m := New(mockengine.New(), t.TempDir(), func() bool { return false })
+	m.Register(Action{ID: "page.desktopSite", Title: "Desktop site", Checked: func() bool { return false }})
+	m.Load()
+	m.tree = []Node{{Title: "View", Items: []Node{{Action: "page.desktopSite", Only: "android", Shell: ShellTop}}}}
+	menu := func() string {
+		b, _ := json.Marshal(m.ShellMenu("mwshell", true))
+		return string(b)
+	}
+	m.platform, m.os = Linux, "linux"
+	if g := menu(); g != "null" && g != "[]" {
+		t.Errorf("on Linux the shell's menu is %s", g)
+	}
+	m.os = "android"
+	if g, want := menu(), `[{"title":"Desktop site","action":"page.desktopSite","enabled":true,"checkable":true}]`; g != want {
+		t.Errorf("on Android the shell's menu is\n%s\nnot\n%s", g, want)
+	}
+}

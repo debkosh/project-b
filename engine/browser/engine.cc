@@ -38,6 +38,7 @@
 #include "content/public/common/referrer.h"
 #include "third_party/blink/public/mojom/frame/find_in_page.mojom.h"
 #include "project_b/engine/browser/choose_path.h"
+#include "project_b/engine/browser/desktop_site.h"
 #include "project_b/engine/browser/dialogs.h"
 #include "project_b/engine/browser/downloads.h"
 #include "project_b/engine/browser/exit_reason.h"
@@ -722,6 +723,22 @@ void CallSetHttp3Off(int32_t port, const char* domains) {
                               base::SPLIT_WANT_NONEMPTY));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+void CallSetDesktopSites(int by_default, const char* domains) {
+  CheckMainThread();
+  desktop_site::SetSites(by_default != 0,
+                         base::SplitString(domains ? domains : "", "\n", base::TRIM_WHITESPACE,
+                                           base::SPLIT_WANT_NONEMPTY));
+}
+
+void CallSetDesktopSite(int64_t tab, int on) {
+  CheckMainThread();
+  if (content::WebContents* contents = g_engine->WebTabContents(tab)) {
+    desktop_site::Switch(contents, on != 0);
+  }
+}
+#endif
+
 void CallCheckSecureDns(const char* doh_template) {
   CheckMainThread();
   secure_dns::Check(g_engine->browser_context(), doh_template);
@@ -895,6 +912,10 @@ const PBEngineCalls* Engine::Calls() {
       .set_secure_dns = CallSetSecureDns,
       .check_secure_dns = CallCheckSecureDns,
       .set_http3_off = CallSetHttp3Off,
+#if BUILDFLAG(IS_ANDROID)
+      .set_desktop_sites = CallSetDesktopSites,
+      .set_desktop_site = CallSetDesktopSite,
+#endif
       .resolve_host = CallResolveHost,
       .content_hooks = CallContentHooks,
       .post_wakeup = CallPostWakeup,
@@ -1482,6 +1503,9 @@ void Engine::LoadURL(int64_t tab, const char* url, bool from_app) {
   if (!it->second->workspace().empty() && params.url.IsAboutBlank()) {
     params.source_site_instance = it->second->contents()->GetSiteInstance();
   }
+  if (!it->second->internal()) {
+    params.override_user_agent = desktop_site::OptionFor(it->second->contents(), params.url);
+  }
   it->second->contents()->GetController().LoadURLWithParams(params);
 }
 
@@ -1542,7 +1566,13 @@ void Engine::GoToHistory(int64_t tab, int index) {
   }
 }
 
+// A reload first loads the page the way its site's Desktop site setting now says, as
+// Chrome's does (desktop_site.h).
 void Engine::Reload(int64_t tab) {
+  if (content::WebContents* contents = WebTabContents(tab);
+      contents && desktop_site::SwitchIfNeeded(contents)) {
+    return;
+  }
   auto it = tabs_.find(tab);
   if (it != tabs_.end()) {
     it->second->contents()->GetController().Reload(content::ReloadType::NORMAL,
@@ -1561,6 +1591,10 @@ content::WebContents* Engine::WebTabContents(int64_t tab) const {
 }
 
 void Engine::ReloadBypassingCache(int64_t tab) {
+  if (content::WebContents* contents = WebTabContents(tab);
+      contents && desktop_site::SwitchIfNeeded(contents)) {
+    return;
+  }
   if (content::WebContents* contents = Contents(tab)) {
     contents->GetController().Reload(content::ReloadType::BYPASSING_CACHE,
                                      /*check_for_repost=*/false);

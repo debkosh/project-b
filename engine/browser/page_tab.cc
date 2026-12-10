@@ -38,6 +38,7 @@
 #include "net/http/http_connection_info.h"
 #include "net/ssl/ssl_info.h"
 #include "project_b/engine/browser/certificates.h"
+#include "project_b/engine/browser/desktop_site.h"
 #include "project_b/engine/browser/engine.h"
 #include "project_b/engine/browser/events.h"
 #include "project_b/engine/browser/hooks.h"
@@ -216,6 +217,9 @@ PageTab::PageTab(int64_t id,
       contents_(std::move(contents)) {
   hooks::TagTab(contents_.get(), id_);
   contents_->SetDelegate(this);
+  if (!internal_) {
+    desktop_site::Follow(contents_.get());
+  }
   if (internal_) {
     contents_->SetPageBaseBackgroundColor(SK_ColorTRANSPARENT);
     // The first main frame was made inside WebContents::Create, before this observes, and
@@ -353,6 +357,14 @@ void PageTab::ReportNavigation(content::NavigationHandle* handle) {
     args.Bool(contents_->GetController().CanGoForward());
     hooks::Fire(PB_EVENT_HISTORY_CHANGED, args);
   }
+#if BUILDFLAG(IS_ANDROID)
+  if (handle->HasCommitted() && !internal_) {
+    hooks::Args args;
+    args.Int(id_);
+    args.Bool(desktop_site::Shown(contents_.get()));
+    hooks::Fire(PB_EVENT_DESKTOP_SITE, args);
+  }
+#endif
   if (handle->HasCommitted() && !handle->IsErrorPage()) {
     hooks::Args args;
     args.Int(id_);
@@ -719,13 +731,26 @@ content::WebContents* PageTab::OpenURLFromTab(
                       /*new_window=*/false, params.user_gesture);
     target = tab->contents();
   }
+  content::NavigationController::LoadURLParams load(params);
+  // As Chrome's Navigate does (browser_navigator_params_utils.cc): the site's Desktop site.
+  if (!internal()) {
+    load.override_user_agent = desktop_site::OptionFor(target, params.url);
+  }
   base::WeakPtr<content::NavigationHandle> handle =
-      target->GetController().LoadURLWithParams(
-          content::NavigationController::LoadURLParams(params));
+      target->GetController().LoadURLWithParams(load);
   if (handle && callback) {
     std::move(callback).Run(*handle);
   }
   return target;
+}
+
+// A preload asks as a load the browser starts would (desktop_site.h).
+content::NavigationController::UserAgentOverrideOption
+PageTab::ShouldOverrideUserAgentForPreloading(const GURL& url) {
+  if (internal_) {
+    return WebContentsDelegateHooks::ShouldOverrideUserAgentForPreloading(url);
+  }
+  return desktop_site::OptionFor(contents_.get(), url);
 }
 
 // target=_blank and window.open arrive here with a WebContents content already made.

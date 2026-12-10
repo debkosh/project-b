@@ -71,7 +71,7 @@ func (m *Manager) View() View {
 		// the slice may move.
 		g := -1
 		for _, n := range nodes {
-			if n.Only != "" && n.Only != m.platform {
+			if !m.here(n) {
 				continue
 			}
 			if n.Action == "" {
@@ -205,7 +205,7 @@ func (m *Manager) Titles() []ActionTitle {
 	var walk func(nodes []Node)
 	walk = func(nodes []Node) {
 		for _, n := range nodes {
-			if n.Only != "" && n.Only != m.platform {
+			if !m.here(n) {
 				continue
 			}
 			walk(n.Items)

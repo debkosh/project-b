@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -52,6 +53,10 @@ const (
 	// Translate is whether a page of the site in a language the person doesn't read is
 	// offered translation (docs/translate.md).
 	Translate = "translate"
+	// Desktop is whether the site's pages load as its desktop site, on Android: the desktop
+	// user agent, laid out at a desktop width (docs/desktop-site.md). Kept for the site's
+	// whole registrable domain, as Chrome's is.
+	Desktop = "desktop-site"
 	// Translate's choices.
 	Offer = "offer"
 	Never = "never"
@@ -79,6 +84,11 @@ type Kind struct {
 	// Initial is its default, the first choice when it names none.
 	Choices []string
 	Initial string
+	// Domain kinds are kept for the registrable domain of the origin set, so its every host
+	// shares one value, as Chrome keeps Desktop site's.
+	Domain bool
+	// Android kinds are offered only there.
+	Android bool
 }
 
 // initial is one of our own kinds' default.
@@ -119,6 +129,29 @@ var Kinds = []Kind{
 	// After Pop-ups' place in the site panel, before Use HTTP/3 (ux's mocks).
 	{Name: Translate, Title: "Translate", Choices: []string{Offer, Never}, Initial: Offer},
 	{Name: HTTP3, Title: "Use HTTP/3", Choices: []string{On, Off}},
+	{Name: Desktop, Title: "Desktop site", Choices: []string{Off, On}, Domain: true, Android: true},
+}
+
+// OnAndroid is whether the app runs on Android, where the Android kinds are offered.
+var OnAndroid = runtime.GOOS == "android"
+
+// DesktopDefault is whether a site with no Desktop site setting loads as its desktop site.
+func DesktopDefault() bool {
+	k, _ := kindOf(Desktop)
+	return k.initial() == On
+}
+
+// keyOf is where origin's value of kind is kept: the origin, or for a Domain kind its
+// registrable domain's https origin, which every host under it shares.
+func keyOf(origin string, k Kind) string {
+	if !k.Domain {
+		return origin
+	}
+	p, err := url.Parse(origin)
+	if err != nil || p.Hostname() == "" {
+		return origin
+	}
+	return "https://" + SiteOf(p.Hostname())
 }
 
 // AsSettings is a site's value of a kind that follows the setting for every site.
@@ -495,6 +528,7 @@ func (m *Manager) Set(origin, kind, value string) {
 	if !ok || Origin(origin) != origin || origin == "" {
 		return
 	}
+	origin = keyOf(origin, k)
 	if len(k.Choices) > 0 {
 		switch {
 		case value == "" || value == k.initial():
@@ -522,7 +556,7 @@ func (m *Manager) Value(origin, kind string) string {
 		return ""
 	}
 	// A value no longer among the kind's choices, as New tab of Links, reads as its default.
-	if v, ok := m.sites[origin][kind]; ok && slices.Contains(k.Choices, v) {
+	if v, ok := m.sites[keyOf(origin, k)][kind]; ok && slices.Contains(k.Choices, v) {
 		return v
 	}
 	return k.initial()
@@ -546,6 +580,9 @@ func (m *Manager) SettingsOf(origin string) []Setting {
 func Settable() []Setting {
 	list := []Setting{}
 	for _, k := range Kinds {
+		if k.Android && !OnAndroid {
+			continue
+		}
 		if k.Askable && !k.Session || len(k.Choices) > 0 {
 			s := Setting{Kind: k.Name, Title: k.Title, Choices: k.Choices}
 			if len(k.Choices) > 0 {
@@ -560,6 +597,9 @@ func Settable() []Setting {
 // Forget removes the decision for origin's kind, or every one of origin's with kind "".
 // The site asks again next time.
 func (m *Manager) Forget(origin, kind string) {
+	if k, ok := kindOf(kind); ok {
+		origin = keyOf(origin, k)
+	}
 	kinds := m.sites[origin]
 	if kinds == nil {
 		return
@@ -804,4 +844,20 @@ func SiteOf(host string) string {
 	}
 	// An address, localhost, or a suffix itself is its own site.
 	return host
+}
+
+// DesktopDomains is the registrable domains whose Desktop site isn't the default, sorted:
+// the engine asks for their pages the other way.
+func (m *Manager) DesktopDomains() []string {
+	k, _ := kindOf(Desktop)
+	d := []string{}
+	for key, values := range m.sites {
+		if v, ok := values[Desktop]; ok && v != k.initial() {
+			if p, err := url.Parse(key); err == nil && p.Hostname() != "" {
+				d = append(d, p.Hostname())
+			}
+		}
+	}
+	slices.Sort(d)
+	return d
 }
