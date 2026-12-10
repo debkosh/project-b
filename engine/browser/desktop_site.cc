@@ -35,6 +35,7 @@ Sites& sites() {
   return *s;
 }
 
+#if BUILDFLAG(IS_ANDROID)
 // The site's choice for url: by its registrable domain, or its host where it has none, as
 // Go keeps it (core/sites SiteOf).
 bool For(const GURL& url) {
@@ -49,7 +50,6 @@ bool For(const GURL& url) {
   return sites().domains.contains(domain) != sites().by_default;
 }
 
-#if BUILDFLAG(IS_ANDROID)
 // Chrome on Android's desktop user agent and client hints, as
 // JNI_ContentUtils_SetUserAgentOverride makes them (chrome/browser/android/content/
 // content_utils.cc): desktop Linux's string, the phone's own metadata with mobile ?0.
