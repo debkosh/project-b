@@ -141,11 +141,14 @@ body {
   background: var(--surface);
 }
 
-/* Anything a person types in takes no pinch. On a phone Android can zoom a page in around
-   a field that asks for the keyboard while it is up already, as a Dialog's next field
-   does, and Chromium never does that to a field a pinch couldn't zoom back out of
-   (docs/fragility.md, "Settings zoomed by itself on a phone"). A pinch anywhere else on the
-   page zooms it as before. */
+/* Anything a person types in takes no pinch. On a phone Android zooms a page in around a
+   field that asks for the keyboard while it is up already, as a Dialog's next field does,
+   until its caret is a readable height, and Chromium never does that to a field a pinch
+   couldn't zoom back out of. Our pages never zoom by themselves (docs/ux-guide.md, "The
+   phone"), so a person moving through a Dialog's fields keeps the page's size; a pinch
+   that starts on a field is what it costs, and one anywhere else zooms as before. Settings'
+   four-times zoom was not this, but a cold start's layout (docs/fragility.md, "Settings
+   zoomed by itself, found"). */
 input,
 textarea,
 [contenteditable] {

@@ -57,10 +57,10 @@ The seams:
   between Android versions, and what a person needs next has to stay in sight above it, and
   what it is composing is its own until the word ends; and when it goes, what stood over it
   goes down with it, from under a finger still on the glass. And Android can zoom a page
-  in around a field that asks for the keyboard while it is up, unless that field takes no
-  pinch. Five so far: a Dialog's buttons under the keyboard, the keyboard left up by the native star's
-  sheet, the first letter typed twice, a tap on a saved login's chip lost, Settings zoomed
-  by itself on a phone.
+  in a little around a field that asks for the keyboard while it is up, unless that field
+  takes no pinch. Four so far: a Dialog's buttons under the keyboard, the keyboard left up by
+  the native star's sheet, the first letter typed twice, a tap on a saved login's chip lost.
+  Settings zoomed by itself was first counted here, and was a cold start's layout.
 - **Work that takes time.** A rule made for work nobody asked for, such as waiting before
   saying it is busy, doesn't fit a press, which needs its answer at once; and a clock that
   measures how long the work has gone on is not one that measures how long nothing has
@@ -140,7 +140,9 @@ The seams:
 - **Guard:** half a guard. The phone's sync run now checks, after each cold start, that no
   page of ours was zoomed without a touch, so it fails on this with its own words rather than
   as a step that never showed; it can't make the race happen, so it fails only on a run that
-  meets it. The November rule on fields stays for now and goes in its own change.
+  meets it. The November rule on fields stays, for its own reason: Android's small zoom
+  around a field taking focus with the keyboard up, which our pages never make
+  (design.css). That rule never stopped this zoom.
 
 ## A page Android ended in the background called Crashed, 2026-12-09
 
@@ -807,8 +809,10 @@ The seams:
 
 ## Settings zoomed by itself on a phone, 2026-11-25
 
-**Its cause is read wrongly: see "Settings zoomed by itself again", 2026-12-02, above.** The
-zoom came back after this fix, and the path named here could never have zoomed a page so far.
+**Its cause is read wrongly: the four-times zoom was a cold start's layout, see "Settings
+zoomed by itself, found", 2026-12-10, above.** The path named here zooms a page only a
+little, to a readable caret. The rule made here stays for that alone: our pages never zoom
+by themselves (docs/ux-guide.md, "The phone").
 
 - **Seen:** twice on the Android 10 emulator, in the phone's sync and passwords runs, on
   2026-11-24 and 2026-11-25. The keyboard was up, a sync Dialog moved to its next step, and
