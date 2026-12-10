@@ -3387,8 +3387,10 @@ def desktop_site_both_ways():
             return True, None
         try:
             if web:
+                # As talkback_states: TalkBack takes some seconds to start, and Chromium to hear it.
                 talkback(True)
-            node = until(lambda: desktop_item(True), 20 if web else 5)
+                time.sleep(8)
+            node = until(lambda: desktop_item(True), 30 if web else 5)
             if node is None:
                 node = desktop_item(False)
                 # What Android read, to tell an app's missing state from the test's wrong node.
@@ -3407,11 +3409,7 @@ def desktop_site_both_ways():
     phone, mobile = load("/vw", "vw")
     check("a phone page is laid out at the phone's width, its client hints mobile", phone is not None and phone < 600 and mobile == "true", "width %s, mobile %s" % (phone, mobile))
     ok, got = item("false", "17e-desktop-site-menu-off")
-    # The web shell's menu checks reach Android with no state (docs/fragility.md, open).
-    if ok:
-        check("the menu has Desktop site, a checkbox, not checked", ok, "checkable, checked: %s" % (got,))
-    else:
-        print("known: the menu has Desktop site, a checkbox, not checked: the web shell's checks reach Android with no state  %s" % (got,), flush=True)
+    check("the menu has Desktop site, a checkbox, not checked", ok, "checkable, checked: %s" % (got,))
 
     since, agents_at = len(served), len(agents)
     menu("Desktop site")
@@ -3422,11 +3420,7 @@ def desktop_site_both_ways():
     check("with the desktop user agent", asked_as and "X11; Linux x86_64" in asked_as[-1] and "Mobile" not in asked_as[-1], asked_as[-1:] )
     shot("17c-desktop-site-on")
     ok, got = item("true", "17f-desktop-site-menu-on")
-    # The web shell's menu checks reach Android with no state (docs/fragility.md, open).
-    if ok:
-        check("the item is checked while the page is desktop", ok, "checkable, checked: %s" % (got,))
-    else:
-        print("known: the item is checked while the page is desktop: the web shell's checks reach Android with no state  %s" % (got,), flush=True)
+    check("the item is checked while the page is desktop", ok, "checkable, checked: %s" % (got,))
 
     # The site's sheet has its row, On.
     lock = until(lambda: find("shell", label=lambda l: (l or "").endswith("Site settings")), 10)
