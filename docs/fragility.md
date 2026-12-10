@@ -9,13 +9,14 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Fifteen so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Sixteen so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
   letter that ran a menu item, a second Cmd+W that reached nobody, the driver's stats
   that went unanswered, a site with HTTP/3 off looked up outside
-  Secure DNS, the Mac's missing net log.
+  Secure DNS, the Mac's missing net log, Settings zoomed at a cold
+  start.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -109,6 +110,37 @@ The seams:
   releases, put there by its workflows, and GitHub has limits it states nowhere near the
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
   come hours apart. One so far: block lists three days old.
+
+## Settings zoomed by itself, found, 2026-12-10
+
+- **Seen:** about eleven times since 2026-11-19, on the Android 10 emulator, in the phone's
+  sync and passwords runs. Each time the app had just been started cold by a sync link, and
+  Settings stood four times its size, so the run's next tap landed on nothing. In gate-cs the
+  sync passphrase Dialog was zoomed so far that Turn on sync was never in sight, and the run
+  said its backup code "never showed". The other runs passed.
+- **Cause:** the `tab.page_scale` line caught it. Settings' tab went to a scale of 1 with its
+  view 1 by 1, and to 4 as the view came back to 412 by 795. A shell's first layout, sent as
+  it mounts and before Go's state reaches it, lists no tab. For no page the phone's window
+  set the pages' margins to the whole window, and as a shell measures in whole CSS pixels
+  and the window is 411.43 wide, the margins left each page a pixel. A page of ours that
+  happened to be laying out in those few milliseconds, as Settings is when a link opens it
+  at a cold start, was laid out a pixel wide, and Chromium, keeping what showed as the page
+  widened again, zoomed it in to the most it allows, four times. A layout with no tab comes
+  at other times too, as a tab closes, and the runs' logs show pages a pixel wide then; but
+  only at a cold start was a page of ours laying out in that moment.
+- **Seam:** engine and adapter: a page sized to the shell's layout before the shell knew
+  which tab it shows.
+- **Fix:** a layout that shows no page now hides the shown page where it is, at its size,
+  and the next layout that shows it brings it back (`BrowserWindow.setLayout`).
+- **Why it was missed:** the margins were written for a page rectangle, and nobody asked what
+  they do with none; the 1-pixel page was invisible, which looked like hiding it. In November
+  and December the zoom was read as the keyboard's and then as a rescale nobody could make
+  happen, because nobody had a line from the moment it happened; the line added on
+  2026-12-02 named it at its next showing.
+- **Guard:** half a guard. The phone's sync run now checks, after each cold start, that no
+  page of ours was zoomed without a touch, so it fails on this with its own words rather than
+  as a step that never showed; it can't make the race happen, so it fails only on a run that
+  meets it. The November rule on fields stays for now and goes in its own change.
 
 ## A page Android ended in the background called Crashed, 2026-12-09
 
@@ -609,6 +641,8 @@ The seams:
   question shown only where the part granted the log.
 
 ## Settings zoomed by itself again, cause still open, 2026-12-02
+
+**Found on 2026-12-10: see "Settings zoomed by itself, found", above.**
 
 - **Seen:** once more on the Android 10 emulator, on 2026-12-02, in the phone's passwords
   run, with three emulators busy side by side. The app had just been started cold by a sync
