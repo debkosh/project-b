@@ -21,6 +21,7 @@ import (
 	"projectb/fetch"
 	"projectb/mockengine"
 	"projectb/streams/mp4check"
+	"projectb/timeline"
 )
 
 // rig is a job's world in a test: a server of testdata's streams, the main thread as a
@@ -787,6 +788,33 @@ func TestAPieceThatFailsWaitsLongerEachTime(t *testing.T) {
 				t.Fatalf("waits %v", waits)
 			}
 		}
+	}
+}
+
+// Each part that fails says so in the timeline, for a report: the server's host, how it
+// ended, the try, and what its request carried, no Origin and the page's origin as its
+// Referer, which a video host may look at.
+func TestAPartThatFailsSaysHowInTheTimeline(t *testing.T) {
+	r := newRig(t)
+	r.drop["/ts/piece1.ts"] = 2
+	_, from := timeline.Since(0)
+	if s := r.save("/ts/index.m3u8", engine.SpaceLoopback); s.err != nil || s.stopped != nil {
+		t.Fatal(s.err, s.stopped)
+	}
+	entries, _ := timeline.Since(from)
+	var lines []string
+	for _, e := range entries {
+		if strings.HasPrefix(e.Text, "streams: fetch ") {
+			lines = append(lines, e.Text[strings.Index(e.Text, " from "):])
+		}
+	}
+	host := strings.TrimPrefix(r.server.URL, "http://")
+	want := []string{
+		" from " + host + ": the connection failed, status 0, try 1 of 8; sent with no Origin, Referer https://video.test/",
+		" from " + host + ": the connection failed, status 0, try 2 of 8; sent with no Origin, Referer https://video.test/",
+	}
+	if !reflect.DeepEqual(lines, want) {
+		t.Fatalf("timeline %q", lines)
 	}
 }
 
