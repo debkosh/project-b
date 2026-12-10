@@ -41,7 +41,7 @@ func TestTheShellsMenu(t *testing.T) {
 		`{"title":"File","items":[{"title":"New Tab","action":"tab.new","enabled":true},{"title":"New Window","action":"window.new","enabled":true},{"separator":true},{"title":"Close Tab","action":"tab.close"}]},` +
 		`{"title":"Print…","action":"page.print","enabled":true},` +
 		`{"title":"Find…","action":"find.open","enabled":true},` +
-		`{"title":"View","items":[{"title":"Tabs on Side","action":"view.tabsSide","enabled":true,"checked":true},{"title":"Shell","items":[{"title":"Terminal","action":"shells:tmshell","enabled":true,"checked":true}]},{"title":"Zoom Pane","action":"tmshell.ownTest","enabled":true}]}]`
+		`{"title":"View","items":[{"title":"Tabs on Side","action":"view.tabsSide","enabled":true,"checked":true,"checkable":true},{"title":"Shell","items":[{"title":"Terminal","action":"shells:tmshell","enabled":true,"checked":true,"checkable":true}]},{"title":"Zoom Pane","action":"tmshell.ownTest","enabled":true}]}]`
 	if g := got(false); g != desktop {
 		t.Fatalf("on a desktop the shell's menu is\n%s\nnot\n%s", g, desktop)
 	}
@@ -49,7 +49,7 @@ func TestTheShellsMenu(t *testing.T) {
 		`{"title":"File","items":[{"title":"New Tab","action":"tab.new","enabled":true},{"separator":true},{"title":"Close Tab","action":"tab.close"}]},` +
 		`{"title":"Print…","action":"page.print","enabled":true},` +
 		`{"title":"Find…","action":"find.open","enabled":true},` +
-		`{"title":"View","items":[{"title":"Shell","items":[{"title":"Terminal","action":"shells:tmshell","enabled":true,"checked":true}]},{"title":"Zoom Pane","action":"tmshell.ownTest","enabled":true}]}]`
+		`{"title":"View","items":[{"title":"Shell","items":[{"title":"Terminal","action":"shells:tmshell","enabled":true,"checked":true,"checkable":true}]},{"title":"Zoom Pane","action":"tmshell.ownTest","enabled":true}]}]`
 	if g := got(true); g != phone {
 		t.Fatalf("on a phone the shell's menu is\n%s\nnot\n%s", g, phone)
 	}
