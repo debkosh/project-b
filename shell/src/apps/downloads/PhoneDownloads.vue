@@ -84,8 +84,10 @@ const sheet = ref(null);
 function actions(d) {
   const link = d.url ? [{ icon: 'link', label: 'Copy link', run: () => act(d.id, 'copyLink') }] : [];
   const remove = d.state !== 'progress' ? [{ icon: 'remove', label: 'Remove from list', run: () => act(d.id, 'remove') }] : [];
+  // A failed one has Report first, which opens the Report page with why it failed.
+  const report = d.state === 'failed' ? [{ icon: 'report', label: 'Report', run: () => act(d.id, 'report') }] : [];
   // A finished one can be deleted, last, in --danger.
-  const rows = d.state === 'done' ? [...remove, { icon: 'trash', label: 'Delete', danger: true, run: () => (deleting.value = d) }] : remove;
+  const rows = d.state === 'done' ? [...remove, { icon: 'trash', label: 'Delete', danger: true, run: () => (deleting.value = d) }] : [...report, ...remove];
   let tiles;
   if (d.state === 'done') {
     tiles = [

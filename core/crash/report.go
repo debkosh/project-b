@@ -22,7 +22,6 @@ type Section struct {
 // the ends of this run's and the last run's timelines. Nothing leaves the device unless
 // the user shares it.
 func (m *Manager) Text() string {
-	dir := filepath.Dir(m.current)
 	var sections []Section
 	if m.System != nil {
 		sections = append(sections, m.System()...)
@@ -37,11 +36,17 @@ func (m *Manager) Text() string {
 	if m.More != nil {
 		sections = append(sections, m.More()...)
 	}
-	sections = append(sections,
-		Section{"This run's timeline, its end", tail(filepath.Join(dir, "timeline.log"), 300)},
-		Section{"The last run's timeline, its end", tail(filepath.Join(dir, "timeline.previous.log"), 200)},
-	)
+	sections = append(sections, m.Timelines()...)
 	return Format("crash report", sections)
+}
+
+// Timelines are the ends of this run's and the last run's timelines, as every report ends.
+func (m *Manager) Timelines() []Section {
+	dir := filepath.Dir(m.current)
+	return []Section{
+		{"This run's timeline, its end", tail(filepath.Join(dir, "timeline.log"), 300)},
+		{"The last run's timeline, its end", tail(filepath.Join(dir, "timeline.previous.log"), 200)},
+	}
 }
 
 // Format is a report: its heading, with the time in UTC, then each section under its
