@@ -453,8 +453,8 @@ def a14(app):
 
 def a15(app):
     # Go keeps the finished downloads in the profile's downloads.json, with where each went:
-    # the user's Downloads folder, which this doesn't read, as that waits on a macOS privacy
-    # prompt no one is there to answer.
+    # the run's own folder, drive_first_app's DOWNLOADS, never the user's Downloads folder,
+    # which waits on a macOS privacy prompt no one is there to answer.
     go(app, P + "/download")
     d.page_click(app, "#a")
     listed = os.path.join(app.profile, "downloads.json")

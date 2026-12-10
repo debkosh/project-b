@@ -70,7 +70,7 @@ with open(log, errors="replace") as f:
 seen = [w for w in ("dangling", "freed allocation", "Received signal", "SIGSEGV", "SIGTRAP") if w in ours]
 d.check("and its log has no crash", not seen, seen)
 try:
-    os.remove(os.path.expanduser("~/Downloads/" + NAME))
+    os.remove(os.path.join(d.DOWNLOADS, NAME))
 except OSError:
     pass
 d.check_app_logs()
