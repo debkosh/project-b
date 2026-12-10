@@ -137,8 +137,11 @@ if [ "$PLATFORM" = android ]; then
   # lost its own that way, to a build that took the container after the release's.
   rm -rf "$ROOT/build/android/lib.unstripped" && mkdir -p "$ROOT/build/android/lib.unstripped"
   libs=$(unzip -Z1 "$ROOT/build/android/content-unsigned.apk" 'lib/arm64-v8a/*.so' | sed 's#.*/##' | tr '\n' ' ')
+  # The Mac's tar stops reading at the archive's end marker, before the container's tar has
+  # written its last record's padding: drain the rest, or that tar dies of SIGPIPE and, under
+  # pipefail and set -e, build.sh with it (exit 141 after a good build: gate-vr, desktop-site).
   docker exec pb sh -c "cd /work/chromium/src/out/android/lib.unstripped && for l in $libs; do [ -f \$l ] && echo \$l; done | tar -c -T -" |
-    tar -x -C "$ROOT/build/android/lib.unstripped"
+    { tar -x -C "$ROOT/build/android/lib.unstripped"; s=$?; cat >/dev/null; exit $s; }
   [ -f "$ROOT/build/android/lib.unstripped/libproject_b_content.so" ] ||
     { echo "RESULT=failed no unstripped libproject_b_content.so came out with the APK"; exit 1; }
   echo "=== the APK is $ROOT/build/android/content-unsigned.apk; tools/package.sh android signs it"
