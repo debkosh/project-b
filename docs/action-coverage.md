@@ -4,7 +4,7 @@ Every action a person can take, where the app offers it, and the tests that do i
 `tools/action_coverage.py` from the code; `tools/test.sh mock` fails while an action has no
 test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 
-**266 actions and messages, 258 with a test, 8 exempt with a reason, 0 with none; 29 of Go's actions done by no test of the real app.**
+**266 actions and messages, 258 with a test, 8 exempt with a reason, 0 with none; 28 of Go's actions done by no test of the real app.**
 
 ## Go's actions: the menu bar, keys and the shells' own menus
 
@@ -60,7 +60,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `nav.reload` Reload This Page | menu bar, keys (arshell, chrome, firefox, project-b), arshell, fxshell, mnshell, ui | yes | `menu_test.go`, `commands_test.go`, `settings.cjs`, `mwshell.cjs` and 1 more |
 | `nav.reloadHard` Force Reload This Page | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
 | `nav.stop` Stop | menu bar, keys (arshell, chrome, firefox, project-b), arshell, fxshell, mnshell, mwshell, mkshell | yes | `app_test.go`, `drive_first_app.py` |
-| `page.desktopSite` Desktop site | menu bar, mwshell, mkshell | **no** | `desktop_site_test.go`, `shellmenu_test.go` |
+| `page.desktopSite` Desktop site | menu bar, mwshell, mkshell | yes | `desktop_site_test.go`, `shellmenu_test.go`, `drive_android.py` |
 | `page.print` Print… | menu bar, keys (arshell, chrome, firefox, project-b), mwshell, mkshell | **no** | `contextmenu_test.go`, `print_test.go`, `shellmenu_test.go`, `mwshell.cjs` |
 | `profile.picker` Profiles… | menu bar | yes | `barmenu_test.go`, `drive_first_app.py`, `check.py` |
 | `tab.close` Close Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, pbshell | yes | `commands_test.go`, `shellmenu_test.go`, `settings.cjs`, `shell-contract.cjs` and 3 more |
