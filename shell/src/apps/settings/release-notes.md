@@ -1,7 +1,21 @@
-# 0.3.14
+# 0.3.15
 
-- On Android, a download keeps going when you swipe the app away, and opening the app again shows your tabs as they were.
-- The Video downloader's Download saves videos from other sites too, straight from the page, and its button turns to a tick once the download starts.
-- Downloads from a page's menu, and Retry, now work on sites that only let their own pages download their files.
-- A tab group stays when only one of its tabs is left, so the tabs no longer jump as you close them; it ends when its last tab closes.
-- A sync link's server address now shows as text, since it can't be changed there.
+- Pages in another language can be translated on your device, with nothing sent away: press 文A in the address bar, or Translate… in the page menu.
+- Ads and trackers are blocked from up-to-date public lists, which you choose in Settings, Block lists, and the empty spaces ads leave are hidden.
+- A site known for malware or phishing is warned about before it opens, checked on your device, and a site asked for over http is tried over https first.
+- A site's certificate shows in its site panel, a certificate warning has View certificate, and a wrong clock gets a warning of its own.
+- Project B can generate a password when you sign up, lets you correct the username before saving, and edits a saved password from the key in the address field, which shows how many a site has. Saved passwords fill in every layout.
+- The Video downloader saves streamed videos as one MP4, several at once if you like, lists the video that's playing first, and names each after its title.
+- A download can be paused, cancelled and retried, and a failed one has Report, which says why it failed.
+- A page that fails to load or crashes has Details, with everything the app knows of why.
+- On Android, the menu has Desktop site: the page loads again as the site's desktop version, and the site stays so until you turn it off.
+- On a phone, the new tab, the tab switcher, the menu and bookmarks fit more, with a Density setting, and tab groups are simpler to open and manage.
+- On Android, holding a tab, link, bookmark or suggestion gives its actions, and swiping up on the bottom bar opens your tabs.
+- Phone, email, map and chat links open their apps.
+- Hold Back or Forward to see the pages that way and jump straight to one.
+- Thousands of bookmarks no longer slow the start, the address bar or the star.
+- A site whose name is in other letters shows it in them, münchen.example rather than xn--mnchen-3ya.example, unless it could pass for another site's.
+- On Linux, most MP4 video plays, and bookmarks, history and passwords come over from other browsers.
+- The app has a new icon, and new profiles start in Sky, a calm grey look with a sky blue accent.
+- Several crashes on quitting, and an Android crash at start, are fixed.
+- On a Mac, after an update, macOS asks to let Project B use its key: choose Always Allow.
