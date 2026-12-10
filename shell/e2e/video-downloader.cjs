@@ -326,9 +326,9 @@ function serve(handler) {
   check('a page\'s web app manifest, a script or style named after its player, a video\'s or a list\'s page and a thumbnail are no rows; a file ending in a slash and a stream read as one are',
     await settled(2) && await until(async () => asked.includes('/api/playlist')), await rows());
   r = (await rows()) || [];
-  check('the file\'s Download is its address with its link\'s words, and the stream\'s its playlist with no ending',
+  check('the file is an MP4, its Download its address with its link\'s words, and the stream\'s Download its playlist with no ending',
     JSON.stringify(r.map((row) => row.download).sort()) === JSON.stringify([`${cdn}/get_file/1/abc/123.mp4/?rnd=1#pb-download=A%20file`, `${cdn}/hls/abc/master#pb-download`]) &&
-    r.find((row) => row.download.includes('/hls/'))?.label === 'Video', r);
+    r.find((row) => row.download.includes('/get_file/'))?.label === 'MP4' && r.find((row) => row.download.includes('/hls/'))?.label === 'Video', r);
   await new Promise((done) => setTimeout(done, 300));
   check('an address with no ending that names a playlist is read, and one that isn\'t a playlist stays no row; data is never fetched',
     (await rows()).length === 2 && !asked.includes('/data/video.json') && !asked.includes('/thumb.mp4.jpg'), { asked, rows: await rows() });
