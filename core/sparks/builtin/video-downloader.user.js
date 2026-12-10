@@ -767,12 +767,8 @@
   };
 
   function typeName(url) {
-    try {
-      const ext = new URL(url).pathname.match(/\.([a-z0-9]+)$/i);
-      return ext ? TYPE_NAMES[ext[1].toLowerCase()] || '' : '';
-    } catch {
-      return '';
-    }
+    const ext = fileOf(url).match(/\.([a-z0-9]+)$/i);
+    return ext ? TYPE_NAMES[ext[1].toLowerCase()] || '' : '';
   }
 
   // Heights the page states for a URL: a <source>'s size or label, or a
