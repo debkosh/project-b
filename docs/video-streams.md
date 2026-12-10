@@ -113,7 +113,7 @@ The spark keeps what it finds today, and adds streams:
     yet", with no Retry.
 - **Fetching.** Every playlist, piece and key is fetched through Chromium's own network, in
   the tab's storage partition, as from the page: its origin as the initiator, its site as
-  the site for cookies, its address as the referrer. Chromium decides which cookies go to
+  the site for cookies, its address as the referrer, cut as the web's default policy cuts it. Chromium decides which cookies go to
   which server and keeps `SameSite` cookies off cross-site requests; Go never sees or handles
   a cookie. A few pieces at a time (4), each written to a temporary file.
 - **Only the internet, from the internet.** Pieces and keys may be `http` or `https` only. A
@@ -190,7 +190,10 @@ asked by the page's address and its workspace, not by a tab, so a stream goes on
 tab closes, as a download does. The request goes through the workspace's own network
 (`GetURLLoaderFactoryForBrowserProcess`, a `SimpleURLLoader` writing the file) with the
 page's origin as its initiator, the page's site as its site for cookies and its isolation
-info, and the page's address as its referrer under the web's default policy. It is asked as
+info, and as its referrer what the web's default policy gives: the page's whole address to
+its own site, its origin alone to another. The network cancels a request whose referrer says
+more than its policy allows, with `ERR_BLOCKED_BY_CLIENT`, before it is sent, and a page whose
+own policy gives its whole address makes that its download's page. It is asked as
 the page's own player asks for the parts of its video: a CORS request, which carries the
 page's origin as its Origin, with cookies only for the page's own site. A Media Source
 player fetches so, since it reads the bytes, and a video host may serve its parts to nothing
