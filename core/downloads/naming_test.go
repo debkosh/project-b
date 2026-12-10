@@ -14,7 +14,7 @@ func TestWhichNamesLookRandom(t *testing.T) {
 		"video", "index", "master", "playlist", "download", "file", "media", "stream", "output", "chunk", "seg", "segment",
 		"Video_1080", "master.720", "playlist-2", "seg-00017", "stream_0_1697040000", "index (1)", "media-9f86d081884c7d65",
 		"k3J9xQ2m5N8p1R7tZ4vW", "x7Gq2LmZ9pRt4VbN8cYw", "aB3dE6gH9jK2mN5pQ8sT1vW4", "0f3a9c2e7b1d4f68-1080-video",
-		"", "---", "..",
+		"", "---", "..", "720p.av1.mp4", "1080p.h264", "1920x1080_hevc", "2160p", "hls4", "4K",
 	} {
 		if !LooksRandom(stem) {
 			t.Errorf("%q should look random", stem)

@@ -134,11 +134,15 @@ func Read(kind Kind, body []byte, base string, height int) (*Plan, error) {
 }
 
 // NameOf is the name a stream's MP4 goes by: the playlist's own, as its server or its
-// address gave it, with .mp4 in place of its ending.
+// address gave it, with .mp4 in place of its ending, and of a video file's ending before it,
+// as "720p.av1.mp4.m3u8" has: never ".mp4.mp4".
 func NameOf(playlist string) string {
 	name := strings.TrimSpace(playlist)
 	if ext := path.Ext(name); ext != "" && len(ext) <= 6 {
 		name = strings.TrimSuffix(name, ext)
+	}
+	if ext := strings.ToLower(path.Ext(name)); ext == ".mp4" || ext == ".m4v" || ext == ".ts" {
+		name = strings.TrimSuffix(name, path.Ext(name))
 	}
 	if name == "" {
 		name = "video"

@@ -291,7 +291,11 @@ loaded it and downloaded the file again.
   of 8 characters or more, or a UUID; a jumble of 16 or more letters and digits mixed, of
   about 4 bits to a character (3.5 or more of Shannon entropy) with no run that reads as a
   word; or a generic word: video, index, master, playlist, download, file, media, stream,
-  output, chunk, seg, segment (`downloads.LooksRandom`).
+  output, chunk, seg, segment; or a word for the video's quality, codec or container, as a
+  stream's server names its files: `720p`, `1920x1080`, `4k`, `hd`, `av1`, `h264`, `hevc`,
+  `vp9`, `mp4`, `ts`, `aac`, `hls`, `dash` and the like (`downloads.LooksRandom`). So
+  `720p.av1.mp4` takes the video's title. A stream's MP4 takes its playlist's name with
+  `.mp4` in place of `.m3u8` or `.mpd`, and of a video ending before that: never `.mp4.mp4`.
 - **The better text**, the first there is: (a) the title the video downloader spark passes
   for its video, the video's `aria-label` or `title`, then its `figcaption`, then the
   nearest heading above it, then `og:title`, which rides in the spark's link as
