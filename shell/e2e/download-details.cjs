@@ -157,6 +157,12 @@ async function phoneRows(page, w) {
   check('a 48px target', Math.round(r.width) === 48 && Math.round(r.height) === 48, JSON.stringify(r));
   await row.locator('.main').click();
   check('a tap on a failed row opens its ⋮ sheet, with Retry', await until(() => sheet.isVisible()) && JSON.stringify(await sheet.getByRole('button').allInnerTexts()).includes('Retry'));
+  // Its rows are Report, then Remove from list; Report has its own icon, a bubble with "!".
+  const sheetRows = (await sheet.getByRole('button').allInnerTexts()).map((t) => t.trim()).filter((t) => t === 'Report' || t === 'Remove from list');
+  check('and the rows Report, then Remove from list', JSON.stringify(sheetRows) === '["Report","Remove from list"]', JSON.stringify(sheetRows));
+  check("Report's icon is a speech bubble with an exclamation mark",
+    (await sheet.getByRole('button', { name: 'Report' }).locator('path').getAttribute('d')) === 'M4 5h16v11h-9l-4 3.5V16H4zM12 8v3.5M12 13.75h.01');
+  await shots(w.page, 'page-failed-sheet');
   await page.locator('.ui-sheet-backdrop').click({ position: { x: 20, y: 20 } });
   await until(async () => !(await sheet.isVisible()));
   await shots(w.page, 'page-failed');
@@ -166,6 +172,14 @@ async function phoneRows(page, w) {
   await until(async () => (await page.getByRole('tooltip').count()) === 0, 4000);
   await retry.click();
   check('a tap on Retry tries again', await until(async () => !(await row.innerText()).includes('Failed')), await row.innerText());
+  // Failed again, its sheet's Report opens the Report page with its report.
+  await fire('downloadsFail');
+  await until(async () => (await row.innerText()).includes('Failed'));
+  await row.locator('.main').click();
+  await until(() => sheet.isVisible());
+  await sheet.getByRole('button', { name: 'Report' }).click();
+  check("a failed row's Report opens the Report page", await until(async () => (await regions()).report > 0));
+  await closeReport();
 }
 
 // saveCrashReport keeps the crash report, as the crash notice's Details and then the Report

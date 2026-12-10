@@ -5,9 +5,11 @@
   // A download's Details, opened out under its row in a Svelte shell's Downloads list
   // (docs/daily-driver.md, "Details"): From, its whole address with Copy link, or for a file
   // the app kept itself what it is; the name its server gave it, when it was named after its
-  // page; and the folder it is saved in. Downloads.vue draws the same for the Vue shells.
-  // id is the row's Details control's aria-controls.
-  let { d, id } = $props();
+  // page; and the folder it is saved in; and for a failed one, why in words with Report, which
+  // opens the Report page with its report (docs/crash-and-error-reports.md). Downloads.vue
+  // draws the same for the Vue shells. id is the row's Details control's aria-controls; why
+  // is the reason in words, "" for none.
+  let { d, id, why = '' } = $props();
 
   let copied = $state(false);
   let timer = 0;
@@ -20,6 +22,13 @@
 </script>
 
 <dl {id} class="details">
+  {#if d.state === 'failed'}
+    <dt>Failed</dt>
+    <dd>
+      {#if why}<span class="value">{why}</span>{/if}
+      <button type="button" class="text-button quiet copy" onclick={() => downloadAction(d.id, 'report')}>Report</button>
+    </dd>
+  {/if}
   <dt>From</dt>
   {#if d.url}
     <dd>

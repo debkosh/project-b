@@ -290,6 +290,14 @@ onUnmounted(() => {
               </button>
             </div>
             <dl v-if="opened.has(d.id)" :id="`download-details-${d.id}`" class="details">
+              <!-- A failed one: why, in words, and Report, which opens the Report page. -->
+              <template v-if="d.state === 'failed'">
+                <dt>Failed</dt>
+                <dd>
+                  <span v-if="status(d) !== 'Failed'" class="value">{{ status(d).replace(/^Failed: /, '') }}</span>
+                  <button type="button" class="text-button quiet copy" @click="downloadAction(d.id, 'report')">Report</button>
+                </dd>
+              </template>
               <dt>From</dt>
               <dd v-if="d.url">
                 <span class="value">{{ d.url }}</span>

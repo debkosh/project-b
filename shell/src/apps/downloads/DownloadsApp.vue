@@ -87,6 +87,13 @@ const share = (d) => (d.total > 0 ? Math.min(1, d.received / d.total) : 0);
             <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m2 2 6 6M8 2 2 8" /></svg>
           </button>
           <dl v-if="opened.has(d.id)" :id="`details-${d.id}`" class="details">
+            <!-- A failed one: why, in words, and Report, which opens the Report page. -->
+            <div v-if="d.state === 'failed'">
+              <dt>Failed</dt>
+              <dd><span v-if="status(d) !== 'Failed'" class="value">{{ status(d).replace(/^Failed: /, '') }}</span>
+                <button type="button" class="text-button quiet" @click="act(d.id, 'report')">Report</button>
+              </dd>
+            </div>
             <div>
               <dt>From</dt>
               <dd v-if="d.url"><span class="value">{{ d.url }}</span>
