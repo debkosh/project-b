@@ -1060,7 +1060,7 @@ func TestWhatIsAPlaylist(t *testing.T) {
 	if Sniff([]byte("#EXTM3U\n#EXT-X-VERSION:3")) != HLS || Sniff([]byte("\xef\xbb\xbf#EXTM3U\n")) != HLS || Sniff([]byte("<html>")) != None || Sniff(nil) != None {
 		t.Error("sniffing")
 	}
-	for in, want := range map[string]string{"index.m3u8": "index.mp4", "My Film.m3u8": "My Film.mp4", "playlist": "playlist.mp4", "": "video.mp4", "a.b.m3u8": "a.b.mp4"} {
+	for in, want := range map[string]string{"index.m3u8": "index.mp4", "My Film.m3u8": "My Film.mp4", "playlist": "playlist.mp4", "": "video.mp4", "a.b.m3u8": "a.b.mp4", "720p.av1.mp4.m3u8": "720p.av1.mp4", "x.ts.m3u8": "x.mp4"} {
 		if got := NameOf(in); got != want {
 			t.Errorf("%q is named %q", in, got)
 		}

@@ -46,11 +46,16 @@ var generic = map[string]bool{
 	"media": true, "stream": true, "output": true, "chunk": true, "seg": true, "segment": true,
 }
 
+// technical are the words for a video's quality, its codec or its container that a stream's
+// server names its files by, as "720p.av1.mp4" or "1920x1080_h264": they say nothing either.
+var technical = regexp.MustCompile(`(?i)^(\d{3,4}p|\d{3,4}x\d{3,4}|[48]k|u?hd|fhd|sd|av1|avc1?|h26[45]|hevc|vp[89]|f?mp4|m4[av]|ts|cmaf|aac|hls\d*|dash)$`)
+
 var uuid = regexp.MustCompile(`(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
 
 // LooksRandom says a file's name, without its ending, says nothing to a person: every part
 // of it, split at - _ . and spaces, is digits, or hex of 8 characters or more, or a UUID, or
-// a jumble of 16 or more letters and digits, or one of the generic words.
+// a jumble of 16 or more letters and digits, or one of the generic words, or a word for its
+// quality, codec or container (technical).
 func LooksRandom(stem string) bool {
 	stem = uuid.ReplaceAllString(stem, " ")
 	// Brackets too, as round a copy's number: "index (1)".
@@ -63,7 +68,7 @@ func LooksRandom(stem string) bool {
 }
 
 func randomPart(part string) bool {
-	if generic[strings.ToLower(part)] {
+	if generic[strings.ToLower(part)] || technical.MatchString(part) {
 		return true
 	}
 	digits, hex, alnum := true, true, true
