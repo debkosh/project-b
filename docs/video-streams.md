@@ -186,13 +186,19 @@ MP4 fragments with a header piece.
 in a workspace would, and hears how it ended (`PB_EVENT_FETCHED`: done, refused, the
 connection, or the server, with the HTTP status, the address space of the server that
 answered, the address after redirects, the type and the server's name for the file). It is
-asked by the page's address and its workspace, not by a tab, so a stream goes on when its tab
-closes, as a download does. The request goes through the workspace's own network
+asked by the page's address and its workspace, not by a tab, so a stream goes on when its
+tab closes, as a download does. The request goes through the workspace's own network
 (`GetURLLoaderFactoryForBrowserProcess`, a `SimpleURLLoader` writing the file) with the
 page's origin as its initiator, the page's site as its site for cookies and its isolation
-info, and the page's address as its referrer under the web's default policy, with
-credentials included and no CORS asked, as a page's own request for another site's file. So
-the cookies are Chromium's to choose, and none reaches Go.
+info, and the page's address as its referrer under the web's default policy. It is asked as
+the page's own player asks for the parts of its video: a CORS request, which carries the
+page's origin as its Origin, with cookies only for the page's own site. A Media Source
+player fetches so, since it reads the bytes, and a video host may serve its parts to nothing
+else, dropping any other request at the connection, which reads as "the connection stopped".
+A server that doesn't answer CORS is asked again as a page's own request for another site's
+file, with no CORS asked and credentials included, as every fetch was before. So the cookies
+are Chromium's to choose, and none reaches Go. The engine's timeline line for a fetch that
+fails says which way it was asked, and its network error.
 
 It is made from an address space, the one the playlist that named the address came from
 (this computer, its network, or the internet; a download says which server it came from,

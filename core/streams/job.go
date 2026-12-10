@@ -277,26 +277,15 @@ var outcomes = map[engine.FetchOutcome]string{
 }
 
 // failed puts a part that failed in the timeline, so a report says how: the fetch's id,
-// which the engine's own line about it names with its network error; the server's host;
-// how it ended, with the server's status; which try it was; and what the request carried.
-// It goes as the page's own request for another site's file does (docs/video-streams.md,
-// "The fetch"): with no Origin, and with the page's origin as its Referer, or the page's
-// whole address where the server is the page's own.
+// which the engine's own line about it names with its network error and how it was asked,
+// with the page's Origin or none; the server's host; how it ended, with the server's
+// status; and which try it was.
 func (j *Job) failed(got engine.Fetched, address string, try int) {
-	host, referrer := address, "none"
-	at, err := url.Parse(address)
-	if err == nil {
+	host := address
+	if at, err := url.Parse(address); err == nil {
 		host = at.Host
 	}
-	if page, err := url.Parse(j.c.Page); err == nil && page.Host != "" {
-		referrer = page.Scheme + "://" + page.Host + "/"
-		if at != nil && at.Scheme == page.Scheme && at.Host == page.Host {
-			page.Fragment = ""
-			referrer = page.String()
-		}
-	}
-	timeline.Warnf("streams: fetch %d from %s: %s, status %d, try %d of %d; sent with no Origin, Referer %s",
-		got.ID, host, outcomes[got.Outcome], got.Status, try, tries, referrer)
+	timeline.Warnf("streams: fetch %d from %s: %s, status %d, try %d of %d", got.ID, host, outcomes[got.Outcome], got.Status, try, tries)
 }
 
 // fetch asks for one address into a file of the job's folder. again is what puts the
