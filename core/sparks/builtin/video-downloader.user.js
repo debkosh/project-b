@@ -867,16 +867,23 @@
   }
 
   // The row of the video the page is playing, to lead the list: the one in use (inUse),
-  // else the row of the page's largest video in sight (mainVideo); null where neither is a
-  // row's. A page of episodes names some 60 videos and plays one: that one comes first, and
-  // the rest fold under it.
+  // else the row of the page's largest video in sight (mainVideo), or the stream it plays
+  // through Media Source; null where none is a row's. A page of episodes names some 60
+  // videos and plays one: that one comes first, and the rest fold under it.
   function leadOf(rows, used) {
     const row = used && rows.find((r) => r.url === used);
     if (row) return row;
     const main = mainVideo();
     if (!main) return null;
     const source = normalizeUrl(main.currentSrc || main.src);
-    return rows.find((r) => r.video === main || (source && r.url === source)) || null;
+    const own = rows.find((r) => r.video === main || (source && r.url === source));
+    if (own || source) return own || null;
+    // A player that feeds the video itself (Media Source) leaves it a blob: address. The one
+    // stream the page loaded, or else the one stream there is, is what it plays: the files
+    // beside it, as the clips a page of videos plays over its thumbnails, fold under it.
+    const streams = rows.filter((r) => r.stream);
+    const loaded = streams.filter((r) => state.loaded.has(r.url));
+    return loaded.length === 1 ? loaded[0] : streams.length === 1 ? streams[0] : null;
   }
 
   // The address of the row whose video the page is playing, or '' where that can't be told.
