@@ -55,6 +55,7 @@
     grid: 'M5 5h5.5v5.5H5zM13.5 5H19v5.5h-5.5zM5 13.5h5.5V19H5zM13.5 13.5H19V19h-5.5z',
     list: 'M5 7h14M5 12h14M5 17h14',
     // Translate: 文A, as the desktop's address field draws it.
+    desktop: 'M3.5 5h17v11h-17zM9 20h6M12 16v4',
     translate: 'M3.5 5.5h9M8 3.5v2M11 5.5c-.8 3.6-3.2 6-6.75 7.5M5.75 8.25c1.1 2.2 2.9 3.9 5.25 4.75M12.5 20.5l3.5-8.5 3.5 8.5M13.5 18h5',
   };
 </script>

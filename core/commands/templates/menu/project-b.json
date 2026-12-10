@@ -155,6 +155,11 @@
       "title": "View",
       "items": [
         {
+          "action": "page.desktopSite",
+          "only": "android",
+          "shell": "top"
+        },
+        {
           "action": "view.tabsSide",
           "desktop": true
         },

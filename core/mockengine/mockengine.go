@@ -117,6 +117,7 @@ type Engine struct {
 	rules          []engine.BlockRules
 	secureDNS      []string
 	http3Off       []string
+	desktopSites   []string
 	// blocker is the blocker's table the app last set, nil for none; blockerChanges counts
 	// BlockerChanged; blockingOff is the origins last set. Main thread.
 	blocker        unsafe.Pointer
@@ -278,6 +279,25 @@ func (e *Engine) SetSecureDNS(mode, template string) {
 // connect nowhere.
 func (e *Engine) SetHTTP3Off(port int, domains []string) {
 	e.http3Off = append(e.http3Off, strings.Join(append([]string{strconv.Itoa(port)}, domains...), " "))
+}
+
+// SetDesktopSites records the default and the domains, as "on|off domain domain".
+func (e *Engine) SetDesktopSites(byDefault bool, domains []string) {
+	e.desktopSites = append(e.desktopSites, strings.Join(append([]string{map[bool]string{true: "on", false: "off"}[byDefault]}, domains...), " "))
+}
+
+// DesktopSites is what the app set, in order. On the main thread.
+func (e *Engine) DesktopSites() []string { return e.desktopSites }
+
+// SetDesktopSite loads the tab's page again, as the real one does, and says it committed
+// the way asked.
+func (e *Engine) SetDesktopSite(id engine.TabID, on bool) {
+	t := e.tabs[id]
+	if t == nil || t.pos < 0 {
+		return
+	}
+	e.Reload(id)
+	e.listener.DesktopSite(id, on)
 }
 
 // HTTP3Off is what the app set, in order. On the main thread.

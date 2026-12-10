@@ -41,6 +41,9 @@ type Tab struct {
 	Progress float64 `json:"progress"`
 	Blocked  bool    `json:"blocked"`
 	Crashed  bool    `json:"crashed"`
+	// Desktop says its page was loaded as the site's desktop site, on Android
+	// (docs/desktop-site.md): the Desktop site item's check.
+	Desktop bool `json:"desktop,omitempty"`
 	// Error is why its page failed to load, one of engine.Failure's words, and ErrorCode
 	// the engine's own name for it, only to show.
 	Error     engine.Failure `json:"error,omitempty"`
@@ -1525,6 +1528,16 @@ func (m *Manager) HandlePageCrashed(id engine.TabID) {
 		return
 	}
 	t.Crashed, t.Loading = true, false
+	m.changed(t)
+}
+
+// HandleDesktopSite records whether the tab's page was loaded as its desktop site.
+func (m *Manager) HandleDesktopSite(id engine.TabID, on bool) {
+	t := m.tabs[id]
+	if t == nil || t.Desktop == on {
+		return
+	}
+	t.Desktop = on
 	m.changed(t)
 }
 

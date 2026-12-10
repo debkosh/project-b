@@ -64,40 +64,49 @@ on a phone it doesn't.
 
 ## Ours
 
-Main has none of it. The engine has `ShouldOverrideUserAgentForPreloading` only as a
-generated hook nobody answers.
+Before this, main had none of it: the engine had `ShouldOverrideUserAgentForPreloading` only
+as a generated hook nobody answered.
 
-- **Go keeps the setting** as a site kind, `desktop`, with values `on` and `off`, in
-  `core/sites`, beside Pop-ups and Translate. It is stored, as Chrome's, for the registrable
-  domain, so `m.example.com` and `www.example.com` share it. A value equal to the default
-  is removed. It shows in the site panel and settings' list of sites, as every kind does.
-- **The menu** gets a `page.desktopSite` action, checked while the tab's page was loaded
-  desktop, `only: android`, spoken "Desktop site, checkbox, checked" (ux, 2026-12-10: one
-  name, the checkbox role and its state, not Chrome's "Turn on Request desktop site"), under View, lifted to the shell's menu's top level (`shell:
-  top`), so both Mobile shells show it beside Find in page. Not on our own pages.
-- **Pressing it** saves the site's value and asks the engine to switch the tab:
-  `entry->SetIsOverridingUserAgent`, `WebContents::OnWebPreferencesChanged()` (content's
-  `UpdateOverridingUserAgent` is exactly that), then `LoadOriginalRequestURL()`. Same
-  initial-entry skip.
-- **The engine** sets Chrome's desktop user agent and client hints on every tab's
-  WebContents on Android, from `embedder_support` as Chrome does. `Engine::LoadURL`, a new
-  tab's first load and a reload ask Go for the site's value and pass TRUE, FALSE or INHERIT
-  exactly as `calculateUserAgentOverrideOption`. Links inherit, in content.
+- **Go keeps the setting** as a site kind, `desktop-site`, Off or On, in `core/sites`,
+  offered on Android alone. It is kept, as Chrome's, for the registrable domain
+  (`Kind.Domain`), so `m.example.com` and `www.example.com` share it, and a value equal to
+  the default is removed. Go hands the engine the domains that differ from the default
+  (`set_desktop_sites`) at start and on every change (`core/app/desktop_site.go`).
+- **The menu** has `page.desktopSite`, "Desktop site", under View with `only: android`,
+  lifted to the shell's menu's top level (`shell: top`). It is checked while the tab's
+  page was loaded as its desktop site (`Tab.Desktop`, from `PB_EVENT_DESKTOP_SITE` at each
+  commit), and not shown on our own pages. Both Mobile shells draw it as a checkbox, spoken
+  "Desktop site, checkbox, checked" or "not checked" (ux, 2026-12-10: one name, the
+  checkbox role and its state, not Chrome's "Turn on Request desktop site"). A menu item
+  with a check is `checkable` in Go's menu, so the web shell gives every such item the
+  checkbox role, on or off.
+- **Pressing it** keeps the site's value and asks the engine to switch the tab
+  (`set_desktop_site`): `entry->SetIsOverridingUserAgent`, then
+  `WebContents::OnWebPreferencesChanged()` (content's `UpdateOverridingUserAgent` is just
+  that), then `LoadOriginalRequestURL()`, with Chrome's skip on the initial entry.
+- **The engine** (`engine/browser/desktop_site.cc`) gives every web tab Chrome's desktop
+  user agent and client hints, made as `content_utils.cc` makes them. The address bar's
+  loads (`Engine::LoadURL`), a link's new tab (`OpenURLFromTab`) and preloads pass TRUE,
+  FALSE or INHERIT as `calculateUserAgentOverrideOption` does. A reload first switches if
+  the site's choice changed. A page's own links inherit, in content.
+- **The site panel** of the web Mobile shell has a Desktop site row, Off or On, beside
+  Translate; a change applies when the page reloads, as the panel's others do. The native
+  Mobile shell has no site panel.
 - **Layout:** nothing of ours; content does it, as for Chrome.
-- **Defaults:** off on a phone. Chrome's large-screen rule (10 inches, 600 dp, 6.5 GB, ARM,
-  never changed by the person) turns the global value on.
+- **Defaults:** off, as Chrome's on a phone.
 
 ## Not copied, and why
 
 1. **No global switch in Settings yet.** Chrome has Site settings → Desktop site for every
-   site. Ours would keep only the computed default (off on phones, on for large screens).
-   The menu and the site panel set it per site. Recommendation: add the row to Settings'
-   site defaults later if he wants it.
-2. **No tablet window setting** (mobile site in a narrow split-screen window). On Android a
+   site. Ours is off for every site; the menu and the site panel set it per site.
+2. **No large-screen default.** Chrome turns the global setting on by itself for a screen of
+   10 inches or more (600 dp, 6.5 GB, ARM). That needs the display's size from Android's
+   Java at start, a new piece of oskit or of the engine, and a phone never meets it.
+3. **No tablet window setting** (mobile site in a narrow split-screen window). On Android a
    narrow window already loads a Mobile shell. Recommendation: leave it out until a tablet
    is in use.
-3. **No message** when the large-screen default turns on.
-4. **No external-display rule** and no `--request-desktop-sites` switch.
+4. **No message** when the large-screen default turns on.
+5. **No external-display rule** and no `--request-desktop-sites` switch.
 
-None of the four changes what a phone does, and each can be added later (agreed
+None of the five changes what a phone does, and each can be added later (agreed
 2026-12-10).

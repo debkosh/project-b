@@ -52,6 +52,7 @@ object Icons {
         "star" to "M12 4l2.4 5 5.4.6-4 3.7 1.1 5.3L12 16l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z",
         "share" to "M18 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 21.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4",
         "text" to "M5 6h14M5 12h14M5 18h9",
+        "desktop" to "M3.5 5h17v11h-17zM9 20h6M12 16v4",
         "print" to "M7 9V4h10v5M7 17H5v-7h14v7h-2M7 14h10v6H7z",
         // The switcher's two views, and the choice made in a sheet of choices.
         "grid" to "M5 5h5.5v5.5H5zM13.5 5H19v5.5h-5.5zM5 13.5h5.5V19H5zM13.5 13.5H19V19h-5.5z",

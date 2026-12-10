@@ -58,6 +58,7 @@ const (
 	NetLogFinished    Event = 88
 	HTTPSFailed       Event = 89
 	HostResolved      Event = 90
+	DesktopSite       Event = 91
 )
 
 var names = map[Event]string{
@@ -90,6 +91,7 @@ var names = map[Event]string{
 	NetLogFinished:         "engine.NetLogFinished",
 	HTTPSFailed:            "engine.HTTPSFailed",
 	HostResolved:           "engine.HostResolved",
+	DesktopSite:            "engine.DesktopSite",
 }
 
 // linksAndImagesOnly is a phone's way: only a long press on a link or an image is the
@@ -179,6 +181,8 @@ func (e *Events) Dispatch(id Event, args []Value) (Value, bool) {
 		l.TabFocused(engine.TabID(r.int()))
 	case PageCrashed:
 		l.PageCrashed(engine.TabID(r.int()))
+	case DesktopSite:
+		l.DesktopSite(engine.TabID(r.int()), r.bool())
 	case CloseRequested:
 		l.CloseRequested(engine.TabID(r.int()))
 	case ActivateRequested:

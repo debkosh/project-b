@@ -244,6 +244,9 @@ typedef enum PBEvent {
   PB_EVENT_HOST_RESOLVED = 90,          // i: the lookup, as resolve_host had it, s: its
                                         // addresses, one a line, or "", s: its error,
                                         // "ERR_NAME_NOT_RESOLVED", or "" when it found some
+  PB_EVENT_DESKTOP_SITE = 91,           // i: tab, i: 1 when the page its navigation
+                                        // committed was loaded as its desktop site.
+                                        // Android only
   PB_EVENT_PAGE_MESSAGE = 23,           // i: tab, s: the page's name ("settings",
                                         // "history", "bookmarks", "downloads", "report",
                                         // "welcome"), s: json, from the page of ours
@@ -685,6 +688,15 @@ typedef struct PBEngineCalls {
   // line, each covering the hosts under it. Go sets it at start, before any tab, and
   // whenever it changes; "" or port 0 sends nothing through the tunnel.
   void (*set_http3_off)(int32_t port, const char* domains);
+  // Android only, null elsewhere: which pages the browser loads as their desktop site
+  // (docs/desktop-site.md), every site's when by_default but those of domains, and the other
+  // way round; domains is one registrable domain a line, each covering the hosts under it.
+  // Go sets it at start, before any tab, and whenever it changes.
+  void (*set_desktop_sites)(int by_default, const char* domains);
+  // Android only, null elsewhere: loads the tab's page again as its desktop site, or not,
+  // from the address that first led to it, as Chrome's Desktop site does;
+  // PB_EVENT_DESKTOP_SITE follows as it commits. Nothing on the tab's first blank page.
+  void (*set_desktop_site)(int64_t tab, int on);
   // Looks host up for the app's tunnel, as a load of it would, with the Secure DNS
   // set_secure_dns last set: in Secure mode never the system's resolver. Chromium hands a
   // proxy the name, not an address. PB_EVENT_HOST_RESOLVED answers with id.

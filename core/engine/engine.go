@@ -207,6 +207,17 @@ type Engine interface {
 	// request as before. The app sets them at start, before any tab, and whenever they
 	// change; none, or port 0, sends nothing through the tunnel.
 	SetHTTP3Off(port int, domains []string)
+	// SetDesktopSites says, on Android, which pages the browser loads as their desktop site
+	// (docs/desktop-site.md): every site's when byDefault, but those of domains, and the
+	// other way round. Each domain covers the hosts under it. The app sets them at start,
+	// before any tab, and whenever they change; a load the browser starts follows them, as
+	// does a reload, and a page's own links keep the way of the page they're on. Off
+	// Android, nothing.
+	SetDesktopSites(byDefault bool, domains []string)
+	// SetDesktopSite loads the tab's page again as its desktop site, or not, as Chrome's
+	// Desktop site does, from the address that first led to it. DesktopSite follows once
+	// it commits. Nothing on the tab's first blank page, or off Android.
+	SetDesktopSite(tab TabID, on bool)
 	// ResolveHost looks host up for the app's tunnel, as a load of it would, with the
 	// Secure DNS SetSecureDNS last set: in Secure mode never the system's resolver.
 	// HostResolved follows with id.
@@ -544,6 +555,9 @@ type Listener interface {
 	// shell hides its bars while the page scrolls down.
 	ScrollDirectionChanged(tab TabID, down bool)
 	PageCrashed(tab TabID)
+	// DesktopSite says, on Android, whether the page a tab's navigation committed was
+	// loaded as its desktop site: the desktop user agent, laid out at a desktop width.
+	DesktopSite(tab TabID, on bool)
 	// FaviconChanged carries the page's icon as a data: URL, or "" when the page has
 	// none the engine could fetch.
 	FaviconChanged(tab TabID, dataURL string)

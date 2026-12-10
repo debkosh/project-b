@@ -80,6 +80,7 @@ type held struct {
 type Manager struct {
 	eng        engine.Engine
 	platform   string
+	os         string
 	keymapFile string
 	menuFile   string
 	fullScreen func() bool
@@ -113,6 +114,7 @@ func New(eng engine.Engine, dir string, fullScreen func() bool) *Manager {
 	return &Manager{
 		eng:        eng,
 		platform:   platformOf(OS),
+		os:         OS,
 		keymapFile: filepath.Join(dir, "keymap.json"),
 		menuFile:   filepath.Join(dir, "menu.json"),
 		fullScreen: fullScreen,
@@ -327,7 +329,7 @@ func (m *Manager) order() []string {
 	var walk func([]Node)
 	walk = func(nodes []Node) {
 		for _, n := range nodes {
-			if n.Only != "" && n.Only != m.platform {
+			if !m.here(n) {
 				continue
 			}
 			if n.Action != "" {
@@ -463,7 +465,7 @@ func (m *Manager) RefreshMenu() {
 func (m *Manager) menu(nodes []Node) engine.Menu {
 	var out engine.Menu
 	for _, n := range nodes {
-		if n.Only != "" && n.Only != m.platform {
+		if !m.here(n) {
 			continue
 		}
 		switch {
@@ -750,4 +752,10 @@ func modifierKey(code int) bool {
 		return true
 	}
 	return false
+}
+
+// here is whether entry n is for this platform: its Only names none, the keymap's name for
+// it, or the OS, as "android" does, which keys as Linux.
+func (m *Manager) here(n Node) bool {
+	return n.Only == "" || n.Only == m.platform || n.Only == m.os
 }
