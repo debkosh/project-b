@@ -1,6 +1,6 @@
 <script>
   import { state as go } from '@/sdk/svelte.svelte.js';
-  import { forgetHttpAllowed, httpAllowedUntil, linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSite, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, siteTranslate, sparkNames, translateChoices } from '@/sdk/sites.js';
+  import { desktopChoices, forgetHttpAllowed, httpAllowedUntil, linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSite, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, siteTranslate, sparkNames, translateChoices } from '@/sdk/sites.js';
   import { certificateRow } from '@/sdk/certificate.js';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
@@ -8,7 +8,7 @@
   // The site panel as a sheet (docs/site-features.md): the active tab's site and its
   // connection; the ad blocker, with what it kept from this page; whether sparks run on the
   // site; links to other sites; pop-ups, with those blocked on this page and Open it;
-  // Translate, Offer or Never;
+  // Translate, Offer or Never; Desktop site, Off or On, on Android;
   // the permissions the site has set; an http site allowed without HTTPS, with Remove;
   // HTTP/3; and Details, to settings. A choice is a small
   // switch on its row's right, and a permission's state a status word in --muted
@@ -30,6 +30,9 @@
   // Translate, Offer or Never, while the page isn't in a language the person reads or the
   // site has said Never (docs/translate.md).
   const translate = $derived(siteTranslate(tab, site));
+  // Desktop site, which Go offers on Android alone, kept for the whole domain; the page
+  // shown changes as it reloads (docs/desktop-site.md).
+  const desktop = $derived(siteSetting(site, 'desktop-site'));
   const permissions = $derived((site?.settings || []).filter((s) => !s.choices && s.value));
   const sparksOn = $derived(siteSetting(site, 'sparks'));
   // HTTP/3, only for an https site, the one kind HTTP/3 reaches (docs/http3.md).
@@ -60,6 +63,10 @@
   }
   function setHttp3(on) {
     setSiteSetting(origin, 'http3', on ? 'on' : 'off');
+    reload = true;
+  }
+  function setDesktop(value) {
+    setSiteSetting(origin, 'desktop-site', value);
     reload = true;
   }
   function reloadNow() {
@@ -152,6 +159,16 @@
       <div class="choices" role="radiogroup" aria-label="Translate">
         {#each translateChoices as c (c.value)}
           <button type="button" role="radio" aria-checked={translate.value === c.value} onclick={() => setSiteSetting(origin, 'translate', c.value)}>{c.label}</button>
+        {/each}
+      </div>
+    </div>
+  {/if}
+  {#if desktop}
+    <div class="row" data-site-desktop>
+      <span class="text">Desktop site</span>
+      <div class="choices" role="radiogroup" aria-label="Desktop site">
+        {#each desktopChoices as c (c.value)}
+          <button type="button" role="radio" aria-checked={desktop.value === c.value} onclick={() => setDesktop(c.value)}>{c.label}</button>
         {/each}
       </div>
     </div>

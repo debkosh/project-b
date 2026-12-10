@@ -123,6 +123,8 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
 
   // content::WebContentsDelegate: these hand over content's objects, so they stay here.
   content::WebContents* hook_contents() const override;
+  content::NavigationController::UserAgentOverrideOption ShouldOverrideUserAgentForPreloading(
+      const GURL& url) override;
   content::WebContents* OpenURLFromTab(
       content::WebContents* source,
       const content::OpenURLParams& params,

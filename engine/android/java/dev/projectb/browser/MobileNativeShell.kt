@@ -907,7 +907,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // is nowhere to go, so the row keeps its places, Bookmark, Reload or Stop, New tab, and New
     // tab in group while the tab is in one; then a second row as the first (docs/design-system.md,
     // On a phone): History, Bookmarks, Downloads, with how many are running, Find and Print; then
-    // Workspaces, where new tabs open, while there are two or more, the update while one is
+    // Desktop site on a web page, checked while the page was loaded so; then Workspaces, where new tabs open, while there are two or more, the update while one is
     // ready, and Settings. Each acts and closes the sheet, but Bookmark, which shows its star
     // filled on a bookmarked page: Go answers it with the star's panel, which takes the sheet's
     // place.
@@ -974,6 +974,24 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         action("print", "Print…", "Print", web) { run("page.print") }
         s.content.addView(actions)
         s.content.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 1))
+        // Desktop site on a web page, as Chrome's (docs/desktop-site.md): a check while the
+        // page was loaded as its desktop site; pressing it loads the page again the other way.
+        if (web) {
+            val on = tab?.optBoolean("desktop") == true
+            s.content.addView(sheetRow(context, palette, "desktop", "Desktop site", if (on) "check" else null) {
+                open("")
+                run("page.desktopSite")
+            }.apply {
+                accessibilityDelegate = object : View.AccessibilityDelegate() {
+                    override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                        super.onInitializeAccessibilityNodeInfo(host, info)
+                        info.className = "android.widget.CheckBox"
+                        info.isCheckable = true
+                        info.isChecked = on
+                    }
+                }
+            })
+        }
         if (workspaces.size > 1) {
             s.content.addView(sheetRow(context, palette, "workspace", "Workspaces", "chevron") { workspaceList(s) })
         }

@@ -21,6 +21,8 @@ static inline int call_ask_to_close_tab(const PBEngineCalls* c, int64_t tab) { r
 static inline void call_open_profile(const PBEngineCalls* c, const char* dir) { c->open_profile(dir); }
 static inline void call_set_block_rules(const PBEngineCalls* c, const char* hosts) { c->set_block_rules(hosts); }
 static inline void call_set_http3_off(const PBEngineCalls* c, int32_t port, const char* d) { c->set_http3_off(port, d); }
+static inline void call_set_desktop_sites(const PBEngineCalls* c, int by_default, const char* d) { if (c->set_desktop_sites) c->set_desktop_sites(by_default, d); }
+static inline void call_set_desktop_site(const PBEngineCalls* c, int64_t tab, int on) { if (c->set_desktop_site) c->set_desktop_site(tab, on); }
 static inline void call_set_secure_dns(const PBEngineCalls* c, int32_t mode, const char* t) { c->set_secure_dns(mode, t); }
 static inline void call_check_secure_dns(const PBEngineCalls* c, const char* t) { c->check_secure_dns(t); }
 static inline void call_resolve_host(const PBEngineCalls* c, int64_t id, const char* h) { c->resolve_host(id, h); }
@@ -466,6 +468,16 @@ func (e *nativeEngine) SetHTTP3Off(port int, domains []string) {
 	c := C.CString(strings.Join(domains, "\n"))
 	defer C.free(unsafe.Pointer(c))
 	C.call_set_http3_off(e.calls, C.int32_t(port), c)
+}
+
+func (e *nativeEngine) SetDesktopSites(byDefault bool, domains []string) {
+	c := C.CString(strings.Join(domains, "\n"))
+	defer C.free(unsafe.Pointer(c))
+	C.call_set_desktop_sites(e.calls, cbool(byDefault), c)
+}
+
+func (e *nativeEngine) SetDesktopSite(tab engine.TabID, on bool) {
+	C.call_set_desktop_site(e.calls, C.int64_t(tab), cbool(on))
 }
 
 func (e *nativeEngine) CheckSecureDNS(template string) {
@@ -1031,3 +1043,11 @@ func crossings() map[string]int {
 func PBFree(p unsafe.Pointer) { C.free(p) }
 
 func main() {}
+
+// cbool is a Go bool as the ABI's int.
+func cbool(v bool) C.int {
+	if v {
+		return 1
+	}
+	return 0
+}

@@ -44,6 +44,9 @@ func (a *App) registerActions(e engine.Engine) {
 	printing := add("page.print", "Print…", func() { e.Print(a.Tabs.ActiveID()) })
 	printing.Enabled = func() bool { return a.Tabs.Active().URL != "" }
 	add("find.open", "Find…", func() { a.finds.open(a.Tabs.Front()) })
+	desktop := add("page.desktopSite", "Desktop site", func() { a.toggleDesktopSite(e) })
+	desktop.Enabled = func() bool { return desktopSiteable(a.Tabs.Active()) }
+	desktop.Checked = func() bool { return a.Tabs.Active().Desktop }
 	add("find.next", "Find Next", func() { a.finds.step(a.Tabs.Front(), true) })
 	add("find.previous", "Find Previous", func() { a.finds.step(a.Tabs.Front(), false) })
 	add("window.new", "New Window", func() { a.NewWindow("") })

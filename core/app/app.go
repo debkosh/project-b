@@ -391,6 +391,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.startBlocking(e, cfg)
 	a.startTranslate(e, cfg)
 	a.startHTTP3(e)
+	a.startDesktopSites(e)
 	// A wrong clock's notice opens the OS's date and time settings, where the OS has one
 	// place for them: not Linux, whose desktop keeps its own (docs/cert-error-page.md).
 	if a.System.Desktop() == "" {
@@ -787,7 +788,8 @@ func (a *App) LoadProgressChanged(tab engine.TabID, progress float64) {
 	a.Tabs.HandleLoadProgressChanged(tab, progress)
 }
 
-func (a *App) PageCrashed(tab engine.TabID) { a.Tabs.HandlePageCrashed(tab) }
+func (a *App) PageCrashed(tab engine.TabID)          { a.Tabs.HandlePageCrashed(tab) }
+func (a *App) DesktopSite(tab engine.TabID, on bool) { a.Tabs.HandleDesktopSite(tab, on) }
 
 func (a *App) CertificateError(tab engine.TabID, e engine.CertificateError) bool {
 	return a.Tabs.HandleCertificateError(tab, e)

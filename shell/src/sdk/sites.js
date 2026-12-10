@@ -233,6 +233,12 @@ export const translateChoices = [
   { value: 'never', label: 'Never' },
 ];
 
+// The site's Desktop site, on Android (docs/desktop-site.md): Off, the default, or On.
+export const desktopChoices = [
+  { value: 'off', label: 'Off' },
+  { value: 'on', label: 'On' },
+];
+
 // siteTranslate is the site's Translate setting while its row is drawn, else null: while the
 // tab's page is in a language the person doesn't read (Go sends it a translate field), or
 // the site has a saved choice, Never.

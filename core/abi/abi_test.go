@@ -51,10 +51,11 @@ func (r *recorder) ContextMenu(tab engine.TabID, m engine.ContextMenu) {
 func (r *recorder) ScrollDirectionChanged(tab engine.TabID, down bool) {
 	r.note("scroll %d %v", tab, down)
 }
-func (r *recorder) TabFocused(tab engine.TabID)        { r.note("focused %d", tab) }
-func (r *recorder) PageCrashed(tab engine.TabID)       { r.note("crashed %d", tab) }
-func (r *recorder) CloseRequested(tab engine.TabID)    { r.note("close %d", tab) }
-func (r *recorder) ActivateRequested(tab engine.TabID) { r.note("activate %d", tab) }
+func (r *recorder) TabFocused(tab engine.TabID)           { r.note("focused %d", tab) }
+func (r *recorder) PageCrashed(tab engine.TabID)          { r.note("crashed %d", tab) }
+func (r *recorder) DesktopSite(tab engine.TabID, on bool) { r.note("desktop %d %v", tab, on) }
+func (r *recorder) CloseRequested(tab engine.TabID)       { r.note("close %d", tab) }
+func (r *recorder) ActivateRequested(tab engine.TabID)    { r.note("activate %d", tab) }
 func (r *recorder) Key(k engine.Key, phase engine.KeyPhase, in engine.Surface) bool {
 	r.note("key %d %d %d %d", k.Code, k.Mods, phase, in)
 	return k.Mods&engine.ModCmd != 0

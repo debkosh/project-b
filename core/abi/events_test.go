@@ -95,7 +95,8 @@ func (r *adapterRecorder) ScrollDirectionChanged(tab engine.TabID, down bool) {
 func (r *adapterRecorder) LoadProgressChanged(tab engine.TabID, progress float64) {
 	r.note(fmt.Sprintf("progress %.2f", progress))
 }
-func (r *adapterRecorder) PageCrashed(tab engine.TabID) { r.note("crashed") }
+func (r *adapterRecorder) PageCrashed(tab engine.TabID)          { r.note("crashed") }
+func (r *adapterRecorder) DesktopSite(tab engine.TabID, on bool) { r.note(fmt.Sprint("desktop ", on)) }
 func (r *adapterRecorder) FaviconChanged(tab engine.TabID, dataURL string) {
 	r.note("favicon " + dataURL)
 }

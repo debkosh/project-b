@@ -9,8 +9,8 @@ type ShellItem struct {
 	Action  string `json:"action,omitempty"`
 	Enabled bool   `json:"enabled,omitempty"`
 	Checked bool   `json:"checked,omitempty"`
-	// Checkable says the item has a check, on or off, as a list's choices do: the shell
-	// reads it out as a checkbox either way.
+	// Checkable says the item has a check, on or off, as Desktop site and a list's choices
+	// do: the shell reads it out as a checkbox either way.
 	Checkable bool        `json:"checkable,omitempty"`
 	Separator bool        `json:"separator,omitempty"`
 	Items     []ShellItem `json:"items,omitempty"`
@@ -56,7 +56,7 @@ func (m *Manager) shellItems(nodes []Node, scope, shell string, phone bool, top 
 		if n.Scope != "" {
 			s = n.Scope
 		}
-		if (n.Only != "" && n.Only != m.platform) || s == ScopeApp || s == ScopeKeys || (phone && n.Desktop) {
+		if !m.here(n) || s == ScopeApp || s == ScopeKeys || (phone && n.Desktop) {
 			continue
 		}
 		switch {
@@ -122,7 +122,7 @@ func (m *Manager) BarMenu(shell string) []ShellItem {
 	var out []ShellItem
 	var app []ShellItem
 	for _, n := range m.tree {
-		if n.Only != "" && n.Only != m.platform {
+		if !m.here(n) {
 			continue
 		}
 		items := m.barItems(n.Items, shell)
@@ -166,7 +166,7 @@ func (m *Manager) BarMenu(shell string) []ShellItem {
 func (m *Manager) barItems(nodes []Node, shell string) []ShellItem {
 	var out []ShellItem
 	for _, n := range nodes {
-		if n.Only != "" && n.Only != m.platform {
+		if !m.here(n) {
 			continue
 		}
 		switch {

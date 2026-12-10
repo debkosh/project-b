@@ -4,7 +4,7 @@ Every action a person can take, where the app offers it, and the tests that do i
 `tools/action_coverage.py` from the code; `tools/test.sh mock` fails while an action has no
 test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 
-**266 actions and messages, 258 with a test, 8 exempt with a reason, 0 with none; 28 of Go's actions done by no test of the real app.**
+**266 actions and messages, 258 with a test, 8 exempt with a reason, 0 with none; 29 of Go's actions done by no test of the real app.**
 
 ## Go's actions: the menu bar, keys and the shells' own menus
 
@@ -17,7 +17,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `app.hideOthers` Hide Others | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | exempt: macOS's own: AppKit hides the other apps |
 | `app.menuBar` Open the Menu Bar |  | **no** | `commands_test.go`, `menu-bar.cjs` |
 | `app.quit` Quit Project B | menu bar | **no** | `menu_test.go`, `barmenu_test.go`, `commands_test.go`, `shellmenu_test.go` and 2 more |
-| `app.settings` Settings… | menu bar, arshell, fxshell, mnshell, mwshell, pbshell, tmshell, mkshell | yes | `app_test.go`, `menu_test.go`, `no_window_test.go`, `settings_prepare_test.go` and 21 more |
+| `app.settings` Settings… | menu bar, arshell, fxshell, mnshell, mwshell, pbshell, tmshell, mkshell | yes | `app_test.go`, `menu_test.go`, `no_window_test.go`, `settings_prepare_test.go` and 22 more |
 | `app.showAll` Show All | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | exempt: macOS's own: AppKit shows the hidden apps |
 | `arshell.commandBar` Open Command Bar | menu bar, keys (arshell), arshell | yes | `app_test.go`, `settings.cjs`, `arshell.cjs`, `drive_first_app.py` |
 | `arshell.copyAddress` Copy Address | menu bar, keys (arshell, chrome, firefox, project-b), arshell | yes | `arshell.cjs`, `check_clipboard.py`, `drive_first_app.py` |
@@ -60,6 +60,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `nav.reload` Reload This Page | menu bar, keys (arshell, chrome, firefox, project-b), arshell, fxshell, mnshell, ui | yes | `menu_test.go`, `commands_test.go`, `settings.cjs`, `mwshell.cjs` and 1 more |
 | `nav.reloadHard` Force Reload This Page | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
 | `nav.stop` Stop | menu bar, keys (arshell, chrome, firefox, project-b), arshell, fxshell, mnshell, mwshell, mkshell | yes | `app_test.go`, `drive_first_app.py` |
+| `page.desktopSite` Desktop site | menu bar, mwshell, mkshell | **no** | `desktop_site_test.go`, `shellmenu_test.go` |
 | `page.print` Print… | menu bar, keys (arshell, chrome, firefox, project-b), mwshell, mkshell | **no** | `contextmenu_test.go`, `print_test.go`, `shellmenu_test.go`, `mwshell.cjs` |
 | `profile.picker` Profiles… | menu bar | yes | `barmenu_test.go`, `drive_first_app.py`, `check.py` |
 | `tab.close` Close Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, pbshell | yes | `commands_test.go`, `shellmenu_test.go`, `settings.cjs`, `shell-contract.cjs` and 3 more |
@@ -192,21 +193,20 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `openWorkspaceSettings` | mkshell, mwshell | **no** | `mwshell-holds.cjs` |
 | `passkeyDelete` | page:settings | **no** | `passkey-settings.cjs` |
 | `passkeysList` | page:settings | **no** | `passkey-settings.cjs` |
-| `passwordAt` | pbshell | **no** | `password_fill_test.go`, `password-fill.cjs` |
 | `passwordCopy` | page:settings | yes | `password_settings_test.go`, `password-settings.cjs`, `drive_android.py` |
 | `passwordDelete` | page:settings | **no** | `password_settings_test.go`, `password-settings.cjs` |
-| `passwordDismiss` | mwshell, pbshell | **no** | `password_fill_test.go`, `password-fill.cjs` |
-| `passwordGenerate` | mwshell, pbshell | yes | `password_fill_test.go`, `password-generate-mobile.cjs`, `password-generate.cjs`, `drive_android.py` and 1 more |
-| `passwordGenerateBack` | mwshell, pbshell | **no** | `password_fill_test.go`, `password-generate-mobile.cjs` |
-| `passwordGeneratePick` | mwshell, pbshell | yes | `password_fill_test.go`, `password-generate-mobile.cjs`, `password-generate.cjs`, `drive_android.py` and 1 more |
+| `passwordDismiss` | mwshell | **no** | `password_fill_test.go`, `password-fill.cjs` |
+| `passwordGenerate` | mwshell | yes | `password_fill_test.go`, `password-generate-mobile.cjs`, `password-generate.cjs`, `drive_android.py` and 1 more |
+| `passwordGenerateBack` | mwshell | **no** | `password_fill_test.go`, `password-generate-mobile.cjs` |
+| `passwordGeneratePick` | mwshell | yes | `password_fill_test.go`, `password-generate-mobile.cjs`, `password-generate.cjs`, `drive_android.py` and 1 more |
 | `passwordNeverRemove` | page:settings | **no** | `password-save.cjs` |
-| `passwordPick` | mwshell, pbshell | **no** | `password_fill_test.go`, `password-fill-mobile.cjs`, `password-fill.cjs` |
-| `passwordSaveAnswer` | mwshell, ui | yes | `password_fill_test.go`, `password-save-mobile.cjs`, `password-save.cjs`, `drive_android.py` |
-| `passwordSaveShow` | mwshell, ui | **no** | `password_fill_test.go`, `password-save-mobile.cjs`, `password-save.cjs` |
+| `passwordPick` | mwshell | **no** | `password_fill_test.go`, `password-fill-mobile.cjs`, `password-fill.cjs` |
+| `passwordSaveAnswer` | mwshell | yes | `password_fill_test.go`, `password-save-mobile.cjs`, `password-save.cjs`, `drive_android.py` |
+| `passwordSaveShow` | mwshell | **no** | `password_fill_test.go`, `password-save-mobile.cjs`, `password-save.cjs` |
 | `passwordShow` | page:settings | yes | `password_settings_test.go`, `password-settings.cjs`, `drive_android.py` |
 | `passwordsClosed` | page:settings | **no** | `password_settings_test.go`, `password-settings.cjs` |
 | `passwordsList` | page:settings | **no** | `password_settings_test.go`, `password-settings.cjs` |
-| `passwordsManage` | mwshell, pbshell, ui | yes | `password_fill_test.go`, `password-fill-mobile.cjs`, `password-fill.cjs`, `password-generate.cjs` and 4 more |
+| `passwordsManage` | mwshell | yes | `password_fill_test.go`, `password-fill-mobile.cjs`, `password-fill.cjs`, `password-generate.cjs` and 4 more |
 | `permissionAnswer` | mkshell | **no** | `sites_test.go` |
 | `ready` | mkshell, page:bookmarks, page:downloads, page:history, page:picker, page:report, page:settings, page:welcome | **no** | `events_test.go`, `app_test.go`, `bookmark_folders_test.go`, `bookmark_settings_test.go` and 11 more |
 | `recording` | page:settings | **no** | `app_test.go` |
@@ -220,7 +220,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `resetAction` | page:settings | **no** | `settings_messages_test.go` |
 | `resetProfile` | page:settings | **no** | `profile_test.go` |
 | `retryUpdate` | fxshell, page:settings | **no** | `settings_messages_test.go` |
-| `run` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `settings_prepare_test.go`, `check_clipboard.py`, `drive_first_app.py` |
+| `run` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `desktop_site_test.go`, `settings_prepare_test.go`, `check_clipboard.py` and 1 more |
 | `save` | page:report | **no** | `downloads_test.go`, `report_page_test.go`, `crash-report.cjs`, `download-details.cjs` |
 | `saveBookmark` | mkshell | **no** | `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs`, `pbshell-bookmarks.cjs` |
 | `search` | page:history | **no** | `pages_test.go` |
@@ -249,12 +249,12 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `shareLink` | page:history | **no** | `mwshell-holds.cjs` |
 | `shareText` | mkshell, mwshell | **no** | `suggest_test.go` |
 | `shown` | mkshell, page:picker | **no** | `app_test.go`, `picker_test.go` |
-| `sitePasswordCopy` | mwshell, ui | yes | `password_here_test.go`, `site-passwords-mobile.cjs`, `site-passwords.cjs`, `drive_first_app.py` |
-| `sitePasswordEdit` | mwshell, ui | yes | `password_here_test.go`, `site-passwords-mobile.cjs`, `site-passwords.cjs`, `drive_first_app.py` |
-| `sitePasswordSave` | mwshell, ui | yes | `password_here_test.go`, `site-passwords-mobile.cjs`, `site-passwords.cjs`, `drive_first_app.py` |
-| `sitePasswordShow` | mwshell, ui | yes | `password_here_test.go`, `site-passwords-mobile.cjs`, `site-passwords.cjs`, `drive_android.py` |
-| `sitePasswordsClosed` | mwshell, ui | **no** | `password_here_test.go`, `site-passwords-mobile.cjs`, `site-passwords.cjs` |
-| `sitePasswordsList` | mwshell, ui | yes | `password_here_test.go`, `site-passwords-mobile.cjs`, `site-passwords.cjs`, `drive_android.py` and 1 more |
+| `sitePasswordCopy` | mwshell | yes | `password_here_test.go`, `site-passwords-mobile.cjs`, `site-passwords.cjs`, `drive_first_app.py` |
+| `sitePasswordEdit` | mwshell | yes | `password_here_test.go`, `site-passwords-mobile.cjs`, `site-passwords.cjs`, `drive_first_app.py` |
+| `sitePasswordSave` | mwshell | yes | `password_here_test.go`, `site-passwords-mobile.cjs`, `site-passwords.cjs`, `drive_first_app.py` |
+| `sitePasswordShow` | mwshell | yes | `password_here_test.go`, `site-passwords-mobile.cjs`, `site-passwords.cjs`, `drive_android.py` |
+| `sitePasswordsClosed` | mwshell | **no** | `password_here_test.go`, `site-passwords-mobile.cjs`, `site-passwords.cjs` |
+| `sitePasswordsList` | mwshell | yes | `password_here_test.go`, `site-passwords-mobile.cjs`, `site-passwords.cjs`, `drive_android.py` and 1 more |
 | `siteTiles` | mkshell | **no** | exempt: not a person's action: the native shell asks Go for the letter tiles of the sites it is about to draw; drive_android's letter tile checks see the tiles it gets |
 | `sparkAdd` | page:settings | **no** | `sparks_messages_test.go` |
 | `sparkDuplicate` | page:settings | **no** | `sparks_messages_test.go` |
