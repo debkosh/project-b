@@ -3,6 +3,7 @@ package streams
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"time"
@@ -267,6 +268,37 @@ func (j *Job) fail(err error) {
 	j.c.Done(err)
 }
 
+// outcomes are the words the timeline gives each way a fetch ends.
+var outcomes = map[engine.FetchOutcome]string{
+	engine.FetchOK:         "done",
+	engine.FetchRefused:    "refused",
+	engine.FetchConnection: "the connection failed",
+	engine.FetchServer:     "the server answered an error",
+}
+
+// failed puts a part that failed in the timeline, so a report says how: the fetch's id,
+// which the engine's own line about it names with its network error; the server's host;
+// how it ended, with the server's status; which try it was; and what the request carried.
+// It goes as the page's own request for another site's file does (docs/video-streams.md,
+// "The fetch"): with no Origin, and with the page's origin as its Referer, or the page's
+// whole address where the server is the page's own.
+func (j *Job) failed(got engine.Fetched, address string, try int) {
+	host, referrer := address, "none"
+	at, err := url.Parse(address)
+	if err == nil {
+		host = at.Host
+	}
+	if page, err := url.Parse(j.c.Page); err == nil && page.Host != "" {
+		referrer = page.Scheme + "://" + page.Host + "/"
+		if at != nil && at.Scheme == page.Scheme && at.Host == page.Host {
+			page.Fragment = ""
+			referrer = page.String()
+		}
+	}
+	timeline.Warnf("streams: fetch %d from %s: %s, status %d, try %d of %d; sent with no Origin, Referer %s",
+		got.ID, host, outcomes[got.Outcome], got.Status, try, tries, referrer)
+}
+
 // fetch asks for one address into a file of the job's folder. again is what puts the
 // request back in line when a pause stops it.
 func (j *Job) fetch(address, span, name string, from engine.AddressSpace, again func(), done func(path string, got engine.Fetched)) {
@@ -285,6 +317,9 @@ func (j *Job) fetch(address, span, name string, from engine.AddressSpace, again 
 			reason := "connection"
 			if got.Outcome == engine.FetchServer {
 				reason = "server"
+			}
+			if got.Outcome != engine.FetchOK {
+				j.failed(got, address, j.attempts[address+" "+span]+1)
 			}
 			switch {
 			case got.Outcome == engine.FetchOK:
