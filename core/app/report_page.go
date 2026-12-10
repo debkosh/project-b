@@ -3,9 +3,11 @@ package app
 import (
 	"encoding/json"
 	"runtime"
+	"strings"
 	"time"
 
 	"projectb/crash"
+	"projectb/downloads"
 	"projectb/engine"
 	"projectb/report"
 	"projectb/securedns"
@@ -60,6 +62,47 @@ func (r *reportPages) details(tab engine.TabID, kind string) {
 	}
 	r.open(w, &reportFor{title: "Report: " + r.a.Tabs.NoticeTitle(tab), failure: &f, pending: true,
 		text: r.failureText(f, "(reading the net log)")})
+}
+
+// downloadDetails opens the report of a download that failed, from its row's Report: the
+// download, the platform, and the timelines, where a fetch that failed says why with its
+// network error (docs/crash-and-error-reports.md). One that isn't failed has none.
+func (r *reportPages) downloadDetails(w engine.WindowID, id int) {
+	for _, d := range r.a.Downloads.List() {
+		if d.ID != id || d.State != "failed" {
+			continue
+		}
+		sections := []crash.Section{{Title: "The failed download", Text: downloadText(d)}}
+		if r.a.Crash.System != nil {
+			sections = append(sections, r.a.Crash.System()...)
+		}
+		sections = append(sections, r.a.Crash.Timelines()...)
+		r.open(w, &reportFor{title: "Report: Couldn't download " + d.Name, text: crash.Format("report of a failed download", sections)})
+		return
+	}
+}
+
+// downloadText is what a report says of a failed download.
+func downloadText(d downloads.Item) string {
+	kind := "a file"
+	if d.Stream != "" {
+		kind = "a streamed video (" + d.Stream + "), saved as one MP4"
+	}
+	why := whyFailed[d.Reason]
+	if why == "" {
+		why = "unknown"
+	}
+	lines := []string{
+		"Name: " + d.Name,
+		"Address: " + d.URL,
+		"From the page: " + d.Referrer,
+		"Kind: " + kind,
+		"Failed: " + why + " (" + d.Reason + ")",
+	}
+	if d.Started > 0 {
+		lines = append(lines, "Started: "+time.Unix(d.Started, 0).UTC().Format(time.DateTime)+" UTC")
+	}
+	return strings.Join(lines, "\n")
 }
 
 // crashDetails opens the report of the last run's crash, from the app's crash notice.

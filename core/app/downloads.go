@@ -29,7 +29,11 @@ func (a *App) downloadsShellPart(e engine.Engine) shell.Part {
 					Action string `json:"action"`
 				}
 				json.Unmarshal(msg, &r)
-				a.Downloads.Act(r.ID, r.Action)
+				if r.Action == "report" {
+					a.reportPages.downloadDetails(w, r.ID)
+				} else {
+					a.Downloads.Act(r.ID, r.Action)
+				}
 			case "downloadAgain":
 				// The answer to a download of a file the list has already (download_again.go).
 				var r struct {

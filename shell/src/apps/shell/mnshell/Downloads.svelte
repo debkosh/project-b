@@ -133,7 +133,7 @@
                 <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m2 2 6 6M8 2 2 8" /></svg>
               </button>
             </div>
-            {#if opened.has(d.id)}<DownloadDetails {d} id="download-details-{d.id}" />{/if}
+            {#if opened.has(d.id)}<DownloadDetails {d} id="download-details-{d.id}" why={status(d).replace(/^Failed:? ?/, '')} />{/if}
           </li>
         {/each}
       </ul>

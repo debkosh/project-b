@@ -6,6 +6,8 @@ const paths = {
   back: 'M15 5l-7 7 7 7',
   search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20',
   more: 'M12 5.5h.01M12 12h.01M12 18.5h.01',
+  // Report, on a failed download's sheet only; never an error's mark.
+  report: 'M4 5h16v11h-9l-4 3.5V16H4zM12 8v3.5M12 13.75h.01',
   close: 'M7 7l10 10M17 7L7 17',
   file: 'M7 3.5h6.5L18 8v12.5H7zM13.5 3.5V8H18',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01',

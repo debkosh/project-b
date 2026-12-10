@@ -33,7 +33,7 @@ const rules = {
   14: 'Before Go\'s data comes it draws a splash of its own, marked aria-busy="true", with none of its controls; when the data comes the splash goes and the UI shows',
   15: 'A page\'s alert, confirm and prompt show as an alertdialog with Go\'s buttons by name, a prompt with a field; the answer reaches the page; another tab shown hides it, and back shows it',
   16: 'On a desktop, a right click in a page opens a menu of Go\'s actions there; choosing one makes Go do it; Escape, or a press outside, closes it',
-  17: 'A control named Downloads shows once there is a download, and opens a list of them by file name, in the shell or in the Downloads page, a finished one with Show in Finder (on a phone, Show in Downloads, which may be in its ⋮), and Details, its whole address with Copy link (on a phone, Copy link in its ⋮)',
+  17: 'A control named Downloads shows once there is a download, and opens a list of them by file name, in the shell or in the Downloads page, a finished one with Show in Finder (on a phone, Show in Downloads, which may be in its ⋮), and Details, its whole address with Copy link (on a phone, Copy link in its ⋮); a failed one with Report in its Details (on a phone, in its ⋮), which opens the Report page',
   18: 'A new tab has nothing loaded: New Tab shows one, active, and the shell draws its new tab where the page goes, as its own; closing the last tab closes the window',
   19: 'For one of our tabs, it shows the page\'s title where the address goes, with a way to close the tab, and no field to type in',
   20: 'The find key (on a phone, the menu) opens a text box named Find in page with the keyboard in it; typing searches and shows the count; Enter shows the next match; Escape (a phone\'s back key) closes it',
@@ -1057,6 +1057,37 @@ const noNoticeYet = {
         rule(17, `finished, it has ${reveal}`, await until(async () => (await holder.getByRole('button', { name: reveal }).count()) === 1));
         await holder.getByRole('button', { name: reveal }).click();
         rule(17, `${reveal} makes Go show the file`, await until(async () => (await regions()).shown?.length > 0));
+        // A failed one has Report, which opens the Report page with why it failed
+        // (docs/crash-and-error-reports.md): in its Details, or on a phone in its ⋮.
+        await fire('download', 'https://contract.test/files/broken.zip');
+        await fire('downloadsStall');
+        await fire('downloadsFail');
+        const failedIn = (scope) => scope.getByRole('listitem', { name: 'broken.zip' });
+        let failed = null;
+        await until(async () => {
+          failed = (await failedIn(ui).isVisible()) ? failedIn(ui) : (await failedIn(page.frameLocator('iframe.our-page[data-page="downloads"]')).isVisible()) ? failedIn(page.frameLocator('iframe.our-page[data-page="downloads"]')) : null;
+          return failed !== null && (await failed.innerText()).includes('Failed');
+        });
+        let report = null;
+        if (failed) {
+          const failedActions = failed.getByRole('button', { name: 'Actions for broken.zip' });
+          if (await failedActions.count()) {
+            await failedActions.click();
+            report = page.frameLocator('iframe.our-page[data-page="downloads"]').getByRole('dialog', { name: 'broken.zip' }).getByRole('button', { name: 'Report' });
+          } else {
+            await failed.getByRole('button', { name: 'Details of broken.zip' }).click();
+            report = failed.locator('dl').getByRole('button', { name: 'Report' });
+          }
+        }
+        rule(17, `a failed one has Report${shell.phone ? ' in its ⋮' : ' in its Details'}`, !!report && await until(async () => (await report.count()) === 1));
+        if (report && await report.count()) {
+          await report.click();
+          rule(17, 'which opens the Report page', await until(async () => (await regions()).report > 0));
+          if ((await regions()).report > 0) {
+            await fetch(`${lib.base}/report/send?tab=${(await regions()).report}`, { method: 'POST', body: JSON.stringify({ t: 'close' }) });
+            await until(async () => (await regions()).report === 0);
+          }
+        }
         // The page closes as any tab; the shell's list with Escape.
         const downloadsTab = (await regions()).tabs.find((t) => t.page === 'downloads');
         if (downloadsTab) {

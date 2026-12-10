@@ -20,6 +20,14 @@ device, and goes no further unless the person shares or saves the report.
   phone and the Mac), **Share**; then the report, monospace, wrapping. On a phone its bar
   has ←, which leaves it as the back key does. A window has one Report tab, showing the
   report last asked for.
+- **A failed download has Report:** on a phone a row in its ⋮ sheet, before Remove from
+  list, with its own icon (a speech bubble with "!", for Report only); elsewhere a Failed
+  line in its Details, why in words, then a quiet Report button. It opens the Report page,
+  "Report: Couldn't download <name>": the download, its address, the page it came from, why
+  it failed, the platform, and the ends of this run's and the last run's timelines, where a
+  fetch that failed says its network error. The download bar keeps only Retry. Before, a
+  failed download offered no report, and only a crash's carried the timeline, so a phone
+  could not say why a stream failed (2026-12-10).
 - **A crash's report** holds everything the crash report held before, and now also the
   newest failed loads and crashpad's newest crash dumps, read as text.
 

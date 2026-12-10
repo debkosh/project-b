@@ -192,6 +192,8 @@ func (p *ourPages) handle(tab engine.TabID, page engine.Page, msg []byte) {
 		if m.Action == "share" {
 			// The system's share sheet, on the page's window.
 			p.a.Downloads.Share(m.ID, p.a.Tabs.WindowOf(tab))
+		} else if m.Action == "report" {
+			p.a.reportPages.downloadDetails(p.a.Tabs.WindowOf(tab), m.ID)
 		} else {
 			p.a.Downloads.Act(m.ID, m.Action)
 		}

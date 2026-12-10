@@ -219,6 +219,42 @@ func TestAFailedDownloadCanBeRetriedAndItsLinkCopied(t *testing.T) {
 	}
 }
 
+// A failed download's Report opens the Report tab with its report: the download, why it
+// failed, and the timeline's end, where a fetch that failed says why; a phone sends no other
+// (docs/crash-and-error-reports.md).
+func TestAFailedDownloadsReportOpensTheReportTab(t *testing.T) {
+	r := startDownloading(t, t.TempDir(), t.TempDir())
+	defer r.stop()
+	r.visit("https://a.test/page")
+	r.show(1)
+	r.e.Fire(1, 0, "download", "https://a.test/big.iso")
+	list := r.downloads(func(l []any) bool { return len(l) == 1 && first(l)["state"] == "progress" })
+	id := first(list)["id"]
+	r.e.Fire(1, 0, "downloadsFail", "")
+	r.downloads(func(l []any) bool { return len(l) == 1 && first(l)["state"] == "failed" })
+
+	r.shell(fmt.Sprintf(`{"t":"downloadAction","id":%v,"action":"report"}`, id))
+	var report engine.TabID
+	waitUntil(t, "the Report tab", func() bool {
+		r.e.Post(func() { report = r.a.Tabs.PageIn(1, "report") })
+		r.e.Settle()
+		return report != 0
+	})
+	got, stop := r.e.PageFeed(report).Subscribe()
+	defer stop()
+	r.e.Post(func() { r.a.PageMessage(report, "report", []byte(`{"t":"ready"}`)) })
+	m := r.waitOn(got, func(m map[string]any) bool { return m["t"] == "report" })
+	if m["title"] != "Report: Couldn't download big.iso" {
+		t.Errorf("title %v", m["title"])
+	}
+	text := m["text"].(string)
+	for _, want := range []string{"report of a failed download", "Name: big.iso", "Address: https://a.test/big.iso", "Kind: a file", "Failed: ", "== This run's timeline, its end"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the report lacks %q:\n%s", want, text)
+		}
+	}
+}
+
 // One cancelled, or failed in an earlier run, starts over as a new download of its address,
 // in the same row and under the same name.
 func TestACancelledDownloadStartsOverOnRetry(t *testing.T) {
