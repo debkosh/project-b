@@ -35,12 +35,33 @@ namespace project_b {
 
 namespace {
 
-std::map<int64_t, std::unique_ptr<network::SimpleURLLoader>>& Running() {
-  static base::NoDestructor<
-      std::map<int64_t, std::unique_ptr<network::SimpleURLLoader>>>
-      running;
+// What a fetch asks, kept while it runs, so a fetch CORS refuses can be asked again.
+struct Asked {
+  GURL page;
+  GURL url;
+  base::FilePath path;
+  std::string range;
+  int32_t from = PB_SPACE_ANY;
+  scoped_refptr<network::SharedURLLoaderFactory> factory;
+  // Asked as the page's own player asks for the parts of its video: a CORS request from
+  // the page's origin, which carries that origin as its Origin, cookies only to the
+  // page's own site. Media Source players fetch so, as they read the bytes; a video host
+  // may refuse any other request for them. False for the person's own request, with no
+  // page, and for a fetch asked again after CORS refused it.
+  bool cors = false;
+};
+
+struct Fetching {
+  std::unique_ptr<network::SimpleURLLoader> loader;
+  Asked asked;
+};
+
+std::map<int64_t, Fetching>& Running() {
+  static base::NoDestructor<std::map<int64_t, Fetching>> running;
   return *running;
 }
+
+void Start(int64_t id, Asked asked);
 
 network::mojom::IPAddressSpace SpaceOf(int32_t from) {
   switch (from) {
@@ -84,8 +105,9 @@ void Tell(int64_t id,
   hooks::Fire(PB_EVENT_FETCHED, args);
 }
 
-// The network service's own refusals of a server more private than the asker.
-bool RefusedAsLocal(const network::SimpleURLLoader& loader) {
+// The network service's own refusals of a server more private than the asker, and of an
+// address that isn't the web's, by their network errors.
+bool RefusedAsLocalByNet(const network::SimpleURLLoader& loader) {
   switch (loader.NetError()) {
     case net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS:
     case net::ERR_CACHED_IP_ADDRESS_SPACE_BLOCKED_BY_LOCAL_NETWORK_ACCESS_POLICY:
@@ -95,9 +117,16 @@ bool RefusedAsLocal(const network::SimpleURLLoader& loader) {
     case net::ERR_DISALLOWED_URL_SCHEME:
       return true;
     default:
-      return loader.CompletionStatus() &&
-             loader.CompletionStatus()->cors_error_status.has_value();
+      return false;
   }
+}
+
+// Those, or a CORS error in a request that wasn't asked as CORS, as the local network
+// checks give.
+bool RefusedAsLocal(const network::SimpleURLLoader& loader) {
+  return RefusedAsLocalByNet(loader) ||
+         (loader.CompletionStatus() &&
+          loader.CompletionStatus()->cors_error_status.has_value());
 }
 
 void Fetched(int64_t id, base::FilePath file) {
@@ -105,8 +134,24 @@ void Fetched(int64_t id, base::FilePath file) {
   if (it == Running().end()) {
     return;
   }
-  std::unique_ptr<network::SimpleURLLoader> loader = std::move(it->second);
+  std::unique_ptr<network::SimpleURLLoader> loader = std::move(it->second.loader);
+  Asked asked = std::move(it->second.asked);
   Running().erase(it);
+  // A server that doesn't answer a CORS request as one, or a redirect to one, is asked
+  // again as a page's plain request for another site's file, as before: what it serves to
+  // any page it serves to us. The network service's refusal of a more private server is
+  // not CORS's, and stands.
+  if (file.empty() && asked.cors && loader->CompletionStatus() &&
+      loader->CompletionStatus()->cors_error_status.has_value() &&
+      !RefusedAsLocalByNet(*loader)) {
+    LOG(WARNING) << "fetch " << id << " from " << asked.url.host()
+                 << ": CORS refused it ("
+                 << loader->CompletionStatus()->cors_error_status->cors_error
+                 << "), asked again with no Origin";
+    asked.cors = false;
+    Start(id, std::move(asked));
+    return;
+  }
   const network::mojom::URLResponseHead* head = loader->ResponseInfo();
   int status = 0;
   int32_t space = PB_SPACE_PUBLIC;
@@ -133,7 +178,10 @@ void Fetched(int64_t id, base::FilePath file) {
     // about the same fetch (core/streams) names it by its id.
     LOG(WARNING) << "fetch " << id << " from " << loader->GetFinalURL().host()
                  << ": " << net::ErrorToShortString(loader->NetError())
-                 << ", status " << status;
+                 << ", status " << status << ", asked "
+                 << (asked.cors ? "as CORS, with Origin " +
+                                      url::Origin::Create(asked.page).Serialize()
+                                : std::string("with no Origin"));
   }
   Tell(id, result, status, space, loader->GetFinalURL().spec(), mime_type, name);
 }
@@ -152,16 +200,37 @@ void Fetch(int64_t id,
          std::string());
     return;
   }
+  Asked asked;
+  asked.page = page;
+  asked.url = url;
+  asked.path = path;
+  asked.range = range;
+  asked.from = from;
+  asked.factory = partition->GetURLLoaderFactoryForBrowserProcess();
+  asked.cors = page.is_valid();
+  Start(id, std::move(asked));
+}
+
+namespace {
+
+void Start(int64_t id, Asked asked) {
   auto request = std::make_unique<network::ResourceRequest>();
-  request->url = url;
-  // As a page's own request for a file of another site: no CORS is asked of the server,
-  // and the cookies that go are the ones Chromium would send from that page.
-  request->mode = network::mojom::RequestMode::kNoCors;
-  request->credentials_mode = network::mojom::CredentialsMode::kInclude;
+  request->url = asked.url;
+  const GURL& page = asked.page;
+  if (asked.cors) {
+    // As the page's player asks: its origin as the Origin, cookies to its own site only.
+    request->mode = network::mojom::RequestMode::kCors;
+    request->credentials_mode = network::mojom::CredentialsMode::kSameOrigin;
+  } else {
+    // As a page's own request for a file of another site: no CORS is asked of the server,
+    // and the cookies that go are the ones Chromium would send from that page.
+    request->mode = network::mojom::RequestMode::kNoCors;
+    request->credentials_mode = network::mojom::CredentialsMode::kInclude;
+  }
   // The person's own request is the address's own first party.
-  const url::Origin origin = url::Origin::Create(page.is_valid() ? page : url);
+  const url::Origin origin = url::Origin::Create(page.is_valid() ? page : asked.url);
   const net::SiteForCookies site =
-      net::SiteForCookies::FromUrl(page.is_valid() ? page : url);
+      net::SiteForCookies::FromUrl(page.is_valid() ? page : asked.url);
   request->site_for_cookies = site;
   network::ResourceRequest::TrustedParams trusted;
   trusted.isolation_info = net::IsolationInfo::Create(
@@ -172,17 +241,18 @@ void Fetch(int64_t id,
     request->referrer_policy =
         net::ReferrerPolicy::REDUCE_GRANULARITY_ON_TRANSITION_CROSS_ORIGIN;
   }
-  if (from != PB_SPACE_ANY) {
+  if (asked.from != PB_SPACE_ANY) {
     auto state = network::mojom::ClientSecurityState::New();
     state->is_web_secure_context = false;
-    state->ip_address_space = SpaceOf(from);
+    state->ip_address_space = SpaceOf(asked.from);
     state->local_network_access_request_policy =
         network::mojom::LocalNetworkAccessRequestPolicy::kBlock;
     trusted.client_security_state = std::move(state);
   }
   request->trusted_params = std::move(trusted);
-  if (!range.empty()) {
-    request->headers.SetHeader(net::HttpRequestHeaders::kRange, "bytes=" + range);
+  if (!asked.range.empty()) {
+    request->headers.SetHeader(net::HttpRequestHeaders::kRange,
+                               "bytes=" + asked.range);
   }
   // Linux and Windows want every request to say why it is made; the Mac doesn't yet.
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
@@ -192,10 +262,13 @@ void Fetch(int64_t id,
 #endif
   auto loader = network::SimpleURLLoader::Create(std::move(request), annotation);
   network::SimpleURLLoader* raw = loader.get();
-  Running()[id] = std::move(loader);
-  raw->DownloadToFile(partition->GetURLLoaderFactoryForBrowserProcess().get(),
-                      base::BindOnce(&Fetched, id), path);
+  network::SharedURLLoaderFactory* factory = asked.factory.get();
+  const base::FilePath path = asked.path;
+  Running()[id] = Fetching{std::move(loader), std::move(asked)};
+  raw->DownloadToFile(factory, base::BindOnce(&Fetched, id), path);
 }
+
+}  // namespace
 
 void CancelFetch(int64_t id) {
   Running().erase(id);

@@ -792,8 +792,7 @@ func TestAPieceThatFailsWaitsLongerEachTime(t *testing.T) {
 }
 
 // Each part that fails says so in the timeline, for a report: the server's host, how it
-// ended, the try, and what its request carried, no Origin and the page's origin as its
-// Referer, which a video host may look at.
+// ended and the try; the engine's line for the same fetch says how it was asked.
 func TestAPartThatFailsSaysHowInTheTimeline(t *testing.T) {
 	r := newRig(t)
 	r.drop["/ts/piece1.ts"] = 2
@@ -810,8 +809,8 @@ func TestAPartThatFailsSaysHowInTheTimeline(t *testing.T) {
 	}
 	host := strings.TrimPrefix(r.server.URL, "http://")
 	want := []string{
-		" from " + host + ": the connection failed, status 0, try 1 of 8; sent with no Origin, Referer https://video.test/",
-		" from " + host + ": the connection failed, status 0, try 2 of 8; sent with no Origin, Referer https://video.test/",
+		" from " + host + ": the connection failed, status 0, try 1 of 8",
+		" from " + host + ": the connection failed, status 0, try 2 of 8",
 	}
 	if !reflect.DeepEqual(lines, want) {
 		t.Fatalf("timeline %q", lines)
