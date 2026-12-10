@@ -22,10 +22,15 @@
     previous.remove();
   }
 
-  const VIDEO_EXT_RE = /\.(mp4|m4v|webm|ogv|ogg|mov|m3u8|mpd)(?:[?#]|$)/i;
+  // A video file or a stream's playlist, by its file's ending: the last part of its
+  // address's path, or the one before a closing slash, as some hosts write "/123.mp4/".
+  const VIDEO_EXT_RE = /\.(mp4|m4v|webm|ogv|ogg|mov|m3u8|mpd)$/i;
+  // A path with no file ending that names a playlist, as "/hls/master", "/playlist" or
+  // "/Manifest(format=m3u8-aapl)" do: a stream only once the spark has read it as one.
+  const NAMED_PLAYLIST_RE = /(?:^|[\/_.-])(manifest|playlist|master)(?:$|[\/(_.-])/i;
   const URL_LIKE_RE = /https?:(?:\\?\/|\\u002f){2}[^\s"'<>]+/gi;
-  // A playlist of a streamed video, HLS's or DASH's, by its address's path.
-  const PLAYLIST_RE = /\.(m3u8|mpd)(?![a-z0-9])/i;
+  // A playlist of a streamed video, HLS's or DASH's, by its file's ending (fileOf).
+  const PLAYLIST_RE = /\.(m3u8|mpd)$/i;
   // A piece of a streamed video, by its address's path.
   const PIECE_RE = /\.(ts|m4s|m4v|m4a|mp4|aac|cmfv|cmfa)$/i;
 
@@ -121,20 +126,29 @@
     }
   }
 
+  // The last part of an address's path that names a file: the last, or the one before a
+  // closing slash. '' when the address can't be read.
+  function fileOf(url) {
+    try {
+      const parts = new URL(url).pathname.split('/');
+      return decodeURIComponent(parts.pop() || parts.pop() || '');
+    } catch {
+      return '';
+    }
+  }
+
+  // Whether an address is a video by its file's ending: a video file, or a stream's
+  // playlist. Nothing else is: not a page, a web app's manifest, a script, its data or its
+  // style, whatever words its address holds.
   function looksVideoLike(url) {
-    if (!url) return false;
+    return VIDEO_EXT_RE.test(fileOf(url));
+  }
 
-    const lower = url.toLowerCase();
-
-    return (
-      VIDEO_EXT_RE.test(lower) ||
-      lower.includes('.mp4') ||
-      lower.includes('.m3u8') ||
-      lower.includes('/video/') ||
-      lower.includes('video.mp4') ||
-      lower.includes('manifest') ||
-      lower.includes('playlist')
-    );
+  // Whether an address may be a stream's playlist that its ending doesn't show: a file with
+  // no ending that names a playlist. The spark reads it, and shows it only as what it reads.
+  function mayBePlaylist(url) {
+    const file = fileOf(url);
+    return !!file && !/\.[a-z0-9]{1,12}$/i.test(file.replace(/\(.*\)$/, '')) && NAMED_PLAYLIST_RE.test(file);
   }
 
   // The address Project B saves as a download from this page: the file's, its fragment
@@ -284,12 +298,20 @@
   }
 
   // video is the element the source is of, when one is: its video, or the link to it.
-  // episode is the episode the page's data says it is, when it says.
-  function addSource(map, rawUrl, label, priority, requireVideoLike = true, video = null, episode = '') {
+  // episode is the episode the page's data says it is, when it says. need says what the
+  // address must be: ANY for a video's own source, which is one whatever its address;
+  // FILE for an address that must be a video by its ending (looksVideoLike); PROBE for one
+  // a player's settings or the page's description name, which may also be a playlist its
+  // ending doesn't show (mayBePlaylist), offered only once read as one.
+  const ANY = 0;
+  const FILE = 1;
+  const PROBE = 2;
+  function addSource(map, rawUrl, label, priority, need = FILE, video = null, episode = '') {
     const url = normalizeUrl(rawUrl);
 
     if (!url) return;
-    if (requireVideoLike && !looksVideoLike(url)) return;
+    const probe = need === PROBE && !looksVideoLike(url) && mayBePlaylist(url);
+    if (need !== ANY && !looksVideoLike(url) && !probe) return;
 
     const key = url;
 
@@ -300,6 +322,7 @@
         priority,
         video,
         episode,
+        probe,
       });
     } else {
       const existing = map.get(key);
@@ -307,17 +330,18 @@
       existing.priority = Math.max(existing.priority, priority);
       existing.video = existing.video || video;
       existing.episode = existing.episode || episode;
+      existing.probe = existing.probe && probe;
     }
   }
 
   function collectFromVideo(map, video, label, priority) {
     if (!video || video.closest?.(`#${ROOT_ID}`)) return;
 
-    addSource(map, video.currentSrc, `${label}: currentSrc`, priority + 5, false, video);
-    addSource(map, video.src, `${label}: src`, priority + 4, false, video);
+    addSource(map, video.currentSrc, `${label}: currentSrc`, priority + 5, ANY, video);
+    addSource(map, video.src, `${label}: src`, priority + 4, ANY, video);
 
     video.querySelectorAll('source[src]').forEach((source) => {
-      addSource(map, source.src || source.getAttribute('src'), `${label}: <source>`, priority + 3, false, video);
+      addSource(map, source.src || source.getAttribute('src'), `${label}: <source>`, priority + 3, ANY, video);
     });
 
     [
@@ -330,7 +354,7 @@
       'data-hls',
       'data-dash',
     ].forEach((attr) => {
-      addSource(map, video.getAttribute(attr), `${label}: ${attr}`, priority + 1, true, video);
+      addSource(map, video.getAttribute(attr), `${label}: ${attr}`, priority + 1, PROBE, video);
     });
   }
 
@@ -357,15 +381,16 @@
       collectFromVideo(map, video, 'generic <video>', 80);
     });
 
+    // A <source> outside a video, as an audio's or a picture's, is a video only by its ending.
     document.querySelectorAll('source[src]').forEach((source) => {
       if (source.closest?.(`#${ROOT_ID}`)) return;
-      addSource(map, source.src || source.getAttribute('src'), 'generic <source>', 75, false);
+      addSource(map, source.src || source.getAttribute('src'), 'generic <source>', 75, source.closest('video') ? ANY : FILE);
     });
 
     // 3. Links that look like video files/playlists.
     document.querySelectorAll('a[href]').forEach((a) => {
       if (a.closest?.(`#${ROOT_ID}`)) return;
-      addSource(map, a.href || a.getAttribute('href'), 'page link', 55, true, a);
+      addSource(map, a.href || a.getAttribute('href'), 'page link', 55, FILE, a);
     });
 
     // 4. Common media-related attributes.
@@ -389,7 +414,7 @@
       attrs.forEach((attr) => {
         const value = el.getAttribute?.(attr);
         if (value) {
-          addSource(map, value, `attribute ${attr}`, 45, true);
+          addSource(map, value, `attribute ${attr}`, 45, FILE);
         }
       });
     });
@@ -399,7 +424,7 @@
       const text = script.textContent || '';
       // Each with the episode its object says it is, if it says.
       for (const m of text.matchAll(URL_LIKE_RE)) {
-        addSource(map, m[0], 'inline script/player config', 35, true, null, episodeNear(text, m.index, m[0].length));
+        addSource(map, m[0], 'inline script/player config', 35, PROBE, null, episodeNear(text, m.index, m[0].length));
       }
     });
 
@@ -407,7 +432,7 @@
     document.querySelectorAll('meta[property^="og:video"], meta[name^="og:video"]').forEach((meta) => {
       const what = meta.getAttribute('property') || meta.getAttribute('name');
       if (what === 'og:video' || what === 'og:video:url' || what === 'og:video:secure_url') {
-        addSource(map, meta.getAttribute('content'), 'og:video', 60, true);
+        addSource(map, meta.getAttribute('content'), 'og:video', 60, PROBE);
       }
     });
     document.querySelectorAll('script[type="application/ld+json"]').forEach((script) => {
@@ -425,7 +450,7 @@
         }
         const type = [].concat(node['@type'] || []);
         if (type.includes('VideoObject') && typeof node.contentUrl === 'string') {
-          addSource(map, node.contentUrl, 'VideoObject contentUrl', 60, true);
+          addSource(map, node.contentUrl, 'VideoObject contentUrl', 60, PROBE);
         }
         Object.values(node).forEach((value) => walk(value, depth + 1));
       };
@@ -435,11 +460,11 @@
     // 7. Every playlist the page loaded, its player's own fetches among them: most sites
     // play a stream through their own script, and its address is nowhere in the page.
     noteLoaded(performance.getEntriesByType('resource'));
-    state.loaded.forEach((url) => addSource(map, url, 'loaded by the page', 90, false));
+    state.loaded.forEach((url) => addSource(map, url, 'loaded by the page', 90, ANY));
 
-    // A stream's playlist is read, to say what it is.
+    // A stream's playlist is read, to say what it is, and so is one its ending doesn't show.
     map.forEach((item) => {
-      if (isPlaylist(item.url)) readStream(item.url);
+      if (isPlaylist(item.url) || item.probe) readStream(item.url);
     });
 
     const main = mainVideo();
@@ -452,6 +477,7 @@
         // The episode its address, its element or the page's data names, or ''.
         episode: episodeOf(item.url) || episodeOfElement(item.video) || item.episode,
         video: item.video,
+        probe: item.probe,
       }))
       .sort((a, b) => b.priority - a.priority);
 
@@ -461,11 +487,7 @@
   // ---- Streams ----
 
   function isPlaylist(url) {
-    try {
-      return PLAYLIST_RE.test(new URL(url).pathname);
-    } catch {
-      return false;
-    }
+    return PLAYLIST_RE.test(fileOf(url));
   }
 
   function isPiece(url) {
@@ -663,6 +685,8 @@
     readList(url).then((list) => {
       if (!list) return settle('unknown');
       if (list.expired) return settle('unknown');
+      // Read as a playlist, HLS's or DASH's.
+      info.read = true;
       if (list.protected) return settle('protected');
       if (list.whole) {
         // DASH: one playlist for every quality, which the browser saves at its best, or at
@@ -730,8 +754,9 @@
   const ATTR_QUALITY_RE = new RegExp(`(?:^|[^0-9])(${HEIGHTS})(?:p|[^0-9]|$)`, 'i');
   const QUALITY_ATTRS = ['size', 'res', 'label', 'title', 'data-res', 'data-quality', 'data-label'];
 
-  function isStream(url) {
-    return /\.(m3u8|mpd)(?:[?#]|$)/i.test(url) || url.toLowerCase().includes('.m3u8');
+  // A row's stream: a playlist by its ending, or one read as a playlist (mayBePlaylist).
+  function isStream(source) {
+    return isPlaylist(source.url) || !!source.probe;
   }
 
   // What a stream's row says under its name when it has no Download.
@@ -791,8 +816,11 @@
     // of its own: the master's row offers it.
     const named = new Set();
     state.streams.forEach((info) => info.names.forEach((url) => named.add(url)));
-    const rows = sources.filter((source) => !named.has(source.url)).map((source, index) => {
-      const stream = isStream(source.url);
+    // An address that may be a playlist is a row only once read as one: never a page, a
+    // web app's manifest or a script that a word in its address made look like one.
+    const shown = sources.filter((source) => !named.has(source.url) && (!source.probe || state.streams.get(source.url)?.read));
+    const rows = shown.map((source, index) => {
+      const stream = isStream(source);
       // A stream is a video to the person, as a file is: "Video", with its quality when known.
       const type = stream ? 'Video' : typeName(source.url);
       const info = state.streams.get(source.url);
