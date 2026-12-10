@@ -77,6 +77,11 @@ OUT = os.path.join(ROOT, "build/real")
 # folder per driver, by the script run (drive_first_app, drive_extensions, ...): test.sh app
 # runs them one after another, and each run empties only its own.
 NETLOGS = os.path.join(ROOT, "build/real-netlogs", os.path.splitext(os.path.basename(sys.argv[0]))[0])
+# Each run's downloads go to a folder of its own, never the person's Downloads folder: the
+# real app saved there, so a drive under amarit read and removed files in ~/Downloads, and
+# macOS put "amarit would like to access files in your Downloads folder" over the desktop,
+# where it can take a part's key presses (gate-fr, 2026-12-10). App sets it in each profile.
+DOWNLOADS = tempfile.mkdtemp(prefix="pb-downloads-")
 BAR_Y = 26  # The middle of the top row, where the window buttons centre.
 BLOCKED = "blocked.test"
 # A blocked host that resolves, to this machine as every *.localhost does, so a request
@@ -452,6 +457,22 @@ def check_mac(name, ok, detail=""):
 READY = re.compile(r" mark +go +app\.ready$")
 
 
+def with_download_folder(profile):
+    """Points the profile's downloads at DOWNLOADS, keeping the rest of its prefs.json: a part
+    that writes its own prefs.json between starts gets the folder again at the next start. A
+    part that sets a folder of its own keeps it."""
+    path = os.path.join(profile, "prefs.json")
+    try:
+        with open(path) as f:
+            prefs = json.load(f)
+    except (OSError, ValueError):
+        prefs = {}
+    if not prefs.get("downloadFolder"):
+        prefs["downloadFolder"] = DOWNLOADS
+        with open(path, "w") as f:
+            json.dump(prefs, f)
+
+
 class App:
     running = []  # Every app started and not yet closed.
     started = []  # Every app started.
@@ -463,6 +484,8 @@ class App:
         a first start opens the welcome, as a person's does."""
         if not any(x.startswith("--root=") for x in extra):
             extra = [f"--root={tempfile.mkdtemp(prefix='pb-root-')}", *extra]
+        if profile:
+            with_download_folder(profile)
         self.fifo = os.path.join(tempfile.mkdtemp(prefix="pb-driver-"), "fifo")
         os.mkfifo(self.fifo)
         path = os.path.join(OUT, "app.log")
