@@ -543,6 +543,18 @@ final class BrowserWindow extends FrameLayout {
         if (Math.abs(viewW - getWidth() / density) > 1 || Math.abs(viewH - getHeight() / density) > 1) {
             return;
         }
+        // A layout that shows no page, as a shell's first does before it has Go's state, hides
+        // the shown page where it is, at its size. Margins for no page leave it the window's
+        // rounding, a pixel or two, and a page loading then is laid out that narrow: as it
+        // widens again Chromium zooms it to the most, four times (docs/fragility.md, "Settings
+        // zoomed by itself, found").
+        boolean none = w <= 0 || h <= 0;
+        if (shownView != null) {
+            shownView.setVisibility(none ? View.INVISIBLE : View.VISIBLE);
+        }
+        if (none) {
+            return;
+        }
         // Margins, not a size, so the pages follow the window in the same frame when the keyboard
         // opens or the phone turns.
         pageParams = matchParent();
