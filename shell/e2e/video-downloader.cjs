@@ -61,6 +61,10 @@ const lists = {
   // A drama site's episodes, named by number only in the page's data.
   '/vod/abc/index.m3u8': head + piece + '#EXT-X-ENDLIST\n',
   '/vod/def/index.m3u8': head + piece + '#EXT-X-ENDLIST\n',
+  // A stream whose address has no file ending, as a player's settings name it, and an API's
+  // answer that a word in its address makes look like a playlist.
+  '/hls/abc/master': head + '#EXTINF:1.0,\n/ts/piece0.ts\n#EXT-X-ENDLIST\n',
+  '/api/playlist': '{"items":[]}',
   '/live-master.m3u8': '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=60000,RESOLUTION=160x90\nlive-best.m3u8\n',
   '/live-best.m3u8': head + piece,
   '/live.mpd': '<?xml version="1.0"?><MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="dynamic"><Period id="0"><AdaptationSet contentType="video"><Representation id="0" mimeType="video/mp4" bandwidth="30000" height="90"/></AdaptationSet></Period></MPD>',
@@ -95,6 +99,15 @@ const pages = (cdn) => ({
     <meta property="og:video" content="${cdn}/ts/index.m3u8">
     <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"VideoObject","name":"A film","contentUrl":"${cdn}/fmp4/index.m3u8"}]}</script>
     <script>var player = {"sources":[{"file":"${cdn.replace(/\//g, '\\/')}\\/aes\\/index.m3u8"}]};</script>`,
+  // A site's page whose addresses only look like videos: its web app's manifest, a script
+  // and a style named after the player, links to a video's page and a list's, and a
+  // thumbnail; and the two that are: a file whose address ends in a slash, and a stream in
+  // the player's settings whose address has no ending, beside an API's playlist and data.
+  '/loose': `<!doctype html><title>Loose</title><link rel="manifest" href="/manifest_3.webmanifest">
+    <link rel="stylesheet" href="/css/video-player.css"><script src="/assets/v1.manifest.js"></script>
+    <a href="/video/12345/">A video's page</a><a href="/playlist?list=abc">A list</a><a href="${cdn}/thumb.mp4.jpg">A thumbnail</a>
+    <a href="${cdn}/get_file/1/abc/123.mp4/?rnd=1">A file</a>
+    <script>var player = {"hls":"${cdn.replace(/\//g, '\\/')}\\/hls\\/abc\\/master","api":"${cdn}/api/playlist","data":"${cdn}/data/video.json"};</script>`,
   '/late': `<!doctype html><title>Late</title><button id=play onclick="fetch('${cdn}' + '/qualities.m3u' + '8').then((r) => r.text())">Play</button>`,
   // A DASH player: its playlist loaded by its script, and others linked.
   '/dash': `<!doctype html><title>DASH</title><video id=v></video><a href="${cdn}/live.mpd">live</a><a href="${cdn}/locked.mpd">locked</a><a href="${cdn}/two.mpd">two</a><script>
@@ -306,6 +319,19 @@ function serve(handler) {
   check('each a stream with a plain Download link to its playlist, ending #pb-download',
     JSON.stringify(found) === JSON.stringify([`${cdn}/aes/index.m3u8#pb-download`, `${cdn}/fmp4/index.m3u8#pb-download`, `${cdn}/ts/index.m3u8#pb-download`]) && r.every((row) => row.label === 'Video' && !row.note), r);
   check('the script fetched each playlist itself, once', asked.filter((p) => p.endsWith('.m3u8')).sort().join(' ') === '/aes/index.m3u8 /fmp4/index.m3u8 /ts/index.m3u8', asked);
+
+  // Only what is a video is a row: by its file's ending, or a playlist read as one.
+  asked.length = 0;
+  await open('/loose');
+  check('a page\'s web app manifest, a script or style named after its player, a video\'s or a list\'s page and a thumbnail are no rows; a file ending in a slash and a stream read as one are',
+    await settled(2) && await until(async () => asked.includes('/api/playlist')), await rows());
+  r = (await rows()) || [];
+  check('the file\'s Download is its address with its link\'s words, and the stream\'s its playlist with no ending',
+    JSON.stringify(r.map((row) => row.download).sort()) === JSON.stringify([`${cdn}/get_file/1/abc/123.mp4/?rnd=1#pb-download=A%20file`, `${cdn}/hls/abc/master#pb-download`]) &&
+    r.find((row) => row.download.includes('/hls/'))?.label === 'Video', r);
+  await new Promise((done) => setTimeout(done, 300));
+  check('an address with no ending that names a playlist is read, and one that isn\'t a playlist stays no row; data is never fetched',
+    (await rows()).length === 2 && !asked.includes('/data/video.json') && !asked.includes('/thumb.mp4.jpg'), { asked, rows: await rows() });
 
   // A player that loads nothing until play.
   await open('/late');
