@@ -179,6 +179,10 @@ class Pages(http.server.BaseHTTPRequestHandler):
                         '<script>v.onloadedmetadata = () => { document.title = "length " + v.duration + " " + v.videoWidth }; v.onerror = () => { document.title = "length failed" }</script>').encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
+            # A video site that gives its whole address to every request, as a report's did:
+            # its download's page is its full address, never cut to the policy's origin.
+            if self.path.startswith("/stream?"):
+                self.send_header("Referrer-Policy", "unsafe-url")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -4488,6 +4492,11 @@ def stream_checks():
         pieces = [(p, r) for p, r in asked if p.endswith(".m4s")]
         check("its picture's and its sound's pieces are fetched as from the page, which the host serves only to its own pages",
               len(pieces) == 7 and all(r.startswith(PAGES) for _, r in pieces) and not any("small" in p or "lesser" in p for p, _ in asked), asked)
+        # The page gives its whole address, and its download's page is that address; another
+        # site is told only the page's origin, as a player's request is, or the network
+        # cancels each piece with ERR_BLOCKED_BY_CLIENT before it is sent.
+        check("from a page that gives its whole address, each piece tells the video's host only the page's origin",
+              bool(pieces) and all(r == PAGES for _, r in pieces), pieces)
         whole(first, 3.0, "a stream found by the Video downloader")
 
         # A plain link to a playlist, pressed by the page itself: its second download with no
