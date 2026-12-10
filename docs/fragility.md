@@ -9,14 +9,14 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Sixteen so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Seventeen so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
   letter that ran a menu item, a second Cmd+W that reached nobody, the driver's stats
   that went unanswered, a site with HTTP/3 off looked up outside
   Secure DNS, the Mac's missing net log, Settings zoomed at a cold
-  start.
+  start, a stream's parts cancelled for their referrer.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -110,6 +110,32 @@ The seams:
   releases, put there by its workflows, and GitHub has limits it states nowhere near the
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
   come hours apart. One so far: block lists three days old.
+
+## A stream's parts cancelled for their referrer, 2026-12-10
+
+- **Seen:** on a phone, a video site's stream failed every time with "the connection
+  stopped", before and after its parts were asked for as its player asks. The report of the
+  failed download, new that day, named the error of each try: `ERR_BLOCKED_BY_CLIENT`, at
+  once, from our own app, the host never asked.
+- **Cause:** the engine's fetch sent the download's page as its referrer, under the web's
+  default policy, which allows only the page's origin to another site. The network service
+  checks a request's referrer against its policy before it sends it, and cancels one that
+  says more, with that error. A download's page is the referrer Chromium gave its link, cut
+  by the page's own policy: our test pages had none, so theirs was the origin already, and
+  every check passed; the video site gives its whole address, so its download's page was
+  that address, and every part was cancelled.
+- **Seam:** engine and adapter: a rule Chromium checks only at run time, a request's
+  referrer within its own policy, met only by an address a stricter page never gives.
+- **Fix:** the fetch computes its referrer from the page's address under the policy it
+  sends, as Chromium does for a page's own request (`URLRequestJob::ComputeReferrerForPolicy`):
+  the whole address to the page's own site, its origin to another.
+- **Why it was missed:** the fetch's test pages, and the reasoning about them, took a
+  download's page as an origin; nothing asked what a page with another policy hands over. A
+  failed download had no report until that day, so the error itself was never seen, and the
+  first fix, the CORS request, guessed at the host.
+- **Guard:** the desktop drive's stream page gives its whole address, as the video site's
+  did, and `stream_checks` checks that each piece reaches the host with the page's origin
+  alone as its referrer: the old fetch's pieces never reach it.
 
 ## Settings zoomed by itself, found, 2026-12-10
 

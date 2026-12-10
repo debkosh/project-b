@@ -18,6 +18,7 @@
 #include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "net/url_request/referrer_policy.h"
+#include "net/url_request/url_request_job.h"
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/browser/hooks.h"
 #include "services/network/public/cpp/ip_address_space_util.h"
@@ -237,9 +238,13 @@ void Start(int64_t id, Asked asked) {
       net::IsolationInfo::RequestType::kOther, origin, origin, site);
   if (page.is_valid()) {
     request->request_initiator = origin;
-    request->referrer = page.GetAsReferrer();
+    // The referrer the policy gives, as the page's player sends it: its origin alone to
+    // another site. The network cancels a request whose referrer says more than its
+    // policy allows, with ERR_BLOCKED_BY_CLIENT, before it is sent.
     request->referrer_policy =
         net::ReferrerPolicy::REDUCE_GRANULARITY_ON_TRANSITION_CROSS_ORIGIN;
+    request->referrer = net::URLRequestJob::ComputeReferrerForPolicy(
+        request->referrer_policy, page, asked.url);
   }
   if (asked.from != PB_SPACE_ANY) {
     auto state = network::mojom::ClientSecurityState::New();
