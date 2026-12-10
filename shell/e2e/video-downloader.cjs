@@ -108,6 +108,15 @@ const pages = (cdn) => ({
     <a href="/video/12345/">A video's page</a><a href="/playlist?list=abc">A list</a><a href="${cdn}/thumb.mp4.jpg">A thumbnail</a>
     <a href="${cdn}/get_file/1/abc/123.mp4/?rnd=1">A file</a>
     <script>var player = {"hls":"${cdn.replace(/\//g, '\\/')}\\/hls\\/abc\\/master","api":"${cdn}/api/playlist","data":"${cdn}/data/video.json"};</script>`,
+  // A page of videos whose player feeds its video itself from a stream it loaded, beside
+  // thumbnails that each hold a clip to play over them: the stream leads, the clips fold.
+  '/previews': `<!doctype html><title>A film - Clips</title><h1>A film</h1>
+    <video id=main style="width:640px;height:360px"></video>
+    ${[2, 3, 4].map((n) => `<a href="/watch/${n}"><video muted preload="none" src="${cdn}/previews/${n}.t.mp4" style="width:240px;height:135px"></video>Film ${n}</a>`).join('')}
+    <script>
+      document.getElementById('main').src = URL.createObjectURL(new Blob([]));
+      fetch('${cdn}' + '/split/master.m3u' + '8').then((r) => r.text()).then(() => { document.title = 'loaded'; });
+    </script>`,
   '/late': `<!doctype html><title>Late</title><button id=play onclick="fetch('${cdn}' + '/qualities.m3u' + '8').then((r) => r.text())">Play</button>`,
   // A DASH player: its playlist loaded by its script, and others linked.
   '/dash': `<!doctype html><title>DASH</title><video id=v></video><a href="${cdn}/live.mpd">live</a><a href="${cdn}/locked.mpd">locked</a><a href="${cdn}/two.mpd">two</a><script>
@@ -332,6 +341,14 @@ function serve(handler) {
   await new Promise((done) => setTimeout(done, 300));
   check('an address with no ending that names a playlist is read, and one that isn\'t a playlist stays no row; data is never fetched',
     (await rows()).length === 2 && !asked.includes('/data/video.json') && !asked.includes('/thumb.mp4.jpg'), { asked, rows: await rows() });
+
+  // The stream a player plays through Media Source leads, and the clips over thumbnails fold.
+  await open('/previews', "document.title === 'loaded'");
+  check('a stream played through Media Source and three clips over thumbnails are four rows', await settled(4), await rows());
+  r = (await rows()) || [];
+  const folded = await page.evaluate(() => widget().querySelector('.fold-text')?.textContent || '');
+  check('the stream leads and the clips fold under it, as the page\'s other videos',
+    r[0]?.download === `${cdn}/split/master.m3u8#pb-download=A%20film` && !r[0].hidden && r.slice(1).every((row) => row.hidden && row.label === 'MP4') && folded === 'Other videos (3)', { r, folded });
 
   // A player that loads nothing until play.
   await open('/late');
