@@ -1,0 +1,103 @@
+# Desktop site, on Android
+
+A page asks for the site's desktop version, as Chrome on Android's "Desktop site" does: the
+desktop user agent, the page laid out at a desktop width and zoomed out to fit, remembered
+for the site. This page is the spec: what Chrome does, with its code, and ours beside it.
+
+## What Chrome does
+
+**The menu.** "Desktop site", with a checkbox, in the app menu of every Android Chrome but
+desktop Android (which always asks for desktop sites), and not on Chrome's own pages
+(`AppMenuPropertiesDelegateImpl.maybeBuildRequestDesktopSiteListItem`). It is checked while
+the page was loaded with the desktop user agent: the committed entry's
+`GetIsOverridingUserAgent()`, not the saved setting. Its spoken names are "Turn on Request
+desktop site" and "Turn off Request desktop site".
+
+**Pressing it** (`ChromeActivity`, `request_desktop_site_id`):
+
+1. Saves the site's setting (`DesktopSiteUtils.setRequestDesktopSiteContentSettingsForUrl`):
+   a domain-wide exception, `[*.]example.com` for the page's registrable domain, and drops
+   any exception for the exact host. When the new value equals the global setting, the
+   exception is removed rather than kept.
+2. Switches the tab (`TabUtils.switchUserAgent` →
+   `NavigationControllerAndroid::SetUseDesktopUserAgentInternal`): sets the committed
+   entry's `SetIsOverridingUserAgent`, has the renderer's preferences sent again, and reloads
+   with `LoadOriginalRequestURL()`, so a page reached by a redirect asks the first address
+   again. Nothing happens on the tab's initial blank entry.
+
+**The user agent** (`content_utils.cc`, set on every tab's WebContents at its start):
+
+- The string: Chrome's desktop Linux one, `Mozilla/5.0 (X11; Linux x86_64) ...` with the
+  same product and version.
+- Client hints: the phone's own metadata with `mobile ?0`, platform `"Linux"`, an empty
+  platform version, an empty model, the desktop form factor, architecture `x86`, bitness
+  `64`, not WoW64.
+- `SetUserAgentOverride(ua, override_in_new_tabs)`: the override is used only for an entry
+  marked overriding.
+
+**Which navigation gets it** (`TabImpl.calculateUserAgentOverrideOption`): for each load the
+browser starts (the address bar, a new tab, a reload) it reads the site's setting for the
+URL. If it differs from the tab's current state, the load says TRUE or FALSE; otherwise
+INHERIT. A page's own links inherit the current entry's state
+(`WebContentsImpl::ShouldOverrideUserAgentForRendererInitiatedNavigation`), so a link from a
+desktop page stays desktop. A reload first switches if the setting for the page changed
+(`switchUserAgentIfNeeded`). Preloads ask the same through
+`WebContentsDelegate::ShouldOverrideUserAgentForPreloading`.
+
+**The layout** is content's, not Chrome's: with the entry overriding and the override's
+`mobile` false, `WebContentsImpl::ComputeWebPreferences` turns `viewport_meta_enabled` off.
+The page ignores its `<meta name=viewport>`, lays out at Blink's default 980 px and starts
+zoomed out to fit the width. On a large tablet content also applies desktop scale limits;
+on a phone it doesn't.
+
+**Defaults** (`DesktopSiteUtils`):
+
+- The global setting (Site settings → Desktop site) is off by default.
+- It is turned on once, by itself, on a device with a screen of at least 10 inches, a
+  smallest width of at least 600 dp, at least 6.5 GB of memory and an ARM CPU, not on an
+  external display, and only if the person never changed it. A message then says so.
+- On a tablet (smallest width ≥ 600 dp) a "window setting" asks for the mobile site while
+  the window is narrow, as in split screen.
+- An external display of a desktop size asks for desktop sites unless the person set
+  otherwise.
+- `--request-desktop-sites` on the command line asks for them everywhere.
+
+## Ours
+
+Main has none of it. The engine has `ShouldOverrideUserAgentForPreloading` only as a
+generated hook nobody answers.
+
+- **Go keeps the setting** as a site kind, `desktop`, with values `on` and `off`, in
+  `core/sites`, beside Pop-ups and Translate. It is stored, as Chrome's, for the registrable
+  domain, so `m.example.com` and `www.example.com` share it. A value equal to the default
+  is removed. It shows in the site panel and settings' list of sites, as every kind does.
+- **The menu** gets a `page.desktopSite` action, checked while the tab's page was loaded
+  desktop, `only: android`, spoken "Desktop site, checkbox, checked" (ux, 2026-12-10: one
+  name, the checkbox role and its state, not Chrome's "Turn on Request desktop site"), under View, lifted to the shell's menu's top level (`shell:
+  top`), so both Mobile shells show it beside Find in page. Not on our own pages.
+- **Pressing it** saves the site's value and asks the engine to switch the tab:
+  `entry->SetIsOverridingUserAgent`, `WebContents::OnWebPreferencesChanged()` (content's
+  `UpdateOverridingUserAgent` is exactly that), then `LoadOriginalRequestURL()`. Same
+  initial-entry skip.
+- **The engine** sets Chrome's desktop user agent and client hints on every tab's
+  WebContents on Android, from `embedder_support` as Chrome does. `Engine::LoadURL`, a new
+  tab's first load and a reload ask Go for the site's value and pass TRUE, FALSE or INHERIT
+  exactly as `calculateUserAgentOverrideOption`. Links inherit, in content.
+- **Layout:** nothing of ours; content does it, as for Chrome.
+- **Defaults:** off on a phone. Chrome's large-screen rule (10 inches, 600 dp, 6.5 GB, ARM,
+  never changed by the person) turns the global value on.
+
+## Not copied, and why
+
+1. **No global switch in Settings yet.** Chrome has Site settings → Desktop site for every
+   site. Ours would keep only the computed default (off on phones, on for large screens).
+   The menu and the site panel set it per site. Recommendation: add the row to Settings'
+   site defaults later if he wants it.
+2. **No tablet window setting** (mobile site in a narrow split-screen window). On Android a
+   narrow window already loads a Mobile shell. Recommendation: leave it out until a tablet
+   is in use.
+3. **No message** when the large-screen default turns on.
+4. **No external-display rule** and no `--request-desktop-sites` switch.
+
+None of the four changes what a phone does, and each can be added later (agreed
+2026-12-10).
