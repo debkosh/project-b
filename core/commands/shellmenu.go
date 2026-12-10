@@ -5,10 +5,13 @@ import "slices"
 // ShellItem is one item of a shell's own menu: an action by its id, which the shell runs
 // with the run message, or a list's item, "<list>:<key>"; a separator; or a submenu.
 type ShellItem struct {
-	Title     string      `json:"title,omitempty"`
-	Action    string      `json:"action,omitempty"`
-	Enabled   bool        `json:"enabled,omitempty"`
-	Checked   bool        `json:"checked,omitempty"`
+	Title   string `json:"title,omitempty"`
+	Action  string `json:"action,omitempty"`
+	Enabled bool   `json:"enabled,omitempty"`
+	Checked bool   `json:"checked,omitempty"`
+	// Checkable says the item has a check, on or off, as a list's choices do: the shell
+	// reads it out as a checkbox either way.
+	Checkable bool        `json:"checkable,omitempty"`
 	Separator bool        `json:"separator,omitempty"`
 	Items     []ShellItem `json:"items,omitempty"`
 }
@@ -61,7 +64,7 @@ func (m *Manager) shellItems(nodes []Node, scope, shell string, phone bool, top 
 			*dest = append(*dest, ShellItem{Separator: true})
 		case n.List != "":
 			for _, it := range m.ListItems(n.List) {
-				*dest = append(*dest, ShellItem{Title: it.Title, Action: it.Action, Enabled: true, Checked: it.Checked})
+				*dest = append(*dest, ShellItem{Title: it.Title, Action: it.Action, Enabled: true, Checked: it.Checked, Checkable: true})
 			}
 		case n.Action != "":
 			a, ok := m.actions[n.Action]
@@ -72,7 +75,7 @@ func (m *Manager) shellItems(nodes []Node, scope, shell string, phone bool, top 
 			if a.Label != nil {
 				title = a.Label()
 			}
-			*dest = append(*dest, ShellItem{Title: title, Action: a.ID, Enabled: a.Enabled == nil || a.Enabled(), Checked: a.Checked != nil && a.Checked()})
+			*dest = append(*dest, ShellItem{Title: title, Action: a.ID, Enabled: a.Enabled == nil || a.Enabled(), Checked: a.Checked != nil && a.Checked(), Checkable: a.Checked != nil})
 		default:
 			if sub, ok := shellSub(n, m.shellItems(n.Items, s, shell, phone, top)); ok {
 				*dest = append(*dest, sub)
@@ -171,7 +174,7 @@ func (m *Manager) barItems(nodes []Node, shell string) []ShellItem {
 			out = append(out, ShellItem{Separator: true})
 		case n.List != "":
 			for _, it := range m.ListItems(n.List) {
-				out = append(out, ShellItem{Title: it.Title, Action: it.Action, Enabled: true, Checked: it.Checked})
+				out = append(out, ShellItem{Title: it.Title, Action: it.Action, Enabled: true, Checked: it.Checked, Checkable: true})
 			}
 		case n.Action != "":
 			a, ok := m.actions[n.Action]
@@ -182,7 +185,7 @@ func (m *Manager) barItems(nodes []Node, shell string) []ShellItem {
 			if a.Label != nil {
 				title = a.Label()
 			}
-			out = append(out, ShellItem{Title: title, Action: a.ID, Enabled: a.Enabled == nil || a.Enabled(), Checked: a.Checked != nil && a.Checked()})
+			out = append(out, ShellItem{Title: title, Action: a.ID, Enabled: a.Enabled == nil || a.Enabled(), Checked: a.Checked != nil && a.Checked(), Checkable: a.Checked != nil})
 		default:
 			if items := m.barItems(n.Items, shell); len(items) > 0 {
 				out = append(out, ShellItem{Title: n.Title, Items: items})
