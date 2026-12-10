@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/logging.h"
 #include "base/no_destructor.h"
 #include "build/build_config.h"
 #include "content/public/browser/storage_partition.h"
@@ -128,6 +129,11 @@ void Fetched(int64_t id, base::FilePath file) {
     result = RefusedAsLocal(*loader) ? PB_FETCH_REFUSED
              : status >= 400         ? PB_FETCH_SERVER
                                      : PB_FETCH_CONNECTION;
+    // The network's own word for how it failed, which only the engine knows: Go's line
+    // about the same fetch (core/streams) names it by its id.
+    LOG(WARNING) << "fetch " << id << " from " << loader->GetFinalURL().host()
+                 << ": " << net::ErrorToShortString(loader->NetError())
+                 << ", status " << status;
   }
   Tell(id, result, status, space, loader->GetFinalURL().spec(), mime_type, name);
 }
