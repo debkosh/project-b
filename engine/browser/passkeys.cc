@@ -137,9 +137,7 @@ const char* NameOf(BleStatus status) {
 
 // Bytes as Go and a page's JSON carry them: base64url with no padding.
 std::string Encode(base::span<const uint8_t> bytes) {
-  std::string out;
-  base::Base64UrlEncode(bytes, base::Base64UrlEncodePolicy::OMIT_PADDING, &out);
-  return out;
+  return base::Base64UrlEncode(bytes, base::Base64UrlEncodePolicy::OMIT_PADDING);
 }
 
 std::optional<std::vector<uint8_t>> Decode(const base::DictValue& dict, const char* key) {
@@ -462,7 +460,7 @@ void PasskeyRequest::OwnMade(const std::string& text) {
                                 std::make_unique<device::NoneAttestationStatement>()));
   response.is_resident_key = true;
   response.transports.emplace();
-  response.transports->insert(device::FidoTransportProtocol::kInternal);
+  response.transports->Put(device::FidoTransportProtocol::kInternal);
   std::move(make_).Run(device::MakeCredentialStatus::kSuccess, std::move(response));
 }
 
@@ -598,13 +596,14 @@ void PasskeyRequest::ConfigureDiscoveries(
   std::array<uint8_t, device::cablev2::kQRKeySize> key;
   crypto::RandBytes(key);
   link_ = device::cablev2::qr::Encode(key, request_type);
-  fido_discovery_factory->set_cable_data(request_type, key);
-  fido_discovery_factory->set_network_context_factory(base::BindRepeating(
-      [](content::GlobalRenderFrameHostId id) -> network::mojom::NetworkContext* {
-        content::RenderFrameHost* frame = content::RenderFrameHost::FromID(id);
-        return frame ? frame->GetStoragePartition()->GetNetworkContext() : nullptr;
-      },
-      frame_));
+  fido_discovery_factory->set_cable_data(
+      request_type, key,
+      base::BindRepeating(
+          [](content::GlobalRenderFrameHostId id) -> network::mojom::NetworkContext* {
+            content::RenderFrameHost* frame = content::RenderFrameHost::FromID(id);
+            return frame ? frame->GetStoragePartition()->GetNetworkContext() : nullptr;
+          },
+          frame_));
   fido_discovery_factory->set_cable_event_callback(base::BindRepeating(
       &PasskeyRequest::OnPhoneEvent, weak_factory_.GetWeakPtr()));
 }
@@ -648,13 +647,13 @@ void PasskeyRequest::OnTransportAvailabilityEnumerated(
     device::FidoRequestHandlerBase::TransportAvailabilityInfo data) {
   type_ = data.request_type;
   phone_ = !link_.empty() &&
-           data.available_transports.contains(device::FidoTransportProtocol::kHybrid);
+           data.available_transports.Has(device::FidoTransportProtocol::kHybrid);
   bluetooth_ = data.ble_status;
   can_turn_on_ = data.can_power_on_ble_adapter;
   // Ours is the only way when the page left no other: a request for this device alone.
-  only_ = !data.available_transports.contains(
+  only_ = !data.available_transports.Has(
               device::FidoTransportProtocol::kUsbHumanInterfaceDevice) &&
-          !data.available_transports.contains(device::FidoTransportProtocol::kHybrid);
+          !data.available_transports.Has(device::FidoTransportProtocol::kHybrid);
   KeyStep();
 }
 

@@ -8,6 +8,7 @@
 #include "extensions/common/core_extensions_api_provider.h"
 #include "extensions/common/extension_urls.h"
 #include "extensions/common/extensions_api_provider.h"
+#include "extensions/common/features/feature_provider.h"
 #include "extensions/common/mojom/api_permission_id.mojom-shared.h"
 #include "extensions/common/permissions/api_permission.h"
 #include "extensions/common/permissions/permissions_info.h"
@@ -26,14 +27,18 @@ namespace {
 // permissions Chrome declares outside //extensions.
 class APIProvider : public extensions::ExtensionsAPIProvider {
  public:
-  void AddAPIFeatures(extensions::FeatureProvider* provider) override {
-    AddProjectBAPIFeatures(provider);
+  extensions::StaticFeatureTable GetAPIFeatures() const override {
+    return extensions::GetProjectBAPIFeatures();
   }
-  void AddManifestFeatures(extensions::FeatureProvider* provider) override {}
-  void AddPermissionFeatures(extensions::FeatureProvider* provider) override {
-    AddProjectBPermissionFeatures(provider);
+  extensions::StaticFeatureTable GetManifestFeatures() const override {
+    return {};
   }
-  void AddBehaviorFeatures(extensions::FeatureProvider* provider) override {}
+  extensions::StaticFeatureTable GetPermissionFeatures() const override {
+    return extensions::GetProjectBPermissionFeatures();
+  }
+  extensions::StaticFeatureTable GetBehaviorFeatures() const override {
+    return {};
+  }
   // Only Chromium's own tests read the features as JSON.
   void AddAPIJSONSources(
       extensions::JSONFeatureProviderSource* json_source) override {}

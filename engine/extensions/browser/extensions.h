@@ -18,6 +18,10 @@
 
 class PrefService;
 
+namespace content {
+class WebContents;
+}
+
 namespace custom_handlers {
 class ProtocolHandlerRegistry;
 }

@@ -13,6 +13,7 @@ import org.chromium.base.library_loader.LibraryLoader;
 import org.chromium.base.library_loader.LibraryProcessType;
 import org.chromium.net.NetworkChangeNotifier;
 import org.chromium.ui.accessibility.AccessibilityState;
+import org.chromium.ui.accessibility.ApplicationStatusAccessibilityStateVisibilityManager;
 
 /** Runs first in every process, the main one and each child service. A child's name has a colon. */
 public final class BrowserApplication extends Application {
@@ -66,7 +67,8 @@ public final class BrowserApplication extends Application {
             // these first, as Chrome does at start. Without them pages never get the screen
             // reader's mode, and a switch or a checkbox reaches TalkBack without its checked
             // state (docs/fragility.md, "TalkBack heard every switch as off").
-            AccessibilityState.registerObservers();
+            AccessibilityState.initializeOnStartup(
+                    new ApplicationStatusAccessibilityStateVisibilityManager());
         }
     }
 }

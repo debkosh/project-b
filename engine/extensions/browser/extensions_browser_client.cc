@@ -229,7 +229,7 @@ class NoPolicy : public extensions::ExtensionManagementClient {
 
 // Decodes a picture a store's page named, in the sandboxed decoder process.
 class ImageDecoder : public image_fetcher::ImageDecoder {
-  void DecodeImage(const std::string& image_data,
+  void DecodeImage(image_fetcher::ImageData image_data,
                    const gfx::Size& desired_image_frame_size,
                    data_decoder::DataDecoder* data_decoder,
                    image_fetcher::ImageDecodedCallback callback) override {
@@ -243,13 +243,13 @@ class ImageDecoder : public image_fetcher::ImageDecoder {
     // its own.
     if (data_decoder) {
       data_decoder::DecodeImage(
-          data_decoder, base::as_byte_span(image_data),
+          data_decoder, base::as_byte_span(*image_data),
           data_decoder::mojom::ImageCodec::kDefault, /*shrink_to_fit=*/false,
           data_decoder::kDefaultMaxSizeInBytes, desired_image_frame_size,
           std::move(decoded));
     } else {
       data_decoder::DecodeImageIsolated(
-          base::as_byte_span(image_data),
+          base::as_byte_span(*image_data),
           data_decoder::mojom::ImageCodec::kDefault, /*shrink_to_fit=*/false,
           data_decoder::kDefaultMaxSizeInBytes, desired_image_frame_size,
           std::move(decoded));
