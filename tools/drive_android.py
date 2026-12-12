@@ -2614,10 +2614,15 @@ def talkback_states():
             while_away()
             adb("shell", "am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
                 "-n", PACKAGE + "/" + ACTIVITY)
-            on = lambda n: n is not None and n.get("checkable") == "true" and n.get("checked") == "true"
-            read = lambda: [find("page", label=name) for name in ("Ad blocker", "Box")]
-            heard = until(lambda: all(map(on, read())) or None, 30) is not None
-            return heard, None if heard else [said(n) for n in read()]
+            # Quiet, then one look: uiautomator suspends every accessibility service while it reads
+            # the screen, so looking again and again told Chromium that TalkBack wasn't running each
+            # time it asked, and it gave up (2026-12-12). 8 seconds is also less than the 10 that
+            # Android holds a settings change back from an app out of sight: the app has to ask
+            # on its own as it comes back.
+            time.sleep(8)
+            nodes = [find("page", label=name) for name in ("Ad blocker", "Box")]
+            return (all(n is not None and n.get("checkable") == "true" and n.get("checked") == "true" for n in nodes),
+                    [said(n) for n in nodes])
         check("back from the background with TalkBack on, the switch and the checkbox still read on", *away())
         # As a person does it: the app open, then TalkBack turned on in Settings, for the first
         # time since the app started, so nothing left from turning it off is in the answer.
