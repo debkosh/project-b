@@ -151,7 +151,10 @@ fi
 # One build at a time: every build re-points chromium/src/project_b at its own checkout and
 # shares out/, so build.sh holds out/.pb-build.lock for its whole run. A caller that already
 # holds it around several builds (the release) says so with PB_BUILD_LOCKED=1.
-if [ "${PB_BUILD_LOCKED:-}" != 1 ]; then
+# MACHINE_ONLY=1 stops after the machine check, which needs no lock: chromium-upgrade.sh runs
+# it before it moves the tree.
+MACHINE_ONLY=${MACHINE_ONLY:-0}
+if [ "${PB_BUILD_LOCKED:-}" != 1 ] && [ "$MACHINE_ONLY" != 1 ]; then
   mkdir -p "$SRC/out"
   exec python3 -I -c 'import fcntl, os, sys
 f = open(sys.argv[1], "a")
@@ -235,7 +238,8 @@ if [ -d "$SRC" ] && [ -x "$ROOT/depot_tools/gn" ]; then
   # CHROMIUM_VERSION is the one place the version is written; the tree must be at it.
   TREE_HAVE=$(sed -n 's/^[A-Z]*=//p' "$SRC/chrome/VERSION" | paste -sd. -)
   TREE_WANT=$(tr -d '[:space:]' < "$ROOT/CHROMIUM_VERSION")
-  if [ "$TREE_HAVE" = "$TREE_WANT" ]; then ok "chromium/src is at $TREE_WANT"
+  if [ "$MACHINE_ONLY" = 1 ]; then ok "chromium/src is at $TREE_HAVE"
+  elif [ "$TREE_HAVE" = "$TREE_WANT" ]; then ok "chromium/src is at $TREE_WANT"
   else problem "chromium/src is $TREE_HAVE, CHROMIUM_VERSION is $TREE_WANT" "tools/chromium-upgrade.sh, or tools/fetch-chromium.sh"; fi
 else problem "chromium/src or depot_tools is missing" "tools/fetch-chromium.sh"; fi
 
@@ -272,6 +276,7 @@ if [ "$PROBLEMS" -gt 0 ]; then
   echo "RESULT=failed machine: $PROBLEMS problem(s) above"
   exit 1
 fi
+[ "$MACHINE_ONLY" = 1 ] && { echo "RESULT=ok machine"; exit 0; }
 
 echo "=== $(date '+%F %T') expose the repo to GN, with no upstream edits"
 # Absolute links to this checkout: a worktree reaches chromium through a link to the main

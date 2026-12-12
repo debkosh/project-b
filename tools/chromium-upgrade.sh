@@ -260,6 +260,10 @@ if [ -z "$DRIVER" ]; then say "ChromeDriver: Chrome for Testing has none for $MA
 elif [ "$DRIVER" = "$WANT" ]; then say "ChromeDriver: $DRIVER."
 else say "ChromeDriver: $DRIVER, the newest of $MAJOR (Chrome for Testing has no $WANT yet)."; fi
 
+# Before the tree moves: from then on no other checkout can build until this one lands, and a
+# worktree without shell/node_modules stopped the first build only after that (2026-12-13).
+MACHINE=$(MACHINE_ONLY=1 tools/build.sh 2>&1) || { echo "$MACHINE"; stop "machine: fix what is above; nothing has moved"; }
+
 say
 say "This re-checks out chromium/src at $WANT, which every checkout here builds on, and holds"
 say "the build lock while it fetches and builds: other builds wait. Its test, tools/test.sh app,"
