@@ -2605,6 +2605,23 @@ def talkback_states():
             n = until(lambda: named(name), 10)
             check("and a control named %s says its name" % how, n is not None,
                   None if n is None else (n.get("class", "").rsplit(".", 1)[-1], n.get("text"), n.get("content-desc"), n.get("hint")))
+        # Out of sight, Chromium stops watching which accessibility services run, and starts again
+        # once the app shows (from 160, in its own visibility manager): so TalkBack still on
+        # after a while away, and TalkBack turned on while away, which only that second look sees.
+        def away(while_away=lambda: None):
+            adb("shell", "input", "keyevent", "KEYCODE_HOME")
+            time.sleep(3)
+            while_away()
+            adb("shell", "am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
+                "-n", PACKAGE + "/" + ACTIVITY)
+            on = lambda n: n is not None and n.get("checkable") == "true" and n.get("checked") == "true"
+            read = lambda: [find("page", label=name) for name in ("Ad blocker", "Box")]
+            heard = until(lambda: all(map(on, read())) or None, 30) is not None
+            return heard, None if heard else [said(n) for n in read()]
+        check("back from the background with TalkBack on, the switch and the checkbox still read on", *away())
+        talkback(False)
+        time.sleep(3)
+        check("and with TalkBack turned on while the app was away", *away(lambda: talkback(True)))
         # With the screen reader on, pages whose words Chromium gives it from the app's
         # resources: a <usermedia> element's, and images' with none of their own. Opened by a
         # link from another app, as a tap is TalkBack's to read, not to press.
