@@ -66,7 +66,8 @@ BUILDFLAGS = {
     "linux": {"IS_LINUX": True, "IS_POSIX": True, "IS_MAC": False, "IS_APPLE": False, "IS_ANDROID": False,
               "IS_DESKTOP_ANDROID": False, "ENABLE_VR": False},
 }
-OFF_EVERYWHERE = ("IS_WIN", "IS_CHROMEOS", "IS_FUCHSIA", "IS_IOS")
+# ENABLE_SMART_CARD is ChromeOS alone (third_party/blink/public/public_features.gni).
+OFF_EVERYWHERE = ("IS_WIN", "IS_CHROMEOS", "IS_FUCHSIA", "IS_IOS", "ENABLE_SMART_CARD")
 
 
 def read(src, path):
