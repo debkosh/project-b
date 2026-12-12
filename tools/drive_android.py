@@ -2619,8 +2619,12 @@ def talkback_states():
             heard = until(lambda: all(map(on, read())) or None, 30) is not None
             return heard, None if heard else [said(n) for n in read()]
         check("back from the background with TalkBack on, the switch and the checkbox still read on", *away())
+        # As a person does it: the app open, then TalkBack turned on in Settings, for the first
+        # time since the app started, so nothing left from turning it off is in the answer.
         talkback(False)
-        time.sleep(3)
+        launch()
+        go(BASE + "/switches")
+        see("page", text="Switches")
         check("and with TalkBack turned on while the app was away", *away(lambda: talkback(True)))
         # With the screen reader on, pages whose words Chromium gives it from the app's
         # resources: a <usermedia> element's, and images' with none of their own. Opened by a
