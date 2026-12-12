@@ -9,6 +9,8 @@
 #   tools/chromium-upgrade.sh mac 158.0.8127.89  # a version of your choosing
 #   tools/chromium-upgrade.sh android            # then the APK, on container pb's tree
 #   tools/chromium-upgrade.sh linux              # and the Linux app, on that same tree
+#   tools/chromium-upgrade.sh check [version]    # first, for a new major: what will need a
+#                                                # person, read from a copy; moves nothing
 #
 # Chromium is under the engine interface (docs/engine-interface.md), so an upgrade builds the
 # engine and what is under it, and tests that interface; the core and the shells above it
@@ -45,12 +47,54 @@ tree_version() { [ -f "$SRC/chrome/VERSION" ] && sed -n 's/^[A-Z]*=//p' "$SRC/ch
 newer() { python3 -I -c 'import sys; v=lambda s: tuple(map(int, s.split("."))); sys.exit(0 if v(sys.argv[1]) > v(sys.argv[2]) else 1)' "$1" "$2"; }
 ask() { local a; read -r -p "$1 " a || a=; echo "$a"; }
 
+# check reads the new version's sources from a copy of its own, build/chromium-upgrade/check/src,
+# so the shared tree stays where it is and other builds go on. The copy is the folders these
+# checks read, each an archive from googlesource: git's own partial fetch of them hung there
+# (2026-12-12). third_party/blink is in it whole; other repositories (v8, skia) aren't.
+COPY=$ROOT/build/chromium-upgrade/check
+FOLDERS="base build chrome/browser chrome/common cc components content crypto device extensions gin gpu
+  ipc media mojo net printing sandbox services storage third_party/blink tools/grit
+  tools/json_schema_compiler ui url"
+if [ "${1:-}" = check ]; then
+  WANT=${2:-$(curl -fsS --max-time 20 "$DASH" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)[0]["version"])' 2>/dev/null)}
+  [ -n "$WANT" ] || stop "version: chromiumdash didn't answer; give the version: tools/chromium-upgrade.sh check <version>"
+  echo "$WANT" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || { say "$WANT is not a Chromium version, like 158.0.8127.89"; exit 2; }
+  HAVE=$(tr -d '[:space:]' < CHROMIUM_VERSION)
+  [ "$(tree_version)" = "$HAVE" ] || stop "check: it compares with chromium/src at $HAVE, and that is at $(tree_version)"
+  LOGS=$ROOT/build/chromium-upgrade/$WANT
+  mkdir -p "$COPY" "$LOGS"
+  if [ "$(cat "$COPY/version" 2>/dev/null)" != "$WANT" ]; then
+    step "a copy of $WANT's sources, in build/chromium-upgrade/check/src (about 3 GB)"
+    rm -rf "${COPY:?}/src" "${COPY:?}/version"
+    for d in $FOLDERS; do
+      mkdir -p "$COPY/src/$d"
+      curl -fsSL --max-time 900 --retry 3 "$URL/+archive/refs/tags/$WANT/$d.tar.gz" | tar xzf - -C "$COPY/src/$d" ||
+        stop "check: couldn't fetch $d at $WANT"
+    done
+    echo "$WANT" > "$COPY/version"
+  fi
+  person=
+  step "web features (tools/web_features_bump.py)"
+  python3 tools/web_features_bump.py "$COPY/src" 2>&1 | tee "$LOGS/check-web-features.log" || person="$person web-features"
+  step "resource paks (tools/pak_check.py)"
+  python3 tools/pak_check.py "$COPY/src" 2>&1 | tee "$LOGS/check-paks.log" || person="$person paks"
+  step "what the engine uses that moved, $HAVE to $WANT (tools/chromium_moved.py)"
+  python3 -I tools/chromium_moved.py "$SRC" "$COPY/src" 2>&1 | tee "$LOGS/check-moved.log" || person="$person moved"
+  say
+  say "Logs: $LOGS/check-*.log. The shared tree is still at $HAVE."
+  if [ -n "$person" ]; then echo "RESULT=person$person"; exit 1; fi
+  echo "RESULT=ok check $WANT"
+  exit 0
+fi
+
 # A step after the yes runs under the build lock (tools/build.sh): every checkout here builds
 # on this one tree, and a build mid-checkout would mix two versions.
 if [ "${1:-}" = --locked ]; then
   WANT=$2 LOGS=$3
   step "CHROMIUM_VERSION is $WANT"
   printf '%s\n' "$WANT" > CHROMIUM_VERSION
+  # The README's diagram names the major, and tools/test.sh mock fails until it is this one.
+  sed -i '' -E "s/Chromium [0-9]+ content/Chromium ${WANT%%.*} content/" README.md
 
   # Always: chrome/VERSION is at the tag as soon as src is checked out, before its
   # dependencies are, so it can't say a fetch finished; a sync of a synced tree is quick.
@@ -65,6 +109,9 @@ if [ "${1:-}" = --locked ]; then
     stop "web features: Chromium binds or dropped something the registry doesn't say; docs/web-features.md, \"After a Chromium bump\""
   }
   tail -5 "$LOGS/web-features.log"
+
+  step "resource paks (tools/pak_check.py)"
+  python3 tools/pak_check.py || stop "paks: add each pak named above to engine/paks.gni (docs/chromium-upgrade.md, \"Resources\")"
 
   build() {
     step "build the Mac app, $1 (log $LOGS/build-$1.log)"
@@ -145,6 +192,8 @@ if [ "$PLATFORM" = mac ] && [ "$WANT" = "$HAVE" ] && [ "$TREE" = "$WANT" ] && [ 
   say "This checkout and its tree are on $WANT already; nothing to do."
   exit 0
 fi
+[ "${HAVE%%.*}" = "$MAJOR" ] || [ -f "build/chromium-upgrade/$WANT/check-moved.log" ] ||
+  say "$MAJOR is a new major: tools/chromium-upgrade.sh check $WANT first says what will need a person, and moves nothing."
 newer "$HAVE" "$WANT" && say "Note: $WANT is older than $HAVE."
 
 if ! git ls-remote --exit-code --tags "$URL" "refs/tags/$WANT" >/dev/null 2>&1; then
