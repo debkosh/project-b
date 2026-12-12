@@ -36,6 +36,11 @@ His decisions, 2026-11-24:
 - "we should just be building the engine and down parts... rest should theoretically be
   working... so testing also should be only for the engine interface; if the interface is
   good then we should be good."
+- Where it runs, agreed with release, 2026-12-12: a worktree of its own whose `chromium` and
+  `depot_tools` link to the main checkout's, as every worktree's do. The tree it moves is the
+  one shared tree all the same; the main checkout stays on main and clean, since release
+  publishes from it. Before the yes, release says nothing is left to publish on the old
+  version: from the fetch until the branch lands, main can't build.
 - It commits nothing; it ends with what changed, and a person commits it with the Notes line.
 - On moving Android and Linux too, rather than a Mac-only release, 2026-11-24: "i would say
   we upgrade everyone".
@@ -60,6 +65,31 @@ drives any browser of its major. Every step prints what it does and keeps its lo
 cause and run the same line again, and it carries on (a fetched tree isn't fetched again, and
 the build is incremental). The end is `RESULT=ok <version>` and `git status` of what changed.
 
+### First, for a new major: check
+
+    tools/chromium-upgrade.sh check [version]
+
+It says what will need a person before anything moves, so the adapter's work can be done while
+others still build on the old version, and the shared tree is held for less. It fetches a copy
+of the folders it reads into `build/chromium-upgrade/check/src` (3 GB, about 5 minutes, as
+archives from googlesource) and takes no lock. Then, each with its log in
+`build/chromium-upgrade/<version>/check-*.log`:
+
+- `web_features_bump.py` and `pak_check.py` on the copy, as the upgrade runs them later;
+- `tools/chromium_moved.py`, which compares every Chromium header, Java class and GN target
+  `engine/` names with the shared tree's: the declarations of names we use that went or read
+  differently, as they were and as they are, and the files and targets that are gone.
+
+It ends `RESULT=ok`, or `RESULT=person` and which of the three found something. It reads text,
+so the compiler still has the last word; other repositories (v8, skia, crashpad) aren't in the
+copy, and it counts what it left out.
+
+A platform's Stables can differ in their last number and not in their source: 160.0.8195.19
+(Mac) to .35 (Android) is four commits, each only the version's. `CHROMIUM_VERSION` is one for
+all, so compare first, at
+`https://chromium.googlesource.com/chromium/src.git/+log/<one>..<other>`, and take the Mac's
+when nothing else is between them: it has a ChromeDriver of its own.
+
 ### The version lives in one file
 
 `CHROMIUM_VERSION` at the root, one line, as `VERSION` is for the app. The fetch scripts,
@@ -68,9 +98,9 @@ the build is incremental). The end is `RESULT=ok <version>` and `git status` of 
 `tools/build.sh` stops when the tree's `chrome/VERSION` is another version, which is what keeps
 the one place true. The generated hooks' headers carry the version gen_hooks.py read; docs
 that record a past measurement keep theirs.
-The README's architecture diagram writes the major by hand ("Chromium 158 content"):
-`tools/test.sh mock` fails until it names `CHROMIUM_VERSION`'s major, after 0.3.11 shipped with
-the README still saying 155.
+The README's architecture diagram names the major too ("Chromium 158 content"): the script
+writes it with the version, and `tools/test.sh mock` fails when the two differ, after 0.3.11
+shipped with the README still saying 155.
 
 ### Resources
 
@@ -78,7 +108,7 @@ Chromium leaves packing its resources to each embedder and keeps no list of what
 Blink ask for; a string one asks for and can't find aborts the process that asks. So
 `engine/paks.gni`, the one list desktop and Android pack, is everything content_shell packs
 (its `repack("pak")` in `content/shell/BUILD.gn`), but content_shell's own pages and its test
-resources. `tools/pak_check.py`, in `tools/test.sh mock`, fails when content_shell packs a file
+resources. `tools/pak_check.py`, a step of the script and in `tools/test.sh mock`, fails when content_shell packs a file
 the list doesn't: after a bump, add each new one with its target, or say in its `LEFT_OUT` why
 not. Before it the list was copied by hand once, and 158's `<usermedia>` element's words were
 never packed: Google's search page, which switches the element on for itself, crashed its
@@ -90,12 +120,12 @@ Chromium is under the engine interface ([engine-interface.md](engine-interface.m
 builds the engine and what is under it, and tests that interface; the core and the shells
 above it don't change.
 
-1. Writes `CHROMIUM_VERSION`.
+1. Writes `CHROMIUM_VERSION`, and its major in the README's diagram.
 2. Fetches `chromium/src` at the tag in place (`tools/fetch-chromium.sh`), under the build
    lock: every checkout on this Mac builds on this tree, so other builds wait.
    With a remote build server answering, it puts the new clang there
    (`tools/remote/toolchain.sh`).
-3. `web_features_bump.py`: exit 1 stops it; a person decides.
+3. `web_features_bump.py`, then `pak_check.py`: exit 1 stops it; a person decides.
 4. Builds (`tools/build.sh`), then `gen_hooks.py`. Generated files that differ in more than
    their version line mean content's API moved: it stops and shows what changed. A compile
    error stops it with build.sh's known-failure hints. Otherwise it builds again with the new
