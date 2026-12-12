@@ -2616,9 +2616,8 @@ def talkback_states():
                 "-n", PACKAGE + "/" + ACTIVITY)
             # Quiet, then one look: uiautomator suspends every accessibility service while it reads
             # the screen, so looking again and again told Chromium that TalkBack wasn't running each
-            # time it asked, and it gave up (2026-12-12). 8 seconds is also less than the 10 that
-            # Android holds a settings change back from an app out of sight: the app has to ask
-            # on its own as it comes back.
+            # time it asked, and it gave up (2026-12-12). Left alone, 158 heard it 0.3 seconds
+            # after the change.
             time.sleep(8)
             nodes = [find("page", label=name) for name in ("Ad blocker", "Box")]
             return (all(n is not None and n.get("checkable") == "true" and n.get("checked") == "true" for n in nodes),
