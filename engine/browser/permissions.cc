@@ -76,7 +76,6 @@ std::string KindOf(blink::PermissionType type) {
     case T::AR: return "xr-ar";
     case T::HAND_TRACKING: return "hand-tracking";
     case T::STORAGE_ACCESS_GRANT: return "storage-access";
-    case T::TOP_LEVEL_STORAGE_ACCESS: return "top-level-storage-access";
     case T::CAMERA_PAN_TILT_ZOOM: return "camera-pan-tilt-zoom";
     case T::WINDOW_MANAGEMENT: return "window-management";
     case T::LOCAL_FONTS: return "local-fonts";
@@ -251,10 +250,7 @@ void Permissions::RequestPermissionsFromCurrentDocument(
     content::RenderFrameHost* render_frame_host,
     const content::PermissionRequestDescription& request_description,
     Callback callback) {
-  url::Origin origin =
-      request_description.requesting_origin.is_valid()
-          ? url::Origin::Create(request_description.requesting_origin)
-          : render_frame_host->GetLastCommittedOrigin();
+  const url::Origin& origin = render_frame_host->GetLastCommittedOrigin();
   std::string kinds;
   for (const auto& permission : request_description.permissions) {
     if (!kinds.empty()) {
@@ -305,14 +301,6 @@ content::PermissionResult Permissions::GetPermissionResultForWorker(
     const GURL& worker_origin) {
   return content::PermissionResult(
       StatusOf(permission_descriptor, 0, url::Origin::Create(worker_origin)));
-}
-
-content::PermissionResult Permissions::GetPermissionResultForEmbeddedRequester(
-    const blink::mojom::PermissionDescriptorPtr& permission_descriptor,
-    content::RenderFrameHost* render_frame_host,
-    const url::Origin& overridden_origin) {
-  return content::PermissionResult(StatusOf(
-      permission_descriptor, TabOf(render_frame_host), overridden_origin));
 }
 
 void Permissions::ResetPermission(blink::PermissionType permission,

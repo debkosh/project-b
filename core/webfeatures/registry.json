@@ -715,7 +715,7 @@
     "id": "perm-storage-access",
     "name": "Storage access for embedded sites",
     "api": "document.requestStorageAccess()",
-    "permissions": ["STORAGE_ACCESS_GRANT", "TOP_LEVEL_STORAGE_ACCESS"],
+    "permissions": ["STORAGE_ACCESS_GRANT"],
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
     "why": "Resolves where no access is needed; a cross-site frame that needs it is refused",
     "needs": ["prompt"],

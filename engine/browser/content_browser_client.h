@@ -127,7 +127,8 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
       content::FrameTreeNodeId frame_tree_node_id,
       std::optional<int64_t> navigation_id) override;
   // A page's WebSocket to a blocked host never opens.
-  bool WillInterceptWebSocket(content::RenderFrameHost* frame) override;
+  bool WillInterceptWebSocket(content::RenderFrameHost* frame,
+                              content::BrowserContext* browser_context) override;
   void CreateWebSocket(
       content::RenderFrameHost* frame,
       WebSocketFactory factory,

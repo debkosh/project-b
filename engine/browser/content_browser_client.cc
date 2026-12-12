@@ -233,7 +233,8 @@ void ContentBrowserClient::RenderProcessWillLaunch(
 }
 
 bool ContentBrowserClient::WillInterceptWebSocket(
-    content::RenderFrameHost* frame) {
+    content::RenderFrameHost* frame,
+    content::BrowserContext* browser_context) {
   return block_rules::Any();
 }
 

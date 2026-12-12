@@ -86,11 +86,6 @@ BrowserContext::GetPermissionControllerDelegate() {
   return &permissions_;
 }
 
-content::ReduceAcceptLanguageControllerDelegate*
-BrowserContext::GetReduceAcceptLanguageControllerDelegate() {
-  return nullptr;
-}
-
 // Chrome's client hints on every request, navigations' too, from Chrome's own user-agent
 // metadata (content_browser_client.cc); a page's JavaScript is always allowed, as the app has
 // no per-site switch for it that hints should follow.

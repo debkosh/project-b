@@ -8,7 +8,7 @@
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/span.h"
-#include "base/i18n/rtl.h"
+#include "base/i18n/android_locale.h"
 #include "content/public/browser/web_contents.h"
 #include "printing/units.h"
 #include "project_b/engine/android/jni_headers/Printing_jni.h"
@@ -21,10 +21,8 @@ namespace printing {
 // the page is drawn on the locale's usual paper: Letter in the Americas that use it, A4
 // everywhere else.
 gfx::SizeF PaperInches() {
-  const std::string locale = base::i18n::GetConfiguredLocale();
-  const size_t dash = locale.find_last_of("-_");
-  const std::string country =
-      dash == std::string::npos ? "" : locale.substr(dash + 1);
+  const base::i18n::LanguageTag locale = base::i18n::GetAndroidDefaultLocale();
+  const std::string_view country = locale.region_subtag();
   static constexpr const char* kLetter[] = {"US", "CA", "MX", "PH", "CL",
                                             "CO", "VE", "PR", "GT", "CR"};
   if (std::ranges::find(kLetter, country) != std::end(kLetter)) {

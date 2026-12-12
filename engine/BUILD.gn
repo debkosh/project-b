@@ -248,13 +248,13 @@ if (project_b_extensions) {
 
   json_features("extension_api_features") {
     feature_type = "APIFeature"
-    method_name = "AddProjectBAPIFeatures"
+    method_name = "GetProjectBAPIFeatures"
     sources = [ "extensions/common/api_features.json" ]
   }
 
   json_features("extension_permission_features") {
     feature_type = "PermissionFeature"
-    method_name = "AddProjectBPermissionFeatures"
+    method_name = "GetProjectBPermissionFeatures"
     sources = [ "extensions/common/permission_features.json" ]
   }
 }
@@ -309,6 +309,9 @@ source_set("browser") {
     ]
   }
   sources += get_target_outputs(":protocol_sources")
+
+  # The generated headers are among this target's public ones, which GN takes only from here.
+  public_deps = [ ":protocol_sources" ]
   deps = [
     "//components/crash/core/app",
     "//third_party/crashpad/crashpad/client",
@@ -325,7 +328,6 @@ source_set("browser") {
     "//printing/mojom",
     "//storage/browser",
     ":common",
-    ":protocol_sources",
     "//project_b/engine/mojom",
     "//base",
     "//components/embedder_support:user_agent",
