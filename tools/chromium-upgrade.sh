@@ -134,6 +134,10 @@ if [ "${1:-}" = --locked ]; then
   # again after it.
   first=ok
   build first || first=failed
+  # Without gn's files for this version, content's headers read against the old version's
+  # generated ones, and gen_hooks.py's errors bury gn's (2026-12-13, 158 to 160).
+  grep -q '^RESULT=failed gn' "$LOGS/build-first.log" &&
+    stop "build: gn refused engine/BUILD.gn against $WANT, above; $LOGS/build-first.log"
 
   step "content's hooks (tools/gen_hooks.py)"
   python3 tools/gen_hooks.py > "$LOGS/gen-hooks.log" 2>&1 || {
