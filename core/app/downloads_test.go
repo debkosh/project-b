@@ -556,3 +556,28 @@ func TestADownloadWithARandomNameIsNamedAfterItsPage(t *testing.T) {
 		t.Fatalf("kept %q, %q", kept, again.a.Prefs.All().NameDownloads)
 	}
 }
+
+// A download whose connection dropped is resumed by the engine itself, which asks again
+// where it goes: it goes on into its own file, under its own name, with no question. It was
+// taken for a new download of a file already downloading: the person was asked "already
+// downloading", any answer cancelled it, and one let through went to "name (1)".
+func TestAResumedDownloadKeepsItsFileAndIsNotAskedAbout(t *testing.T) {
+	dir := t.TempDir()
+	r := startDownloading(t, t.TempDir(), dir)
+	defer r.stop()
+	r.visit("https://a.test/")
+	r.show(1)
+	req := engine.DownloadRequest{ID: 7, Tab: 1, URL: "https://a.test/film.mp4", Name: "film.mp4"}
+	var first, again engine.DownloadTarget
+	r.main(func() {
+		first = r.a.DownloadTarget(req)
+		r.a.DownloadUpdated(engine.Download{ID: 7, Path: first.Path, URL: req.URL, State: engine.DownloadProgress, Received: 100, Total: 1000})
+		again = r.a.DownloadTarget(req)
+	})
+	if first.Path != filepath.Join(dir, "film.mp4") {
+		t.Fatalf("its first target: %+v", first)
+	}
+	if again.Hold || again.Prompt || again.Path != first.Path {
+		t.Fatalf("resumed, its target = %+v; want %s again, with no question", again, first.Path)
+	}
+}

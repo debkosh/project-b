@@ -944,6 +944,10 @@ func (a *App) DownloadTarget(r engine.DownloadRequest) engine.DownloadTarget {
 	if !a.Policy.IsAllowedURL(r.URL) {
 		return engine.DownloadTarget{}
 	}
+	// One the engine resumes goes on in its own file: it repeats nothing.
+	if path, ok := a.Downloads.Resuming(r); ok {
+		return engine.DownloadTarget{Path: path}
+	}
 	if a.holdRepeat(r) {
 		return engine.DownloadTarget{Hold: true}
 	}

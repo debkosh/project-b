@@ -118,8 +118,9 @@ make a copy nobody wanted. It is one whose address, the part after `#` aside, is
 download still running, or done with its file still there (a phone's shared copy as Android
 says: deleting it in the Files app takes it away); a failed or cancelled one, or one whose
 file was deleted, downloads with no question.
-Not asked: a download with no tab (an extension's, a Retry), Save Link As, and a `blob:` or
-`data:` address. Go answers the engine `{"hold": true}` and nothing is saved meanwhile; the
+Not asked: a download with no tab (an extension's, a Retry), Save Link As, a `blob:` or
+`data:` address, and one the engine resumes, after its connection dropped or on Retry: the
+engine asks for its target again, and it goes on in its own file, under its own name. Go answers the engine `{"hold": true}` and nothing is saved meanwhile; the
 answer comes later with `target_download` (`engine/abi/pb_abi.h`). The question is the tab's
 prompt card, the one a site's permission uses, so every shell draws it where it draws those: a
 prompt in `state.permissionPrompts` of kind `download-again`, with `again {name, running}`,
