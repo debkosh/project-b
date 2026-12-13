@@ -225,3 +225,42 @@ Then Android and Linux, in container `pb`'s own tree, `/work/chromium`:
   Cmd+[ and a Cmd-click are the Mac's; the Linux driver's menu read a submenu as off and
   didn't fill lists when choosing. The Mac-only checks it still runs there (osascript,
   launchctl, the Dock, deskrig) fail on Linux as before.
+
+### The second run: 158.0.8127.89 to 160.0.8195.19, 2026-12-13
+
+Two majors. Each stop became a step of the script, a fix in a tool it calls, or a line here:
+
+- The first build stopped at build.sh's machine check (the shell's `node_modules` missing),
+  after the tree had already moved: the script runs that check (`MACHINE_ONLY=1
+  tools/build.sh`) before it asks, so a machine problem moves nothing.
+- A gn error in the first build went on to `gen_hooks.py`, which then read content against
+  half a build: the script stops when `build-first.log` says `RESULT=failed gn`. The error
+  itself was the engine's protocol headers, which 160's gn wants through `public_deps`.
+- The first Mac build sat still for six hours: 160's grit compresses resources through zstd and
+  brotli pipes, and on this Mac a pipe written and read at once stalls both ways. `build.sh`
+  puts in our one patch to a build tool (files, not pipes; "Our patches" above) and turns
+  off grit's forking pool (`GRIT_DISABLE_MULTIPROCESSING=1`). The script's build watches
+  siso's finished steps, not its log, which siso's heartbeat dots keep growing: 30 minutes
+  with no finished step ends the build and stops the script. docs/fragility.md, "The first
+  Chromium 160 build sat still for six hours".
+- The adapter moved by hand: `EnumSet`'s `insert`/`contains` became `Put`/`Has`;
+  `extensions.h` needs `content::WebContents` declared; the extension features are
+  `extensions::GetProjectBAPIFeatures`. Five carried hooks went or changed
+  (`content-hooks.md`), none used by hand code.
+- The Mac app run caught a passkey change no compile would: since 160 content starts our
+  discovery for every request, so a page asking for a security key was offered our Save. The
+  engine declines by `make_credential_attachment`; my first fix used `available_transports`,
+  which content empties of `kInternal` for us, and took Save away everywhere (run 2, 4 FAIL).
+  docs/fragility.md, "Save offered to a page that wanted a security key, on 160".
+- The first Linux build had four compiles end in a segmentation fault (exit 139), in four
+  unrelated files and three toolchains, hours apart, with nothing printed and no clang crash
+  report. The same build again finished with none. Unexplained; Rosetta is the likeliest.
+  If it comes back, it goes in docs/fragility.md.
+
+Watching a run in container pb: the Mac-side logs stay quiet while siso works there, so a
+wait judges progress by the container's `out/<dir>/siso_localexec` (`docker exec pb stat`).
+`tools/test.sh android` holds each emulator's output in
+`build/android-drive-content/<unit>.log` until the end, so a wait on its own log sees nothing.
+
+Results on 160.0.8195.19: Mac `tools/test.sh app` 747 ok, 0 FAIL; Android 17 482 checks,
+0 failed; Linux headless 610 ok, 0 FAIL.
