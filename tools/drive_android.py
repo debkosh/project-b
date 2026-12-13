@@ -4149,6 +4149,111 @@ def an_untrusted_root():
         adb("shell", "am", "force-stop", PACKAGE)
 
 
+def local_network_asks():
+    """A secure public page reaching this device asks first, as Chrome's local network access
+    does (docs/local-network.md), in both Mobile shells, the web one and the native one. The
+    page is https from a test name, through the proxy (test_hosts). Chromium gives a page the
+    address space of the address it was fetched from, the proxy's when proxied, and through
+    adb reverse that is the phone's own 127.0.0.1, from where reaching 127.0.0.1 asks
+    nothing; so here the phone reaches the proxy at a public documentation address,
+    198.51.100.7, which a nat rule sends on to this Mac (adb root, as LyingDNS). After the
+    certificate's Open anyway the page fetches the phone's own 127.0.0.1, which goes direct.
+    A sheet asks, "site wants to access other apps and services on this device", with Block
+    and Allow and no Allow this time, and the fetch waits; Allow lets it through, and the
+    site's next load doesn't ask. The web shell's site sheet has Apps on device, Allowed, and
+    no Local network row, which only a site that has asked for it shows; the native shell has
+    no site sheet. In dark, the other test name asks and Block keeps the fetch out. An answer
+    is kept for the origin, so the native shell's turn uses port 8443, which the proxy takes
+    as it takes 443, and its sites are new."""
+    test_certs.PATHS["/lna"] = ("<!doctype html><title>Local network</title><p style='font-size:40px'>A page reaching this device"
+                                "<script>fetch('http://127.0.0.1:%d/lna-reached?' + location.host + location.search, {mode: 'no-cors'})</script>" % PORT).encode()
+    words = "wants to access other apps and services on this device"
+    asking = lambda: first(lambda: find("shell", text=lambda t: words in (t or "")), lambda: find("shell", label=lambda t: words in (t or "")))
+    reached = lambda host, tag: any(p.startswith("/lna-reached?%s?%s" % (host, tag)) for p in served)
+
+    def open_page(host, tag):
+        go("https://%s/lna?%s" % (host, tag))
+        anyway = until(lambda: named("shell", "Open anyway"), 30)
+        if anyway is not None:
+            tap(middle(anyway))
+        return anyway
+
+    def theme(name):
+        menu("Settings")
+        settings_section("Appearance", "Theme")
+        tap(middle(see("settings", text=name)))
+        close_settings()
+
+    if adb("shell", "id", "-u").strip() != "0":
+        check("local network asks needs adb root, for the public proxy address's nat rule", False, "adb shell id -u is %r" % adb("shell", "id", "-u").strip())
+        return
+    with test_hosts():
+        public = "198.51.100.7"
+        rule = ["-t", "nat", "OUTPUT", "-p", "tcp", "-d", public, "--dport", str(test_hosts.port), "-j", "DNAT", "--to-destination", "10.0.2.2:%d" % test_hosts.port]
+        adb("shell", "iptables", rule[0], rule[1], "-A", *rule[2:])
+        adb("shell", "settings", "put", "global", "http_proxy", "%s:%d" % (public, test_hosts.port))
+        try:
+            local_network_sheets(open_page, asking, reached, words, theme)
+        finally:
+            adb("shell", "iptables", rule[0], rule[1], "-D", *rule[2:])
+
+
+def local_network_sheets(open_page, asking, reached, words, theme):
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        dark = False
+        try:
+            launch()
+            tag = "%s-%d" % (shell, int(time.time()))
+            port = "" if shell == "mwshell" else ":8443"
+            host = test_certs.SELF_SIGNED + port
+            opened = open_page(host, tag)
+            ask = until(asking, 30)
+            check(shell + ": a secure public page reaching this device asks first: site " + words,
+                  opened is not None and ask is not None and not reached(host, tag), "the shell says %s" % shown_words("shell")[:300])
+            shot("lna-ask-" + shell)
+            check(shell + ": its buttons are Block and Allow, with no Allow this time",
+                  named("shell", "Block") is not None and named("shell", "Allow") is not None and named("shell", "Allow this time") is None, shown_words("shell")[:300])
+            if ask is not None:
+                tap(middle(see_named("shell", "Allow")))
+            check(shell + ": Allow lets the fetch through, and the sheet goes",
+                  until(lambda: reached(host, tag), 20) and until(lambda: asking() is None, 10), str(served[-5:]))
+            again = tag + "-again"
+            open_page(host, again)
+            check(shell + ": the site's next load reaches it with no question",
+                  until(lambda: reached(host, again), 20) and asking() is None, str(served[-5:]))
+            if shell == "mwshell":
+                tap(middle(see("shell", label=lambda label: (label or "").endswith("Site settings"))))
+                # A permission row's title and state are two spans in one row, which Android's
+                # tree reads as one node, "Apps on deviceAllowed", as every permission row; raised
+                # to ux on its own. Either form is the row.
+                apps = lambda t: (t or "").startswith("Apps on device")
+                row = until(lambda: first(lambda: find("shell", text=apps), lambda: find("shell", label=apps)), 20)
+                words_now = shown_words("shell")
+                check(shell + ": the site's sheet has Apps on device, Allowed, and no Local network row, as it never asked for that",
+                      row is not None and re.search(r"Apps on device( \| )?Allowed", words_now) is not None and "Local network" not in words_now, words_now[-300:])
+                shot("lna-site-sheet-" + shell)
+                adb("shell", "input", "keyevent", "4")
+                time.sleep(1)
+
+            theme("Dark")
+            dark = True
+            host = test_certs.UNTRUSTED_ROOT + port
+            open_page(host, tag)
+            ask = until(asking, 30)
+            shot("lna-ask-dark-" + shell)
+            if ask is not None:
+                tap(middle(see_named("shell", "Block")))
+            time.sleep(3)
+            check(shell + ": in dark, another site asks, and Block keeps the fetch out",
+                  ask is not None and not reached(host, tag) and asking() is None, "the shell says %s" % shown_words("shell")[:300])
+        finally:
+            if dark:
+                theme("Light")
+            use_shell("")
+            adb("shell", "am", "force-stop", PACKAGE)
+
+
 def a_certificate_view():
     """View certificate on a certificate's warning, in both Mobile shells, the web one and the
     native one (docs/cert-error-page.md): the warning for a certificate from this run's own
@@ -5198,7 +5303,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print("--- part " + part.__name__, flush=True)
