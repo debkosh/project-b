@@ -56,17 +56,21 @@ export function permissionAsk(prompt) {
   const parts = [];
   if (use.length) parts.push('use your ' + use.join(' and '));
   if (prompt.kinds.includes('notifications')) parts.push('show notifications');
+  // Chrome's words for local network access (docs/local-network.md).
+  if (prompt.kinds.includes('local-network')) parts.push('access other devices on your local network');
+  if (prompt.kinds.includes('loopback-network')) parts.push('access other apps and services on this device');
   return parts.join(' and ');
 }
 
-// permissionGlyph is the picture of what is asked: a camera, a microphone, a download or a
-// bell.
+// permissionGlyph is the picture of what is asked: a camera, a microphone, a download, a
+// network or a bell.
 export function permissionGlyph(prompt) {
   const k = prompt.kinds;
   if (k.includes('download-again')) return 'download';
   if (k.includes('camera')) return 'camera';
   if (k.includes('microphone')) return 'microphone';
   if (k.includes('automatic-downloads')) return 'download';
+  if (k.includes('local-network') || k.includes('loopback-network')) return 'network';
   return 'bell';
 }
 

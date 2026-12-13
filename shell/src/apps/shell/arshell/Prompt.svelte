@@ -35,6 +35,8 @@
           <path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.25" />
         {:else if glyph === 'download'}
           <path d="M8 2.25v8M4.75 7.25 8 10.5l3.25-3.25M3 13.25h10" />
+        {:else if glyph === 'network'}
+          <circle cx="8" cy="3.5" r="1.75" /><circle cx="3.5" cy="12.5" r="1.75" /><circle cx="12.5" cy="12.5" r="1.75" /><path d="M7.22 5.06 4.28 10.94M8.78 5.06l2.94 5.88M5.25 12.5h5.5" />
         {:else}
           <path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3zM6.5 14h3" />
         {/if}

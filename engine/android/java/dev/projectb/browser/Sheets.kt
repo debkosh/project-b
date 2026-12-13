@@ -890,11 +890,11 @@ fun bookmarkSheet(s: Sheet, palette: Palette, bookmark: JSONObject, added: Boole
  * (docs/video-streams.md), Block and Allow, and a download of a file the list has already
  * (docs/daily-driver.md, "Downloaded already"), Download again and Open, or Show.
  */
-fun downloadsAskSheet(s: Sheet, palette: Palette, question: String, bold: Int, choices: List<Pair<String, String>>, answer: (String) -> Unit) {
+fun downloadsAskSheet(s: Sheet, palette: Palette, question: String, bold: Int, choices: List<Pair<String, String>>, icon: String = "download", answer: (String) -> Unit) {
     val context = s.context
     val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
     head.setPadding(head.dp(20), head.dp(4), head.dp(20), head.dp(8))
-    head.addView(IconView(context, "download", palette.icon), LinearLayout.LayoutParams(head.dp(24), head.dp(24)).apply { marginEnd = head.dp(12) })
+    head.addView(IconView(context, icon, palette.icon), LinearLayout.LayoutParams(head.dp(24), head.dp(24)).apply { marginEnd = head.dp(12) })
     head.addView(label(context, 15f, palette.text).apply {
         // The whole question, over as many lines as it takes: a long file name is most of it,
         // and one line cut "is already downloaded" short.

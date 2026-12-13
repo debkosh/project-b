@@ -39,7 +39,7 @@ const rules = {
   20: 'The find key (on a phone, the menu) opens a text box named Find in page with the keyboard in it; typing searches and shows the count; Enter shows the next match; Escape (a phone\'s back key) closes it',
   21: 'A page in full screen covers the whole window with nothing of the shell on it, and when it ends (Escape, or a phone\'s back key) the window is as it was',
   22: 'A site\'s sign-in shows as an alertdialog with text boxes named Username and Password, and Go\'s Sign in answers with both',
-  30: 'A site asking for its camera, microphone or notifications in the active tab brings a dialog named by its question, with Block and Allow, or Block, Always allow and Allow this time; an Allow grants it, Block denies it, Escape dismisses it',
+  30: 'A site asking for its camera, microphone, notifications or local network in the active tab brings a dialog named by its question, with Block and Allow, or Block, Always allow and Allow this time; an Allow grants it, Block denies it, Escape dismisses it',
   31: 'On a web page, a control named Site settings opens settings on that site, at once or from its panel\'s Details',
   33: 'The Site settings control opens a panel over the page, a dialog named Site settings for the site\'s host, with a switch named Ad blocker, a switch named Sparks with the names of the sparks that run on the page, a choice of Links to other sites, Allow or Block, and a switch named Use HTTP/3 for an https site, each Go\'s and each changing Go\'s setting; a change that applies when the page loads again says so, with a Reload button; Escape closes it; a popup Links to other sites closed shows in the address field as a button named by its count, which opens the panel; a pop-up opened with no tap closes and counts too, under the panel\'s choice of Pop-ups, Block by default or Allow, beside Open it, which opens the last one in a tab',
   34: 'On a desktop, a press on a page\'s field with saved logins shows a menu named Saved passwords for the site, under the field, as the shell\'s own area over the page, with each login by its username and no password; a press on one after its first half second fills it, and the menu goes; Escape takes it away with nothing filled',
@@ -735,6 +735,15 @@ const noNoticeYet = {
         const let9 = JSON.stringify(await answered(9)) === '[1]';
         await fire('permissionQuiet', 'automatic-downloads', { tab });
         rule(30, "Allow lets it go, and the site's later ones with no question", let9 && JSON.stringify(await answered(10)) === '[1]' && (await many.count()) === 0);
+        // A secure page reaching the local network (docs/local-network.md): Chrome's words,
+        // with Block and Allow and no Allow this time, and no press needed.
+        await fire('navigate', 'https://lan.test/printer', { tab });
+        await loaded(tab, 'https://lan.test/printer');
+        await fire('permissionQuiet', 'local-network', { tab });
+        const lan = asked('lan.test', 'access other devices on your local network');
+        rule(30, 'a page reaching the local network asks in Chrome\'s words, with Block and Allow and no Allow this time', (await until(() => lan.isVisible())) && (await lan.getByRole('button', { name: 'Allow', exact: true }).count()) === 1 && (await lan.getByRole('button', { name: 'Allow this time' }).count()) === 0);
+        await lan.getByRole('button', { name: 'Allow', exact: true }).click();
+        rule(30, 'Allow grants it, and the dialog goes', JSON.stringify(await answered(11)) === '[1]' && (await until(async () => (await lan.count()) === 0)));
       } catch (e) {
         rule(30, 'its checks ran to their end', false, e.message.split('\n')[0]);
       }

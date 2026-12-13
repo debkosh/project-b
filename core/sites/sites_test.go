@@ -221,7 +221,7 @@ func TestSettingsSetsAnAskableKindForASite(t *testing.T) {
 	if m.Status(0, "https://meet.test", Camera) != A || len(m.Sites()) != 0 {
 		t.Fatalf("reset kept %+v", m.Sites())
 	}
-	if s := Settable(); len(s) != 10 || s[9].Kind != HTTP3 || s[9].Value != On || s[8].Kind != Translate || s[8].Value != Offer || s[7].Kind != DownloadNames || s[7].Value != AsSettings || s[3].Kind != Ads || s[4].Kind != Links || s[5].Kind != Popups || s[5].Value != Block || s[4].Value != Allow || s[6].Kind != Sparks || s[0].Kind != Camera || s[0].Title != "Camera" {
+	if s := Settable(); len(s) != 12 || s[11].Kind != HTTP3 || s[11].Value != On || s[10].Kind != Translate || s[10].Value != Offer || s[9].Kind != DownloadNames || s[9].Value != AsSettings || s[3].Kind != LocalNetwork || s[4].Kind != LoopbackNetwork || s[4].Title != "Apps on device" || s[5].Kind != Ads || s[6].Kind != Links || s[7].Kind != Popups || s[7].Value != Block || s[6].Value != Allow || s[8].Kind != Sparks || s[0].Kind != Camera || s[0].Title != "Camera" {
 		t.Fatalf("settable %+v", s)
 	}
 }
@@ -241,7 +241,7 @@ func TestOurOwnKindsKeepOnlyWhatIsntTheirDefault(t *testing.T) {
 		t.Fatalf("set %+v", m.Sites())
 	}
 	got := m.SettingsOf(o)
-	if got[3].Value != Off || got[4].Value != Block || got[0].Value != "" {
+	if got[5].Value != Off || got[6].Value != Block || got[0].Value != "" {
 		t.Fatalf("settings of %+v", got)
 	}
 	m.Set(o, Ads, On)
@@ -431,5 +431,47 @@ func TestASitesOwnWayOfNamingDownloads(t *testing.T) {
 	again.Set(films, DownloadNames, AsSettings)
 	if len(again.Sites()) != 0 {
 		t.Fatalf("back as Settings has it, it kept %+v", again.Sites())
+	}
+}
+
+// A page reaching the local network or this device asks with no press, as Chrome's local
+// network access does; neither offers Allow this time, and each is kept apart.
+func TestTheLocalNetworkKindsAskAndAreKeptApart(t *testing.T) {
+	m, _, got := setup(t, t.TempDir())
+	ask(m, 1, 1, "https://meet.test", false, LocalNetwork)
+	p := m.Prompts()
+	if len(p) != 1 || !reflect.DeepEqual(p[0].Kinds, []string{LocalNetwork}) || p[0].Once {
+		t.Fatalf("prompts %+v", p)
+	}
+	m.Answer(p[0].ID, Allow)
+	want(t, got, 1, G)
+	if s := m.Status(1, "https://meet.test", LoopbackNetwork); s != A {
+		t.Fatalf("loopback %v after the local network was allowed", s)
+	}
+	ask(m, 2, 1, "https://meet.test", false, LoopbackNetwork)
+	m.Answer(m.Prompts()[0].ID, Block)
+	want(t, got, 2, D)
+}
+
+// local-network-access, the two as one for the Permissions API, reads as Chrome's compat
+// context: the decided one where the other asks, denied where either is, else theirs.
+func TestLocalNetworkAccessReadsBothKinds(t *testing.T) {
+	for _, c := range []struct {
+		local, loopback string
+		want            engine.PermissionStatus
+	}{
+		{"", "", A},
+		{Allow, "", G},
+		{"", Block, D},
+		{Allow, Allow, G},
+		{Allow, Block, D},
+		{Block, Allow, D},
+	} {
+		m, _, _ := setup(t, t.TempDir())
+		m.Set("https://meet.test", LocalNetwork, c.local)
+		m.Set("https://meet.test", LoopbackNetwork, c.loopback)
+		if s := m.Status(1, "https://meet.test", LocalNetworkAccess); s != c.want {
+			t.Errorf("local %q loopback %q: %v, want %v", c.local, c.loopback, s, c.want)
+		}
 	}
 }
