@@ -291,6 +291,15 @@ ln -sfn "$ROOT/browserdata" "$SRC/project_b/browserdata"
 ln -sfn "$ROOT/oskit" "$SRC/project_b/oskit"
 ln -sfn "$ROOT/shell" "$SRC/project_b/shell"
 
+# Our patches to Chromium, each with its reason in docs/chromium-upgrade.md ("Our patches").
+# A fetch or gclient sync puts Chromium's own files back, so every build puts them in again.
+echo "=== $(date '+%F %T') Chromium patches (tools/chromium-patches)"
+for P in "$ROOT"/tools/chromium-patches/*.patch; do
+  if git -C "$SRC" apply --reverse --check "$P" 2>/dev/null; then echo "  in   ${P##*/}"
+  elif git -C "$SRC" apply "$P"; then echo "  put  ${P##*/}"
+  else echo "RESULT=failed patch ${P##*/} no longer applies: docs/chromium-upgrade.md, \"Our patches\""; exit 1; fi
+done
+
 cd "$SRC" || exit 1
 mkdir -p "$OUT"
 # $OUT/.pb-tree names the checkout $OUT was last built from. Ninja goes by mtimes, so after

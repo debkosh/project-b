@@ -114,6 +114,21 @@ not. Before it the list was copied by hand once, and 158's `<usermedia>` element
 never packed: Google's search page, which switches the element on for itself, crashed its
 renderer on Android a second after it showed ("Unable to find resource: 47513", 2026-11-26).
 
+### Our patches
+
+None to Chromium's browser code. One to a build tool, in `tools/chromium-patches`, which
+`tools/build.sh` puts in on the Mac before every build, because a fetch or a gclient sync puts
+Chromium's files back. A patch that no longer applies stops the build, naming it; then
+remake it against the new tree, or drop it if Chromium no longer needs it.
+
+- `grit-files-not-pipes.patch` (from 160): grit hands each resource to zstd or brotli in a
+  temporary file, not through a pipe. On this Mac, writing a pipe while reading another
+  back stalls both ways at 0% CPU, about one run in three alone and every time under a
+  build's load, with any Python and even with cat in zstd's place, so the first 160 build
+  never got past its resources. Temporary files passed every run (docs/fragility.md, "The
+  first Chromium 160 build sat still"). The two security agents this Mac runs may be why;
+  that isn't shown.
+
 ### What it does, for mac
 
 Chromium is under the engine interface ([engine-interface.md](engine-interface.md)), so it

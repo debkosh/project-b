@@ -234,7 +234,8 @@ Each commit builds, leaves a working app, and carries its tests.
   delegate) can choose a navigation's SiteInstance.
   a site in the workspace's partition from the start.
 - A tab opened without an opener stays in its workspace through the delegate, with no
-  Chromium patch: the repo builds Chromium unpatched and keeps no patches. In
+  Chromium patch: the repo keeps no patches to Chromium's browser code (its one patch is to a
+  build tool, docs/chromium-upgrade.md, "Our patches"). In
   `AddNewContents` the engine drops the WebContents content made in the profile's own
   storage and returns one it made in the opener's; content then loads that one, because its
   own is gone (`WebContentsImpl::CreateNewWindow`, under `kPwaNavigationCapturing`, which is on by
