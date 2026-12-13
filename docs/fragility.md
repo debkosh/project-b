@@ -9,14 +9,15 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Eighteen so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Nineteen so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
   letter that ran a menu item, a second Cmd+W that reached nobody, the driver's stats
   that went unanswered, a site with HTTP/3 off looked up outside
   Secure DNS, the Mac's missing net log, Settings zoomed at a cold
-  start, a stream's parts cancelled for their referrer, Save offered for a security key on 160.
+  start, a stream's parts cancelled for their referrer, Save offered for a security key on 160,
+  a resumed download taken for a new one.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -111,6 +112,26 @@ The seams:
   releases, put there by its workflows, and GitHub has limits it states nowhere near the
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
   come hours apart. One so far: block lists three days old.
+
+## A resumed download taken for a new one, 2026-12-13
+
+- **Seen:** on a phone emulator, a plain download whose connection dropped showed
+  "Cancelled", not "Failed"; another went on as "big-video (1).mp4". Looking for why Retry
+  "gets stuck" on a phone, from Sudipta's report.
+- **Cause:** Chromium resumes a download whose connection drops by itself, and asks the
+  embedder for its target again each time it resumes. Go took that for a new download of a
+  file already downloading: it held it and asked "is already downloading", and any answer
+  but Download again refused it, which Chromium calls cancelled; when let through, its own
+  file counted as taken, so it was named " (1)". Chrome's delegate answers a target it already
+  gave with the same one.
+- **Seam:** engine and adapter: a duty Chromium leaves to us, answering a resumed download's
+  target as it was.
+- **Fix:** a download the engine already placed goes on in its own file, with no question
+  (`downloads.Manager.Resuming`, before `holdRepeat`).
+- **Why it was missed:** every download in the tests ran to its end; none dropped and was
+  resumed, and the mock engine never asks for a target twice.
+- **Guard:** core/app's TestAResumedDownloadKeepsItsFileAndIsNotAskedAbout asks for a running
+  download's target again: it was held, now it is its own file.
 
 ## Save offered to a page that wanted a security key, on 160, 2026-12-13
 

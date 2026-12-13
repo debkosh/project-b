@@ -501,6 +501,18 @@ func (m *Manager) taken(path string) bool {
 	return false
 }
 
+// Resuming says where a download the engine is resuming goes: the file it was already
+// writing, as Chrome's delegate answers a target it asks for again. The engine resumes one
+// whose connection dropped by itself, and on Retry, and asks for its target each time; a
+// download it hasn't placed yet, a stream's playlist and an extension's are asked as new.
+func (m *Manager) Resuming(r engine.DownloadRequest) (string, bool) {
+	it := m.byEngine[r.ID]
+	if it == nil || it.Path == "" || it.Stream != "" || it.asked != nil || strings.HasPrefix(it.Path, "content://") {
+		return "", false
+	}
+	return it.Path, true
+}
+
 // Updated takes what the engine says a download is now, and returns its id in the list.
 func (m *Manager) Updated(d engine.Download) int {
 	it := m.byEngine[d.ID]
