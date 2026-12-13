@@ -113,9 +113,27 @@ if [ "${1:-}" = --locked ]; then
   step "resource paks (tools/pak_check.py)"
   python3 tools/pak_check.py || stop "paks: add each pak named above to engine/paks.gni (docs/chromium-upgrade.md, \"Resources\")"
 
+  # tree PID: PID and every process under it.
+  tree() { local p; for p in $(ps -axo pid=,ppid= | awk -v p="$1" '$2 == p { print $1 }'); do tree "$p"; done; echo "$1"; }
+  # A build stalls if siso finishes no step for half an hour. Its log can't tell: siso prints
+  # a dot every 30 seconds while it waits, and a hung build's log grew for six hours (2026-12-13).
   build() {
     step "build the Mac app, $1 (log $LOGS/build-$1.log)"
-    tools/build.sh > "$LOGS/build-$1.log" 2>&1
+    tools/build.sh > "$LOGS/build-$1.log" 2>&1 &
+    local pid=$! started last
+    started=$(date +%s)
+    while kill -0 "$pid" 2>/dev/null; do
+      sleep 30
+      last=$(stat -f %m "$OUT_PB/siso_localexec" 2>/dev/null || echo 0)
+      [ "$last" -gt "$started" ] || last=$started
+      [ $(($(date +%s) - last)) -gt 1800 ] || continue
+      echo "siso has finished no step for 30 minutes. Running under it:"
+      ps -o pid,etime,command -p "$(tree "$pid" | paste -sd, -)" | grep -v ' ps -o ' | cut -c1-200
+      # shellcheck disable=SC2046
+      kill $(tree "$pid") 2>/dev/null
+      stop "build: stalled; the steps above were still running; $LOGS/build-$1.log"
+    done
+    wait "$pid"
     grep -q '^RESULT=ok' "$LOGS/build-$1.log" && return 0
     tail -40 "$LOGS/build-$1.log"
     return 1
