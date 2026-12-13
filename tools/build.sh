@@ -175,6 +175,9 @@ PB_REMOTE_JOBS=${PB_REMOTE_JOBS:-60}
 # depot_tools goes in front of the caller's PATH; everything else (node, go...) stays.
 export PATH=$ROOT/depot_tools:$PATH
 export PYTHONUNBUFFERED=1 DEPOT_TOOLS_UPDATE=0
+# grit reads translations in forked workers since 160, and on this Mac a forked worker can
+# wait for ever on a lock its parent held: five grit steps slept for six hours (2026-12-13).
+export GRIT_DISABLE_MULTIPROCESSING=1
 
 # Failures we have met, as "text in the output|what to do". When a step fails, its output
 # is matched against these and each hit is printed with its fix. Add a line whenever a new
