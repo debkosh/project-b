@@ -116,7 +116,7 @@ func (m *Manager) startStream(it *Item, body []byte) {
 				it.Total = p.Bytes * int64(p.Total) / int64(p.Pieces)
 			}
 			m.show(it)
-			m.changed()
+			m.progressed(it)
 		},
 		Done: func(err error) {
 			it.job, it.Paused = nil, false
