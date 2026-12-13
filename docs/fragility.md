@@ -25,13 +25,14 @@ The seams:
   tap and a hold do needs one rule across the shell, not one per control. Four so far: the
   three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Fifteen so far: the mixed package, the emulators' memory, a pushed file another
+  types. Sixteen so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
   swipe Android 17's launcher took and dropped, a page's sizes heard out of order, a
   setting the mock lost to a reload, a download one shell's run left to the next, a timing
   test's median on a busy Mac, an emulator that came up with only GLES 2, Android's data
   warning over a page, tests that read across goroutines, gates that never ran the official
-  build a published Mac copy is, certificate checks on a public host that went away.
+  build a published Mac copy is, certificate checks on a public host that went away, the
+  160 build stalled on a pipe.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -110,6 +111,30 @@ The seams:
   releases, put there by its workflows, and GitHub has limits it states nowhere near the
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
   come hours apart. One so far: block lists three days old.
+
+## The first Chromium 160 build sat still for six hours, 2026-12-13
+
+- **Seen:** moving to Chromium 160, the Mac build stopped doing anything near its start: four
+  resource steps (grit) at 0% CPU for six hours, while the build's log kept growing. Ops saw it.
+- **Cause:** 160's grit sends each resource to zstd through a pipe and reads the compressed
+  copy back through another, and on this Mac (macOS 26.7.3) that stalls both ways: grit
+  blocked writing, zstd blocked writing back. A small script did the same about one run in
+  three, with Python 3.9, 3.11 and 3.14 alike and with cat in zstd's place, and under a build's
+  load every grit step stalled. 158's grit never piped resources, so 158's builds never met
+  it, and Chromium's main branch has the same code. The two security agents this Mac runs may
+  be why; that isn't shown. Separately, grit forks workers while its threads run, and a forked
+  worker can wait for ever on a lock: Chromium's own switch turns that off.
+- **Seam:** tooling: a build step that waits on another program with no limit, and a watcher
+  that took a growing log for progress, though siso prints a dot every 30 seconds while it
+  waits.
+- **Fix:** on chromium-160, our one patch to Chromium, to grit, not the browser:
+  tools/chromium-patches/grit-files-not-pipes.patch hands the data in temporary files, and
+  tools/build.sh puts it in before each Mac build. It sets GRIT_DISABLE_MULTIPROCESSING=1 too.
+  Killing a stuck zstd and building again was tried first; under load every pass stalled again.
+- **Guard:** tools/chromium-upgrade.sh stops a build in which siso has finished no step for 30
+  minutes and lists what was still running (it caught the second stall), and build.sh stops
+  when the patch no longer applies to a new Chromium (docs/chromium-upgrade.md, "Our
+  patches").
 
 ## A stream's parts cancelled for their referrer, 2026-12-10
 
