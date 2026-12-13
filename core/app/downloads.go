@@ -13,6 +13,7 @@ import (
 func (a *App) downloadsShellPart(e engine.Engine) shell.Part {
 	a.again = &downloadAgain{e: e}
 	a.Downloads.OnChanged(func() { a.Shell.Send(map[string]any{"t": "downloads", "downloads": a.Downloads.List()}) })
+	a.Downloads.OnProgress(func(d downloads.Item) { a.Shell.Send(map[string]any{"t": "download", "download": d}) })
 	news := newDownloadNews(a.Downloads.List())
 	a.Downloads.OnChanged(func() {
 		for _, n := range news.changed(a.Downloads.List(), !a.System.NotificationsAllowed() && !a.Downloads.Offered()) {

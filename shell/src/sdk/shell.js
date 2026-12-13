@@ -349,6 +349,10 @@ export function connect(handlers = {}, drawn = (fn) => fn()) {
         case 'tab':
           change({ tabs: state.tabs.map((t) => (t.id === m.tab.id ? m.tab : t)) });
           break;
+        // A running download's step: its row alone, the list otherwise as it was.
+        case 'download':
+          change({ downloads: state.downloads.map((d) => (d.id === m.download.id ? m.download : d)) });
+          break;
         case 'menuBar':
           change({ menuBar: { open: !!m.open, n: state.menuBar.n + 1 } });
           break;

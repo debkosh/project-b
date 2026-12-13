@@ -111,6 +111,8 @@ type Manager struct {
 	next      int
 	byEngine  map[engine.DownloadID]*Item
 	onChanged []func()
+	// onProgress hears of a running download's progress alone: its row, the list as it was.
+	onProgress []func(Item)
 
 	// openHere opens an address in a new tab of the app's own: Open's way for a file the
 	// engine shows itself (ShowsItself).
@@ -285,6 +287,17 @@ func (m *Manager) OnChanged(f func()) { m.onChanged = append(m.onChanged, f) }
 func (m *Manager) changed() {
 	for _, f := range m.onChanged {
 		f()
+	}
+}
+
+// OnProgress subscribes to a running download's progress, which changes no other row and
+// keeps the list's order: the row alone, newest each time. Every other change is OnChanged's.
+// A long list sent whole on each step of a download was redrawn whole each time.
+func (m *Manager) OnProgress(f func(Item)) { m.onProgress = append(m.onProgress, f) }
+
+func (m *Manager) progressed(it *Item) {
+	for _, f := range m.onProgress {
+		f(*it)
 	}
 }
 
@@ -494,6 +507,8 @@ func (m *Manager) Updated(d engine.Download) int {
 	if it == nil {
 		it = m.retried(d.URL)
 	}
+	// A step of one that was already running changes its row alone.
+	running := it != nil && it.State == "progress"
 	if it == nil {
 		it = &Item{ID: m.next, URL: d.URL, Started: time.Now().Unix()}
 		m.next++
@@ -541,7 +556,11 @@ func (m *Manager) Updated(d engine.Download) int {
 	if it.State != "progress" {
 		m.save()
 	}
-	m.changed()
+	if running && it.State == "progress" {
+		m.progressed(it)
+	} else {
+		m.changed()
+	}
 	return it.ID
 }
 

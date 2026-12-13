@@ -35,6 +35,14 @@ export function connect() {
         case 'downloads':
           state.downloads = m.downloads || [];
           break;
+        // A running download's step: its row alone changes, so only its row draws again.
+        case 'download': {
+          const d = state.downloads.find((x) => x.id === m.download.id);
+          if (!d) break;
+          for (const k of Object.keys(d)) if (!(k in m.download)) delete d[k];
+          Object.assign(d, m.download);
+          break;
+        }
         case 'theme':
           state.theme = m.theme;
           break;

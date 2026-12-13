@@ -155,7 +155,8 @@ gives the page the same two.
 | `pageFullScreen` | `pageFullScreen`: the tab whose page fills the screen in this window, or 0 | A page asked to fill the screen, as a video's button does, or it ended ([daily-driver.md](daily-driver.md#video-full-screen)). While it is the active tab, the shell lays that page across the whole window and drops its band too (`setFrame(0)`), and puts both back after |
 | `focusFind` | | The find key was pressed: the keyboard goes to the find bar |
 | `dialogs` | `dialogs`: the dialogs pages wait on, oldest first | A page asked, or one was answered or dropped ([daily-driver.md](daily-driver.md#javascript-dialogs)) |
-| `downloads` | `downloads`: the profile's downloads, newest first | One started, moved on, ended or left the list ([daily-driver.md](daily-driver.md#downloads)) |
+| `downloads` | `downloads`: the profile's downloads, newest first | One started, ended, changed state or left the list ([daily-driver.md](daily-driver.md#downloads)) |
+| `download` | `download`: one running download's row, as in `downloads` | It moved on, and nothing else in the list changed: the shell replaces its row by `id`. A long list sent whole on every step was drawn again whole each time |
 | `downloadStarted` | `id`: the download's id in `downloads` | A tab of this window began a download while the window was in front; after the `downloads` that lists it. Standard opens its Downloads list by itself on it |
 | `contextMenu` | `contextMenu`: the open right-click menu, or `null` | A right click in a tab's page, or a long press on a link or an image on a phone: what it was on and the actions that can run there ([daily-driver.md](daily-driver.md#right-click)); `null` once it is answered, or its tab closes, navigates or is no longer shown |
 | `backKey` | | The phone's back key, while the shell said it closes something (`backCloses`) |

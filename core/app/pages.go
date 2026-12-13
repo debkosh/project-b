@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"projectb/downloads"
 	"projectb/engine"
 	"projectb/history"
 	"projectb/sites"
@@ -40,6 +41,7 @@ func newOurPages(a *App, e engine.Engine) *ourPages {
 	a.Window.OnColorChanged(func(c string) { p.sendAll("", map[string]any{"t": "tones", "tones": tones.Of(c)}) })
 	a.Bookmarks.OnChanged(p.bookmarksChanged)
 	a.Downloads.OnChanged(func() { p.sendAll("downloads", map[string]any{"t": "downloads", "downloads": a.Downloads.List()}) })
+	a.Downloads.OnProgress(func(d downloads.Item) { p.sendAll("downloads", map[string]any{"t": "download", "download": d}) })
 	return p
 }
 
