@@ -646,6 +646,13 @@ void PasskeyRequest::StopObserving(device::FidoRequestHandlerBase* request_handl
 void PasskeyRequest::OnTransportAvailabilityEnumerated(
     device::FidoRequestHandlerBase::TransportAvailabilityInfo data) {
   type_ = data.request_type;
+  // Content starts our discovery for every request since 160, and only declines our
+  // authenticator when it is chosen, so ours is not offered to a page that wants a key
+  // apart from the device. (Not by available_transports: content drops kInternal there
+  // whenever it has no platform discovery of its own, as on every request of ours.)
+  if (data.make_credential_attachment == device::AuthenticatorAttachment::kCrossPlatform) {
+    own_ = false;
+  }
   phone_ = !link_.empty() &&
            data.available_transports.Has(device::FidoTransportProtocol::kHybrid);
   bluetooth_ = data.ble_status;

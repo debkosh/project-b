@@ -9,14 +9,14 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Seventeen so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Eighteen so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
   letter that ran a menu item, a second Cmd+W that reached nobody, the driver's stats
   that went unanswered, a site with HTTP/3 off looked up outside
   Secure DNS, the Mac's missing net log, Settings zoomed at a cold
-  start, a stream's parts cancelled for their referrer.
+  start, a stream's parts cancelled for their referrer, Save offered for a security key on 160.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -111,6 +111,25 @@ The seams:
   releases, put there by its workflows, and GitHub has limits it states nowhere near the
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
   come hours apart. One so far: block lists three days old.
+
+## Save offered to a page that wanted a security key, on 160, 2026-12-13
+
+- **Seen:** on the first Chromium 160 build, the real app's passkey part: a page making a
+  passkey on a key apart from the device (authenticatorAttachment "cross-platform") was
+  offered Save in Project B, not the step for a security key or a phone. Never released.
+- **Cause:** since 160, content starts the discovery we give it, which finds our own
+  authenticator, for every request, and leaves out ours only when one is chosen. The
+  adapter took "ours was found" to mean "ours may be offered". On 158 content started ours
+  only where this device was among the request's transports.
+- **Seam:** engine and adapter: what content's delegate is told, read as a promise it no
+  longer makes.
+- **Fix:** on chromium-160, `PasskeyRequest::OnTransportAvailabilityEnumerated` doesn't offer
+  ours when the page asks for a cross-platform key. A first fix that read the request's
+  transports took Save from every page: content leaves this device out of them whenever it
+  has no platform discovery of its own, which is always so for ours.
+- **Guard:** drive_first_app's passkey_checks, "and one that wants a key apart from the
+  device gets the key step", which caught it, and its checks that other pages get Save,
+  which caught the first fix.
 
 ## The first Chromium 160 build sat still for six hours, 2026-12-13
 
