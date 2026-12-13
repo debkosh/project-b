@@ -31,6 +31,8 @@ SELF_SIGNED = "self-signed.certs.test"
 UNTRUSTED_ROOT = "untrusted-root.certs.test"
 NAMES = (SELF_SIGNED, UNTRUSTED_ROOT)
 PAGE = b"<!doctype html><title>A test certificate</title><p>A page behind a test certificate."
+# Pages of a path's own, as a part sets them: the proxy answers a path not here with PAGE.
+PATHS = {}
 
 
 def _openssl(*args):
@@ -133,7 +135,9 @@ def proxy(certs):
                     if not got:
                         return
                     request += got
-                tls.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(PAGE) + PAGE)
+                path = request.split(b" ", 2)[1].split(b"?")[0].decode("latin-1") if request.count(b" ") >= 2 else "/"
+                page = PATHS.get(path, PAGE)
+                tls.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(page) + page)
                 tls.close()
             except (ssl.SSLError, OSError):
                 # The browser refused the certificate: that is the test.
