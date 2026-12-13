@@ -32,6 +32,12 @@ const (
 	Microphone     = "microphone"
 	Notifications  = "notifications"
 	ClipboardWrite = "clipboard-write"
+	// A secure page fetching an address on the local network, or on this device, as
+	// Chrome's local network access asks (docs/local-network.md). LocalNetworkAccess is the
+	// two together, which only the Permissions API reads.
+	LocalNetwork       = "local-network"
+	LoopbackNetwork    = "loopback-network"
+	LocalNetworkAccess = "local-network-access"
 	// Our own, which no page asks for (docs/site-features.md).
 	Ads   = "ads"
 	Links = "links"
@@ -118,6 +124,8 @@ var Kinds = []Kind{
 	{Name: Notifications, Title: "Notifications", Requested: true, Askable: true, Gesture: true},
 	// As every browser grants it: Blink holds it to a focused page.
 	{Name: ClipboardWrite, Title: "Clipboard", Requested: true, Default: engine.PermissionGranted},
+	{Name: LocalNetwork, Title: "Local network", Requested: true, Askable: true},
+	{Name: LoopbackNetwork, Title: "Apps on device", Requested: true, Askable: true},
 	{Name: Downloads, Title: "Automatic downloads", Requested: true, Askable: true, Session: true},
 	{Name: Ads, Title: "Ad blocker", Choices: adsChoices()},
 	{Name: Links, Title: "Links to other sites", Choices: []string{Allow, Block}},
@@ -352,6 +360,9 @@ func (m *Manager) OnSitesChanged(f func()) { m.onSites = append(m.onSites, f) }
 // Status is a kind's state for origin in tab's page, 0 for a page in no tab, such as a
 // worker's: what a page reads, and what answers a request with no prompt.
 func (m *Manager) Status(tab engine.TabID, origin, kind string) engine.PermissionStatus {
+	if kind == LocalNetworkAccess {
+		return both(m.Status(tab, origin, LocalNetwork), m.Status(tab, origin, LoopbackNetwork))
+	}
 	k, ok := kindOf(kind)
 	if !ok || !k.Requested || !k.Askable {
 		return Default(kind)
@@ -370,6 +381,21 @@ func (m *Manager) Status(tab engine.TabID, origin, kind string) engine.Permissio
 		return engine.PermissionGranted
 	}
 	return engine.PermissionAsk
+}
+
+// both is the local network kinds' status as one, as Chrome's
+// LocalNetworkAccessCompatPermissionContext has it: the one decided where the other asks,
+// else denied where either is, else what both are.
+func both(local, loopback engine.PermissionStatus) engine.PermissionStatus {
+	switch {
+	case local != engine.PermissionAsk && loopback == engine.PermissionAsk:
+		return local
+	case loopback != engine.PermissionAsk && local == engine.PermissionAsk:
+		return loopback
+	case local == engine.PermissionDenied || loopback == engine.PermissionDenied:
+		return engine.PermissionDenied
+	}
+	return local
 }
 
 // Request takes a page's request: answered at once when every kind is decided, else a

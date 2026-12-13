@@ -40,6 +40,8 @@ object Icons {
         "tab" to "M4 6h16v13H4zM4 10h16",
         "image" to "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01",
         "download" to "M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14",
+        // A site reaching the local network or this device: the web shells' 16-unit glyph at 1.5x.
+        "network" to "M12 7.875a2.625 2.625 0 1 0 0-5.25 2.625 2.625 0 0 0 0 5.25zM5.25 21.375a2.625 2.625 0 1 0 0-5.25 2.625 2.625 0 0 0 0 5.25zM18.75 21.375a2.625 2.625 0 1 0 0-5.25 2.625 2.625 0 0 0 0 5.25zM10.83 7.59L6.42 16.41M13.17 7.59l4.41 8.82M7.875 18.75h8.25",
         "file" to "M7 3.5h6.5L18 8v12.5H7zM13.5 3.5V8H18",
         "pause" to "M9 6.5v11M15 6.5v11",
         "up" to "M6 15l6-6 6 6",

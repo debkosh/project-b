@@ -834,12 +834,14 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // page's tab. The active tab's shows as a sheet, "site wants to download several files"
     // with Block and Allow, as the Mobile shell's does; unanswered, the download never
     // starts. So does a download of a file the list has already, which Go holds while it asks
-    // (kind download-again, docs/daily-driver.md "Downloaded already"). A site's other
-    // questions aren't drawn by this shell yet.
+    // (kind download-again, docs/daily-driver.md "Downloaded already"). So does a page
+    // reaching the local network or this device, in Chrome's words (docs/local-network.md):
+    // undrawn, its fetch would wait for ever. A site's other questions aren't drawn by this
+    // shell yet.
     private fun ask() {
         val p = prompts.firstOrNull {
             it.optLong("tab") == active && it.optString("os").isEmpty() &&
-                (it.optJSONArray("kinds")?.let { k -> (0 until k.length()).any { i -> k.optString(i) == "automatic-downloads" || k.optString(i) == "download-again" } } ?: false)
+                (it.optJSONArray("kinds")?.let { k -> (0 until k.length()).any { i -> k.optString(i) in drawnKinds } } ?: false)
         }
         when {
             p != null && (sheet != "ask" || asking?.optLong("id") != p.optLong("id") || asking?.has("again") != p.has("again")) -> {
@@ -853,6 +855,19 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
     }
 
+    private val drawnKinds = setOf("automatic-downloads", "download-again", "local-network", "loopback-network")
+
+    // What the site asks for, as the end of the sheet's question: sdk/sites.js
+    // permissionAsk's words for the kinds this shell draws.
+    private fun askWords(kinds: JSONArray?): String {
+        val k = (0 until (kinds?.length() ?: 0)).map { kinds!!.optString(it) }
+        if ("automatic-downloads" in k) return "download several files"
+        val parts = mutableListOf<String>()
+        if ("local-network" in k) parts += "access other devices on your local network"
+        if ("loopback-network" in k) parts += "access other apps and services on this device"
+        return parts.joinToString(" and ")
+    }
+
     private fun answerAsk(p: JSONObject, choice: String) =
         if (p.has("again")) send(JSONObject().put("t", "downloadAgain").put("id", p.optLong("id")).put("choice", choice))
         else send(JSONObject().put("t", "permissionAnswer").put("id", p.optInt("id")).put("choice", choice))
@@ -863,6 +878,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val question: String
         val bold: Int
         val choices: List<Pair<String, String>>
+        var icon = "download"
         if (again != null) {
             val running = again.optBoolean("running")
             question = again.optString("name") + if (running) " is already downloading" else " is already downloaded"
@@ -870,12 +886,16 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             choices = listOf("Download again" to "again", if (running) "Show" to "show" else "Open" to "open")
         } else {
             val host = p.optString("origin").removePrefix("https://")
-            question = "$host wants to download several files"
+            question = "$host wants to " + askWords(p.optJSONArray("kinds"))
             bold = host.length
             choices = listOf("Block" to "block", "Allow" to "allow")
+            // The web shells' permissionGlyph: the network glyph for a site reaching the
+            // local network or this device.
+            val k = p.optJSONArray("kinds")
+            if (k != null && (0 until k.length()).any { k.optString(it) == "local-network" || k.optString(it) == "loopback-network" }) icon = "network"
         }
         val s = Sheet(context, question, palette) { open("") }
-        downloadsAskSheet(s, palette, question, bold, choices) { choice ->
+        downloadsAskSheet(s, palette, question, bold, choices, icon) { choice ->
             answerAsk(p, choice)
             asking = null
             open("")

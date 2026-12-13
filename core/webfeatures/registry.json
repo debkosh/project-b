@@ -603,10 +603,9 @@
     "name": "Local network access",
     "api": "A public page fetching localhost or a LAN address",
     "permissions": ["LOCAL_NETWORK_ACCESS", "LOCAL_NETWORK", "LOOPBACK_NETWORK"],
-    "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
-    "why": "The permission is denied with no prompt, so the fetch is blocked",
-    "needs": ["prompt"],
-    "owner": "engine/browser/permissions.cc:Permissions"
+    "status": {"mac": "works", "linux": "works", "android": "works"},
+    "why": "A secure page asks, as Chrome does, with Chrome's words; the answer is kept for the site (docs/local-network.md)",
+    "owner": "core/sites:Kinds"
   },
   {
     "id": "sensors",
