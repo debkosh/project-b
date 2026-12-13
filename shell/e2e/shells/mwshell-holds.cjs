@@ -280,8 +280,11 @@ const H = 915;
   check('the folder chosen has its tick, and Move is ready', JSON.stringify(await placesNow()) === '["Bookmarks","Later ✓"]' &&
     (await places.filter({ hasText: 'Later' }).locator('.tick').count()) === 1 && (await places.locator('.tick').count()) === 1 && await moveButton.isEnabled(), JSON.stringify(await placesNow()));
   // Cancel and Move are the sheet's foot (Sheet.svelte): whole, inside the sheet, under the
-  // folders, which alone scroll.
-  const boxes = await moveSheet.evaluate((el) => {
+  // folders, which alone scroll. Measured once the sheet's rise has ended, in the frame after:
+  // mid-rise the whole sheet, Move with it, sits lower, its foot below the window.
+  const boxes = await moveSheet.evaluate(async (el) => {
+    await Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished));
+    await new Promise(requestAnimationFrame);
     const r = (n) => { const b = n.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, height: b.height }; };
     return { sheet: r(el), move: r(el.querySelector('.foot button.primary')), body: r(el.querySelector('.body')), inBody: !!el.querySelector('.body button.primary'), window: innerHeight };
   });
