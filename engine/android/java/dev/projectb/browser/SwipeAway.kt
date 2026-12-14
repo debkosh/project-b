@@ -136,7 +136,8 @@ class SwipeAway(
         held(false, moved)
         if (!moved) return
         val d = along(w!!, e.rawX - x0, e.rawY - y0)
-        val v = if (w == "up") -speed else speed
+        // Only while the finger still moved as it lifted, not after it stopped.
+        val v = if (e.eventTime - lastAt > STOPPED) 0f else if (w == "up") -speed else speed
         val swiped = if (w == "sideways") abs(d) > reachOf(w) || (abs(v) > FLING && sign(v) == sign(d))
         else d > reachOf(w) || (!still() && v > FLING && d > 0)
         // With reduced motion there was no armed tick: it ticks as it acts.
@@ -178,5 +179,7 @@ class SwipeAway(
 
     private companion object {
         const val FLING = 0.5f
+        // A finger still this long before it lifts was not flung, in ms.
+        const val STOPPED = 100L
     }
 }
