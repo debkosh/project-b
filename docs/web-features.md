@@ -62,8 +62,10 @@ A probe's `expect` says what its call gives on each platform, as the probes writ
 (`absent`, `resolved`, `rejected`, `pending`, `killed`), then a colon and the error's name or
 the start of the value where the kind alone doesn't tell (`rejected:NotAllowedError`,
 `resolved:false`, `resolved:[]`). A call passes when what it gave starts so. `android_tap` is
-what it gives on a tap, where that differs from load. Every probe but a `sees_nothing` one
-gives one for each platform, and its kind must be one the row's status allows there (below).
+what it gives on a tap, where that differs from load. `android_before_<API level>` is what it
+gives on Android below that level, on load and on a tap, where Chromium leaves the API out: it
+is always `absent`, whatever the status (`eye-dropper`: since 160 only from Android 17, API
+37). Every probe but a `sees_nothing` one gives one for each platform, and its kind must be one the row's status allows there (below).
 
 A key Go doesn't know, a status that isn't one of the list, a probe name used twice, an
 `expect` missing or out of its status, or a `test` that names a probe the row doesn't have fails `TestTheRegistry` (`go test -tags sqlite_fts5 ./...` in

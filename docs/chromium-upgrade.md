@@ -252,6 +252,10 @@ Two majors. Each stop became a step of the script, a fix in a tool it calls, or 
   engine declines by `make_credential_attachment`; my first fix used `available_transports`,
   which content empties of `kInternal` for us, and took Save away everywhere (run 2, 4 FAIL).
   docs/fragility.md, "Save offered to a page that wanted a security key, on 160".
+- The gate's Android 10 drive found EyeDropper gone: since 160 Chromium leaves it out below
+  Android 17 (API 37; `content/child/runtime_features.cc`), as it opens through an intent
+  only 17 has. My run was on Android 17 alone. The registry says what a call gives below an
+  API level (`android_before_37`, docs/web-features.md), and the drive passes its level.
 - The first Linux build had four compiles end in a segmentation fault (exit 139), in four
   unrelated files and three toolchains, hours apart, with nothing printed and no clang crash
   report. The same build again finished with none. Unexplained; Rosetta is the likeliest.

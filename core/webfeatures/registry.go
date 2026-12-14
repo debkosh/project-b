@@ -104,7 +104,9 @@ type Probe struct {
 	// rejected, pending or killed, then a colon and the error's name or the value's start
 	// when the kind alone doesn't tell (rejected:NotAllowedError, resolved:false). A probe
 	// passes when what it saw starts so. "<platform>_tap" is what it gives on a tap, where
-	// that differs. A call with sees_nothing has none.
+	// that differs. "android_before_<API level>" is what it gives, on load and on a tap, on
+	// Android below that level, where Chromium leaves the API out: always absent. A call with
+	// sees_nothing has none.
 	Expect map[string]string `json:"expect,omitempty"`
 }
 
@@ -152,6 +154,7 @@ var (
 	featurePattern = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
 	basicsPattern  = regexp.MustCompile(`^basics:[1-9][0-9]*$`)
 	expectPattern  = regexp.MustCompile(`^(absent|resolved|rejected|pending|killed)(:.+)?$`)
+	beforePattern  = regexp.MustCompile(`^android_before_[1-9][0-9]*$`)
 )
 
 func (f *Feature) check() error {
@@ -243,12 +246,18 @@ func (f *Feature) checkExpect(p Probe) error {
 		return nil
 	}
 	for key, e := range p.Expect {
+		if beforePattern.MatchString(key) {
+			if !strings.HasPrefix(e, "absent") || !expectPattern.MatchString(e) {
+				return fmt.Errorf("expect %s is what Android below that level leaves out: absent, not %q", key, e)
+			}
+			continue
+		}
 		platform := strings.TrimSuffix(key, "_tap")
 		if p.TapRaces && platform != key {
 			return fmt.Errorf("a call with tap_races expects nothing on a tap, not %s", key)
 		}
 		if !slices.Contains(Platforms, platform) {
-			return fmt.Errorf("expect %q isn't a platform, or a platform's _tap", key)
+			return fmt.Errorf("expect %q isn't a platform, a platform's _tap or android_before_<API level>", key)
 		}
 		m := expectPattern.FindStringSubmatch(e)
 		if m == nil {

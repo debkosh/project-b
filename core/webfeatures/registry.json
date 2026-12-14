@@ -366,9 +366,9 @@
     "api": "new EyeDropper().open()",
     "delegate": "WebContentsDelegate::OpenEyeDropper",
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
-    "why": "It's there, but no dropper opens; on Android since Chromium 158",
+    "why": "It's there, but no dropper opens; on Android since Chromium 158, and since 160 only from Android 17, as Chromium leaves it out below",
     "needs": ["stay-off"],
-    "probe": [{"name": "eyeDropper", "expect": {"mac": "rejected:NotAllowedError", "linux": "rejected:NotAllowedError", "android": "rejected:NotAllowedError", "android_tap": "rejected:AbortError"}, "call": "new EyeDropper().open()"}],
+    "probe": [{"name": "eyeDropper", "expect": {"mac": "rejected:NotAllowedError", "linux": "rejected:NotAllowedError", "android": "rejected:NotAllowedError", "android_tap": "rejected:AbortError", "android_before_37": "absent:ReferenceError"}, "call": "new EyeDropper().open()"}],
     "test": ["probe:eyeDropper"]
   },
   {
