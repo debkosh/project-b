@@ -202,6 +202,10 @@ The owner, 2026-11-14: animations are very quick, about 100 ms, and smooth.
 
 - **Every transition** uses `var(--motion) var(--ease)` from `design.css`: 100 ms on
   `cubic-bezier(0.2, 0, 0, 1)`, which starts fast and settles. No other durations.
+- **A sign of work is not a transition.** The reload chip, let go armed after a pull, turns
+  once in 300 ms while the page reloads, then goes: a turn in 100 ms is too quick to see.
+  It is the one other length, kept for marks that say something is happening, never for
+  moving a thing from one place to another. With less motion it doesn't turn. 2026-12-15.
 - **Animate only what helps you follow a change:** something opening or folding (the
   sidebar, a group, a switch's thumb), a cross-fade from the splash to the UI, the load
   progress. A menu or a dialog appears at once; hover and press colours change at once.
