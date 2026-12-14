@@ -89,7 +89,7 @@ class SwipeAway(
         val x = e.rawX - x0
         val y = e.rawY - y0
         if (way == null) {
-            if (hypot(x, y) < view.dpf(8)) return
+            if (hypot(x, y) < view.dpf(SLOP)) return
             val won = if (abs(x) >= abs(y)) "sideways" else if (y > 0) "down" else "up"
             if (won !in ways()) {
                 way = ""
@@ -177,7 +177,9 @@ class SwipeAway(
         view.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(Motion.ms(view.context)).setInterpolator(Motion.ease).start()
     }
 
-    private companion object {
+    // The slop, the fling and the stop every phone drag shares, as the switcher's cards'.
+    companion object {
+        const val SLOP = 8
         const val FLING = 0.5f
         // A finger still this long before it lifts was not flung, in ms.
         const val STOPPED = 100L
