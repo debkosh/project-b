@@ -300,6 +300,8 @@ const H = 915;
   check('back short of it, it isn\'t', !(await dimmed()));
   await page.mouse.up();
   check('let go short, it eases back up and stays', await until(async () => !((await menu.getAttribute('style')) || '').includes('translate')) && await menu.isVisible());
+  // Its style clears at once, the panel still easing back: a press before it is home misses it.
+  await until(async () => Math.abs((await menu.locator('.handle').boundingBox()).y - handle.y) < 1);
   await page.mouse.move(hx, hy);
   await page.mouse.down();
   await page.mouse.move(hx, hy - 20);
@@ -307,6 +309,7 @@ const H = 915;
   check('upward it resists, a fifth as fast', /translateY\(-10px\)/.test((await menu.getAttribute('style')) || ''), await menu.getAttribute('style'));
   await page.mouse.up();
   check('and let go, it stays', await until(async () => !((await menu.getAttribute('style')) || '').includes('translate')) && await menu.isVisible());
+  await until(async () => Math.abs((await menu.locator('.handle').boundingBox()).y - handle.y) < 1);
   await page.mouse.move(hx, hy);
   await page.mouse.down();
   for (let i = 1; i <= 6; i++) await page.mouse.move(hx, hy + ((panelHeight / 3 + 30) * i) / 6);
