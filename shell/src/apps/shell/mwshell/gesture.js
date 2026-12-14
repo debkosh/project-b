@@ -10,6 +10,8 @@
 // are swipeAway's.
 import { FLING, SLOP, STOPPED } from '@/ui/swipeAway.js';
 
+import { motionMs } from '@/ui/motion.js';
+
 const hold = 350;
 
 export function gesture(el, params) {
@@ -143,7 +145,7 @@ export function gesture(el, params) {
       setTimeout(() => {
         reset();
         p.onclose();
-      }, parseFloat(getComputedStyle(el).getPropertyValue('--motion')) || 0);
+      }, motionMs(el));
       return;
     }
     if (was === 'lift') {
