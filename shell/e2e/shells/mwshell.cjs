@@ -281,8 +281,12 @@ const H = 915;
   // A swipe down on its handle: the panel follows the finger, up it resists a fifth as fast,
   // past a third of its height the dim behind it is at half, and back short it isn't; let go
   // short it eases back, let go armed it closes (docs/ux-guide.md, "Swipes and drags").
+  // The panel rises over --motion, longer than settle waits: measured mid-rise, the handle
+  // read low, and on a loaded Mac the press took the menu's first row and closed it.
+  const risen = () => menu.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
   await menuButton.tap();
   await until(() => menu.isVisible());
+  await risen();
   await lib.settle(page);
   const handle = (await menu.locator('.handle').boundingBox());
   const panelHeight = (await menu.boundingBox()).height;
@@ -317,6 +321,7 @@ const H = 915;
   check('let go armed, it closes', await until(async () => !(await menu.isVisible())));
   await menuButton.tap();
   await until(() => menu.isVisible());
+  await risen();
   await lib.settle(page);
   {
     const f = await finger(page, hx, hy);
