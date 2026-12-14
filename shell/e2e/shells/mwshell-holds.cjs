@@ -123,8 +123,22 @@ const H = 915;
   await page.keyboard.insertText('example.org/pasted');
   check('and goes there', await until(async () => (await active()).url === 'https://example.org/pasted' && !(await inField())), (await active()).url);
 
-  // A swipe up along the bar opens the switcher.
+  // A swipe up along the bar opens the switcher. As it goes the bar rises with the finger, a
+  // third as fast past 40px, where it is armed: the count is pressed; back short, it isn't,
+  // and let go short, nothing opens (docs/ux-guide.md, "Swipes and drags").
   const count = await tabsButton.boundingBox();
+  const bar = ui.locator('.toolbar');
+  const pressed = () => tabsButton.evaluate((e) => e.classList.contains('on'));
+  await page.mouse.move(count.x + count.width / 2, count.y + count.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(count.x + count.width / 2, count.y + count.height / 2 - 20);
+  check('a swipe up along the bar raises it with the finger', /translateY\(-20px\)/.test((await bar.getAttribute('style')) || '') && !(await pressed()), await bar.getAttribute('style'));
+  await page.mouse.move(count.x + count.width / 2, count.y + count.height / 2 - 70);
+  check('past 40px it rises a third as fast and is armed: the count pressed', /translateY\(-50px\)/.test((await bar.getAttribute('style')) || '') && await pressed(), await bar.getAttribute('style'));
+  await page.mouse.move(count.x + count.width / 2, count.y + count.height / 2 - 20);
+  check('back short of it, the count isn\'t pressed', !(await pressed()));
+  await page.mouse.up();
+  check('let go short, no switcher, and the bar eases back', await until(async () => !((await bar.getAttribute('style')) || '').includes('translate')) && !(await switcher.isVisible()));
   await drag(count.x + count.width / 2, count.y + count.height / 2, 0, -120);
   check('a swipe up along the bar opens the switcher', await until(() => switcher.isVisible()));
   await page.keyboard.press('Escape');
@@ -424,6 +438,19 @@ const H = 915;
   await until(async () => (await active()).url === 'https://hotels.example.com/');
   const reloads = (await sentOf('reload')).length;
   const top = await tabsButton.boundingBox();
+  // As it goes, a reload chip comes down from under the bar, its ring closing by 40px, where
+  // it is armed and filled; let go short, it goes back up and nothing reloads.
+  const pullChip = ui.locator('.toolbar .chip');
+  await page.mouse.move(top.x + top.width / 2, top.y + top.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(top.x + top.width / 2, top.y + top.height / 2 + 24);
+  check('a drag down along the bar on top brings the reload chip down with it', !(await pullChip.evaluate((e) => e.classList.contains('gone') || e.classList.contains('armed'))));
+  await page.mouse.move(top.x + top.width / 2, top.y + top.height / 2 + 60);
+  check('past 40px the chip is armed', await pullChip.evaluate((e) => e.classList.contains('armed')));
+  await page.mouse.move(top.x + top.width / 2, top.y + top.height / 2 + 24);
+  check('back short of it, it isn\'t', !(await pullChip.evaluate((e) => e.classList.contains('armed'))));
+  await page.mouse.up();
+  check('let go short, it goes back up and nothing reloads', await until(() => pullChip.evaluate((e) => e.classList.contains('gone'))) && (await sentOf('reload')).length === reloads);
   await drag(top.x + top.width / 2, top.y + top.height / 2, 0, 120);
   check('with the bar on top, a drag down along it reloads', await until(async () => (await sentOf('reload')).length === reloads + 1));
   check('and opens no switcher', !(await switcher.isVisible()));

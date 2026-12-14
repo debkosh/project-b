@@ -541,6 +541,34 @@ const H = 915;
   await swipe(330, 150);
   check('a swipe left goes to the tab after', await until(async () => (await regions()).active === two));
   check('and leaves the field alone', !(await inField()));
+  // As it goes, the pill's content follows the finger and the next tab's name comes in; past
+  // 48px it is armed, and back short of that it isn't; let go short, nothing switches and it
+  // eases back (docs/ux-guide.md, "Swipes and drags").
+  const y = H - 24;
+  const incoming = ui.locator('.toolbar .incoming');
+  const moving = ui.locator('.toolbar .moving');
+  await page.mouse.move(150, y);
+  await page.mouse.down();
+  await page.mouse.move(180, y);
+  check('a swipe along the bar brings the next tab\'s name in as it goes', await until(async () => (await incoming.count()) === 1 && /example/.test(await incoming.innerText())), await incoming.count());
+  check('and the pill\'s content moves with the finger', /translateX\(30px\)/.test((await moving.getAttribute('style')) || ''), await moving.getAttribute('style'));
+  check('short of 48px it isn\'t armed', !(await incoming.evaluate((e) => e.classList.contains('armed'))));
+  await page.mouse.move(220, y);
+  check('past 48px it is armed: the name in full ink, the pill\'s content at half', await incoming.evaluate((e) => e.classList.contains('armed')) && await moving.evaluate((e) => e.classList.contains('armed')));
+  await page.mouse.move(180, y);
+  check('back short of it, it isn\'t', !(await moving.evaluate((e) => e.classList.contains('armed'))));
+  await page.mouse.up();
+  check('let go short, it stays on the tab', (await regions()).active === two);
+  check('and eases back, the name gone', await until(async () => (await incoming.count()) === 0 && !((await moving.getAttribute('style')) || '').includes('translate')));
+  // With no tab that way it follows a third as fast and never arms.
+  await page.mouse.move(150, y);
+  await page.mouse.down();
+  await page.mouse.move(120, y);
+  await page.mouse.move(60, y);
+  check('with no tab that way, it follows a third as fast and never arms', /translateX\(-30px\)/.test((await moving.getAttribute('style')) || '') && (await incoming.count()) === 0 &&
+    !(await moving.evaluate((e) => e.classList.contains('armed'))), await moving.getAttribute('style'));
+  await page.mouse.up();
+  check('and let go, it stays', await until(async () => !((await moving.getAttribute('style')) || '').includes('translate')) && (await regions()).active === two);
 
   // Workspaces: chips in the switcher, and where new tabs open.
   await tabsButton.tap();

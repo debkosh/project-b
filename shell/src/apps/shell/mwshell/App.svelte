@@ -506,9 +506,15 @@
 
   // The tab before or after the active one: in its group while it is in one.
   function swipe(by) {
+    const next = beside(by);
+    if (next) send({ t: 'activateTab', id: next.id });
+  }
+
+  // The tab a swipe that way goes to, or null at the end.
+  function beside(by) {
     const ids = group ? group.tabs : go.tabs.map((t) => t.id);
-    const next = ids[ids.indexOf(go.active) + by];
-    if (next) send({ t: 'activateTab', id: next });
+    const id = ids[ids.indexOf(go.active) + by];
+    return (id && go.tabs.find((t) => t.id === id)) || null;
   }
 
   function onsheet(name) {
@@ -599,7 +605,7 @@
   {#if top}
     <div class="bars head" class:away class:over class:full bind:offsetHeight={headHeight}>
       <div class="tool">
-        <Toolbar {tab} top count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onholdaddress={holdAddress} onholdlink={holdLink} onpull={() => send({ t: 'reload' })} bind:address />
+        <Toolbar {tab} top count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} {beside} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onholdaddress={holdAddress} onholdlink={holdLink} onpull={() => send({ t: 'reload' })} bind:address />
         {#if finding}<FindBar bind:this={findBar} />{/if}
       </div>
       {#if marksBar}<MarksBar list={go.bookmarks} folder={go.prefs.bookmarksBarFolder} top onopen={openMark} onfolder={openFolder} />{/if}
@@ -660,7 +666,7 @@
     <UpdateBar />
     {#if !top}
       <div class="tool">
-        <Toolbar {tab} count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onholdaddress={holdAddress} onholdlink={holdLink} bind:address />
+        <Toolbar {tab} count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} {beside} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onholdaddress={holdAddress} onholdlink={holdLink} bind:address />
         {#if finding}<FindBar bind:this={findBar} />{/if}
       </div>
     {/if}
