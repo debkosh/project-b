@@ -2991,6 +2991,13 @@ def action_checks():
         # deskrig's keys go to the window in front, and the shell's document says it has focus
         # whichever window is in front, so a key to another window failed as the app's.
         check("the app's window is in front before F6", front_pid() == app.proc.pid, front_pid())
+        # A system prompt takes the keyboard from the window in front and isn't one of the
+        # windows deskrig lists by default: a privacy prompt (UserNotificationCenter, at the
+        # modal panel layer, 8) sat over the app, and F6 failed as the app's in every run for
+        # hours (2026-12-14). --all lists it with its layer.
+        every = subprocess.run(["deskrig", "windows", "--all"], capture_output=True, text=True, timeout=20).stdout
+        prompts = [l for l in every.splitlines() if l.split("\t")[0] == "UserNotificationCenter" or l.split("\t")[2:3] == ["8"]]
+        check("no system prompt holds the keyboard before F6", not prompts, " | ".join(prompts))
         real_key("f6")  # does: focus.nextPane
         deadline = time.time() + 5
         while not page_has() and time.time() < deadline:
