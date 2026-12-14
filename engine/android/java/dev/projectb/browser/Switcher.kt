@@ -95,9 +95,13 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
     }
 
     /** Draws Go's state: the tabs, the active one, the groups, the workspaces, in the one shown. */
+    // The outline a lifted card draws on where it would go, from show()'s palette.
+    private var accent = 0
+
     fun show(palette: Palette, tabs: List<JSONObject>, active: Long, groups: List<JSONObject>,
              workspaces: List<JSONObject>, workspace: String, listed: Boolean = false) {
         setBackgroundColor(palette.bar)
+        accent = palette.accent
         newTab.ink = palette.icon
         newTab.press = palette.press
         for ((b, on) in listOf(asGrid to !listed, asList to listed)) {
@@ -394,7 +398,7 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             over?.foreground = null
             over = card
             if (card == null) return
-            val ring = rounded(android.graphics.Color.TRANSPARENT, dpf(12), palette.accent, dp(2))
+            val ring = rounded(android.graphics.Color.TRANSPARENT, dpf(12), accent, dp(2))
             card.foreground = ring
             android.animation.ObjectAnimator.ofInt(ring, "alpha", 0, 255).setDuration(100).start()
             v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
