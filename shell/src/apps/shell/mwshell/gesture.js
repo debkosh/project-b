@@ -1,8 +1,13 @@
 // A switcher card's gestures, as an action: use:gesture={{ id, onclose, onmenu, ondrop }}.
-// A swipe sideways past a third of its width closes it (onclose). Held still for a moment
-// it lifts: let go where it is, it opens its menu (onmenu); moved, it follows the finger,
-// and let go over another card, ondrop(target) gets that card's element. A tap is left
-// to the card's own click.
+// Each shows how far it has gone (docs/ux-guide.md, "Swipes and drags"). A swipe sideways
+// follows the finger at full opacity; past a third of its width it is armed, at half, and
+// back short it isn't; let go armed, or flung, it slides out and closes (onclose); short, it
+// eases back. Held still for a moment it lifts: let go where it is, it opens its menu
+// (onmenu); moved, it follows the finger, the card under it outlined in the accent as the
+// one it would go to, and let go over that card, ondrop(target) gets its element; over none,
+// it eases back to its place. A tap is left to the card's own click. The slop and the fling
+// are swipeAway's.
+import { FLING, SLOP, STOPPED } from '@/ui/swipeAway.js';
 
 const hold = 350;
 
@@ -29,19 +34,46 @@ export function gesture(el, params) {
     setTimeout(() => el.removeEventListener('click', eat, { capture: true }), 300);
   };
 
-  function reset() {
+  let last = null;
+  let target = null;
+
+  // The card a lifted one is over, outlined as where it would go.
+  function over(x, y) {
+    el.style.visibility = 'hidden';
+    const under = document.elementFromPoint(x, y)?.closest('[data-tab], [data-group]');
+    el.style.visibility = '';
+    const next = under && under !== el && !el.contains(under) ? under : null;
+    if (next === target) return next;
+    target?.classList.remove('drop-target');
+    next?.classList.add('drop-target');
+    target = next;
+    return next;
+  }
+
+  // Back in its place: at once, or eased there, as after a drag let go short.
+  function reset(eased = false) {
     clearTimeout(timer);
-    el.style.transform = '';
-    el.style.transition = '';
-    el.classList.remove('lifted', 'swiping');
+    target?.classList.remove('drop-target');
+    target = null;
+    el.classList.remove('lifted', 'swiping', 'armed');
     start = null;
     mode = '';
+    if (!eased || el.style.transform === '') {
+      el.style.transform = '';
+      el.style.transition = '';
+      return;
+    }
+    el.style.transition = 'transform var(--motion) var(--ease)';
+    el.style.transform = '';
+    const ms = parseFloat(getComputedStyle(el).getPropertyValue('--motion')) || 0;
+    setTimeout(() => el.style.transform === '' && (el.style.transition = ''), ms);
   }
 
   function down(e) {
     // A button on the card, or a group card's tab, is its own.
     if (e.button > 0 || e.target.closest('button, .member')) return;
     start = { x: e.clientX, y: e.clientY };
+    last = { x: e.clientX, t: Date.now(), v: 0 };
     mode = '';
     el.setPointerCapture(e.pointerId);
     timer = setTimeout(() => {
@@ -54,7 +86,7 @@ export function gesture(el, params) {
     if (!start) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
-    if (mode === '' && Math.hypot(dx, dy) > 8) {
+    if (mode === '' && Math.hypot(dx, dy) > SLOP) {
       clearTimeout(timer);
       if (Math.abs(dx) > Math.abs(dy)) {
         mode = 'swipe';
@@ -66,10 +98,15 @@ export function gesture(el, params) {
       }
     }
     if (mode === 'swipe') {
+      const t = Date.now();
+      last = { x: e.clientX, t, v: (e.clientX - last.x) / Math.max(1, t - last.t) };
+      // With reduced motion it doesn't follow, nor arm: let go past a third, it closes.
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       el.style.transform = `translateX(${dx}px)`;
-      el.style.opacity = String(1 - Math.min(Math.abs(dx) / el.offsetWidth, 1) * 0.7);
+      el.classList.toggle('armed', Math.abs(dx) > el.offsetWidth / 3);
     } else if (mode === 'lift') {
       el.style.transform = `translate(${dx}px, ${dy}px) scale(1.04)`;
+      over(e.clientX, e.clientY);
     }
   }
 
@@ -79,43 +116,39 @@ export function gesture(el, params) {
     const dy = e.clientY - start.y;
     const was = mode;
     if (was) noClick();
-    if (was === 'swipe' && Math.abs(dx) > el.offsetWidth / 3) {
+    const flung = last && Date.now() - last.t <= STOPPED && Math.abs(last.v) > FLING && Math.sign(last.v) === Math.sign(dx);
+    if (was === 'swipe' && (Math.abs(dx) > el.offsetWidth / 3 || flung)) {
       el.style.transition = 'transform var(--motion) var(--ease)';
       el.style.transform = `translateX(${Math.sign(dx) * el.offsetWidth * 1.5}px)`;
       start = null;
       clearTimeout(timer);
       // Once it has slid away, in the design system's --motion.
       setTimeout(() => {
-        el.style.opacity = '';
         reset();
         p.onclose();
       }, parseFloat(getComputedStyle(el).getPropertyValue('--motion')) || 0);
       return;
     }
-    el.style.opacity = '';
     if (was === 'lift') {
       if (Math.hypot(dx, dy) < 12) {
         reset();
         p.onmenu();
         return;
       }
-      el.style.visibility = 'hidden';
-      const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-tab], [data-group]');
-      el.style.visibility = '';
-      reset();
-      if (under && under !== el && !el.contains(under)) p.ondrop(under);
-      return;
+      const under = over(e.clientX, e.clientY);
+      if (under) {
+        reset();
+        p.ondrop(under);
+        return;
+      }
     }
-    reset();
+    reset(true);
   }
 
   el.addEventListener('pointerdown', down);
   el.addEventListener('pointermove', move);
   el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', () => {
-    el.style.opacity = '';
-    reset();
-  });
+  el.addEventListener('pointercancel', () => reset(true));
   return {
     update: (next) => (p = next),
     destroy: () => {
