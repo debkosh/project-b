@@ -31,6 +31,13 @@ export function dragOver(e, id, along) {
   drag.after = along === 'y' ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2;
 }
 
+// dragLeave takes the row's mark off when the pointer leaves it for somewhere no tab lands,
+// so no mark says it lands where letting go does nothing. Moving onto the row's own icon or
+// name is not leaving it.
+export function dragLeave(e, id) {
+  if (drag.over === id && !e.currentTarget.contains(e.relatedTarget)) drag.over = null;
+}
+
 // drop sends the move: the index is the tab's place in the window's order once it has
 // moved.
 export function drop(e) {
