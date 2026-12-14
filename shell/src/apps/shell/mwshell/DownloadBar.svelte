@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { downloadAction, send, shell } from '@/sdk/svelte.svelte.js';
   import { holdName } from '@/ui/holdName.js';
+  import { swipeAway } from '@/ui/swipeAway.js';
   import Icon from './Icon.svelte';
 
   // A download seen as it happens (docs/shells.md, "A download you can see"): a small bar
@@ -16,13 +17,14 @@
   // its time, and the offer's one showing, starting only as it shows.
   // The first start may offer to show downloads in the system's notifications, with Allow
   // only; shown once, it never comes again. News goes after Go's time for it, 2 seconds, a
-  // question 8; a press keeps it while held. A tap anywhere else, or a swipe down or
-  // sideways on it, puts it away. A tap on its name opens Downloads, or once the file is
-  // done, the file. The find bar is in the toolbar's place, under it.
+  // question 8; a press keeps it while held. A tap anywhere else puts it away, and a swipe
+  // sideways or down on it slides it off (ui/swipeAway.js). A tap on its name opens
+  // Downloads, or once the file is done, the file. The find bar is in the toolbar's place,
+  // under it.
   // A running one's Pause (Resume) and Cancel, and a failed one's Retry, are 44px round icon
   // buttons in 48px targets, named by Go's word for TalkBack and when held (ui/holdName.js), so the name has
   // the room; Open and Allow stay words.
-  let { hidden, away } = $props();
+  let { hidden, away, onlifted = () => {} } = $props();
   const icons = { pause: 'pause', resume: 'play', start: 'play', cancel: 'square', retry: 'retry' };
 
   // The news shown: Go's message, or null.
@@ -54,7 +56,9 @@
 
   function dismiss() {
     clearTimeout(timer);
+    clearTimeout(lowering);
     said = null;
+    onlifted(false);
   }
 
   $effect(() => {
@@ -92,19 +96,24 @@
     }
   }
 
-  function down(e) {
-    start = { x: e.clientX, y: e.clientY, t: Date.now() };
-    clearTimeout(timer);
-    e.currentTarget.setPointerCapture(e.pointerId);
-  }
-
-  function up(e) {
-    if (start === null) return;
-    const swiped = e.clientY - start.y > 24 || Math.abs(e.clientX - start.x) > 24;
-    long = swiped || Date.now() - start.t > 500;
+  // A press keeps the bar while held; a drag's lift is no tap.
+  // From the press until it has gone or come back, the bar rides over the toolbar (App.svelte's
+  // lifted), so a drag down and its fade stay in sight. Coming back takes the motion's time, and
+  // going ends in dismiss; 400ms covers either.
+  let lowering = 0;
+  function held(on, moved) {
+    clearTimeout(lowering);
+    if (on) {
+      start = Date.now();
+      clearTimeout(timer);
+      onlifted(true);
+      return;
+    }
+    long = moved || Date.now() - start > 500;
     start = null;
-    if (swiped) dismiss();
-    else if (said) wait();
+    if (moved) lowering = setTimeout(() => onlifted(false), 400);
+    else onlifted(false);
+    if (said) wait();
   }
 </script>
 
@@ -112,7 +121,7 @@
 
 <div class="slot" class:away aria-live="polite">
   {#if said}
-    <div class="bar" bind:this={bar} use:shell role="group" aria-label="Download" onpointerdown={down} onpointerup={up} onpointercancel={() => ((start = null), said && wait())}>
+    <div class="bar" bind:this={bar} use:shell role="group" aria-label="Download" use:swipeAway={{ close: dismiss, ways: ['down', 'sideways'], held }}>
       {#if said.ask}
         <span class="mark" class:failed={said.mark === 'warn'}><Icon name={said.mark} /></span>
         <span class="text">
@@ -168,6 +177,18 @@
     touch-action: none;
     animation: rise var(--motion) var(--ease);
   }
+
+  /* Armed (ui/swipeAway.js), its contents at half and its surface solid, so they never mix
+     with what is under it. */
+  .bar > * {
+    transition: opacity var(--motion) var(--ease);
+  }
+
+  .bar:global(.armed) > * {
+    opacity: 0.5;
+  }
+
+
 
   /* The mark and the name, one button the rest of the bar's width. */
   .name {
