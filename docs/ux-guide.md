@@ -147,8 +147,11 @@ guide has the rules every feature follows.
   `shell/e2e/screens.json`: what it is, when a person sees it in plain words, and the steps
   that bring it up on the mock engine. A refresh of the UI starts from that list, so nothing
   designed once is forgotten. The runner shows every entry in every shell, light and dark, and
-  writes which shells showed it (`build/screens/<shell>.json`); `test.sh mock` fails when the
-  code has a kind no entry covers. A new screen lands with its entry, and ux reviews the
+  writes which shells showed it (`build/screens/<shell>.json`), and fails when the code has a
+  kind no entry covers. It is heavy, so nothing runs it on its own: run `shell/e2e/screens.cjs`
+  by hand, with testing's go, before a refresh of the UI and when a change adds a kind of
+  screen. `test.sh mock` checks only that `docs/screens.md` matches the catalogue
+  (`tools/screens_doc.py --check`). A new screen lands with its entry, and ux reviews the
   words. 2026-12-01: "we should keep a repository for every screen we ever design not the
   exact screenshots but the exact steps to get to that page... this is basically the log of
   every ui in our app".
