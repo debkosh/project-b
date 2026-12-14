@@ -1,6 +1,7 @@
 // A switcher card's gestures, as an action: use:gesture={{ id, onclose, onmenu, ondrop }}.
 // Each shows how far it has gone (docs/ux-guide.md, "Swipes and drags"). A swipe sideways
-// follows the finger at full opacity; past a third of its width it is armed, at half, and
+// follows the finger at full opacity, over its neighbour; past a third of its width it is
+// armed, its contents at half, its surface solid, and
 // back short it isn't; let go armed, or flung, it slides out and closes (onclose); short, it
 // eases back. Held still for a moment it lifts: let go where it is, it opens its menu
 // (onmenu); moved, it follows the finger, the card under it outlined in the accent as the
