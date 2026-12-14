@@ -311,6 +311,11 @@
     overflow: hidden;
   }
 
+  /* Editing, nothing slides, and the address's suggestions open out of it, over the page. */
+  .editing .slide {
+    overflow: visible;
+  }
+
   .moving {
     flex: 1;
     min-width: 0;
