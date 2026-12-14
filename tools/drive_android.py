@@ -3191,6 +3191,18 @@ def passwords_on_the_phone():
         check("a tap on the password field brings the site's login as a chip, outside the page", chip is not None,
               [w for n in screen_parts().get("shell", ET.Element("none")).iter("node") for w in (n.get("text"), n.get("content-desc")) if w][:40])
         shot("passwords-fill-chip")
+        # The bar is there for the keyboard, as Chrome's accessory: the back key takes the
+        # keyboard down and the bar with it, and a tap in the field brings both back.
+        chip_now = lambda: first(lambda: find("shell", text=fill_user), lambda: find("shell", label=fill_user))
+        if until(keyboard_shown, 10):
+            time.sleep(1.2)
+            key(4)
+            check("the back key takes the keyboard down and the bar of logins with it",
+                  until(lambda: not keyboard_shown(), 10) and until(lambda: chip_now() is None, 10) is not None)
+            tap(middle(inputs[1]))
+            check("and a tap in the field brings them back", until(chip_now, 20) is not None and until(keyboard_shown, 10))
+        else:
+            check("a tap on the password field brings the keyboard up", False)
         # A tap in the bar's first half second is no pick; and the chip is tapped where it
         # is once the keyboard has stopped moving the bar, as a finger taps: down a moment,
         # in which the keyboard goes and the bar with it.
