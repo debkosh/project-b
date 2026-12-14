@@ -1419,22 +1419,63 @@ const H = 915;
   check('Retry alone, an icon: a circular arrow', JSON.stringify(await barButtons()) === '["Retry"]' && (await iconOf('Retry')) === 'M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5', JSON.stringify(await barButtons()));
   await dlBar.getByRole('button', { name: 'Retry' }).tap();
   check('Retry runs it again, and the bar says so as it ends', await until(async () => (await barSaid()).at(-1) === 'broken.zip downloaded' && (await dlBar.isVisible())), JSON.stringify(await barSaid()));
+  // A swipe follows the finger (ui/swipeAway.js): short of the point of no return the bar is
+  // whole and comes back; past it, armed, its contents at half and its surface solid, and let
+  // go there it slides off. From the press until then it rides over the toolbar (main.lifted).
+  // Gone within a second of the lift is the slide: let go, its news has two seconds again.
+  const look = () =>
+    dlBar.evaluate((el) => ({
+      armed: el.classList.contains('armed'),
+      transform: el.style.transform,
+      surface: getComputedStyle(el).opacity,
+      contents: getComputedStyle(el.firstElementChild).opacity,
+      lifted: el.closest('main').classList.contains('lifted'),
+    }));
   const b = await barPressable(40, 10);
+  const high = (await dlBar.boundingBox()).height;
   await page.mouse.move(b.x + 40, b.y + 10);
   await page.mouse.down();
-  await page.mouse.move(b.x + 40, b.y + 30);
-  await page.mouse.move(b.x + 40, b.y + 50);
+  await page.mouse.move(b.x + 40, b.y + 20, { steps: 4 });
+  await page.waitForTimeout(150);
+  const short = await look();
+  check('a short drag down follows the finger, not armed, over the toolbar', short.transform === 'translate(0px, 10px)' && !short.armed && short.contents === '1' && short.lifted, JSON.stringify(short));
+  await page.mouse.move(b.x + 40, b.y + 20);
   await page.mouse.up();
-  check('a swipe down puts the bar away', await until(async () => !(await dlBar.isVisible())));
+  check('let go short, it eases back and stays, back under the toolbar', await until(async () => { const l = await look(); return l.transform === '' && !l.lifted; }) && (await dlBar.isVisible()), JSON.stringify(await look()));
+  const fb = await barPressable(40, 10);
+  await page.mouse.move(fb.x + 40, fb.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(fb.x + 40, fb.y + 10 + high / 2 + 10, { steps: 8 });
+  await page.waitForTimeout(200);
+  const armed = await look();
+  check('past half its height down, it is armed: its contents at half, its surface solid', armed.armed && armed.contents === '0.5' && armed.surface === '1' && armed.lifted, JSON.stringify(armed));
+  await page.mouse.up();
+  check('let go armed, it slides off down and goes', await until(async () => !(await dlBar.isVisible()), 1000));
   await fire('download', 'https://example.com/files/sideways.zip');
   await until(() => dlBar.isVisible());
   const sb = await barPressable(40, 10);
+  const wide = (await dlBar.boundingBox()).width;
   await page.mouse.move(sb.x + 40, sb.y + 10);
   await page.mouse.down();
-  await page.mouse.move(sb.x + 70, sb.y + 10);
-  await page.mouse.move(sb.x + 100, sb.y + 10);
+  await page.mouse.move(sb.x + 40 + wide / 3 + 20, sb.y + 14, { steps: 10 });
+  await page.waitForTimeout(200);
+  const along = await look();
+  check('sideways it follows along only, armed past a third of its width', along.transform === `translate(${wide / 3 + 20}px, 0px)` && along.armed && along.surface === '1', JSON.stringify(along));
   await page.mouse.up();
-  check('and so does a swipe sideways', await until(async () => !(await dlBar.isVisible())));
+  check('and a swipe sideways slides it off', await until(async () => !(await dlBar.isVisible()), 1000));
+  // A finger, not the mouse, in steps of 8px as a finger's touchmoves come: Chromium cancels a
+  // touch's pointer after its first move unless the bar takes the touchmoves.
+  await fire('download', 'https://example.com/files/touched.zip');
+  await until(() => dlBar.isVisible());
+  // Pressed once its rise has ended and the shell has the point, as the mouse's swipes are.
+  const tb = await barPressable(40, 20);
+  const f = await finger(page, tb.x + 40, tb.y + 20);
+  await f.to(tb.x + 40, tb.y + tb.height / 2 + 64, 8);
+  await page.waitForTimeout(200);
+  const touched = await look();
+  check('a finger down follows and arms the bar too, over the toolbar', touched.transform !== '' && touched.armed && touched.lifted, JSON.stringify(touched));
+  await f.lift();
+  check('and lifted armed, it slides off at once', await until(async () => !(await dlBar.isVisible()), 1000));
   // News goes after 2 seconds, but not while a finger holds it.
   // Pressed only once the bar is held.zip's: sideways.zip's end, put away while it ran, can
   // still come after, on a bar of its own that goes after its time.
