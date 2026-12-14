@@ -67,7 +67,8 @@
   let slideWidth = $state(0);
   const by = () => (side < 0 ? 1 : -1);
   const incoming = $derived(side ? beside(by()) : switching ? beside(switching) : null);
-  const ms = () => motionMs(bar);
+  // Gone, as when the bar moves to the other edge while the reload chip turns: no wait.
+  const ms = () => (bar ? motionMs(bar) : 0);
   // Whether the field was being edited as the press began: a mouse's press on the pill focuses
   // the field at once, and the drag it starts is still a swipe, as a finger's is.
   let editedAtPress = $state(false);

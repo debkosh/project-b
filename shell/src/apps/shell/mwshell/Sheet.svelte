@@ -22,7 +22,8 @@
   let lit = $state(false);
   let easing = $state(false);
   let leaving = $state(false);
-  const ms = () => motionMs(panel);
+  // Gone, as when a timer outlives the sheet: no wait.
+  const ms = () => (panel ? motionMs(panel) : 0);
 
   function progress(way, d) {
     const y = way === 'up' ? -d : d;
