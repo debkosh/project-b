@@ -140,6 +140,7 @@ mock() {
     [ -n "$BUILT" ] && run "Go managers, with $BUILT" go -C core test -tags "sqlite_fts5,$BUILT" -skip "$quiet" ./...
     run "Go's core passes go vet as Android builds it (tools/vet-android.sh)" tools/vet-android.sh "sqlite_fts5${BUILT:+,$BUILT}"
     run "every action a person can take has a test (docs/action-coverage.md)" python3 tools/action_coverage.py --check
+    run "docs/screens.md is the screen catalogue's (shell/e2e/screens.json, tools/screens_doc.py)" python3 tools/screens_doc.py --check
     run "the Chromium bump tools read every platform's #if (docs/chromium-upgrade.md)" python3 tools/platform_methods_test.py
     run "memory crossing between Go and the adapter goes back to its own allocator (tools/abi_frees.py)" python3 tools/abi_frees.py
     run "Go's code is gofmt-clean in core, oskit and browserdata" sh -c 'f=$(gofmt -l core oskit browserdata | grep -v /vendor/); [ -z "$f" ] && echo "ok   gofmt is clean" || { echo "FAIL gofmt would change:"; echo "$f"; exit 1; }'
