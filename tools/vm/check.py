@@ -94,8 +94,9 @@ ROOT = "/Users/admin/.project-b"
 PROFILE = f"{ROOT}/default"
 # Every launch starts from a fresh profile with automatic update checks off, so no update
 # notice comes up over the page in the middle of a check. The setting is in the update
-# folder: the root's for a listed profile, a folder named outright's own.
-UPDATE_OFF = '{"autoUpdate": false}'
+# folder's amarit/settings.json (core/update): the root's update folder for a listed profile,
+# a folder named outright's own updates folder.
+UPDATE_OFF = '{"auto_update": false}'
 
 results = []
 finished = False
@@ -152,7 +153,7 @@ def guest(*cmd):
 def fresh_profile(path=PROFILE, wipe=ROOT):
     updates = f"{ROOT}/update" if wipe == ROOT else f"{path}/updates"
     # The welcome a first start opens over the window (docs/onboarding.md) is finished.
-    guest("/bin/sh", "-c", f"rm -rf '{wipe}' && mkdir -p '{path}' '{updates}' && echo '{UPDATE_OFF}' > '{updates}/settings.json' && "
+    guest("/bin/sh", "-c", f"rm -rf '{wipe}' && mkdir -p '{path}' '{updates}/amarit' && echo '{UPDATE_OFF}' > '{updates}/amarit/settings.json' && "
           f"echo '{{\"done\": true}}' > '{path}/welcome.json'")
 
 
