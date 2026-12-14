@@ -263,7 +263,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**.
 - **Site settings: HTTP/3** `sheet.site.http3` ([doc](http3.md)): On a phone, an https site's sheet, under a rule after the permissions: Use HTTP/3, on unless turned off for the site, then saying it loads without.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**.
-- **Tab switcher** `switcher` ([doc](shells.md#the-mobile-shell)): A tap on the tab count, or a swipe up along the bar, shows a card per tab in two columns over the page.
+- **Tab switcher** `switcher` ([doc](shells.md#the-mobile-shell)): A tap on the tab count, or a swipe up along the bar, shows a card per tab in two columns over the page. The bar is the Tabs page's then: only the count, pressed, and the menu, with no address to see or edit.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**.
 - **Switcher search** `switcher.search` ([doc](shells.md#the-mobile-shell)): The switcher's search button, or four or more tabs, shows a field that filters the cards.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**; click the button **Search tabs**.
