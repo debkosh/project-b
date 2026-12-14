@@ -143,6 +143,8 @@ const H = 915;
   check('a swipe up along the bar opens the switcher', await until(() => switcher.isVisible()));
   await page.keyboard.press('Escape');
   await until(async () => !(await switcher.isVisible()));
+  // The bar eases home from its rise over --motion; a tap before it is there can miss the field.
+  await until(async () => !((await bar.getAttribute('style')) || '').includes('translate'));
 
   // The page's row while editing: a tap puts the whole address back, the caret at its end,
   // after Clear too, and so does its Edit.
@@ -153,7 +155,7 @@ const H = 915;
     return (await inField()) && f.value === url && f.start === url.length && f.end === url.length;
   };
   await field.tap();
-  await until(() => thisPage.isVisible());
+  check('a tap on the field starts editing, its page\'s row shown', await until(() => thisPage.isVisible()));
   await ui.getByRole('button', { name: 'Clear' }).tap();
   await until(async () => (await fieldNow()).value === '');
   check('Cleared, the page\'s row stays', await thisPage.isVisible());
