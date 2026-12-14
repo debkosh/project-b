@@ -176,21 +176,45 @@ export function swipeAway(node, options) {
     if (start !== null && (axis === 'x' || axis === 'y')) e.preventDefault();
   };
 
-  node.addEventListener('pointerdown', down);
+  // From the press to the lift, the pointer is followed at the window: a mouse, unlike a
+  // finger, isn't held by what it pressed, and a press on a thin handle left it at once.
+  const win = node.ownerDocument.defaultView;
+  let id = null;
+  const onMove = (e) => e.pointerId === id && move(e);
+  const onEnd = (e) => {
+    if (e.pointerId !== id) return;
+    unfollow();
+    if (e.type === 'pointerup') up(e);
+    else cancel();
+  };
+  function unfollow() {
+    id = null;
+    win.removeEventListener('pointermove', onMove);
+    win.removeEventListener('pointerup', onEnd);
+    win.removeEventListener('pointercancel', onEnd);
+  }
+  const pressed = (e) => {
+    // A second finger while one drags is left alone; any other press ends one whose lift
+    // never reached this window, as a tap's in the checks did, which else held every press.
+    if (id !== null && id !== e.pointerId && e.pointerType === 'touch' && start !== null && (axis === 'x' || axis === 'y')) return;
+    unfollow();
+    id = e.pointerId;
+    win.addEventListener('pointermove', onMove);
+    win.addEventListener('pointerup', onEnd);
+    win.addEventListener('pointercancel', onEnd);
+    down(e);
+  };
+
+  node.addEventListener('pointerdown', pressed);
   node.addEventListener('touchmove', hold, { passive: false });
-  node.addEventListener('pointermove', move);
-  node.addEventListener('pointerup', up);
-  node.addEventListener('pointercancel', cancel);
   return {
     update(next) {
       o = next;
     },
     destroy() {
-      node.removeEventListener('pointerdown', down);
+      node.removeEventListener('pointerdown', pressed);
       node.removeEventListener('touchmove', hold);
-      node.removeEventListener('pointermove', move);
-      node.removeEventListener('pointerup', up);
-      node.removeEventListener('pointercancel', cancel);
+      unfollow();
     },
   };
 }
