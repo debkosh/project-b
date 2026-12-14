@@ -584,10 +584,19 @@ import { hostName } from '@/names.js';
     color: var(--icon);
   }
 
-  /* A swiped card past a third of its width: letting go closes it. */
-  .card:global(.armed) {
-    opacity: 0.5;
+  /* A swiped card rides over its neighbour, which it may cross; past a third of its width,
+     letting go closes it, and its contents fade to half, its surface staying solid: a card at
+     half over another mixed the two cards' words. */
+  .card:global(.swiping) {
+    z-index: 2;
+  }
+
+  .card:global(.swiping) > * {
     transition: opacity 100ms;
+  }
+
+  .card:global(.armed) > * {
+    opacity: 0.5;
   }
 
   /* Where a lifted card would go: the card or row under it, outlined in the accent. */
