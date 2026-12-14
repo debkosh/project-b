@@ -47,16 +47,20 @@ def probes():
     return [(f, p) for f in load() for p in f.get("probe", [])]
 
 
-def mismatch(row, probe, platform, seen, when="load"):
+def mismatch(row, probe, platform, seen, when="load", api=None):
     """What is wrong with what a call gave on platform, on load or on a tap, naming its row, or
     ''. A call that has no answer a page can see, or whose answer on a tap rides a race
-    (tap_races), is there only held to its renderer living."""
+    (tap_races), is there only held to its renderer living. On Android, api is the device's
+    API level: an android_before_<level> above it says what the call gives there."""
     status = row["status"][platform]
     if probe.get("sees_nothing") or (when == "tap" and probe.get("tap_races")):
         if (seen == "killed") == (status == "kills"):
             return ""
         return "%s gave %s, but %s is %s on %s in the registry" % (probe["name"], seen, row["id"], status, platform)
     expect = probe["expect"].get(platform + "_" + when, probe["expect"][platform])
+    before = [int(k.rsplit("_", 1)[1]) for k in probe.get("expect", {}) if k.startswith(platform + "_before_")]
+    if api is not None and before and api < min(before):
+        expect = probe["expect"]["%s_before_%d" % (platform, min(before))]
     if seen.startswith(expect):
         return ""
     return "%s gave %s on %s, but the registry expects %s (%s is %s on %s)" % (

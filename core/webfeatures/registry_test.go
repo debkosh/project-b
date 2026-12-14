@@ -45,6 +45,8 @@ func TestTheRegistry(t *testing.T) {
 		`[{"id":"a",` + row + `,"status":{"mac":"works","linux":"works","android":"works"},"probe":[{"name":"p","call":"p()",` + both + `,"expect":{"mac":"resolved","linux":"resolved","android":"resolved","windows_tap":"resolved"}}]}]`,
 		`[{"id":"a",` + row + `,"status":{"mac":"works","linux":"works","android":"quiet"},"probe":[{"name":"p","call":"p()","expect":{"mac":"resolved","linux":"resolved","android":"pending","android_tap":"absent"}}]}]`,
 		`[{"id":"a",` + row + `,"status":{"mac":"works","linux":"works","android":"works"},"probe":[{"name":"p","call":"p()","sees_nothing":true,` + both + `}]}]`,
+		`[{"id":"a",` + row + `,"status":{"mac":"quiet","linux":"quiet","android":"quiet"},"probe":[{"name":"p","call":"p()","expect":{"mac":"rejected","linux":"rejected","android":"rejected","android_before_37":"rejected"}}]}]`,
+		`[{"id":"a",` + row + `,"status":{"mac":"quiet","linux":"quiet","android":"quiet"},"probe":[{"name":"p","call":"p()","expect":{"mac":"rejected","linux":"rejected","android":"rejected","android_before_x":"absent"}}]}]`,
 		`[{"id":"a",` + row + `,"status":{"mac":"works","linux":"works","android":"works"},"probe":[{"name":"p","call":"p()","tap_races":true,"expect":{"mac":"resolved","linux":"resolved","android":"resolved","android_tap":"pending"}}]}]`,
 	} {
 		if _, err := Parse([]byte(bad)); err == nil {
@@ -56,7 +58,7 @@ func TestTheRegistry(t *testing.T) {
 		`{"name":"r","call":"r()","tap_races":true,"expect":{"mac":"absent:ReferenceError","linux":"absent:ReferenceError","android":"absent"}}],` +
 		`"test":["probe:p","basics:3","check:a page keeps its renderer"]}]`
 	quiet := `[{"id":"a",` + row + `,"status":{"mac":"quiet","linux":"quiet","android":"unknown"},` +
-		`"probe":[{"name":"p","call":"p()","expect":{"mac":"rejected:NotAllowedError","linux":"rejected:NotAllowedError","android":"pending","android_tap":"absent"}}]}]`
+		`"probe":[{"name":"p","call":"p()","expect":{"mac":"rejected:NotAllowedError","linux":"rejected:NotAllowedError","android":"pending","android_tap":"absent","android_before_37":"absent:ReferenceError"}}]}]`
 	for _, ok := range []string{good, quiet} {
 		if _, err := Parse([]byte(ok)); err != nil {
 			t.Errorf("refused %s: %v", ok, err)
