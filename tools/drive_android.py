@@ -4234,14 +4234,15 @@ def local_network_sheets(open_page, asking, reached, words, theme):
                   until(lambda: reached(host, again), 20) and asking() is None, str(served[-5:]))
             if shell == "mwshell":
                 tap(middle(see("shell", label=lambda label: (label or "").endswith("Site settings"))))
-                # A permission row's title and state are two spans in one row, which Android's
-                # tree reads as one node, "Apps on deviceAllowed", as every permission row; raised
-                # to ux on its own. Either form is the row.
+                # A permission row's title and state are two spans in one row, with a hidden comma
+                # between them: Android 10's tree reads it as one node, "Apps on device,Allowed", a
+                # later one "Apps on device, Allowed", and a tree that keeps the spans apart joins
+                # them with " | ". Any of those is the row.
                 apps = lambda t: (t or "").startswith("Apps on device")
                 row = until(lambda: first(lambda: find("shell", text=apps), lambda: find("shell", label=apps)), 20)
                 words_now = shown_words("shell")
                 check(shell + ": the site's sheet has Apps on device, Allowed, and no Local network row, as it never asked for that",
-                      row is not None and re.search(r"Apps on device( \| )?Allowed", words_now) is not None and "Local network" not in words_now, words_now[-300:])
+                      row is not None and re.search(r"Apps on device[ ,|]*Allowed", words_now) is not None and "Local network" not in words_now, words_now[-300:])
                 shot("lna-site-sheet-" + shell)
                 adb("shell", "input", "keyevent", "4")
                 time.sleep(1)
