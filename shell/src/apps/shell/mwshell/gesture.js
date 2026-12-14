@@ -4,6 +4,8 @@
 // and let go over another card, ondrop(target) gets that card's element. A tap is left
 // to the card's own click.
 
+import { motionMs } from '@/ui/motion.js';
+
 const hold = 350;
 
 export function gesture(el, params) {
@@ -89,7 +91,7 @@ export function gesture(el, params) {
         el.style.opacity = '';
         reset();
         p.onclose();
-      }, parseFloat(getComputedStyle(el).getPropertyValue('--motion')) || 0);
+      }, motionMs(el));
       return;
     }
     el.style.opacity = '';
