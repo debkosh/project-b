@@ -142,7 +142,10 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             }
         }
 
-        // What the grid shows, in Go's order: a tab, or a group at its first tab.
+        // What the grid shows, in Go's order: a tab, or a group at its first tab. Each card
+        // adds its target as it is made, so the last show's go first: cleared after them, a
+        // lifted card found none and could never be dropped on another.
+        targets.clear()
         val items = ArrayList<View>()
         val done = HashSet<String>()
         for (tab in tabs) {
@@ -155,7 +158,6 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             }
         }
         grid.removeAllViews()
-        targets.clear()
         if (listed) {
             // The rows on one rounded surface, a hairline between each.
             val box = LinearLayout(context).apply {
