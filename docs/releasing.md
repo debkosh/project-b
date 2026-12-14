@@ -53,6 +53,14 @@ The cut-back run, Sudipta's standard from 0.2.64, on the packaged app and the AP
   orchestrator, 2026-11-26, after a Dev build that aborted at start reached a phone).
 - `tools/test.sh basics` (32 of 41 areas; it exits 1 by design) and the tester's
   `quit_after_download.py` on the packaged app.
+- Before a Stable, the update from the last Stable on both platforms, with that release's DMG
+  and APK. On the Mac, the keychain half, on a VM of its own since it writes to the VM's
+  keychain: `PB_VM=pb-secret PB_UPGRADE_TO=<candidate dmg> tools/vm/run.sh <last Stable dmg>
+  upgrade`, a login sealed under the device key still opens after the update. On the phone,
+  after drive_android on emu-37: `ADB_SERIAL=emulator-5606 OLD=<last Stable apk> NEW=<candidate
+  apk> OUT=build/android-drive-content/upg python3 tools/phone_secret_upgrade.py`, sync's keys
+  kept by the old build open in the new one. Its checks before the update run on the old build
+  and are shown, not counted.
 
 The APK step starts only once the candidate build is done: `tools/build.sh android` runs
 `npm run build`, which writes the same `shell/dist`, and clears `/work/release` before it takes
