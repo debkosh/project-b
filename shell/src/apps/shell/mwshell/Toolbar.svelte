@@ -1,5 +1,7 @@
 <script>
   import { drag, shell } from '@/sdk/svelte.svelte.js';
+  import { hostName } from '@/names.js';
+  import { swipeAway } from '@/ui/swipeAway.js';
   import Address from './Address.svelte';
   import Icon from './Icon.svelte';
 
@@ -16,9 +18,8 @@
   // the link sheet (onholdlink). While the switcher is open the bar is the Tabs page's: no
   // address, nothing to edit, the count pressed to go back to the tab, and ⋯
   // (docs/ux-guide.md, The phone).
-  let { tab, count, top, sheet, onsheet, onswipe, onedit, onclose, onholdcount, onholdaddress, onholdlink, onpull = () => {}, address = $bindable() } = $props();
+  let { tab, count, top, sheet, onsheet, onswipe, beside = () => null, onedit, onclose, onholdcount, onholdaddress, onholdlink, onpull = () => {}, address = $bindable() } = $props();
   let editing = $state(false);
-  let start = null;
   // While the address is edited the count and ⋯ act on the press, not its release: the
   // press ends the edit, the keyboard goes, and a bar at the foot drops under the finger,
   // so the release landed on the page and the tap was lost (docs/ux-guide.md, The phone).
@@ -42,38 +43,108 @@
     onsheet(sheet === name ? '' : name);
   }
 
-  function down(e) {
-    if (editing) return;
-    start = { x: e.clientX, y: e.clientY };
-  }
+  // The bar's three drags show how far they have gone (docs/ux-guide.md, "Swipes and drags"),
+  // through swipeAway with follow off: sideways, the pill's content goes with the finger and
+  // the next tab's name comes in from that side, armed at 48px; up, at the foot, the bar
+  // rises, a third as fast past 40px, and the count is pressed once armed there; down, on
+  // top, a reload chip comes from under the bar at half the finger's speed, its ring closing
+  // by 40px, and filled with the accent once armed. Let go armed: the switch, the switcher
+  // or the reload; short, each eases back. A tab that has none that way follows a third as
+  // fast and never arms.
+  const ARM_SIDE = 48;
+  const ARM_PULL = 40;
+  let side = $state(0);
+  let lift = $state(0);
+  let pull = $state(0);
+  let lit = $state('');
+  let easing = $state(false);
+  let spinning = $state(false);
+  // While a switch slides: the way, -1 or 1, and the tab it leaves, to clear once it has.
+  let switching = $state(0);
+  let leaving = 0;
+  let bar;
+  const by = () => (side < 0 ? 1 : -1);
+  const incoming = $derived(side ? beside(by()) : switching ? beside(switching) : null);
+  const ms = () => parseFloat(getComputedStyle(bar).getPropertyValue('--motion')) || 0;
+  const ways = $derived(editing ? [] : ['sideways', ...(top ? (tab.url && !tab.page ? ['down'] : []) : sheet !== 'switcher' ? ['up'] : [])]);
 
-  // A drag, once it is one, keeps the pointer, so one that leaves the bar still ends here;
-  // a tap never takes it, which would take its click from the button under it.
-  function move(e) {
-    if (start && !start.held && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) {
-      start.held = true;
-      e.currentTarget.setPointerCapture(e.pointerId);
+  function nameOf(t) {
+    if (t.page || !t.url) return t.title || 'New tab';
+    try {
+      return hostName(t.url);
+    } catch {
+      return t.title || t.url;
     }
   }
 
-  function up(e) {
-    if (!start) return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
-    start = null;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > 2 * Math.abs(dy)) {
-      // The press was a swipe, not a tap: the field mustn't take the keyboard for it.
-      address.blur();
-      onswipe(dx < 0 ? 1 : -1);
-    } else if (Math.abs(dy) > 40 && Math.abs(dy) > 2 * Math.abs(dx)) {
-      address.blur();
-      if (!top && dy < 0 && sheet !== 'switcher') onsheet('switcher');
-      else if (top && dy > 0 && tab.url && !tab.page) onpull();
+  function ease(then) {
+    easing = true;
+    setTimeout(() => {
+      easing = false;
+      then?.();
+    }, ms());
+  }
+
+  function progress(way, d) {
+    if (way === 'sideways') side = beside(d < 0 ? 1 : -1) ? d : d / 3;
+    else if (way === 'up') lift = Math.max(0, d);
+    else pull = Math.max(0, d);
+  }
+
+  // Sideways with no tab that way it never arms.
+  function armed(way, on) {
+    lit = on && (way !== 'sideways' || beside(by())) ? way : '';
+  }
+
+  function back() {
+    lit = '';
+    ease();
+    side = lift = pull = 0;
+  }
+
+  function close(way, d) {
+    // The press was a swipe, not a tap: the field mustn't take the keyboard for it.
+    address.blur();
+    if (way === 'sideways') {
+      const to = d < 0 ? 1 : -1;
+      if (!beside(to)) return back();
+      switching = to;
+      leaving = tab.id;
+      side = 0;
+      lit = '';
+      if (!ms()) {
+        onswipe(to);
+        return;
+      }
+      ease(() => onswipe(to));
+      // Should the tab not change, as when it went meanwhile.
+      setTimeout(() => (switching = 0), 1000);
+    } else if (way === 'up') {
+      onsheet('switcher');
+      back();
+    } else {
+      // The ring stays closed while its icon turns once, then the chip goes back up.
+      onpull();
+      if (!ms()) return back();
+      spinning = true;
+      setTimeout(() => {
+        spinning = false;
+        back();
+      }, 3 * ms());
     }
   }
+
+  // The new tab's own content has come: the slide is over.
+  $effect(() => {
+    if (switching && tab.id !== leaving) switching = 0;
+  });
+
+  const ring = 2 * Math.PI * 13;
 </script>
 
-<div class="toolbar" role="group" aria-label="Toolbar" class:top class:editing use:shell use:drag onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (start = null)}>
+<div class="toolbar" role="group" aria-label="Toolbar" class:top class:editing class:easing bind:this={bar} use:shell use:drag use:swipeAway={{ ways, follow: false, reach: (way) => (way === 'sideways' ? ARM_SIDE : ARM_PULL), progress, armed, back, close }} style:transform={lift ? `translateY(${-(Math.min(lift, ARM_PULL) + Math.max(0, lift - ARM_PULL) / 3)}px)` : undefined}>
+  <div class="slide">
+  <div class="moving" class:armed={lit === 'sideways'} class:out={switching} style:transform={switching ? `translateX(${switching > 0 ? -100 : 100}%)` : side ? `translateX(${side}px)` : undefined}>
   {#if sheet === 'switcher'}
     <div class="field"></div>
   {:else if tab.page}
@@ -88,7 +159,12 @@
       onedit(on);
     }} />
   </div>
-  <button class="count" class:on={sheet === 'switcher'} aria-label="Tabs" aria-haspopup="dialog" aria-expanded={sheet === 'switcher'} onpointerdown={(e) => pressDown(e, 'switcher')} onclick={() => tapped('switcher')} oncontextmenu={(e) => {
+  </div>
+  {#if incoming}
+    <span class="incoming" class:armed={lit === 'sideways' || switching} style:opacity={switching ? 1 : Math.min(1, Math.abs(side) / ARM_SIDE)} style:transform={switching ? 'translateX(0)' : `translateX(calc(${side < 0 ? 100 : -100}% + ${side}px))`}>{nameOf(incoming)}</span>
+  {/if}
+  </div>
+  <button class="count" class:on={sheet === 'switcher' || lit === 'up'} aria-label="Tabs" aria-haspopup="dialog" aria-expanded={sheet === 'switcher'} onpointerdown={(e) => pressDown(e, 'switcher')} onclick={() => tapped('switcher')} oncontextmenu={(e) => {
     e.preventDefault();
     onholdcount();
   }}>
@@ -97,6 +173,14 @@
   <button class="more" aria-label="Menu" aria-haspopup="dialog" aria-expanded={sheet === 'menu'} onpointerdown={(e) => pressDown(e, 'menu')} onclick={() => tapped('menu')}>
     <Icon name="more" />
   </button>
+  {#if top}
+    <div class="pull" aria-hidden="true">
+      <span class="chip" class:armed={lit === 'down'} class:spinning class:gone={!pull} style:transform="translate(-50%, {Math.min(pull / 2, 48) - 32}px)">
+        <svg viewBox="0 0 32 32" width="32" height="32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray={ring} stroke-dashoffset={ring * (1 - Math.min(1, pull / ARM_PULL))} transform="rotate(-90 16 16)" /></svg>
+        <i><Icon name="reload" size={18} /></i>
+      </span>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -215,5 +299,117 @@
     border-color: var(--accent);
     background: var(--accent);
     color: var(--on-accent);
+  }
+  /* The pill's content, which a swipe sideways moves, and the next tab's name coming in. */
+  .slide {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    overflow: hidden;
+  }
+
+  .moving {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    transition: opacity 100ms;
+  }
+
+  .moving.armed,
+  .moving.out {
+    opacity: 0.5;
+  }
+
+  .incoming {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: calc(14 * var(--capped-rem) / 16);
+    font-weight: 500;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    transition: color 100ms;
+  }
+
+  .incoming.armed {
+    color: var(--text);
+  }
+
+  .easing,
+  .easing .moving,
+  .easing .incoming,
+  .easing .chip {
+    transition: transform var(--motion) var(--ease), opacity var(--motion) var(--ease), color 100ms;
+  }
+
+  /* Pull to reload's chip, under the bar on top, out of the way of the page's touches. */
+  .pull {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: 64px;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .chip {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+    color: var(--accent);
+    transition: background-color 100ms, color 100ms;
+  }
+
+  .chip > * {
+    grid-area: 1 / 1;
+  }
+
+  .chip i {
+    display: grid;
+    color: var(--icon);
+  }
+
+  .chip.armed {
+    background: var(--accent);
+  }
+
+  .chip.armed i,
+  .chip.spinning i {
+    color: var(--on-accent);
+  }
+
+  .chip.spinning {
+    background: var(--accent);
+  }
+
+  .chip.spinning i {
+    animation: spin calc(3 * var(--motion)) var(--ease);
+  }
+
+  .chip.gone {
+    opacity: 0;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 </style>
