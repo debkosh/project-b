@@ -584,6 +584,23 @@ import { hostName } from '@/names.js';
     color: var(--icon);
   }
 
+  /* A swiped card past a third of its width: letting go closes it. */
+  .card:global(.armed) {
+    opacity: 0.5;
+    transition: opacity 100ms;
+  }
+
+  /* Where a lifted card would go: the card or row under it, outlined in the accent. */
+  .switcher :global([data-tab]),
+  .switcher :global([data-group]) {
+    outline: 2px solid transparent;
+    transition: outline-color 100ms;
+  }
+
+  .switcher :global(.drop-target) {
+    outline-color: var(--accent);
+  }
+
   .card:global(.lifted) {
     z-index: 2;
     box-shadow: var(--shadow-float);

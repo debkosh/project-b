@@ -18,10 +18,11 @@
 // let go short, to ease its own drawing back; and close(way, d) let go armed or flung, at once.
 // With reduced motion such a gesture is told nothing as it moves, and acts on the lift past
 // reach, as before it drew anything.
-const SLOP = 8;
-const FLING = 0.5;
+// The slop, the fling and the stop every phone drag shares, as the switcher's cards' (gesture.js).
+export const SLOP = 8;
+export const FLING = 0.5;
 // A finger still this long before it lifts was not flung.
-const STOPPED = 100;
+export const STOPPED = 100;
 
 export function swipeAway(node, options) {
   let o = options;
