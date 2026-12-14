@@ -89,7 +89,7 @@
         <button class="row" role="menuitemradio" aria-checked={workspace === w.id} onclick={() => { onworkspace(w.id); onclose(); }}>
           <span class="dot" style:background={paint(w.color) || 'var(--muted)'}></span>
           <span class="name">{w.name}</span>
-          {#if workspace === w.id}<span class="tick">✓</span>{/if}
+          {#if workspace === w.id}<Icon name="check" />{/if}
         </button>
       {/each}
     </div>
@@ -107,7 +107,7 @@
             {#if icons[item.action]}<Icon name={icons[item.action]} />{:else}<span class="blank"></span>{/if}
             <span class="name">{item.title}</span>
             {#if item.action === 'downloads.show' && running}<span class="note">{running} running</span>{/if}
-            {#if item.checked}<span class="tick">✓</span>{/if}
+            {#if item.checked}<Icon name="check" />{/if}
             {#if item.items}<Icon name="chevron" />{/if}
           </button>
         {/if}
@@ -139,7 +139,7 @@
         <button class="row" role={item.checkable ? 'menuitemcheckbox' : 'menuitem'} aria-label={item.title} aria-checked={item.checkable ? String(!!item.checked) : undefined} disabled={!item.enabled} onclick={() => run(item.action)}>
           {#if liftedIcons[item.action]}<Icon name={liftedIcons[item.action]} />{:else}<span class="blank"></span>{/if}
           <span class="name">{item.title}</span>
-          {#if item.checked}<span class="tick">✓</span>{/if}
+          {#if item.checked}<Icon name="check" />{/if}
         </button>
       {/each}
       <!-- Translate… on every web page, with both languages to choose; Show original on a
