@@ -2,6 +2,7 @@
   import { shell } from '@/sdk/svelte.svelte.js';
   import { pushEscape } from '@/ui/escape.js';
   import { swipeAway } from '@/ui/swipeAway.js';
+  import { motionMs } from '@/ui/motion.js';
 
   // A bottom sheet over the window: the backdrop, a tap on which closes it, and the panel,
   // which a swipe down on its handle closes too. label names it for a screen reader. With a
@@ -21,7 +22,7 @@
   let lit = $state(false);
   let easing = $state(false);
   let leaving = $state(false);
-  const ms = () => parseFloat(getComputedStyle(panel).getPropertyValue('--motion')) || 0;
+  const ms = () => motionMs(panel);
 
   function progress(way, d) {
     const y = way === 'up' ? -d : d;

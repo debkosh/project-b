@@ -76,7 +76,7 @@ export function gesture(el, params) {
     el.style.transition = 'transform var(--motion) var(--ease), translate var(--motion) var(--ease), scale var(--motion) var(--ease)';
     el.style.transform = '';
     el.style.translate = '';
-    const ms = parseFloat(getComputedStyle(el).getPropertyValue('--motion')) || 0;
+    const ms = motionMs(el);
     setTimeout(() => {
       if (el.style.transform !== '' || el.style.translate !== '') return;
       el.style.transition = '';
@@ -159,7 +159,7 @@ export function gesture(el, params) {
         // It shrinks into the target and is gone, and the target becomes the group's card.
         start = null;
         const t = under.getBoundingClientRect();
-        const ms = parseFloat(getComputedStyle(el).getPropertyValue('--motion')) || 0;
+        const ms = motionMs(el);
         el.style.transition = 'translate var(--motion) var(--ease), scale var(--motion) var(--ease), opacity var(--motion) var(--ease)';
         el.style.translate = `${dx + t.left + t.width / 2 - e.clientX}px ${dy + t.top + t.height / 2 - e.clientY}px`;
         el.style.scale = '0';
