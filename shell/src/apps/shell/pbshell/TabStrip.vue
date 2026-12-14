@@ -4,7 +4,7 @@ import { shown } from '@/keys.js';
 import { computed } from 'vue';
 import { controlSpace as controls, openPin, send, state, tabLabel, unpin, workspaceOf } from '@/sdk/vue.js';
 import { entries, groupLabel } from './groups.js';
-import { dragEnd, dragOver, dragStart, drop, dropClass } from './drag.js';
+import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
 import { toNewTab, view, waiting, workspaces } from './state.js';
 import WorkspaceButton from './WorkspaceButton.vue';
@@ -78,6 +78,7 @@ const items = computed(() =>
       draggable="true"
       @dragstart="dragStart($event, it.tab.id)"
       @dragover="dragOver($event, it.tab.id, 'x')"
+      @dragleave="dragLeave($event, it.tab.id)"
       @drop="drop"
       @dragend="dragEnd"
     >

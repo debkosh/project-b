@@ -4,7 +4,7 @@ import { computed } from 'vue';
 import { openPin, send, state, tabLabel, unpin, workspaceOf } from '@/sdk/vue.js';
 import { shown } from '@/keys.js';
 import { entries, groupLabel } from './groups.js';
-import { dragEnd, dragOver, dragStart, drop, dropClass } from './drag.js';
+import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
 import { toNewTab, view, waiting, workspaces } from './state.js';
 import SidebarBookmarks from './SidebarBookmarks.vue';
@@ -83,6 +83,7 @@ const rows = computed(() =>
           draggable="true"
           @dragstart="dragStart($event, r.tab.id)"
           @dragover="dragOver($event, r.tab.id, 'y')"
+          @dragleave="dragLeave($event, r.tab.id)"
           @drop="drop"
           @dragend="dragEnd"
         >
