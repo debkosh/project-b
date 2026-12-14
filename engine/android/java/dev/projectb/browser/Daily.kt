@@ -365,9 +365,9 @@ class DownloadBar(
     private val held: (Boolean) -> Unit,
 ) : LinearLayout(context) {
     private val mark = IconView(context, "download", 0)
-    // A running one's Pause (Resume) and Cancel, and a failed one's Retry, are icons, as the
-    // web shell's, so the name has the room; Open and Allow stay words.
-    private val icons = mapOf("pause" to "pause", "resume" to "play", "cancel" to "square", "retry" to "retry")
+    // A running one's Pause (Resume) and Cancel, a queued one's Start now, and a failed one's
+    // Retry, are icons, as the web shell's, so the name has the room; Open and Allow stay words.
+    private val icons = mapOf("pause" to "pause", "resume" to "play", "start" to "play", "cancel" to "square", "retry" to "retry")
     private val words = label(context, 14f, 0)
     // The question an offer asks, on its own line, so a long name never hides it.
     private val ask = label(context, 14f, 0)
