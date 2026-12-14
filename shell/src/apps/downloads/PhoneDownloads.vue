@@ -95,6 +95,13 @@ function actions(d) {
       { icon: 'folder', label: 'Show in Downloads', run: () => act(d.id, 'reveal') },
       ...link,
     ];
+  } else if (d.queued) {
+    // A queued one starts now if asked, past its site's six, or leaves the queue.
+    tiles = [
+      { icon: 'play', label: 'Start now', run: () => act(d.id, 'start') },
+      { icon: 'stop', label: 'Cancel', run: () => act(d.id, 'cancel') },
+      ...link,
+    ];
   } else if (d.state === 'progress') {
     tiles = [
       d.paused ? { icon: 'play', label: 'Resume', run: () => act(d.id, 'resume') } : { icon: 'pause', label: 'Pause', run: () => act(d.id, 'pause') },
@@ -156,7 +163,7 @@ watch(
               <span class="lines">
                 <span v-cut-middle class="name cut-middle"><span>{{ nameParts(d.name)[0] }}</span><span>{{ nameParts(d.name)[1] }}</span></span>
                 <span class="line">{{ status(d) }}</span>
-                <span v-if="d.state === 'progress'" class="bar" :class="{ unknown: d.total <= 0 }"><i :style="{ width: d.total > 0 ? `${share(d) * 100}%` : '' }"></i></span>
+                <span v-if="d.state === 'progress' && !d.queued" class="bar" :class="{ unknown: d.total <= 0 }"><i :style="{ width: d.total > 0 ? `${share(d) * 100}%` : '' }"></i></span>
               </span>
             </button>
             <button v-if="d.state === 'failed' && d.url && !d.noRetry" v-hold-name="'Retry'" type="button" class="retry" aria-label="Retry" @click="act(d.id, 'retry')"><LineIcon name="retry" /></button>

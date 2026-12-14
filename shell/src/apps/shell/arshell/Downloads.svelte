@@ -4,6 +4,7 @@
   import DownloadDetails from '@/ui/DownloadDetails.svelte';
   import { cutMiddle, nameParts, revealWords } from '@/ui/downloads.js';
   import { pushEscape } from '@/ui/escape.js';
+  import { hostName } from '@/names.js';
 
   // The Downloads control, there once the profile has a download, ringed with the running
   // ones' progress, and the list it opens beside it: each download by its file name, its
@@ -47,7 +48,18 @@
     expired: 'Failed: link expired, reload the page',
   };
 
+  // A waiting one's whole line, the row's title: the panel has room for "Waiting" alone.
+  function waitingWords(d) {
+    let host = '';
+    try {
+      host = hostName(d.url).replace(/^www\./, '');
+    } catch {}
+    return `Waiting: starts when another from ${host || 'its site'} finishes`;
+  }
+
   function status(d) {
+    // One waiting for its site's running downloads to make room (docs/daily-driver.md, "Queued").
+    if (d.queued) return 'Waiting';
     if (d.state === 'progress') return (d.paused ? 'Paused, ' : '') + (d.total > 0 ? `${size(d.received)} of ${size(d.total)}` : size(d.received));
     if (d.state === 'done') return d.total > 0 ? size(d.total) : 'Done';
     return d.state === 'cancelled' ? 'Cancelled' : failedWords[d.reason] || 'Failed';
@@ -105,12 +117,12 @@
           <li role="listitem" aria-label={d.name} class={d.state}>
             <svg class="file" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.75h5L12.25 5v9.25H4z" /><path d="M9 1.75V5h3.25" /></svg>
             <div class="name cut-middle" title={d.path} use:cutMiddle={d.name}><span>{nameParts(d.name)[0]}</span><span>{nameParts(d.name)[1]}</span></div>
-            {#if d.state === 'progress'}
+            {#if d.state === 'progress' && !d.queued}
               <div class="bar" role="progressbar" aria-label={d.name} aria-valuemin="0" aria-valuemax={d.total > 0 ? d.total : undefined} aria-valuenow={d.received}>
                 <span style:width={d.total > 0 ? (100 * d.received) / d.total + '%' : '30%'}></span>
               </div>
             {/if}
-            <div class="status">{status(d)}</div>
+            <div class="status" title={d.queued ? waitingWords(d) : undefined}>{status(d)}</div>
             <div class="actions">
               {#if d.state === 'done'}
                 <!-- Icons, so the name has the row: Open, an arrow out; Show in Finder (revealWords), a folder. -->
@@ -120,6 +132,9 @@
                 <button type="button" class="g-icon act" aria-label={revealWords(go.platform)} title={revealWords(go.platform)} onclick={() => downloadAction(d.id, 'reveal')}>
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 3.75h4.5l1.5 1.5h6.5v7.5H1.75z" /></svg>
                 </button>
+              {:else if d.queued}
+                <button type="button" class="text-button quiet" onclick={() => downloadAction(d.id, 'start')}>Start now</button>
+                <button type="button" class="text-button quiet" onclick={() => downloadAction(d.id, 'cancel')}>Cancel</button>
               {:else if d.state === 'progress'}
                 <button type="button" class="text-button quiet" onclick={() => downloadAction(d.id, d.paused ? 'resume' : 'pause')}>{d.paused ? 'Resume' : 'Pause'}</button>
                 <button type="button" class="text-button quiet" onclick={() => downloadAction(d.id, 'cancel')}>Cancel</button>

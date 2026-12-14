@@ -72,7 +72,7 @@ type downloadNews struct {
 func newDownloadNews(list []downloads.Item) *downloadNews {
 	n := &downloadNews{seen: map[int]string{}}
 	for _, d := range list {
-		n.seen[d.ID] = d.State
+		n.seen[d.ID] = newsState(d)
 	}
 	return n
 }
@@ -102,8 +102,9 @@ func (n *downloadNews) changed(list []downloads.Item, offer bool) []map[string]a
 	for i := len(list) - 1; i >= 0; i-- {
 		d := list[i]
 		was, known := n.seen[d.ID]
-		n.seen[d.ID] = d.State
-		if known && was == d.State {
+		state := newsState(d)
+		n.seen[d.ID] = state
+		if known && was == state {
 			continue
 		}
 		m := map[string]any{"t": "downloadNews", "id": d.ID, "state": d.State, "mark": "download"}
@@ -111,7 +112,13 @@ func (n *downloadNews) changed(list []downloads.Item, offer bool) []map[string]a
 			Action string `json:"action"`
 			Label  string `json:"label"`
 		}
-		switch d.State {
+		switch state {
+		case "queued":
+			// Waiting for its site's running downloads to make room: it starts by itself,
+			// and its start is news again.
+			m["words"] = "Waiting: " + d.Name
+			m["actions"] = []act{{"start", "Start now"}, {"cancel", "Cancel"}}
+			m["lasts"] = 2000
 		case "progress":
 			if offer {
 				// The question on a line of its own, so a long name never hides it.
@@ -182,4 +189,13 @@ func (a *App) DownloadNotificationCommand(id int, c engine.DownloadCommand) {
 	case engine.DownloadOpen:
 		a.Downloads.Act(id, "open")
 	}
+}
+
+// newsState is a download's state as news tells it: a queued one's is its own, so its start,
+// later, is news.
+func newsState(d downloads.Item) string {
+	if d.Queued {
+		return "queued"
+	}
+	return d.State
 }

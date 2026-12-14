@@ -301,7 +301,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `findClose` | `tab` | Closes the tab's bar, keeping the match shown selected |
 | `answerDialog` | `id`, `ok`, `text`, `password` | Answers a page's dialog; `text` is a prompt's, or a sign-in's username with its `password`. For a passkey request, no cancels it and yes does nothing |
 | `answerPasskey` | `id`, `action`, `text` | What the person did at a passkey request's step: `cancel`, `pin` with the PIN, `account` with the row's index, `phone`, `key`, `bluetoothOn`, `bluetoothSettings` or `retry` ([passkeys.md](passkeys.md)). The card stays until Go sends the next step or drops the dialog |
-| `downloadAction` | `id`, `action`: `open`, `reveal`, `cancel`, `pause`, `resume` or `remove` | Acts on one download; `remove` takes it off the list and leaves the file |
+| `downloadAction` | `id`, `action`: `open`, `reveal`, `cancel`, `pause`, `resume`, `start` or `remove` | Acts on one download; `remove` takes it off the list and leaves the file; `start` starts a queued one now ([daily-driver.md](daily-driver.md#downloads), Queued) |
 | `clearDownloads` | | Takes every finished download off the list |
 | `crashDetails` | | The last run's crash notice's Details: Go opens the crash report in the window's Report tab ([crash-and-error-reports.md](crash-and-error-reports.md)), where the person can copy, save or share it. Nothing leaves the device unless the user sends it |
 | `backCloses` | `on` | While on, the phone's back key comes to the shell as `backKey`, before the page's history: the shell has a sheet open, or the address in edit |
