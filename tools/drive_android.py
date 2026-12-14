@@ -4632,8 +4632,9 @@ def holds():
     """What a hold and a swipe give in both Mobile shells, the web one and the native one
     (docs/shells.md, What a hold gives): the tab count's New tab and Close this tab; the
     address's Copy link, Share and Paste and go, with no edit begun; a swipe up along the bar
-    opening the switcher; in a group, a tap on the open tab in the strip closing nothing and a
-    held favicon giving its card's menu; and a group's card held in the switcher giving
+    opening the switcher; in a group, a tap on the open tab in the strip closing nothing, a
+    swipe sideways along the bar going to the next tab and back, and a held favicon giving its
+    card's menu; and a group's card held in the switcher giving
     Rename, Colour, Ungroup and Close group, whose Rename names it."""
     for shell in ("mwshell", "mkshell"):
         use_shell(shell)
@@ -4676,6 +4677,16 @@ def holds():
             time.sleep(1)
             check(shell + ": a tap on the open tab in the strip closes nothing",
                   find("shell", label="Page A") is not None and find("shell", label=lambda l: (l or "").startswith("Go to ")) is not None)
+            # A swipe sideways along the bar goes to the group's next tab, and back (docs/ux-guide.md,
+            # "Swipes and drags": the pill follows and the next tab's name comes in as it goes).
+            left, top, right, bottom = box(see("shell", label="Tabs"))
+            across = int(adb("shell", "wm", "size").split()[-1].split("x")[0])
+            y = (top + bottom) // 2
+            adb("shell", "input", "swipe", str(across * 7 // 10), str(y), str(across * 2 // 10), str(y), "300")
+            check(shell + ": a swipe left along the bar goes to the group's next tab",
+                  until(lambda: find("page", label="to b") is None, 5) is True)
+            adb("shell", "input", "swipe", str(across * 2 // 10), str(y), str(across * 7 // 10), str(y), "300")
+            check(shell + ": and a swipe right comes back", until(lambda: find("page", label="to b"), 5) is not None)
             long_press(middle(see("shell", label="Tabs")))
             check(shell + ": in a group, the held tab count gives New tab in group too",
                   until(lambda: named("shell", "New tab in group")) is not None)

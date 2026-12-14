@@ -14,7 +14,6 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -134,6 +133,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val clear = IconButton(context, "close", "Clear")
     private val progress = View(context)
     private val count = CountButton(context)
+    // A swipe sideways's next tab name, coming into the pill; pull to reload's chip.
+    private val incoming = TextView(context)
+    private val pullChip = PullChip(context)
     private val menu = IconButton(context, "more", "Menu")
     private val suggestions = LinearLayout(context)
     // Over a new tab, which has no page yet: its sites, closed tabs and bookmarks (NewTab.kt).
@@ -236,6 +238,15 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         ours.addView(oursTitle, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         ours.addView(oursClose, LinearLayout.LayoutParams(dp(48), dp(48)))
         pill.addView(ours, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        incoming.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        incoming.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        incoming.setSingleLine(true)
+        incoming.ellipsize = android.text.TextUtils.TruncateAt.END
+        incoming.gravity = Gravity.CENTER_VERTICAL
+        incoming.setPadding(dp(14), 0, dp(14), 0)
+        incoming.visibility = INVISIBLE
+        incoming.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        pill.addView(incoming, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         pill.addView(progress, LayoutParams(0, dp(2), Gravity.BOTTOM or Gravity.START).apply { bottomMargin = dp(4) })
         pill.clipToOutline = true
         // The pill is 40dp; the field in it and its Clear reach the bar's 48dp, as the web
@@ -285,6 +296,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         addView(notice, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         newTabPage.visibility = GONE
         addView(newTabPage, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        // Under the bar on top, so it comes from beneath it.
+        pullChip.visibility = INVISIBLE
+        pullChip.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        addView(pullChip, LayoutParams(dp(32), dp(32), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         addView(topStack, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP))
         addView(bottomStack, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         addView(switcher, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -540,8 +555,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             progress.layoutParams = (progress.layoutParams as LayoutParams).apply { width = (pill.width * fraction).toInt() }
         }
         count.count = tabs.size
-        count.isSelected = sheet == "switcher"
+        count.isSelected = sheet == "switcher" || lit == "up"
         count.invalidate()
+        if (switching != 0 && active != switchedFrom) switched()
         paint()
         val group = activeGroup()
         strip.visibility = if (group != null) VISIBLE else GONE
@@ -1425,9 +1441,15 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     // The tab before or after the active one: in its group while it is in one.
     private fun swipe(by: Int) {
+        beside(by)?.let { send(JSONObject().put("t", "activateTab").put("id", it.getLong("id"))) }
+    }
+
+    // The tab a swipe that way goes to, or null at the end.
+    private fun beside(by: Int): JSONObject? {
         val group = groups.firstOrNull { Switcher.inGroup(it, active) }
-        val ids = if (group != null) Switcher.memberTabs(group, tabs).map { it.getLong("id") } else tabs.map { it.getLong("id") }
-        ids.getOrNull(ids.indexOf(active) + by)?.let { send(JSONObject().put("t", "activateTab").put("id", it)) }
+        val list = if (group != null) Switcher.memberTabs(group, tabs) else tabs
+        val at = list.indexOfFirst { it.getLong("id") == active }
+        return if (at < 0) null else list.getOrNull(at + by)
     }
 
     // MARK: Editing the address
@@ -1686,44 +1708,222 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     /**
      * The bar: a swipe sideways along it goes to the tab before or after; a swipe up along the
-     * bar at the foot opens the switcher, and a drag down along the bar on top reloads.
+     * bar at the foot opens the switcher, and a drag down along the bar on top reloads. Each
+     * shows how far it has gone (docs/ux-guide.md, "Swipes and drags"; the web shell's
+     * Toolbar.svelte): sideways, the pill's content follows the finger and the next tab's name
+     * comes in from that side, armed at 48dp; up, the bars at the foot rise, a third as fast
+     * past 40dp, where the count is pressed; down, a reload chip comes from under the bar on top
+     * at half the finger's speed, its ring closing by 40dp, where it fills with the accent.
+     * With no tab that way, sideways follows a third as fast and never arms.
      */
     private inner class Toolbar(context: Context) : Bar(context) {
-        private val slop = ViewConfiguration.get(context).scaledTouchSlop
-        private var x0 = 0f
-        private var y0 = 0f
-
-        override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = abs(e.rawX - x0)
-                    val dy = abs(e.rawY - y0)
-                    if (!editing && ((dx > slop && dx > 2 * dy) || (dy > slop && dy > 2 * dx))) {
-                        parent.requestDisallowInterceptTouchEvent(true)
-                        return true
-                    }
+        val gesture = SwipeAway(
+            this,
+            ways = {
+                if (editing) emptyList()
+                else listOf("sideways") + when {
+                    addressBarPosition == "top" -> if (activeTab()?.optString("url").isNullOrEmpty() || !activeTab()?.optString("page").isNullOrEmpty()) emptyList() else listOf("down")
+                    sheet != "switcher" -> listOf("up")
+                    else -> emptyList()
                 }
-            }
-            return false
-        }
+            },
+            close = { w, d -> barClose(w, d) },
+            follow = false,
+            // Sideways with no tab that way it never arms.
+            reach = { if (it != "sideways") dpf(40) else if (beside(if (side < 0) 1 else -1) != null) dpf(48) else Float.MAX_VALUE },
+            progress = { w, d -> barProgress(w, d) },
+            armed = { w, on -> barArmed(w, on) },
+            back = { barBack() },
+        )
+
+        override fun onInterceptTouchEvent(e: MotionEvent) = gesture.onIntercept(e)
 
         @SuppressLint("ClickableViewAccessibility")
-        override fun onTouchEvent(e: MotionEvent): Boolean {
-            if (e.actionMasked == MotionEvent.ACTION_UP) {
-                val dx = e.rawX - x0
-                val dy = e.rawY - y0
-                val top = addressBarPosition == "top"
-                when {
-                    abs(dx) > dpf(48) && abs(dx) > 2 * abs(dy) -> swipe(if (dx < 0) 1 else -1)
-                    !top && dy < -dpf(40) && abs(dy) > 2 * abs(dx) -> if (sheet != "switcher") open("switcher")
-                    top && dy > dpf(40) && abs(dy) > 2 * abs(dx) && activeTab()?.optString("url").isNullOrEmpty().not() ->
-                        send(JSONObject().put("t", "reload"))
+        override fun onTouchEvent(e: MotionEvent) = gesture.onTouch(e)
+    }
+
+    // The bar's drags as they go: how far sideways, up and down, and which is armed.
+    private var side = 0f
+    private var lit = ""
+    // While a switch slides: its way, -1 or 1, and the tab it leaves, to clear once it has.
+    private var switching = 0
+    private var switchedFrom = 0L
+
+    private fun nameOf(t: JSONObject): String {
+        val url = t.optString("url")
+        if (t.optString("page").isNotEmpty() || url.isEmpty()) return t.optString("title").ifEmpty { "New tab" }
+        return siteOf(url) ?: url
+    }
+
+    private fun barProgress(way: String, d: Float) {
+        when (way) {
+            "sideways" -> {
+                val by = if (d < 0) 1 else -1
+                val next = beside(by)
+                side = if (next != null) d else d / 3
+                slideTo(side)
+                if (next != null) {
+                    if (incoming.visibility != VISIBLE) incoming.setTextColor(palette.muted)
+                    incoming.text = nameOf(next)
+                    incoming.visibility = VISIBLE
+                    incoming.translationX = (if (d < 0) pill.width else -pill.width) + side
+                    incoming.alpha = minOf(1f, abs(d) / dpf(48))
+                } else {
+                    incoming.visibility = INVISIBLE
                 }
             }
-            return true
+            "up" -> {
+                val up = maxOf(0f, d)
+                bottomStack.translationY = -(minOf(up, dpf(40)) + maxOf(0f, up - dpf(40)) / 3)
+            }
+            else -> pullChip.pulled(maxOf(0f, d), topStack.height)
         }
     }
+
+    private fun slideTo(x: Float) {
+        for (v in listOf(pill.getChildAt(0), ours)) v.translationX = x
+    }
+
+    private fun barArmed(way: String, on: Boolean) {
+        val now = on && (way != "sideways" || beside(if (side < 0) 1 else -1) != null)
+        lit = if (now) way else ""
+        when (way) {
+            "sideways" -> {
+                for (v in listOf(pill.getChildAt(0), ours)) v.animate().alpha(if (now) 0.5f else 1f).setDuration(100).start()
+                android.animation.ObjectAnimator.ofArgb(incoming, "textColor", incoming.currentTextColor, if (now) palette.text else palette.muted).setDuration(100).start()
+            }
+            "up" -> {
+                count.isSelected = now || sheet == "switcher"
+                count.invalidate()
+            }
+            else -> pullChip.armed = now
+        }
+    }
+
+    // Let go short, or done: everything the drags moved eases back.
+    private fun barBack() {
+        val ms = Motion.ms(context)
+        if (lit == "up") barArmed("up", false)
+        if (lit == "sideways") barArmed("sideways", false)
+        lit = ""
+        side = 0f
+        for (v in listOf(pill.getChildAt(0), ours)) v.animate().translationX(0f).alpha(1f).setDuration(ms).setInterpolator(Motion.ease).start()
+        incoming.animate().alpha(0f).setDuration(ms).withEndAction { incoming.visibility = INVISIBLE }.start()
+        bottomStack.animate().translationY(0f).setDuration(ms).setInterpolator(Motion.ease).start()
+        pullChip.away()
+    }
+
+    private fun barClose(way: String, d: Float) {
+        address.clearFocus()
+        val ms = Motion.ms(context)
+        when (way) {
+            "sideways" -> {
+                val by = if (d < 0) 1 else -1
+                if (beside(by) == null) return barBack()
+                if (ms == 0L) return swipe(by)
+                switching = by
+                switchedFrom = active
+                lit = ""
+                val w = pill.width.toFloat()
+                for (v in listOf(pill.getChildAt(0), ours)) v.animate().translationX(-by * w).alpha(0.5f).setDuration(ms).setInterpolator(Motion.ease).start()
+                incoming.setTextColor(palette.text)
+                incoming.animate().translationX(0f).alpha(1f).setDuration(ms).setInterpolator(Motion.ease).withEndAction { swipe(by) }.start()
+                // Should the tab not change, as when it went meanwhile.
+                postDelayed({ if (switching != 0) switched() }, 1000)
+            }
+            "up" -> {
+                if (sheet != "switcher") open("switcher")
+                barBack()
+            }
+            else -> {
+                send(JSONObject().put("t", "reload"))
+                pullChip.spin()
+            }
+        }
+    }
+
+    // The new tab's own content has come, or it never will: the pill is the tab's again.
+    private fun switched() {
+        switching = 0
+        side = 0f
+        for (v in listOf(pill.getChildAt(0), ours)) {
+            v.animate().cancel()
+            v.translationX = 0f
+            v.alpha = 1f
+        }
+        incoming.animate().cancel()
+        incoming.visibility = INVISIBLE
+    }
+
+    /**
+     * Pull to reload's chip: a 32dp round chip under the bar on top, drawn under it, so it
+     * comes from beneath; the reload icon, and a ring that closes as the drag nears 40dp.
+     * Armed, it is filled with the accent and the icon is white; let go armed, the icon turns
+     * once and the chip goes back up.
+     */
+    private inner class PullChip(context: Context) : View(context) {
+        private var pull = 0f
+        private var spinning = 0f
+        var armed = false
+            set(v) {
+                field = v
+                invalidate()
+            }
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        fun pulled(d: Float, under: Int) {
+            pull = d
+            animate().cancel()
+            alpha = 1f
+            visibility = VISIBLE
+            translationY = under + minOf(d / 2, dpf(48)) - dpf(32)
+            invalidate()
+        }
+
+        fun spin() {
+            val ms = Motion.ms(context)
+            if (ms == 0L) return away()
+            android.animation.ValueAnimator.ofFloat(0f, 360f).apply {
+                duration = 3 * ms
+                interpolator = Motion.ease
+                addUpdateListener { spinning = it.animatedValue as Float; invalidate() }
+                doOnEnd { spinning = 0f; away() }
+                start()
+            }
+        }
+
+        fun away() {
+            if (visibility != VISIBLE) return
+            armed = false
+            val ms = Motion.ms(context)
+            animate().translationY(topStack.height - dpf(32)).alpha(0f).setDuration(ms).setInterpolator(Motion.ease)
+                .withEndAction { visibility = INVISIBLE; pull = 0f }.start()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val c = width / 2f
+            val r = dpf(16)
+            paint.style = Paint.Style.FILL
+            paint.color = if (armed || spinning > 0) palette.accent else palette.surface
+            canvas.drawCircle(c, c, r, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = dpf(1)
+            paint.color = palette.line
+            if (!armed && spinning == 0f) canvas.drawCircle(c, c, r - dpf(0.5), paint)
+            paint.strokeWidth = dpf(2)
+            paint.color = palette.accent
+            val ring = dpf(13)
+            if (!armed && spinning == 0f) canvas.drawArc(c - ring, c - ring, c + ring, c + ring, -90f, 360f * minOf(1f, pull / dpf(40)), false, paint)
+            canvas.save()
+            canvas.rotate(spinning, c, c)
+            Icons.draw(canvas, "reload", if (armed || spinning > 0) palette.onAccent else palette.icon, dpf(18), c, c, false)
+            canvas.restore()
+        }
+    }
+
+    private fun android.animation.Animator.doOnEnd(then: () -> Unit) = addListener(object : android.animation.AnimatorListenerAdapter() {
+        override fun onAnimationEnd(a: android.animation.Animator) = then()
+    })
 
     /** The tab count: a rounded square with the number of tabs, :D past 99, as Chrome has it;
      *  filled with the accent, pressed, while the switcher is open. */
