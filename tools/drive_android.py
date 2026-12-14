@@ -1801,8 +1801,18 @@ def stream_download():
     with no screen, the MP4 still arrives, and then the app ends."""
     adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
     files = lambda: adb("shell", "ls", "-1", "/sdcard/Download/").splitlines()
-    for stale in [f for f in files() if f.startswith("pb-film")]:
-        adb("shell", "rm", "-f", shlex.quote("/sdcard/Download/" + stale))
+
+    def clear_films():
+        # Through the media index, by path, and its rows with them: rm left an earlier run's
+        # rows, pb-film.mp4 and "pb-film (1).mp4", with no file, and on Android 10 the next
+        # copy of that name never reached Downloads, though Go said it was done (gate-rw,
+        # emu-29, 2026-12-14). Then any file the index never had.
+        adb("shell", "content", "delete", "--uri", "content://media/external/file",
+            "--where", shlex.quote("_data LIKE '/storage/emulated/0/Download/pb-film%'"))
+        for stale in [f for f in files() if f.startswith("pb-film")]:
+            adb("shell", "rm", "-f", shlex.quote("/sdcard/Download/" + stale))
+
+    clear_films()
     launch()
     go(BASE + "/a")
     asked("/a")
@@ -1822,7 +1832,7 @@ def stream_download():
     row = until(lambda: find("page", text=lambda t: (t or "").startswith("pb-film.mp4")))
     check("the Downloads page lists it by the MP4's name", row is not None)
     press("Close Downloads")
-    adb("shell", "rm", "-f", "/sdcard/Download/pb-film.mp4")
+    clear_films()
 
     # Its pieces held back until the app has been swiped away and seen running on. They came
     # five seconds each, and four at a time the stream was saved in 10 s, while Android 17's
@@ -1846,7 +1856,7 @@ def stream_download():
     check("and the MP4 still reaches the phone's Downloads", stored is not None, files()[-8:])
     ended = until(lambda: not adb("shell", "pidof", PACKAGE).strip(), 30)
     check("and with the stream saved and no screen, the app ends", ended is not None)
-    adb("shell", "rm", "-f", "/sdcard/Download/pb-film.mp4")
+    clear_films()
 
 
 def notification_of(name):
