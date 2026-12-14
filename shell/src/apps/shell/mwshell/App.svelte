@@ -625,7 +625,7 @@
       <DownloadBar bind:this={downloadBar} hidden={!!sheet || full || tab.page === 'downloads'} away={aside} />
       <!-- The saved logins offered at a field of the page, over its foot: above the keyboard
            while it is up. Never over a sheet. -->
-      <PasswordBar tab={go.active} hidden={!!sheet || full} />
+      <PasswordBar tab={go.active} hidden={!!sheet || full} {keyboard} onlifted={(on) => (lifted = on)} />
       <!-- The offer to translate the page, and how it goes, above the bars. -->
       <TranslateCard bind:this={translateCard} {tab} hidden={!!sheet || full || editing} />
     </main>

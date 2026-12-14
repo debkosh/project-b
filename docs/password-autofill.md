@@ -63,7 +63,14 @@ research papers).
     each in its own tokens: Standard, Fox and Terminal with `ui/PasswordOffer.vue`, Curve
     and Minimal with `ui/PasswordOffer.svelte`; Terminal's rows are its other lists', with
     no key. The shell check holds each to it (docs/shells.md, rule 34). Mobile: `PasswordBar.svelte`, chips in a bar over the foot of the page,
-    above the keyboard when it is up. The state and the messages are in
+    above the keyboard when it is up. It goes as Chrome's keyboard accessory does
+    (ManualFillingMediator: a bar that extends the keyboard is hidden when the keyboard
+    closes): the keyboard going down, by the back key or its own, takes the bar with it, and
+    it comes back with the keyboard; a touch on the bar, which takes the keyboard down to pick
+    a chip, keeps it. With the keyboard down, the back key or a swipe down closes it until the
+    next press in a field; the swipe is the shared `ui/swipeAway.js`, as the download bar's
+    (docs/ux-guide.md). His words, 2026-12-14: "The autofil stuff stays there have to click
+    somewhere in the page cannot swipe it off". The state and the messages are in
     [shells.md](shells.md) (`passwordOffer`, `passwordPick`, `passwordAt`,
     `passwordDismiss`, `passwordsManage`).
   - **The keys.** The page keeps the keyboard while a list shows. Go asks the form script
