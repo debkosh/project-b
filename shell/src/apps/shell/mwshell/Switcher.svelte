@@ -603,17 +603,21 @@ import { hostName } from '@/names.js';
   .switcher :global([data-tab]),
   .switcher :global([data-group]) {
     outline: 2px solid transparent;
-    transition: outline-color 100ms;
+    transition: outline-color 100ms, background-color 100ms;
   }
 
+  /* With an 8% accent wash on its surface, as a home screen's folder under an icon. */
   .switcher :global(.drop-target) {
     outline-color: var(--accent);
+    background-color: color-mix(in srgb, var(--accent) 8%, var(--surface));
   }
 
+  /* Lifted, it grows and shrinks around the finger in --motion, 100ms, at once with reduced
+     motion. */
   .card:global(.lifted) {
     z-index: 2;
     box-shadow: var(--shadow-float);
-    transition: box-shadow var(--motion) var(--ease);
+    transition: box-shadow var(--motion) var(--ease), scale var(--motion) var(--ease);
   }
 
   .card[hidden] {

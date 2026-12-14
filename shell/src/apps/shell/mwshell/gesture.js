@@ -61,15 +61,25 @@ export function gesture(el, params) {
     el.classList.remove('lifted', 'swiping', 'armed');
     start = null;
     mode = '';
-    if (!eased || el.style.transform === '') {
+    const moved = el.style.transform !== '' || el.style.translate !== '';
+    el.style.scale = '';
+    el.style.opacity = '';
+    if (!eased || !moved) {
       el.style.transform = '';
+      el.style.translate = '';
+      el.style.transformOrigin = '';
       el.style.transition = '';
       return;
     }
-    el.style.transition = 'transform var(--motion) var(--ease)';
+    el.style.transition = 'transform var(--motion) var(--ease), translate var(--motion) var(--ease), scale var(--motion) var(--ease)';
     el.style.transform = '';
+    el.style.translate = '';
     const ms = parseFloat(getComputedStyle(el).getPropertyValue('--motion')) || 0;
-    setTimeout(() => el.style.transform === '' && (el.style.transition = ''), ms);
+    setTimeout(() => {
+      if (el.style.transform !== '' || el.style.translate !== '') return;
+      el.style.transition = '';
+      el.style.transformOrigin = '';
+    }, ms);
   }
 
   function down(e) {
@@ -81,6 +91,9 @@ export function gesture(el, params) {
     el.setPointerCapture(e.pointerId);
     timer = setTimeout(() => {
       mode = 'lift';
+      // It grows, and over a target shrinks, around the finger.
+      const r = el.getBoundingClientRect();
+      el.style.transformOrigin = `${start.x - r.left}px ${start.y - r.top}px`;
       el.classList.add('lifted');
     }, hold);
   }
@@ -108,8 +121,9 @@ export function gesture(el, params) {
       el.style.transform = `translateX(${dx}px)`;
       el.classList.toggle('armed', Math.abs(dx) > el.offsetWidth / 3);
     } else if (mode === 'lift') {
-      el.style.transform = `translate(${dx}px, ${dy}px) scale(1.04)`;
-      over(e.clientX, e.clientY);
+      // Over a target it is small, at 0.6, so most of the target shows; off one, lifted.
+      el.style.translate = `${dx}px ${dy}px`;
+      el.style.scale = over(e.clientX, e.clientY) ? '0.6' : '1.04';
     }
   }
 
@@ -140,8 +154,18 @@ export function gesture(el, params) {
       }
       const under = over(e.clientX, e.clientY);
       if (under) {
-        reset();
-        p.ondrop(under);
+        // It shrinks into the target and is gone, and the target becomes the group's card.
+        start = null;
+        const t = under.getBoundingClientRect();
+        const ms = parseFloat(getComputedStyle(el).getPropertyValue('--motion')) || 0;
+        el.style.transition = 'translate var(--motion) var(--ease), scale var(--motion) var(--ease), opacity var(--motion) var(--ease)';
+        el.style.translate = `${dx + t.left + t.width / 2 - e.clientX}px ${dy + t.top + t.height / 2 - e.clientY}px`;
+        el.style.scale = '0';
+        el.style.opacity = '0';
+        setTimeout(() => {
+          reset();
+          p.ondrop(under);
+        }, ms);
         return;
       }
     }
