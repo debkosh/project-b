@@ -223,6 +223,7 @@ action("native_shells_kotlin") {
     "java/dev/projectb/browser/NativeShell.kt",
     "java/dev/projectb/browser/NewTab.kt",
     "java/dev/projectb/browser/Sheets.kt",
+    "java/dev/projectb/browser/SwipeAway.kt",
     "java/dev/projectb/browser/Switcher.kt",
     "java/dev/projectb/browser/Ui.kt",
   ]
