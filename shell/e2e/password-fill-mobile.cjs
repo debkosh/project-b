@@ -91,6 +91,55 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await tell(page, 'pressed', { ref: '', box: { x: 0, y: 0, w: 0, h: 0 } });
   check('a press elsewhere on the page takes the bar away, with nothing filled', await until(async () => (await bar.count()) === 0) && (await fills()).length === 2);
 
+  // It goes as Chrome's keyboard accessory does: with the keyboard, by the back key or its
+  // own, and back with it; with the keyboard down, the back key or a swipe down closes it.
+  await tell(page, 'pressed', { ref: 'f2', box });
+  await until(() => bar.isVisible());
+  await lib.fire('keyboard', 'up');
+  await w.page.waitForTimeout(1100);
+  await lib.fire('keyboard', 'down');
+  check('the keyboard going down by itself takes the bar with it', await until(async () => (await bar.count()) === 0));
+  await lib.fire('keyboard', 'up');
+  check('and the keyboard coming up again brings it back', await until(() => bar.isVisible()));
+  await lib.fire('keyboard', 'down');
+  await until(async () => (await bar.count()) === 0);
+  await tell(page, 'pressed', { ref: 'f1', box });
+  check('with the keyboard down, a press in a field still brings the bar', await until(() => bar.isVisible()));
+  await w.page.keyboard.press('Escape'); // does: passwordDismiss
+  check('and the back key closes it, with nothing filled', await until(async () => (await bar.count()) === 0) && (await fills()).length === 2);
+
+  // A swipe: the finger's touches, through the bar's first chip.
+  const swipe = async (dx, dy, check1) => {
+    const b = await bar.boundingBox();
+    const from = { x: Math.round(b.x + 60), y: Math.round(b.y + 28) };
+    await w.page.waitForTimeout(600);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+    const steps = 8;
+    for (let i = 1; i <= steps; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + Math.round((dx * i) / steps), y: from.y + Math.round((dy * i) / steps) }] });
+      await w.page.waitForTimeout(30);
+    }
+    const during = await bar.evaluate((el) => { const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + 30, Math.min(r.top + r.height / 2, innerHeight - 2)); return { y: r.top, armed: el.classList.contains('armed') && getComputedStyle(el.firstElementChild).opacity === '0.5' && getComputedStyle(el).opacity === '1', onTop: el.contains(hit) }; });
+    if (check1) await check1(b, during);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    return { b, during };
+  };
+  await tell(page, 'pressed', { ref: 'f1', box });
+  await until(() => bar.isVisible());
+  const short = await swipe(0, 20, async (b, during) => {
+    check('a short swipe down moves the bar with the finger, not yet far enough, over the toolbar', during.y - b.y >= 18 && during.y - b.y <= 22 && !during.armed && during.onTop, JSON.stringify(during));
+    await shot('swipe-short');
+  });
+  check('let go there, it eases back where it was and stays', await until(async () => Math.abs((await bar.boundingBox()).y - short.b.y) <= 1) && (await bar.isVisible()), JSON.stringify(await bar.boundingBox()));
+  await swipe(-80, 6);
+  check('a swipe sideways leaves it where it is, for the chips to scroll', await bar.isVisible() && Math.abs((await bar.boundingBox()).y - short.b.y) <= 1);
+  await swipe(0, 60, async (b, during) => {
+    check('a swipe down past half its height shows it would go: it follows, its contents faded on a solid bar, over the toolbar', during.y - b.y >= 55 && during.armed && during.onTop, JSON.stringify(during));
+    await shot('swipe-armed');
+  });
+  check('let go there, the bar goes, with nothing filled', await until(async () => (await bar.count()) === 0) && (await fills()).length === 2);
+  await shot('swiped');
+
   // A frame of another site: its own site's logins, and whose they are.
   const framed = { frame: 'pay', document: 'doc-9', origin: 'https://pay.example', top: false, crossOrigin: true, secure: true, x: 20, y: 200 };
   await tell(framed, 'fields', fields);
