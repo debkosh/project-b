@@ -16,8 +16,10 @@ export function gesture(el, params) {
   let start = null;
   let timer = 0;
   let mode = '';
-  // While lifted, the grid mustn't scroll under the finger.
-  const still = (e) => mode === 'lift' && e.cancelable && e.preventDefault();
+  // While lifted, the grid mustn't scroll under the finger; while swiped, the card has the
+  // touch: Chromium cancels a touch's pointer after its first move unless its touchmoves are
+  // taken, and the card then snapped back under every real swipe.
+  const still = (e) => (mode === 'lift' || mode === 'swipe') && e.cancelable && e.preventDefault();
   el.addEventListener('touchmove', still, { passive: false });
   // A phone's own long press comes while the finger is still down: the lift has it.
   const press = (e) => {
