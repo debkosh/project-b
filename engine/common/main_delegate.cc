@@ -12,6 +12,8 @@
 #include "build/build_config.h"
 #include "components/crash/core/common/crash_key.h"
 #include "content/public/common/content_switches.h"
+#include "net/http/http_network_session.h"
+#include "net/socket/client_socket_pool_manager.h"
 #include "project_b/engine/buildflags/buildflags.h"
 #include "project_b/engine/common/content_client.h"
 #include "project_b/engine/common/crash_reporter.h"
@@ -108,6 +110,17 @@ void NamesFromOtherElementsAsText() {
 }
 #endif
 
+// Twelve connections to a site on HTTP/1.1, where Chromium opens six (docs/daily-driver.md,
+// "Queued"): Go runs at most six downloads from a site, so its pages keep six of their own.
+// With six in all, six big downloads from a site held every connection to it: a seventh, a
+// Retry and the site's own pages waited unseen until one ended. In every process, as the
+// network service runs in the browser's on some phones and in a helper elsewhere; the limit
+// is Chromium's own global, set only by this function, which its tests use.
+void TwelveConnectionsPerSite() {
+  net::ClientSocketPoolManager::set_max_sockets_per_group_for_test(
+      net::HttpNetworkSession::SocketPoolType::kNormal, 12);
+}
+
 }  // namespace
 
 MainDelegate::MainDelegate() = default;
@@ -115,6 +128,7 @@ MainDelegate::~MainDelegate() = default;
 
 std::optional<int> MainDelegate::BasicStartupComplete() {
   DisableChromeOnlyBlinkFeatures();
+  TwelveConnectionsPerSite();
 #if BUILDFLAG(IS_ANDROID)
   RasterWithoutMultisampling();
   NamesFromOtherElementsAsText();

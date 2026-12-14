@@ -116,7 +116,14 @@ renderer on Android a second after it showed ("Unable to find resource: 47513", 
 
 ### Our patches
 
-None to Chromium's browser code. One to a build tool, in `tools/chromium-patches`, which
+None to Chromium's browser code. One setting of its own is changed from our code: twelve
+connections to a site, not six, through `net::ClientSocketPoolManager`'s
+`set_max_sockets_per_group_for_test` (`engine/common/main_delegate.cc`,
+TwelveConnectionsPerSite; docs/daily-driver.md, "Queued"). A bump that renames it or
+`HttpNetworkSession::SocketPoolType` stops the build there: find what sets
+`g_max_sockets_per_group` now.
+
+One to a build tool, in `tools/chromium-patches`, which
 `tools/build.sh` puts in on the Mac before every build, because a fetch or a gclient sync puts
 Chromium's files back. A patch that no longer applies stops the build, naming it; then
 remake it against the new tree, or drop it if Chromium no longer needs it.
