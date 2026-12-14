@@ -12,13 +12,13 @@ import (
 // The adapter's extension events. The numbers and value layouts match PBExtensionEvent in
 // engine/abi/pb_extensions_abi.h.
 const (
-	ExtensionsChanged      Event = 50
 	ExtensionInstallPrompt Event = 51
 	ExtensionInstallDone   Event = 52
 	ExtensionCall          Event = 53
 	ExtensionBlockedCount  Event = 54
 	ExtensionPopupClosed   Event = 55
 	PathChosen             Event = 56
+	ExtensionsChanged      Event = 57 // not 50, PageScriptMessage's
 )
 
 // ListenExtensions turns the adapter's extension events into l's calls.

@@ -9,7 +9,7 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Nineteen so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Twenty so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
@@ -17,7 +17,7 @@ The seams:
   that went unanswered, a site with HTTP/3 off looked up outside
   Secure DNS, the Mac's missing net log, Settings zoomed at a cold
   start, a stream's parts cancelled for their referrer, Save offered for a security key on 160,
-  a resumed download taken for a new one.
+  a resumed download taken for a new one, page scripts heard as extensions changed.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -112,6 +112,27 @@ The seams:
   releases, put there by its workflows, and GitHub has limits it states nowhere near the
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
   come hours apart. One so far: block lists three days old.
+
+## Page scripts heard as extensions changed, 2026-12-14
+
+- **Seen:** read from the code by a cleanup audit of the repo, then shown on a Mac build of
+  main: with the Extensions flag on, a sign-in page's password field brought no list of saved
+  logins. The same drive with the flag off filled as always.
+- **Cause:** two of the engine's events had the same number, 50: a page script's message,
+  which the form script and translate send, and the extensions' "changed". Go hands a number
+  to the extension events first once the flag is on, so every page script message went to
+  the extension manager as "changed", and filling and translate heard nothing.
+- **Seam:** engine and adapter: the event numbers, kept by hand in two headers and two Go
+  files, with nothing checking that they differ.
+- **Fix:** "extensions changed" is 57, free on both sides.
+- **Why it was missed:** the extensions took 50 to 56 on 2026-11-11, in a header of their own
+  that only a build with extensions includes; saved logins' fill took 50 on 2026-11-22, the
+  next free number in pb_abi.h, read there alone, and page scripts kept it. Every filling and
+  translate test runs with the flag off, and the extensions drive never fills or translates.
+- **Guard:** core/abi's TestNoTwoEventsShareANumber, run by the mock's Go step with the
+  extensions tag, fails on any number used twice, in Go or in engine/abi's headers. The
+  desktop drive's fillingext part fills with the flag on; on main it failed, its list never
+  shown.
 
 ## A resumed download taken for a new one, 2026-12-13
 
