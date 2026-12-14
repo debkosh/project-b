@@ -20,6 +20,8 @@
 // reach, as before it drew anything.
 const SLOP = 8;
 const FLING = 0.5;
+// A finger still this long before it lifts was not flung.
+const STOPPED = 100;
 
 export function swipeAway(node, options) {
   let o = options;
@@ -107,8 +109,9 @@ export function swipeAway(node, options) {
     const y = e.clientY - start.y;
     const moved = axis !== null && axis !== 'none';
     const d = moved ? along(x, y) : 0;
-    // A fling counts its way only: the last step's speed, along the way it went.
-    const v = way === 'up' ? -last.v : last.v;
+    // A fling counts its way only: the last step's speed, along the way it went, and only
+    // while the finger still moved as it lifted, not after it stopped.
+    const v = Date.now() - last.t > STOPPED ? 0 : way === 'up' ? -last.v : last.v;
     const swiped =
       moved &&
       ((way === 'sideways' && (Math.abs(d) > reach() || (Math.abs(v) > FLING && Math.sign(v) === Math.sign(d)))) ||
