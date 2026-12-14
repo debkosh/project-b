@@ -56,6 +56,9 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
     // What each card stands for, for where a lifted card is let go.
     private class Target(val tab: Long, val group: String?)
     private val targets = ArrayList<Pair<View, Target>>()
+    // Takes a lifted card's picture out of the window's overlay, for show() as it remakes the
+    // cards under a finger: the card it was is gone, and the picture would stay on screen.
+    private var unlift: (() -> Unit)? = null
 
     private val head = LinearLayout(context)
     private val chips = LinearLayout(context)
@@ -145,6 +148,7 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         // What the grid shows, in Go's order: a tab, or a group at its first tab. Each card
         // adds its target as it is made, so the last show's go first: cleared after them, a
         // lifted card found none and could never be dropped on another.
+        unlift?.invoke()
         targets.clear()
         val items = ArrayList<View>()
         val done = HashSet<String>()
@@ -393,16 +397,82 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         var lastAt = 0L
         var lastX = 0f
         var speed = 0f
+        // A lifted card is drawn in the window's overlay, a picture of it taken as it lifts,
+        // its shadow in it, so neither the scroll nor a row cuts it off anywhere on screen: in
+        // the grid, the last row's bottom did. The card stays in its place unseen, and keeps
+        // the finger's touches.
+        var root: View? = null
+        var ghost: android.graphics.drawable.BitmapDrawable? = null
+        val pad = dp(16)
+        // Where the card was in the window, the finger on it as it lifted, how far it has
+        // gone, its scale around the finger, and its alpha.
+        var homeX = 0f
+        var homeY = 0f
+        var px = 0f
+        var py = 0f
+        var gx = 0f
+        var gy = 0f
+        var gs = 1f
+        var ga = 255
+        var anim: android.animation.ValueAnimator? = null
+        fun place() {
+            val g = ghost ?: return
+            val l = homeX + gx + px - px * gs
+            val t = homeY + gy + py - py * gs
+            val m = pad * gs
+            g.setBounds((l - m).toInt(), (t - m).toInt(), (l + v.width * gs + m).toInt(), (t + v.height * gs + m).toInt())
+            g.alpha = ga
+            g.invalidateSelf()
+            root?.invalidate()
+        }
+        // To a scale, or with end set, to a place, a scale and an alpha, then end.
+        fun glide(s: Float, ms: Long, to: Triple<Float, Float, Int>? = null, end: (() -> Unit)? = null) {
+            anim?.cancel()
+            val fx = gx
+            val fy = gy
+            val fs = gs
+            val fa = ga
+            var cancelled = false
+            anim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = ms
+                interpolator = Motion.ease
+                addUpdateListener {
+                    val f = it.animatedValue as Float
+                    gs = fs + (s - fs) * f
+                    if (to != null) {
+                        gx = fx + (to.first - fx) * f
+                        gy = fy + (to.second - fy) * f
+                        ga = (fa + (to.third - fa) * f).toInt()
+                    }
+                    place()
+                }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                    override fun onAnimationEnd(a: android.animation.Animator) { if (!cancelled) end?.invoke() }
+                })
+                start()
+            }
+        }
         // The card a lifted one is over, outlined as where it would go.
         var over: View? = null
+        // The picture out of the overlay and the card shown. A glide still going runs to its
+        // end, so a drop show() overtakes still groups.
+        fun gone() {
+            ghost?.let { root?.overlay?.remove(it) }
+            ghost = null
+            root = null
+            over?.foreground = null
+            over = null
+            v.alpha = 1f
+            unlift = null
+        }
         fun outline(card: View?) {
             if (card === over) return
             over?.foreground = null
             over = card
             // Over a target the lifted card shrinks to 0.6 around the finger, so most of the
             // target shows, as a home screen's icon over a folder; off one, it is lifted again.
-            val size = if (card != null) 0.6f else 1.04f
-            v.animate().scaleX(size).scaleY(size).setDuration(if (Motion.ms(context) == 0L) 0L else 100L).setInterpolator(Motion.ease).start()
+            glide(if (card != null) 0.6f else 1.04f, if (Motion.ms(context) == 0L) 0L else 100L)
             if (card == null) return
             // The target outlined in the accent, its surface washed in it at 8%.
             val ring = rounded(Palette.alpha(accent, 0.08f), dpf(12), accent, dp(2))
@@ -426,15 +496,33 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             v.cancelLongPress()
             v.isPressed = false
             v.parent.requestDisallowInterceptTouchEvent(true)
-            // It grows, and over a target shrinks, around the finger.
+            // A picture still easing back from the last lift goes first.
+            anim?.cancel()
+            gone()
+            val bmp = android.graphics.Bitmap.createBitmap(v.width + 2 * pad, v.height + 2 * pad, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            // The shadow an 8dp elevation casts, under its 12dp corners.
+            val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; setShadowLayer(dpf(8), 0f, dpf(3), 0x40000000) }
+            c.drawRoundRect(pad.toFloat(), pad.toFloat(), (pad + v.width).toFloat(), (pad + v.height).toFloat(), dpf(12), dpf(12), shade)
+            c.translate(pad.toFloat(), pad.toFloat())
+            v.draw(c)
+            val r = v.rootView
+            val ra = IntArray(2)
             val at = IntArray(2)
+            r.getLocationOnScreen(ra)
             v.getLocationOnScreen(at)
-            v.pivotX = x0 - at[0]
-            v.pivotY = y0 - at[1]
-            v.animate().scaleX(1.04f).scaleY(1.04f).setDuration(Motion.ms(context) / 2).start()
-            v.elevation = dpf(8)
-            // Its row over the rows after it, which it may be dragged across.
-            (v.parent as? View)?.translationZ = dpf(8)
+            homeX = (at[0] - ra[0]).toFloat()
+            homeY = (at[1] - ra[1]).toFloat()
+            px = x0 - at[0]
+            py = y0 - at[1]
+            gx = 0f; gy = 0f; gs = 1f; ga = 255
+            root = r
+            ghost = android.graphics.drawable.BitmapDrawable(resources, bmp).also { r.overlay.add(it) }
+            unlift = ::gone
+            place()
+            v.alpha = 0f
+            // It grows, and over a target shrinks, around the finger.
+            glide(1.04f, Motion.ms(context) / 2)
             v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         }
         // Armed, its contents fade, its surface staying solid over the neighbour it may cross:
@@ -449,9 +537,7 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).alpha(1f)
                 .setDuration(Motion.ms(context)).setInterpolator(Motion.ease).start()
             contents(1f, Motion.ms(context))
-            v.elevation = 0f
             v.translationZ = 0f
-            (v.parent as? View)?.translationZ = 0f
         }
         v.setOnTouchListener { view, e ->
             when (e.actionMasked) {
@@ -494,8 +580,9 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
                             }
                         }
                         "lift" -> {
-                            view.translationX = dx
-                            view.translationY = dy
+                            gx = dx
+                            gy = dy
+                            place()
                             outline(under(e.rawX, e.rawY)?.first)
                         }
                     }
@@ -520,30 +607,25 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
                         "lift" -> {
                             val target = if (up && Math.hypot(dx.toDouble(), dy.toDouble()) >= dpf(12)) under(e.rawX, e.rawY) else null
                             if (target == null) {
-                                settle()
+                                // Back to its place, then the card shows again.
+                                over?.foreground = null
+                                over = null
+                                glide(1f, Motion.ms(context), Triple(0f, 0f, 255)) { gone() }
                                 if (up && Math.hypot(dx.toDouble(), dy.toDouble()) < dpf(12)) menu()
                                 return@setOnTouchListener true
                             }
-                            // It shrinks into the target and is gone; the target becomes the group's.
+                            // It shrinks into the target and is gone; the target becomes the group's:
+                            // the finger's point on it goes to the target's middle.
+                            val ra = IntArray(2)
                             val at = IntArray(2)
+                            (root ?: view.rootView).getLocationOnScreen(ra)
                             target.first.getLocationOnScreen(at)
-                            view.animate()
-                                .translationX(view.translationX + at[0] + target.first.width / 2f - e.rawX)
-                                .translationY(view.translationY + at[1] + target.first.height / 2f - e.rawY)
-                                .scaleX(0f).scaleY(0f).alpha(0f)
-                                .setDuration(Motion.ms(context)).setInterpolator(Motion.ease)
-                                .withEndAction {
-                                    over?.foreground = null
-                                    over = null
-                                    view.translationX = 0f
-                                    view.translationY = 0f
-                                    view.scaleX = 1f
-                                    view.scaleY = 1f
-                                    view.alpha = 1f
-                                    view.elevation = 0f
-                                    (view.parent as? View)?.translationZ = 0f
-                                    drop(target.second)
-                                }.start()
+                            val toX = at[0] - ra[0] + target.first.width / 2f - homeX - px
+                            val toY = at[1] - ra[1] + target.first.height / 2f - homeY - py
+                            glide(0f, Motion.ms(context), Triple(toX, toY, 0)) {
+                                gone()
+                                drop(target.second)
+                            }
                             return@setOnTouchListener true
                         }
                     }
