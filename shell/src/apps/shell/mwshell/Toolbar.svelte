@@ -63,6 +63,7 @@
   let switching = $state(0);
   let leaving = 0;
   let bar;
+  let slideWidth = $state(0);
   const by = () => (side < 0 ? 1 : -1);
   const incoming = $derived(side ? beside(by()) : switching ? beside(switching) : null);
   const ms = () => parseFloat(getComputedStyle(bar).getPropertyValue('--motion')) || 0;
@@ -153,7 +154,7 @@
 </script>
 
 <div class="toolbar" role="group" aria-label="Toolbar" class:top class:editing class:easing bind:this={bar} use:shell use:drag use:swipeAway={{ ways, follow: false, reach: (way) => (way === 'sideways' ? ARM_SIDE : ARM_PULL), progress, armed, back: short, close, held: (on) => on && (editedAtPress = editing) }} style:transform={lift ? `translateY(${-(Math.min(lift, ARM_PULL) + Math.max(0, lift - ARM_PULL) / 3)}px)` : undefined}>
-  <div class="slide">
+  <div class="slide" bind:clientWidth={slideWidth}>
   <div class="moving" class:armed={lit === 'sideways'} class:out={switching} style:transform={switching ? `translateX(${switching > 0 ? -100 : 100}%)` : side ? `translateX(${side}px)` : undefined}>
   {#if sheet === 'switcher'}
     <div class="field"></div>
@@ -171,7 +172,7 @@
   </div>
   </div>
   {#if incoming}
-    <span class="incoming" class:armed={lit === 'sideways' || switching} style:opacity={switching ? 1 : Math.min(1, Math.abs(side) / ARM_SIDE)} style:transform={switching ? 'translateX(0)' : `translateX(calc(${side < 0 ? 100 : -100}% + ${side}px))`}>{nameOf(incoming)}</span>
+    <span class="incoming" class:armed={lit === 'sideways' || switching} style:opacity={switching ? 1 : Math.min(1, Math.abs(side) / ARM_SIDE)} style:transform={switching ? 'translateX(0)' : side < 0 ? `translateX(${slideWidth + side}px)` : `translateX(calc(-100% + ${side}px))`}>{nameOf(incoming)}</span>
   {/if}
   </div>
   <button class="count" class:on={sheet === 'switcher' || lit === 'up'} aria-label="Tabs" aria-haspopup="dialog" aria-expanded={sheet === 'switcher'} onpointerdown={(e) => pressDown(e, 'switcher')} onclick={() => tapped('switcher')} oncontextmenu={(e) => {
@@ -339,9 +340,14 @@
     opacity: 0.5;
   }
 
+  /* The name as wide as it is, so its first letters are what comes in at the edge. */
   .incoming {
     position: absolute;
-    inset: 0;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    max-width: 100%;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     padding: 0 14px;
