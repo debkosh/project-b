@@ -166,7 +166,15 @@ export function swipeAway(node, options) {
     place(0, 0, false);
   }
 
+  // A touch's moves go to the page's scrolling unless taken: Chromium cancels the pointer after
+  // the first touchmove, touch-action none or not. Once a drag has its way, its touchmoves are
+  // the bar's; before that, a tap or a sideways scroll inside it is untouched.
+  const hold = (e) => {
+    if (start !== null && (axis === 'x' || axis === 'y')) e.preventDefault();
+  };
+
   node.addEventListener('pointerdown', down);
+  node.addEventListener('touchmove', hold, { passive: false });
   node.addEventListener('pointermove', move);
   node.addEventListener('pointerup', up);
   node.addEventListener('pointercancel', cancel);
@@ -176,6 +184,7 @@ export function swipeAway(node, options) {
     },
     destroy() {
       node.removeEventListener('pointerdown', down);
+      node.removeEventListener('touchmove', hold);
       node.removeEventListener('pointermove', move);
       node.removeEventListener('pointerup', up);
       node.removeEventListener('pointercancel', cancel);
