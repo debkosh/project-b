@@ -2,8 +2,9 @@
 // past the slop, 8px, so a tap on its buttons never drags it, the bar follows the finger along
 // the way that won, one of ways ('down', 'sideways', 'up'), never diagonally. Once letting go
 // would put it away, past half its height down or up or a third of its width sideways, it is
-// armed and shows it at once, at half its opacity, and back to whole if the finger comes back
-// short. Let go armed, or flung that way at half a pixel a millisecond, it slides off that way
+// armed and shows it at once with the class armed, and loses it if the finger comes back short:
+// the bar fades its own contents from it, to half, its surface staying solid over what is under.
+// A bar's surface at half mixed its words with those under it. Let go armed, or flung that way at half a pixel a millisecond, it slides off that way
 // and fades, then close(way, d) runs; let go short, it eases back. Reduced motion: no follow, and
 // a swipe past the slop its way closes it at once. A finger that goes another way first is
 // left alone, to the page's scrolling. Its own pointer events are left to it, and the pointer
@@ -42,13 +43,14 @@ export function swipeAway(node, options) {
 
   const place = (x, y, armed) => {
     node.style.transform = x || y ? `translate(${x}px, ${y}px)` : '';
-    node.style.opacity = armed ? '0.5' : '';
+    node.classList.toggle('armed', armed);
   };
 
   const reset = () => {
     node.style.transition = '';
     node.style.transform = '';
     node.style.opacity = '';
+    node.classList.remove('armed');
   };
 
   function down(e) {

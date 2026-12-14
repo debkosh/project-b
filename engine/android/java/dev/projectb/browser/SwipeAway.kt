@@ -3,6 +3,7 @@ package dev.projectb.browser
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -16,7 +17,8 @@ import kotlin.math.sign
  * isn't, with none. Let go armed, or flung that way at half a dp a millisecond, it acts:
  * [close] of the way and the distance gone; let go short, it eases back.
  *
- * With [follow] the view itself follows the finger, is armed at half its opacity, slides off
+ * With [follow] the view itself follows the finger, is armed with its contents at half their
+ * opacity, its surface solid over what is under it, slides off
  * and fades as it closes, and eases back short; reach is then half its height down or up and
  * a third of its width sideways. A gesture that draws its own feedback, as the bar's tab
  * switch or pull to reload, gives follow false and is told instead: [progress] as the finger
@@ -120,7 +122,7 @@ class SwipeAway(
         if (follow) {
             val shown = if (w == "sideways") d else max(0f, d) * (if (w == "up") -1f else 1f)
             if (w == "sideways") view.translationX = shown else view.translationY = shown
-            if (on != lit) view.animate().alpha(if (on) 0.5f else 1f).setDuration(100).start()
+            if (on != lit) contents(if (on) 0.5f else 1f, 100)
         }
         if (on != lit) {
             lit = on
@@ -148,7 +150,8 @@ class SwipeAway(
         }
         val ms = Motion.ms(view.context)
         if (!swiped) {
-            view.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(ms).setInterpolator(Motion.ease).start()
+            view.animate().translationX(0f).translationY(0f).setDuration(ms).setInterpolator(Motion.ease).start()
+            contents(1f, ms)
             return
         }
         going = true
@@ -160,6 +163,7 @@ class SwipeAway(
             view.translationX = 0f
             view.translationY = 0f
             view.alpha = 1f
+            contents(1f, 0)
             close(w, d)
         }.start()
     }
@@ -174,7 +178,19 @@ class SwipeAway(
             back(w!!)
             return
         }
-        view.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(Motion.ms(view.context)).setInterpolator(Motion.ease).start()
+        view.animate().translationX(0f).translationY(0f).setDuration(Motion.ms(view.context)).setInterpolator(Motion.ease).start()
+        contents(1f, Motion.ms(view.context))
+    }
+
+    // Armed, a following view's contents fade, its surface staying solid over what is under it:
+    // a surface at half mixed its words with those beneath. A view with no children fades whole.
+    private fun contents(a: Float, ms: Long) {
+        val g = view as? ViewGroup
+        if (g == null || g.childCount == 0) {
+            view.animate().alpha(a).setDuration(ms).start()
+            return
+        }
+        for (i in 0 until g.childCount) g.getChildAt(i).animate().alpha(a).setDuration(ms).start()
     }
 
     // The slop, the fling and the stop every phone drag shares, as the switcher's cards'.
