@@ -799,12 +799,14 @@ const H = 915;
 
   // Slice 3: a swipe sideways closes a card; a card held and dragged onto another makes a
   // group of the two.
-  const swipeCard = async (card, by) => {
+  // stopped: the finger stands still before it lifts, so it is no fling.
+  const swipeCard = async (card, by, stopped = false) => {
     const b = await card.boundingBox();
     const y = b.y + b.height / 2;
     await page.mouse.move(b.x + b.width / 2, y);
     await page.mouse.down();
     for (let i = 1; i <= 6; i++) await page.mouse.move(b.x + b.width / 2 + (by * i) / 6, y);
+    if (stopped) await page.waitForTimeout(200);
     await page.mouse.up();
   };
   const dragCard = async (from, to) => {
@@ -847,8 +849,45 @@ const H = 915;
   await swipeCard(doomedCard, -170);
   check('a swipe sideways closes a card', await until(async () => !(await regions()).tabs.some((t) => t.id === doomed)) && await switcher.isVisible(), JSON.stringify({ doomed, tabs: (await regions()).tabs.map((t) => t.id), open: await switcher.isVisible() }));
   const small = Number(await visibleCards.nth(0).getAttribute('data-tab'));
-  await swipeCard(visibleCards.nth(0), 40);
+  // As it goes it follows at full opacity; past a third of its width it is armed, at half,
+  // and back short it isn't (docs/ux-guide.md, "Swipes and drags").
+  {
+    const card = visibleCards.nth(0);
+    const b = await card.boundingBox();
+    const y = b.y + b.height / 2;
+    const armed = () => card.evaluate((e) => e.classList.contains('armed'));
+    await page.mouse.move(b.x + b.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + 30, y);
+    check('a card swiped follows the finger at full opacity', /translateX\(30px\)/.test((await card.getAttribute('style')) || '') && !(await armed()) &&
+      (await card.evaluate((e) => getComputedStyle(e).opacity)) === '1', await card.getAttribute('style'));
+    await page.mouse.move(b.x + b.width / 2 + b.width / 3 + 20, y);
+    check('past a third of its width it is armed, at half', await armed() && await until(async () => (await card.evaluate((e) => getComputedStyle(e).opacity)) === '0.5'));
+    await page.mouse.move(b.x + b.width / 2 + 30, y);
+    check('back short of it, it isn\'t', !(await armed()));
+    await page.waitForTimeout(200);
+    await page.mouse.up();
+    check('let go short, it eases back to its place, closing nothing', await until(async () => !((await card.getAttribute('style')) || '').includes('translate')) &&
+      (await regions()).tabs.some((t) => t.id === small));
+  }
+  await swipeCard(visibleCards.nth(0), 40, true);
   check('a short one puts it back, and does not open it', await until(async () => (await regions()).tabs.some((t) => t.id === small)) && await switcher.isVisible());
+  // A lifted card over another outlines it as where it would go, and moved off, it doesn't.
+  {
+    const a = await visibleCards.nth(0).boundingBox();
+    const b = await visibleCards.nth(1).boundingBox();
+    const target = () => visibleCards.nth(1).evaluate((e) => e.classList.contains('drop-target'));
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(500);
+    for (let i = 1; i <= 8; i++) await page.mouse.move(a.x + a.width / 2 + ((b.x - a.x) * i) / 8, a.y + a.height / 2 + ((b.y - a.y) * i) / 8);
+    check('a lifted card over another outlines that one in the accent', await target());
+    await page.mouse.move(a.x + a.width / 2 + 20, a.y + a.height / 2 + 20);
+    check('moved off it, the outline goes', !(await target()));
+    await page.mouse.up();
+    check('let go over none, it eases back to its place', await until(async () => !((await visibleCards.nth(0).getAttribute('style')) || '').includes('translate')) &&
+      (await switcher.locator('[data-group]').filter({ visible: true }).count()) === 0);
+  }
   const [x, y2] = [Number(await visibleCards.nth(0).getAttribute('data-tab')), Number(await visibleCards.nth(1).getAttribute('data-tab'))];
   await dragCard(visibleCards.nth(0), visibleCards.nth(1));
   check('a card held and dropped on another makes a group of the two', await until(async () => (await switcher.locator('[data-group]').filter({ visible: true }).count()) === 1 &&
