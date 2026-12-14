@@ -4,8 +4,9 @@
 // would put it away, past half its height down or up or a third of its width sideways, it is
 // armed and shows it at once with the class armed, and loses it if the finger comes back short:
 // the bar fades its own contents from it, to half, its surface staying solid over what is under.
-// A bar's surface at half mixed its words with those under it. Let go armed, or flung that way at half a pixel a millisecond, it slides off that way
-// and fades, then close(way, d) runs; let go short, it eases back. Reduced motion: no follow, and
+// A bar's surface at half mixed its words with those under it.
+// Let go armed, or flung that way at half a pixel a millisecond, it slides off that way and
+// fades, then close(way, d) runs; let go short, it eases back. Reduced motion: no follow, and
 // a swipe past the slop its way closes it at once. A finger that goes another way first is
 // left alone, to the page's scrolling. Its own pointer events are left to it, and the pointer
 // is taken only once a drag has its way, so a tap still reaches the button under it.
