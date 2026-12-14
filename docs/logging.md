@@ -120,6 +120,25 @@ goroutine writes the queue out, so no thread waits for a disk or a terminal. If 
 come faster than they can be written, the file says how many it missed; memory has them
 all. After a crash the file can lack the last few entries; `crash.log` has the stack.
 
+### Read by termulaa
+
+On Android, termulaa reads the logs from the phone itself, with no Report:
+`termulaa exec phone -- 'termulaa phone logs dev.projectb.browser [<name>]'` (termulaa's
+docs/phone-agent.md, "Other apps' logs"). `LogsProvider` answers at
+`content://dev.projectb.browser.logs/<name>`: `list` names the rest; `timeline.log`,
+`timeline.previous.log`, `crash.log`, `crashes.log`, `report` (the newest one the Report
+page wrote) and `logcat` (the app's own lines). It holds the same kinds of lines as the
+Report, as this page keeps them, but differs from it:
+
+- **Whole files.** The Report has each file's end; the provider gives all of it, and logcat
+  as far back as Android keeps it.
+- **No step on the phone.** The Report leaves only when the person shares it; termulaa reads
+  the provider whenever it asks.
+- **Android 12 and up only.** The permission, `SHARE_LOGS`, is `signature|knownSigner` with
+  termulaa's key; Android 10 and 11 have no `knownSigner`, so there no other app reads it.
+- **Anyone who installs termulaa signed with that key** gets it with no prompt. That is
+  fine while its developer is the only user; revisit it before others are.
+
 ## Start-up, as marks
 
 In the order they happen on a Mac:
