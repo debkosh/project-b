@@ -372,8 +372,8 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
 
     // A card's gestures, as the web shell's gesture.js, each showing how far it has gone
     // (docs/ux-guide.md, "Swipes and drags"): a swipe sideways follows the finger at full
-    // opacity; past a third of its width it is armed, at half, with a tick, and back short it
-    // isn't; let go armed, or flung, it slides out and closes; short, it eases back. Held still
+    // opacity, over its neighbour; past a third of its width it is armed, its contents at half,
+    // with a tick, and back short it isn't; let go armed, or flung, it slides out and closes; short, it eases back. Held still
     // for a moment it lifts, and let go where it is it opens its menu; moved, it follows the
     // finger, the card under it outlined in the accent with a tick as the one it would go to,
     // and let go over it, drop gets that card's target; over none, it eases back. A tap is left
@@ -421,12 +421,20 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             (v.parent as? View)?.translationZ = dpf(8)
             v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         }
+        // Armed, its contents fade, its surface staying solid over the neighbour it may cross:
+        // a card at half over another mixed the two cards' words.
+        fun contents(a: Float, ms: Long) {
+            val g = v as? android.view.ViewGroup ?: return
+            for (i in 0 until g.childCount) g.getChildAt(i).animate().alpha(a).setDuration(ms).start()
+        }
         fun settle() {
             outline(null)
             armed = false
             v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).alpha(1f)
                 .setDuration(Motion.ms(context)).setInterpolator(Motion.ease).start()
+            contents(1f, Motion.ms(context))
             v.elevation = 0f
+            v.translationZ = 0f
             (v.parent as? View)?.translationZ = 0f
         }
         v.setOnTouchListener { view, e ->
@@ -444,6 +452,8 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
                         view.removeCallbacks(lift)
                         if (abs(dx) > 2 * abs(dy)) {
                             mode = "swipe"
+                            // Over the neighbour it may cross.
+                            view.translationZ = dpf(1)
                             view.parent.requestDisallowInterceptTouchEvent(true)
                             view.cancelLongPress()
                             view.isPressed = false
@@ -462,7 +472,7 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
                                 val on = abs(dx) > view.width / 3f
                                 if (on != armed) {
                                     armed = on
-                                    view.animate().alpha(if (on) 0.5f else 1f).setDuration(100).start()
+                                    contents(if (on) 0.5f else 1f, 100)
                                     if (on) view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                                 }
                             }
