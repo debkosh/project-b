@@ -397,8 +397,13 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             if (card === over) return
             over?.foreground = null
             over = card
+            // Over a target the lifted card shrinks to 0.6 around the finger, so most of the
+            // target shows, as a home screen's icon over a folder; off one, it is lifted again.
+            val size = if (card != null) 0.6f else 1.04f
+            v.animate().scaleX(size).scaleY(size).setDuration(if (Motion.ms(context) == 0L) 0L else 100L).setInterpolator(Motion.ease).start()
             if (card == null) return
-            val ring = rounded(android.graphics.Color.TRANSPARENT, dpf(12), accent, dp(2))
+            // The target outlined in the accent, its surface washed in it at 8%.
+            val ring = rounded(Palette.alpha(accent, 0.08f), dpf(12), accent, dp(2))
             card.foreground = ring
             android.animation.ObjectAnimator.ofInt(ring, "alpha", 0, 255).setDuration(100).start()
             v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
@@ -419,6 +424,11 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             v.cancelLongPress()
             v.isPressed = false
             v.parent.requestDisallowInterceptTouchEvent(true)
+            // It grows, and over a target shrinks, around the finger.
+            val at = IntArray(2)
+            v.getLocationOnScreen(at)
+            v.pivotX = x0 - at[0]
+            v.pivotY = y0 - at[1]
             v.animate().scaleX(1.04f).scaleY(1.04f).setDuration(Motion.ms(context) / 2).start()
             v.elevation = dpf(8)
             // Its row over the rows after it, which it may be dragged across.
@@ -506,13 +516,32 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
                             return@setOnTouchListener true
                         }
                         "lift" -> {
-                            settle()
-                            if (!up) return@setOnTouchListener true
-                            if (Math.hypot(dx.toDouble(), dy.toDouble()) < dpf(12)) {
-                                menu()
-                            } else {
-                                under(e.rawX, e.rawY)?.let { drop(it.second) }
+                            val target = if (up && Math.hypot(dx.toDouble(), dy.toDouble()) >= dpf(12)) under(e.rawX, e.rawY) else null
+                            if (target == null) {
+                                settle()
+                                if (up && Math.hypot(dx.toDouble(), dy.toDouble()) < dpf(12)) menu()
+                                return@setOnTouchListener true
                             }
+                            // It shrinks into the target and is gone; the target becomes the group's.
+                            val at = IntArray(2)
+                            target.first.getLocationOnScreen(at)
+                            view.animate()
+                                .translationX(view.translationX + at[0] + target.first.width / 2f - e.rawX)
+                                .translationY(view.translationY + at[1] + target.first.height / 2f - e.rawY)
+                                .scaleX(0f).scaleY(0f).alpha(0f)
+                                .setDuration(Motion.ms(context)).setInterpolator(Motion.ease)
+                                .withEndAction {
+                                    over?.foreground = null
+                                    over = null
+                                    view.translationX = 0f
+                                    view.translationY = 0f
+                                    view.scaleX = 1f
+                                    view.scaleY = 1f
+                                    view.alpha = 1f
+                                    view.elevation = 0f
+                                    (view.parent as? View)?.translationZ = 0f
+                                    drop(target.second)
+                                }.start()
                             return@setOnTouchListener true
                         }
                     }
