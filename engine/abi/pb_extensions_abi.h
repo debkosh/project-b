@@ -13,7 +13,6 @@
 
 // Matches core/abi/extensions.go.
 typedef enum PBExtensionEvent {
-  PB_EVENT_EXTENSIONS_CHANGED = 50,        // nothing
   PB_EVENT_EXTENSION_INSTALL_PROMPT = 51,  // i: prompt, s: json, Go's engine.InstallPrompt
   PB_EVENT_EXTENSION_INSTALL_DONE = 52,    // s: the path asked with, s: extension id or "",
                                            // s: error or "", i: cancelled
@@ -24,6 +23,9 @@ typedef enum PBExtensionEvent {
   PB_EVENT_EXTENSION_BLOCKED_COUNT = 54,   // s: extension id, i: tab, i: count
   PB_EVENT_EXTENSION_POPUP_CLOSED = 55,    // nothing
   PB_EVENT_PATH_CHOSEN = 56,               // s: path, or "" when nothing was picked
+  // Not 50, PB_EVENT_PAGE_SCRIPT_MESSAGE's (docs/fragility.md, "Page scripts heard as
+  // extensions changed"); core/abi's TestNoTwoEventsShareANumber checks every number.
+  PB_EVENT_EXTENSIONS_CHANGED = 57,        // nothing
 } PBExtensionEvent;
 
 // Matches engine.PathKind.
