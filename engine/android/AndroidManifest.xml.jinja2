@@ -24,6 +24,12 @@
          reads its own lines alone, as before. -->
     <uses-permission android:name="android.permission.READ_LOGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Reads the app's logs (LogsProvider): only an app signed with the companion app's key, on
+         Android 12 and up (docs/logging.md, "Read by a companion app"). -->
+    <permission
+        android:name="{{ manifest_package }}.permission.SHARE_LOGS"
+        android:protectionLevel="signature|knownSigner"
+        android:knownCerts="26e451d29eed939d0855891860a16745612d627d3e6be9cac71e8fbf4e02a0bc" />
 
     <application
         android:name="dev.projectb.browser.BrowserApplication"
@@ -87,6 +93,13 @@
             android:name="dev.projectb.browser.DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- The app's logs, for a companion app alone (LogsProvider). -->
+        <provider
+            android:name="dev.projectb.browser.LogsProvider"
+            android:authorities="{{ manifest_package }}.logs"
+            android:exported="true"
+            android:readPermission="{{ manifest_package }}.permission.SHARE_LOGS" />
 
         <!-- Lets Android's package installer read a downloaded update. -->
         <provider
