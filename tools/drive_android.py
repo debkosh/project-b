@@ -4159,6 +4159,38 @@ def an_untrusted_root():
         adb("shell", "am", "force-stop", PACKAGE)
 
 
+def logs_for_a_companion():
+    """The logs provider stays as docs/logging.md, "Read by a companion app", has it, so a
+    manifest change can neither drop it nor open it up: its permission is signature|knownSigner
+    (signature alone before Android 12, which has no knownSigner), adb's root reads list and
+    timeline.log, an unknown name is refused, and adb's shell user, uid 2000, is refused for
+    want of the permission. Root reads past a permission, as a holder of it would."""
+    if adb("shell", "id", "-u").strip() != "0":
+        check("the logs provider's check needs adb root, to read past its permission", False, "adb shell id -u is %r" % adb("shell", "id", "-u").strip())
+        return
+    launch()
+    time.sleep(4)
+    adb("shell", "am", "force-stop", PACKAGE)
+    uri = "content://%s.logs/" % PACKAGE
+    read = lambda name, *su: adb("shell", *su, "content", "read", "--uri", uri + name)
+    sdk = int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0)
+    want = "signature|knownSigner" if sdk >= 31 else "signature"
+    # dumpsys names it, "Permission [dev.projectb.browser.permission.SHARE_LOGS] (...):", and
+    # gives its level a few lines on, "... prot=signature|knownSigner".
+    declared = adb("shell", "dumpsys", "package", PACKAGE).splitlines()
+    at = next((k for k, l in enumerate(declared) if "Permission [" in l and ".permission.SHARE_LOGS]" in l), None)
+    prot = None if at is None else next((l.split("prot=")[1].split()[0].rstrip(",") for l in declared[at + 1:at + 8] if "prot=" in l), None)
+    check("the logs permission is %s" % want, prot == want, prot)
+    names = read("list").split()
+    check("the logs list names timeline.log and logcat", "timeline.log" in names and "logcat" in names, names)
+    timeline = read("timeline.log")
+    check("timeline.log reads through the provider", "process.start" in timeline, timeline[:120])
+    unknown = read("no-such-log")
+    check("an unknown log name is refused", "no log named" in unknown, unknown[:160])
+    shell = read("list", "su", "2000")
+    check("adb's shell user is refused the logs", "Permission Denial" in shell and "timeline.log" not in shell, shell[:200])
+
+
 def local_network_asks():
     """A secure public page reaching this device asks first, as Chrome's local network access
     does (docs/local-network.md), in both Mobile shells, the web one and the native one. The
@@ -5314,7 +5346,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, logs_for_a_companion)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print("--- part " + part.__name__, flush=True)
