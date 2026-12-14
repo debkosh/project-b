@@ -182,6 +182,8 @@
   // or a field in the page has the room down to the keyboard; they stay while the shell's
   // own field has it, the address or find (docs/design-system.md, On a phone).
   let keyboard = $state(false);
+  // A bar at the page's foot under a finger dragging it: the page's area over the bars.
+  let lifted = $state(false);
   const aside = $derived(keyboard && !editing && !finding);
   $effect(() => send({ t: 'backCloses', on: !!sheet || editing || asking || finding || !!permission }));
 
@@ -612,7 +614,7 @@
     </div>
   {/if}
   <div class="stage">
-    <main use:page={go.active}>
+    <main use:page={go.active} class:lifted>
       {#if !full && tab.notice}
         <PageNotice {tab} oncertificate={() => ((certFrom = ''), (sheet = 'certificate'))} />
       {:else if !full && !tab.url && !tab.loading}
@@ -839,6 +841,13 @@
     isolation: isolate;
     flex: 1;
     min-height: 0;
+  }
+
+  /* While a bar at the page's foot is dragged down, it rides over the toolbar, so how far
+     it has gone, and its fade once letting go would close it, stay in sight (ux, 2026-12-14).
+     The page's area is clear where the page shows: only what floats on it comes up. */
+  main.lifted {
+    z-index: 4;
   }
 
   .tool {
