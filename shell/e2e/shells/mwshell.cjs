@@ -927,7 +927,8 @@ const H = 915;
   }
   await swipeCard(visibleCards.nth(0), 40, true);
   check('a short one puts it back, and does not open it', await until(async () => (await regions()).tabs.some((t) => t.id === small)) && await switcher.isVisible());
-  // A lifted card over another outlines it as where it would go, and moved off, it doesn't.
+  // A lifted card over another shrinks to 0.6 so that one shows, outlined and washed in the
+  // accent as where it would go; moved off, both step back.
   {
     const a = await visibleCards.nth(0).boundingBox();
     const b = await visibleCards.nth(1).boundingBox();
@@ -936,9 +937,13 @@ const H = 915;
     await page.mouse.down();
     await page.waitForTimeout(500);
     for (let i = 1; i <= 8; i++) await page.mouse.move(a.x + a.width / 2 + ((b.x - a.x) * i) / 8, a.y + a.height / 2 + ((b.y - a.y) * i) / 8);
+    const size = () => visibleCards.nth(0).evaluate((e) => e.style.scale);
+    const wash = () => visibleCards.nth(1).evaluate((e) => getComputedStyle(e).backgroundColor);
+    const plain = await visibleCards.nth(2).evaluate((e) => getComputedStyle(e).backgroundColor).catch(() => '');
     check('a lifted card over another outlines that one in the accent', await target());
+    check('and shrinks to 0.6 so most of it shows, its surface washed in the accent', (await size()) === '0.6' && await until(async () => (await wash()) !== plain), `${await size()} ${await wash()} ${plain}`);
     await page.mouse.move(a.x + a.width / 2 + 20, a.y + a.height / 2 + 20);
-    check('moved off it, the outline goes', !(await target()));
+    check('moved off it, the outline goes and the card is its lifted size', !(await target()) && (await size()) === '1.04', await size());
     await page.mouse.up();
     check('let go over none, it eases back to its place', await until(async () => !((await visibleCards.nth(0).getAttribute('style')) || '').includes('translate')) &&
       (await switcher.locator('[data-group]').filter({ visible: true }).count()) === 0);
