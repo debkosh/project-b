@@ -1008,7 +1008,12 @@ address field, and a menu button at the far right, in our tones.
   becomes the field when tapped, with the suggestions over it, the closest nearest the
   thumb; the tab count, which opens the switcher; and ⋯, the menu sheet. A swipe along
   the bar goes to the tab before or after, and a swipe up along it opens the switcher; with
-  the bar on top, a drag down along it reloads the page. Held, the tab count gives New tab,
+  the bar on top, a drag down along it reloads the page. Each shows how far it has gone
+  ([ux-guide.md](ux-guide.md), "Swipes and drags"): sideways the pill's content follows and
+  the next tab's name comes in, armed at 48px; up, the bar rises and the count is pressed
+  once armed at 40px; down, a reload chip comes from under the bar, its ring closing by
+  40px. Both phone shells use one helper for these, `ui/swipeAway.js` and its twin
+  `SwipeAway.kt`: an 8px slop, one way, armed with a tick, a fling at 0.5px/ms. Held, the tab count gives New tab,
   New tab in group while the tab is in one, and Close this tab; the address at rest gives
   Copy link, Share and Paste and go, which pastes into the field by the system's own paste
   (`edit.paste`) and goes there. A hold is a `contextmenu` while the finger is still down:
@@ -1169,7 +1174,9 @@ address field, and a menu button at the far right, in our tones.
   it, which are their `role="tab"` elements. A long press on a card opens its menu: Add to
   group (the groups of its workspace, or a new one with a new tab), Remove from group,
   Close. Held and dragged onto another card, a card joins that card's group or starts one
-  with it; swiped sideways, it closes. A group's card lifts and swipes the same way: let go
+  with it, the card under it outlined in the accent as it goes; swiped sideways, it follows,
+  steps to half its opacity once past a third of its width, and closes let go there or
+  flung, easing back short. A group's card lifts and swipes the same way: let go
   where it is, it gives its menu; dragged onto another card, its tabs move together before
   that card's (`moveGroup`); swiped sideways, it closes, asking first when it holds more
   than one tab. A swipe along the bar stays in the group.
