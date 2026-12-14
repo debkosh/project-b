@@ -2957,8 +2957,11 @@ def action_checks():
         print("SKIP focus.nextPane and focus.previousPane by the real F6 keys: the Mac's screen is locked (deskrig status), so no window takes them", flush=True)
     else:
         def real_key(combo):
-            """A key from the Mac's own keyboard, to the window in front, which is the app's."""
-            subprocess.run(["deskrig", "key", combo], capture_output=True, timeout=20)
+            """A key from the Mac's own keyboard, to the window in front, which is the app's.
+            deskrig's answer is checked: its output was dropped, so a key it failed to send
+            would have failed as the app's."""
+            r = subprocess.run(["deskrig", "key", combo], capture_output=True, text=True, timeout=20)
+            check(f"deskrig sends {combo}", r.returncode == 0, f"exit {r.returncode}: {(r.stdout + r.stderr).strip()}")
         def front_pid():
             """The pid of the window in front, by deskrig."""
             out = subprocess.run(["deskrig", "windows"], capture_output=True, text=True, timeout=20).stdout.split("\n")[0].split("\t")
