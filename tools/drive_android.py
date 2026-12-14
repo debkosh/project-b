@@ -5714,6 +5714,45 @@ def holds():
             use_shell("")
 
 
+def card_dropped_on_another():
+    """In both Mobile shells' switchers, a tab's card held and dragged onto another tab's makes
+    a group of the two, by a finger as a person's goes: down, still a moment, across, up. The
+    native one's never did on a phone, from the lift's start (88de835e5) to 2026-12-15: its
+    cards' targets were cleared just after the cards made them, and no part dragged a card."""
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        try:
+            launch()
+            go(BASE + "/a")
+            see("page", label="to b")
+            menu("New Tab")
+            go(BASE + "/b")
+            press("Tabs")
+            # The native card is labelled with its tab's title; the web shell's rows and cards
+            # carry it as text only.
+            card = lambda title: until(lambda: first(lambda: find("shell", label=lambda l: (l or "").startswith(title)),
+                                                     lambda: find("shell", text=lambda t: (t or "").startswith(title))))
+            a, b = card("Page A"), card("Page B")
+            if a is None or b is None:
+                raise TimeoutError("never showed in the shell: the cards of Page A and Page B")
+            a, b = middle(a), middle(b)
+            adb("shell", "input", "motionevent", "DOWN", str(a[0]), str(a[1]))
+            time.sleep(0.8)
+            for i in range(1, 7):
+                adb("shell", "input", "motionevent", "MOVE", str(a[0] + (b[0] - a[0]) * i // 6), str(a[1] + (b[1] - a[1]) * i // 6))
+            time.sleep(0.4)
+            shot("67-card-over-another-" + shell)
+            adb("shell", "input", "motionevent", "UP", str(b[0]), str(b[1]))
+            check(shell + ": a tab's card held and dropped on another tab's makes a group of the two",
+                  until(lambda: find("shell", label=lambda l: (l or "").startswith("Group "))) is not None)
+            shot("68-card-grouped-" + shell)
+        except TimeoutError:
+            stopped_here("card_dropped_on_another", "card-drop-" + shell)
+            raise
+        finally:
+            use_shell("")
+
+
 def back_history():
     """A hold on Back in the menu lists the tab's history in both Mobile shells, the pages
     back nearest first, from the engine's own list; a row goes there in one step, as Back
@@ -6297,7 +6336,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, card_dropped_on_another, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
