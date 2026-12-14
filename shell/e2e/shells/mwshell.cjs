@@ -901,10 +901,12 @@ const H = 915;
     await page.mouse.move(b.x + b.width / 2, y);
     await page.mouse.down();
     await page.mouse.move(b.x + b.width / 2 + 30, y);
-    check('a card swiped follows the finger at full opacity', /translateX\(30px\)/.test((await card.getAttribute('style')) || '') && !(await armed()) &&
-      (await card.evaluate((e) => getComputedStyle(e).opacity)) === '1', await card.getAttribute('style'));
+    // Its contents' opacities, and the card's own.
+    const faded = () => card.evaluate((e) => [getComputedStyle(e).opacity, ...[...e.children].map((c) => getComputedStyle(c).opacity)].join());
+    check('a card swiped follows the finger at full opacity, over its neighbour', /translateX\(30px\)/.test((await card.getAttribute('style')) || '') && !(await armed()) &&
+      /^1(,1)+$/.test(await faded()) && (await card.evaluate((e) => getComputedStyle(e).zIndex)) === '2', `${await card.getAttribute('style')} ${await faded()}`);
     await page.mouse.move(b.x + b.width / 2 + b.width / 3 + 20, y);
-    check('past a third of its width it is armed, at half', await armed() && await until(async () => (await card.evaluate((e) => getComputedStyle(e).opacity)) === '0.5'));
+    check('past a third of its width it is armed: its contents at half, its surface solid', await armed() && await until(async () => /^1(,0\.5)+$/.test(await faded())), await faded());
     await page.mouse.move(b.x + b.width / 2 + 30, y);
     check('back short of it, it isn\'t', !(await armed()));
     await page.waitForTimeout(200);
