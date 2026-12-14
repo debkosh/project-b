@@ -11,6 +11,29 @@ const { chromium } = require('playwright');
 const lib = require('../lib.cjs');
 const centred = (inner, outer) => Promise.all([inner.boundingBox(), outer.boundingBox()]).then(([i, o]) => Math.abs(i.x + i.width / 2 - (o.x + o.width / 2)) < 1);
 const { check, fire, regions, settle, until } = lib;
+// A finger, not the mouse: Chromium cancels a touch's pointer after its first move unless the
+// swipe takes the touchmoves, and the mouse has no touchmove to show that.
+const finger = async (page, x, y) => {
+  const cdp = await page.context().newCDPSession(page);
+  const at = { x, y };
+  const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: Math.round(at.x), y: Math.round(at.y) }] });
+  await send('touchStart');
+  return {
+    async to(tx, ty, steps = 8) {
+      const from = { ...at };
+      for (let i = 1; i <= steps; i++) {
+        at.x = from.x + ((tx - from.x) * i) / steps;
+        at.y = from.y + ((ty - from.y) * i) / steps;
+        await send('touchMove');
+        await page.waitForTimeout(30);
+      }
+    },
+    async lift() {
+      await send('touchEnd');
+      await cdp.detach();
+    },
+  };
+};
 
 const id = 'mwshell';
 const W = 412;
@@ -289,6 +312,16 @@ const H = 915;
   for (let i = 1; i <= 6; i++) await page.mouse.move(hx, hy + ((panelHeight / 3 + 30) * i) / 6);
   await page.mouse.up();
   check('let go armed, it closes', await until(async () => !(await menu.isVisible())));
+  await menuButton.tap();
+  await until(() => menu.isVisible());
+  await lib.settle(page);
+  {
+    const f = await finger(page, hx, hy);
+    await f.to(hx, hy + panelHeight / 3 + 30);
+    check('a finger on the handle moves the panel and arms it too', ((await menu.getAttribute('style')) || '').includes('translateY') && await dimmed(), await menu.getAttribute('style'));
+    await f.lift();
+  }
+  check('and lifted armed, it closes', await until(async () => !(await menu.isVisible())));
   await menuButton.tap();
   await menu.getByRole('button', { name: 'Back' }).tap();
   check('Back in the menu goes back, and closes it', await until(async () => (await active()).url === 'https://example.org/release-notes' && !(await menu.isVisible())));
@@ -603,6 +636,15 @@ const H = 915;
     !(await moving.evaluate((e) => e.classList.contains('armed'))), await moving.getAttribute('style'));
   await page.mouse.up();
   check('and let go, it stays', await until(async () => !((await moving.getAttribute('style')) || '').includes('translate')) && (await regions()).active === two);
+  {
+    const f = await finger(page, 150, y);
+    await f.to(220, y);
+    check('a finger along the bar moves the pill\'s content and arms it too', ((await moving.getAttribute('style')) || '').includes('translateX') && await moving.evaluate((e) => e.classList.contains('armed')), await moving.getAttribute('style'));
+    await f.to(170, y);
+    await page.waitForTimeout(200);
+    await f.lift();
+  }
+  check('and lifted short, it stays on the tab', await until(async () => !((await moving.getAttribute('style')) || '').includes('translate')) && (await regions()).active === two);
 
   // Workspaces: chips in the switcher, and where new tabs open.
   await tabsButton.tap();
@@ -868,6 +910,14 @@ const H = 915;
     await page.waitForTimeout(200);
     await page.mouse.up();
     check('let go short, it eases back to its place, closing nothing', await until(async () => !((await card.getAttribute('style')) || '').includes('translate')) &&
+      (await regions()).tabs.some((t) => t.id === small));
+    const f = await finger(page, b.x + b.width / 2, y);
+    await f.to(b.x + b.width / 2 + b.width / 3 + 20, y);
+    check('a finger on a card moves it and arms it too', ((await card.getAttribute('style')) || '').includes('translateX') && await armed(), await card.getAttribute('style'));
+    await f.to(b.x + b.width / 2 + 30, y);
+    await page.waitForTimeout(200);
+    await f.lift();
+    check('and lifted short, it eases back, closing nothing', await until(async () => !((await card.getAttribute('style')) || '').includes('translate')) &&
       (await regions()).tabs.some((t) => t.id === small));
   }
   await swipeCard(visibleCards.nth(0), 40, true);
