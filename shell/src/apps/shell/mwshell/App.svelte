@@ -622,7 +622,7 @@
       {/if}
       <!-- A download as it happens, over the foot of the page; never over a sheet, nor over
            the Downloads page, which shows it already. -->
-      <DownloadBar bind:this={downloadBar} hidden={!!sheet || full || tab.page === 'downloads'} away={aside} />
+      <DownloadBar bind:this={downloadBar} hidden={!!sheet || full || tab.page === 'downloads'} away={aside} onlifted={(on) => (lifted = on)} />
       <!-- The saved logins offered at a field of the page, over its foot: above the keyboard
            while it is up. Never over a sheet. -->
       <PasswordBar tab={go.active} hidden={!!sheet || full} {keyboard} onlifted={(on) => (lifted = on)} />
