@@ -1,7 +1,8 @@
 <script>
 import { hostName } from '@/names.js';
-  import { send, shell, state } from '@/sdk/svelte.svelte.js';
+  import { send, shell, state as go } from '@/sdk/svelte.svelte.js';
   import { pushEscape } from '@/ui/escape.js';
+  import { swipeAway } from '@/ui/swipeAway.js';
   import Icon from './Icon.svelte';
 
   // The saved logins Go offers at a field of the page the person pressed
@@ -14,12 +15,50 @@ import { hostName } from '@/names.js';
   // recommendation 7), and grows the bar into the generated passwords, above the keyboard:
   // a heading row with Shorter, the length, Longer and New passwords, then a row per kind,
   // 44px each. A tap on one fills it; the back key goes back to the chips.
-  let { tab, hidden } = $props();
+  // It goes as Chrome's keyboard accessory does: it is there for the keyboard, so when the
+  // keyboard goes down, by the back key or its own, the bar steps away, and comes back
+  // with it at a press in the field. A touch on the bar takes the keyboard down too, to
+  // pick a chip: that keeps it. With the keyboard down, the back key or a swipe down
+  // closes it, until the next press in a field (docs/password-autofill.md, "On a phone").
+  let { tab, hidden, keyboard, onlifted = () => {} } = $props();
 
-  const offer = $derived(!hidden && state.passwordOffer && Number(state.passwordOffer.tab) === tab ? state.passwordOffer : null);
+  const offered = $derived(!hidden && go.passwordOffer && Number(go.passwordOffer.tab) === tab ? go.passwordOffer : null);
+  let away = $state(false);
+  let touched = 0;
+  let was = null;
+  $effect(() => {
+    if (keyboard) away = false;
+    else if (was && performance.now() - touched > 1000) away = true;
+    was = keyboard;
+  });
+  let awayFor = 0;
+  $effect(() => {
+    if (offered && offered.id !== awayFor) {
+      awayFor = offered.id;
+      away = false;
+    }
+  });
+  const offer = $derived(away ? null : offered);
+  const dismiss = () => offer && send({ t: 'passwordDismiss', offer: offer.id });
+  // Dragged, it rides over the toolbar from the press until it has gone or come back: the
+  // slide off or back is the shell's motion, inside 400ms.
+  let down = 0;
+  function held(on, moved) {
+    clearTimeout(down);
+    if (on) onlifted(true);
+    else if (!moved) onlifted(false);
+    else down = setTimeout(() => onlifted(false), 450);
+  }
+  $effect(() => () => {
+    clearTimeout(down);
+    onlifted(false);
+  });
+  $effect(() => {
+    if (offer && !offer.generating && !keyboard) return pushEscape(dismiss);
+  });
   const pageHost = $derived.by(() => {
     try {
-      return hostName(state.tabs.find((t) => t.id === tab).url);
+      return hostName(go.tabs.find((t) => t.id === tab).url);
     } catch {
       return '';
     }
@@ -48,7 +87,7 @@ import { hostName } from '@/names.js';
 
   // What Go generated for this offer, while the bar shows it; each new set has its own half
   // second before a tap on it picks.
-  const generated = $derived(offer?.generating && state.passwordGenerated?.offer === offer.id ? state.passwordGenerated : null);
+  const generated = $derived(offer?.generating && go.passwordGenerated?.offer === offer.id ? go.passwordGenerated : null);
   $effect(() => {
     if (generated) since = performance.now();
   });
@@ -106,7 +145,7 @@ import { hostName } from '@/names.js';
 </script>
 
 {#if offer}
-  <div class="slot" use:shell role="group" aria-label={`Saved passwords for ${offer.site}`}>
+  <div class="slot" use:shell use:swipeAway={{ close: dismiss, ways: ['down'], held }} onpointerdowncapture={() => (touched = performance.now())} role="group" aria-label={`Saved passwords for ${offer.site}`}>
     {#if offer.framed}
       <div class="whose">This sign-in is from <b>{offer.site}</b>{#if pageHost}, shown inside {pageHost}{/if}.</div>
     {/if}
@@ -161,7 +200,19 @@ import { hostName } from '@/names.js';
 <style>
   /* Over the foot of the page, above the bars while they lie over it (--covered,
      App.svelte), and over a download's bar. */
+  /* Armed, once letting go of a swipe would close it, its contents fade and its surface
+     stays whole, so over the toolbar the two layers' words never mix (ux, 2026-12-14). */
+  .slot > :global(*) {
+    transition: opacity var(--motion) var(--ease);
+  }
+
+  .slot:global(.armed) > :global(*) {
+    opacity: 0.5;
+  }
+
+  /* Up and down is the swipe that closes it; sideways scrolls the chips. */
   .slot {
+    touch-action: pan-x;
     position: absolute;
     left: 0;
     right: 0;

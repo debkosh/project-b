@@ -60,8 +60,10 @@ The seams:
   what it is composing is its own until the word ends; and when it goes, what stood over it
   goes down with it, from under a finger still on the glass. And Android can zoom a page
   in a little around a field that asks for the keyboard while it is up, unless that field
-  takes no pinch. Four so far: a Dialog's buttons under the keyboard, the keyboard left up by
-  the native star's sheet, the first letter typed twice, a tap on a saved login's chip lost.
+  takes no pinch. And what is there for the keyboard has to go with it. Five so far: a
+  Dialog's buttons under the keyboard, the keyboard left up by the native star's sheet, the
+  first letter typed twice, a tap on a saved login's chip lost, the saved logins' bar left
+  behind by the keyboard.
   Settings zoomed by itself was first counted here, and was a cold start's layout.
 - **Work that takes time.** A rule made for work nobody asked for, such as waiting before
   saying it is busy, doesn't fit a press, which needs its answer at once; and a clock that
@@ -112,6 +114,28 @@ The seams:
   releases, put there by its workflows, and GitHub has limits it states nowhere near the
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
   come hours apart. One so far: block lists three days old.
+
+## The saved logins' bar left behind by the keyboard, 2026-12-14
+
+- **Seen:** by Sudipta on his phone, in the web Mobile shell: "The autofil stuff stays there
+  have to click somewhere in the page cannot swipe it off". The bar of saved logins at the
+  page's foot stayed with the keyboard gone, over the page, until he tapped the page.
+- **Cause:** the bar went only when a login was picked, Manage was pressed, or the page said
+  its field was left. Closing the keyboard, with the back key or the keyboard's own, leaves
+  the field focused, so the page says nothing, and the bar stayed. Chrome's keyboard
+  accessory is there to extend the keyboard and is hidden when the keyboard closes; ours
+  had no such rule, and no gesture of its own to close it.
+- **Seam:** the phone's keyboard: what is there for the keyboard has to go with it.
+- **Fix:** the bar steps away when the keyboard goes down by itself and comes back with it,
+  as Chrome's does; a touch on the bar, which takes the keyboard down to pick a chip, keeps
+  it. With the keyboard down, the back key or a swipe down closes it, the swipe following
+  the finger as the download bar's does (shared `ui/swipeAway.js`), over the toolbar while it
+  is dragged, so its fade once letting go would close it stays in sight.
+- **Why it was missed:** the bar's tests brought the keyboard down only from a finger on a
+  chip, where the bar has to stay; none closed the keyboard and looked for the bar after.
+- **Guard:** password-fill-mobile.cjs: the keyboard going down by itself takes the bar,
+  coming up brings it back; the back key closes it; a short swipe eases it back, a sideways
+  one leaves it, a swipe past half its height fades it and closes it.
 
 ## Page scripts heard as extensions changed, 2026-12-14
 
