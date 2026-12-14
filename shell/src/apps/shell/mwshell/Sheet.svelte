@@ -1,6 +1,7 @@
 <script>
   import { shell } from '@/sdk/svelte.svelte.js';
   import { pushEscape } from '@/ui/escape.js';
+  import { swipeAway } from '@/ui/swipeAway.js';
 
   // A bottom sheet over the window: the backdrop, a tap on which closes it, and the panel,
   // which a swipe down on its handle closes too. label names it for a screen reader. With a
@@ -10,22 +11,43 @@
   // all, stays in view under the body, which alone scrolls, however long or short the body is.
   let { label, onclose, children, foot } = $props();
   $effect(() => pushEscape(() => onclose()));
-  let start = null;
 
-  function down(e) {
-    start = e.clientY;
-    e.currentTarget.setPointerCapture(e.pointerId);
+  // A swipe down on the handle shows how far it has gone (docs/ux-guide.md, "Swipes and
+  // drags"): the panel follows the finger down, and upward it resists, a fifth as fast. Past a
+  // third of its height it is armed, the dim behind it at half; let go then, or flung, it
+  // slides down from where it is and closes; short, it eases back up.
+  let panel;
+  let drop = $state(0);
+  let lit = $state(false);
+  let easing = $state(false);
+  let leaving = $state(false);
+  const ms = () => parseFloat(getComputedStyle(panel).getPropertyValue('--motion')) || 0;
+
+  function progress(way, d) {
+    const y = way === 'up' ? -d : d;
+    drop = y > 0 ? y : y / 5;
   }
 
-  function up(e) {
-    if (start !== null && e.clientY - start > 40) onclose();
-    start = null;
+  function back() {
+    lit = false;
+    easing = true;
+    drop = 0;
+    setTimeout(() => (easing = false), ms());
+  }
+
+  function close(way) {
+    if (way === 'up') return back();
+    if (!ms()) return onclose();
+    easing = true;
+    leaving = true;
+    drop = panel.offsetHeight;
+    setTimeout(onclose, ms());
   }
 </script>
 
-<div class="backdrop" use:shell onclick={onclose} role="presentation"></div>
-<div class="sheet" use:shell role="dialog" aria-label={label}>
-  <div class="handle" onpointerdown={down} onpointerup={up} onpointercancel={() => (start = null)} role="presentation"><i></i></div>
+<div class="backdrop" class:easing class:lit class:leaving use:shell onclick={onclose} role="presentation"></div>
+<div class="sheet" class:easing bind:this={panel} use:shell role="dialog" aria-label={label} style:transform={drop ? `translateY(${drop}px)` : undefined}>
+  <div class="handle" use:swipeAway={{ ways: ['down', 'up'], follow: false, reach: (way) => (way === 'down' ? panel.offsetHeight / 3 : Infinity), progress, armed: (way, on) => (lit = on), back, close }} role="presentation"><i></i></div>
   <div class="body">{@render children()}</div>
   {#if foot}<div class="foot">{@render foot()}</div>{/if}
 </div>
@@ -36,6 +58,23 @@
     inset: 0;
     z-index: 10;
     background: color-mix(in srgb, var(--bar) 70%, transparent);
+    transition: opacity 100ms;
+  }
+
+  .backdrop.lit {
+    opacity: 0.5;
+  }
+
+  .backdrop.leaving {
+    opacity: 0;
+  }
+
+  .backdrop.easing {
+    transition: opacity var(--motion) var(--ease);
+  }
+
+  .sheet.easing {
+    transition: transform var(--motion) var(--ease);
   }
 
   .sheet {
