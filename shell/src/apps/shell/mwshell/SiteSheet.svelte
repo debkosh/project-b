@@ -177,9 +177,11 @@
     <div class="permissions" role="group" aria-label="Permissions">
       {#each permissions as p (p.kind)}
         <div class="row">
-          <span class="text"><span>{p.title}</span>{#if osOffNote(p)}<small>{osOffNote(p)}</small>{/if}</span>
+          <!-- Android reads a row it can't focus as one line of its words: the hidden commas
+               keep "Camera, Allowed" from reading as "CameraAllowed". -->
+          <span class="text"><span>{p.title}</span>{#if osOffNote(p)}<span class="hidden">, </span><small>{osOffNote(p)}</small>{/if}</span>
           {#if osOffNote(p)}<button type="button" class="settings" onclick={() => openMediaSettings(p.kind)}>Open settings</button>{/if}
-          <span class="value">{permissionWord(p.value)}</span>
+          <span class="hidden">, </span><span class="value">{permissionWord(p.value)}</span>
         </div>
       {/each}
     </div>
@@ -188,7 +190,7 @@
        connection, not permissions: a rule sets each apart, as the desktop's panel does. -->
   {#if httpAllowedUntil(tab)}
     <div class="row connection" data-site-http-allowed>
-      <span class="text"><span>Allowed without HTTPS</span><small>{httpAllowedUntil(tab)}</small></span>
+      <span class="text"><span>Allowed without HTTPS</span><span class="hidden">, </span><small>{httpAllowedUntil(tab)}</small></span>
       <button type="button" class="settings" onclick={() => forgetHttpAllowed(tab)}>Remove</button>
     </div>
   {/if}
@@ -348,6 +350,16 @@
     color: var(--accent);
     font-weight: 600;
   }
+  /* Words for a screen reader only. */
+  .hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .value {
     font-size: calc(14rem / 16);
     color: var(--muted);
