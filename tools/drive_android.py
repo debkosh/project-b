@@ -4172,7 +4172,10 @@ def logs_for_a_companion():
     time.sleep(4)
     adb("shell", "am", "force-stop", PACKAGE)
     uri = "content://%s.logs/" % PACKAGE
-    read = lambda name, *su: adb("shell", *su, "content", "read", "--uri", uri + name)
+    # content prints a refusal to stderr, which adb() leaves out.
+    def read(name, *su):
+        r = adb_run(["shell", *su, "content", "read", "--uri", uri + name], capture_output=True, text=True, errors="replace")
+        return r.stdout + r.stderr
     sdk = int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0)
     want = "signature|knownSigner" if sdk >= 31 else "signature"
     # dumpsys names it, "Permission [dev.projectb.browser.permission.SHARE_LOGS] (...):", and
