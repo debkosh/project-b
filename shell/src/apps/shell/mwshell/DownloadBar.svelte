@@ -23,7 +23,7 @@
   // buttons in 48px targets, named by Go's word for TalkBack and when held (ui/holdName.js), so the name has
   // the room; Open and Allow stay words.
   let { hidden, away } = $props();
-  const icons = { pause: 'pause', resume: 'play', cancel: 'square', retry: 'retry' };
+  const icons = { pause: 'pause', resume: 'play', start: 'play', cancel: 'square', retry: 'retry' };
 
   // The news shown: Go's message, or null.
   let said = $state(null);

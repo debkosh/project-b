@@ -32,12 +32,15 @@ type Item struct {
 	URL  string `json:"url"`
 	// From says what a file the app made itself is, such as a crash report, which has no
 	// address: URL is "" then.
-	From     string `json:"from,omitempty"`
-	Path     string `json:"path"`
-	State    string `json:"state"` // progress, done, cancelled or failed
-	Received int64  `json:"received"`
-	Total    int64  `json:"total"`
-	Paused   bool   `json:"paused"`
+	From  string `json:"from,omitempty"`
+	Path  string `json:"path"`
+	State string `json:"state"` // progress, done, cancelled or failed
+	// Queued is set on one waiting, with its State progress, for its site's running downloads
+	// to make room (queue.go): it has no engine download until it starts.
+	Queued   bool  `json:"queued,omitempty"`
+	Received int64 `json:"received"`
+	Total    int64 `json:"total"`
+	Paused   bool  `json:"paused"`
 	// Reason is why a failed one failed, as engine.Download has it, or ""; for a stream that
 	// can't be saved, streams.Reason's: "live", "protected", "format", "refused" or "empty",
 	// and "expired" for one whose server answered 403 or 410, its address's token spent.
@@ -66,6 +69,10 @@ type Item struct {
 	engine engine.DownloadID
 	// retrying is set by Retry until the engine's download for it shows up.
 	retrying bool
+	// resume says a queued Retry resumes the engine's download it had, as Retry does.
+	resume bool
+	// waited is its place in the queue, the first queued first.
+	waited int
 	// job is the stream being saved, while it is.
 	job *streams.Job
 	// asked is what whoever started it through Download asked of it, until the engine's
@@ -113,6 +120,10 @@ type Manager struct {
 	onChanged []func()
 	// onProgress hears of a running download's progress alone: its row, the list as it was.
 	onProgress []func(Item)
+	// pageOf says the page a tab shows (PageOf).
+	pageOf func(engine.TabID) string
+	// waits counts the downloads queued, which numbers each one's place.
+	waits int
 
 	// openHere opens an address in a new tab of the app's own: Open's way for a file the
 	// engine shows itself (ShowsItself).
@@ -531,7 +542,7 @@ func (m *Manager) Updated(d engine.Download) int {
 		it.engine = d.ID
 		m.byEngine[d.ID] = it
 	}
-	it.retrying, it.asked = false, nil
+	it.retrying, it.asked, it.Queued, it.resume = false, nil, false, false
 	if d.Referrer != "" {
 		it.Referrer = d.Referrer
 	}
@@ -567,6 +578,8 @@ func (m *Manager) Updated(d engine.Download) int {
 	}
 	if it.State != "progress" {
 		m.save()
+		// Its connection is free: a queued one from its site can have it.
+		m.pumpLater()
 	}
 	if running && it.State == "progress" {
 		m.progressed(it)
@@ -714,6 +727,10 @@ func (m *Manager) Act(id int, action string) {
 	if it.Stream != "" && m.actStream(it, action) {
 		return
 	}
+	if it.Queued {
+		m.actQueued(it, action)
+		return
+	}
 	switch action {
 	case "open":
 		if it.State == "done" {
@@ -749,6 +766,9 @@ func (m *Manager) Act(id int, action string) {
 		}
 		// One this run still has resumes from where it got to, or starts over when it
 		// can't; any other starts over as a new download of its address, in this row.
+		if m.queue(it) {
+			return
+		}
 		it.retrying = true
 		if _, ours := m.byEngine[it.engine]; ours && it.State == "failed" {
 			m.e.DownloadCommand(it.engine, engine.DownloadResume)
@@ -764,6 +784,7 @@ func (m *Manager) Act(id int, action string) {
 			m.e.DownloadCommand(it.engine, engine.DownloadCancel)
 			m.e.DownloadCommand(it.engine, engine.DownloadRemove)
 			delete(m.byEngine, it.engine)
+			m.pumpLater()
 		}
 		m.drop(func(x *Item) bool { return x == it })
 	}

@@ -293,6 +293,11 @@ func Start(e engine.Engine, cfg Config) *App {
 		t, _ := a.Tabs.Get(tab)
 		return t.Workspace
 	})
+	// A download queued behind its site's running ones starts with its page as referrer.
+	a.Downloads.PageOf(func(tab engine.TabID) string {
+		t, _ := a.Tabs.Get(tab)
+		return t.URL
+	})
 	// A download whose name says nothing is named after its page (docs/daily-driver.md,
 	// "Naming downloads"), as Settings' Name downloads has it, or its site's own setting.
 	a.Downloads.NameBy(func(r engine.DownloadRequest) downloads.Naming {
@@ -947,6 +952,10 @@ func (a *App) DownloadTarget(r engine.DownloadRequest) engine.DownloadTarget {
 	// One the engine resumes goes on in its own file: it repeats nothing.
 	if path, ok := a.Downloads.Resuming(r); ok {
 		return engine.DownloadTarget{Path: path}
+	}
+	// Its site has its six running: the engine is told no, and it waits in the list.
+	if a.Downloads.Queue(r) {
+		return engine.DownloadTarget{}
 	}
 	if a.holdRepeat(r) {
 		return engine.DownloadTarget{Hold: true}

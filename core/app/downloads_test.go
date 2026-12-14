@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"projectb/engine"
 	"slices"
@@ -580,4 +581,105 @@ func TestAResumedDownloadKeepsItsFileAndIsNotAskedAbout(t *testing.T) {
 	if again.Hold || again.Prompt || again.Path != first.Path {
 		t.Fatalf("resumed, its target = %+v; want %s again, with no question", again, first.Path)
 	}
+}
+
+// A seventh download from one site waits in the list, queued, with no connection, and
+// starts once one of the six ends, from its page; another site's goes at once. A Retry on a
+// full site queues too, behind the ones queued before it, and Start now starts it whatever
+// its site has running. The engine gave a seventh nothing until one of six connections
+// freed, and its row and a Retry's said nothing all that while.
+func TestASeventhDownloadFromOneSiteIsQueuedUntilOneEnds(t *testing.T) {
+	dir := t.TempDir()
+	r := startDownloading(t, t.TempDir(), dir)
+	defer r.stop()
+	r.visit("https://a.test/page")
+	r.show(1)
+	run := func(id engine.DownloadID, u string) engine.DownloadTarget {
+		var got engine.DownloadTarget
+		r.main(func() {
+			req := engine.DownloadRequest{ID: id, Tab: 1, URL: u, Name: path.Base(u)}
+			if got = r.a.DownloadTarget(req); got.Path != "" {
+				r.a.DownloadUpdated(engine.Download{ID: id, Path: got.Path, URL: u, State: engine.DownloadProgress, Received: 1, Total: 1000})
+			}
+		})
+		return got
+	}
+	fail := func(id engine.DownloadID, u string) {
+		r.main(func() {
+			r.a.DownloadUpdated(engine.Download{ID: id, Path: filepath.Join(dir, path.Base(u)), URL: u, State: engine.DownloadFailed, Reason: "connection", Received: 1, Total: 1000})
+		})
+		r.e.Settle()
+	}
+	row := func(u string) func([]any) map[string]any {
+		return func(l []any) map[string]any {
+			for _, d := range l {
+				if d := d.(map[string]any); d["url"] == u {
+					return d
+				}
+			}
+			return nil
+		}
+	}
+	started := func(u string) (engine.Download, bool) {
+		for _, d := range r.e.Started() {
+			if d.URL == u {
+				return d, true
+			}
+		}
+		return engine.Download{}, false
+	}
+	for i := 1; i <= 6; i++ {
+		if got := run(engine.DownloadID(i), fmt.Sprintf("https://a.test/f%d.bin", i)); got.Path == "" {
+			t.Fatalf("download %d of a.test: %+v; want it to go", i, got)
+		}
+	}
+	// One of them fails, and another takes its place: six run.
+	fail(6, "https://a.test/f6.bin")
+	if got := run(9, "https://a.test/f9.bin"); got.Path == "" {
+		t.Fatalf("a sixth again: %+v; want it to go", got)
+	}
+	if got := run(7, "https://a.test/f7.bin"); got.Path != "" || got.Hold {
+		t.Fatalf("a seventh from a.test: %+v; want the engine told no", got)
+	}
+	if got := run(8, "https://b.test/g.bin"); got.Path == "" {
+		t.Fatalf("one from b.test meanwhile: %+v; want it to go", got)
+	}
+	seventh := row("https://a.test/f7.bin")
+	list := r.downloads(func(l []any) bool { d := seventh(l); return d != nil && d["queued"] == true })
+	if d := seventh(list); d["state"] != "progress" || d["name"] != "f7.bin" {
+		t.Fatalf("its row: %v; want f7.bin, queued", d)
+	}
+
+	// Retry of the one that failed queues behind it.
+	failed := row("https://a.test/f6.bin")(list)["id"]
+	r.shell(fmt.Sprintf(`{"t":"downloadAction","id":%v,"action":"retry"}`, failed))
+	r.downloads(func(l []any) bool {
+		d := row("https://a.test/f6.bin")(l)
+		return d["queued"] == true && d["state"] == "progress"
+	})
+	r.e.Settle()
+	if _, ok := started("https://a.test/f7.bin"); ok {
+		t.Fatal("the seventh started while six ran")
+	}
+
+	// One of the six ends: the seventh starts, from its page, in its own row; the Retry waits.
+	fail(1, "https://a.test/f1.bin")
+	d, ok := started("https://a.test/f7.bin")
+	if !ok || d.Referrer != "https://a.test/page" {
+		t.Fatalf("once one ended, the seventh started as %+v (%v); want it from https://a.test/page", d, ok)
+	}
+	list = r.downloads(func(l []any) bool { d := seventh(l); return d != nil && d["queued"] == nil })
+	rows := 0
+	for _, d := range list {
+		if d.(map[string]any)["url"] == "https://a.test/f7.bin" {
+			rows++
+		}
+	}
+	if rows != 1 || row("https://a.test/f6.bin")(list)["queued"] != true {
+		t.Fatalf("the seventh has %d rows, the Retry %v; want one row, and the Retry still queued", rows, row("https://a.test/f6.bin")(list))
+	}
+
+	// Start now starts the Retry.
+	r.shell(fmt.Sprintf(`{"t":"downloadAction","id":%v,"action":"start"}`, failed))
+	r.downloads(func(l []any) bool { return row("https://a.test/f6.bin")(l)["queued"] == nil })
 }

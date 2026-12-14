@@ -58,9 +58,14 @@ const share = (d) => (d.total > 0 ? Math.min(1, d.received / d.total) : 0);
           <span v-else class="lines">
             <span v-cut-middle class="name cut-middle"><span>{{ nameParts(d.name)[0] }}</span><span>{{ nameParts(d.name)[1] }}</span></span>
             <span class="status">{{ status(d) }}</span>
-            <span v-if="d.state === 'progress'" class="bar" :class="{ unknown: d.total <= 0 }"><i :style="{ width: d.total > 0 ? `${share(d) * 100}%` : '' }"></i></span>
+            <span v-if="d.state === 'progress' && !d.queued" class="bar" :class="{ unknown: d.total <= 0 }"><i :style="{ width: d.total > 0 ? `${share(d) * 100}%` : '' }"></i></span>
           </span>
-          <template v-if="d.state === 'progress'">
+          <!-- A queued one starts now if asked, past its site's six, or leaves the queue. -->
+          <template v-if="d.queued">
+            <button type="button" class="text-button quiet" @click="act(d.id, 'start')">Start now</button>
+            <button type="button" class="text-button quiet" @click="act(d.id, 'cancel')">Cancel</button>
+          </template>
+          <template v-else-if="d.state === 'progress'">
             <button type="button" class="text-button quiet" @click="act(d.id, d.paused ? 'resume' : 'pause')">{{ d.paused ? 'Resume' : 'Pause' }}</button>
             <button type="button" class="text-button quiet" @click="act(d.id, 'cancel')">Cancel</button>
           </template>

@@ -112,6 +112,22 @@ panel). The engine then reports each change
 (`PB_EVENT_DOWNLOAD_UPDATED`: progress, done, cancelled, failed, paused), and Go keeps the
 list.
 
+**Queued.** At most six downloads from one site run at once (`core/downloads/queue.go`): a
+site is an address's scheme, host and port, as the engine counts connections. A page's
+seventh is refused at its target, so the engine opens no connection for it, and Go lists it
+at once as queued (`queued: true`, its state `progress`; it says Waiting), with its page as the referrer; once
+one of the six fails, ends or is cancelled, the queued ones start, the first queued first, as
+the browser's own downloads of their addresses, each in its own row. A Retry on a full site
+queues the same way, and resumes the download it had when it starts. Start now (`start`)
+starts a queued one whatever its site has running, and Cancel takes it out of the queue as
+cancelled. Not queued: one through the Save panel, a stream's playlist, one the app starts
+itself (an extension's, a queued one starting), and a `blob:` or `data:` address. Why six:
+Chromium opens six connections to a site on HTTP/1.1, so a seventh download and every Retry
+waited unseen behind six big ones, their rows saying nothing, and the site's pages waited
+with them; the engine is to allow twelve, so downloads leave the pages six of their own. A
+stream's pieces are not counted. A queued one is not kept across a restart, as a running one
+isn't.
+
 **Downloaded already.** A page's download of a file the list has already is held while the
 person is asked, as Chromium on Android asks, so a second press or a page loaded again doesn't
 make a copy nobody wanted. It is one whose address, the part after `#` aside, is that of a

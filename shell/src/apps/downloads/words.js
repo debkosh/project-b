@@ -34,9 +34,14 @@ export const hostOf = (u) => {
   }
 };
 
+// A queued one's line, Waiting: it starts by itself once another from its site finishes.
+export const queuedWords = (d) => `Waiting: starts when another from ${hostOf(d.url) || 'its site'} finishes`;
+
 // The line under a download's name: how far it has got, its size and where it came from,
 // or why it stopped.
 export function status(d) {
+  // One waiting for its site's running downloads to make room (docs/daily-driver.md, "Queued").
+  if (d.queued) return queuedWords(d);
   switch (d.state) {
     case 'progress':
       return (d.paused ? 'Paused · ' : '') + (d.total > 0 ? `${size(d.received)} of ${size(d.total)}` : size(d.received));
