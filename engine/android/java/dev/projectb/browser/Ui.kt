@@ -201,25 +201,56 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
         panel.elevation = dpf(8)
         panel.isClickable = true
         panel.setPadding(0, 0, 0, dp(8))
+        // A swipe down on the handle shows how far it has gone (docs/ux-guide.md, "Swipes and
+        // drags"; the web shell's Sheet.svelte): the panel follows the finger down, and upward it
+        // resists, a fifth as fast. Past a third of its height it is armed, the dim behind it at
+        // half; let go then, or flung, it slides down from where it is and closes; short, it
+        // eases back up.
         val handle = object : FrameLayout(context) {
-            var start = -1f
-            override fun onTouchEvent(e: MotionEvent): Boolean {
-                when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> start = e.rawY
-                    MotionEvent.ACTION_UP -> {
-                        if (start >= 0 && e.rawY - start > dpf(40)) onClose()
-                        start = -1f
-                    }
-                    MotionEvent.ACTION_CANCEL -> start = -1f
-                }
-                return true
-            }
+            val gesture = SwipeAway(
+                this,
+                ways = { listOf("down", "up") },
+                close = { way, _ -> if (way == "up") settle() else leave() },
+                follow = false,
+                reach = { if (it == "down") panel.height / 3f else Float.MAX_VALUE },
+                progress = { way, d ->
+                    val y = if (way == "up") -d else d
+                    panel.translationY = if (y > 0) y else y / 5
+                },
+                armed = { _, on -> dim(if (on) 128 else 255, 100) },
+                back = { settle() },
+            )
+
+            override fun onTouchEvent(e: MotionEvent) = gesture.onTouch(e)
         }
         handle.addView(View(context).apply { background = rounded(palette.line, dpf(2)) },
             LayoutParams(dp(32), dp(4), Gravity.CENTER))
         panel.addView(handle, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(20)))
         panel.addView(content, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+    }
+
+    // The dim behind the panel, to alpha over ms.
+    private fun dim(to: Int, ms: Long) {
+        val from = background.alpha
+        ValueAnimator.ofInt(from, to).apply {
+            duration = ms
+            addUpdateListener { background.alpha = it.animatedValue as Int }
+            start()
+        }
+    }
+
+    private fun settle() {
+        val ms = Motion.ms(context)
+        dim(255, ms)
+        panel.animate().translationY(0f).setDuration(ms).setInterpolator(Motion.ease).start()
+    }
+
+    private fun leave() {
+        val ms = Motion.ms(context)
+        if (ms == 0L) return onClose()
+        dim(0, ms)
+        panel.animate().translationY(panel.height.toFloat()).setDuration(ms).setInterpolator(Motion.ease).withEndAction { onClose() }.start()
     }
 
     override fun onAttachedToWindow() {
