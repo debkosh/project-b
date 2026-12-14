@@ -106,6 +106,26 @@ guide has the rules every feature follows.
   width in that order, the way past at the foot. Its slot names one state: Not secure, not
   Failed beside it. ux 2026-12-07, over the built certificate notices.
 
+## Swipes and drags
+
+- **Every swipe and drag shows the person how far it has gone**, in every shell: the thing
+  moves with the finger, or an icon forms or fills as it goes. The moment letting go would do
+  it is marked: the thing steps to its armed look at once, or the icon completes, with a light
+  haptic tick where the phone has one, and it steps back if the finger returns. Let go short,
+  it eases back with Motion's ease, with no bounce. A fling does it whatever the distance.
+  A drag that moves something, a tab or a bookmark, shows where it will land while it moves.
+  With reduced motion nothing follows; the gesture just does its thing. 2026-12-14, his words:
+  "every sliding stuff need to show something either move the element or show a forming icon
+  or something as we scroll so i know when the slide is enough".
+- **A bar at the page's foot swipes away** that way, as the download bar and the
+  saved-passwords bar do (`shell/src/ui/swipeAway.js`). After an 8dp touch slop it follows one
+  direction only, the one that clearly won: down, or sideways where sideways isn't already the
+  bar's own scroll. From the press until it has gone or come back it rides above whatever it
+  slides over, the toolbar too. It arms past half its height down or a third of its width
+  sideways, and armed its contents step to 0.5 opacity in 100ms while its surface stays solid,
+  so nothing beneath shows through its words. 2026-12-14, from "slide off" for download notices
+  and "cannot swipe it off" for the passwords bar.
+
 ## The phone
 
 - **Within the thumb's reach:** what a person taps most sits in the screen's lower two thirds;
