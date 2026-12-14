@@ -1174,8 +1174,8 @@ address field, and a menu button at the far right, in our tones.
   it, which are their `role="tab"` elements. A long press on a card opens its menu: Add to
   group (the groups of its workspace, or a new one with a new tab), Remove from group,
   Close. Held and dragged onto another card, a card joins that card's group or starts one
-  with it, the card under it outlined in the accent as it goes; swiped sideways, it follows,
-  steps to half its opacity once past a third of its width, and closes let go there or
+  with it, the card under it outlined in the accent as it goes; swiped sideways, it follows over its neighbour,
+  its contents step to half their opacity once past a third of its width, and closes let go there or
   flung, easing back short. A group's card lifts and swipes the same way: let go
   where it is, it gives its menu; dragged onto another card, its tabs move together before
   that card's (`moveGroup`); swiped sideways, it closes, asking first when it holds more
