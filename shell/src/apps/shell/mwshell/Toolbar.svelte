@@ -66,7 +66,10 @@
   const by = () => (side < 0 ? 1 : -1);
   const incoming = $derived(side ? beside(by()) : switching ? beside(switching) : null);
   const ms = () => parseFloat(getComputedStyle(bar).getPropertyValue('--motion')) || 0;
-  const ways = $derived(editing ? [] : ['sideways', ...(top ? (tab.url && !tab.page ? ['down'] : []) : sheet !== 'switcher' ? ['up'] : [])]);
+  // Whether the field was being edited as the press began: a mouse's press on the pill focuses
+  // the field at once, and the drag it starts is still a swipe, as a finger's is.
+  let editedAtPress = $state(false);
+  const ways = $derived(editedAtPress ? [] : ['sideways', ...(top ? (tab.url && !tab.page ? ['down'] : []) : sheet !== 'switcher' ? ['up'] : [])]);
 
   function nameOf(t) {
     if (t.page || !t.url) return t.title || 'New tab';
@@ -100,6 +103,13 @@
     lit = '';
     ease();
     side = lift = pull = 0;
+  }
+
+  // Let go short: the press was a drag, not a tap, and a mouse's press on the pill focused the
+  // field at once; it mustn't keep the keyboard, nor the next press be taken for editing.
+  function short() {
+    address.blur();
+    back();
   }
 
   function close(way, d) {
@@ -142,7 +152,7 @@
   const ring = 2 * Math.PI * 13;
 </script>
 
-<div class="toolbar" role="group" aria-label="Toolbar" class:top class:editing class:easing bind:this={bar} use:shell use:drag use:swipeAway={{ ways, follow: false, reach: (way) => (way === 'sideways' ? ARM_SIDE : ARM_PULL), progress, armed, back, close }} style:transform={lift ? `translateY(${-(Math.min(lift, ARM_PULL) + Math.max(0, lift - ARM_PULL) / 3)}px)` : undefined}>
+<div class="toolbar" role="group" aria-label="Toolbar" class:top class:editing class:easing bind:this={bar} use:shell use:drag use:swipeAway={{ ways, follow: false, reach: (way) => (way === 'sideways' ? ARM_SIDE : ARM_PULL), progress, armed, back: short, close, held: (on) => on && (editedAtPress = editing) }} style:transform={lift ? `translateY(${-(Math.min(lift, ARM_PULL) + Math.max(0, lift - ARM_PULL) / 3)}px)` : undefined}>
   <div class="slide">
   <div class="moving" class:armed={lit === 'sideways'} class:out={switching} style:transform={switching ? `translateX(${switching > 0 ? -100 : 100}%)` : side ? `translateX(${side}px)` : undefined}>
   {#if sheet === 'switcher'}
