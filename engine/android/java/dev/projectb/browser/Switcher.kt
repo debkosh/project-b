@@ -8,7 +8,6 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -371,15 +370,44 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         return c
     }
 
-    // A card's gestures, as the web shell's gesture.js: a swipe sideways past a third of it
-    // closes it, short of that it springs back; held still for a moment it lifts, and let go
-    // where it is it opens its menu, or moved it follows the finger and let go over another
-    // card, drop gets that card's target. A tap is left to the card's own click.
+    // A card's gestures, as the web shell's gesture.js, each showing how far it has gone
+    // (docs/ux-guide.md, "Swipes and drags"): a swipe sideways follows the finger at full
+    // opacity; past a third of its width it is armed, at half, with a tick, and back short it
+    // isn't; let go armed, or flung, it slides out and closes; short, it eases back. Held still
+    // for a moment it lifts, and let go where it is it opens its menu; moved, it follows the
+    // finger, the card under it outlined in the accent with a tick as the one it would go to,
+    // and let go over it, drop gets that card's target; over none, it eases back. A tap is left
+    // to the card's own click. The slop and the fling are SwipeAway's.
     @SuppressLint("ClickableViewAccessibility")
     private fun gesture(v: View, close: () -> Unit, menu: () -> Unit, drop: (Target) -> Unit) {
-        val slop = ViewConfiguration.get(context).scaledTouchSlop
+        val slop = dpf(SwipeAway.SLOP)
         var x0 = 0f
         var y0 = 0f
+        var armed = false
+        var lastAt = 0L
+        var lastX = 0f
+        var speed = 0f
+        // The card a lifted one is over, outlined as where it would go.
+        var over: View? = null
+        fun outline(card: View?) {
+            if (card === over) return
+            over?.foreground = null
+            over = card
+            if (card == null) return
+            val ring = rounded(android.graphics.Color.TRANSPARENT, dpf(12), palette.accent, dp(2))
+            card.foreground = ring
+            android.animation.ObjectAnimator.ofInt(ring, "alpha", 0, 255).setDuration(100).start()
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        }
+        fun under(x: Float, y: Float): Pair<View, Target>? {
+            val at = IntArray(2)
+            return targets.firstOrNull { (card, _) ->
+                card !== v && card.isShown && run {
+                    card.getLocationOnScreen(at)
+                    x >= at[0] && x < at[0] + card.width && y >= at[1] && y < at[1] + card.height
+                }
+            }
+        }
         // '', 'swipe' or 'lift'; and whether the press was let go to the scroll.
         var mode = ""
         val lift = Runnable {
@@ -394,6 +422,8 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         }
         fun settle() {
+            outline(null)
+            armed = false
             v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).alpha(1f)
                 .setDuration(Motion.ms(context)).setInterpolator(Motion.ease).start()
             v.elevation = 0f
@@ -403,6 +433,8 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     x0 = e.rawX; y0 = e.rawY; mode = ""
+                    armed = false
+                    lastAt = e.eventTime; lastX = e.rawX; speed = 0f
                     view.postDelayed(lift, 350)
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -421,12 +453,24 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
                     }
                     when (mode) {
                         "swipe" -> {
-                            view.translationX = dx
-                            view.alpha = 1f - minOf(1f, abs(dx) / view.width) * 0.7f
+                            if (e.eventTime > lastAt) speed = (e.rawX - lastX) / dpf(1) / (e.eventTime - lastAt)
+                            lastAt = e.eventTime
+                            lastX = e.rawX
+                            // With reduced motion it doesn't follow, nor arm: let go past a third, it closes.
+                            if (Motion.ms(context) > 0L) {
+                                view.translationX = dx
+                                val on = abs(dx) > view.width / 3f
+                                if (on != armed) {
+                                    armed = on
+                                    view.animate().alpha(if (on) 0.5f else 1f).setDuration(100).start()
+                                    if (on) view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                                }
+                            }
                         }
                         "lift" -> {
                             view.translationX = dx
                             view.translationY = dy
+                            outline(under(e.rawX, e.rawY)?.first)
                         }
                     }
                 }
@@ -439,7 +483,9 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
                     val up = e.actionMasked == MotionEvent.ACTION_UP
                     when (was) {
                         "swipe" -> {
-                            if (up && abs(dx) > view.width / 3f) {
+                            val flung = e.eventTime - lastAt <= SwipeAway.STOPPED && abs(speed) > SwipeAway.FLING && Math.signum(speed) == Math.signum(dx)
+                            if (up && (abs(dx) > view.width / 3f || flung)) {
+                                armed = false
                                 view.animate().translationX(if (dx > 0) view.width * 1.2f else -view.width * 1.2f).alpha(0f)
                                     .setDuration(Motion.ms(context)).setInterpolator(Motion.ease).withEndAction { close() }.start()
                             } else settle()
@@ -451,13 +497,7 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
                             if (Math.hypot(dx.toDouble(), dy.toDouble()) < dpf(12)) {
                                 menu()
                             } else {
-                                val at = IntArray(2)
-                                targets.firstOrNull { (card, _) ->
-                                    card !== view && card.isShown && run {
-                                        card.getLocationOnScreen(at)
-                                        e.rawX >= at[0] && e.rawX < at[0] + card.width && e.rawY >= at[1] && e.rawY < at[1] + card.height
-                                    }
-                                }?.let { drop(it.second) }
+                                under(e.rawX, e.rawY)?.let { drop(it.second) }
                             }
                             return@setOnTouchListener true
                         }
