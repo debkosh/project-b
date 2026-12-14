@@ -2,6 +2,7 @@
   import { drag, shell } from '@/sdk/svelte.svelte.js';
   import { hostName } from '@/names.js';
   import { swipeAway } from '@/ui/swipeAway.js';
+  import { motionMs } from '@/ui/motion.js';
   import Address from './Address.svelte';
   import Icon from './Icon.svelte';
 
@@ -66,7 +67,7 @@
   let slideWidth = $state(0);
   const by = () => (side < 0 ? 1 : -1);
   const incoming = $derived(side ? beside(by()) : switching ? beside(switching) : null);
-  const ms = () => parseFloat(getComputedStyle(bar).getPropertyValue('--motion')) || 0;
+  const ms = () => motionMs(bar);
   // Whether the field was being edited as the press began: a mouse's press on the pill focuses
   // the field at once, and the drag it starts is still a swipe, as a finger's is.
   let editedAtPress = $state(false);
