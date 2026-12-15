@@ -197,6 +197,26 @@ func (e *Engine) stallDownloads() {
 	}
 }
 
+// stepStalled brings every stalled running download's bytes on by n, still stalled, short of
+// its end: a slow connection, a step at a time, for its speed and time left.
+func (e *Engine) stepStalled(n int64) {
+	e.Post(func() {
+		d := e.dl()
+		d.mu.Lock()
+		var stepped []engine.Download
+		for _, m := range d.running {
+			if m.stalled && m.d.State == engine.DownloadProgress && !m.d.Paused {
+				m.d.Received = min(m.d.Received+n, downloadSize-1)
+				stepped = append(stepped, m.d)
+			}
+		}
+		d.mu.Unlock()
+		for _, s := range stepped {
+			e.told(s)
+		}
+	})
+}
+
 // failDownloads fails every running download where it got to, as the engine does to one
 // whose connection died, across a sleep, once content's own resumes gave up.
 func (e *Engine) failDownloads() {

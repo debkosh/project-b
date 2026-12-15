@@ -64,9 +64,14 @@ type Item struct {
 	// Started is when it joined the list, in Unix seconds; 0 for one listed before the
 	// list kept it, which a clear from a time leaves.
 	Started int64 `json:"started,omitempty"`
+	// Speed is a running one's bytes a second, smoothed (speed.go), 0 until it has one or
+	// while it doesn't run; its time left is the rest at that speed.
+	Speed int64 `json:"speed,omitempty"`
 
 	// engine is the engine's number for it while this run has it.
 	engine engine.DownloadID
+	// heard is when and at how many bytes its speed was last measured.
+	heard measured
 	// retrying is set by Retry until the engine's download for it shows up.
 	retrying bool
 	// resume says a queued Retry resumes the engine's download it had, as Retry does.
@@ -565,6 +570,7 @@ func (m *Manager) Updated(d engine.Download) int {
 	}
 	it.Path, it.Name = d.Path, filepath.Base(d.Path)
 	it.State, it.Received, it.Total, it.Paused, it.Reason = states[d.State], d.Received, d.Total, d.Paused, d.Reason
+	it.measure(now())
 	it.publishing = publishes && it.State == "done"
 	// A finished file is handed to the system first, so what showing it done does, such as a
 	// phone's notification that opens it, comes after the copy it opens.

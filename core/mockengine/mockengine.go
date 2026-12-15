@@ -1224,6 +1224,10 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 		case "downloadsStall":
 			// Every running download's bytes stop where they are, still running.
 			e.stallDownloads()
+		case "downloadsStep":
+			// Every stalled running download gets value more bytes, as a slow connection does.
+			n, _ := strconv.ParseInt(value, 10, 64)
+			e.stepStalled(n)
 		case "notification":
 			// The page shows a notification, its id in value.
 			e.showNotification(shown, value)
