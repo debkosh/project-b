@@ -774,7 +774,9 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   check('a line above the filter says what the section is', await page.getByText('How web features behave in Project B, and why. Read-only.').isVisible());
   const quietGroup = page.getByRole('region', { name: `Fails quietly (${macCount('quiet')})` });
   const offGroup = page.getByRole('region', { name: `Turned off (${macCount('off')})` });
-  check('each row sits under what a page gets on the Mac, and says why', (await quietGroup.locator('.row', { hasText: 'App badge' }).first().textContent()).includes(webFeatures.find((f) => f.id === 'badge').why) && (await offGroup.locator('.row', { hasText: 'Installed related apps' }).count()) === 1);
+  // Whichever is quiet: a feature leaves the group once it works.
+  const quietOne = webFeatures.find((f) => f.status.mac === 'quiet');
+  check('each row sits under what a page gets on the Mac, and says why', (await quietGroup.locator('.row', { hasText: quietOne.name }).allTextContents()).some((t) => t.includes(quietOne.why)) && (await offGroup.locator('.row', { hasText: 'Installed related apps' }).count()) === 1);
   check('and carries no tag of its own: the heading says it', (await featureSection.locator('.tag').count()) === 0);
   const colourOf = (loc) => loc.evaluate((e) => getComputedStyle(e).color);
   const [danger, muted] = await page.evaluate(() => ['--danger', '--muted'].map((v) => {
