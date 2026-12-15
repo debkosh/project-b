@@ -264,8 +264,10 @@ address in the app instead: the first start after the update hands those to Go o
 **A phone's notification.** Go shows each download where the system shows such things
 (`ShowDownload`, the engine's `show_download`; nothing on the Mac): on Android, a
 notification per download, its progress while it runs (once a second at most) as
-"16 MB of 42 MB · 1 min left", the time left at the speed so far in Chrome's words, with
-Pause and Cancel, or "Paused · 16 MB of 42 MB" with Resume and Cancel; "Downloaded" with
+"16 MB of 42 MB", with its speed and the time left at it, in Chrome's words, beside the app's
+name: "1.2 MB/s · 1 min left". That line shows with the notification folded, which shows
+a running one's bar in its text's place, so the time left in its text was out of sight
+(his phone, 2026-12-15). Pause and Cancel, or "Paused · 16 MB of 42 MB" with Resume and Cancel; "Downloaded" with
 the size once done, which opens the file at a tap as Open does (the tap reaches Go as
 `PB_DOWNLOAD_OPEN`, Go's Open deciding where; one that starts the app waits for Go); and "Download failed"; a
 cancelled one goes. Pause, Resume and Cancel come back to Go as `PB_EVENT_DOWNLOAD_ACTION`,

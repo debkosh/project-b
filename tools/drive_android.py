@@ -1859,6 +1859,17 @@ def stream_download():
     clear_films()
 
 
+def notification_sub(name):
+    """The line beside the app's name on the download notification for the file name, which
+    shows with it folded, or None."""
+    text = adb("shell", "dumpsys", "notification", "--noredact")
+    for record in text.split("NotificationRecord(")[1:]:
+        if "pkg=" + PACKAGE in record and "android.title=String (%s)" % name in record:
+            said = re.search(r"android\.subText=String \(([^)]*)\)", record)
+            return said.group(1) if said else ""
+    return None
+
+
 def notification_of(name):
     """The download notification for the file name, its title and text as Android keeps them,
     or None."""
@@ -2275,8 +2286,12 @@ def download_notifications():
     asked("/a")
     name = "pb-notify-%d.bin" % int(time.time())
     go(BASE + "/slow/" + name)
-    running = until(lambda: re.search(r" of 60 MB · \d+ (sec|secs|min|mins) left$", notification_of(name) or ""), 15)
-    check("a running download's notification says how much of how much, and the time left", running is not None, str(notification_of(name)))
+    running = until(lambda: re.search(r" of 60 MB$", notification_of(name) or ""), 15)
+    check("a running download's notification says how much of how much", running is not None, str(notification_of(name)))
+    # Folded, Android shows its bar in its text's place: its speed and time left are in the
+    # line beside the app's name, which shows either way.
+    pace = until(lambda: re.search(r"^\d+(\.\d)? KB/s · \d+ (sec|secs|min|mins) left$", notification_sub(name) or ""), 15)
+    check("and beside the app's name, folded or not, its speed and time left", pace is not None, str(notification_sub(name)))
     id, buttons = notification_buttons(name)
     check("with Pause and Cancel", buttons == ["Pause", "Cancel"], str(buttons))
     adb("shell", "cmd", "statusbar", "expand-notifications")
