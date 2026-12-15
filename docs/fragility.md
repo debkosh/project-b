@@ -26,14 +26,15 @@ The seams:
   tap and a hold do needs one rule across the shell, not one per control. Four so far: the
   three above, and phone taps and holds that did nothing or the wrong thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Sixteen so far: the mixed package, the emulators' memory, a pushed file another
+  types. Seventeen so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
   swipe Android 17's launcher took and dropped, a page's sizes heard out of order, a
   setting the mock lost to a reload, a download one shell's run left to the next, a timing
   test's median on a busy Mac, an emulator that came up with only GLES 2, Android's data
   warning over a page, tests that read across goroutines, gates that never ran the official
   build a published Mac copy is, certificate checks on a public host that went away, the
-  160 build stalled on a pipe.
+  160 build stalled on a pipe, a test's hold on the download bar that was only as long as
+  what it did inside it.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -115,6 +116,24 @@ The seams:
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
   come hours apart, and a release's file is deleted before its next is uploaded. Two so far:
   block lists three days old, a new profile an hour without block lists.
+
+## The download bar's test hold that was a tap on a quiet Mac, 2026-12-15
+
+- **Seen:** mwshell.cjs, in the download bar's part, now and then could not find Pause
+  after the bar was held through its pictures, and the run ended there with no FAIL line.
+  Twice in single runs under load, never in a gate; then three runs in three on a quiet Mac.
+- **Cause:** the test pressed the bar's name, ran its checks and took its pictures, and
+  lifted. The bar takes a press on its name shorter than half a second as a tap, which opens
+  Downloads, where the bar hides. The hold was only as long as what the test did inside it:
+  under load that took longer than half a second, and on a quiet Mac it took about 360
+  milliseconds, so the lift was a tap.
+- **Seam:** tooling and test machines. A test's own timing changed with how busy the Mac was.
+- **Fix:** the dl-hold-diag branch. The hold lasts the shell's own hold time, ui/holdName.js's
+  HOLD, now the one number the bar uses too, and a fifth of a second more. Its check reads
+  what the shell heard from the shell's window, not through the bar, and names the page
+  and any sheet open when the bar is gone.
+- **Guard:** mwshell.cjs's "let go, it is still there, with Pause", which on a quiet Mac
+  failed on the old hold every time, and now says what took the bar if it goes again.
 
 ## A new profile went an hour without block lists, 2026-12-15
 
