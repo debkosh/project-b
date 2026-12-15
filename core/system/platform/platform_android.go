@@ -78,9 +78,8 @@ func (s *System) scanCode(id int32, prompt string) {
 	C.call_scan_code(calls.Load(), C.int32_t(id), p)
 }
 
-// SetDockColor and SetDockBadge do nothing: a phone has no Dock.
+// SetDockColor does nothing: a phone has no Dock.
 func (s *System) SetDockColor(string) {}
-func (s *System) SetDockBadge(string) {}
 
 // OpenFullDiskAccess does nothing: a phone's data is each app's own.
 func (s *System) OpenFullDiskAccess() {}

@@ -16,6 +16,9 @@ void oskit_notify_show(const char* id,
                        const char** action_labels,
                        int n_actions);
 void oskit_notify_remove(const char* id);
+// Shows label on the app's Dock icon, or nothing for "". A packaged app's shows only once the
+// person allows its notifications, which a label asks if nothing has; a bare binary's always.
+void oskit_notify_badge(const char* label);
 // Answers the question whether the app may notify yes, on the main thread, after the call that
 // asked has returned, as oskitNotifyAnswered: a Mac's are the app's own to show.
 void oskit_notify_answer(void);

@@ -49,6 +49,8 @@ func launcherFailed(err error) { timeline.Errorf("launcher: %v", err) }
 func (s *System) SetLauncher(l launcher.Entry) { s.launchers.Set(l) }
 func (s *System) RemoveLauncher(id string)     { s.launchers.Remove(id) }
 
+func (s *System) SetDockBadge(label string) { s.notes.SetBadge(label) }
+
 func (s *System) NotificationsAllowed() bool { return s.notes.Allowed() }
 
 func (s *System) AskNotifications(answered func(allowed bool)) { s.notes.Ask(answered) }

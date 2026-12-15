@@ -37,6 +37,10 @@ type Notifier interface {
 	Show(n Note)
 	// Remove takes note id away, shown or not.
 	Remove(id string)
+	// SetBadge shows label on the app's Dock icon on the Mac, or nothing for "". macOS counts
+	// it among the app's notifications: a packaged app shows none until the person has allowed
+	// those, which the first label asks. Android and Linux have no such label.
+	SetBadge(label string)
 	// OnClick is how clicks reach the app: action is the button's ID, "" for the note itself.
 	// Clicks that came before it was set, as a click that started the app, come once it is.
 	// Set once, as the app starts.

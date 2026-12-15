@@ -168,10 +168,11 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
 **Badges.** Content hands a page's or a service worker's count to the engine's `BadgeService`
 (`engine/browser/badges.cc`), which tells Go the workspace, the address and the count
 (`PB_EVENT_BADGE`). Go gives it to the installed apps that address is of; a site that isn't
-installed shows none. Counts last while Project B runs. On the Mac both pass in the bare binary
-(`tools/check_web_apps.py`), but **the packaged app shows none** (2026-12-15, in the VM): macOS
-shows no count for a packaged app that has asked for no notifications. The app asks for alerts
-and sounds, not counts; that asking for counts mends it is still to be tried.
+installed shows none. Counts last while Project B runs. macOS shows a packaged app's count only
+once the person has allowed its notifications, asked with badges among them, so the first count
+asks, as the first notification does (`oskit/notify`). Someone who allowed them before isn't
+asked again: tried with a small app in the VM, 2026-12-15. The bare binary asks nothing and shows
+it always, so `tools/check_web_apps.py` can't see this; `tools/vm/check.py webapps` does.
 
 | | The count shows |
 |---|---|

@@ -93,6 +93,9 @@ func (f *Fake) Removed() []string {
 	return append([]string(nil), f.removed...)
 }
 
+// SetBadge: the fake has no icon.
+func (f *Fake) SetBadge(string) {}
+
 func (f *Fake) OnClick(clicked func(id, action string)) { f.clicks.set(clicked) }
 
 // Click is the person clicking note id, on its button action or, with "", on the note.

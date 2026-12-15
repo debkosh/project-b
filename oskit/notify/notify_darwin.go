@@ -2,7 +2,7 @@ package notify
 
 /*
 #cgo CFLAGS: -fobjc-arc
-#cgo LDFLAGS: -framework Foundation -framework UserNotifications
+#cgo LDFLAGS: -framework AppKit -framework UserNotifications
 #include <stdlib.h>
 #include "notify_darwin.h"
 */
@@ -60,6 +60,12 @@ func (m *mac) Remove(id string) {
 	c := C.CString(id)
 	defer C.free(unsafe.Pointer(c))
 	C.oskit_notify_remove(c)
+}
+
+func (m *mac) SetBadge(label string) {
+	c := C.CString(label)
+	defer C.free(unsafe.Pointer(c))
+	C.oskit_notify_badge(c)
 }
 
 func (m *mac) OnClick(clicked func(id, action string)) {

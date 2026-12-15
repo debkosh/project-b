@@ -60,13 +60,6 @@ void pb_system_cancel_person(int32_t id) {
   });
 }
 
-void pb_system_set_dock_badge(const char* label) {
-  NSString* text = @(label);
-  OnMain(^{
-    NSApp.dockTile.badgeLabel = text.length ? text : nil;
-  });
-}
-
 void pb_system_set_dock_color(int32_t rgb) {
   OnMain(^{
     // The bundle's own icon, as it was before the first dot.
