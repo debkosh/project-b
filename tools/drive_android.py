@@ -2043,10 +2043,13 @@ def new_tab_and_downloads():
         use_shell(shell)
         try:
             launch()
+            # Started on an empty tab, the new tab shows whole with New tab in the bar and no
+            # keyboard (docs/ux-guide.md, "Starting on a new tab brings up no keyboard"); the
+            # native shell gave the address the keyboard, hiding New tab.
             button = until(plus, 30)
-            if button is None:
-                print("note  %s: no New tab in the bar yet, so no picture of the new tab without a download" % shell, flush=True)
-            else:
+            check(shell + ": started on an empty tab, New tab shows and no keyboard",
+                  button is not None and not keyboard_shown(), "New tab %s, keyboard %s" % (button is not None, keyboard_shown()))
+            if button is not None:
                 tap(middle(button))
                 until(lambda: find("shell", text="Frequently visited"), 10)
                 if find("shell", text=lambda t: (t or "").startswith("Downloads")) is None and find("shell", label=lambda l: (l or "").startswith("Downloads")) is None:
