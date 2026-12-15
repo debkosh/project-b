@@ -2,11 +2,11 @@
 
 A design, 2026-12-15, agreed the same day. Written so far: the list of installed apps, reading
 what a page offers, the menu item and its question, the app's window, `--app=<id>`, the
-browser's windows kept while only an app is open, and Settings, Apps. Its Go tests pass. The
-engine's part is not compiled yet and the pages have not been run. Not written yet: the icon
-where each system keeps apps, push and badges. The owner asked for PWA support
-("we need pwa support"), with few browser features in an app's window and all of what makes an
-app useful: alerts, push and badges.
+browser's windows kept while only an app is open, Settings, Apps, and the Mac's icon. Its Go
+tests pass. The engine's part is not compiled yet and the pages have not been run. Not written
+yet: the icon on Linux and Android, push and badges. The owner asked for PWA support ("we need
+pwa support"), with few browser features in an app's window and all of what makes an app
+useful: alerts, push and badges.
 
 ## The scope
 
@@ -99,7 +99,7 @@ and the running copy opens the window or brings it to the front.
 
 | | The icon | To check first |
 |---|---|---|
-| Mac | A small launcher in `~/Applications`, made and signed on the Mac as it is installed, which starts Project B with the app's id | That macOS opens a launcher signed this way with no warning, and that it still works after Project B updates |
+| Mac | Written (`oskit/launcher`): a small app in `~/Applications`, made and signed on the Mac as it is installed, whose script starts Project B with the profile and the app's id. Renaming makes it again; removing takes it away. A probe made this way opened with no warning on macOS 26 | That the real one opens Recipes, with Project B running and not, and still does after an update |
 | Linux | The desktop's launcher portal (`DynamicLauncher`), which asks the person itself. The window's app id, one fixed name today, is set for each app's window | That GNOME and KDE show the app's icon for its window from inside the Flatpak |
 | Android | A pinned shortcut (`ShortcutManager.requestPinShortcut`), which Android asks about itself | That Back and pull to reload work with our bars gone |
 

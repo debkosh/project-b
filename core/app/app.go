@@ -250,6 +250,8 @@ type App struct {
 	lastWindow engine.WindowID
 	quit       func()
 	profiles   *profiles.Manager
+	// profile is this copy's id there, "" for a folder named outright.
+	profile string
 }
 
 // starters are what a build tag adds to Start. A tagged file appends one when it loads,
@@ -261,7 +263,7 @@ var starters []func(a *App, e engine.Engine, cfg Config)
 func Start(e engine.Engine, cfg Config) *App {
 	sites.SetNamer(e.SiteName)
 	e.OpenProfile(cfg.ProfileDir)
-	a := &App{passkeysChanged: func() {}, System: cfg.System, profiles: cfg.Profiles, startedIn: map[engine.DownloadID]engine.WindowID{}, dir: cfg.ProfileDir}
+	a := &App{passkeysChanged: func() {}, System: cfg.System, profiles: cfg.Profiles, profile: cfg.Profile, startedIn: map[engine.DownloadID]engine.WindowID{}, dir: cfg.ProfileDir}
 	a.Crash = crash.New(cfg.ProfileDir, cfg.CrashReports, e.ExitReason)
 	a.Crash.System = func() []crash.Section { return cfg.System.Report(cfg.Update.Version, a.Crash.Ended(3)) }
 	a.Session = session.New(cfg.ProfileDir)

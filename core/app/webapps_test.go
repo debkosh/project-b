@@ -9,10 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
+	"projectb/app"
 	"projectb/engine"
+	"projectb/profiles"
 )
 
 // item is what the shell's menu says for app.install now, and "" when it has none.
@@ -74,6 +77,9 @@ func TestAPageThatOffersAnAppIsInstalledFromTheMenuAndOpened(t *testing.T) {
 	// The page went on in the app's window, and its own keeps a new tab.
 	r.expect("installed", [][]string{{""}}, justRecipes)
 	r.onMain(func() {
+		if l, has := r.sys.Launchers.Get(r.a.WebApps.List()[0].ID); !has || l.Name != "Cooking" {
+			t.Errorf("the OS's icon is %+v", l)
+		}
 		if now := r.a.Tabs.ActiveIn(r.a.Tabs.Front()); now != tab {
 			t.Errorf("the app's tab is %d, want the page's own, %d", now, tab)
 		}
@@ -220,6 +226,52 @@ func TestSettingsListsRenamesAndRemovesApps(t *testing.T) {
 	}
 	r.settings(`{"t":"renameApp","id":"` + id + `","name":"Cooking"}`)
 	r.waitOn(got, func(m map[string]any) bool { return m["t"] == "apps" && apps(m)[0]["name"] == "Cooking" })
+	r.e.Settle()
+	if l, _ := r.sys.Launchers.Get(id); l.Name != "Cooking" {
+		t.Errorf("renamed, the OS has it as %+v", l)
+	}
 	r.settings(`{"t":"removeApp","id":"` + id + `"}`)
 	r.waitOn(got, func(m map[string]any) bool { return m["t"] == "apps" && len(apps(m)) == 0 })
+	r.e.Settle()
+	if l, has := r.sys.Launchers.Get(id); has {
+		t.Errorf("removed, the OS still has %+v", l)
+	}
+}
+
+// The OS's icon of an app starts Project B on this profile, with the app: the list's profile by
+// its id, a folder named outright by its path.
+func TestAnInstalledAppsIconStartsItsProfileWithIt(t *testing.T) {
+	named, id := installed(t)
+	root := t.TempDir()
+	list := profiles.New(root)
+	listed, err := list.Choose("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(listed.Dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(listed.Dir, os.DirFS(named)); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		dir, profile string
+		want         []string
+	}{
+		{named, "", []string{"--user-data-dir=" + named, "--app=" + id}},
+		{listed.Dir, listed.ID, []string{"--root=" + root, "--profile=" + listed.ID, "--app=" + id}},
+	} {
+		r := startWith(t, app.Config{ProfileDir: c.dir, Profiles: list, Profile: c.profile})
+		r.openSettings()
+		r.settings(`{"t":"renameApp","id":"` + id + `","name":"Cooking"}`)
+		r.e.Settle()
+		l, _ := r.sys.Launchers.Get(id)
+		if l.Name != "Cooking" || !slices.Equal(l.Args, c.want) {
+			t.Errorf("profile %q: %+v, want %q", c.profile, l, c.want)
+		}
+		if _, err := os.Stat(l.Icon); err != nil {
+			t.Error(err)
+		}
+		r.stop()
+	}
 }

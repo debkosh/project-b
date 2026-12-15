@@ -11,6 +11,8 @@ package system
 import (
 	"sync"
 
+	"github.com/debkosh/project-b/oskit/launcher"
+
 	"projectb/crash"
 )
 
@@ -69,6 +71,12 @@ type System interface {
 	// profile's, so each running profile's copy tells itself apart there; tones.None, no
 	// colour picked, draws no dot. A phone has no Dock.
 	SetDockColor(color string)
+
+	// SetLauncher puts an icon of its own where the OS keeps its apps, which starts the app
+	// with arguments of its own, or changes the one of its id; RemoveLauncher takes it away
+	// (oskit/launcher). An installed site has one (docs/web-apps.md).
+	SetLauncher(l launcher.Entry)
+	RemoveLauncher(id string)
 
 	// OpenFullDiskAccess opens the Mac's System Settings at Privacy & Security's Full Disk
 	// Access, where the person can let the app read what macOS keeps behind it. A phone's data
