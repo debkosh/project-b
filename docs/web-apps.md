@@ -1,6 +1,6 @@
 # Web apps: installing a site
 
-A design, 2026-12-15, not built and not yet agreed as a whole. The owner asked for PWA support
+A design, 2026-12-15, agreed the same day, not built yet. The owner asked for PWA support
 ("we need pwa support"), with few browser features in an app's window and all of what makes an
 app useful: alerts, push and badges.
 
@@ -33,7 +33,8 @@ app useful: alerts, push and badges.
 - 2026-12-15, ux: the install item is in the menu only, with no icon in the address field; the
   app window has the 44px bar, with Back, Reload, the app's name and a ⋯ menu.
 
-**Assumed until he says otherwise:** an app shares the logins of the profile and workspace it
+- 2026-12-15, the owner, "Yes", asked two things: that push goes through Google's service, and
+  that building starts on this plan. The plan he was told: an app shares the logins of the profile and workspace it
 was installed from, and on the Mac its open window sits under Project B's Dock icon.
 
 ## What the person sees
@@ -95,7 +96,7 @@ They work for any site the person allows, installed or not, as the permission is
 a page's don't reach them, as `engine/browser/notifications.cc` is built for the desktop only.
 
 **Push** needs a service that holds a connection for the app and gives each site an address to
-send to. Recommended: **Google's**, as Chrome uses.
+send to. **Google's**, as Chrome uses, decided 2026-12-15:
 
 | | Google's | A server of ours |
 |---|---|---|
