@@ -132,6 +132,14 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
 
 - **Nothing connects to Google** until a site the person has allowed to notify asks for push.
 - **On a Mac and Linux** a push arrives while Project B runs, and otherwise at its next start.
+- **A push reaches its own workspace.** Content delivers a push, and a notification's click, by the
+  site alone, and asks the engine which storage the site is in. It asks inside the call that
+  delivers, so the engine names the workspace's storage for that call (`StorageScope`), with no
+  change to Chromium. The branch `web-push` has it for clicks, which did nothing for a site in a
+  named workspace: it passes the compiler's check, and is not yet built or tried. A subscription
+  is kept with its workspace, as service workers' numbers are each storage's own and the same one
+  can be in two. Content's `Unsubscribe` gives only the site and that number, so which workspace's
+  it is has to be read from their service workers' databases. **To settle when writing it.**
 - **Google's service takes a browser that isn't Chrome** (tried 2026-12-15 by a script that does
   what `components/gcm_driver` does, with no API key). It checked in, registered subscriptions
   for a site's key and held the connection, and each push, sent as a site's server sends one,
