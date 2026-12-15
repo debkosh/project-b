@@ -1801,8 +1801,27 @@ const H = 915;
   await tabsButton.tap();
   await until(() => switcher.isVisible());
   check('on, Tabs and Bookmarks at its top, Tabs chosen', await until(() => views.isVisible()) && (await views.getByRole('radio', { name: /^Tabs · \d+$/ }).getAttribute('aria-checked')) === 'true');
-  await views.getByRole('radio', { name: 'Bookmarks' }).tap();
-  check('Bookmarks shows the top folder in place of the cards, its folders first', await until(async () => JSON.stringify(await marksRows()) === JSON.stringify(['Reading', 'Recipes', 'Travel', 'Bank', 'Shop'])) && (await cards.filter({ visible: true }).count()) === 0, JSON.stringify(await marksRows()));
+  // What the tap on Bookmarks met, for a failure below to say: the switcher's drawn box at
+  // the tap against where it rests after, the radio's box, and where the tap's events went.
+  const marksRadio = views.getByRole('radio', { name: 'Bookmarks' });
+  await switcher.evaluate(() => {
+    const log = (window.marksTap = []);
+    const name = (n) => n?.getAttribute?.('aria-label') || n?.textContent?.trim().slice(0, 30) || n?.nodeName;
+    for (const t of ['pointerdown', 'pointerup', 'click']) {
+      window.addEventListener(t, (e) => log.push(`${t} ${Math.round(e.clientX)},${Math.round(e.clientY)} on ${e.target.getAttribute?.('role') || e.target.nodeName} "${name(e.target)}"`), { capture: true });
+    }
+  });
+  const atTap = { switcher: await switcher.boundingBox(), radio: await marksRadio.boundingBox() };
+  await marksRadio.tap();
+  const marksTapped = async () => JSON.stringify({
+    atTap,
+    switcherNow: await switcher.boundingBox(),
+    radioNow: await marksRadio.boundingBox(),
+    checked: await marksRadio.getAttribute('aria-checked'),
+    events: await switcher.evaluate(() => window.marksTap),
+    rows: await marksRows(),
+  });
+  check('Bookmarks shows the top folder in place of the cards, its folders first', await until(async () => JSON.stringify(await marksRows()) === JSON.stringify(['Reading', 'Recipes', 'Travel', 'Bank', 'Shop'])) && (await cards.filter({ visible: true }).count()) === 0, await marksTapped());
   await marksView.getByRole('button').filter({ hasText: 'Recipes' }).tap();
   check('a folder opens in the list, under its path', await until(async () => JSON.stringify(await marksTrail()) === JSON.stringify(['Bookmarks', 'Recipes']) && (await marksRows()).length === 6), JSON.stringify(await marksTrail()));
   await shots('bookmarks-switcher');
