@@ -86,15 +86,47 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
         drawnFrom = emptyList()
     }
 
-    fun show(palette: Palette, density: String, bookmarks: List<JSONObject>, showBookmarks: Boolean) {
-        val from = listOf(palette.bar, palette.surface, palette.text, density, bookmarks, showBookmarks)
+    /** download: what Downloads' row says after its name, empty for no row. */
+    fun show(palette: Palette, density: String, bookmarks: List<JSONObject>, showBookmarks: Boolean, download: String) {
+        this.download = download
+        val from = listOf(palette.bar, palette.surface, palette.text, density, bookmarks, showBookmarks, download)
         if (from == drawnFrom) return
         drawnFrom = from
         draw(palette, density, bookmarks, showBookmarks)
     }
 
+    // What Downloads' row says after its name, and its label, so a running download's percent
+    // changes that alone: drawing the page again at each step kept Android's tree from
+    // settling, as the shell's did (MobileNativeShell, "downloads").
+    private var download = ""
+    private var downloadEnd: TextView? = null
+    private var downloadPercent: TextView? = null
+
+    // A running download's note ends in its percent, which shows whole after the name, cut first.
+    private fun noteParts(note: String): Pair<String, String> {
+        val m = Regex("^(.*)( · \\d+%)$").find(note) ?: return note to ""
+        return m.groupValues[1] to m.groupValues[2]
+    }
+
+    /** The downloads have changed: the row's words, or the row itself as it comes or goes. */
+    fun download(note: String) {
+        if (note == download) return
+        val row = downloadEnd
+        val was = download
+        download = note
+        drawnFrom = drawnFrom.dropLast(1) + note
+        if (row != null && was.isNotEmpty() && note.isNotEmpty()) {
+            val (file, percent) = noteParts(note)
+            row.text = file
+            downloadPercent?.apply { text = percent; visibility = if (percent.isEmpty()) GONE else VISIBLE }
+            (row.parent as View).contentDescription = "Downloads, $note"
+        } else drawn?.invoke()
+    }
+
     private fun draw(palette: Palette, density: String, bookmarks: List<JSONObject>, showBookmarks: Boolean) {
         drawn = { draw(palette, density, bookmarks, showBookmarks) }
+        downloadEnd = null
+        downloadPercent = null
         setBackgroundColor(palette.bar)
         column.removeAllViews()
         val few = if (density == "tiles") 4 else 5
@@ -145,6 +177,26 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
                     box.addView(r)
                 }
             }
+            column.addView(box, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(20) })
+        }
+
+        // Downloads, one row of the same kind, while the list has anything: the latest file, or
+        // a running one with how far it has got; a tap opens the Downloads page.
+        if (download.isNotEmpty()) {
+            val box = surfaceBox(palette)
+            val (file, percent) = noteParts(download)
+            val row = line(palette, null, "Downloads", file, chevron = true) {
+                on.send(JSONObject().put("t", "run").put("text", "downloads.show"))
+            }
+            row.contentDescription = "Downloads, $download"
+            // Its words, the last label, before the chevron; a running one's percent after them.
+            val end = (0 until row.childCount).map { row.getChildAt(it) }.filterIsInstance<TextView>().last()
+            downloadEnd = end
+            downloadPercent = label(context, 12f, palette.muted).apply {
+                text = percent
+                visibility = if (percent.isEmpty()) GONE else VISIBLE
+            }.also { row.addView(it, row.indexOfChild(end) + 1, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)) }
+            box.addView(row)
             column.addView(box, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(20) })
         }
 
