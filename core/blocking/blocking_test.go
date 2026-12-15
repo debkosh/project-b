@@ -43,7 +43,7 @@ func makeRig(t *testing.T, dir string, rel *blockingtest.Release, online bool, l
 	t.Helper()
 	r := &rig{t: t, rel: rel}
 	s := blocking.Setup{Dir: dir, Catalogue: blockingtest.Catalogue(), Languages: languages, Hosts: []string{"doubleclick.test", "tracker.test"},
-		Post: func(f func()) { r.mu.Lock(); defer r.mu.Unlock(); f() }, Every: time.Hour}
+		Post: func(f func()) { r.mu.Lock(); defer r.mu.Unlock(); f() }, Every: time.Hour, Again: 10 * time.Millisecond}
 	if rel != nil {
 		s.Key = rel.Public
 		if online {
@@ -159,6 +159,66 @@ func TestTheManifestIsTakenOnlySigned(t *testing.T) {
 	// The real key is the one compiled in.
 	if len(blocking.PublicKey) != ed25519.PublicKeySize {
 		t.Fatal("the compiled-in key")
+	}
+}
+
+// manifestAsks is how many times the manifest was asked for.
+func manifestAsks(rel *blockingtest.Release) int {
+	n := 0
+	for _, a := range rel.Asked() {
+		if a == "manifest.json" {
+			n++
+		}
+	}
+	return n
+}
+
+// The release replaces the manifest and its signature as two files, each deleted before its
+// next is uploaded, so a fetch can meet a new manifest beside the old signature, or either
+// file missing (docs/fragility.md). It asks again a moment later and takes the lists, on a
+// first start too, where it once waited for the next hour's check with none.
+func TestAManifestCaughtHalfPublishedIsAskedForAgain(t *testing.T) {
+	for what, half := range map[string]func(*blockingtest.Release){
+		"a new manifest beside the old signature": func(rel *blockingtest.Release) { rel.HalfPublished(2) },
+		"no signature": func(rel *blockingtest.Release) { rel.Missing("manifest.json.sig", 2) },
+		"no manifest":  func(rel *blockingtest.Release) { rel.Missing("manifest.json", 2) },
+	} {
+		t.Run(what, func(t *testing.T) {
+			rel := blockingtest.New(t)
+			publishFirst(rel)
+			rel.Put("easylist", "||ads.test^\n||second.test^\n")
+			rel.Publish()
+			half(rel)
+			r := newRig(t, t.TempDir(), rel)
+			r.m.Load(everyLists)
+			r.m.Start()
+			r.until("the lists", func() bool { return r.blocks("https://second.test/x.js", "https://news.test/") })
+			if n := manifestAsks(rel); n != 3 {
+				t.Fatalf("the manifest was asked for %d times, not twice in the gap and once after", n)
+			}
+		})
+	}
+}
+
+// A manifest that stays unsigned is no half-published one: after three more asks it is left
+// to the next hour's check, and nothing of it is taken.
+func TestAManifestThatStaysUnsignedIsLeftAfterThreeMoreAsks(t *testing.T) {
+	rel := blockingtest.New(t)
+	publishFirst(rel)
+	rel.Put("easylist", "||ads.test^\n||second.test^\n")
+	rel.Publish()
+	rel.HalfPublished(1000)
+	r := newRig(t, t.TempDir(), rel)
+	r.m.Load(everyLists)
+	r.m.Start()
+	asks := 0
+	r.until("the fetch that gives up", func() bool { asks += manifestAsks(rel); return asks >= 4 })
+	time.Sleep(100 * time.Millisecond)
+	if asks += manifestAsks(rel); asks != 4 {
+		t.Fatalf("the manifest was asked for %d times, not once and three times more", asks)
+	}
+	if r.blocks("https://second.test/x.js", "https://news.test/") || r.blocks("https://ads.test/x.js", "https://news.test/") {
+		t.Fatal("a list of an unsigned manifest was taken")
 	}
 }
 

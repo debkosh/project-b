@@ -36,6 +36,11 @@ type Release struct {
 	resources map[string][]string
 	manifest  []byte
 	sig       []byte
+	// before is the signature of the manifest before this one; half is how many asks for the
+	// signature still get it, and missing how many asks for a file still get a 404.
+	before    []byte
+	half      int
+	missing   map[string]int
 	etag      int
 	published time.Time
 	asked     []string
@@ -67,6 +72,11 @@ func (r *Release) serve(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	r.asked = append(r.asked, name)
+	if r.missing[name] > 0 {
+		r.missing[name]--
+		http.NotFound(w, req)
+		return
+	}
 	var b []byte
 	switch name {
 	case "manifest.json":
@@ -74,6 +84,10 @@ func (r *Release) serve(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("ETag", etag)
 	case "manifest.json.sig":
 		b = r.sig
+		if r.half > 0 {
+			r.half--
+			b = r.before
+		}
 	default:
 		b = r.files[name]
 	}
@@ -92,6 +106,26 @@ func (r *Release) Asked() []string {
 	a := r.asked
 	r.asked = nil
 	return a
+}
+
+// HalfPublished serves the signature of the manifest before the last one to the next n asks
+// for it, as the release has it while the workflow replaces the two files: a new manifest
+// beside the old signature.
+func (r *Release) HalfPublished(n int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.half = n
+}
+
+// Missing answers the next n asks for file with a 404, as the release does between deleting
+// a file and uploading its next.
+func (r *Release) Missing(file string, n int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.missing == nil {
+		r.missing = map[string]int{}
+	}
+	r.missing[file] = n
 }
 
 // Put adds a list's next text. Publish publishes it.
@@ -156,6 +190,7 @@ func (r *Release) Publish() {
 	for id, v := range r.resources {
 		put(m.Resources, id, v, ".json")
 	}
+	r.before = r.sig
 	r.manifest, _ = json.Marshal(m)
 	r.sig = []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(r.Key, r.manifest)) + "\n")
 	r.etag++
