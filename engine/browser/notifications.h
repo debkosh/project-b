@@ -4,9 +4,12 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "content/public/browser/platform_notification_service.h"
+#include "content/public/browser/storage_partition_config.h"
 #include "url/gurl.h"
 
 namespace content {
@@ -69,9 +72,15 @@ class Notifications : public content::PlatformNotificationService {
             const blink::PlatformNotificationData& data,
             bool persistent);
 
+  // Fires a service worker's click event in the last of left that has the notification.
+  void ClickIn(std::vector<content::StoragePartitionConfig> left,
+               const std::string& id,
+               const GURL& origin);
+
   raw_ptr<content::BrowserContext> context_;
   std::map<std::string, Shown> shown_;
   int64_t next_persistent_id_;
+  base::WeakPtrFactory<Notifications> weak_factory_{this};
 };
 
 }  // namespace project_b
