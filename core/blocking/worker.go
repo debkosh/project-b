@@ -364,7 +364,12 @@ func (w *worker) statusNow() Status {
 // fetch takes the manifest, then the text of each list the choices want that changed, and
 // the resources while Block ads is on. It says whether the resources changed.
 func (w *worker) fetch() (bool, error) {
-	if err := w.fetchManifest(); err != nil {
+	err := w.fetchManifest()
+	for again := 0; again < manifestAgain && errors.As(err, new(halfPublished)) && w.pause(); again++ {
+		logf("asking for the manifest again: %v", err)
+		err = w.fetchManifest()
+	}
+	if err != nil {
 		return false, err
 	}
 	man := w.manifest
@@ -387,6 +392,30 @@ func (w *worker) fetch() (bool, error) {
 	return resources, nil
 }
 
+// halfPublished is a manifest caught while the release replaced it. GitHub can't replace a
+// release's file in one step: the workflow's upload deletes the old file, then uploads the
+// new, and the manifest and its signature are two files. So for a second or two one of them
+// is missing, or a new one stands beside an old one. A fetch that meets that asks again
+// after Setup.Again, manifestAgain times, before it leaves it to the next hour's check.
+type halfPublished struct{ error }
+
+func (e halfPublished) Unwrap() error { return e.error }
+
+const manifestAgain = 3
+
+// errMissing is a file the release doesn't have.
+var errMissing = errors.New("404 Not Found")
+
+// pause waits Setup.Again; false when the app is closing.
+func (w *worker) pause() bool {
+	select {
+	case <-w.m.ctx.Done():
+		return false
+	case <-time.After(w.m.s.Again):
+		return true
+	}
+}
+
 // fetchManifest asks for the manifest with the last ETag and takes a new one only signed,
 // and no older than the one it has.
 func (w *worker) fetchManifest() error {
@@ -406,6 +435,9 @@ func (w *worker) fetchManifest() error {
 		logf("the manifest hasn't changed")
 		return nil
 	}
+	if resp.StatusCode == http.StatusNotFound {
+		return halfPublished{fmt.Errorf("the manifest: %w", errMissing)}
+	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("the manifest: %s", resp.Status)
 	}
@@ -414,10 +446,16 @@ func (w *worker) fetchManifest() error {
 		return fmt.Errorf("the manifest: %v", err)
 	}
 	sig, err := w.get("manifest.json.sig", 1<<10)
+	if errors.Is(err, errMissing) {
+		return halfPublished{err}
+	}
 	if err != nil {
 		return err
 	}
 	man, err := Verify(w.m.s.Key, b, sig)
+	if errors.Is(err, errNotSigned) {
+		return halfPublished{err}
+	}
 	if err != nil {
 		return err
 	}
@@ -532,6 +570,9 @@ func (w *worker) get(file string, limit int64) ([]byte, error) {
 		return nil, fmt.Errorf("%s: %v", file, err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("%s: %w", file, errMissing)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%s: %s", file, resp.Status)
 	}
