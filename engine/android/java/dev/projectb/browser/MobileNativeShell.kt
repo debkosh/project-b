@@ -251,7 +251,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         incoming.setPadding(dp(14), 0, dp(14), 0)
         incoming.visibility = INVISIBLE
         incoming.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        pill.addView(incoming, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        // As wide as its name, up to the pill's: as wide as the pill, its name at its start
+        // was off the pill's left until the swipe had gone the pill's whole width.
+        pill.addView(incoming, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         pill.addView(progress, LayoutParams(0, dp(2), Gravity.BOTTOM or Gravity.START).apply { bottomMargin = dp(4) })
         pill.clipToOutline = true
         // The pill is 40dp; the field in it and its Clear reach the bar's 48dp, as the web
@@ -1835,7 +1837,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                     if (incoming.visibility != VISIBLE) incoming.setTextColor(palette.muted)
                     incoming.text = nameOf(next)
                     incoming.visibility = VISIBLE
-                    incoming.translationX = (if (d < 0) pill.width else -pill.width) + side
+                    // From the left it starts its own width off, which is its name's, measured now:
+                    // its layout comes a frame after its text.
+                    val wide = minOf(pill.width.toFloat(), incoming.paint.measureText(incoming.text.toString()) + incoming.paddingLeft + incoming.paddingRight)
+                    incoming.translationX = (if (d < 0) pill.width.toFloat() else -wide) + side
                     incoming.alpha = minOf(1f, abs(d) / dpf(48))
                 } else {
                     incoming.visibility = INVISIBLE
