@@ -140,6 +140,11 @@ guide has the rules every feature follows.
   keyboard goes; it comes up only for Search tabs, and a new address starts from +, a new tab.
   2026-12-08: "when in tabs page why current url and editing allowed which doesnot make sense
   right"; the look, ux.
+- **Starting on a new tab brings up no keyboard.** The app opened to an empty tab shows the new
+  tab whole, with its frequently visited sites, its Downloads row and the bar's +; the address
+  takes the keyboard only when tapped. The keyboard would cover what the new tab is there to
+  offer, and the + hides while the address is edited. 2026-12-15, the native shell focused the
+  address there and the web shell didn't: "you pick"; ux.
 - **A page Android ended in the background just reloads.** Coming back to it shows the normal
   loading look and nothing else: no notice, no toast, no "Reloaded" line, so the page seems to
   have stayed, as Chrome on Android does. Until the first paint, the empty page area takes the
