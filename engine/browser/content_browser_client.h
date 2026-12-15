@@ -65,6 +65,12 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
       scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner,
       bool is_for_network_service) override;
 
+  // A page a service worker opens, as clients.openWindow does from a notification's click: a
+  // tab in the worker's own workspace.
+  void OpenURL(content::SiteInstance* site_instance,
+               const content::OpenURLParams& params,
+               base::OnceCallback<void(content::WebContents*)> callback) override;
+
  private:
   std::unique_ptr<content::BrowserMainParts> CreateBrowserMainParts(
       bool is_integration_test) override;

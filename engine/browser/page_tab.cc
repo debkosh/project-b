@@ -784,7 +784,7 @@ content::WebContents* PageTab::AddNewContents(
   }
   Engine* engine = Engine::Get();
   PageTab* tab = nullptr;
-  if (engine->WorkspaceOf(new_contents.get()) == workspace_) {
+  if (engine->WorkspaceOf(new_contents->GetSiteInstance()) == workspace_) {
     tab = engine->AdoptTab(std::move(new_contents));
   } else {
     new_contents.reset();

@@ -1347,14 +1347,13 @@ PageTab* Engine::CreateInternalTab() {
 }
 
 PageTab* Engine::AdoptTab(std::unique_ptr<content::WebContents> contents) {
-  const std::string workspace = WorkspaceOf(contents.get());
+  const std::string workspace = WorkspaceOf(contents->GetSiteInstance());
   return Add(std::move(contents), workspace);
 }
 
-std::string Engine::WorkspaceOf(content::WebContents* contents) const {
+std::string Engine::WorkspaceOf(content::SiteInstance* site) const {
   const content::StoragePartitionConfig& partition =
-      browser_context_->GetStoragePartition(contents->GetSiteInstance())
-          ->GetConfig();
+      browser_context_->GetStoragePartition(site)->GetConfig();
   return partition.partition_domain() == kWorkspaceDomain
              ? partition.partition_name()
              : std::string();

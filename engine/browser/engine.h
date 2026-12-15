@@ -19,6 +19,7 @@
 
 namespace content {
 class BrowserContext;
+class SiteInstance;
 class StoragePartition;
 class WebContents;
 }  // namespace content
@@ -176,7 +177,7 @@ class Engine {
   PageTab* AdoptTab(std::unique_ptr<content::WebContents> contents);
   // The workspace a page is in, by the partition content made it in: Go's id for one, or
   // "" for the profile's own storage.
-  std::string WorkspaceOf(content::WebContents* contents) const;
+  std::string WorkspaceOf(content::SiteInstance* site) const;
   // The workspace a tab the engine makes on its own goes in, one a client of the
   // debugging port or an extension asks for: the first in the profile's list, as Go says.
   void SetFirstWorkspace(const std::string& workspace);
