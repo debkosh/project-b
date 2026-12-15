@@ -1,0 +1,158 @@
+// Sites installed as apps (docs/web-apps.md), on the mock: the question in each desktop shell,
+// with the site's icon and with one drawn when it doesn't load; the tab going on in the app's
+// own window; that window's bar, on the app's site and on another's, its Downloads button and
+// its menu; removing; and Settings, Apps. Pictures of each, light and dark, for ux.
+
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+const lib = require('./lib.cjs');
+
+const { check, fire, regions, settle, until } = lib;
+const site = 'https://recipes.example/';
+
+async function shots(page, what) {
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await settle(page);
+    await page.screenshot({ path: path.join(lib.out, `web-apps-${what}-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+}
+
+// The icon the site has: a white plate on orange, 512px.
+const drawIcon = (page) =>
+  page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 512;
+    const pen = c.getContext('2d');
+    pen.fillStyle = '#c2410c';
+    pen.fillRect(0, 0, 512, 512);
+    pen.fillStyle = '#fff';
+    pen.arc(256, 256, 130, 0, 7);
+    pen.fill();
+    return c.toDataURL('image/png');
+  });
+
+// A new profile's first window in shell id, its tab on the site, which offers itself.
+async function offering(browser, id, icon) {
+  for (const f of ['webapps.json', 'webapps']) fs.rmSync(path.join(lib.profile, f), { recursive: true, force: true });
+  await lib.start([`-use=${id}`]);
+  const w = await lib.openWindow(browser);
+  await until(async () => (await regions()).active);
+  const tab = (await regions()).active;
+  await fire('navigate', site, { tab });
+  await until(async () => {
+    const t = (await regions()).tabs.find((x) => x.id === tab);
+    return t?.url === site && !t.loading;
+  });
+  const url = icon ?? (await drawIcon(w.page));
+  await fire('manifest', JSON.stringify({
+    Page: site, ID: site, Name: 'Recipes', Start: site, StartGiven: true, Scope: site, Display: 'standalone', Theme: '#c2410c',
+    Icons: [{ URL: url, Size: 512, Plain: true }],
+  }), { tab });
+  return { w, tab };
+}
+
+const question = (w, name = 'Recipes') => w.ui.getByRole('dialog', { name: `Install ${name}?` });
+
+async function end(w, id) {
+  check(`${id}: no errors in the window`, w.errors.length === 0, w.errors.join(' | '));
+  await w.page.close();
+}
+
+// The question in one shell: it shows, Escape and Cancel take it away and install nothing.
+async function asks(browser, id) {
+  const { w } = await offering(browser, id);
+  await fire('menu', 'app.install');
+  const ask = question(w);
+  check(`${id}: Install asks, with the site's icon`, (await until(() => ask.isVisible())) && (await until(async () => (await ask.locator('img.icon').count()) === 1)));
+  check(`${id}: the name is in the field, selected`, await until(() => ask.getByLabel('Name').evaluate((f) => f.value === 'Recipes' && document.activeElement === f && f.selectionEnd - f.selectionStart === 7)));
+  check(`${id}: with the site under it and no workspace, as there is one`, (await ask.locator('.where').innerText()) === 'recipes.example');
+  await shots(w.page, `${id}-install`);
+  await w.page.keyboard.press('Escape');
+  check(`${id}: Escape takes it away`, await until(async () => (await ask.count()) === 0));
+  await fire('menu', 'app.install');
+  await until(() => ask.isVisible());
+  await ask.getByLabel('Name').fill('  ');
+  check(`${id}: with no name it can't be installed`, await ask.getByRole('button', { name: 'Install', exact: true }).isDisabled());
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  check(`${id}: Cancel takes it away, and nothing is installed`, (await until(async () => (await ask.count()) === 0)) && !fs.existsSync(path.join(lib.profile, 'webapps.json')));
+  await end(w, id);
+  await lib.stop();
+}
+
+async function theApp(browser) {
+  const { w, tab } = await offering(browser, 'pbshell', 'gone:icon');
+  await fire('menu', 'app.install');
+  const ask = question(w);
+  check('with no icon from the site, one is drawn and Install is on',
+    (await until(async () => (await ask.locator('img.icon[src^="data:image/png"]').count()) === 1)) && (await ask.getByRole('button', { name: 'Install', exact: true }).isEnabled()));
+  await shots(w.page, 'drawn-icon');
+  await ask.getByLabel('Name').fill('My Recipes');
+  await ask.getByRole('button', { name: 'Install', exact: true }).click();
+  check('Install opens a window', await until(async () => (await regions()).windows.length === 2));
+  const win = (await regions()).windows.find((x) => x !== 1);
+  const app = await lib.openWindow(browser, { window: win, viewport: { width: 1000, height: 680 } });
+  const here = () => regions({ window: win });
+  check('its page is the app page, with the tab itself in it', await until(async () => (await here()).shell === 'app' && (await here()).active === tab));
+  check('and the browser keeps a new tab', await until(async () => (await regions()).active !== tab && (await regions()).visible.length === 1));
+  const bar = app.ui.locator('header.bar');
+  check("the bar has the app's name and no address", (await until(() => bar.getByText('My Recipes', { exact: true }).isVisible())) && (await bar.locator('.host').count()) === 0);
+  await shots(app.page, 'window');
+
+  await fire('navigate', 'https://signin.example/', { tab });
+  check("on another site its address is under the name", await until(async () => (await bar.locator('.host').count()) === 1 && (await bar.locator('.host').innerText()) === 'signin.example'));
+  await shots(app.page, 'window-away');
+  await fire('navigate', 'http://signin.example/', { tab });
+  check('and Not secure is before it on http', await until(async () => (await bar.locator('.mark').count()) === 1 && (await bar.locator('.mark').innerText()).trim() === 'Not secure'));
+  await shots(app.page, 'window-not-secure');
+  await fire('navigate', site, { tab });
+  await until(async () => (await bar.locator('.host').count()) === 0);
+
+  const menu = app.ui.getByRole('menu', { name: 'My Recipes' });
+  await bar.getByRole('button', { name: 'Menu' }).click();
+  check('its menu has three items', (await until(() => menu.isVisible())) && (await menu.getByRole('menuitem').allInnerTexts()).map((s) => s.trim()).join('|') === 'Open in a tab|Site settings|Remove My Recipes…',
+    (await menu.getByRole('menuitem').allInnerTexts()).join('|'));
+  await shots(app.page, 'window-menu');
+  await app.page.keyboard.press('Escape');
+
+  await fire('badge', JSON.stringify({ Workspace: (await here()).tabs.find((t) => t.id === tab)?.workspace ?? '', URL: site, Count: 3 }));
+  check("the site's count is on the Dock icon", await until(async () => (await regions()).dockBadge === '3'), (await regions()).dockBadge);
+
+  // Settings, Apps, in the browser's window.
+  await lib.fire('menu', 'app.settings', { window: 1 });
+  const settings = w.settings;
+  await settings.getByRole('button', { name: /^Apps/ }).click();
+  const row = settings.locator('[data-app]');
+  check('Settings lists the app, with its site', (await until(() => row.isVisible())) && (await row.locator('.name').innerText()) === 'My Recipes' && (await row.locator('.secondary').innerText()) === 'recipes.example');
+  await shots(w.page, 'settings');
+  await row.getByRole('button', { name: 'Actions for My Recipes' }).click();
+  await settings.getByRole('menuitem', { name: 'Rename…' }).click();
+  await settings.getByRole('dialog', { name: 'Rename My Recipes' }).getByLabel('Name').fill('Recipes');
+  await settings.getByRole('button', { name: 'Save' }).click();
+  check("Rename renames it there and in its window", (await until(async () => (await row.locator('.name').innerText()) === 'Recipes')) && (await until(() => bar.getByText('Recipes', { exact: true }).isVisible())));
+
+  await bar.getByRole('button', { name: 'Menu' }).click();
+  await app.ui.getByRole('menuitem', { name: 'Remove Recipes…' }).click();
+  const remove = app.ui.getByRole('alertdialog', { name: 'Remove Recipes?' });
+  check('Remove asks, with one line', (await until(() => remove.isVisible())) && (await remove.locator('.words').innerText()) === 'You stay signed in to recipes.example.');
+  await shots(app.page, 'window-remove');
+  check("the app's window: no errors", app.errors.length === 0, app.errors.join(' | '));
+  await remove.getByRole('button', { name: 'Remove', exact: true }).click();
+  check('Removed, its window is gone and Settings has none',
+    (await until(async () => !(await regions()).windows.includes(win))) && (await until(async () => (await row.count()) === 0)) && (await settings.getByText('No apps yet.').isVisible()));
+  check('and its count with it', await until(async () => (await regions()).dockBadge === ''));
+  await shots(w.page, 'settings-none');
+  await app.page.close();
+  await end(w, 'the browser window');
+  await lib.stop();
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  for (const id of ['pbshell', 'arshell', 'fxshell', 'tmshell', 'mnshell']) await asks(browser, id);
+  await theApp(browser);
+  await browser.close();
+  await lib.done();
+})();

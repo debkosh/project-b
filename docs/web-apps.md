@@ -158,8 +158,11 @@ installed shows none. Counts last while Project B runs. Written, not yet run in 
 
 - **Go:** which manifests can be installed, what is in an app's scope, the list kept across a
   restart, and the session keeping the browser's windows while only an app was open.
-- **The mock:** the menu item, the question, the app window, another site and not secure, and
-  Settings, Apps, with an entry for each new screen in the catalogue.
+- **The mock:** `shell/e2e/web-apps.cjs`: the question in each desktop shell, with the site's icon
+  and a drawn one, the app's window, another site and not secure, and Settings, Apps, with an
+  entry for each new screen in the catalogue. Written, not yet run.
+- **The Mac's icon:** `oskit/launcher`'s tests make, rename and remove real ones in a folder of
+  their own, and check macOS reads and verifies them.
 - **Alerts, push and badges:** the web-features registry's rows for notifications, push, badge
   and badge-sw change with their probes, and a push is sent to a test site with its page closed.
 - **The real app:** a test site with a manifest and a service worker is installed, opened,
