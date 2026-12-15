@@ -78,6 +78,7 @@
 #include "net/base/auth.h"
 #include "net/http/http_response_headers.h"
 #include "project_b/engine/browser/dialogs.h"
+#include "project_b/engine/browser/storage_scope.h"
 
 #if BUILDFLAG(IS_MAC)
 #include "base/apple/bundle_locations.h"
@@ -506,6 +507,15 @@ void ContentBrowserClient::ConfigureNetworkContextParams(
 std::vector<base::FilePath>
 ContentBrowserClient::GetNetworkContextsParentDirectory() {
   return {CopyDir()};
+}
+
+content::StoragePartitionConfig ContentBrowserClient::GetStoragePartitionConfigForSite(
+    content::BrowserContext* browser_context,
+    const GURL& site) {
+  if (const content::StoragePartitionConfig* scoped = StorageScope::Current()) {
+    return *scoped;
+  }
+  return ContentBrowserClientHooks::GetStoragePartitionConfigForSite(browser_context, site);
 }
 
 // A binder that takes the receiver and drops it: the call goes nowhere, and the page that

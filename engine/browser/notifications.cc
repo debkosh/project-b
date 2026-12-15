@@ -3,13 +3,19 @@
 #include <set>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/notification_event_dispatcher.h"
+#include "content/public/browser/storage_partition.h"
+#include "content/public/common/persistent_notification_status.h"
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/browser/hooks.h"
+#include "project_b/engine/browser/storage_scope.h"
 #include "third_party/blink/public/common/notifications/platform_notification_data.h"
 #include "url/origin.h"
 
@@ -73,14 +79,41 @@ void Notifications::Click(const std::string& id) {
     owner->shown_.erase(it);
     auto* dispatcher = content::NotificationEventDispatcher::GetInstance();
     if (shown.persistent) {
-      dispatcher->DispatchNotificationClickEvent(owner->context_, id, shown.origin,
-                                                 std::nullopt, std::nullopt,
-                                                 base::DoNothing());
+      std::vector<content::StoragePartitionConfig> partitions;
+      owner->context_->ForEachLoadedStoragePartition(
+          [&](content::StoragePartition* p) { partitions.push_back(p->GetConfig()); });
+      owner->ClickIn(std::move(partitions), id, shown.origin);
     } else {
       dispatcher->DispatchNonPersistentClickEvent(id, base::DoNothing());
     }
     return;
   }
+}
+
+// Content doesn't say which workspace's service worker shows a notification, and keeps it in that
+// workspace's database, by an id no other one has (next_persistent_id_): the others answer that
+// they have none.
+void Notifications::ClickIn(std::vector<content::StoragePartitionConfig> left,
+                            const std::string& id,
+                            const GURL& origin) {
+  if (left.empty()) {
+    LOG(WARNING) << "notifications: no service worker's is " << id;
+    return;
+  }
+  const content::StoragePartitionConfig partition = left.back();
+  left.pop_back();
+  StorageScope scope(partition);
+  content::NotificationEventDispatcher::GetInstance()->DispatchNotificationClickEvent(
+      context_, id, origin, std::nullopt, std::nullopt,
+      base::BindOnce(
+          [](base::WeakPtr<Notifications> self,
+             std::vector<content::StoragePartitionConfig> left, const std::string& id,
+             const GURL& origin, content::PersistentNotificationStatus status) {
+            if (self && status == content::PersistentNotificationStatus::kDatabaseError) {
+              self->ClickIn(std::move(left), id, origin);
+            }
+          },
+          weak_factory_.GetWeakPtr(), std::move(left), id, origin));
 }
 
 void Notifications::DisplayNotification(

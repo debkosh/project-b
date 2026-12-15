@@ -21,6 +21,11 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
   ContentBrowserClient& operator=(const ContentBrowserClient&) = delete;
   ~ContentBrowserClient() override;
 
+  // The storage an event for a site's service worker is dispatched in (StorageScope).
+  content::StoragePartitionConfig GetStoragePartitionConfigForSite(
+      content::BrowserContext* browser_context,
+      const GURL& site) override;
+
   // Empty binders for the interfaces Chrome binds that pages ask for with no feature to
   // turn off, so a page that asks keeps its renderer: app badges, and view-source's line
   // wrap box. Their calls go nowhere.
