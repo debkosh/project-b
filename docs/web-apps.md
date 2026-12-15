@@ -3,8 +3,8 @@
 A design, 2026-12-15, agreed the same day. Written so far: the list of installed apps, reading
 what a page offers, the menu item and its question, the app's window, `--app=<id>`, the
 browser's windows kept while only an app is open, Settings, Apps, the Mac's icon, and badges on
-its Dock icon. Its Go tests pass. The engine's part passes the compiler's check of each file
-but is not built yet, and the pages have not been run. Not written yet: the icon on Linux and
+its Dock icon. Its Go tests pass, and `tools/check_web_apps.py` passed on the real Mac app on
+2026-12-15; Settings, Apps has run only on the mock. Not written yet: the icon on Linux and
 Android, and push. The owner asked for PWA support ("we need pwa support"), with few browser
 features in an app's window and all of what makes an app useful: alerts, push and badges.
 
@@ -90,8 +90,8 @@ the app's window (`tabs.MoveToApp`).
 
 **The page knows it runs as an app:** content asks for a page's display mode each time it sizes
 it, and Go answers `standalone` for a tab in an app's window (`core/cmd/lib/main.go`), so a site
-that hides its own "Get the app" line there does. To check in the real app: that a tab moved
-into the app's window hears it with no reload.
+that hides its own "Get the app" line there does. A tab moved into the app's window hears it with
+no reload (checked in the real app).
 
 **Opening one** is a start of Project B with `--profile` and `--app=<id>`. When the profile is
 running, the hand-over that carries addresses today (`core/instance`) carries the app's id too,
@@ -99,7 +99,7 @@ and the running copy opens the window or brings it to the front.
 
 | | The icon | To check first |
 |---|---|---|
-| Mac | Written (`oskit/launcher`): a small app in `~/Applications`, made and signed on the Mac as it is installed, whose script starts Project B with the profile and the app's id. Renaming makes it again; removing takes it away. A probe made this way opened with no warning on macOS 26 | That the real one opens Recipes, with Project B running and not, and still does after an update |
+| Mac | Written (`oskit/launcher`): a small app in `~/Applications`, made and signed on the Mac as it is installed, whose script starts Project B with the profile and the app's id. Renaming makes it again; removing takes it away. A probe made this way opened with no warning on macOS 26 | Its script, run as macOS runs it, opens the app with Project B running. Still to check: opened from Applications itself, with Project B running and not, and after an update |
 | Linux | The desktop's launcher portal (`DynamicLauncher`), which asks the person itself. The window's app id, one fixed name today, is set for each app's window | That GNOME and KDE show the app's icon for its window from inside the Flatpak |
 | Android | A pinned shortcut (`ShortcutManager.requestPinShortcut`), which Android asks about itself | That Back and pull to reload work with our bars gone |
 
@@ -164,7 +164,7 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
 **Badges.** Content hands a page's or a service worker's count to the engine's `BadgeService`
 (`engine/browser/badges.cc`), which tells Go the workspace, the address and the count
 (`PB_EVENT_BADGE`). Go gives it to the installed apps that address is of; a site that isn't
-installed shows none. Counts last while Project B runs. Written, not yet run in the real app.
+installed shows none. Counts last while Project B runs. On the Mac both pass in the real app.
 
 | | The count shows |
 |---|---|
@@ -183,9 +183,11 @@ installed shows none. Counts last while Project B runs. Written, not yet run in 
   their own, and check macOS reads and verifies them.
 - **Alerts, push and badges:** the web-features registry's rows for notifications, push, badge
   and badge-sw change with their probes, and a push is sent to a test site with its page closed.
-- **The real app:** a test site with a manifest and a service worker is installed, opened,
-  opened again offline, and removed. Offline use is Chromium's and should work already, but
-  nothing tests it today.
+- **The real app on the Mac:** `tools/check_web_apps.py`, in `tools/test.sh app`: a test site with
+  a manifest and a service worker is installed, goes to another site and back, counts on the
+  Dock, is opened again by its icon's script, opens alone and offline, and is removed. It puts one
+  app in `~/Applications` and takes it away. Passed 2026-12-15, 31 checks. The icon opened from
+  Applications, how it looks and the Dock are for a desktop.
 
 ## Order
 

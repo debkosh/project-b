@@ -212,6 +212,8 @@ app() {
     built extensions && need_store app && need_go app
     run "the real app through its driver" python3 tools/drive_first_app.py
     run "the real app through ChromeDriver" python3 tools/drive_chromedriver.py
+    # It puts an app of its own in ~/Applications, and takes it away.
+    [ "$(uname)" != Darwin ] || run "a site installed as an app" env PB_BIN="$BIN" python3 tools/check_web_apps.py
     if built extensions; then
         run "extensions in the real app" env PB_BIN="$BIN" python3 tools/drive_extensions.py
     else
