@@ -3,6 +3,9 @@ import { computed, ref } from 'vue';
 import ContextMenu from '@/ui/ContextMenu.vue';
 import Downloads from '@/ui/Downloads.vue';
 import WindowButtons from '@/ui/WindowButtons.vue';
+// The menu's card and rows, which the shells have with the RowMenus they draw. Before
+// PasswordOffer's styles, which set it apart (App.vue imports that after this).
+import '@/ui/RowMenu.vue';
 import { hostName } from '@/names.js';
 import { activeTab, controlSpace as controls, focusPage, send, state } from '@/sdk/vue.js';
 import { siteMark } from '@/sdk/sites.js';
