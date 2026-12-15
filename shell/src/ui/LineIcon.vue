@@ -28,6 +28,7 @@ const paths = {
   copy: 'M9 9h10.5v10.5H9zM15 9V4.5H4.5V15H9',
   edit: 'M5 19l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L9 18zM13.5 7.5l3 3',
   tab: 'M4 6h16v13H4zM4 10h16',
+  install: 'M20 12.5V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h6.5M4 9.5h16M17.5 15.5v5M15 18h5',
 };
 </script>
 

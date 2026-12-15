@@ -77,6 +77,9 @@ export const state = reactive({
   workspaces: [],
   // The number of tabs open in each workspace, by its id; one with none isn't in it.
   workspaceTabs: {},
+  // The sites installed as apps, each {id, name, site, workspace, icon}, icon an address to
+  // draw, in the order they were installed (docs/web-apps.md).
+  apps: [],
   // Each site's settings, by origin: each {origin, settings}, a setting being {kind, title,
   // value}, value 'allow' or 'block'.
   siteSettings: [],
@@ -202,6 +205,7 @@ export function connect() {
             profile: m.profile || null,
             workspaces: m.workspaces,
             workspaceTabs: m.workspaceTabs,
+            apps: m.apps || [],
             siteSettings: m.siteSettings,
             sites: m.sites || [],
             passkeyCount: m.passkeyCount || 0,
@@ -282,6 +286,9 @@ export function connect() {
           break;
         case 'workspaces':
           state.workspaces = m.workspaces;
+          break;
+        case 'apps':
+          state.apps = m.apps;
           break;
         case 'workspaceTabs':
           state.workspaceTabs = m.workspaceTabs;

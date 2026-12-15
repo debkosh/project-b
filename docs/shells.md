@@ -47,6 +47,9 @@ the real app; "What the real app adds" lists the little the mock can't show.
 - Each shell builds into `shell/<id>/` beside the other pages, and loads at
   `chrome://shell/<id>/` in the real app and at `/shell/<id>/` on the mock. Nothing in the
   engine names a shell: it serves `chrome://shell/<id>/` from that folder.
+- **`app` is a folder there and no shell:** the page of an installed app's window
+  ([web-apps.md](web-apps.md)), the same whichever shell the profile uses. It speaks to Go as
+  a shell does, and isn't in the registry, so nobody can choose it.
 - Every shell speaks on the one channel, `shell`. Go doesn't know which shell is on the
   other end.
 - The shells: Standard (`pbshell`), the default and the reference shell (below); Curve
