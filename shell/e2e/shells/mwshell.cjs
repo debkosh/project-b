@@ -128,7 +128,7 @@ const H = 915;
   const shown = r.visible[0].rect;
   check('the page fills the window down to the toolbar', shown.x === 0 && shown.w === W && shown.y + shown.h === H - 48, JSON.stringify(shown));
   const pill = await field.boundingBox();
-  check('the address pill fills the bar beside the count and ⋯', pill.width > W - 140, JSON.stringify(pill));
+  check('the address pill fills the bar beside New tab, the count and ⋯', pill.width > W - 192, JSON.stringify(pill));
 
   // A first tab with nothing in it shows the new tab page, the keyboard down.
   check('the first, empty tab shows the new tab page, the keyboard down', await until(newTabPage));
@@ -1602,6 +1602,46 @@ const H = 915;
   await ui.getByRole('button', { name: 'Close Downloads' }).tap();
   check('its close closes it', await until(async () => !(await downloadsTab())));
 
+  // The bar's +: a new tab, made and shown; it goes while the address is edited. The new tab
+  // page has Downloads, one row under Recently closed while the list has anything, naming
+  // the latest file, and a tap opens the Downloads page.
+  const plusButton = ui.getByRole('button', { name: 'New tab', exact: true });
+  const tabsBeforePlus = (await regions()).tabs.length;
+  check('the bar has a New tab button, between the address and the tab count', await plusButton.isVisible() &&
+    (await plusButton.boundingBox()).x < (await tabsButton.boundingBox()).x);
+  await plusButton.tap();
+  check('which makes a new tab and shows it', await until(async () => (await regions()).tabs.length === tabsBeforePlus + 1 && await newTabPage()));
+  await field.tap();
+  check('while the address is edited, it goes, and the field has its room', await until(async () => !(await plusButton.isVisible())));
+  await shots('bar-editing');
+  await page.keyboard.press('Escape');
+  await until(() => plusButton.isVisible());
+  const dlRow = ui.getByRole('region', { name: 'New tab' }).getByRole('button', { name: /^Downloads/ });
+  check('the new tab has a Downloads row, naming the latest file', await until(async () => (await dlRow.innerText()).includes('report.pdf')), await dlRow.innerText().catch(() => ''));
+  await shots('new-tab-downloads');
+  await dlRow.tap();
+  check('a tap on it opens the Downloads page', await until(async () => (await downloadsTab())?.id === (await regions()).active));
+  await ui.getByRole('button', { name: 'Close Downloads' }).tap();
+  await until(async () => !(await downloadsTab()));
+  // A running one is what the row names, over the latest, with how far it has got: a long
+  // name is cut, its percent whole after it.
+  const running = 'a-long-name-for-a-running-download-of-2026.zip';
+  await fire('download', `https://example.com/files/${running}`);
+  await fire('downloadsStall');
+  await plusButton.tap();
+  check('while a download runs, the row names it', await until(async () => (await dlRow.innerText()).includes(running)), await dlRow.innerText().catch(() => ''));
+  const shownPercent = await dlRow.evaluate((row) => {
+    const percent = [...row.querySelectorAll('span')].find((s) => /^ · \d+%$/.test(s.textContent));
+    const file = [...row.querySelectorAll('span')].find((s) => s.textContent.endsWith('.zip') && !s.children.length);
+    if (!percent || !file) return { text: row.innerText };
+    const p = percent.getBoundingClientRect();
+    const r = row.getBoundingClientRect();
+    return { whole: percent.scrollWidth <= percent.clientWidth + 1 && p.right <= r.right && p.width > 0, cut: file.scrollWidth > file.clientWidth + 1, text: row.innerText };
+  });
+  check('a long one is cut, and its percent shows whole after it', shownPercent.whole === true && shownPercent.cut === true, JSON.stringify(shownPercent));
+  await shots('new-tab-download-running');
+  await fire('downloadsFail');
+
   // Find in page, from the menu: a bar in the toolbar's place, the keyboard in it, closed
   // by its × as by the back key. An empty tab has nothing to find in.
   await visit('example.com/find', 'https://example.com/find');
@@ -2049,7 +2089,9 @@ const H = 915;
   // A site's host too long for the pill is cut from its start, so its end, which names who owns
   // it, shows, and the path is hidden; a short one reads as it is, from the left. Both keep
   // their port at the end, the host isolated left to right inside the right-to-left box
-  // (docs/ux-guide.md, "The address at rest").
+  // (docs/ux-guide.md, "The address at rest"). On http, Not secure's words take the room a
+  // short host with a port needs in a phone's narrow bar: it is cut at its start too, its end
+  // and port whole, and a short one reads whole on https.
   const cut = () => w.shell().evaluate(() => {
     const c = document.querySelector('.address .address-shown .host');
     const t = c?.querySelector('bdi');
@@ -2065,9 +2107,15 @@ const H = 915;
   }), JSON.stringify(await cut()));
   await shots('pill-long-host-port');
   await visit('http://example.com:57020/a', 'http://example.com:57020/a');
-  check('a short one reads as it is, from the left, port and all', await until(async () => {
+  check('on http beside Not secure, a short one with a port is cut at its start alone, its end and port whole', await until(async () => {
     const c = await cut();
-    return c && c.text === 'example.com:57020' && c.fromLeft && !c.startCut;
+    return c && c.text === 'example.com:57020' && c.endShown && (c.startCut || c.fromLeft);
+  }), JSON.stringify(await cut()));
+  await shots('pill-http-port');
+  await visit('https://example.com/a', 'https://example.com/a');
+  check('a short one reads as it is, from the left', await until(async () => {
+    const c = await cut();
+    return c && c.text === 'example.com' && c.fromLeft && !c.startCut;
   }), JSON.stringify(await cut()));
 
   // A tab's picture is let go as the tab closes, so one on its way then fails to load, and
