@@ -1,6 +1,6 @@
 // The Mac's notifications (notify_darwin.h), through UNUserNotificationCenter.
 
-#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
 #import <UserNotifications/UserNotifications.h>
 
 #include "notify_darwin.h"
@@ -19,6 +19,12 @@ static void OnMain(dispatch_block_t block) {
 static BOOL HasBundle(void) {
   return NSBundle.mainBundle.bundleIdentifier != nil;
 }
+
+// What the person is asked to allow, all at once. macOS's question names all three whichever
+// are asked, and one added later to those allowed needs no second question; but the Dock shows
+// no badge of an app that never asked for them (a trial in the VM, 2026-12-15).
+static const UNAuthorizationOptions kAllowed =
+    UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge;
 
 static NSString* String(const char* s) {
   return [NSString stringWithUTF8String:s] ?: @"";
@@ -135,7 +141,7 @@ void oskit_notify_show(const char* id,
                                                                         trigger:nil];
   OnMain(^{
     UNUserNotificationCenter* center = Center();
-    [center requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionSound)
+    [center requestAuthorizationWithOptions:kAllowed
                           completionHandler:^(BOOL granted, NSError* error) {
                             if (!granted) {
                               return;
@@ -160,6 +166,25 @@ void oskit_notify_remove(const char* id) {
   OnMain(^{
     [Center() removeDeliveredNotificationsWithIdentifiers:ids];
     [Center() removePendingNotificationRequestsWithIdentifiers:ids];
+  });
+}
+
+void oskit_notify_badge(const char* label) {
+  NSString* text = String(label);
+  OnMain(^{
+    // The label wanted now: an answer may come long after the label that asked has changed.
+    static NSString* wanted;
+    wanted = text.length ? text : nil;
+    if (!wanted || !HasBundle()) {
+      NSApp.dockTile.badgeLabel = wanted;
+      return;
+    }
+    [Center() requestAuthorizationWithOptions:kAllowed
+                            completionHandler:^(BOOL granted, NSError* error) {
+                              OnMain(^{
+                                NSApp.dockTile.badgeLabel = wanted;
+                              });
+                            }];
   });
 }
 

@@ -79,6 +79,9 @@ func (a *android) Remove(id string) {
 	jni.Do(func(env unsafe.Pointer) { C.oskit_notify_remove((*C.JNIEnv)(env), c) })
 }
 
+// SetBadge: a launcher draws its own from the notes shown.
+func (a *android) SetBadge(string) {}
+
 func (a *android) OnClick(clicked func(id, action string)) { a.clicks.set(clicked) }
 
 // oskitNotifyClicked is a tap on a note or its button, on the main thread.
