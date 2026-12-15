@@ -2,7 +2,6 @@ package webapps
 
 import (
 	"os"
-	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -94,13 +93,23 @@ func TestAnAppHasTheAddressesOfItsScope(t *testing.T) {
 	}
 }
 
+// png is an icon saved for an app about to be installed.
+func png(t *testing.T, m *Manager) string {
+	t.Helper()
+	icon := m.NewIconPath("1")
+	if err := os.WriteFile(icon, []byte("png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return icon
+}
+
 func TestTheListIsKeptAcrossARestart(t *testing.T) {
 	dir := t.TempDir()
 	m := New(dir)
 	changes := 0
 	m.OnChanged(func() { changes++ })
-	main := m.Install(recipes(), "", "")
-	work := m.Install(recipes(), "ab12", " Work recipes ")
+	main := m.Install(recipes(), "", "", png(t, m))
+	work := m.Install(recipes(), "ab12", " Work recipes ", png(t, m))
 	if main.ID == work.ID || main.Name != "Recipes" || work.Name != "Work recipes" {
 		t.Fatalf("installed %+v and %+v", main, work)
 	}
@@ -127,13 +136,10 @@ func TestTheListIsKeptAcrossARestart(t *testing.T) {
 
 func TestRemoveTakesTheIconToo(t *testing.T) {
 	m := New(t.TempDir())
-	a := m.Install(recipes(), "", "")
+	a := m.Install(recipes(), "", "", png(t, m))
 	icon := m.IconPath(a.ID)
-	if err := os.MkdirAll(filepath.Dir(icon), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(icon, []byte("png"), 0o600); err != nil {
-		t.Fatal(err)
+	if b, err := os.ReadFile(icon); err != nil || string(b) != "png" {
+		t.Fatalf("its icon is %q, %v", b, err)
 	}
 	m.Remove(a.ID)
 	if _, ok := m.Get(a.ID); ok || len(m.List()) != 0 {
