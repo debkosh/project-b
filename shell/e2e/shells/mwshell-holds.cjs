@@ -127,6 +127,8 @@ const H = 915;
   // third as fast past 40px, where it is armed: the count is pressed; back short, it isn't,
   // and let go short, nothing opens (docs/ux-guide.md, "Swipes and drags").
   const count = await tabsButton.boundingBox();
+  // Where the field rests, for the tap after the swipes to wait for.
+  const fieldHome = await field.boundingBox();
   const bar = ui.locator('.toolbar');
   const pressed = () => tabsButton.evaluate((e) => e.classList.contains('on'));
   await page.mouse.move(count.x + count.width / 2, count.y + count.height / 2);
@@ -142,9 +144,12 @@ const H = 915;
   await drag(count.x + count.width / 2, count.y + count.height / 2, 0, -120);
   check('a swipe up along the bar opens the switcher', await until(() => switcher.isVisible()));
   await page.keyboard.press('Escape');
-  await until(async () => !(await switcher.isVisible()));
-  // The bar eases home from its rise over --motion; a tap before it is there can miss the field.
-  await until(async () => !((await bar.getAttribute('style')) || '').includes('translate'));
+  check('Escape closes it', await until(async () => !(await switcher.isVisible())));
+  // The bar eases home from its rise: its style clears as it starts, and under load it was
+  // still drawn 67px up when the tap came, so the tap missed the field and, tried again, became
+  // a hold (gate-bt, 2026-12-15). Where the field is drawn, not the style, says it is home.
+  check('and the bar is home, the field where it rests', await until(async () => Math.abs((await field.boundingBox()).y - fieldHome.y) < 1),
+    JSON.stringify({ home: fieldHome.y, now: (await field.boundingBox()).y }));
 
   // The page's row while editing: a tap puts the whole address back, the caret at its end,
   // after Clear too, and so does its Edit.
