@@ -644,8 +644,8 @@ func (e *nativeEngine) Post(fn func()) {
 
 var (
 	native *nativeEngine
-	// What the adapter tells Go: its events, and content's hooks, which nothing in the app
-	// subscribes to.
+	// What the adapter tells Go: its events, and content's hooks, of which the app answers
+	// one (GetDisplayMode, startProfile).
 	events  *abi.Events
 	hooks   *content.Hooks
 	list    *profiles.Manager
@@ -872,6 +872,10 @@ func startProfile(c profiles.Choice) {
 		Languages:    languages(),
 	})
 	events.Listen(theApp)
+	// A page in an installed app's window is told it runs as an app; elsewhere content answers.
+	hooks.Delegate.AnswerGetDisplayMode(func(tab, _ content.WebContents) (content.DisplayMode, bool) {
+		return content.DisplayModeStandalone, theApp.Tabs.AppIn(theApp.Tabs.WindowOf(engine.TabID(tab.ID))) != ""
+	})
 	owner.Serve(func(s instance.Start) {
 		native.Post(func() {
 			if s.App == "" || !theApp.OpenApp(s.App) {
