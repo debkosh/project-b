@@ -1383,7 +1383,8 @@ const H = 915;
       w.addEventListener(type, (e) => w.__heard.push(`${type}:${e.pointerType || ''}@${Math.round(w.performance.now() - t0)}`), true);
     }
   });
-  const heard = () => dlBar.evaluate((el) => el.ownerDocument.defaultView.__heard.join(' ')).catch(() => '(bar gone)');
+  // Read from the shell's window, not through the bar, which may be gone by then.
+  const heard = () => w.shell().evaluate(() => (window.__heard || []).join(' ')).catch((e) => `(unread: ${e.message.split('\n')[0]})`);
   await page.mouse.move(held.x + 64, held.y + 24);
   await page.mouse.down();
   check('its name whole, with no word Downloading', !(await dlBar.innerText()).includes('Downloading') &&
@@ -1402,8 +1403,11 @@ const H = 915;
   const through = { shown: await dlBar.isVisible(), said: (await barSaid()).at(-1), heard: await heard() };
   check('held through the pictures, the bar is still there', through.shown, JSON.stringify(through));
   await page.mouse.up();
+  // Gone at the lift, what took it: the news' time, a tap on its name (the Downloads page), or a
+  // sheet over it, which hides it.
   check('let go, it is still there, with Pause', await until(() => dlBar.getByRole('button', { name: 'Pause' }).isVisible(), 1000),
-    JSON.stringify({ shown: await dlBar.isVisible(), said: (await barSaid()).at(-1), heard: await heard() }));
+    JSON.stringify({ shown: await dlBar.isVisible(), said: (await barSaid()).at(-1), heard: await heard(), page: (await active())?.page,
+      sheet: await w.shell().evaluate(() => [...document.querySelectorAll('[role=dialog]')].map((d) => d.getAttribute('aria-label'))) }));
   // Held, Pause shows its name, as Android's tooltip, and the lift doesn't press it: the bar
   // stays, where a press would put it away.
   const pauseBox = await dlBar.getByRole('button', { name: 'Pause' }).boundingBox();
