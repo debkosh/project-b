@@ -398,6 +398,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Shell.AddPart(a.thumbs.shellPart())
 	a.Shell.AddPart(a.bookmarksShellPart(e))
 	a.Shell.AddPart(a.menus.shellPart())
+	a.Shell.AddPart(a.WebApps.shellPart())
 	// Every action a shell can run by name, for a shell that lists them, as Curve's
 	// Command Bar does.
 	a.Shell.AddPart(shell.Part{

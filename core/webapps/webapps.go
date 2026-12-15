@@ -157,6 +157,16 @@ func (m *Manager) path() string { return filepath.Join(m.dir, "webapps.json") }
 // IconPath is where the icon of the app called id is kept, a PNG.
 func (m *Manager) IconPath(id string) string { return filepath.Join(m.dir, "webapps", id+".png") }
 
+// NewIconPath is where to save the icon of an app about to be installed, by a name of the
+// caller's, in a folder made here. Install moves it.
+func (m *Manager) NewIconPath(name string) string {
+	dir := filepath.Join(m.dir, "webapps")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		timeline.Errorf("webapps: %v", err)
+	}
+	return filepath.Join(dir, "new-"+name+".png")
+}
+
 // OnChanged calls f whenever the list changes.
 func (m *Manager) OnChanged(f func()) { m.onChanged = append(m.onChanged, f) }
 
@@ -181,15 +191,18 @@ func (m *Manager) Installed(manifestID, workspace string) (App, bool) {
 }
 
 // Install adds the app of a manifest to the list, for a workspace, under name, or under the
-// manifest's own for "". The caller has checked it is Installable and not Installed, and saves
-// its icon at IconPath.
-func (m *Manager) Install(f engine.Manifest, workspace, name string) App {
+// manifest's own for "", and takes the PNG at icon as its icon. The caller has checked it is
+// Installable and not Installed.
+func (m *Manager) Install(f engine.Manifest, workspace, name, icon string) App {
 	if name = strings.TrimSpace(name); name == "" {
 		name = NameOf(f)
 	}
 	b := make([]byte, 8)
 	rand.Read(b)
 	a := App{ID: hex.EncodeToString(b), ManifestID: f.ID, Workspace: workspace, Name: name, Start: f.Start, Scope: f.Scope}
+	if err := os.Rename(icon, m.IconPath(a.ID)); err != nil {
+		timeline.Errorf("webapps: %s's icon: %v", a.Name, err)
+	}
 	m.list = append(m.list, a)
 	m.changed()
 	return a
