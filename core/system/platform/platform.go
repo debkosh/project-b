@@ -9,11 +9,13 @@ package platform
 import "C"
 
 import (
+	"github.com/debkosh/project-b/oskit/launcher"
 	"github.com/debkosh/project-b/oskit/media"
 	"github.com/debkosh/project-b/oskit/notify"
 	"github.com/debkosh/project-b/oskit/open"
 
 	"projectb/system"
+	"projectb/timeline"
 )
 
 // System is this OS's system.System. There is one, as there is one OS: New returns it.
@@ -24,6 +26,8 @@ type System struct {
 	opener open.Opener
 	// media is the OS's own camera and microphone permission (oskit/media).
 	media media.Media
+	// launchers are the icons of installed sites (oskit/launcher).
+	launchers launcher.Launchers
 	// checks are the checks of the person the OS has not answered, by the number that
 	// crosses with its answer, and lastCheck the last number given. Main thread.
 	checks    map[int32]func(system.Verdict)
@@ -33,12 +37,17 @@ type System struct {
 	lastScan int32
 }
 
-var the = &System{notes: notify.New(), opener: open.New(), media: media.New()}
+var the = &System{notes: notify.New(), opener: open.New(), media: media.New(), launchers: launcher.New("dev.projectb.browser", launcherFailed)}
 
 var _ system.System = the
 
 // New is this OS's system.System.
 func New() *System { return the }
+
+func launcherFailed(err error) { timeline.Errorf("launcher: %v", err) }
+
+func (s *System) SetLauncher(l launcher.Entry) { s.launchers.Set(l) }
+func (s *System) RemoveLauncher(id string)     { s.launchers.Remove(id) }
 
 func (s *System) NotificationsAllowed() bool { return s.notes.Allowed() }
 

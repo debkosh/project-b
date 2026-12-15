@@ -7,6 +7,8 @@ package mocksystem
 import (
 	"sync"
 
+	"github.com/debkosh/project-b/oskit/launcher"
+
 	"projectb/crash"
 	"projectb/system"
 )
@@ -25,13 +27,15 @@ type System struct {
 	// mediaOS is MediaOS's answer, and mediaRefused the kinds the OS refuses, as the person
 	// refused them; mediaAsked is each AskMedia's kinds, mediaOpened OpenMediaSettings's, and
 	// returned OnMediaReturn's func.
-	mediaOS       string
-	mediaRefused  map[string]bool
-	mediaAsked    [][]string
-	mediaOpened   []string
-	returned      func()
-	stale         bool // IsDefaultBrowser reads the OS's choice at start only
-	allowed       bool
+	mediaOS      string
+	mediaRefused map[string]bool
+	mediaAsked   [][]string
+	mediaOpened  []string
+	returned     func()
+	stale        bool // IsDefaultBrowser reads the OS's choice at start only
+	allowed      bool
+	// Launchers are the icons SetLauncher was given.
+	Launchers     *launcher.Fake
 	dock          string
 	opened, shown []string
 	// gone are the files FileExists says aren't there: Delete's.
@@ -67,7 +71,7 @@ var _ system.System = (*System)(nil)
 
 // New is a fake whose answers run through post, the mock engine's Post.
 func New(post func(func())) *System {
-	return &System{post: post, asked: map[string]int{}}
+	return &System{post: post, asked: map[string]int{}, Launchers: launcher.NewFake()}
 }
 
 // Dismiss makes every question from now on end unanswered, as a person who closes the sheet
@@ -77,6 +81,9 @@ func (s *System) Dismiss(on bool) {
 	defer s.mu.Unlock()
 	s.dismiss = on
 }
+
+func (s *System) SetLauncher(l launcher.Entry) { s.Launchers.Set(l) }
+func (s *System) RemoveLauncher(id string)     { s.Launchers.Remove(id) }
 
 func (s *System) OpenFile(path string) {
 	s.mu.Lock()
