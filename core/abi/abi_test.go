@@ -15,6 +15,7 @@ type recorder struct {
 	got        []string
 	answer     engine.Navigation
 	fullScreen bool
+	manifests  []engine.Manifest
 }
 
 func (r *recorder) note(format string, args ...any) {
@@ -76,6 +77,9 @@ func (r *recorder) FolderChosen(w engine.WindowID, path string) {
 }
 func (r *recorder) AppLink(tab engine.TabID, url string) { r.note("app link %d %s", tab, url) }
 func (r *recorder) Fetched(f engine.Fetched)             { r.note("fetched %d %d", f.ID, f.Outcome) }
+func (r *recorder) ManifestChanged(tab engine.TabID, m engine.Manifest) {
+	r.manifests = append(r.manifests, m)
+}
 func (r *recorder) ImageSaved(path string, ok bool) {
 	r.note("image saved %s %v", path, ok)
 }

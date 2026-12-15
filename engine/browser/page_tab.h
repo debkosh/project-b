@@ -8,11 +8,13 @@
 #include <string>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page_manifest_manager.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/common/referrer.h"
 #include "net/cert/x509_certificate.h"
@@ -97,11 +99,15 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
       content::RenderWidgetHost* render_widget_host) override;
   void PrimaryMainFrameRenderProcessGone(
       base::TerminationStatus status) override;
+  void PrimaryPageChanged(content::Page& page) override;
   void DidUpdateFaviconURL(
       content::RenderFrameHost* render_frame_host,
       const std::vector<blink::mojom::FaviconURLPtr>& candidates,
       blink::mojom::FaviconUpdateReason reason) override;
 
+  // Hands Go the manifest the page shown names (docs/web-apps.md), as PB_EVENT_MANIFEST. One
+  // that can't be read, Go isn't told of.
+  void OnManifest(const content::PageManifestManager::ManifestResult& manifest);
   // Fetches the best of the page's icon candidates and hands it to Go as a PNG data
   // URL, or "" when there is none to show.
   void FetchFavicon(const std::vector<blink::mojom::FaviconURLPtr>& candidates);
@@ -214,6 +220,9 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
   std::unique_ptr<content::WebContents> contents_;
   // Counts favicon fetches, so a slow one for an earlier page is dropped.
   int favicon_request_ = 0;
+  // The manifests the page shown names, and whether Go has one for it.
+  base::CallbackListSubscription manifests_;
+  bool manifest_told_ = false;
   // Counts the copies asked for, so only the newest is kept; revision counts those kept.
   int thumbnail_request_ = 0;
   int64_t thumbnail_revision_ = 0;

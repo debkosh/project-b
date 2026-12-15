@@ -1,6 +1,8 @@
 # Web apps: installing a site
 
-A design, 2026-12-15, agreed the same day, not built yet. The owner asked for PWA support
+A design, 2026-12-15, agreed the same day. Built so far, in Go and the engine's source: the
+list of installed apps, reading what a page offers, and installing it with its icon. The engine's
+part is not compiled yet, and nothing of it shows in the app. The owner asked for PWA support
 ("we need pwa support"), with few browser features in an app's window and all of what makes an
 app useful: alerts, push and badges.
 
@@ -62,13 +64,13 @@ app useful: alerts, push and badges.
 the manifest's id, name, start page, scope and workspace, and the icon beside it. It decides
 what can be installed, which window an app has, and whether an address is the app's own.
 
-**The engine adds one call,** for a tab's manifest and its icon. Content reads and parses the
-manifest (`Page::GetManifest`) and fetches the icon (`WebContents::DownloadImage`, as for
-favicons today). Two hooks Go already gets and doesn't use do the rest: `DidUpdateWebManifestURL`
-says a page has a manifest, and `GetDisplayMode` tells the page it runs as an app. Chrome's own
-install code (`chrome/browser/web_applications`) depends on Chrome's browser layer, which we
-don't link, so it is a reference only. Chromium marks `Page::GetManifest` as to be replaced by
-`PageManifestManager`: a line for [chromium-upgrade.md](chromium-upgrade.md).
+**The engine adds one event,** `PB_EVENT_MANIFEST`: the manifest of the page a tab shows, told as
+content reads it, and an empty one once the tab shows a page with none. Content's
+`PageManifestManager` fetches, parses and keeps it, also for a page gone back to. The icon comes
+by `save_image`, which fetches an image as the page would and writes a PNG. `GetDisplayMode`, a
+hook Go already gets, will tell the page it runs as an app. Chrome's own install code
+(`chrome/browser/web_applications`) depends on Chrome's browser layer, which we don't link, so it
+is a reference only.
 
 **An app's window is an ordinary window with one tab** and a page of its own in place of the
 shell, the same whichever shell the profile uses. `create_window` names the page a window

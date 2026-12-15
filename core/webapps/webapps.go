@@ -16,36 +16,9 @@ import (
 	"slices"
 	"strings"
 
+	"projectb/engine"
 	"projectb/timeline"
 )
-
-// Manifest is what a page's web app manifest says, as the engine read it: content's parser
-// has checked the addresses and put the standard's defaults where the site says nothing.
-type Manifest struct {
-	// ID tells the app from the others of its site, whatever else in the manifest changes.
-	ID        string
-	Name      string
-	ShortName string
-	// Start is the page the app opens at, and StartGiven whether the site named it, where
-	// otherwise it is the page the manifest was read on.
-	Start      string
-	StartGiven bool
-	// Scope is the address every page of the app's starts with.
-	Scope string
-	// Display is how the site asks to be shown: "standalone", "minimal-ui", "fullscreen" or
-	// "browser".
-	Display string
-	Icons   []Icon
-}
-
-// Icon is one of a manifest's icons. Size is the largest it says it has, its shorter side in
-// pixels, or 0 where it says none or any, as a drawing does.
-type Icon struct {
-	URL  string
-	Size int
-	// Plain says it is for showing as it is, and not only as a mask or in one colour.
-	Plain bool
-}
 
 // App is an installed site, as the file holds it.
 type App struct {
@@ -69,18 +42,18 @@ type file struct {
 // iconSize is the size the systems' largest icons are made from.
 const iconSize = 512
 
-// AppName is the name a manifest offers its app under: its name, or its short one.
-func (m Manifest) AppName() string {
+// NameOf is the name a manifest offers its app under: its name, or its short one.
+func NameOf(m engine.Manifest) string {
 	if n := strings.TrimSpace(m.Name); n != "" {
 		return n
 	}
 	return strings.TrimSpace(m.ShortName)
 }
 
-// Icon is the one an app's icon is made from: the smallest large enough, else the largest,
+// IconOf is the one an app's icon is made from: the smallest large enough, else the largest,
 // and one that says no size only where none does. "" when there is none to show as it is.
-func (m Manifest) Icon() string {
-	var best *Icon
+func IconOf(m engine.Manifest) string {
+	var best *engine.ManifestIcon
 	for i := range m.Icons {
 		c := &m.Icons[i]
 		if !c.Plain || c.URL == "" {
@@ -99,11 +72,10 @@ func (m Manifest) Icon() string {
 	return best.URL
 }
 
-// Installable says whether the page at u, whose manifest is m, offers itself as an app: it
-// came over https, or from this device, and its manifest names the app, the page it starts
+// Installable says whether the page m is of offers itself as an app: it came over https, or from this device, and its manifest names the app, the page it starts
 // at, an icon, and a way to show it that isn't a browser's tab.
-func Installable(u string, m Manifest) bool {
-	page, err := url.Parse(u)
+func Installable(m engine.Manifest) bool {
+	page, err := url.Parse(m.Page)
 	if err != nil || !trusted(page) {
 		return false
 	}
@@ -111,7 +83,7 @@ func Installable(u string, m Manifest) bool {
 	if err != nil || !m.StartGiven || !sameOrigin(page, start) {
 		return false
 	}
-	return m.ID != "" && m.AppName() != "" && m.Icon() != "" && slices.Contains([]string{"standalone", "minimal-ui", "fullscreen"}, m.Display)
+	return m.ID != "" && NameOf(m) != "" && IconOf(m) != "" && slices.Contains([]string{"standalone", "minimal-ui", "fullscreen"}, m.Display)
 }
 
 // trusted says whether a page at u has what an app needs a secure page for, its service
@@ -211,9 +183,9 @@ func (m *Manager) Installed(manifestID, workspace string) (App, bool) {
 // Install adds the app of a manifest to the list, for a workspace, under name, or under the
 // manifest's own for "". The caller has checked it is Installable and not Installed, and saves
 // its icon at IconPath.
-func (m *Manager) Install(f Manifest, workspace, name string) App {
+func (m *Manager) Install(f engine.Manifest, workspace, name string) App {
 	if name = strings.TrimSpace(name); name == "" {
-		name = f.AppName()
+		name = NameOf(f)
 	}
 	b := make([]byte, 8)
 	rand.Read(b)

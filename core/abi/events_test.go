@@ -172,12 +172,13 @@ func (r *adapterRecorder) FindReply(tab engine.TabID, request, matches, active i
 func (r *adapterRecorder) PageFullScreen(tab engine.TabID, on bool) {
 	r.note(fmt.Sprintf("full screen %d %v", tab, on))
 }
-func (r *adapterRecorder) Thumbnail(engine.TabID, int64)        {}
-func (r *adapterRecorder) FolderChosen(engine.WindowID, string) {}
-func (r *adapterRecorder) AppLink(engine.TabID, string)         {}
-func (r *adapterRecorder) ImageSaved(string, bool)              {}
-func (r *adapterRecorder) SecureDNSChecked(string, bool)        {}
-func (r *adapterRecorder) HostResolved(int64, []string, string) {}
+func (r *adapterRecorder) Thumbnail(engine.TabID, int64)                 {}
+func (r *adapterRecorder) FolderChosen(engine.WindowID, string)          {}
+func (r *adapterRecorder) AppLink(engine.TabID, string)                  {}
+func (r *adapterRecorder) ManifestChanged(engine.TabID, engine.Manifest) {}
+func (r *adapterRecorder) ImageSaved(string, bool)                       {}
+func (r *adapterRecorder) SecureDNSChecked(string, bool)                 {}
+func (r *adapterRecorder) HostResolved(int64, []string, string)          {}
 func (r *adapterRecorder) Fetched(f engine.Fetched) {
 	r.note(fmt.Sprintf("fetched %+v", f))
 }
@@ -400,5 +401,22 @@ func TestATabsHistoryReachesTheListener(t *testing.T) {
 	h.Dispatch(HistoryListed, pack(3, 1, `[{"url":"https://a.test/","title":"A"},{"url":"https://b.test/","title":""}]`))
 	if want := []string{"history 3 [{https://a.test/ A} {https://b.test/ }] at 1"}; !reflect.DeepEqual(r.got, want) {
 		t.Fatalf("got %v", r.got)
+	}
+}
+
+func TestAManifestCrossesWithItsIcons(t *testing.T) {
+	r := &recorder{}
+	h := New()
+	h.Listen(r)
+	h.Dispatch(ManifestChanged, pack(3, "https://a.test/p", "https://a.test/", "Recipes", "Cook", "https://a.test/home", true, "https://a.test/", "standalone",
+		"512 1 https://a.test/512.png\n0 0 https://a.test/mask.svg\n"))
+	h.Dispatch(ManifestChanged, pack(3, "", "", "", "", "", false, "", "", ""))
+	want := []engine.Manifest{{
+		Page: "https://a.test/p", ID: "https://a.test/", Name: "Recipes", ShortName: "Cook", Start: "https://a.test/home", StartGiven: true,
+		Scope: "https://a.test/", Display: "standalone",
+		Icons: []engine.ManifestIcon{{URL: "https://a.test/512.png", Size: 512, Plain: true}, {URL: "https://a.test/mask.svg"}},
+	}, {}}
+	if !reflect.DeepEqual(r.manifests, want) {
+		t.Fatalf("heard %+v", r.manifests)
 	}
 }
