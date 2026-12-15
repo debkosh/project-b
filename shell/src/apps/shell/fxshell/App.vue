@@ -7,6 +7,7 @@ import UpdateBar from './UpdateBar.vue';
 import FindBar from '@/ui/FindBar.vue';
 import MenuBar from '@/ui/MenuBar.vue';
 import NewTabSections from '@/ui/NewTabSections.vue';
+import InstallApp from '@/ui/InstallApp.vue';
 import PageDialog from '@/ui/PageDialog.vue';
 import PageMenu from '@/ui/PageMenu.vue';
 import PageNotice from '@/ui/PageNotice.vue';
@@ -42,6 +43,7 @@ watchEffect(() => setFrame(pageFull.value ? 0 : 4));
         <PageNotice v-if="activeTab.notice" v-shell :tab="activeTab" />
         <FindBar />
         <PageDialog />
+        <InstallApp :tab="state.active" />
       </div>
       <div v-show="!pageFull" class="edge side"></div>
     </div>
