@@ -57,13 +57,13 @@
 #include "project_b/engine/browser/site_features.h"
 #include "project_b/engine/common/block_rules.h"
 #include "project_b/engine/browser/hooks.h"
+#include "project_b/engine/browser/notifications.h"
 #include "project_b/engine/browser/page_tab.h"
 #include "project_b/engine/browser/permissions.h"
 #include "project_b/engine/buildflags/buildflags.h"
 #if BUILDFLAG(IS_ANDROID)
 #include "project_b/engine/android/passkeys_android.h"
 #else
-#include "project_b/engine/browser/notifications.h"
 #include "project_b/engine/browser/passkeys.h"
 #endif
 #include "project_b/engine/browser/secure_dns.h"
@@ -429,9 +429,7 @@ void CallExitPageFullScreen(int64_t tab) {
 
 void CallClickNotification(const char* id) {
   CheckMainThread();
-#if !BUILDFLAG(IS_ANDROID)  // A phone shows no page's notification yet.
   Notifications::Click(id);
-#endif
 }
 
 void CallAnswerPermission(uint32_t request, const int32_t* statuses, size_t count) {

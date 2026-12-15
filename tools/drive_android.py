@@ -221,6 +221,14 @@ class Server(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
+        if path == "/notify-worker.js":
+            data = ALERTS_WORKER.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         # A file only for the press page, as a site's own files can be: asked for from
         # anywhere else, with no Referer or another, it is refused.
         if path.startswith("/own/"):
@@ -422,6 +430,19 @@ PAGES["/camera"] = ("<title>Camera</title><button id=c style='position:fixed;ins
                     "c.onclick = () => navigator.mediaDevices.getUserMedia({video: true}).then("
                     "(s) => { s.getTracks().forEach((t) => t.stop()); return 'ok'; }, (e) => e.name)"
                     ".then((v) => fetch('/said?camera=' + encodeURIComponent(v)));</script>")
+
+
+# A page's notifications (docs/daily-driver.md, Notifications): a tap asks for them, its
+# service worker shows one, and a click on that opens /note-opened, as a chat's does.
+PAGES["/notify"] = ("<title>Alerts</title><button id=c style='position:fixed;inset:0;width:100%;height:100%;font-size:40px'>alerts</button><script>"
+                    "c.onclick = async () => { const p = await Notification.requestPermission(); let v = p;"
+                    "if (p === 'granted') try { await navigator.serviceWorker.register('/notify-worker.js');"
+                    "const r = await navigator.serviceWorker.ready;"
+                    "await r.showNotification('Alert from the page', {body: 'Its words', tag: 'alert'}); v = 'shown'; }"
+                    "catch (e) { v = e.name; } fetch('/said?alerts=' + v); };</script>")
+PAGES["/note-opened"] = "<title>Alert page</title><h1>Opened by the alert</h1>"
+ALERTS_WORKER = ("addEventListener('notificationclick', (e) => { e.notification.close();"
+                 "e.waitUntil(clients.openWindow('/note-opened').then((w) => fetch('/said?opened=' + !!w), (x) => fetch('/said?opened=' + x.name))); });")
 
 
 # A page that fills the screen at a tap, as a video's full screen does, and says when it has
@@ -2161,6 +2182,76 @@ def page_camera():
         for p in (camera, "android.permission.RECORD_AUDIO"):
             adb("shell", "pm", "clear-permission-flags", PACKAGE, p, "user-set", "user-fixed")
             adb("shell", "pm", "revoke", PACKAGE, p)
+
+
+def page_notifications():
+    """A page's notifications: Go asks the site in its sheet, then Android 13 and later ask for
+    the app itself; the page's service worker shows one in the shade, under the site's name,
+    and a tap on it opens the page its click handler asks for. Refused by Android, the sheet
+    says so in Android's words, and Not now denies the page. Before Android 13 an app needs no
+    leave, so there the site's question is the only one."""
+    asks = int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0) >= 33
+    leave = "android.permission.POST_NOTIFICATIONS"
+    forget_notifications()
+    launch()
+    try:
+        go(BASE + "/notify")
+        asked("/notify")
+        tap(middle(screen_parts().get("page")))
+        site = until(lambda: find("shell", text="Allow"), 15)
+        check("a page asking for notifications brings the site's question, as a sheet",
+              site is not None and find("shell", text=lambda t: "wants to show notifications" in (t or "")) is not None)
+        shot("53-alerts-site")
+        if site is None:
+            return
+        tap(middle(site))
+        if asks:
+            question = until(lambda: system_node(**{"resource-id": "com.android.permissioncontroller:id/permission_allow_button"}), 15)
+            check("allowed there, Android asks for the app's own notifications", question is not None, in_front_now())
+            if question is not None:
+                tap(middle(question))
+        check("and the page's service worker shows one", asked("/said?alerts=shown", 20), str(served[-5:]))
+
+        adb("shell", "cmd", "statusbar", "expand-notifications")
+        note = until(lambda: system_node(text="Alert from the page"), 10)
+        check("it is in the shade, with its words", note is not None and system_node(text="Its words") is not None)
+        shot("54-alerts-shade")
+        if note is not None:
+            tap(middle(note))
+        check("a tap on it opens the page its service worker asks for",
+              asked("/said?opened=true", 15) and any(s.startswith("/note-opened") for s in served), str(served[-5:]))
+        check("with the app in front", until(lambda: "BrowserActivity" in in_front_now(), 10) is not None, in_front_now())
+        check("and it has gone from the shade", until(lambda: not notification_of("Alert from the page"), 10) is not None)
+        shot("55-alerts-opened")
+        if not asks:
+            return
+
+        # Refused at Android's question, the site still allowed: the sheet says why.
+        forget_notifications()
+        served.clear()
+        launch()
+        go(BASE + "/notify")
+        asked("/notify")
+        tap(middle(screen_parts().get("page")))
+        refused = lambda: find("shell", text="Android hasn't let Project B show notifications")
+        refuse_android_question(refused)
+        said = until(refused, 15)
+        check("Android refusing it, the sheet says so in Android's words, with Open settings and Not now",
+              said is not None and find("shell", text="Open settings") is not None and find("shell", text="Not now") is not None)
+        shot("56-alerts-refused")
+        if said is not None:
+            tap(middle(find("shell", text="Not now")))
+        check("and Not now denies the page", asked("/said?alerts=denied", 15), str(served[-5:]))
+    except TimeoutError:
+        stopped_here("page_notifications")
+        raise
+    finally:
+        adb("shell", "cmd", "statusbar", "collapse")
+        # The next part, and the next run, see the site's question and Android's again.
+        forget_notifications()
+        kept = profile_json("sites.json")
+        if kept.pop("http://" + BASE, None) is not None:
+            profile_file("sites.json", kept)
 
 
 def settings_back():
@@ -5386,7 +5477,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, logs_for_a_companion)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.

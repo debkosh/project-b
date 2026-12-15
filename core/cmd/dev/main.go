@@ -348,7 +348,7 @@ func main() {
 			}
 			return
 		}
-		// The OS's own camera and microphone permission, which the mock system plays: "refuse"
+		// The OS's own camera, microphone and notifications permission, which the mock system plays: "refuse"
 		// and the kinds it refuses ("refuse camera", "refuse" for none), and "return", the app
 		// back in front as after the OS's settings.
 		if r.FormValue("kind") == "mediaOS" {

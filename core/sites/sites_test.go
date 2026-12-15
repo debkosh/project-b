@@ -475,3 +475,85 @@ func TestLocalNetworkAccessReadsBothKinds(t *testing.T) {
 		}
 	}
 }
+
+// fakeOS is the OS's own permission: what it allows, and what was asked of it.
+type fakeOS struct {
+	allowed map[string]bool
+	grants  bool
+	asked   [][]string
+	opened  []string
+}
+
+func (o *fakeOS) Allowed(kind string) bool { return o.allowed[kind] }
+func (o *fakeOS) Ask(kinds []string, answered func(map[string]bool)) {
+	o.asked = append(o.asked, kinds)
+	for _, k := range kinds {
+		o.allowed[k] = o.grants
+	}
+	answered(o.allowed)
+}
+func (o *fakeOS) OpenSettings(kind string) { o.opened = append(o.opened, kind) }
+
+func TestNotificationsASiteMayShowNeedTheOSToo(t *testing.T) {
+	m, _, got := setup(t, t.TempDir())
+	phone := &fakeOS{allowed: map[string]bool{}, grants: true}
+	m.UseOS(phone, "android")
+	ask(m, 1, 2, "https://news.test", true, Notifications)
+	if len(phone.asked) != 0 {
+		t.Fatal("the OS was asked before the person allowed the site")
+	}
+	m.Answer(m.Prompts()[0].ID, Allow)
+	want(t, got, 1, G)
+	if !reflect.DeepEqual(phone.asked, [][]string{{Notifications}}) {
+		t.Fatalf("the OS was asked %v", phone.asked)
+	}
+
+	// Turned off in the OS's settings, and refused again: the page waits behind the OS's
+	// prompt, whose settings button opens the notifications' own, until the app is back with
+	// them on.
+	phone.allowed[Notifications], phone.grants = false, false
+	ask(m, 2, 2, "https://news.test", true, Notifications)
+	p := m.Prompts()
+	if len(p) != 1 || p[0].OS != "android" || !reflect.DeepEqual(p[0].Kinds, []string{Notifications}) {
+		t.Fatalf("prompts %+v", p)
+	}
+	m.Answer(p[0].ID, Settings)
+	if !reflect.DeepEqual(phone.opened, []string{Notifications}) || got[2] != nil {
+		t.Fatalf("opened %v, answered %v", phone.opened, got[2])
+	}
+	phone.allowed[Notifications] = true
+	m.Returned()
+	want(t, got, 2, G)
+}
+
+// Not now is about what its prompt asked for: the camera's keeps the camera quiet on the page,
+// and what the page asks for next still reaches the OS.
+func TestNotNowKeepsQuietOnlyWhatItWasAbout(t *testing.T) {
+	m, _, got := setup(t, t.TempDir())
+	phone := &fakeOS{allowed: map[string]bool{}}
+	m.UseOS(phone, "android")
+	for _, k := range []string{Camera, Notifications} {
+		m.Set("https://news.test", k, Allow)
+	}
+	ask(m, 1, 2, "https://news.test", true, Camera)
+	m.Answer(m.Prompts()[0].ID, Dismiss)
+	want(t, got, 1, D)
+	phone.grants = true
+	ask(m, 2, 2, "https://news.test", true, Notifications)
+	want(t, got, 2, G)
+	ask(m, 3, 2, "https://news.test", true, Camera)
+	want(t, got, 3, D)
+
+	// Not now to a second one on the page keeps both quiet.
+	phone.allowed[Notifications], phone.grants = false, false
+	ask(m, 4, 2, "https://news.test", true, Notifications)
+	m.Answer(m.Prompts()[0].ID, Dismiss)
+	asked := len(phone.asked)
+	ask(m, 5, 2, "https://news.test", true, Notifications)
+	ask(m, 6, 2, "https://news.test", true, Camera)
+	want(t, got, 5, D)
+	want(t, got, 6, D)
+	if len(phone.asked) != asked || len(m.Prompts()) != 0 {
+		t.Fatalf("asked %v, prompts %v", phone.asked, m.Prompts())
+	}
+}

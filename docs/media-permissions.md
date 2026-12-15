@@ -1,5 +1,8 @@
 # A page's camera and microphone, and the OS's own permission
 
+Notifications go the same way on Android (2026-12-15): Go asks oskit/notify once a site is allowed,
+and Android's no is the same card, "Android hasn't let Project B show notifications".
+
 Status: agreed 2026-11-23 ("we should ask them when we need them if possible": the OS is asked
 only when a page a site allows first needs the camera or microphone, never at start); built.
 
@@ -50,7 +53,8 @@ is an OS capability, so it is oskit's, next to notify's Ask.
      A tab that navigates away or closes meanwhile answers it denied and drops the card.
    - It shows each time a page asks while the OS says no, one card per tab, never stacked;
      after "Not now", not again on that tab for that site until the page loads again (the page
-     still gets its denial).
+     still gets its denial). That is for what the card was about: Not now to the camera still
+     lets the page ask for notifications.
 5. **The site panel**: the camera or microphone row of a site gets a muted second line while
    the OS says no, "Turned off for Project B in Android settings" (or "…in System Settings"),
    with the same Open settings.

@@ -4,7 +4,6 @@
 #include <memory>
 
 #include "base/files/file_path.h"
-#include "build/build_config.h"
 #include "content/public/browser/browser_context.h"
 #include "project_b/engine/browser/permissions.h"
 
@@ -64,10 +63,8 @@ class BrowserContext : public content::BrowserContext {
   // the app for a browser that may not be secure.
   std::unique_ptr<network::NetworkQualityTracker> network_quality_tracker_;
   std::unique_ptr<client_hints::InMemoryClientHintsControllerDelegate> client_hints_;
-#if !BUILDFLAG(IS_ANDROID)
   // A profile's notifications, made when content first asks.
   std::unique_ptr<Notifications> notifications_;
-#endif
 };
 
 }  // namespace project_b

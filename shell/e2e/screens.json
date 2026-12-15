@@ -3809,6 +3809,57 @@
   }
  },
  {
+  "id": "permission.os.android-notifications",
+  "kind": "sheet",
+  "name": "Android refused notifications",
+  "when": "The site is allowed, but Android hasn't let Project B show notifications.",
+  "doc": "docs/media-permissions.md",
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://os.test/chat"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "notifications"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Allow"
+    }
+   },
+   {
+    "fire": [
+     "mediaOS",
+     "refuse notifications"
+    ]
+   },
+   {
+    "fire": [
+     "permission",
+     "notifications"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Android hasn't let Project B show notifications"
+  },
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  }
+ },
+ {
   "id": "page.fullscreen",
   "kind": "sheet",
   "name": "Page full screen",

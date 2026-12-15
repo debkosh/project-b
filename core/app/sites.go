@@ -20,14 +20,24 @@ import (
 // every shell hears the open prompts and draws those of its own tabs, and settings lists
 // each site's settings and removes them.
 
-// mediaOf is the OS's own camera and microphone permission, as the sites manager asks it.
-type mediaOf struct{ s system.System }
+// osOf is the OS's own permission for the app's camera, microphone and notifications, as the
+// sites manager asks it. A page asks for notifications by themselves.
+type osOf struct{ s system.System }
 
-func (m mediaOf) Allowed(kind string) bool { return m.s.MediaAllowed(kind) }
-func (m mediaOf) Ask(kinds []string, answered func(map[string]bool)) {
-	m.s.AskMedia(kinds, answered)
+func (o osOf) Allowed(kind string) bool {
+	if kind == sites.Notifications {
+		return o.s.NotificationsAllowed()
+	}
+	return o.s.MediaAllowed(kind)
 }
-func (m mediaOf) OpenSettings(kind string) { m.s.OpenMediaSettings(kind) }
+func (o osOf) Ask(kinds []string, answered func(map[string]bool)) {
+	if slices.Contains(kinds, sites.Notifications) {
+		o.s.AskNotifications(func(yes bool) { answered(map[string]bool{sites.Notifications: yes}) })
+		return
+	}
+	o.s.AskMedia(kinds, answered)
+}
+func (o osOf) OpenSettings(kind string) { o.s.OpenMediaSettings(kind) }
 
 // tabURLs is what the sites manager reads of the tabs.
 type tabURLs struct{ t *tabs.Manager }
@@ -39,10 +49,10 @@ func (u tabURLs) URLOf(tab engine.TabID) (string, bool) {
 
 func (a *App) startSites(e engine.Engine, dir string) {
 	a.Sites = sites.New(dir, tabURLs{a.Tabs}, e.AnswerPermission)
-	// A page's camera and microphone, which a site is allowed, need the OS's own permission
-	// too where it keeps one: it is asked as a page first needs them.
+	// A page's camera, microphone and notifications, which a site is allowed, need the OS's own
+	// permission too where it keeps one: it is asked as a page first needs them.
 	if name := a.System.MediaOS(); name != "" {
-		a.Sites.UseOS(mediaOf{a.System}, name)
+		a.Sites.UseOS(osOf{a.System}, name)
 	}
 	a.Sparks = sparks.New(dir)
 	a.startSiteFeatures(e)
@@ -202,7 +212,7 @@ func (a *App) openSites() map[string]openSite {
 			}
 			if os := a.System.MediaOS(); os != "" {
 				for i, s := range list {
-					if (s.Kind == sites.Camera || s.Kind == sites.Microphone) && !a.System.MediaAllowed(s.Kind) {
+					if slices.Contains(sites.OSKinds, s.Kind) && !(osOf{a.System}).Allowed(s.Kind) {
 						list[i].OSOff = os
 					}
 				}

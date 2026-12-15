@@ -56,6 +56,30 @@ async function inShell(browser, id, os, viewport, hasTouch) {
   await shots(w.page, `${id}-os`);
   await card.getByRole('button', { name: 'Not now' }).click();
   check(`${id}: Not now denies the page`, await until(async () => JSON.stringify((await regions()).permissions[1]?.statuses) === '[2,2]'));
+  // Notifications on a phone, whose own permission the OS keeps too (docs/daily-driver.md,
+  // Notifications); the mock Mac's are the app's own.
+  if (os === 'Android') {
+    await fire('permission', 'notifications', { tab });
+    await w.ui.getByRole('dialog', { name: 'meet.example wants to show notifications' }).getByRole('button', { name: 'Allow', exact: true }).click();
+    check(`${id}: notifications, allowed by the site and the OS`, await until(async () => JSON.stringify((await regions()).permissions[2]?.statuses) === '[1]'),
+      JSON.stringify((await regions()).permissions));
+    await fire('mediaOS', 'refuse notifications');
+    await fire('permission', 'notifications', { tab });
+    const off = w.ui.getByRole('dialog', { name: "Android hasn't let Project B show notifications" });
+    const why = "So meet.example can't show them, though you've allowed it to. Turn them on in Project B's app settings.";
+    check(`${id}: refused by the OS, its words say so`, (await until(() => off.isVisible())) && (await off.innerText()).includes(why));
+    await shots(w.page, `${id}-os-notifications`);
+    await off.getByRole('button', { name: 'Not now' }).click();
+    check(`${id}: and Not now denies the page`, await until(async () => JSON.stringify((await regions()).permissions[3]?.statuses) === '[2]'));
+    await w.ui.getByRole('button', { name: 'Site settings', exact: true }).click();
+    const sheet = w.ui.getByRole('dialog', { name: /^Site settings for / });
+    const row = sheet.locator('.permissions .row').filter({ hasText: 'Notifications' });
+    check(`${id}: the site sheet's row says Android turned them off, with Open settings`,
+      (await until(() => row.isVisible())) && (await row.innerText()).includes('Turned off for Project B in Android settings') &&
+        (await row.getByRole('button', { name: 'Open settings' }).count()) === 1);
+    await row.scrollIntoViewIfNeeded();
+    await shots(w.page, `${id}-site-notifications`);
+  }
   check('no errors in the page', w.errors.length === 0, w.errors.join(' | '));
   await w.page.close();
   await lib.stop();
