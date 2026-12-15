@@ -556,12 +556,12 @@
     "api": "Notification, ServiceWorkerRegistration.showNotification()",
     "delegate": "BrowserContext::GetPlatformNotificationService",
     "permissions": ["NOTIFICATIONS"],
-    "status": {"mac": "works", "linux": "works", "android": "quiet"},
-    "why": "The site asks first, and its notifications show as the system shows any; Android has no notification service yet, so a page allowed to shows none",
+    "status": {"mac": "works", "linux": "works", "android": "works"},
+    "why": "The site asks first, then Android asks for the app itself, and its notifications show as the system shows any. On Android only a service worker shows them, as in Chromium: new Notification() throws",
     "needs": ["delegate", "go-manager", "prompt"],
     "owner": "engine/browser/permissions.cc:Permissions",
     "probe": [{"name": "notification", "tap_races": true, "expect": {"mac": "resolved:\"default\"", "linux": "resolved:\"default\"", "android": "resolved:\"default\""}, "call": "Notification.requestPermission()"}],
-    "test": ["probe:notification", "basics:16"]
+    "test": ["probe:notification", "basics:16", "check:drive_android page_notifications"]
   },
   {
     "id": "push",

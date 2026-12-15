@@ -294,10 +294,16 @@ func (s *System) AskDefaultBrowser(answered func(bool)) {
 	})
 }
 
+// NotificationsAllowed is true on the mock Mac from the start, as the app's own are there, and
+// elsewhere once asked; SetMediaRefused("notifications") refuses them on both.
 func (s *System) NotificationsAllowed() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.allowed
+	return s.notificationsAllowed()
+}
+
+func (s *System) notificationsAllowed() bool {
+	return (s.allowed || s.mediaOS == "macos") && !s.mediaRefused["notifications"]
 }
 
 func (s *System) AskNotifications(answered func(bool)) {
@@ -308,7 +314,7 @@ func (s *System) AskNotifications(answered func(bool)) {
 			if !s.dismiss {
 				s.allowed = true
 			}
-			v := s.allowed
+			v := s.notificationsAllowed()
 			s.mu.Unlock()
 			s.notifications.Answer(v)
 		})

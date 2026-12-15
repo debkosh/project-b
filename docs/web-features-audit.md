@@ -107,7 +107,7 @@ changes, so each carries a Notes line.
 
 **4. Product bugs the audit found**, each his call, each its own branch:
 1. Closing a tab skips the page's "Leave site?", so unsaved work is lost.
-2. Android: a page allowed notifications shows none.
+2. Android: a page allowed notifications shows none. (Built 2026-12-15.)
 3. Linux: print does nothing; no camera. (H.264 and AAC: built in since.)
 4. PDFs: no viewer; check what a PDF link and Open do.
 5. The address bar shows a URL's password.

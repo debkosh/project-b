@@ -1,16 +1,13 @@
 #include "project_b/engine/browser/browser_context.h"
 
 #include "base/functional/bind.h"
-#include "build/build_config.h"
 #include "components/client_hints/browser/in_memory_client_hints_controller_delegate.h"
 #include "components/embedder_support/user_agent_utils.h"
 #include "content/public/browser/network_service_instance.h"
 #include "services/network/public/cpp/network_quality_tracker.h"
 #include "url/gurl.h"
 #include "project_b/engine/browser/downloads.h"
-#if !BUILDFLAG(IS_ANDROID)
 #include "project_b/engine/browser/notifications.h"
-#endif
 
 namespace project_b {
 
@@ -54,18 +51,13 @@ storage::SpecialStoragePolicy* BrowserContext::GetSpecialStoragePolicy() {
   return nullptr;
 }
 
-// A profile's pages' notifications; our own pages show none. A phone's come later
-// (docs/daily-driver.md).
+// A profile's pages' notifications; our own pages show none.
 content::PlatformNotificationService*
 BrowserContext::GetPlatformNotificationService() {
-#if !BUILDFLAG(IS_ANDROID)
   if (!notifications_ && !path_.empty()) {
     notifications_ = std::make_unique<Notifications>(this);
   }
   return notifications_.get();
-#else
-  return nullptr;
-#endif
 }
 
 content::PushMessagingService* BrowserContext::GetPushMessagingService() {

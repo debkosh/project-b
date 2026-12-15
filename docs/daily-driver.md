@@ -706,11 +706,22 @@ rule 31 checks it.
 
 **Notifications** a page shows are the system's: the engine sends each to Go
 (`PB_EVENT_NOTIFICATION_SHOW`, with its title, body, origin and tab), Go checks the origin
-is allowed and posts it to macOS's notification centre itself (`core/system`). A click on it
+is allowed and posts it to the system itself (`core/system`, through oskit/notify): macOS's
+notification centre, the Linux portal, Android's shade. A click on it
 comes to Go from the system, which fires the page's `click` event through the engine
 (`click_notification`), then brings the tab's window to the front and makes the tab active.
 One the page closes, the engine says (`PB_EVENT_NOTIFICATION_CLOSED`), and Go takes it off the
 system. A packaged app only: a bare binary can't post to the notification centre.
+
+On Android only a service worker shows them (`registration.showNotification()`), as in
+Chromium: `new Notification()` throws there. Android 13 and later have a permission of their own
+for the app's notifications, asked once a site is allowed, and once refused the prompt says so
+with the way to the settings, as for the camera ([media-permissions.md](media-permissions.md)).
+
+A service worker's click handler opens its page with `clients.openWindow()`, which the engine's
+`OpenURL` makes a tab for, in the worker's workspace. **A gap:** content looks for the worker of
+a clicked notification in the profile's own storage alone, so one from a site in a workspace of
+its own, not the first, gets no click event.
 
 **The shell.** In Standard the prompt is the design system's floating surface, from the
 address field's start: a glyph of what is asked, then "*site* wants to use your camera and

@@ -207,8 +207,8 @@ type Prompt struct {
 	Kinds  []string     `json:"kinds"`
 	// Once says the prompt may offer Allow this time: every kind it asks for offers it.
 	Once bool `json:"once"`
-	// OS is set when the site is allowed but the OS itself refused Kinds, the camera or the
-	// microphone: "android" or "macos", whose words the shell uses. Such a prompt answers
+	// OS is set when the site is allowed but the OS itself refused Kinds, the camera, the
+	// microphone or notifications: "android" or "macos", whose words the shell uses. Such a prompt answers
 	// Settings, which opens the OS's settings and keeps it, or Dismiss ("Not now").
 	OS string `json:"os,omitempty"`
 
@@ -233,8 +233,8 @@ type Setting struct {
 	Value string `json:"value"`
 	// Choices are one of our own kinds' values; none for one a page asks for.
 	Choices []string `json:"choices,omitempty"`
-	// OSOff names the OS, "android" or "macos", while it refuses the app the camera or
-	// microphone this setting is of: the site panel says so, with the way to its settings.
+	// OSOff names the OS, "android" or "macos", while it refuses the app the camera, the
+	// microphone or the notifications this setting is of: the site panel says so, with the way to its settings.
 	OSOff string `json:"osOff,omitempty"`
 }
 
@@ -264,28 +264,38 @@ type Manager struct {
 	onPrompts []func()
 	onSites   []func()
 
-	// osMedia is the OS's own camera and microphone permission, and osName its name for the
-	// prompt's words; nil where the OS lets the app use both.
+	// osMedia is the OS's own camera, microphone and notifications permission, and osName its name for the
+	// prompt's words; nil where the OS lets the app use them all.
 	osMedia OS
 	osName  string
-	// quiet is each tab's page after Not now on its OS prompt: until the tab leaves it, the OS's
-	// no is answered with no prompt.
-	quiet map[engine.TabID]string
+	// quiet is what each tab's page was told Not now about on an OS prompt: until the tab leaves
+	// the page, the OS's no to those kinds is answered denied, with no prompt.
+	quiet map[engine.TabID]quiet
 }
 
-// OS is the OS's own permission for the app's camera and microphone (oskit/media), which a
-// page's camera or microphone needs besides the site's setting, as Chrome's does.
+// OS is the OS's own permission for the app's camera and microphone (oskit/media) and its
+// notifications (oskit/notify), which a page's need besides the site's setting, as Chrome's
+// do.
 type OS interface {
 	Allowed(kind string) bool
 	Ask(kinds []string, answered func(allowed map[string]bool))
 	OpenSettings(kind string)
 }
 
+// quiet is a page, and the kinds its tab's person said Not now to the OS's prompts about.
+type quiet struct {
+	url   string
+	kinds []string
+}
+
+// OSKinds are the kinds the OS may keep a permission of its own for.
+var OSKinds = []string{Camera, Microphone, Notifications}
+
 // Settings is an OS prompt's answer: open the OS's settings, the prompt staying until the OS
 // allows or the person says Not now (Dismiss).
 const Settings = "settings"
 
-// UseOS has a granted camera or microphone checked with the OS too, which is named name in
+// UseOS has what OSKinds a site is granted checked with the OS too, which is named name in
 // the prompt ("android", "macos"). Set once, as the app starts.
 func (m *Manager) UseOS(o OS, name string) { m.osMedia, m.osName = o, name }
 
@@ -323,7 +333,7 @@ func New(dir string, t Tabs, answer func(engine.PermissionID, []engine.Permissio
 		open:       map[engine.TabID]*Prompt{},
 		waiting:    map[engine.TabID][]engine.PermissionRequest{},
 		once:       map[engine.TabID]onceGrant{},
-		quiet:      map[engine.TabID]string{},
+		quiet:      map[engine.TabID]quiet{},
 	}
 	b, err := os.ReadFile(m.path)
 	switch {
@@ -480,13 +490,14 @@ func (m *Manager) Answer(id int, choice string) {
 	if p.OS != "" {
 		switch choice {
 		case Settings:
-			kind := Camera
-			if !slices.Contains(p.Kinds, Camera) {
-				kind = Microphone
+			kind := p.Kinds[0]
+			if slices.Contains(p.Kinds, Camera) {
+				kind = Camera
 			}
 			m.osMedia.OpenSettings(kind)
 		case Dismiss:
-			m.quiet[p.Tab] = p.url
+			// One of another page went as the tab left it, so the kinds are all this page's.
+			m.quiet[p.Tab] = quiet{p.url, append(m.quiet[p.Tab].kinds, p.Kinds...)}
 			m.close(p, engine.PermissionDenied)
 		}
 		return
@@ -647,7 +658,7 @@ func (m *Manager) TabChanged(tab engine.TabID, u string) {
 	if g, ok := m.once[tab]; ok && Origin(u) != g.origin {
 		delete(m.once, tab)
 	}
-	if q, ok := m.quiet[tab]; ok && page(u) != q {
+	if q, ok := m.quiet[tab]; ok && page(u) != q.url {
 		delete(m.quiet, tab)
 	}
 	if p := m.open[tab]; p != nil && !p.downloads() && page(u) != p.url {
@@ -708,13 +719,13 @@ func (m *Manager) close(p *Prompt, s engine.PermissionStatus) {
 }
 
 // reply answers r with answers, once the OS has allowed what the site was granted of its
-// camera and microphone: what it refuses becomes an OS prompt on the tab, or after Not now on
+// camera, microphone and notifications: what it refuses becomes an OS prompt on the tab, or after Not now on
 // that page, denied.
 func (m *Manager) reply(r engine.PermissionRequest, answers map[string]engine.PermissionStatus) {
 	var need []string
 	if m.osMedia != nil {
 		for _, k := range r.Kinds {
-			if (k == Camera || k == Microphone) && answers[k] == engine.PermissionGranted && !slices.Contains(need, k) && !m.osMedia.Allowed(k) {
+			if slices.Contains(OSKinds, k) && answers[k] == engine.PermissionGranted && !slices.Contains(need, k) && !m.osMedia.Allowed(k) {
 				need = append(need, k)
 			}
 		}
@@ -724,11 +735,15 @@ func (m *Manager) reply(r engine.PermissionRequest, answers map[string]engine.Pe
 		return
 	}
 	u, _ := m.tabs.URLOf(r.Tab)
-	if q, ok := m.quiet[r.Tab]; ok && q == page(u) {
-		m.send(r, deny(answers, need))
-		return
-	}
 	asked := page(u)
+	if q := m.quiet[r.Tab]; q.url == asked {
+		said := func(k string) bool { return slices.Contains(q.kinds, k) }
+		answers = deny(answers, slices.DeleteFunc(slices.Clone(need), func(k string) bool { return !said(k) }))
+		if need = slices.DeleteFunc(need, said); len(need) == 0 {
+			m.send(r, answers)
+			return
+		}
+	}
 	m.osMedia.Ask(need, func(allowed map[string]bool) {
 		var refused []string
 		for _, k := range need {

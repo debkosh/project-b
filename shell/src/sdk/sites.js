@@ -74,7 +74,8 @@ export function permissionGlyph(prompt) {
   return 'bell';
 }
 
-// A prompt with os set is the OS refusing what the site is allowed, its camera or microphone
+// A prompt with os set is the OS refusing what the site is allowed, its camera, microphone or
+// notifications
 // (docs/media-permissions.md): osTitle and osLine are its words, ux's, for Android and macOS.
 // Its answers are 'settings', which opens the OS's settings and keeps it, and 'dismiss',
 // Not now.
@@ -87,10 +88,14 @@ function devices(prompt) {
 }
 
 export function osTitle(prompt) {
+  if (prompt.kinds.includes('notifications')) return `${osName(prompt)} hasn't let Project B show notifications`;
   return `${osName(prompt)} hasn't let Project B use your ${devices(prompt).join(' and ')}`;
 }
 
 export function osLine(prompt) {
+  if (prompt.kinds.includes('notifications')) {
+    return `So ${permissionHost(prompt)} can't show them, though you've allowed it to. Turn them on in Project B's app settings.`;
+  }
   const both = devices(prompt).length > 1;
   const so = `So ${permissionHost(prompt)} can't use ${both ? 'them' : 'it'}, though you've allowed ${both ? 'them' : 'it'}.`;
   if (prompt.os === 'macos') {
