@@ -70,7 +70,7 @@
     "api": "navigator.setAppBadge(), navigator.clearAppBadge()",
     "interface": {"name": "blink.mojom.BadgeService", "scope": ["frame"]},
     "status": {"mac": "works", "linux": "quiet", "android": "works"},
-    "why": "An installed site's count shows on the Mac's Dock icon; a site that isn't installed has none, as in Chrome. Linux shows none yet; Android doesn't ask the browser",
+    "why": "An installed site's count shows on the Mac's Dock icon, once Project B may notify; a site that isn't installed has none, as in Chrome. Linux shows none yet; Android doesn't ask the browser",
     "needs": ["go-manager"],
     "owner": "engine/browser/badges.cc:BindForFrame",
     "probe": [
@@ -85,7 +85,7 @@
     "api": "navigator.setAppBadge() in a service worker",
     "interface": {"name": "blink.mojom.BadgeService", "scope": ["service_worker"]},
     "status": {"mac": "works", "linux": "quiet", "android": "works"},
-    "why": "An installed site's count shows on the Mac's Dock icon; a site that isn't installed has none, as in Chrome. Linux shows none yet; Android doesn't ask the browser",
+    "why": "An installed site's count shows on the Mac's Dock icon, once Project B may notify; a site that isn't installed has none, as in Chrome. Linux shows none yet; Android doesn't ask the browser",
     "needs": ["go-manager"],
     "owner": "engine/browser/badges.cc:BindForServiceWorker",
     "test": ["check:a service worker that calls setAppBadge keeps its process", "check:and its service worker's count"]
