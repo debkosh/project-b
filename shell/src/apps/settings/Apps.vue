@@ -58,7 +58,7 @@ function remove() {
   <section aria-label="Apps">
     <h2 v-if="!titled">Apps</h2>
     <div class="card">
-      <div v-if="!state.apps.length" class="row empty">No apps yet. When a site can be installed as an app, the ☰ menu has Install.</div>
+      <div v-if="!state.apps.length" class="row empty">No apps yet. Install one from a site's ☰ menu.</div>
       <div v-for="a in state.apps" :key="a.id" class="row" :data-app="a.id" @contextmenu.prevent="menus[a.id]?.open()">
         <img class="icon" :src="a.icon" alt="" />
         <span class="label">
