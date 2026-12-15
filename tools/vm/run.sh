@@ -7,6 +7,7 @@
 #   tools/vm/run.sh <path or URL of a DMG> update-retry # the same, with that release refused first
 #   tools/vm/run.sh <path or URL of a DMG> workspaces # only the checks of workspaces
 #   tools/vm/run.sh <path or URL of a DMG> webapps    # only a site installed as an app
+#   tools/vm/run.sh <path or URL of a DMG> alerts     # only a click on a site's notification
 #   tools/vm/run.sh <path or URL of a DMG> regions    # only the Show window regions flag
 #   tools/vm/run.sh <path or URL of a DMG> shells     # only the terminal and fox shells
 #   PB_VM=<a VM of its own> tools/vm/run.sh <path or URL of a DMG> passkeys # only our own passkeys
