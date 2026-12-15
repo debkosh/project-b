@@ -38,7 +38,7 @@ watch(() => state.active, () => (removing.value = false));
       <PermissionPrompt v-if="prompt" :key="prompt.id" v-shell class="ask" :prompt="prompt" />
       <PasswordSavePanel v-else-if="offer && offer.id !== closed" :key="offer.id" v-shell class="ask end" :offer="offer" @close="closed = offer.id" />
       <PageDialog />
-      <RemoveAsk v-if="removing" :name="state.webApp.name" @close="removing = false" />
+      <RemoveAsk v-if="removing" :name="state.webApp.name" :site="state.webApp.site" @close="removing = false" />
     </div>
     <PasswordOffer />
     <PageMenu />
