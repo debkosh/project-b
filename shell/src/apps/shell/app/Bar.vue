@@ -28,6 +28,9 @@ const host = computed(() => {
 });
 const mark = computed(() => (host.value ? siteMark(activeTab.value) : ''));
 
+// The Mac's own buttons are in the middle of the bar's height, level with the bar's.
+const height = computed(() => (state.controls?.h > 0 ? Math.max(44, state.controls.y * 2 + state.controls.h) : 44));
+
 const button = ref(null);
 const at = ref(null);
 const items = computed(() => [
@@ -50,7 +53,7 @@ function open() {
 </script>
 
 <template>
-  <header v-shell v-drag class="bar">
+  <header v-shell v-drag class="bar" :style="{ height: `${height}px` }">
     <div class="side">
       <div class="space" :style="{ width: controls.left }"></div>
       <button class="icon-button" type="button" aria-label="Back" title="Back" :disabled="!activeTab.canGoBack" @click="act('back')">
@@ -91,7 +94,6 @@ function open() {
   grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   flex: none;
   align-items: center;
-  height: 44px;
   background: var(--bar);
   color: var(--text);
   box-shadow: inset 0 -1px 0 var(--line);
