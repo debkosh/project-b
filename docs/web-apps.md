@@ -35,7 +35,7 @@ features in an app's window and all of what makes an app useful: alerts, push an
 - 2026-12-15, the owner: the first phone version has no Find or Share inside an app ("Yes").
   Android's Back and pulling down to reload must both work there.
 - 2026-12-15, ux: the install item is in the menu only, with no icon in the address field; the
-  app window has the 44px bar, with Back, Reload, the app's name and a ⋯ menu.
+  app window has a bar, 44px or as tall as centres the Mac's own buttons in it, with Back, Reload, the app's name and a ⋯ menu.
 
 - 2026-12-15, the owner, "Yes", asked two things: that push goes through Google's service, and
   that building starts on this plan. The plan he was told: an app shares the logins of the
