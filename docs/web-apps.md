@@ -4,7 +4,7 @@ A design, 2026-12-15, agreed the same day. Written so far: the list of installed
 what a page offers, the menu item and its question, the app's window, `--app=<id>`, the
 browser's windows kept while only an app is open, and Settings, Apps. Its Go tests pass. The
 engine's part is not compiled yet and the pages have not been run. Not written yet: the icon
-where each system keeps apps, the page being told it runs as an app, push and badges. The owner asked for PWA support
+where each system keeps apps, push and badges. The owner asked for PWA support
 ("we need pwa support"), with few browser features in an app's window and all of what makes an
 app useful: alerts, push and badges.
 
@@ -87,6 +87,11 @@ whatever would open one there to a browser window, opening one if there is none.
 the icon is fetched meanwhile, which Install waits for. One that can't be had is drawn by the
 shell (`shell/src/ui/letterIcon.js`) and comes with the answer. Then the tab itself moves into
 the app's window (`tabs.MoveToApp`).
+
+**The page knows it runs as an app:** content asks for a page's display mode each time it sizes
+it, and Go answers `standalone` for a tab in an app's window (`core/cmd/lib/main.go`), so a site
+that hides its own "Get the app" line there does. To check in the real app: that a tab moved
+into the app's window hears it with no reload.
 
 **Opening one** is a start of Project B with `--profile` and `--app=<id>`. When the profile is
 running, the hand-over that carries addresses today (`core/instance`) carries the app's id too,
