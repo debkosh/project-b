@@ -17,6 +17,9 @@ var pageApp = engine.ShellPage("app")
 // OpenApp shows the installed app called id: its window, brought to the front, or a new one
 // at its start page. It says whether there is such an app.
 func (a *App) OpenApp(id string) bool {
+	if a.noWindow() {
+		return true
+	}
 	app, ok := a.WebApps.Get(id)
 	if !ok {
 		timeline.Warnf("webapps: no app %s to open", id)
