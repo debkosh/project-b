@@ -125,7 +125,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val slide = Motion.ms(context)
 
     private val toolbar = Toolbar(context)
-    private val pill = FrameLayout(context)
+    private val pill = Pill(context)
     // The lock, or a warning on plain http, before the host at rest.
     private val mark = IconView(context, "", 0, 16f)
     private val address = AddressField(context)
@@ -1777,6 +1777,28 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
     }
 
+    // The address pill. While its content is off its place, sideways or switching, or a name
+    // is coming in, its inner edges fade over 16dp, so one name fades out at an edge as the
+    // other fades in, where the pill cut them off; its surface, drawn before, stays solid. The
+    // web bar's .slide.sliding does the same (Toolbar.svelte).
+    private inner class Pill(context: Context) : FrameLayout(context) {
+        private val edge = Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT) }
+        override fun dispatchDraw(canvas: Canvas) {
+            val sliding = (childCount > 0 && getChildAt(0).translationX != 0f) || incoming.visibility == VISIBLE
+            if (!sliding || width == 0) return super.dispatchDraw(canvas)
+            val f = dpf(16)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val layer = canvas.saveLayer(0f, 0f, w, h, null)
+            super.dispatchDraw(canvas)
+            edge.shader = android.graphics.LinearGradient(0f, 0f, f, 0f, android.graphics.Color.BLACK, android.graphics.Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, f, h, edge)
+            edge.shader = android.graphics.LinearGradient(w - f, 0f, w, 0f, android.graphics.Color.TRANSPARENT, android.graphics.Color.BLACK, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(w - f, 0f, w, h, edge)
+            canvas.restoreToCount(layer)
+        }
+    }
+
     /**
      * The bar: a swipe sideways along it goes to the tab before or after; a swipe up along the
      * bar at the foot opens the switcher, and a drag down along the bar on top reloads. Each
@@ -1856,6 +1878,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     private fun slideTo(x: Float) {
         for (v in listOf(pill.getChildAt(0), ours)) v.translationX = x
+        // A child's move alone doesn't draw the pill again, and its edges fade only as it draws.
+        pill.invalidate()
     }
 
     private fun barArmed(way: String, on: Boolean) {
