@@ -32,6 +32,9 @@ type Action struct {
 	// its menu item show a check.
 	Enabled func() bool
 	Checked func() bool
+	// Absent, when set, says its menu items are left out now, as Install is on a page that
+	// offers no app.
+	Absent func() bool
 	// Release, when set, makes the action one that lasts while its key's modifiers are
 	// held, as the OS's app switcher does: it runs when they are let go. Run from a menu
 	// or a button, where nothing is held, it runs at once.
@@ -504,6 +507,9 @@ func (m *Manager) menu(nodes []Node) engine.Menu {
 }
 
 func (m *Manager) hidden(n Node) bool {
+	if a := m.actions[n.Action]; a != nil && a.Absent != nil && a.Absent() {
+		return true
+	}
 	if n.Locked {
 		return false
 	}

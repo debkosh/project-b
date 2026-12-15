@@ -1,71 +1,182 @@
-package app
+package app_test
 
 import (
+	"encoding/json"
 	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 
 	"projectb/engine"
-	"projectb/tabs"
-	"projectb/webapps"
 )
 
-// iconEngine is an engine that only fetches icons, when a test answers for it.
-type iconEngine struct {
-	engine.Engine
-	url, path string
-}
-
-func (e *iconEngine) SaveImage(_ engine.TabID, url, path string, _ int) { e.url, e.path = url, path }
-
-func offering(t *testing.T) (*webApps, *iconEngine, tabs.Tab) {
-	e := &iconEngine{}
-	w := &webApps{Manager: webapps.New(t.TempDir()), e: e, manifests: map[engine.TabID]engine.Manifest{}, saves: map[string]func(bool){}}
-	w.manifests[7] = engine.Manifest{
-		Page: "https://recipes.example/soup", ID: "https://recipes.example/", Name: "Recipes",
-		Start: "https://recipes.example/", StartGiven: true, Scope: "https://recipes.example/", Display: "standalone",
-		Icons: []engine.ManifestIcon{{URL: "https://recipes.example/512.png", Size: 512, Plain: true}},
-	}
-	return w, e, tabs.Tab{ID: 7, URL: "https://recipes.example/soup", Workspace: "ab12"}
-}
-
-func TestAPageIsInstalledInItsWorkspaceOnceItsIconIsThere(t *testing.T) {
-	w, e, tab := offering(t)
-	var got *webapps.App
-	w.install(tab, "Cooking", func(a webapps.App, ok bool) {
-		if ok {
-			got = &a
+// item is what the shell's menu says for app.install now, and "" when it has none.
+func (r *rig) installItem() (title string) {
+	r.onMain(func() {
+		for _, it := range r.a.Commands.ShellMenu(r.a.Prefs.Shell(), false) {
+			if it.Action == "app.install" {
+				title = it.Title
+			}
 		}
 	})
-	if got != nil || e.url != "https://recipes.example/512.png" {
-		t.Fatalf("installed %v before its icon %q came", got, e.url)
+	return title
+}
+
+// offering is an app on recipes.test's page, which offers itself.
+func offering(t *testing.T, m engine.Manifest) *rig {
+	t.Helper()
+	r := start(t, t.TempDir())
+	r.visit("https://recipes.test/")
+	b, _ := json.Marshal(m)
+	r.manifest(string(b))
+	return r
+}
+
+// manifest has the first window's page say its manifest is m, an engine.Manifest as JSON.
+func (r *rig) manifest(m string) {
+	var tab engine.TabID
+	r.onMain(func() { tab = r.a.Tabs.ActiveIn(1) })
+	r.e.Fire(1, tab, "manifest", m)
+	r.e.Settle()
+}
+
+// question waits for the window's question as the shell is told it.
+func (r *rig) question(is func(q map[string]any) bool) map[string]any {
+	r.t.Helper()
+	m := r.waitFor(func(m map[string]any) bool {
+		q, _ := m["installApp"].(map[string]any)
+		return m["t"] == "installApp" && is(q)
+	})
+	q, _ := m["installApp"].(map[string]any)
+	return q
+}
+
+func TestAPageThatOffersAnAppIsInstalledFromTheMenuAndOpened(t *testing.T) {
+	r := offering(t, recipes)
+	defer r.stop()
+	if got := r.installItem(); got != "Install Recipes…" {
+		t.Fatalf("the menu says %q", got)
 	}
-	w.imageSaved(e.path, true)
-	if got == nil || got.Name != "Cooking" || got.Workspace != "ab12" {
-		t.Fatalf("installed %+v", got)
+	r.onMain(func() { r.a.Commands.Run("app.install") })
+	q := r.question(func(q map[string]any) bool { return q != nil && q["icon"] != "" })
+	if q["name"] != "Recipes" || q["site"] != "recipes.test" || !strings.HasPrefix(q["icon"].(string), "data:image/png;base64,") {
+		t.Fatalf("it asks %v", q)
 	}
-	if _, has, ok := w.offer(tab); !ok || has == nil || has.ID != got.ID {
-		t.Fatalf("the page's app is %v", has)
+	r.shell(`{"t":"installAnswer","install":true,"name":"Cooking"}`)
+	r.question(func(q map[string]any) bool { return q == nil })
+	r.expect("installed", [][]string{{"https://recipes.test/"}}, justRecipes)
+	r.onMain(func() {
+		apps := r.a.WebApps.List()
+		if len(apps) != 1 || apps[0].Name != "Cooking" {
+			t.Errorf("installed %+v", apps)
+		} else if _, err := os.Stat(r.a.WebApps.IconPath(apps[0].ID)); err != nil {
+			t.Error(err)
+		}
+	})
+	// In the app's own window there is nothing to install; back on the page, it opens.
+	if got := r.installItem(); got != "" {
+		t.Fatalf("in the app the menu says %q", got)
 	}
-	// Another workspace has logins of its own, so an app of its own.
-	tab.Workspace = ""
-	if _, has, ok := w.offer(tab); !ok || has != nil {
-		t.Fatalf("Main has %v", has)
-	}
-	w.removeWorkspace("ab12")
-	if len(w.List()) != 0 {
-		t.Fatal("the deleted workspace's app stayed")
+	r.e.Fire(1, 0, "focus", "")
+	r.e.Settle()
+	if got := r.installItem(); got != "Open Cooking" {
+		t.Fatalf("once installed the menu says %q", got)
 	}
 }
 
-func TestAnAppWithNoIconIsNotInstalled(t *testing.T) {
-	w, e, tab := offering(t)
-	told := false
-	w.install(tab, "", func(_ webapps.App, ok bool) { told = !ok })
-	w.imageSaved(e.path, false)
-	if !told || len(w.List()) != 0 {
-		t.Fatalf("told %v, listed %v", told, w.List())
+func TestOnlyAPageThatOffersAnAppHasTheMenuItem(t *testing.T) {
+	plain := recipes
+	plain.Display = "browser"
+	r := offering(t, plain)
+	defer r.stop()
+	if got := r.installItem(); got != "" {
+		t.Fatalf("a site that asks for a tab has %q", got)
 	}
-	if _, err := os.Stat(e.path); err == nil {
-		t.Fatal("an icon was left")
+}
+
+func TestAnAppWhoseIconDoesNotComeIsNotInstalled(t *testing.T) {
+	m := recipes
+	m.Icons = []engine.ManifestIcon{{URL: "gone:icon", Size: 512, Plain: true}}
+	r := offering(t, m)
+	defer r.stop()
+	r.onMain(func() { r.a.Commands.Run("app.install") })
+	r.question(func(q map[string]any) bool { return q != nil && q["failed"] == true })
+	r.shell(`{"t":"installAnswer","install":true,"name":"Recipes"}`)
+	r.e.Settle()
+	r.onMain(func() {
+		if n := len(r.a.WebApps.List()); n != 0 {
+			t.Errorf("%d apps installed", n)
+		}
+	})
+}
+
+func TestTheQuestionGoesWithItsPageAndLeavesNoFile(t *testing.T) {
+	for name, end := range map[string]func(*rig){
+		"cancelled":        func(r *rig) { r.shell(`{"t":"installAnswer","install":false}`) },
+		"the page is gone": func(r *rig) { r.manifest("") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := offering(t, recipes)
+			defer r.stop()
+			r.onMain(func() { r.a.Commands.Run("app.install") })
+			r.question(func(q map[string]any) bool { return q != nil && q["icon"] != "" })
+			end(r)
+			r.question(func(q map[string]any) bool { return q == nil })
+			r.e.Settle()
+			r.onMain(func() {
+				left, _ := filepath.Glob(filepath.Join(filepath.Dir(r.a.WebApps.IconPath("x")), "*"))
+				if len(left) != 0 || len(r.a.WebApps.List()) != 0 {
+					t.Errorf("left %v, installed %v", left, r.a.WebApps.List())
+				}
+			})
+		})
 	}
+}
+
+func TestAnAppsWindowSaysWhenItsPageIsAnotherSites(t *testing.T) {
+	dir, id := installed(t)
+	r := startApp(t, dir, id)
+	defer r.stop()
+	r.e.Settle()
+	// Told as its page changes, and in the snapshot of a window's page that starts afresh.
+	told := func(url string, away bool) {
+		t.Helper()
+		r.shell(`{"t":"navigate","text":"` + url + `"}`)
+		want := map[string]any{"id": id, "name": "Recipes", "away": away}
+		r.waitFor(func(m map[string]any) bool { return m["t"] == "webApp" && reflect.DeepEqual(m["webApp"], want) })
+		r.e.Settle()
+		r.shell(`{"t":"ready"}`)
+		if m := r.waitFor(func(m map[string]any) bool { return m["t"] == "snapshot" }); !reflect.DeepEqual(m["webApp"], want) {
+			t.Fatalf("at %s the snapshot says %v", url, m["webApp"])
+		}
+	}
+	told("https://accounts.test/", true)
+	told("https://recipes.test/soup", false)
+
+	// Its page goes on in a browser window, and its own closes.
+	r.shell(`{"t":"webAppToTab"}`)
+	r.expect("opened in a tab", [][]string{{"https://a.test/", "https://recipes.test/soup"}}, nil)
+}
+
+func TestRemovingAnAppClosesItsWindow(t *testing.T) {
+	dir, id := installed(t)
+	r := start(t, dir)
+	defer r.stop()
+	r.e.Settle()
+	r.onMain(func() { r.a.OpenApp(id) })
+	r.expect("open", [][]string{{"https://a.test/"}}, justRecipes)
+	r.onMain(func() {
+		var w engine.WindowID
+		for _, x := range r.a.Tabs.Windows() {
+			if r.a.Tabs.AppIn(x) == id {
+				w = x
+			}
+		}
+		r.a.Shell.Handle(w, []byte(`{"t":"webAppRemove"}`))
+		if len(r.a.WebApps.List()) != 0 {
+			t.Error("it is still listed")
+		}
+	})
+	r.expect("removed", [][]string{{"https://a.test/"}}, nil)
 }

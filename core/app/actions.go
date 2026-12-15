@@ -46,6 +46,12 @@ func (a *App) registerActions(e engine.Engine) {
 	add("address.focus", "Open Location…", func() { a.Shell.FocusAddressBar(a.Tabs.Front()) }).Enabled = browsing
 	printing := add("page.print", "Print…", func() { e.Print(a.Tabs.ActiveID()) })
 	printing.Enabled = func() bool { return a.Tabs.Active().URL != "" }
+	// Install Recipes… on a page that offers itself as an app, or Open Recipes once it is
+	// one; no menu has it on any other page (docs/web-apps.md).
+	install := add("app.install", "Install This Site…", a.WebApps.run)
+	install.Label = a.WebApps.label
+	install.Enabled = func() bool { _, _, ok := a.WebApps.offered(); return ok }
+	install.Absent = func() bool { _, _, ok := a.WebApps.offered(); return !ok }
 	add("find.open", "Find…", func() { a.finds.open(a.Tabs.Front()) }).Enabled = browsing
 	desktop := add("page.desktopSite", "Desktop site", func() { a.toggleDesktopSite(e) })
 	desktop.Enabled = func() bool { return desktopSiteable(a.Tabs.Active()) }

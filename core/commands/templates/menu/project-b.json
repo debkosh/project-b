@@ -86,6 +86,10 @@
           "separator": true
         },
         {
+          "action": "app.install",
+          "shell": "top"
+        },
+        {
           "action": "page.print",
           "shell": "top"
         }

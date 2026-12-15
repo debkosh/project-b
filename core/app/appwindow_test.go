@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -54,8 +55,12 @@ func (r *rig) expect(when string, browser, apps [][]string) {
 func installed(t *testing.T) (dir, id string) {
 	dir = t.TempDir()
 	r := start(t, dir)
+	icon := filepath.Join(dir, "icon.png")
+	if err := os.WriteFile(icon, []byte("a png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	r.visit("https://a.test/")
-	r.onMain(func() { id = r.a.WebApps.Install(recipes, r.a.Workspaces.First(), "Recipes").ID })
+	r.onMain(func() { id = r.a.WebApps.Install(recipes, r.a.Workspaces.First(), "Recipes", icon).ID })
 	r.stop()
 	return dir, id
 }

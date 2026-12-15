@@ -1,37 +1,77 @@
 package app
 
 import (
+	"encoding/base64"
+	"encoding/json"
+	"os"
+	"strconv"
+
 	"projectb/engine"
+	"projectb/shell"
+	"projectb/sites"
 	"projectb/tabs"
 	"projectb/timeline"
 	"projectb/webapps"
 )
 
-// Sites installed as apps (docs/web-apps.md): what the page each tab shows offers, and
-// installing it, with its icon fetched as the page would.
+// Sites installed as apps (docs/web-apps.md): what the page each tab shows offers, the
+// question before one is installed, with its icon fetched as the page would, and what an
+// app's window is told and asks.
 
 // webApps is the installed sites beside what the open pages offer.
 type webApps struct {
 	*webapps.Manager
+	a *App
 	e engine.Engine
 	// manifests are the manifests of the pages the tabs show, those that name one.
 	manifests map[engine.TabID]engine.Manifest
-	// saves wait on the icon being fetched to each path.
-	saves map[string]func(ok bool)
+	// asking is the question each window shows before an app is installed.
+	asking map[engine.WindowID]*installQuestion
+	// fetching are the questions whose icons are on their way, by where each is saved, and
+	// fetched counts them, so no two share a file.
+	fetching map[string]*installQuestion
+	fetched  int
+}
+
+// installQuestion is the question a window's shell shows before a tab's page is installed.
+type installQuestion struct {
+	Tab       engine.TabID `json:"tab"`
+	Name      string       `json:"name"`
+	Site      string       `json:"site"`
+	Workspace string       `json:"workspace"`
+	// Icon is the app's icon, as an address the shell can draw, "" until it has come. Failed
+	// says it can't: the system would have nothing to show for the app, so it can't be
+	// installed.
+	Icon   string `json:"icon"`
+	Failed bool   `json:"failed"`
+
+	window   engine.WindowID
+	manifest engine.Manifest
+	path     string
 }
 
 func (a *App) startWebApps(e engine.Engine, dir string) {
-	a.WebApps = &webApps{Manager: webapps.New(dir), e: e, manifests: map[engine.TabID]engine.Manifest{}, saves: map[string]func(bool){}}
-	a.Tabs.OnClosed(func(t tabs.Tab) { delete(a.WebApps.manifests, t.ID) })
+	w := &webApps{Manager: webapps.New(dir), a: a, e: e, manifests: map[engine.TabID]engine.Manifest{}, asking: map[engine.WindowID]*installQuestion{}, fetching: map[string]*installQuestion{}}
+	a.WebApps = w
+	a.Tabs.OnClosed(func(t tabs.Tab) {
+		delete(w.manifests, t.ID)
+		w.withdraw(t.ID)
+	})
+	w.OnChanged(a.refreshMenu)
 }
 
-// ManifestChanged keeps the manifest of the page a tab shows, or forgets its last page's.
+// ManifestChanged keeps the manifest of the page a tab shows, or forgets its last page's. A
+// question about the last page goes with it.
 func (a *App) ManifestChanged(tab engine.TabID, m engine.Manifest) {
+	a.WebApps.withdraw(tab)
 	if _, ok := a.Tabs.Get(tab); !ok || m.ID == "" {
 		delete(a.WebApps.manifests, tab)
-		return
+	} else {
+		a.WebApps.manifests[tab] = m
 	}
-	a.WebApps.manifests[tab] = m
+	if tab == a.Tabs.ActiveID() {
+		a.refreshMenu()
+	}
 }
 
 // offer is the app the page a tab shows offers, and whether it offers one. installed is the
@@ -47,40 +87,189 @@ func (w *webApps) offer(t tabs.Tab) (m engine.Manifest, installed *webapps.App, 
 	return m, installed, true
 }
 
-// install makes the page a tab shows an app called name, in the tab's workspace, and runs
-// done with it once its icon is there. One whose icon can't be fetched isn't installed, as
-// the system has nothing to show for it. Nothing happens for a page that offers none, or
-// whose app the workspace has.
-func (w *webApps) install(t tabs.Tab, name string, done func(a webapps.App, ok bool)) {
-	m, installed, ok := w.offer(t)
-	if !ok || installed != nil {
-		return
+// offered is offer for the tab in front, in a browser window: an app's window doesn't offer
+// what it is.
+func (w *webApps) offered() (engine.Manifest, *webapps.App, bool) {
+	if w.a.inApp() {
+		return engine.Manifest{}, nil, false
 	}
-	a := w.Install(m, t.Workspace, name)
-	path := w.IconPath(a.ID)
-	w.saves[path] = func(ok bool) {
-		if !ok {
-			timeline.Warnf("webapps: %s has no icon at %s, so it isn't installed", a.Name, webapps.IconOf(m))
-			w.Remove(a.ID)
-		}
-		done(a, ok)
-	}
-	w.e.SaveImage(t.ID, webapps.IconOf(m), path, 0)
+	return w.offer(w.a.Tabs.Active())
 }
 
-// imageSaved runs what waited on the icon at path.
-func (w *webApps) imageSaved(path string, ok bool) {
-	if done := w.saves[path]; done != nil {
-		delete(w.saves, path)
-		done(ok)
+// label is what the menu item says: to install the app of the page in front, or open it.
+func (w *webApps) label() string {
+	m, installed, ok := w.offered()
+	switch {
+	case !ok:
+		return "Install…"
+	case installed != nil:
+		return "Open " + installed.Name
 	}
+	return "Install " + webapps.NameOf(m) + "…"
+}
+
+// run is the menu item: it opens the app of the page in front, or asks the window's shell to
+// show the question, whose icon follows once it is fetched.
+func (w *webApps) run() {
+	m, installed, ok := w.offered()
+	if !ok {
+		return
+	}
+	if installed != nil {
+		w.a.OpenApp(installed.ID)
+		return
+	}
+	win, t := w.a.Tabs.Front(), w.a.Tabs.Active()
+	w.answer(win, false, "")
+	w.fetched++
+	q := &installQuestion{Tab: t.ID, Name: webapps.NameOf(m), Site: hostOfURL(m.Start), Workspace: t.Workspace, window: win, manifest: m, path: w.NewIconPath(strconv.Itoa(w.fetched))}
+	w.asking[win], w.fetching[q.path] = q, q
+	w.show(win)
+	w.e.SaveImage(t.ID, webapps.IconOf(m), q.path, 0)
+}
+
+// show tells window win's shell its question, or that there is none now.
+func (w *webApps) show(win engine.WindowID) {
+	w.a.Shell.SendTo(win, map[string]any{"t": "installApp", "installApp": w.asking[win]})
+}
+
+// imageSaved gives the question whose icon was saved at path its icon, or says it has none.
+func (w *webApps) imageSaved(path string, ok bool) {
+	q := w.fetching[path]
+	if q == nil {
+		return
+	}
+	delete(w.fetching, path)
+	if w.asking[q.window] != q {
+		// Answered before it came.
+		os.Remove(path)
+		return
+	}
+	if ok {
+		q.Icon = pictureAt(path)
+	}
+	if q.Failed = q.Icon == ""; q.Failed {
+		timeline.Warnf("webapps: no icon at %s, so %s can't be installed", webapps.IconOf(q.manifest), q.Name)
+	}
+	w.show(q.window)
+}
+
+// pictureAt is the PNG at path as an address a page of ours can draw, or "" for none.
+func pictureAt(path string) string {
+	b, err := os.ReadFile(path)
+	if err != nil || len(b) == 0 {
+		return ""
+	}
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(b)
+}
+
+// answer ends window win's question: with install it makes the page an app called name, in
+// its tab's workspace, and opens it.
+func (w *webApps) answer(win engine.WindowID, install bool, name string) {
+	q := w.asking[win]
+	if q == nil || install && q.Icon == "" {
+		return
+	}
+	delete(w.asking, win)
+	w.show(win)
+	if !install {
+		os.Remove(q.path)
+		return
+	}
+	// Another window may have installed it while this one asked.
+	app, has := w.Installed(q.manifest.ID, q.Workspace)
+	if !has {
+		app = w.Install(q.manifest, q.Workspace, name, q.path)
+	}
+	w.a.OpenApp(app.ID)
+}
+
+// withdraw takes back a question about the page a tab no longer shows.
+func (w *webApps) withdraw(tab engine.TabID) {
+	for win, q := range w.asking {
+		if q.Tab == tab {
+			w.answer(win, false, "")
+		}
+	}
+}
+
+// remove takes an app away, its window with it.
+func (w *webApps) remove(id string) {
+	if win := w.a.appWindow(id); win != 0 {
+		w.a.Window.Request(win, engine.WindowClose)
+	}
+	w.Remove(id)
 }
 
 // removeWorkspace takes a deleted workspace's apps away, whose logins went with it.
 func (w *webApps) removeWorkspace(id string) {
 	for _, a := range w.List() {
 		if a.Workspace == id {
-			w.Remove(a.ID)
+			w.remove(a.ID)
 		}
+	}
+}
+
+// inWindow is what an app's window is told of its app: its name, and whether its page is
+// another site's, whose address the window's bar then shows. Nil in a browser window.
+func (w *webApps) inWindow(win engine.WindowID) any {
+	app, ok := w.Get(w.a.Tabs.AppIn(win))
+	if !ok {
+		return nil
+	}
+	t, _ := w.a.Tabs.Get(w.a.Tabs.ActiveIn(win))
+	return map[string]any{"id": app.ID, "name": app.Name, "away": t.URL != "" && !app.Has(t.URL)}
+}
+
+// shellPart is what the shells and the apps' windows hear and ask of apps.
+func (w *webApps) shellPart() shell.Part {
+	tell := func(win engine.WindowID) {
+		w.a.Shell.SendTo(win, map[string]any{"t": "webApp", "webApp": w.inWindow(win)})
+	}
+	w.a.Tabs.OnChanged(func(t tabs.Tab) {
+		if win := w.a.Tabs.WindowOf(t.ID); w.a.Tabs.AppIn(win) != "" {
+			tell(win)
+		}
+	})
+	w.OnChanged(func() {
+		for _, win := range w.a.Tabs.Windows() {
+			if w.a.Tabs.AppIn(win) != "" {
+				tell(win)
+			}
+		}
+	})
+	return shell.Part{
+		Snapshot: func(into map[string]any) {
+			win := w.a.Shell.Snapshotting()
+			into["webApp"], into["installApp"] = w.inWindow(win), w.asking[win]
+		},
+		Handle: func(win engine.WindowID, t string, msg []byte) bool {
+			var c struct {
+				Install bool   `json:"install"`
+				Name    string `json:"name"`
+			}
+			json.Unmarshal(msg, &c)
+			tab := w.a.Tabs.ActiveIn(win)
+			switch t {
+			case "installAnswer":
+				w.answer(win, c.Install, c.Name)
+			case "webAppToTab":
+				// The app's page goes on in a tab, and its window, left with none, closes.
+				if w.a.Tabs.AppIn(win) != "" {
+					to := w.a.browserWindow(w.e, true)
+					w.a.Tabs.Move(tab, to, len(w.a.Tabs.AllIn(to)))
+				}
+			case "webAppSite":
+				// Site settings is the app's own site's, wherever its page has gone.
+				if app, ok := w.Get(w.a.Tabs.AppIn(win)); ok {
+					w.a.Settings.OpenSection(win, "sites/"+sites.Origin(app.Start))
+				}
+			case "webAppRemove":
+				w.remove(w.a.Tabs.AppIn(win))
+			default:
+				return false
+			}
+			return true
+		},
 	}
 }
