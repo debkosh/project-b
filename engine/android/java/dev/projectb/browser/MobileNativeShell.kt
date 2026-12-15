@@ -130,6 +130,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val mark = IconView(context, "", 0, 16f)
     private val address = AddressField(context)
     private val status = TextView(context)
+    // The hairline after Not secure or Dangerous at the pill's start, parting the words from the host.
+    private val statusRule = View(context)
     private val clear = IconButton(context, "close", "Clear")
     private val progress = View(context)
     private val count = CountButton(context)
@@ -555,6 +557,24 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         mark.color = if (marked) palette.danger else palette.icon
         // Only a danger in --danger: Failed, Crashed or Blocked is the page's state, muted.
         status.setTextColor(if (marked) palette.danger else palette.muted)
+        // Not secure or Dangerous at the pill's start, after the warning, in medium, a hairline
+        // then the host, as the web shells' site mark is; Failed, Crashed or Blocked at its end.
+        val row = status.parent as LinearLayout
+        val first = marked && !editing
+        if ((row.indexOfChild(status) < row.indexOfChild(address)) != first) {
+            row.removeView(status)
+            row.removeView(statusRule)
+            if (first) {
+                row.addView(status, row.indexOfChild(address), LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+                row.addView(statusRule, row.indexOfChild(address), LinearLayout.LayoutParams(1, dp(16)).apply { marginEnd = dp(8) })
+            } else {
+                row.addView(status, row.indexOfChild(address) + 1, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            }
+            status.setPadding(if (first) dp(10) else 0, 0, if (first) dp(8) else dp(14), 0)
+            status.typeface = if (first) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.DEFAULT
+        }
+        statusRule.setBackgroundColor(palette.line)
+        statusRule.visibility = status.visibility
         address.contentDescription = if (marked) "Address, $state, ${hostOf(url)}" else "Address"
         clear.visibility = if (editing && address.text.isNotEmpty()) VISIBLE else GONE
         val loading = tab?.optBoolean("loading") == true && !editing
@@ -1703,10 +1723,13 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                     canvas.drawText(cut, 0, cut.length, x, y, paint)
                     return
                 }
+                // The rest gives way first, then the scheme, whole: with no room for the scheme
+                // and the host, both the scheme and the rest go, as the web shells' do.
                 var left = room - paint.measureText(p.host)
-                val lead = if (paint.measureText(p.lead) <= left) p.lead else ""
+                val lean = p.lead.isNotEmpty() && paint.measureText(p.lead) > left
+                val lead = if (lean) "" else p.lead
                 left -= paint.measureText(lead)
-                val rest = android.text.TextUtils.ellipsize(p.rest, paint, left, android.text.TextUtils.TruncateAt.END)
+                val rest = if (lean) "" else android.text.TextUtils.ellipsize(p.rest, paint, left, android.text.TextUtils.TruncateAt.END)
                 var at = x
                 for ((piece, ink) in listOf(lead to muted, p.host to currentTextColor, rest.toString() to muted)) {
                     if (piece.isEmpty()) continue
