@@ -1371,6 +1371,17 @@ const H = 915;
   // The bar goes 2 seconds after its news: held, on its words, it stays for the checks and
   // the pictures, as it does for a finger.
   const held = await barPressable(64, 24);
+  // What the shell heard while held, so a bar gone before the lift says why: a pointercancel
+  // or an early pointerup ends the hold, and the news' 2 seconds start then.
+  await dlBar.evaluate((el) => {
+    const w = el.ownerDocument.defaultView;
+    w.__heard = [];
+    const t0 = w.performance.now();
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'contextmenu']) {
+      w.addEventListener(type, (e) => w.__heard.push(`${type}:${e.pointerType || ''}@${Math.round(w.performance.now() - t0)}`), true);
+    }
+  });
+  const heard = () => dlBar.evaluate((el) => el.ownerDocument.defaultView.__heard.join(' ')).catch(() => '(bar gone)');
   await page.mouse.move(held.x + 64, held.y + 24);
   await page.mouse.down();
   check('its name whole, with no word Downloading', !(await dlBar.innerText()).includes('Downloading') &&
@@ -1386,7 +1397,11 @@ const H = 915;
   });
   check('each a 44px round button in a 48px target', round.w === 48 && round.h === 48 && round.r === '50%' && round.edge === '2px', JSON.stringify(round));
   await shots('download-running');
+  const through = { shown: await dlBar.isVisible(), said: (await barSaid()).at(-1), heard: await heard() };
+  check('held through the pictures, the bar is still there', through.shown, JSON.stringify(through));
   await page.mouse.up();
+  check('let go, it is still there, with Pause', await until(() => dlBar.getByRole('button', { name: 'Pause' }).isVisible(), 1000),
+    JSON.stringify({ shown: await dlBar.isVisible(), said: (await barSaid()).at(-1), heard: await heard() }));
   // Held, Pause shows its name, as Android's tooltip, and the lift doesn't press it: the bar
   // stays, where a press would put it away.
   const pauseBox = await dlBar.getByRole('button', { name: 'Pause' }).boundingBox();
