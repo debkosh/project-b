@@ -36,19 +36,22 @@ func (a *App) registerActions(e engine.Engine) {
 		t := a.Tabs.Active()
 		a.bookmarkPage(e, a.Tabs.Front(), t.Title, t.URL)
 	})
-	bookmark.Enabled = func() bool { return a.Tabs.Active().URL != "" }
+	bookmark.Enabled = func() bool { return a.Tabs.Active().URL != "" && !a.inApp() }
 	add("profile.picker", "Profiles…", func() { relaunch.Copy("--root="+a.profiles.Root(), "--picker") })
 
 	add("tab.new", "New Tab", func() { a.Shell.Interaction(a.Tabs.Front(), "tab.new", func() { a.Tabs.Create(a.Tabs.Front()) }) })
-	add("address.focus", "Open Location…", func() { a.Shell.FocusAddressBar(a.Tabs.Front()) })
+	// An installed app's window has no address field, no find bar and one tab, so what is
+	// about those is off while it is in front (docs/web-apps.md).
+	browsing := func() bool { return !a.inApp() }
+	add("address.focus", "Open Location…", func() { a.Shell.FocusAddressBar(a.Tabs.Front()) }).Enabled = browsing
 	printing := add("page.print", "Print…", func() { e.Print(a.Tabs.ActiveID()) })
 	printing.Enabled = func() bool { return a.Tabs.Active().URL != "" }
-	add("find.open", "Find…", func() { a.finds.open(a.Tabs.Front()) })
+	add("find.open", "Find…", func() { a.finds.open(a.Tabs.Front()) }).Enabled = browsing
 	desktop := add("page.desktopSite", "Desktop site", func() { a.toggleDesktopSite(e) })
 	desktop.Enabled = func() bool { return desktopSiteable(a.Tabs.Active()) }
 	desktop.Checked = func() bool { return a.Tabs.Active().Desktop }
-	add("find.next", "Find Next", func() { a.finds.step(a.Tabs.Front(), true) })
-	add("find.previous", "Find Previous", func() { a.finds.step(a.Tabs.Front(), false) })
+	add("find.next", "Find Next", func() { a.finds.step(a.Tabs.Front(), true) }).Enabled = browsing
+	add("find.previous", "Find Previous", func() { a.finds.step(a.Tabs.Front(), false) }).Enabled = browsing
 	add("window.new", "New Window", func() { a.NewWindow("") })
 	add("window.close", "Close Window", func() { a.Window.Request(a.Tabs.Front(), engine.WindowClose) })
 	add("tab.close", "Close Tab", func() { a.Shell.CloseTab(a.Tabs.Front()) })
@@ -63,7 +66,7 @@ func (a *App) registerActions(e engine.Engine) {
 	for _, s := range shells.All() {
 		for _, sa := range s.Actions {
 			act := add(sa.ID, sa.Title, func() { a.Shell.Action(a.Tabs.Front(), sa.ID) })
-			act.Enabled = func() bool { return a.shells.InUse() == s.ID }
+			act.Enabled = func() bool { return a.shells.InUse() == s.ID && !a.inApp() }
 			act.Shell = s.Name
 		}
 	}
@@ -112,17 +115,17 @@ func (a *App) registerActions(e engine.Engine) {
 	// A tab of ours has no copy: a window has one of each.
 	reopen := add("tab.reopenClosed", "Reopen Closed Tab", func() { a.reopen(e, 0) })
 	reopen.Enabled = func() bool { return len(a.closed) > 0 }
-	add("tab.duplicate", "Duplicate Tab", a.Tabs.Duplicate).Enabled = func() bool { return a.Tabs.Active().Page == "" }
+	add("tab.duplicate", "Duplicate Tab", a.Tabs.Duplicate).Enabled = func() bool { return a.Tabs.Active().Page == "" && !a.inApp() }
 	// Pin Tab, which reads Unpin Tab on a pinned tab.
 	pin := add("tab.pin", "Pin Tab", a.togglePin)
-	pin.Enabled = func() bool { t := a.Tabs.Active(); return t.Pin != "" || pinnable(t) }
+	pin.Enabled = func() bool { t := a.Tabs.Active(); return t.Pin != "" || pinnable(t) && !a.inApp() }
 	pin.Label = func() string {
 		if a.Tabs.Active().Pin != "" {
 			return "Unpin Tab"
 		}
 		return "Pin Tab"
 	}
-	add("tab.moveToNewWindow", "Move Tab to New Window", func() { a.NewWindowWith(a.Tabs.ActiveID()) })
+	add("tab.moveToNewWindow", "Move Tab to New Window", func() { a.NewWindowWith(a.Tabs.ActiveID()) }).Enabled = browsing
 	for i := range 8 {
 		add(fmt.Sprintf("tab.select%d", i+1), fmt.Sprintf("Tab %d", i+1), func() { a.Tabs.ActivateAt(i) })
 	}
@@ -143,7 +146,7 @@ func (a *App) registerActions(e engine.Engine) {
 			}
 			run := act.Run
 			act.Run = func() {
-				if a.shells.InUse() != s.ID {
+				if a.shells.InUse() != s.ID || a.inApp() {
 					run()
 					return
 				}
