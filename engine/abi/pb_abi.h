@@ -247,6 +247,15 @@ typedef enum PBEvent {
   PB_EVENT_DESKTOP_SITE = 91,           // i: tab, i: 1 when the page its navigation
                                         // committed was loaded as its desktop site.
                                         // Android only
+  PB_EVENT_MANIFEST = 92,               // i: tab, s: the address of the page it is of,
+                                        // s: id, s: name, s: short name, s: start page,
+                                        // i: 1 when the site named that one, s: scope,
+                                        // s: display, s: its icons, one a line: the
+                                        // shorter side of its largest size, 0 for none or
+                                        // any, 1 when it is for showing as it is, else 0,
+                                        // and its address, a space between. Told as the
+                                        // tab's page names a manifest, and with the rest
+                                        // empty once it shows a page that has none
   PB_EVENT_PAGE_MESSAGE = 23,           // i: tab, s: the page's name ("settings",
                                         // "history", "bookmarks", "downloads", "report",
                                         // "welcome"), s: json, from the page of ours

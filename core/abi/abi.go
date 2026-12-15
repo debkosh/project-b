@@ -8,6 +8,7 @@ package abi
 import (
 	"encoding/json"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"projectb/engine"
@@ -59,6 +60,7 @@ const (
 	HTTPSFailed       Event = 89
 	HostResolved      Event = 90
 	DesktopSite       Event = 91
+	ManifestChanged   Event = 92
 )
 
 var names = map[Event]string{
@@ -92,6 +94,7 @@ var names = map[Event]string{
 	HTTPSFailed:            "engine.HTTPSFailed",
 	HostResolved:           "engine.HostResolved",
 	DesktopSite:            "engine.DesktopSite",
+	ManifestChanged:        "engine.ManifestChanged",
 }
 
 // linksAndImagesOnly is a phone's way: only a long press on a link or an image is the
@@ -204,6 +207,10 @@ func (e *Events) Dispatch(id Event, args []Value) (Value, bool) {
 		l.AppLink(engine.TabID(r.int()), r.str())
 	case ImageSaved:
 		l.ImageSaved(r.str(), r.bool())
+	case ManifestChanged:
+		tab := engine.TabID(r.int())
+		l.ManifestChanged(tab, engine.Manifest{Page: r.str(), ID: r.str(), Name: r.str(), ShortName: r.str(), Start: r.str(),
+			StartGiven: r.bool(), Scope: r.str(), Display: r.str(), Icons: manifestIcons(r.str())})
 	case DownloadAction:
 		l.DownloadNotificationCommand(int(r.int()), engine.DownloadCommand(r.int()))
 	case DownloadPublished:
@@ -229,6 +236,20 @@ func (e *Events) Counts() map[string]int {
 		out[names[id]] = n
 	}
 	return out
+}
+
+// manifestIcons reads PB_EVENT_MANIFEST's icons, one a line: size, plain and address.
+func manifestIcons(lines string) []engine.ManifestIcon {
+	var icons []engine.ManifestIcon
+	for line := range strings.Lines(lines) {
+		f := strings.SplitN(strings.TrimSuffix(line, "\n"), " ", 3)
+		if len(f) != 3 {
+			continue
+		}
+		size, _ := strconv.Atoi(f[0])
+		icons = append(icons, engine.ManifestIcon{URL: f[2], Size: size, Plain: f[1] == "1"})
+	}
+	return icons
 }
 
 // navigationAnswers are PBNavigation's numbers for the app's answers to a navigation.

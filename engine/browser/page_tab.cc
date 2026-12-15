@@ -25,6 +25,7 @@
 #include "content/public/common/url_constants.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_handle_timing.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -48,8 +49,11 @@
 #include "project_b/engine/browser/dialogs.h"
 #include "project_b/engine/browser/file_chooser.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/manifest/manifest.h"
+#include "third_party/blink/public/common/manifest/manifest_util.h"
 #include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
 #include "third_party/blink/public/mojom/favicon/favicon_url.mojom.h"
+#include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/window_open_disposition.h"
 #include "ui/gfx/codec/jpeg_codec.h"
@@ -660,6 +664,67 @@ void PageTab::SaveImage(const GURL& url, const std::string& path, int max_size) 
                 base::BindOnce(&FireImageSaved, path));
           },
           path));
+}
+
+namespace {
+
+// An icon as PB_EVENT_MANIFEST has it, a line of its own.
+std::string IconLine(const blink::Manifest::ImageResource& icon) {
+  int largest = 0;
+  for (const gfx::Size& size : icon.sizes) {
+    largest = std::max(largest, std::min(size.width(), size.height()));
+  }
+  const bool plain =
+      std::ranges::contains(icon.purpose, blink::mojom::ManifestImageResource_Purpose::ANY);
+  return base::StringPrintf("%d %d %s\n", largest, plain ? 1 : 0, icon.src.spec().c_str());
+}
+
+}  // namespace
+
+// Each page has its own list of the manifests it names, which content reads and keeps, also
+// while the page is kept for going back.
+void PageTab::PrimaryPageChanged(content::Page& page) {
+  if (!internal()) {
+    if (manifest_told_) {
+      manifest_told_ = false;
+      hooks::Args args;
+      args.Int(id_);
+      for (int i = 0; i < 5; ++i) {
+        args.Str("");
+      }
+      args.Bool(false);
+      for (int i = 0; i < 3; ++i) {
+        args.Str("");
+      }
+      hooks::Fire(PB_EVENT_MANIFEST, args);
+    }
+    manifests_ = content::PageManifestManager::GetOrCreate(page)->GetAllSpecifiedManifests(
+        base::BindRepeating(&PageTab::OnManifest, base::Unretained(this)));
+  }
+  WebContentsObserverHooks::PrimaryPageChanged(page);
+}
+
+void PageTab::OnManifest(const content::PageManifestManager::ManifestResult& manifest) {
+  if (!manifest.has_value()) {
+    return;
+  }
+  manifest_told_ = true;
+  std::string icons;
+  for (const blink::Manifest::ImageResource& icon : manifest->icons()) {
+    icons += IconLine(icon);
+  }
+  hooks::Args args;
+  args.Int(id_);
+  args.Str(contents_->GetLastCommittedURL().spec());
+  args.Str(manifest->id().spec());
+  args.Str(base::UTF16ToUTF8(manifest->name().value_or(std::u16string())));
+  args.Str(base::UTF16ToUTF8(manifest->short_name().value_or(std::u16string())));
+  args.Str(manifest->start_url().spec());
+  args.Bool(manifest->has_valid_specified_start_url());
+  args.Str(manifest->scope().spec());
+  args.Str(blink::DisplayModeToString(manifest->display()));
+  args.Str(icons);
+  hooks::Fire(PB_EVENT_MANIFEST, args);
 }
 
 // The JPEG is made off the main thread: a phone's screenful takes some milliseconds.

@@ -220,6 +220,7 @@ func (p *Picker) PageFullScreen(engine.TabID, bool)                       {}
 func (p *Picker) IsPageFullScreen(engine.TabID) bool                      { return false }
 func (p *Picker) Thumbnail(engine.TabID, int64)                           {}
 func (p *Picker) FolderChosen(engine.WindowID, string)                    {}
+func (p *Picker) ManifestChanged(engine.TabID, engine.Manifest)           {}
 func (p *Picker) ImageSaved(string, bool)                                 {}
 func (p *Picker) SecureDNSChecked(string, bool)                           {}
 func (p *Picker) HostResolved(int64, []string, string)                    {}
