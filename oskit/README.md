@@ -12,6 +12,7 @@ Linux half (the desktop portals over D-Bus) and a fake for tests.
 | `open` | Open a file, reveal it, whether it is still there, the default browser, links the OS hands the app | Mac, Android, Linux |
 | `clip` | Copy a secret so clipboard history leaves it out | Mac, Android; Linux's app writes its clipboard itself |
 | `media` | The OS's own camera and microphone permission: Android's runtime ask, macOS's Privacy & Security; settings; the return to the front | Mac, Android; Linux allows |
+| `launcher` | Icons of the app's own where the OS keeps apps, each a start with its own arguments: a browser's installed sites | Mac; Linux and Android to come |
 
 It imports nothing of the app that uses it. Project B's core takes it with
 `replace github.com/debkosh/project-b/oskit => ../oskit`; it can leave as a repo of its own with

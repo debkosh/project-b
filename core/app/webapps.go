@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/debkosh/project-b/oskit/launcher"
+
 	"projectb/engine"
 	"projectb/settings"
 	"projectb/shell"
@@ -208,7 +210,22 @@ func (w *webApps) answer(win engine.WindowID, install bool, name, drawn string) 
 		return
 	}
 	app := w.Install(q.manifest, q.Workspace, name, q.path)
+	w.setLauncher(app.ID)
 	w.a.Tabs.MoveToApp(q.Tab, w.a.openAppWindow(app))
+}
+
+// setLauncher gives an app its icon among the OS's own apps, or changes it: it starts Project B
+// on this profile with the app's id.
+func (w *webApps) setLauncher(id string) {
+	app, ok := w.Get(id)
+	if !ok {
+		return
+	}
+	args := []string{"--user-data-dir=" + w.a.dir}
+	if w.a.profile != "" {
+		args = []string{"--root=" + w.a.profiles.Root(), "--profile=" + w.a.profile}
+	}
+	w.a.System.SetLauncher(launcher.Entry{ID: id, Name: app.Name, Icon: w.IconPath(id), Args: append(args, "--app="+id)})
 }
 
 // withdraw takes back a question about the page a tab no longer shows.
@@ -226,6 +243,7 @@ func (w *webApps) remove(id string) {
 		w.a.Window.Request(win, engine.WindowClose)
 	}
 	w.Remove(id)
+	w.a.System.RemoveLauncher(id)
 }
 
 // removeWorkspace takes a deleted workspace's apps away, whose logins went with it.
@@ -336,6 +354,7 @@ func (w *webApps) settingsPart() settings.Part {
 				w.a.OpenApp(c.ID)
 			case "renameApp":
 				w.SetName(c.ID, c.Name)
+				w.setLauncher(c.ID)
 			case "appSite":
 				if app, ok := w.Get(c.ID); ok {
 					w.a.Settings.OpenSection(w.a.Tabs.WindowOf(tab), "sites/"+sites.Origin(app.Start))
