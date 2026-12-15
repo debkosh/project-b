@@ -481,11 +481,14 @@ class App:
     running = []  # Every app started and not yet closed.
     started = []  # Every app started.
 
-    def __init__(self, profile, extra=(), bin=None, welcome=False):
+    def __init__(self, profile, extra=(), bin=None, welcome=False, desktop=False):
         """Starts the app on the folder profile, as it is, or with profile None on whatever
         the start chooses from extra. The root is a new one unless extra names one, so the
         app never reads the real list. bin is another binary than BIN to start. With welcome,
-        a first start opens the welcome, as a person's does."""
+        a first start opens the welcome, as a person's does. With desktop, it starts in the
+        Mac's desktop session, through deskrig run, for parts that send real keys: started
+        from our shells, in the Background session, it can't become the active app, and keys
+        went to whichever app was (2026-12-15). pid is the app's own either way."""
         if not any(x.startswith("--root=") for x in extra):
             extra = [f"--root={tempfile.mkdtemp(prefix='pb-root-')}", *extra]
         if profile:
@@ -505,8 +508,10 @@ class App:
             shutil.rmtree(NETLOGS, ignore_errors=True)
             os.makedirs(NETLOGS)
         netlog = os.path.join(NETLOGS, f"{len(App.started):03d}-{PART}.json")
+        pid_file = os.path.join(os.path.dirname(self.fifo), "pid")
+        launch = ["deskrig", "run", "--pid-file", pid_file, "--"] if desktop else []
         self.proc = subprocess.Popen(
-            [bin or BIN, *([f"--user-data-dir={profile}"] if profile else []), f"--block={BLOCKED},{BLOCKED_LOCAL}", f"--pb-driver={self.fifo}", "--disable-backgrounding-occluded-windows",
+            [*launch, bin or BIN, *([f"--user-data-dir={profile}"] if profile else []), f"--block={BLOCKED},{BLOCKED_LOCAL}", f"--pb-driver={self.fifo}", "--disable-backgrounding-occluded-windows",
              f"--log-net-log={netlog}", "--net-log-capture-mode=Default",
              # A first start would open the welcome over the window (docs/onboarding.md):
              # these checks start past it, as its Skip setup does.
@@ -516,6 +521,13 @@ class App:
             # line landed inside a getTabs answer under load (docs/fragility.md).
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", bufsize=1,
         )
+        self.pid = self.proc.pid
+        if desktop:
+            deadline = time.time() + 20
+            while not os.path.exists(pid_file) and self.proc.poll() is None and time.time() < deadline:
+                time.sleep(0.05)
+            with open(pid_file) as f:
+                self.pid = int(f.read())
         App.running.append(self)
         App.started.append(self)
         self.open_streams = 2
@@ -875,7 +887,7 @@ def linux_binary_checks(app, children):
                 return f.read()
         except OSError:
             return ""
-    check("the browser process maps the Go core", "/libcore.so" in maps(app.proc.pid))
+    check("the browser process maps the Go core", "/libcore.so" in maps(app.pid))
     live = [r for r in children if "<defunct>" not in r["exe"]]
     mapping = [r for r in live if "/libcore.so" in maps(r["pid"])]
     check("no child process maps the Go core", live and not mapping, mapping or live)
@@ -1968,7 +1980,7 @@ def browsing_checks():
     check("the page survived the shell crash", "Example" in app.js("document.title", page=True))
 
     # Processes.
-    table = process_table(app.proc.pid)
+    table = process_table(app.pid)
     for row in table:
         print("process", json.dumps(row), flush=True)
     check("the main process is project_b", any(r["type"] == "main" and r["exe"] == "project_b" for r in table))
@@ -2422,7 +2434,7 @@ def copies_on(root, profile):
     """The pids of the copies running on a listed profile of root that the app started,
     not the driver."""
     out = subprocess.run(["pgrep", "-f", "--", f"--root={root} --profile={profile}"], capture_output=True, text=True).stdout
-    return [p for p in out.split() if int(p) not in {a.proc.pid for a in App.running}]
+    return [p for p in out.split() if int(p) not in {a.pid for a in App.running}]
 
 
 def copies_checks():
@@ -2436,7 +2448,7 @@ def copies_checks():
     add_work_profile(root)
     b = App(None, [f"--root={root}", "--profile=work"])
     b.wait("!!document.querySelector('input')", 30)
-    check("two profiles run at once, each in a copy of its own", a.proc.poll() is None and b.proc.poll() is None and a.proc.pid != b.proc.pid)
+    check("two profiles run at once, each in a copy of its own", a.proc.poll() is None and b.proc.poll() is None and a.pid != b.pid)
     # On a desktop the copy started second came to the front, and the OS took the key
     # window from the first. The driver holds the first's key, as a click on it makes it,
     # so a click in its address bar still gives its shell the keyboard.
@@ -2608,7 +2620,7 @@ def picker_checks():
 def copies_picking(root):
     """The pids of the picker copies on root that the app started, not the driver."""
     out = subprocess.run(["pgrep", "-f", "--", f"--root={root} --picker"], capture_output=True, text=True).stdout
-    return [p for p in out.split() if int(p) not in {a.proc.pid for a in App.running}]
+    return [p for p in out.split() if int(p) not in {a.pid for a in App.running}]
 
 
 def relaunch_checks():
@@ -2816,7 +2828,7 @@ def action_checks():
     profile = tempfile.mkdtemp(prefix="pb-profile-")
     with open(os.path.join(profile, "workspaces.json"), "w") as f:
         json.dump({"workspaces": [{"id": "0a1b2c3d", "name": "Work", "color": "#3470d0"}]}, f)
-    app = App(profile)
+    app = App(profile, desktop=MAC)  # its F6 checks send real keys
     send = lambda msg: app.js(f"chrome.send('shell', [{json.dumps(json.dumps(msg))}]), 1")
     run = lambda action: send({"t": "run", "text": action})
 
@@ -2969,7 +2981,7 @@ def action_checks():
             (2026-12-15), so it isn't sent at all then. deskrig's answer is checked: its output
             was dropped, so a key it failed to send would have failed as the app's."""
             pid, name = active()
-            if pid != app.proc.pid:
+            if pid != app.pid:
                 check(f"the app is the active app for {combo}, so the key is sent", False, f"{name} ({pid}) is active; not sent")
                 return
             r = subprocess.run(["deskrig", "key", combo], capture_output=True, text=True, timeout=20)
@@ -2994,23 +3006,11 @@ def action_checks():
         # find bar was still closing, and F6 then landed in the page (18 of 74 runs).
         bar = "document.querySelector('[role=search] input, .find-bar input')"
         app.wait(f"!{bar}", 5)
-        # deskrig's keys go to the active app, not to the window listed first: with the app's
-        # window first but another app active, F6 went to that app (Chrome for Testing logged
-        # it, 2026-12-15) and failed as the app's. Raising doesn't make an app started from a
-        # background shell active (macOS lets the active app keep it), but a person's click
-        # does: so a real click on the toolbar's empty gap, which only drags the window.
-        if active()[0] != app.proc.pid:
-            gap_x, gap_y = toolbar_gap(app)
-            hit = app.cmd("hit", gap_x, gap_y)
-            win = [l.split("\t") for l in subprocess.run(["deskrig", "windows"], capture_output=True, text=True, timeout=20).stdout.splitlines() if l.split("\t")[1:2] == [str(app.proc.pid)]]
-            if hit == "frame" and win:
-                subprocess.run(["deskrig", "shot", os.path.join(OUT, "before-activating-click.png")], capture_output=True, timeout=30)
-                subprocess.run(["deskrig", "click", str(round(int(win[0][2]) + gap_x)), str(round(int(win[0][3]) + gap_y))], capture_output=True, timeout=20)
-                time.sleep(0.5)
-            else:
-                print(f"note no activating click: the gap is {hit!r}, the app's window {'found' if win else 'not listed'}", flush=True)
+        # deskrig's keys go to the active app, not to the window listed first: an app started
+        # in the Background session never became it, and F6 went to another app (2026-12-15).
+        # The part's app starts in the desktop session (App desktop) and comes up active.
         pid, name = active()
-        check("the app is the active app before F6", pid == app.proc.pid, f"{name} ({pid})")
+        check("the app is the active app before F6", pid == app.pid, f"{name} ({pid})")
         run("address.focus")
         in_shell = app.wait(f"document.hasFocus()&&!!document.activeElement&&document.activeElement.matches('input')&&!{bar}", 5)
         deadline = time.time() + 5
@@ -3019,7 +3019,7 @@ def action_checks():
         check("the address bar has the keyboard before F6", bool(in_shell) and not page_has())
         # deskrig's keys go to the window in front, and the shell's document says it has focus
         # whichever window is in front, so a key to another window failed as the app's.
-        check("the app's window is in front before F6", front_pid() == app.proc.pid, front_pid())
+        check("the app's window is in front before F6", front_pid() == app.pid, front_pid())
         # A system prompt takes the keyboard from the window in front and isn't one of the
         # windows deskrig lists by default: a privacy prompt (UserNotificationCenter, at the
         # modal panel layer, 8) sat over the app, and F6 failed as the app's in every run for
@@ -4761,7 +4761,7 @@ def quit_checks():
     profile = tempfile.mkdtemp(prefix="pb-profile-")
     app = App(profile)
     running = os.path.exists(os.path.join(profile, "crash.log"))
-    subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", TERMINATE % app.proc.pid], capture_output=True, timeout=20)
+    subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", TERMINATE % app.pid], capture_output=True, timeout=20)
     try:
         app.proc.wait(timeout=30)
         ended = True
