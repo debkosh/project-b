@@ -64,6 +64,9 @@ func (l *linux) Remove(id string) {
 	l.do(func(p dbus.BusObject) { p.Call(notification+".RemoveNotification", 0, id) })
 }
 
+// SetBadge: the portal has no label for an app's icon.
+func (l *linux) SetBadge(string) {}
+
 // OnClick listens for the portal's ActionInvoked: the note's own click is its default action.
 func (l *linux) OnClick(clicked func(id, action string)) {
 	l.clicks.set(clicked)

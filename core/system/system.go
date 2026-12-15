@@ -73,7 +73,8 @@ type System interface {
 	SetDockColor(color string)
 
 	// SetDockBadge shows label on the app's Dock icon, or nothing for "": the installed sites'
-	// counts (docs/web-apps.md). Linux and a phone have no Dock.
+	// counts (docs/web-apps.md). macOS shows it once the person allows the app's notifications,
+	// which the first label asks. Linux and a phone have no Dock.
 	SetDockBadge(label string)
 
 	// SetLauncher puts an icon of its own where the OS keeps its apps, which starts the app
