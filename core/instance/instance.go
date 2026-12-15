@@ -4,12 +4,19 @@
 // relaunching for an update asks the owner of each folder to quit.
 package instance
 
-// request is what another copy sends the owner, as one line of JSON: the URLs a second
-// copy was started with, possibly none, or with Quit, that the owner should quit, as a
-// copy relaunching for an update asks.
-type request struct {
+// Start is what a copy was started for: the URLs it was given, possibly none, or the
+// installed app it names by its id.
+type Start struct {
 	URLs []string `json:"urls"`
-	Quit bool     `json:"quit,omitempty"`
+	App  string   `json:"app,omitempty"`
+}
+
+// request is what another copy sends the owner, as one line of JSON: what a second copy was
+// started for, or with Quit, that the owner should quit, as a copy relaunching for an update
+// asks.
+type request struct {
+	Start
+	Quit bool `json:"quit,omitempty"`
 }
 
 // reply is the owner's answer to Quit, before it quits: its process, so the asking copy

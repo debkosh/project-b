@@ -25,16 +25,16 @@ type Owner struct {
 }
 
 // Claim takes the profile folder dir. It returns the Owner when this copy now owns it. When
-// another copy owns it, Claim hands that copy urls and returns nil: this copy then quits.
-func Claim(dir string, urls []string) (*Owner, error) { return claim(dir, urls, 0) }
+// another copy owns it, Claim hands that copy s and returns nil: this copy then quits.
+func Claim(dir string, s Start) (*Owner, error) { return claim(dir, s, 0) }
 
 // ClaimAfter takes the folder dir once the copy that owns it has gone, waiting up to wait for
 // it: a copy the Flatpak portal starts for an update (Spawn) starts at once, while the copy it
 // replaces is still quitting, and mustn't hand itself over to that one. Past wait, the owner
 // still running, it hands over as Claim does.
-func ClaimAfter(dir string, wait time.Duration) (*Owner, error) { return claim(dir, nil, wait) }
+func ClaimAfter(dir string, wait time.Duration) (*Owner, error) { return claim(dir, Start{}, wait) }
 
-func claim(dir string, urls []string, wait time.Duration) (*Owner, error) {
+func claim(dir string, s Start, wait time.Duration) (*Owner, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
@@ -57,7 +57,7 @@ func claim(dir string, urls []string, wait time.Duration) (*Owner, error) {
 		}
 		if !time.Now().Before(deadline) {
 			lock.Close()
-			return nil, handOver(socket, urls)
+			return nil, handOver(socket, s)
 		}
 	}
 	// A socket file left here is a crashed owner's: we hold the lock, so nobody listens on it.
@@ -87,13 +87,13 @@ func socketPath(dir string) (string, error) {
 }
 
 // handOver sends urls to the owner listening at socket.
-func handOver(socket string, urls []string) error {
+func handOver(socket string, s Start) error {
 	conn, err := net.Dial("unix", socket)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
-	return json.NewEncoder(conn).Encode(request{URLs: urls})
+	return json.NewEncoder(conn).Encode(request{Start: s})
 }
 
 // Quit asks the copy that owns dir to quit, and returns its process, or 0 when no copy
@@ -134,7 +134,7 @@ func Quit(dir string) (int, error) {
 // Serve hands each request from another copy to handover, or to quit when it asks this
 // copy to quit, once this copy has answered with its process. Each runs on a goroutine of
 // its own, until Close.
-func (o *Owner) Serve(handover func(urls []string), quit func()) {
+func (o *Owner) Serve(handover func(Start), quit func()) {
 	go func() {
 		for {
 			conn, err := o.ln.Accept()
@@ -155,7 +155,7 @@ func (o *Owner) Serve(handover func(urls []string), quit func()) {
 				quit()
 				continue
 			}
-			handover(r.URLs)
+			handover(r.Start)
 		}
 	}()
 }

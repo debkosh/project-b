@@ -655,9 +655,10 @@ var (
 	profile profiles.Choice
 	owner   *instance.Owner
 	theApp  *app.App
-	// The addresses the command line named, which this copy opens as it starts when it owns
-	// its profile; otherwise they are handed to the copy that does.
-	startURLs []string
+	// The addresses the command line named, or the installed app (--app), which this copy
+	// opens as it starts when it owns its profile; otherwise they are handed to the copy that
+	// does.
+	started instance.Start
 	// The folder this copy keeps its own files in, which it owns: PBCopyDir.
 	copyDir string
 	// skipWelcome is --skip-welcome: a start that would open the welcome notes it finished.
@@ -691,7 +692,7 @@ func PBInit(argc C.int, argv **C.char) **C.char {
 		fmt.Printf("Project B %s, Chromium %s\n", v, chromiumVersion)
 		return nil
 	}
-	if !claim(line.Value("root"), line.Value("profile"), line.Value("user-data-dir"), line.Has("picker"), line.Has(afterUpdate), line.Args()) {
+	if !claim(line.Value("root"), line.Value("profile"), line.Value("user-data-dir"), line.Has("picker"), line.Has(afterUpdate), instance.Start{URLs: line.Args(), App: line.Value("app")}) {
 		return nil
 	}
 	out := line.With(contentSwitches(copyDir)...)
@@ -713,8 +714,8 @@ const (
 )
 
 // claim chooses the profile, as PBInit says, and claims its folder. It is false when another
-// copy owns the folder and has been handed urls, so this copy quits.
-func claim(root, id, userDataDir string, picker, after bool, urls []string) bool {
+// copy owns the folder and has been handed s, so this copy quits.
+func claim(root, id, userDataDir string, picker, after bool, s instance.Start) bool {
 	list = profiles.New(rootOf(root))
 	var err error
 	if userDataDir != "" {
@@ -740,7 +741,7 @@ func claim(root, id, userDataDir string, picker, after bool, urls []string) bool
 	if after {
 		o, err = instance.ClaimAfter(dir, afterUpdateWait)
 	} else {
-		o, err = instance.Claim(dir, urls)
+		o, err = instance.Claim(dir, s)
 	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "the profile folder: %v\n", err)
@@ -750,7 +751,7 @@ func claim(root, id, userDataDir string, picker, after bool, urls []string) bool
 		return false
 	}
 	owner = o
-	startURLs = urls
+	started = s
 	copyDir = dir
 	return true
 }
@@ -825,7 +826,7 @@ func PBStart(calls *C.PBEngineCalls, blockedHosts *C.char, skip C.int) {
 			relaunch.Copy("--root="+list.Root(), "--profile="+id)
 		})
 		events.Listen(picker)
-		owner.Serve(func([]string) { native.Post(picker.Handover) }, quit)
+		owner.Serve(func(instance.Start) { native.Post(picker.Handover) }, quit)
 		// A picker copy has no window to open the links the OS hands it in.
 		platform.New().OnOpenURLs(func([]string) {})
 	} else {
@@ -858,7 +859,8 @@ func startProfile(c profiles.Choice) {
 		Made:         c.Made,
 		SkipWelcome:  skipWelcome,
 		Switches:     switches,
-		URLs:         startURLs,
+		URLs:         started.URLs,
+		App:          started.App,
 		BlockedHosts: blocked,
 		Update:       updateConfig(c),
 		CrashReports: crashReports(home),
@@ -870,7 +872,13 @@ func startProfile(c profiles.Choice) {
 		Languages:    languages(),
 	})
 	events.Listen(theApp)
-	owner.Serve(func(urls []string) { native.Post(func() { theApp.Handover(urls) }) }, quit)
+	owner.Serve(func(s instance.Start) {
+		native.Post(func() {
+			if s.App == "" || !theApp.OpenApp(s.App) {
+				theApp.Handover(s.URLs)
+			}
+		})
+	}, quit)
 	quitWhenAskedToEnd()
 }
 

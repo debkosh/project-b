@@ -23,12 +23,12 @@ func TestMain(m *testing.M) {
 }
 
 func fakeCopy(dir string) {
-	o, err := instance.Claim(dir, nil)
+	o, err := instance.Claim(dir, instance.Start{})
 	if err != nil || o == nil {
 		os.Exit(1)
 	}
 	quit := make(chan struct{})
-	o.Serve(func([]string) {}, func() { close(quit) })
+	o.Serve(func(instance.Start) {}, func() { close(quit) })
 	os.Stdout.WriteString("owned\n")
 	<-quit
 	o.Close()
