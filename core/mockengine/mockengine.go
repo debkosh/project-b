@@ -622,6 +622,12 @@ func (e *Engine) RequestWindow(w engine.WindowID, r engine.WindowRequest) {
 	case engine.WindowFront:
 		e.windows[w].minimised = false
 		e.reportWindow(w)
+		// Like the real one, it has the focus on a later turn.
+		e.Post(func() {
+			if e.windows[w] != nil {
+				e.listener.WindowFocused(w)
+			}
+		})
 	}
 }
 

@@ -23,14 +23,14 @@ import (
 // says whether it did: at every start when the On start setting says continue, and after
 // a crash whatever it says. Each window's active tab loads now; the others once first
 // shown.
+//
+// A start that opened only an app's window leaves them in the session, and so does closing
+// the last browser window while an app's is open: the next browser window does this then.
 func (a *App) restore(e engine.Engine, first engine.WindowID) bool {
 	last := a.Session.Last()
-	// What was closed in the last run comes back into the windows there are now.
-	a.closed = last.Closed
-	for i := range a.closed {
-		a.closed[i].In = 0
-	}
-	if a.Crash.Last() == "" && a.Prefs.Start() != prefs.StartContinue || len(last.Windows) == 0 {
+	crashed := a.Crash.Last() != "" && !a.browserShown
+	a.browserShown = true
+	if !crashed && a.Prefs.Start() != prefs.StartContinue || len(last.Windows) == 0 {
 		timeline.Infof("session: nothing to restore")
 		return false
 	}
@@ -52,6 +52,15 @@ func (a *App) restore(e engine.Engine, first engine.WindowID) bool {
 	// The window that was in front comes to the front again.
 	e.Post(func() { a.Window.Request(first, engine.WindowFront) })
 	return true
+}
+
+// keptClosed takes what was closed in the last run, which comes back into the windows there
+// are now.
+func (a *App) keptClosed() {
+	a.closed = a.Session.Last().Closed
+	for i := range a.closed {
+		a.closed[i].In = 0
+	}
 }
 
 // openSessionWindow puts a kept window's tabs and groups in window w, where it was on
@@ -134,7 +143,7 @@ func (a *App) keepSession(e engine.Engine) {
 		}
 	})
 	a.Tabs.OnClosedAt(func(t tabs.Tab, w engine.WindowID, index int) {
-		if a.quitting || t.Page != "" {
+		if a.quitting || t.Page != "" || a.Tabs.AppIn(w) != "" {
 			return
 		}
 		st := sessionTab(t)
@@ -143,9 +152,10 @@ func (a *App) keepSession(e engine.Engine) {
 }
 
 // windowClosing keeps a window the person closed, before its tabs go with it. One that
-// closes because the app quits is the session's, not closed.
+// closes because the app quits is the session's, not closed, and so is the last browser
+// window while an installed app's is open.
 func (a *App) windowClosing(w engine.WindowID) {
-	if a.quitting || len(a.Tabs.Windows()) <= 1 {
+	if a.quitting || a.Tabs.AppIn(w) != "" || len(a.Tabs.BrowserWindows()) <= 1 {
 		return
 	}
 	if sw := a.sessionWindow(w); len(sw.Tabs) > 0 {
@@ -173,17 +183,14 @@ func (a *App) reopen(e engine.Engine, i int) {
 	c := a.closed[i]
 	a.closed = append(a.closed[:i:i], a.closed[i+1:]...)
 	if c.Window != nil {
-		a.openSessionWindow(e, a.openWindow(), *c.Window)
+		a.openSessionWindow(e, a.anotherWindow(e), *c.Window)
 		a.saveSession()
 		a.refreshMenu()
 		return
 	}
 	w := engine.WindowID(c.In)
 	if !a.windowOpen(w) {
-		w = a.Tabs.Front()
-	}
-	if w == 0 {
-		w = a.openWindow()
+		w = a.browserWindow(e, true)
 	}
 	id := a.restoreTab(w, *c.Tab, true)
 	a.Tabs.Reorder(id, c.Index)
@@ -267,7 +274,7 @@ func (a *App) startSettingsPart() settings.Part {
 // saveSession keeps the windows as they are now, and what was closed. Closing the last
 // window keeps what was there before, for the next start, and so does quitting.
 func (a *App) saveSession() {
-	windows := a.Tabs.Windows()
+	windows := a.Tabs.BrowserWindows()
 	if a.quitting || len(windows) == 0 {
 		return
 	}

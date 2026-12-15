@@ -78,7 +78,10 @@ type Config struct {
 	Switches map[string]string
 	// URLs are the addresses the command line names, which the first window opens as its
 	// tabs at the start, in place of the blank one; ChromeDriver starts the app so.
-	URLs         []string
+	URLs []string
+	// App is the installed app --app names, which the start opens in place of the browser's
+	// windows (docs/web-apps.md). One the profile doesn't have is as none.
+	App          string
 	BlockedHosts []string
 	Update       update.Config
 	// Blocking is the block lists' library, catalogue, languages and release
@@ -200,8 +203,11 @@ type App struct {
 	Sync *sync.Manager
 	// closed is the tabs and windows the person closed, newest first; quitting says the
 	// app is ending, so what closes now isn't.
-	closed   []session.Closed
-	quitting bool
+	closed []session.Closed
+	// browserShown says this run has opened a browser window, where a start for an installed
+	// app opens none.
+	browserShown bool
+	quitting     bool
 	// dir is the profile's folder.
 	dir string
 
@@ -321,6 +327,8 @@ func Start(e engine.Engine, cfg Config) *App {
 	})
 	a.Downloads.Load()
 	a.Tabs = tabs.New(e, a.Workspaces, a.Pins)
+	a.Tabs.SetBrowserWindow(func(front bool) engine.WindowID { return a.browserWindow(e, front) })
+	a.startWebApps(e, cfg.ProfileDir)
 	a.Prefs = prefs.New(cfg.ProfileDir)
 	a.startSecureDNS(e)
 	a.shells = newShellPick(a.Prefs, e.Post)
@@ -330,7 +338,14 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Tabs.OnFrontChanged(a.Window.HandleFrontChanged)
 	a.Tabs.OnMoved(a.Window.HandleTabMoved)
 	a.sayStart(cfg.ProfileDir)
-	first := a.openWindow()
+	// A start for an installed app opens its window alone (docs/web-apps.md).
+	installed, forApp := a.WebApps.Get(cfg.App)
+	var first engine.WindowID
+	if forApp {
+		first = a.openAppWindow(installed)
+	} else {
+		first = a.openWindow()
+	}
 	// Quitting keeps the session as it was before: the windows that close as the app ends
 	// aren't closed by the person.
 	a.quit = func() {
@@ -462,7 +477,6 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Tabs.OnListChanged(a.Shell.TabsChanged)
 	a.followActive(e)
 	a.Tabs.OnClosed(a.Settings.TabClosed)
-	a.startWebApps(e, cfg.ProfileDir)
 	a.Shell.OnMenuOpened(a.Settings.Prepare)
 	a.Shell.OnKeyboard(a.shells.KeyboardChanged)
 	// A window always has a tab: it closes with its last one (docs/windows.md).
@@ -566,20 +580,24 @@ func Start(e engine.Engine, cfg Config) *App {
 
 	// After a crash the last run's windows come back; addresses given at the start open
 	// beside them.
-	restored := a.restore(e, first)
+	a.keptClosed()
+	restored := !forApp && a.restore(e, first)
 	// The welcome opens over the window in front, after what the start opens; finishing it
 	// makes the tab a start would have made.
-	welcomed := a.welcome.due(cfg.Made)
+	welcomed := !forApp && a.welcome.due(cfg.Made)
 	if welcomed && cfg.SkipWelcome {
 		a.welcome.skip()
 		welcomed = false
+	}
+	if forApp {
+		a.Tabs.OpenApp(first, installed.Workspace, installed.Start)
 	}
 	switch {
 	case len(cfg.URLs) > 0:
 		for _, u := range cfg.URLs {
 			a.Tabs.OpenIn(u, true)
 		}
-	case !restored && !welcomed:
+	case !restored && !welcomed && !forApp:
 		a.Tabs.Create(first)
 	}
 	if welcomed {
@@ -693,7 +711,7 @@ func (a *App) openWindow() engine.WindowID {
 // NewWindow opens a window with one tab, in the first workspace, and returns both: a new
 // tab, or one loading u when it isn't "".
 func (a *App) NewWindow(u string) (engine.WindowID, engine.TabID) {
-	w := a.openWindow()
+	w := a.anotherWindow(a.WebApps.e)
 	if u == "" {
 		return w, a.Tabs.Create(w)
 	}
@@ -817,7 +835,7 @@ func (a *App) FaviconChanged(tab engine.TabID, dataURL string) {
 func (a *App) TabOpened(opener, tab engine.TabID, url, workspace string, foreground, newWindow, tapped bool) {
 	// A tab nothing opened goes in the window in front, which a new one is.
 	if newWindow {
-		a.openWindow()
+		a.anotherWindow(a.WebApps.e)
 	}
 	a.Tabs.HandleTabOpened(opener, tab, url, workspace, foreground, tapped)
 }
@@ -840,10 +858,19 @@ func (a *App) Handover(urls []string) {
 	if a.noWindow() {
 		return
 	}
-	a.Window.Request(a.Tabs.Front(), engine.WindowFront)
+	w := a.Tabs.Front()
+	// A copy started for nothing in particular, and what another app hands over, want the
+	// browser, not the app's window that may be in front.
+	if a.inApp() {
+		w = a.browserWindow(a.WebApps.e, true)
+		if len(urls) == 0 && a.Tabs.ActiveIn(w) == 0 {
+			a.Tabs.Create(w)
+		}
+	}
+	a.Window.Request(w, engine.WindowFront)
 	for _, u := range urls {
 		if isAppLink(u) {
-			a.OpenAppLink(a.Tabs.Front(), u)
+			a.OpenAppLink(w, u)
 			continue
 		}
 		a.Tabs.FromApp(func() { a.Tabs.Open(u) })

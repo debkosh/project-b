@@ -141,12 +141,12 @@ func (a *App) workspaceSettingsPart(e engine.Engine) settings.Part {
 // pins go; then the engine erases its storage, once those tabs are gone. A window always
 // has a tab, and the person closed none, so one that held only its tabs gets a new tab, in
 // the first workspace, before they close. Our own tabs are in no workspace: they stay, and
-// their new tabs go in the first.
+// their new tabs go in the first. An installed app's window closes with its one tab.
 func (a *App) deleteWorkspace(e engine.Engine, id string) error {
 	if err := a.Workspaces.Delete(id); err != nil {
 		return err
 	}
-	for _, w := range a.Tabs.Windows() {
+	for _, w := range a.Tabs.BrowserWindows() {
 		if !slices.ContainsFunc(a.Tabs.AllIn(w), func(t tabs.Tab) bool { return t.Page != "" || t.Workspace != id }) {
 			a.Tabs.CreateIn(w, a.Workspaces.First())
 		}
