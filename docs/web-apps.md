@@ -4,8 +4,8 @@ A design, 2026-12-15, agreed the same day. Written so far: the list of installed
 what a page offers, the menu item and its question, the app's window, `--app=<id>`, the
 browser's windows kept while only an app is open, Settings, Apps, the Mac's icon, and badges on
 its Dock icon. Its Go tests pass, and `tools/check_web_apps.py` passed on the real Mac app on
-2026-12-15. Settings, Apps and the icon opened from Applications passed with the packaged app
-in the VM the same day; the packaged app's badge did not (below). Not written yet: the icon on Linux and
+2026-12-15, and `tools/vm/check.py webapps` with the packaged app in the VM the same day: the
+question, the icon in Applications, the Dock's count, and Settings, Apps. Not written yet: the icon on Linux and
 Android, and push. The owner asked for PWA support ("we need pwa support"), with few browser
 features in an app's window and all of what makes an app useful: alerts, push and badges.
 
@@ -172,7 +172,8 @@ installed shows none. Counts last while Project B runs. macOS shows a packaged a
 once the person has allowed its notifications, asked with badges among them, so the first count
 asks, as the first notification does (`oskit/notify`). Someone who allowed them before isn't
 asked again: tried with a small app in the VM, 2026-12-15. The bare binary asks nothing and shows
-it always, so `tools/check_web_apps.py` can't see this; `tools/vm/check.py webapps` does.
+it always, so `tools/check_web_apps.py` can't see this; `tools/vm/check.py webapps` does. Someone
+who refused Project B's notifications sees no count until they allow them in System Settings.
 
 | | The count shows |
 |---|---|

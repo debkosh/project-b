@@ -104,6 +104,23 @@ the guest's screen, not composites; each folder has an `ABOUT.txt` that says so.
   doesn't hold, because tccd keeps its own. On a VM that already allows it, `prepare.py` changes
   nothing. It also turns off `EnableStandardClickToShowDesktop`.
 
+### Notifications and the Dock's count
+
+- macOS asks once per app id whether an app may notify, and keeps the answer. **pb-test refuses
+  `dev.projectb.browser`** (2026-12-15): it answers "Notifications are not allowed for this
+  application" without asking, so there `check.py webapps` fails its Dock count with the ordinary
+  DMG. An app that quits with the question unanswered is refused from then on too.
+- So `check.py webapps` runs there on a copy under an id of its own, new each time:
+
+      tools/vm/fresh-id.sh <DMG> dev.projectb.browser.fresh1 /tmp/fresh.dmg
+      PB_BUNDLE_ID=dev.projectb.browser.fresh1 tools/vm/run.sh /tmp/fresh.dmg webapps
+
+  First, in the VM with Project B closed, empty the Dock's recent apps:
+  `defaults write com.apple.dock recent-apps -array; killall Dock`. An icon left there by another
+  id at the same path takes the running app, and shows no count. Put the ordinary DMG back after.
+- The check clicks Allow itself. The owner allows that in the VMs, for notifications only; a
+  count that shows is the proof that it took.
+
 ## Why the VM needs a desktop login
 
 `tart run` stops within a second:
