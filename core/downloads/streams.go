@@ -115,6 +115,7 @@ func (m *Manager) startStream(it *Item, body []byte) {
 			if p.Pieces > 0 {
 				it.Total = p.Bytes * int64(p.Total) / int64(p.Pieces)
 			}
+			it.measure(now())
 			m.show(it)
 			m.progressed(it)
 		},

@@ -37,14 +37,33 @@ export const hostOf = (u) => {
 // A queued one's line, Waiting: it starts by itself once another from its site finishes.
 export const queuedWords = (d) => `Waiting: starts when another from ${hostOf(d.url) || 'its site'} finishes`;
 
+// The time left at a speed, in Chrome's words, as a phone's notification has it: "5 secs
+// left", "1 min left", "2 hours left".
+export function left(secs) {
+  secs = Math.max(1, Math.round(secs));
+  if (secs < 60) return `${secs} ${secs === 1 ? 'sec' : 'secs'} left`;
+  const mins = Math.round(secs / 60);
+  if (mins < 60) return `${mins} ${mins === 1 ? 'min' : 'mins'} left`;
+  const hours = Math.round(secs / 3600);
+  if (hours < 24) return `${hours} ${hours === 1 ? 'hour' : 'hours'} left`;
+  const days = Math.round(secs / 86400);
+  return `${days} ${days === 1 ? 'day' : 'days'} left`;
+}
+
 // The line under a download's name: how far it has got, its size and where it came from,
 // or why it stopped.
 export function status(d) {
   // One waiting for its site's running downloads to make room (docs/daily-driver.md, "Queued").
   if (d.queued) return queuedWords(d);
   switch (d.state) {
-    case 'progress':
-      return (d.paused ? 'Paused · ' : '') + (d.total > 0 ? `${size(d.received)} of ${size(d.total)}` : size(d.received));
+    case 'progress': {
+      const got = d.total > 0 ? `${size(d.received)} of ${size(d.total)}` : size(d.received);
+      if (d.paused) return `Paused · ${got}`;
+      // Running, its speed first and its time left last, as Chrome's page says them, once
+      // Go has measured a speed (core/downloads/speed.go).
+      if (!(d.speed > 0)) return got;
+      return [`${size(d.speed)}/s`, got, d.total > d.received ? left((d.total - d.received) / d.speed) : ''].filter(Boolean).join(' · ');
+    }
     case 'done':
       return [d.total > 0 ? size(d.total) : 'Done', d.url ? hostOf(d.url) : d.from].filter(Boolean).join(' · ');
     case 'cancelled':

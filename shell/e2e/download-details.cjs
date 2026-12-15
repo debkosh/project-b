@@ -131,6 +131,15 @@ async function phoneRows(page, w) {
     JSON.stringify(['a-long-name-for-a-stalled-download-2026.zip' + (await row.locator('.line').textContent()), 'Actions for a-long-name-for-a-stalled-download-2026.zip']),
     JSON.stringify(await row.getByRole('button').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label') || b.textContent.trim()))));
   check('and no word Downloading', !(await row.innerText()).includes('Downloading'), await row.innerText());
+  // On a slow connection, its speed and time left, as Chrome's page has them, once Go has
+  // a second's bytes to measure (core/downloads/speed.go).
+  for (let i = 0; i < 2; i++) {
+    await w.page.waitForTimeout(1100);
+    await fire('downloadsStep', '200');
+  }
+  const line = () => row.locator('.line').textContent();
+  check('running, its line says its speed, how much of how much, and the time left',
+    await until(async () => /^\d+ B\/s · \d+ B of 1 KB · \d+ (sec|secs|min|mins) left$/.test(await line())), await line());
   await shots(w.page, 'page-running');
   await row.getByRole('button', { name: 'Actions for a-long-name-for-a-stalled-download-2026.zip' }).click();
   const sheet = page.getByRole('dialog', { name: 'a-long-name-for-a-stalled-download-2026.zip' });
