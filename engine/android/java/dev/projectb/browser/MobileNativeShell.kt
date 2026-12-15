@@ -353,7 +353,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             // Only the menu's Downloads tile reads the list, as the menu opens: a running
             // download's every step drawing the shell again kept Android's tree from ever
             // settling, so uiautomator, and a screen reader, read nothing while one ran.
-            "downloads" -> take(m)
+            "downloads" -> {
+                take(m)
+                noteDownloads()
+            }
             "history" -> showHistory(m)
             "tab" -> {
                 val tab = m.getJSONObject("tab")
@@ -509,7 +512,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
         if (!blank) newTabShown = 0L
         newTabPage.visibility = if (blank) VISIBLE else GONE
-        if (blank) newTabPage.show(palette, fit, bookmarks, prefsBookmarksNewTab)
+        if (blank) newTabPage.show(palette, fit, bookmarks, prefsBookmarksNewTab, downloadNote())
         // The tab left for a closed one reopened, once that one is the active tab.
         if (leaving != 0L && active != leaving) {
             if (tabs.any { it.getLong("id") == leaving && it.optString("url").isEmpty() }) send(JSONObject().put("t", "closeTab").put("id", leaving))
@@ -1416,6 +1419,26 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // MARK: Tabs
 
     // A new tab, or with a tab's id, one in that tab's group, starting one with it when it has none.
+    // What the new tab's Downloads row says after its name: a running download's name with how
+    // far it has got, else the latest's name; empty while the list is empty, for no row.
+    private fun downloadNote(): String {
+        val d = downloads.firstOrNull { it.optString("state") == "progress" } ?: downloads.firstOrNull() ?: return ""
+        val total = d.optLong("total", -1)
+        val name = d.optString("name")
+        return if (d.optString("state") == "progress" && total > 0) "$name · ${d.optLong("received") * 100 / total}%" else name
+    }
+
+    // The new tab's Downloads row follows the list at most once a second, its label alone.
+    private var notePending = false
+    private fun noteDownloads() {
+        if (notePending) return
+        notePending = true
+        postDelayed({
+            notePending = false
+            if (newTabPage.isShown) newTabPage.download(downloadNote())
+        }, 1000)
+    }
+
     private fun newTab(groupWith: Long) {
         open("")
         send(if (groupWith != 0L) JSONObject().put("t", "newTab").put("groupWith", groupWith)
