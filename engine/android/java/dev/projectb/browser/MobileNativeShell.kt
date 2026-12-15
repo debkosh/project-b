@@ -1658,7 +1658,14 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (!shown) {
             shown = true
             send(JSONObject().put("t", "shown"))
-            if (activeTab()?.optString("url").isNullOrEmpty()) focusAddress() else focusPage()
+            // Started on an empty tab, the new tab shows whole, its New tab in the bar, with no
+            // keyboard: the address takes it on a tap or Go's focusAddressBar, as in the web
+            // shell (docs/ux-guide.md, "Starting on a new tab brings up no keyboard"). The shell
+            // holds the focus, so Android gives none to the address as its first field.
+            if (activeTab()?.optString("url").isNullOrEmpty()) {
+                if (address.hasFocus()) address.clearFocus()
+                focus()
+            } else focusPage()
         }
     }
 
