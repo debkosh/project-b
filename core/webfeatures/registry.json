@@ -69,26 +69,26 @@
     "name": "App badge",
     "api": "navigator.setAppBadge(), navigator.clearAppBadge()",
     "interface": {"name": "blink.mojom.BadgeService", "scope": ["frame"]},
-    "status": {"mac": "quiet", "linux": "quiet", "android": "works"},
-    "why": "On Mac the call goes to an empty binder, so no badge shows; Android doesn't ask the browser",
+    "status": {"mac": "works", "linux": "quiet", "android": "works"},
+    "why": "An installed site's count shows on the Mac's Dock icon; a site that isn't installed has none, as in Chrome. Linux shows none yet; Android doesn't ask the browser",
     "needs": ["go-manager"],
     "owner": "engine/browser/badges.cc:BindForFrame",
     "probe": [
       {"name": "setAppBadge", "expect": {"mac": "resolved:undefined", "linux": "resolved:undefined", "android": "resolved:undefined"}, "call": "navigator.setAppBadge(3)"},
       {"name": "clearAppBadge", "expect": {"mac": "resolved:undefined", "linux": "resolved:undefined", "android": "resolved:undefined"}, "call": "navigator.clearAppBadge()"}
     ],
-    "test": ["probe:setAppBadge", "probe:clearAppBadge"]
+    "test": ["probe:setAppBadge", "probe:clearAppBadge", "check:the page's count is on the Dock icon"]
   },
   {
     "id": "badge-sw",
     "name": "App badge from a service worker",
     "api": "navigator.setAppBadge() in a service worker",
     "interface": {"name": "blink.mojom.BadgeService", "scope": ["service_worker"]},
-    "status": {"mac": "quiet", "linux": "quiet", "android": "works"},
-    "why": "On Mac the call goes to an empty binder, so no badge shows; Android doesn't ask the browser",
+    "status": {"mac": "works", "linux": "quiet", "android": "works"},
+    "why": "An installed site's count shows on the Mac's Dock icon; a site that isn't installed has none, as in Chrome. Linux shows none yet; Android doesn't ask the browser",
     "needs": ["go-manager"],
     "owner": "engine/browser/badges.cc:BindForServiceWorker",
-    "test": ["check:a service worker that calls setAppBadge keeps its process"]
+    "test": ["check:a service worker that calls setAppBadge keeps its process", "check:and its service worker's count"]
   },
   {
     "id": "view-source-wrap",
