@@ -28,6 +28,10 @@
   // section one-line rows. In both, a folder opens in place, in the Bookmarks section, its
   // path in the heading. In every density Recently closed folds to one row that opens in
   // place, each address in it once. A section's ⋯ chooses the density (ondensity).
+  //
+  // Under it, while the Downloads list has anything, one row of the same kind: Downloads,
+  // with the latest file's name, or a running one's with how far it has got, a tap opening
+  // the Downloads page.
   let { onopenall, onreopen, onholdlink, onholdfolder, bookmarkRows, ondensity } = $props();
   const density = $derived(['tiles', 'list'].includes(go.prefs.density) ? go.prefs.density : 'compact');
   // Compact's tiles: a row of five; the sites one row, the bookmarks two.
@@ -46,6 +50,10 @@
   // A closed tab's title, else its address without its scheme.
   const closedTitle = (row) => (row.title && row.title !== row.url ? row.title : row.url.replace(/^https?:\/\//, ''));
   // Each address once, the latest first, as Go lists them.
+  // The download the row names: one running, else the latest; its percent while it runs, kept
+  // whole after the name, which a long one cuts first.
+  const download = $derived(go.downloads.find((d) => d.state === 'progress') || go.downloads[0]);
+  const downloadPercent = $derived(download?.state === 'progress' && download.total > 0 ? ` · ${Math.floor((100 * download.received) / download.total)}%` : '');
   const closedOnce = $derived(closed.items.filter((row, i, all) => all.findIndex((r) => r.url === row.url) === i));
 
   function ask() {
@@ -220,6 +228,14 @@
           {/each}
         </div>
       {/if}
+    </div>
+  {/if}
+  {#if download}
+    <div class="rows fold">
+      <button class="row line" onclick={() => send({ t: 'run', text: 'downloads.show' })}>
+        <span class="name">Downloads</span>
+        <span class="count note"><span class="file">{download.name}</span>{#if downloadPercent}<span class="percent">{downloadPercent}</span>{/if}</span><span class="turn"><Icon name="chevron" size={16} /></span>
+      </button>
     </div>
   {/if}
   {#if density === 'tiles'}
@@ -489,6 +505,30 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+
+  /* Downloads' row: its name whole, the file's after it, cut at its end, and a running one's
+     percent whole after that. */
+  .row .name:has(+ .note) {
+    flex: none;
+  }
+
+  .note {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    justify-content: flex-end;
+    white-space: pre;
+  }
+
+  .note .file {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .note .percent {
+    flex: none;
   }
 
   .row.link {
