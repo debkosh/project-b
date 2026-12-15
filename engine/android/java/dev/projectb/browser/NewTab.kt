@@ -190,7 +190,14 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
             }
             row.contentDescription = "Downloads, $download"
             // Its words, the last label, before the chevron; a running one's percent after them.
-            val end = (0 until row.childCount).map { row.getChildAt(it) }.filterIsInstance<TextView>().last()
+            // The words take the width "Downloads" leaves, to its right, as the web row's note
+            // does, so a long name is cut only where the row ends, not at a line's 170dp.
+            val labels = (0 until row.childCount).map { row.getChildAt(it) }.filterIsInstance<TextView>()
+            val end = labels.last()
+            labels.first().layoutParams = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+            end.maxWidth = Int.MAX_VALUE
+            end.gravity = Gravity.END
+            end.layoutParams = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8) }
             downloadEnd = end
             downloadPercent = label(context, 12f, palette.muted).apply {
                 text = percent
