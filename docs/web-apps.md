@@ -93,8 +93,13 @@ to hold the browser's windows while only an app is open.
 
 They work for any site the person allows, installed or not, as the permission is the site's.
 
-**Alerts on Android.** Go and `oskit/notify` show notifications there already, for downloads;
-a page's don't reach them, as `engine/browser/notifications.cc` is built for the desktop only.
+**Alerts on Android** are on a branch of their own, `android-alerts`: written 2026-12-15, not
+yet built or run on a phone. It also answers `clients.openWindow()`, which was refused on every
+platform, so a click on a service worker's notification opened nothing.
+
+**Workspaces.** Content looks for the worker of a clicked notification in the profile's own
+storage alone (`GetStoragePartitionForUrl`), so a site in a workspace of its own gets no click.
+A push has to find its workspace the same way: both are solved with push, below.
 
 **Push** needs a service that holds a connection for the app and gives each site an address to
 send to. **Google's**, as Chrome uses, decided 2026-12-15:
