@@ -90,6 +90,25 @@ func TestAnAppOpensAloneAndTheBrowsersWindowsComeBackWhenTheyAreWanted(t *testin
 	}
 }
 
+// The Mac starts no second copy when Project B is opened from the Dock or Finder.
+func TestOpenedAgainWhileItRunsTheBrowserComesUnlessItIsThere(t *testing.T) {
+	dir, id := installed(t)
+	r := startApp(t, dir, id)
+	defer r.stop()
+	r.expect("at the start", nil, justRecipes)
+	r.sys.Reopen()
+	r.expect("opened again", [][]string{{"https://a.test/"}}, justRecipes)
+	r.onMain(func() { r.a.OpenApp(id) })
+	r.windows()
+	r.sys.Reopen()
+	r.expect("and again", [][]string{{"https://a.test/"}}, justRecipes)
+	r.onMain(func() {
+		if r.a.Tabs.AppIn(r.a.Tabs.Front()) != id {
+			t.Error("the app used last didn't stay in front")
+		}
+	})
+}
+
 func TestQuittingWithOnlyAnAppOpenKeepsTheBrowsersWindows(t *testing.T) {
 	dir, id := installed(t)
 	r := startApp(t, dir, id)

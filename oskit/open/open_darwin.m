@@ -78,7 +78,7 @@ void oskit_open_ask_default_browser(void) {
 }
 
 // The links and files macOS opens with the app, as its default browser or from a file opened
-// with it (Info.plist's URL and document types).
+// with it (Info.plist's URL and document types), and its being opened while it runs.
 @interface OskitLinkReceiver : NSObject <NSApplicationDelegate>
 @end
 
@@ -89,6 +89,13 @@ void oskit_open_ask_default_browser(void) {
     [lines addObject:url.absoluteString];
   }
   oskitOpenURLs((char*)[lines componentsJoinedByString:@"\n"].UTF8String);
+}
+
+// YES leaves the windows to macOS, which brings a minimised one back when none shows.
+- (BOOL)applicationShouldHandleReopen:(NSApplication*)application
+                    hasVisibleWindows:(BOOL)visible {
+  oskitOpenReopened();
+  return YES;
 }
 @end
 
