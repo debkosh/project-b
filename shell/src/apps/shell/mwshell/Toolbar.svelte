@@ -6,9 +6,11 @@
   import Address from './Address.svelte';
   import Icon from './Icon.svelte';
 
-  // The one bar: the address pill filling it, the tab count, which opens the switcher, and
-  // ⋯, which opens the menu; they stay while the address is edited, so the tabs are a tap
-  // away from an empty new tab too. A swipe
+  // The one bar: the address pill filling it, + for a new tab (onnewtab), the tab count,
+  // which opens the switcher, and ⋯, which opens the menu. The count and ⋯ stay while the
+  // address is edited, so the tabs are a tap away from an empty new tab too; + goes, giving
+  // the field its width, as editing is itself where a new page starts, and so does it on the
+  // Tabs page, which has its own New Tab. A swipe
   // sideways along it goes to the tab before or after (onswipe, -1 or 1). For one of our
   // tabs, settings, the pill is its title and a close instead, with nothing to type (rule
   // 19); the field stays, hidden, for the next web tab. The close is onclose's, as the
@@ -19,7 +21,7 @@
   // the link sheet (onholdlink). While the switcher is open the bar is the Tabs page's: no
   // address, nothing to edit, the count pressed to go back to the tab, and ⋯
   // (docs/ux-guide.md, The phone).
-  let { tab, count, top, sheet, onsheet, onswipe, beside = () => null, onedit, onclose, onholdcount, onholdaddress, onholdlink, onpull = () => {}, address = $bindable() } = $props();
+  let { tab, count, top, sheet, onsheet, onswipe, beside = () => null, onedit, onclose, onholdcount, onholdaddress, onholdlink, onnewtab, onpull = () => {}, address = $bindable() } = $props();
   let editing = $state(false);
   // While the address is edited the count and ⋯ act on the press, not its release: the
   // press ends the edit, the keyboard goes, and a bar at the foot drops under the finger,
@@ -177,6 +179,9 @@
     <span class="incoming" class:armed={lit === 'sideways' || switching} style:opacity={switching ? 1 : Math.min(1, Math.abs(side) / ARM_SIDE)} style:transform={switching ? 'translateX(0)' : side < 0 ? `translateX(${slideWidth + side}px)` : `translateX(calc(-100% + ${side}px))`}>{nameOf(incoming)}</span>
   {/if}
   </div>
+  {#if !editing && sheet !== 'switcher'}
+    <button class="new" aria-label="New tab" onclick={onnewtab}><Icon name="plus" /></button>
+  {/if}
   <button class="count" class:on={sheet === 'switcher' || lit === 'up'} aria-label="Tabs" aria-haspopup="dialog" aria-expanded={sheet === 'switcher'} onpointerdown={(e) => pressDown(e, 'switcher')} onclick={() => tapped('switcher')} oncontextmenu={(e) => {
     e.preventDefault();
     onholdcount();

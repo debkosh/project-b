@@ -607,7 +607,7 @@
   {#if top}
     <div class="bars head" class:away class:over class:full bind:offsetHeight={headHeight}>
       <div class="tool">
-        <Toolbar {tab} top count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} {beside} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onholdaddress={holdAddress} onholdlink={holdLink} onpull={() => send({ t: 'reload' })} bind:address />
+        <Toolbar {tab} top count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} {beside} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onnewtab={() => newTab()} onholdaddress={holdAddress} onholdlink={holdLink} onpull={() => send({ t: 'reload' })} bind:address />
         {#if finding}<FindBar bind:this={findBar} />{/if}
       </div>
       {#if marksBar}<MarksBar list={go.bookmarks} folder={go.prefs.bookmarksBarFolder} top onopen={openMark} onfolder={openFolder} />{/if}
@@ -668,7 +668,7 @@
     <UpdateBar />
     {#if !top}
       <div class="tool">
-        <Toolbar {tab} count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} {beside} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onholdaddress={holdAddress} onholdlink={holdLink} bind:address />
+        <Toolbar {tab} count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} {beside} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onnewtab={() => newTab()} onholdaddress={holdAddress} onholdlink={holdLink} bind:address />
         {#if finding}<FindBar bind:this={findBar} />{/if}
       </div>
     {/if}
