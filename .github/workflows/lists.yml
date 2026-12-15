@@ -2,8 +2,8 @@
 # them"). Every hour, tools/lists downloads each source in core/blocking/catalog.json and the
 # resources, and puts on the release tagged lists every list that changed: its whole text, a
 # patch to it from each of its last eight versions, and manifest.json, signed with the one
-# secret, LISTS_SIGNING_KEY. Files the manifest no longer names are deleted. Uploads are paced
-# to GitHub's limit, and a failed run's files are deleted by the next (tools/lists/prune.sh).
+# secret, LISTS_SIGNING_KEY. Uploads are paced to GitHub's limit. A file goes one run after the
+# manifest stopped naming it, and a failed run's files in the next (tools/lists/prune.sh).
 #
 # The resources are put together as Brave puts its own together (brave-core-crx-packager's
 # lib/adBlockRustUtils.js), from the pinned commits below: uBlock Origin's redirect resources,
@@ -100,10 +100,12 @@ jobs:
               --title "Blocking lists" \
               --notes "The ad blocking and Safe Browsing lists Project B downloads, updated every hour (docs/blocking.md). Not an app release: the app is in the other releases."
           fi
-      - name: Delete what a failed run left
-        # A run that fails while uploading leaves its files with no manifest naming them, and a
-        # release holds 1000 files at most. So before uploading, the files go that neither the
-        # manifest in the release nor the new one names.
+      - name: Delete what neither the manifest in the release nor the new one names
+        # The only deleting, and before the upload. The files of the manifest in the release
+        # stay through this run, and go in the next: an app that took that manifest a moment
+        # before the new one finds its lists for an hour more (tools/lists/prune_test.sh holds
+        # the workflow to it). And a run that failed while uploading left files no manifest
+        # names, and a release holds 1000 files at most: they go here, before more come.
         run: |
           live=$RUNNER_TEMP/live
           mkdir -p "$live"
@@ -142,5 +144,3 @@ jobs:
             sleep 30
           done
           upload "$out/manifest.json.sig" "$out/manifest.json"
-      - name: Delete what the manifest no longer names
-        run: tools/lists/prune.sh "$RUNNER_TEMP/keep.txt"
