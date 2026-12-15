@@ -1276,6 +1276,11 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 			}
 		case "favicon":
 			e.listener.FaviconChanged(shown, value)
+		case "manifest":
+			// The page's web app manifest, an engine.Manifest as JSON; "" for a page with none.
+			var m engine.Manifest
+			json.Unmarshal([]byte(value), &m)
+			e.listener.ManifestChanged(shown, m)
 		case "print":
 			// The page calls window.print().
 			e.printRequested(shown)

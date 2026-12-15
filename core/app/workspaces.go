@@ -157,6 +157,7 @@ func (a *App) deleteWorkspace(e engine.Engine, id string) error {
 		}
 	}
 	a.Pins.RemoveWorkspace(id)
+	a.WebApps.removeWorkspace(id)
 	e.EraseWorkspace(id, engine.Erasure{Kinds: engine.EraseAll})
 	delete(a.siteData, id)
 	a.HTTPAllowed.Forget(id)

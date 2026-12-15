@@ -5,38 +5,40 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"projectb/engine"
 )
 
-func recipes() Manifest {
-	return Manifest{
-		ID: "https://recipes.example/", Name: "Recipes", Start: "https://recipes.example/home?from=app", StartGiven: true,
+func recipes() engine.Manifest {
+	return engine.Manifest{
+		Page: "https://recipes.example/soup",
+		ID:   "https://recipes.example/", Name: "Recipes", Start: "https://recipes.example/home?from=app", StartGiven: true,
 		Scope: "https://recipes.example/", Display: "standalone",
-		Icons: []Icon{{URL: "https://recipes.example/192.png", Size: 192, Plain: true}},
+		Icons: []engine.ManifestIcon{{URL: "https://recipes.example/192.png", Size: 192, Plain: true}},
 	}
 }
 
 func TestOnlyASiteThatOffersItselfIsInstallable(t *testing.T) {
-	const page = "https://recipes.example/soup"
-	if !Installable(page, recipes()) {
+	if !Installable(recipes()) {
 		t.Fatal("a site with all an app needs isn't installable")
 	}
-	for what, change := range map[string]func(*Manifest){
-		"no name":                    func(m *Manifest) { m.Name = " " },
-		"no start page of its own":   func(m *Manifest) { m.StartGiven = false },
-		"a start page on another":    func(m *Manifest) { m.Start = "https://elsewhere.example/" },
-		"no icon":                    func(m *Manifest) { m.Icons = nil },
-		"only a mask for an icon":    func(m *Manifest) { m.Icons[0].Plain = false },
-		"a page for a browser's tab": func(m *Manifest) { m.Display = "browser" },
+	for what, change := range map[string]func(*engine.Manifest){
+		"no name":                    func(m *engine.Manifest) { m.Name = " " },
+		"no start page of its own":   func(m *engine.Manifest) { m.StartGiven = false },
+		"a start page on another":    func(m *engine.Manifest) { m.Start = "https://elsewhere.example/" },
+		"no icon":                    func(m *engine.Manifest) { m.Icons = nil },
+		"only a mask for an icon":    func(m *engine.Manifest) { m.Icons[0].Plain = false },
+		"a page for a browser's tab": func(m *engine.Manifest) { m.Display = "browser" },
 	} {
 		m := recipes()
 		change(&m)
-		if Installable(page, m) {
+		if Installable(m) {
 			t.Errorf("installable with %s", what)
 		}
 	}
 	short := recipes()
 	short.Name, short.ShortName = "", "Cook"
-	if !Installable(page, short) || short.AppName() != "Cook" {
+	if !Installable(short) || NameOf(short) != "Cook" {
 		t.Error("a short name alone doesn't do")
 	}
 }
@@ -48,22 +50,24 @@ func TestAnAppNeedsHTTPSOrThisDevice(t *testing.T) {
 		"http://localhost.example": false, "file://": false,
 	} {
 		m := recipes()
-		m.Start = origin + "/home"
-		if got := Installable(origin+"/", m); got != want {
+		m.Page, m.Start = origin+"/", origin+"/home"
+		if got := Installable(m); got != want {
 			t.Errorf("%s: %v", origin, got)
 		}
 	}
 }
 
 func TestTheIconIsTheSmallestLargeEnough(t *testing.T) {
-	icon := func(u string, size int) Icon { return Icon{URL: u, Size: size, Plain: true} }
-	for want, icons := range map[string][]Icon{
+	icon := func(u string, size int) engine.ManifestIcon {
+		return engine.ManifestIcon{URL: u, Size: size, Plain: true}
+	}
+	for want, icons := range map[string][]engine.ManifestIcon{
 		"512":     {icon("192", 192), icon("1024", 1024), icon("512", 512)},
 		"256":     {icon("drawing", 0), icon("256", 256), icon("48", 48)},
 		"drawing": {icon("drawing", 0), {URL: "mask", Size: 512}},
 		"":        nil,
 	} {
-		if got := (Manifest{Icons: icons}).Icon(); got != want {
+		if got := IconOf(engine.Manifest{Icons: icons}); got != want {
 			t.Errorf("%q, want %q", got, want)
 		}
 	}

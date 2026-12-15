@@ -161,6 +161,7 @@ type App struct {
 	Settings *settings.Manager
 	// Workspaces is the profile's list of workspaces, beside its prefs.
 	Workspaces *workspaces.Manager
+	WebApps    *webApps
 	// Pins is the profile's pinned tabs, beside its workspaces.
 	Pins *pins.Manager
 	// ShellData is what each shell saves for the whole profile, beside its prefs.
@@ -461,6 +462,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Tabs.OnListChanged(a.Shell.TabsChanged)
 	a.followActive(e)
 	a.Tabs.OnClosed(a.Settings.TabClosed)
+	a.startWebApps(e, cfg.ProfileDir)
 	a.Shell.OnMenuOpened(a.Settings.Prepare)
 	a.Shell.OnKeyboard(a.shells.KeyboardChanged)
 	// A window always has a tab: it closes with its last one (docs/windows.md).
@@ -780,7 +782,11 @@ func (a *App) ContextMenu(tab engine.TabID, m engine.ContextMenu) {
 	a.menus.show(tab, m)
 }
 
-func (a *App) ImageSaved(path string, ok bool) { a.menus.imageSaved(path, ok) }
+// ImageSaved is for whichever asked: each knows its own paths.
+func (a *App) ImageSaved(path string, ok bool) {
+	a.menus.imageSaved(path, ok)
+	a.WebApps.imageSaved(path, ok)
+}
 
 // Fetched is how a fetch of the engine's ended, for whoever asked.
 func (a *App) Fetched(f engine.Fetched) { a.Fetches.Fetched(f) }

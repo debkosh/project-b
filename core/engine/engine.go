@@ -96,6 +96,36 @@ const PagePicker Page = "picker"
 // ShellPage is the page of the shell called id.
 func ShellPage(id string) Page { return Page("shell/" + id) }
 
+// Manifest is what a page's web app manifest says (docs/web-apps.md): content's parser has
+// checked the addresses and put the standard's defaults where the site says nothing.
+type Manifest struct {
+	// Page is the address of the page it is of.
+	Page string
+	// ID tells the app from the others of its site, whatever else in the manifest changes.
+	ID        string
+	Name      string
+	ShortName string
+	// Start is the page the app opens at, and StartGiven whether the site named it, where
+	// otherwise it is the page the manifest was read on.
+	Start      string
+	StartGiven bool
+	// Scope is the address every page of the app's starts with.
+	Scope string
+	// Display is how the site asks to be shown: "standalone", "minimal-ui", "fullscreen" or
+	// "browser".
+	Display string
+	Icons   []ManifestIcon
+}
+
+// ManifestIcon is one of a manifest's icons. Size is the shorter side of the largest it says
+// it has, in pixels, or 0 where it says none or any, as a drawing does.
+type ManifestIcon struct {
+	URL  string
+	Size int
+	// Plain says it is for showing as it is, and not only as a mask or in one colour.
+	Plain bool
+}
+
 // NativeShellPage is the native shell called id.
 func NativeShellPage(id string) Page { return Page("native/" + id) }
 
@@ -558,6 +588,9 @@ type Listener interface {
 	// DesktopSite says, on Android, whether the page a tab's navigation committed was
 	// loaded as its desktop site: the desktop user agent, laid out at a desktop width.
 	DesktopSite(tab TabID, on bool)
+	// ManifestChanged is the web app manifest the page a tab shows names (docs/web-apps.md),
+	// told as it is read, and the zero Manifest once the tab shows a page with none.
+	ManifestChanged(tab TabID, m Manifest)
 	// FaviconChanged carries the page's icon as a data: URL, or "" when the page has
 	// none the engine could fetch.
 	FaviconChanged(tab TabID, dataURL string)
