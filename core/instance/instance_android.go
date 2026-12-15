@@ -7,12 +7,12 @@ import "time"
 type Owner struct{}
 
 // Claim always owns the folder: Android starts no second copy.
-func Claim(dir string, urls []string) (*Owner, error) { return &Owner{}, nil }
+func Claim(dir string, s Start) (*Owner, error) { return &Owner{}, nil }
 
 func ClaimAfter(dir string, wait time.Duration) (*Owner, error) { return &Owner{}, nil }
 
 // Serve has no other copy to serve.
-func (o *Owner) Serve(handover func(urls []string), quit func()) {}
+func (o *Owner) Serve(handover func(Start), quit func()) {}
 
 // Quit finds no other copy.
 func Quit(dir string) (int, error) { return 0, nil }
