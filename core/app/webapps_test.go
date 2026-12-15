@@ -180,3 +180,24 @@ func TestRemovingAnAppClosesItsWindow(t *testing.T) {
 	})
 	r.expect("removed", [][]string{{"https://a.test/"}}, nil)
 }
+
+func TestSettingsListsRenamesAndRemovesApps(t *testing.T) {
+	dir, id := installed(t)
+	r := start(t, dir)
+	defer r.stop()
+	got, snapshot := r.openSettings()
+	apps := func(m map[string]any) []map[string]any {
+		var out []map[string]any
+		for _, a := range m["apps"].([]any) {
+			out = append(out, a.(map[string]any))
+		}
+		return out
+	}
+	if a := apps(snapshot); len(a) != 1 || a[0]["name"] != "Recipes" || a[0]["site"] != "recipes.test" || !strings.HasPrefix(a[0]["icon"].(string), "data:image/png") {
+		t.Fatalf("Settings lists %v", a)
+	}
+	r.settings(`{"t":"renameApp","id":"` + id + `","name":"Cooking"}`)
+	r.waitOn(got, func(m map[string]any) bool { return m["t"] == "apps" && apps(m)[0]["name"] == "Cooking" })
+	r.settings(`{"t":"removeApp","id":"` + id + `"}`)
+	r.waitOn(got, func(m map[string]any) bool { return m["t"] == "apps" && len(apps(m)) == 0 })
+}

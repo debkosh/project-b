@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"projectb/engine"
+	"projectb/settings"
 	"projectb/shell"
 	"projectb/sites"
 	"projectb/tabs"
@@ -266,6 +267,54 @@ func (w *webApps) shellPart() shell.Part {
 				}
 			case "webAppRemove":
 				w.remove(w.a.Tabs.AppIn(win))
+			default:
+				return false
+			}
+			return true
+		},
+	}
+}
+
+// shownApp is an installed app as Settings' Apps lists it.
+type shownApp struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Site      string `json:"site"`
+	Workspace string `json:"workspace"`
+	Icon      string `json:"icon"`
+}
+
+func (w *webApps) shown() []shownApp {
+	out := []shownApp{}
+	for _, a := range w.List() {
+		out = append(out, shownApp{ID: a.ID, Name: a.Name, Site: hostOfURL(a.Start), Workspace: a.Workspace, Icon: pictureAt(w.IconPath(a.ID))})
+	}
+	return out
+}
+
+// settingsPart is Settings' Apps: the installed apps, to open, rename, see the site settings
+// of and remove.
+func (w *webApps) settingsPart() settings.Part {
+	w.OnChanged(func() { w.a.Settings.Send(map[string]any{"t": "apps", "apps": w.shown()}) })
+	return settings.Part{
+		Snapshot: func(into map[string]any) { into["apps"] = w.shown() },
+		Handle: func(tab engine.TabID, t string, msg []byte) bool {
+			var c struct {
+				ID   string `json:"id"`
+				Name string `json:"name"`
+			}
+			json.Unmarshal(msg, &c)
+			switch t {
+			case "openApp":
+				w.a.OpenApp(c.ID)
+			case "renameApp":
+				w.SetName(c.ID, c.Name)
+			case "appSite":
+				if app, ok := w.Get(c.ID); ok {
+					w.a.Settings.OpenSection(w.a.Tabs.WindowOf(tab), "sites/"+sites.Origin(app.Start))
+				}
+			case "removeApp":
+				w.remove(c.ID)
 			default:
 				return false
 			}
