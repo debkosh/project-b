@@ -1161,6 +1161,112 @@ def allow_notifications():
     return True
 
 
+def click_notice(text, from_list=False):
+    """Clicks the notification that has text, and returns whether it was there to click: its
+    banner, or, from_list or once the banner has gone, its place in Notification Center, which a
+    click on the menu bar's clock opens."""
+    def at():
+        for texts, x, y in json.loads(guest("/usr/bin/osascript", "-l", "JavaScript", "-e", NOTICES) or "[]"):
+            if any(text in t for t in texts):
+                return x, y
+
+    def rests():
+        """Where it is once it has slid into place: macOS takes a banner away after some five
+        seconds, but not from under the pointer."""
+        where = until(at, bool, 10)
+        if where:
+            desk.move(where[0] - 4, where[1] - 2)
+            desk.move(*where)
+            time.sleep(1)
+        return where and at()
+
+    where = until(at, bool, 30)
+    if where and from_list:
+        # Out of the banner's way, so that it goes by itself: closed, it would leave the list too.
+        desk.move(SCREEN[0] / 2, SCREEN[1] / 2)
+        until(at, lambda found: not found, 15)
+    elif where:
+        where = rests()
+    if from_list or not where:
+        desk.click(SCREEN[0] - 60, 14)
+        time.sleep(1)
+        where = rests()
+    shot(f"notice-{text.split()[0].lower()}")
+    if where:
+        desk.click(*where)
+    return bool(where)
+
+
+ALERTS = "/tmp/pb-alerts"  # In the guest: the driver's pipe and output, for alert_checks.
+KITCHEN = f"http://127.0.0.1:{PORT}/kitchen/"
+# The page is titled by what its own workspace's storage holds, so the one a click opens says
+# which workspace it is in.
+KITCHEN_FILES = {
+    "index.html": """<!doctype html><title>Kitchen</title><h1>Kitchen</h1><script>
+      document.title = (location.hash ? 'Order ' + location.hash.slice(1) : 'Kitchen') + ' in ' + (localStorage.who || 'nowhere');
+      async function alertAs(who, text) {
+        localStorage.who = who;
+        await navigator.serviceWorker.register('sw.js');
+        await (await navigator.serviceWorker.ready).showNotification('Kitchen', {body: text});
+        return 'shown';
+      }
+      function run(job) {
+        window.answer = '';
+        job.then((v) => (window.answer = v), (e) => (window.answer = 'failed: ' + e));
+        return 1;
+      }</script>""",
+    "sw.js": """oninstall = () => skipWaiting();
+      onactivate = (e) => e.waitUntil(clients.claim());
+      onnotificationclick = (e) => { e.notification.close(); e.waitUntil(clients.openWindow('./#42')); };""",
+}
+
+
+def alert_checks():
+    """A site's service worker shows a notification, with the packaged app, and a real click on it
+    opens the page its click handler asks for, in the site's workspace: from Main on the banner,
+    and from another workspace in Notification Center's list."""
+    guest("/usr/bin/killall", "project_b")
+    for name, text in KITCHEN_FILES.items():
+        guest("/bin/sh", "-c", f"mkdir -p {PAGES}/kitchen && printf '%s' \"$1\" > {PAGES}/kitchen/{name}", "sh", text)
+    fresh_profile()
+    # The first start makes the profile that --profile names.
+    launch()
+    time.sleep(1.5)
+    window_or_stop("the app starts on its first profile")
+    guest("/usr/bin/killall", "project_b")
+    until(lambda: guest("/usr/bin/pgrep", "-x", "project_b"), lambda p: p == "", 10)
+    for name, kept in (("sites.json", {f"http://127.0.0.1:{PORT}": {"notifications": "allow"}}),
+                       ("workspaces.json", {"workspaces": [{"id": WORK_ID, "name": "Work", "color": "#c2410c"}]})):
+        guest("/bin/sh", "-c", f"printf '%s' \"$1\" > {PROFILE}/{name}", "sh", json.dumps(kept))
+    ask = driven(ALERTS, None, [f"--root={ROOT}", "--profile=default"])
+    window_or_stop("the app starts with its driver")
+
+    def alert(workspace, who, text):
+        """Shows one from a page in workspace, then takes the page to another site."""
+        tab = ask("opentab", workspace, KITCHEN)
+        page = lambda expr: json.loads((got := ask("evaltab", tab, expr)) and not got.startswith("ERR") and got or "null")
+        until(lambda: page("typeof alertAs"), lambda t: t == "function", 15)
+        page(f"run(alertAs({json.dumps(who)}, {json.dumps(text)}))")
+        said = until(lambda: page("window.answer"), bool, 20)
+        page(f"location.href='http://localhost:{PORT}/alpha.html',1")
+        until(lambda: page("location.hostname"), lambda h: h == "localhost", 10)
+        return said
+
+    # macOS asks at an app id's first notification; answered, it may have let that one go by.
+    said = alert("", "Main", "The kitchen opens")
+    asked = allow_notifications()
+    desk.dismiss_notifications()
+    for workspace, who, text in (("", "Main", "Soup is ready"), (WORK_ID, "Work", "Bread is ready")):
+        said = alert(workspace, who, text)
+        clicked = click_notice(text, from_list=who != "Main")
+        check(f"a notification from a site in {who} is there to click, {'in Notification Center' if who != 'Main' else 'as a banner'}", clicked,
+              f"the page said {said}; macOS {'asked, and Allow was clicked' if asked else 'asked nothing'}")
+        opened = until(titles, lambda t: f"Order 42 in {who}" in t, 15) if clicked else []
+        shot(f"alert-clicked-{who.lower()}")
+        check(f"and a click on it opens the page its service worker asks for, in {who}", f"Order 42 in {who}" in opened, str(opened))
+    guest("/usr/bin/killall", "project_b")
+
+
 def recipes_icon():
     """The site's icon, 512px: a white plate on orange."""
     y, x = np.mgrid[:512, :512]
@@ -2039,6 +2145,12 @@ if sys.argv[1:] == ["upgrade"]:
 if sys.argv[1:] == ["workspaces"]:
     workspace_checks()
     workspace_delete_checks()
+    finished = True
+    sys.exit(1 if counts()["FAIL"] else 0)
+
+# "check.py alerts" runs only the check of a click on a site's notification, in two workspaces.
+if sys.argv[1:] == ["alerts"]:
+    alert_checks()
     finished = True
     sys.exit(1 if counts()["FAIL"] else 0)
 
