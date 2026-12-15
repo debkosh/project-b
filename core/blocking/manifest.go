@@ -60,6 +60,10 @@ var (
 // maxText is the largest text a list may be: the largest lists are a few megabytes.
 const maxText = 64 << 20
 
+// errNotSigned is a manifest and a signature that don't go together: a forgery, or the
+// release caught between replacing one and the other.
+var errNotSigned = errors.New("the manifest isn't signed with the lists' key")
+
 // Verify checks that sig, manifest.json.sig as the release has it (its Ed25519 signature
 // in standard base64), signs manifest's exact bytes with key, and only then reads it.
 func Verify(key ed25519.PublicKey, manifest, sig []byte) (*Manifest, error) {
@@ -68,7 +72,7 @@ func Verify(key ed25519.PublicKey, manifest, sig []byte) (*Manifest, error) {
 		return nil, errors.New("the manifest's signature isn't one")
 	}
 	if !ed25519.Verify(key, manifest, raw) {
-		return nil, errors.New("the manifest isn't signed with the lists' key")
+		return nil, errNotSigned
 	}
 	var m Manifest
 	if err := json.Unmarshal(manifest, &m); err != nil {
