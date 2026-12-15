@@ -1330,7 +1330,9 @@ const H = 915;
   };
   // Its bytes held, so the offer stays up through its pictures; failed after, to be done.
   // It starts with the keyboard up, as one from the address does: the bar keeps its news out
-  // of sight until the keyboard goes.
+  // of sight until the keyboard goes. The mock is a Mac, which allows the app's notifications
+  // from the start; here it is a new phone, which hasn't been asked.
+  await fire('mediaOS', 'unasked');
   await fire('keyboard', 'up');
   await fire('download', 'https://example.com/files/offered.zip');
   await fire('downloadsStall');

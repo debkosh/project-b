@@ -349,8 +349,9 @@ func main() {
 			return
 		}
 		// The OS's own camera, microphone and notifications permission, which the mock system plays: "refuse"
-		// and the kinds it refuses ("refuse camera", "refuse" for none), and "return", the app
-		// back in front as after the OS's settings.
+		// and the kinds it refuses ("refuse camera", "refuse" for none), "return", the app back
+		// in front as after the OS's settings, and "unasked", its notifications not asked for
+		// yet, as on a new phone.
 		if r.FormValue("kind") == "mediaOS" {
 			what, rest, _ := strings.Cut(r.FormValue("value"), " ")
 			switch what {
@@ -358,6 +359,8 @@ func main() {
 				sys.SetMediaRefused(strings.Fields(rest)...)
 			case "return":
 				sys.Return()
+			case "unasked":
+				sys.NotificationsUnasked()
 			}
 			return
 		}
