@@ -50,8 +50,9 @@ type System struct {
 	posted, removed []string
 	clicked         func(id, action string)
 	// notes is each notification ShowNotification was given, in order.
-	notes []system.Notification
-	links func(urls []string)
+	notes    []system.Notification
+	links    func(urls []string)
+	reopened func()
 	// The checks of the person: what each was for, the verdict they get, whether they wait
 	// for AnswerCheck, those waiting, and how many were taken back.
 	// secret is what CopySecret last put on the clipboard as a secret.
@@ -406,6 +407,22 @@ func (s *System) OnOpenURLs(opened func(urls []string)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.links = opened
+}
+
+func (s *System) OnReopened(reopened func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.reopened = reopened
+}
+
+// Reopen is the app opened again while it runs, from the Mac's Dock or Finder.
+func (s *System) Reopen() {
+	s.mu.Lock()
+	reopened := s.reopened
+	s.mu.Unlock()
+	if reopened != nil {
+		s.post(reopened)
+	}
 }
 
 // Open is the OS handing the app urls, as a test does it: the app hears them on the main

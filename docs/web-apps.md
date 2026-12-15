@@ -4,7 +4,8 @@ A design, 2026-12-15, agreed the same day. Written so far: the list of installed
 what a page offers, the menu item and its question, the app's window, `--app=<id>`, the
 browser's windows kept while only an app is open, Settings, Apps, the Mac's icon, and badges on
 its Dock icon. Its Go tests pass, and `tools/check_web_apps.py` passed on the real Mac app on
-2026-12-15; Settings, Apps has run only on the mock. Not written yet: the icon on Linux and
+2026-12-15. Settings, Apps and the icon opened from Applications passed with the packaged app
+in the VM the same day; the packaged app's badge did not (below). Not written yet: the icon on Linux and
 Android, and push. The owner asked for PWA support ("we need pwa support"), with few browser
 features in an app's window and all of what makes an app useful: alerts, push and badges.
 
@@ -41,6 +42,9 @@ features in an app's window and all of what makes an app useful: alerts, push an
   that building starts on this plan. The plan he was told: an app shares the logins of the
   profile and workspace it was installed from, and on the Mac its open window sits under
   Project B's Dock icon.
+- 2026-12-15: opening Project B from the Dock or Finder while it runs opens the browser's window
+  when only apps are open. With one there, macOS brings back the window used last, which may be
+  an app's, as they share the icon.
 
 ## What the person sees
 
@@ -164,7 +168,10 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
 **Badges.** Content hands a page's or a service worker's count to the engine's `BadgeService`
 (`engine/browser/badges.cc`), which tells Go the workspace, the address and the count
 (`PB_EVENT_BADGE`). Go gives it to the installed apps that address is of; a site that isn't
-installed shows none. Counts last while Project B runs. On the Mac both pass in the real app.
+installed shows none. Counts last while Project B runs. On the Mac both pass in the bare binary
+(`tools/check_web_apps.py`), but **the packaged app shows none** (2026-12-15, in the VM): macOS
+shows no count for a packaged app that has asked for no notifications. The app asks for alerts
+and sounds, not counts; that asking for counts mends it is still to be tried.
 
 | | The count shows |
 |---|---|

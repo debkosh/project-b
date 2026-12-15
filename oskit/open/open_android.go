@@ -67,6 +67,9 @@ func (a *android) AskDefaultBrowser(answered func(bool)) {
 
 func (a *android) OnOpenURLs(opened func(urls []string)) { a.links.set(opened) }
 
+// OnReopened: Android brings the app's one activity back as it was.
+func (a *android) OnReopened(func()) {}
+
 func (a *android) OpenDateSettings() {
 	jni.Do(func(env unsafe.Pointer) { C.oskit_open_date_settings((*C.JNIEnv)(env)) })
 }
