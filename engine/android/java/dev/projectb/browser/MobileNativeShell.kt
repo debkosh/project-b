@@ -567,8 +567,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             if (first) {
                 row.addView(status, row.indexOfChild(address), LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
                 // The field's own 14dp start padding is the room after the hairline, as the web
-                // site mark's 8px and its field's start make about the same.
-                row.addView(statusRule, row.indexOfChild(address), LinearLayout.LayoutParams(1, dp(16)))
+                // site mark's 8px and its field's start make about the same. The hairline is 1dp
+                // rounded down, as the web rounds its 1px border: dp(1) would make 3px of 2.6.
+                row.addView(statusRule, row.indexOfChild(address), LinearLayout.LayoutParams(dpf(1).toInt(), dp(16)))
             } else {
                 row.addView(status, row.indexOfChild(address) + 1, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
             }
