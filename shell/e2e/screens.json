@@ -683,6 +683,159 @@
   "in": "settings"
  },
  {
+  "id": "webapp.install",
+  "kind": "dialog",
+  "name": "Install a site as an app",
+  "when": "On a page that offers itself as an app, someone picks Install Recipes… in the ☰ menu or File.",
+  "doc": "docs/web-apps.md#what-the-person-sees",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://recipes.example/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "manifest",
+     "{\"Page\": \"https://recipes.example/\", \"ID\": \"https://recipes.example/\", \"Name\": \"Recipes\", \"Start\": \"https://recipes.example/\", \"StartGiven\": true, \"Scope\": \"https://recipes.example/\", \"Display\": \"standalone\", \"Theme\": \"#c2410c\", \"Icons\": [{\"URL\": \"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAT0lEQVR42u3PQQkAAAgEsAtgKaubzAi+hcEKLNP1WgQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQELguDj/DxKCT6LgAAAABJRU5ErkJggg==\", \"Size\": 512, \"Plain\": true}]}"
+    ]
+   },
+   {
+    "fire": [
+     "menu",
+     "app.install"
+    ]
+   },
+   {
+    "wait": {
+     "role": "dialog",
+     "name": "Install Recipes?"
+    }
+   },
+   {
+    "wait": {
+     "role": "button",
+     "name": "Install"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Install Recipes?"
+  }
+ },
+ {
+  "id": "webapp.install.drawn",
+  "kind": "dialog",
+  "name": "Install a site whose icon doesn't load",
+  "when": "The site's icon can't be had, so the question has the name's first letter on the site's colour.",
+  "doc": "docs/web-apps.md#what-the-person-sees",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://recipes.example/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "manifest",
+     "{\"Page\": \"https://recipes.example/\", \"ID\": \"https://recipes.example/\", \"Name\": \"Recipes\", \"Start\": \"https://recipes.example/\", \"StartGiven\": true, \"Scope\": \"https://recipes.example/\", \"Display\": \"standalone\", \"Theme\": \"#c2410c\", \"Icons\": [{\"URL\": \"gone:icon\", \"Size\": 512, \"Plain\": true}]}"
+    ]
+   },
+   {
+    "fire": [
+     "menu",
+     "app.install"
+    ]
+   },
+   {
+    "wait": {
+     "role": "dialog",
+     "name": "Install Recipes?"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Install Recipes?"
+  }
+ },
+ {
+  "id": "webapp.window",
+  "kind": "page",
+  "name": "An installed app's window",
+  "when": "Someone opens an installed app: its page under a bar with Back, Reload, its name and a menu.",
+  "doc": "docs/web-apps.md#what-the-person-sees",
+  "covers": [],
+  "steps": [],
+  "todo": "a second window, which the runner doesn't open: web-apps.cjs has its pictures",
+  "shows": {
+   "role": "banner",
+   "name": ""
+  }
+ },
+ {
+  "id": "webapp.remove",
+  "kind": "dialog",
+  "name": "Remove an app?",
+  "when": "Someone picks Remove Recipes… in an app's own window.",
+  "doc": "docs/web-apps.md#what-the-person-sees",
+  "covers": [],
+  "steps": [],
+  "todo": "in the app's window: web-apps.cjs has its pictures",
+  "shows": {
+   "role": "alertdialog",
+   "name": "Remove Recipes?"
+  }
+ },
+ {
+  "id": "settings.apps.empty",
+  "kind": "page",
+  "name": "Settings: Apps, none installed",
+  "when": "Someone opens Apps in Settings before installing a site.",
+  "doc": "docs/web-apps.md#what-the-person-sees",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "app.settings"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Apps/",
+     "in": "settings"
+    }
+   }
+  ],
+  "shows": {
+   "role": "region",
+   "name": "Apps"
+  },
+  "in": "settings"
+ },
+ {
   "id": "settings.downloads",
   "kind": "page",
   "name": "Settings: Downloads",

@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**325 screens, 62 not yet brought up by the runner.**
+**330 screens, 64 not yet brought up by the runner.**
 
 ## Pages
 
@@ -56,6 +56,10 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   the shell sends `{"t": "openWorkspaceSettings"}`.
 - **Settings: Bookmarks** `settings.bookmarks` ([doc](bookmark-folders.md#where-bookmarks-show)): Someone opens Bookmarks in Settings: where bookmarks show.
   fire `menu app.settings`; click the button **/^Bookmarks/**.
+- **An installed app's window** `webapp.window` ([doc](web-apps.md#what-the-person-sees)): Someone opens an installed app: its page under a bar with Back, Reload, its name and a menu.
+  Not brought up yet: a second window, which the runner doesn't open: web-apps.cjs has its pictures
+- **Settings: Apps, none installed** `settings.apps.empty` ([doc](web-apps.md#what-the-person-sees)): Someone opens Apps in Settings before installing a site.
+  on a desktop; fire `menu app.settings`; click the button **/^Apps/**.
 - **Settings: Downloads** `settings.downloads` ([doc](settings.md#downloads)): Someone opens Downloads in Settings: the folder, Ask where to save, naming.
   fire `menu app.settings`; click the button **/^Downloads/**.
 - **Settings: Privacy and sites** `settings.privacy` ([doc](settings.md#privacy)): Someone opens Privacy and sites: Protection, Clear browsing data, Sites, Secure DNS.
@@ -460,6 +464,12 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 
 ## Dialogs
 
+- **Install a site as an app** `webapp.install` ([doc](web-apps.md#what-the-person-sees)): On a page that offers itself as an app, someone picks Install Recipes… in the ☰ menu or File.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://recipes.example/"}`; wait for the page to load; fire `manifest …`; fire `menu app.install`; wait for the dialog **Install Recipes?**; wait for the button **Install**.
+- **Install a site whose icon doesn't load** `webapp.install.drawn` ([doc](web-apps.md#what-the-person-sees)): The site's icon can't be had, so the question has the name's first letter on the site's colour.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://recipes.example/"}`; wait for the page to load; fire `manifest …`; fire `menu app.install`; wait for the dialog **Install Recipes?**.
+- **Remove an app?** `webapp.remove` ([doc](web-apps.md#what-the-person-sees)): Someone picks Remove Recipes… in an app's own window.
+  Not brought up yet: in the app's window: web-apps.cjs has its pictures
 - **Page alert** `page.dialog.alert` ([doc](daily-driver.md#javascript-dialogs)): A page calls alert() and waits for OK.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `alert Saved.`.
 - **Page confirm** `page.dialog.confirm` ([doc](daily-driver.md#javascript-dialogs)): A page calls confirm() and waits for OK or Cancel.

@@ -311,3 +311,27 @@ func TestAnInstalledSitesCountShowsOnTheDock(t *testing.T) {
 		t.Errorf("removed, the Dock says %q", got)
 	}
 }
+
+// Open in Settings' Apps opens the app's window, or brings it to the front, and Site settings
+// shows its site's, in the same Settings.
+func TestSettingsOpensAnAppAndItsSite(t *testing.T) {
+	dir, id := installed(t)
+	r := start(t, dir)
+	defer r.stop()
+	got, _ := r.openSettings()
+	r.settings(`{"t":"appSite","id":"` + id + `"}`)
+	r.waitOn(got, func(m map[string]any) bool {
+		return m["t"] == "section" && m["section"] == "sites/https://recipes.test"
+	})
+	for range 2 {
+		r.settings(`{"t":"openApp","id":"` + id + `"}`)
+		r.e.Settle()
+		r.onMain(func() {
+			if n := len(r.a.Tabs.Windows()); n != 2 || r.a.Tabs.AppIn(r.a.Tabs.Front()) != id {
+				t.Errorf("%d windows, the one in front is %q's", n, r.a.Tabs.AppIn(r.a.Tabs.Front()))
+			}
+			r.a.Window.Request(1, engine.WindowFront)
+		})
+		r.e.Settle()
+	}
+}

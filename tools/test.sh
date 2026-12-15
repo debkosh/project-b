@@ -187,6 +187,7 @@ mock() {
     run "a download of a file the list has already asks first, in every shell" node shell/e2e/download-again.cjs
     run "a passkey request's steps, on every desktop shell" node shell/e2e/passkeys.cjs
     run "Settings' Passkeys, on the mock engine" node shell/e2e/passkey-settings.cjs
+    run "installed sites: the question, an app's window and Settings' Apps, on the mock engine" node shell/e2e/web-apps.cjs
     run "Settings' Passwords, on the mock engine" node shell/e2e/password-settings.cjs
     run "filling a saved login, in the Standard shell on the mock engine" node shell/e2e/password-fill.cjs
     run "filling a saved login on a phone, in the Mobile shell on the mock engine" node shell/e2e/password-fill-mobile.cjs
