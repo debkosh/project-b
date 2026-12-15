@@ -10158,7 +10158,7 @@
   "id": "native.notification.downloadRunning",
   "kind": "notice",
   "name": "Download notification: running (Android)",
-  "when": "A download runs after notifications were allowed: the file name, its size and time left, and Pause/Resume and Cancel, in the phone's notification shade.",
+  "when": "A download runs after notifications were allowed: the file name, its size, its speed and time left beside the app's name, and Pause/Resume and Cancel, in the phone's notification shade.",
   "doc": "docs/daily-driver.md#downloads",
   "covers": [],
   "steps": [],
