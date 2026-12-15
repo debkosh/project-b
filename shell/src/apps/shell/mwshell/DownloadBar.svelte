@@ -1,7 +1,7 @@
 <script>
   import { untrack } from 'svelte';
   import { downloadAction, send, shell } from '@/sdk/svelte.svelte.js';
-  import { holdName } from '@/ui/holdName.js';
+  import { HOLD, holdName } from '@/ui/holdName.js';
   import { swipeAway } from '@/ui/swipeAway.js';
   import Icon from './Icon.svelte';
 
@@ -109,7 +109,7 @@
       onlifted(true);
       return;
     }
-    long = moved || Date.now() - start > 500;
+    long = moved || Date.now() - start > HOLD;
     start = null;
     if (moved) lowering = setTimeout(() => onlifted(false), 400);
     else onlifted(false);

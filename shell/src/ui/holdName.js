@@ -4,7 +4,8 @@
 // aria-label too, for TalkBack. For the shells' pages in a WebView, which have no Android
 // tooltip (docs/design-system.md, "On a phone"). A Svelte action as it is, use:holdName={name};
 // Vue's v-hold-name is the directive below.
-const HOLD = 500;
+// A press this long, in ms, is a hold, not a tap: a tooltip's, and the download bar's name's.
+export const HOLD = 500;
 const STAYS = 1500;
 const SLOP = 10;
 
