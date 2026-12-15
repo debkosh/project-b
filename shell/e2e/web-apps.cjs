@@ -114,6 +114,11 @@ async function theApp(browser) {
   }), JSON.stringify((await regions()).tabs));
   const bar = app.ui.locator('header.bar');
   check("the bar has the app's name and no address", (await until(() => bar.getByText('My Recipes', { exact: true }).isVisible())) && (await bar.locator('.host').count()) === 0);
+  check("the window's own buttons are level with the bar's", await until(async () => {
+    const own = await app.page.locator('.controls').first().boundingBox();
+    const back = await bar.getByRole('button', { name: 'Back' }).boundingBox();
+    return own && back && Math.abs(own.y + own.height / 2 - (back.y + back.height / 2)) <= 1;
+  }));
   await shots(app.page, 'window');
 
   await fire('navigate', 'https://signin.example/', { tab });
