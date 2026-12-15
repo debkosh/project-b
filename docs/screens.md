@@ -661,7 +661,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/docs"}`; wait for the page to load; hold the textbox **Address**; click the menuitem **Copy link**.
 - **Link copied toast (native)** `native.toast.copied` ([doc](native-shell.md#building-the-native-mobile-shell)): Native Mobile shell on Android 12 and earlier: a system toast after Copy link (Android 13 and later show the system's own clipboard note).
   Not brought up yet: native only (MobileNativeShell.kt:1051, android.widget.Toast); the web runner can't see it, and drive_android.py would need a toast reader
-- **Download notification: running (Android)** `native.notification.downloadRunning` ([doc](daily-driver.md#downloads)): A download runs after notifications were allowed: the file name, its size and time left, and Pause/Resume and Cancel, in the phone's notification shade.
+- **Download notification: running (Android)** `native.notification.downloadRunning` ([doc](daily-driver.md#downloads)): A download runs after notifications were allowed: the file name, its size, its speed and time left beside the app's name, and Pause/Resume and Cancel, in the phone's notification shade.
   Not brought up yet: Android system notification (Downloads.java); the runner can't open the notification shade
 - **Download notification: done or failed (Android)** `native.notification.downloadDone` ([doc](daily-driver.md#downloads)): A download ends: the file name with Downloaded · size, or Download failed, in the notification shade.
   Not brought up yet: Android system notification (Downloads.java, Completed downloads channel); not reachable by the runner

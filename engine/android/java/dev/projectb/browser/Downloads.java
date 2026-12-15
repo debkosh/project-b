@@ -272,11 +272,19 @@ final class Downloads {
             if (at != null && now - at < 1000 && !paused) return;
             sShownAt.put(id, now);
             String sizes = total > 0 ? sizeOf(received) + " of " + sizeOf(total) : sizeOf(received);
-            String left = paused ? null : timeLeft(id, now, received, total);
+            // Its speed and time left go in the line beside the app's name, which shows with the
+            // notification folded: folded, Android shows a running one's bar in its text's place.
+            if (paused) {
+                // Resumed, its speed starts over, as Go's does.
+                sLast.remove(id);
+                sRate.remove(id);
+            }
+            String pace = paused ? null : pace(id, now, received, total);
             Notification.Builder b = new Notification.Builder(context, RUNNING)
                     .setSmallIcon(android.R.drawable.stat_sys_download)
                     .setContentTitle(name)
-                    .setContentText(paused ? "Paused · " + sizes : left != null ? sizes + " · " + left : sizes)
+                    .setSubText(pace)
+                    .setContentText(paused ? "Paused · " + sizes : sizes)
                     .setProgress(total > 0 ? 100 : 0, total > 0 ? (int) (received * 100 / total) : 0, total <= 0)
                     .setOngoing(!paused)
                     .setOnlyAlertOnce(true)
@@ -341,18 +349,26 @@ final class Downloads {
         return new Notification.Action.Builder(Icon.createWithResource(context, icon), label, pending).build();
     }
 
-    // The time left at the speed so far, in Chrome's words ("5 secs left", "1 min left",
-    // "2 hours left"), once there is a speed to go by, or null. The speed is smoothed over
-    // the notifications, a second or more apart, so one slow moment doesn't swing it.
-    private static String timeLeft(long id, long now, long received, long total) {
+    // The speed so far and the time left at it, in Chrome's words ("1.2 MB/s · 5 secs left",
+    // "1 min left", "2 hours left"), once there is a speed to go by, or null; the time left
+    // only with a size to go by. The speed is smoothed over the notifications, a second or
+    // more apart, so one slow moment doesn't swing it, as Go's for the Downloads page is
+    // (core/downloads/speed.go).
+    private static String pace(long id, long now, long received, long total) {
         long[] last = sLast.put(id, new long[] {now, received});
-        if (total <= 0 || last == null || now <= last[0]) return null;
+        if (last == null || now <= last[0] || received < last[1]) return null;
         double rate = (received - last[1]) * 1000.0 / (now - last[0]);
         Double was = sRate.get(id);
         if (was != null) rate = 0.7 * was + 0.3 * rate;
         sRate.put(id, rate);
-        if (was == null || rate <= 0) return null;
-        long secs = Math.max(1, Math.round((total - received) / rate));
+        if (was == null || rate < 1) return null;
+        String speed = sizeOf(Math.round(rate)) + "/s";
+        if (total <= received) return speed;
+        return speed + " · " + timeLeft((total - received) / rate);
+    }
+
+    private static String timeLeft(double rest) {
+        long secs = Math.max(1, Math.round(rest));
         if (secs < 60) return secs + (secs == 1 ? " sec left" : " secs left");
         long mins = Math.round(secs / 60.0);
         if (mins < 60) return mins + (mins == 1 ? " min left" : " mins left");
