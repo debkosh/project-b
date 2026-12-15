@@ -408,6 +408,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Settings = settings.New(e, a.Tabs, a.Window, a.Prefs, a.Flags, a.Update, a.Commands)
 	a.Settings.OnRelaunch(func() { relaunch.Self(); a.quit() })
 	a.Settings.AddPart(a.workspaceSettingsPart(e))
+	a.Settings.AddPart(a.WebApps.settingsPart())
 	a.startSites(e, cfg.ProfileDir)
 	a.startHTTPSFirst(cfg.ProfileDir)
 	a.startBlocking(e, cfg)
