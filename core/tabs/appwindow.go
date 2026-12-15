@@ -25,6 +25,18 @@ func (m *Manager) OpenApp(w engine.WindowID, workspace, u string) engine.TabID {
 	return id
 }
 
+// MoveToApp moves a browser window's tab into app window w, which has none, as it is, with no
+// reload. Its window gets a new tab first when that was its only one, so it doesn't close, and
+// a pinned tab leaves its pin where it is.
+func (m *Manager) MoveToApp(id engine.TabID, w engine.WindowID) {
+	from := m.windowOf[id]
+	if len(m.windows[from].order) == 1 {
+		m.Create(from)
+	}
+	m.tabs[id].Pin = ""
+	m.Move(id, w, 0)
+}
+
 // AppIn is the installed app window w is of, or "" for a browser window.
 func (m *Manager) AppIn(w engine.WindowID) string {
 	if win := m.windows[w]; win != nil {

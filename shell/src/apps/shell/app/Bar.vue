@@ -1,11 +1,13 @@
 <script setup>
 import { computed, ref } from 'vue';
 import ContextMenu from '@/ui/ContextMenu.vue';
+import Downloads from '@/ui/Downloads.vue';
 import WindowButtons from '@/ui/WindowButtons.vue';
 import { hostName } from '@/names.js';
 import { activeTab, controlSpace as controls, focusPage, send, state } from '@/sdk/vue.js';
 import { siteMark } from '@/sdk/sites.js';
 import { webAppSite, webAppToTab } from '@/sdk/webapps.js';
+import { downloads } from './downloads.js';
 
 // The app's bar: Back, Reload, the app's name and its menu. On another site's page, as when
 // signing in, that site's address shows under the name, as the address field would have it,
@@ -64,6 +66,7 @@ function open() {
       </span>
     </div>
     <div class="side end">
+      <Downloads v-if="downloads.begun" peek />
       <button ref="button" class="icon-button" type="button" aria-label="Menu" title="Menu" aria-haspopup="menu" :aria-expanded="!!at" @click="at ? (at = null) : open()">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.25" /><circle cx="8" cy="8" r="1.25" /><circle cx="12.5" cy="8" r="1.25" /></svg>
       </button>

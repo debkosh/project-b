@@ -3,14 +3,16 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { pushEscape } from '@/ui/escape.js';
 // The design system's dialog styles: .ui-dialog, its title and its buttons.
 import '@/ui/Dialog.vue';
+import { letterIcon } from '@/ui/letterIcon.js';
 import { siteName } from '@/names.js';
 import { focusPage, send, state } from '@/sdk/vue.js';
 import { answerInstall } from '@/sdk/webapps.js';
 
 // Go's question before the page of a tab is installed as an app (docs/web-apps.md): the
 // design system's dialog over that page, with the app's icon, its name to keep or change, and
-// the site, with the workspace where there is more than one. Install waits for the icon. The
-// caller mounts it in the box that holds the page of tab.
+// the site, with the workspace where there is more than one. Install waits for the icon; one that
+// can't be had is drawn from the name in the field. The caller mounts it in the box that holds
+// the page of tab.
 const props = defineProps({ tab: Number });
 
 const ask = computed(() => (state.installApp?.tab === props.tab ? state.installApp : null));
@@ -20,7 +22,11 @@ const where = computed(() => {
 });
 const name = ref('');
 const field = ref(null);
-const ready = computed(() => !!ask.value?.icon && name.value.trim() !== '');
+const icon = computed(() => {
+  const a = ask.value;
+  return a?.drawn ? letterIcon(name.value || a.name, a.theme, state.tones.light['--accent']) : a?.icon || '';
+});
+const ready = computed(() => icon.value !== '' && name.value.trim() !== '');
 let pop = null;
 
 watch(
@@ -42,7 +48,7 @@ onUnmounted(() => pop?.());
 
 function answer(yes) {
   if (yes && !ready.value) return;
-  answerInstall(yes, name.value.trim());
+  answerInstall(yes, name.value.trim(), yes && ask.value.drawn ? icon.value : '');
   if (!yes) focusPage();
 }
 </script>
@@ -52,7 +58,7 @@ function answer(yes) {
     <div class="ui-dialog card" role="dialog" aria-modal="true" :aria-label="`Install ${ask.name}?`">
       <h2 class="ui-dialog-title">Install {{ ask.name }}?</h2>
       <div class="what">
-        <img v-if="ask.icon" class="icon" :src="ask.icon" alt="" />
+        <img v-if="icon" class="icon" :src="icon" alt="" />
         <span v-else class="icon empty"></span>
         <div class="words">
           <label for="pb-install-name">Name</label>
@@ -60,7 +66,6 @@ function answer(yes) {
           <p class="where">{{ where }}</p>
         </div>
       </div>
-      <p v-if="ask.failed" class="failed" role="alert">Its icon didn’t load, so it can’t be installed. Try again later.</p>
       <div class="ui-dialog-buttons">
         <button type="button" class="text-button" @click="answer(false)">Cancel</button>
         <button type="button" class="text-button primary" :disabled="!ready" @click="answer(true)">Install</button>
@@ -127,13 +132,6 @@ function answer(yes) {
 
 .where {
   overflow-wrap: anywhere;
-}
-
-.failed {
-  margin: 12px 0 0;
-  color: var(--danger);
-  font-size: calc(13rem / 16);
-  line-height: 1.4;
 }
 
 .card .ui-dialog-buttons {

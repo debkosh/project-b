@@ -49,16 +49,20 @@ app useful: alerts, push and badges.
   `fullscreen`). For a site already installed it is **Open Recipes**. On a phone it is **Add
   to Home screen…**, in the menu sheet.
 - **The question** has the icon, the name, which can be changed, and one quiet line: the site,
-  and the workspace when there is more than one.
+  and the workspace when there is more than one. An icon that doesn't load is the name's first
+  letter on the site's colour, and never an error. The page installed from becomes the app's
+  window as it is, with no reload, and leaves the browser; a window it was alone in gets a new
+  tab.
 - **The app's window** has our bar and the page. Its ⋯ menu: Open in a tab,
-  Site settings, Remove. On a phone there is no bar.
+  Site settings, Remove. The shells' Downloads button joins the bar once a download has begun in
+  that window. On a phone there is no bar.
 - **On another site**, as when signing in, the bar shows that site's host under the app's name,
   as the address field would show it, with "Not secure" before it on http. A phone shows a bar
   only then, with a close that goes back to the app. The page's own title is never shown there,
   as a site could name itself anything.
 - **A link that opens a new tab** opens in a browser window, in the app's workspace.
 - **Settings, Apps:** every installed app, with its site and its workspace.
-- **Removing** takes away the icon and the entry, and leaves the site's data, which Sites clears.
+- **Removing** asks first, with one line, "You stay signed in to recipes.example." It takes away the icon and the entry, and leaves the site's data, which Sites clears.
 
 ## How it is built
 
@@ -80,8 +84,9 @@ names the page a window holds already. It takes no other tab: `core/tabs/appwind
 whatever would open one there to a browser window, opening one if there is none.
 
 **Installing:** the menu item asks the window's shell to show the question (`installApp`), and
-the icon is fetched meanwhile. Install waits for it, as the system would have nothing to show
-for an app with none.
+the icon is fetched meanwhile, which Install waits for. One that can't be had is drawn by the
+shell (`shell/src/ui/letterIcon.js`) and comes with the answer. Then the tab itself moves into
+the app's window (`tabs.MoveToApp`).
 
 **Opening one** is a start of Project B with `--profile` and `--app=<id>`. When the profile is
 running, the hand-over that carries addresses today (`core/instance`) carries the app's id too,

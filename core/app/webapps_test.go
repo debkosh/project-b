@@ -1,7 +1,11 @@
 package app_test
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -55,6 +59,8 @@ func (r *rig) question(is func(q map[string]any) bool) map[string]any {
 func TestAPageThatOffersAnAppIsInstalledFromTheMenuAndOpened(t *testing.T) {
 	r := offering(t, recipes)
 	defer r.stop()
+	var tab engine.TabID
+	r.onMain(func() { tab = r.a.Tabs.ActiveIn(1) })
 	if got := r.installItem(); got != "Install Recipes…" {
 		t.Fatalf("the menu says %q", got)
 	}
@@ -65,8 +71,12 @@ func TestAPageThatOffersAnAppIsInstalledFromTheMenuAndOpened(t *testing.T) {
 	}
 	r.shell(`{"t":"installAnswer","install":true,"name":"Cooking"}`)
 	r.question(func(q map[string]any) bool { return q == nil })
-	r.expect("installed", [][]string{{"https://recipes.test/"}}, justRecipes)
+	// The page went on in the app's window, and its own keeps a new tab.
+	r.expect("installed", [][]string{{""}}, justRecipes)
 	r.onMain(func() {
+		if now := r.a.Tabs.ActiveIn(r.a.Tabs.Front()); now != tab {
+			t.Errorf("the app's tab is %d, want the page's own, %d", now, tab)
+		}
 		apps := r.a.WebApps.List()
 		if len(apps) != 1 || apps[0].Name != "Cooking" {
 			t.Errorf("installed %+v", apps)
@@ -79,7 +89,9 @@ func TestAPageThatOffersAnAppIsInstalledFromTheMenuAndOpened(t *testing.T) {
 		t.Fatalf("in the app the menu says %q", got)
 	}
 	r.e.Fire(1, 0, "focus", "")
-	r.e.Settle()
+	r.visit("https://recipes.test/")
+	b, _ := json.Marshal(recipes)
+	r.manifest(string(b))
 	if got := r.installItem(); got != "Open Cooking" {
 		t.Fatalf("once installed the menu says %q", got)
 	}
@@ -95,18 +107,28 @@ func TestOnlyAPageThatOffersAnAppHasTheMenuItem(t *testing.T) {
 	}
 }
 
-func TestAnAppWhoseIconDoesNotComeIsNotInstalled(t *testing.T) {
+func TestAnAppWhoseIconDoesNotComeHasTheOneTheShellDraws(t *testing.T) {
 	m := recipes
-	m.Icons = []engine.ManifestIcon{{URL: "gone:icon", Size: 512, Plain: true}}
+	m.Icons, m.Theme = []engine.ManifestIcon{{URL: "gone:icon", Size: 512, Plain: true}}, "#c2410c"
 	r := offering(t, m)
 	defer r.stop()
 	r.onMain(func() { r.a.Commands.Run("app.install") })
-	r.question(func(q map[string]any) bool { return q != nil && q["failed"] == true })
-	r.shell(`{"t":"installAnswer","install":true,"name":"Recipes"}`)
+	r.question(func(q map[string]any) bool { return q != nil && q["drawn"] == true && q["theme"] == "#c2410c" })
+	// What isn't a picture installs nothing, and the question stays.
+	r.shell(`{"t":"installAnswer","install":true,"name":"Recipes","icon":"data:image/png;base64,AAAA"}`)
 	r.e.Settle()
 	r.onMain(func() {
 		if n := len(r.a.WebApps.List()); n != 0 {
-			t.Errorf("%d apps installed", n)
+			t.Errorf("%d apps installed with no icon", n)
+		}
+	})
+	var b bytes.Buffer
+	png.Encode(&b, image.NewGray(image.Rect(0, 0, 2, 2)))
+	r.shell(`{"t":"installAnswer","install":true,"name":"Recipes","icon":"data:image/png;base64,` + base64.StdEncoding.EncodeToString(b.Bytes()) + `"}`)
+	r.expect("installed", [][]string{{""}}, justRecipes)
+	r.onMain(func() {
+		if got, err := os.ReadFile(r.a.WebApps.IconPath(r.a.WebApps.List()[0].ID)); err != nil || !bytes.Equal(got, b.Bytes()) {
+			t.Errorf("its icon is %d bytes, %v", len(got), err)
 		}
 	})
 }
@@ -143,7 +165,7 @@ func TestAnAppsWindowSaysWhenItsPageIsAnotherSites(t *testing.T) {
 	told := func(url string, away bool) {
 		t.Helper()
 		r.shell(`{"t":"navigate","text":"` + url + `"}`)
-		want := map[string]any{"id": id, "name": "Recipes", "away": away}
+		want := map[string]any{"id": id, "name": "Recipes", "site": "recipes.test", "away": away}
 		r.waitFor(func(m map[string]any) bool { return m["t"] == "webApp" && reflect.DeepEqual(m["webApp"], want) })
 		r.e.Settle()
 		r.shell(`{"t":"ready"}`)

@@ -82,7 +82,7 @@ function remove() {
       </template>
     </Dialog>
     <Dialog v-if="removing" :title="`Remove ${removing.name}?`" @close="removing = null">
-      <p>Its icon goes, and its window closes if it's open. You stay signed in to the site.</p>
+      <p class="stays">You stay signed in to {{ siteName(removing.site) }}.</p>
       <template #buttons>
         <button type="button" class="text-button" @click="removing = null">Cancel</button>
         <button type="button" class="text-button danger" @click="remove">Remove</button>
@@ -108,6 +108,7 @@ function remove() {
 }
 
 /* An empty list is one muted row. */
+.stays,
 .empty {
   color: var(--muted);
 }
