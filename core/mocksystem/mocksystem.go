@@ -180,12 +180,21 @@ func (s *System) MediaOS() string {
 }
 
 // SetMediaOS has the mock keep the OS's own camera and microphone permission, as name
-// ("android", "macos") does, allowing both until SetMediaRefused says otherwise. Before the
-// app starts.
+// ("android", "macos") does, allowing both until SetMediaRefused says otherwise. The Mac allows
+// the app's own notifications too, from the start; a phone asks. Before the app starts.
 func (s *System) SetMediaOS(name string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.mediaOS = name
+	s.allowed = name == "macos"
+}
+
+// NotificationsUnasked has the app's notifications not allowed until AskNotifications, as on a
+// new phone, for a phone shell's test on the mock Mac.
+func (s *System) NotificationsUnasked() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.allowed = false
 }
 
 // SetMediaRefused is the OS refusing kinds, as the person did in its question or its
@@ -294,8 +303,8 @@ func (s *System) AskDefaultBrowser(answered func(bool)) {
 	})
 }
 
-// NotificationsAllowed is true on the mock Mac from the start, as the app's own are there, and
-// elsewhere once asked; SetMediaRefused("notifications") refuses them on both.
+// NotificationsAllowed is true on the mock Mac from the start, and elsewhere once asked;
+// SetMediaRefused("notifications") refuses them on both.
 func (s *System) NotificationsAllowed() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -303,7 +312,7 @@ func (s *System) NotificationsAllowed() bool {
 }
 
 func (s *System) notificationsAllowed() bool {
-	return (s.allowed || s.mediaOS == "macos") && !s.mediaRefused["notifications"]
+	return s.allowed && !s.mediaRefused["notifications"]
 }
 
 func (s *System) AskNotifications(answered func(bool)) {
