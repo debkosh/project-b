@@ -137,6 +137,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val incoming = TextView(context)
     private val pullChip = PullChip(context)
     private val menu = IconButton(context, "more", "Menu")
+    // + for a new tab, between the pill and the count. It goes while the address is edited,
+    // giving the field its width, and while the switcher is open, which has its own New Tab.
+    private val plus = IconButton(context, "plus", "New tab")
     private val suggestions = LinearLayout(context)
     // Over a new tab, which has no page yet: its sites, closed tabs and bookmarks (NewTab.kt).
     private val newTabPage = NewTab(context, NewTabActions())
@@ -273,6 +276,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             }
         }
         menu.setOnClickListener { open(if (sheet == "menu") "" else "menu") }
+        plus.setOnClickListener { newTab(0) }
+        toolbar.addView(plus, LinearLayout.LayoutParams(dp(48), dp(48)))
         toolbar.addView(count, LinearLayout.LayoutParams(dp(48), dp(48)))
         toolbar.addView(menu, LinearLayout.LayoutParams(dp(48), dp(48)))
 
@@ -494,6 +499,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         // the count pressed to go back to the tab, and ⋯ (docs/ux-guide.md, The phone). The
         // pill keeps its room, so nothing moves as the switcher opens and closes.
         pill.visibility = if (sheet == "switcher") INVISIBLE else VISIBLE
+        plus.visibility = if (editing || sheet == "switcher") GONE else VISIBLE
         // A tab with nothing in it shows the new tab page, behind what is typed in the address.
         val blank = tab != null && url.isEmpty() && page.isEmpty() && !tab.optBoolean("loading") && !full()
         if (blank && newTabShown != tab!!.getLong("id")) {
@@ -750,7 +756,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         address.setHintTextColor(palette.muted)
         address.muted = palette.muted
         oursTitle.setTextColor(palette.text)
-        for (b in listOf(count, menu, clear, oursClose)) {
+        for (b in listOf(plus, count, menu, clear, oursClose)) {
             b.ink = palette.icon
             b.press = palette.press
         }
