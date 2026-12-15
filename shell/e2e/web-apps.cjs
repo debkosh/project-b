@@ -1,7 +1,7 @@
 // Sites installed as apps (docs/web-apps.md), on the mock: the question in each desktop shell,
 // with the site's icon and with one drawn when it doesn't load; the tab going on in the app's
 // own window; that window's bar, on the app's site and on another's, its Downloads button and
-// its menu; removing; and Settings, Apps. Pictures of each, light and dark, for ux.
+// its menu; removing; and Settings, Apps. Linux offers none of it yet. Pictures of each, light and dark, for ux.
 
 const fs = require('fs');
 const path = require('path');
@@ -35,9 +35,9 @@ const drawIcon = (page) =>
   });
 
 // A new profile's first window in shell id, its tab on the site, which offers itself.
-async function offering(browser, id, icon) {
+async function offering(browser, id, icon, platform = 'mac') {
   for (const f of ['webapps.json', 'webapps']) fs.rmSync(path.join(lib.profile, f), { recursive: true, force: true });
-  await lib.start([`-use=${id}`]);
+  await lib.start([`-use=${id}`, `-platform=${platform}`]);
   const w = await lib.openWindow(browser);
   await until(async () => (await regions()).active);
   const tab = (await regions()).active;
@@ -173,10 +173,24 @@ async function theApp(browser) {
   await lib.stop();
 }
 
+// Linux has no icon for an installed site yet, so nothing there offers to install one.
+async function notOnLinux(browser) {
+  const { w } = await offering(browser, 'pbshell', undefined, 'linux');
+  await w.ui.getByRole('button', { name: 'Menu', exact: true }).click();
+  const menu = w.ui.getByRole('menu').first();
+  check('on Linux the menu has no Install', (await until(() => menu.isVisible())) && !/Install/.test(await menu.innerText()), await menu.innerText());
+  await w.page.keyboard.press('Escape');
+  await lib.fire('menu', 'app.settings', { window: 1 });
+  check('and Settings no Apps', (await until(() => w.settings.getByRole('button', { name: /^Downloads/ }).isVisible())) && (await w.settings.getByRole('button', { name: /^Apps/ }).count()) === 0);
+  await end(w, 'on Linux');
+  await lib.stop();
+}
+
 (async () => {
   const browser = await chromium.launch();
   for (const id of ['pbshell', 'arshell', 'fxshell', 'tmshell', 'mnshell']) await asks(browser, id);
   await theApp(browser);
+  await notOnLinux(browser);
   await browser.close();
   await lib.done();
 })();

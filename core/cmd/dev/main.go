@@ -132,10 +132,12 @@ func main() {
 	// mediaOS fire refuses them.
 	if *platform == "android" {
 		sys.SetMediaOS("android")
+		sys.Launchers.SetNone(true) // No icons for installed sites yet (oskit/launcher).
 	} else if *platform != "linux" {
 		sys.SetMediaOS("macos")
 	}
 	if *platform == "linux" {
+		sys.Launchers.SetNone(true)      // Nor has Linux icons for installed sites yet.
 		sys.SetDesktop("gnome")          // The desktop the Linux pages' words are checked on.
 		sys.SetDefaultBrowserStale(true) // As the Flatpak, it reads the default at start.
 		sys.SetPersonCheck(false)        // Linux has no check of the person.

@@ -31,8 +31,8 @@ const where = {
   // things over from.
   import: () => !phone,
   extensions: () => !phone && !!extensionsSection?.shown(),
-  // Installing a site on a phone's Home screen comes after the desktop's (docs/web-apps.md).
-  apps: () => !phone,
+  // Installing a site comes to the Mac first; Linux and phones follow (docs/web-apps.md).
+  apps: () => !phone && state.keyboard.platform === 'mac',
   // Secure DNS's provider, once it's on, and the custom template while Custom is chosen.
   dnsProvider: () => !!state.prefs.secureDns && state.prefs.secureDns !== 'off',
   dnsCustom: () =>

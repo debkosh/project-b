@@ -16,6 +16,8 @@ type Entry struct {
 
 // Launchers are the app's entries on this OS.
 type Launchers interface {
+	// Works says whether there are any on this OS: where not, Set only fails.
+	Works() bool
 	// Set adds the entry, or changes the one of its ID.
 	Set(e Entry)
 	// Remove takes the entry called id away.
