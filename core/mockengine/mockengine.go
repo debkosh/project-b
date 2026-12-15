@@ -1287,6 +1287,11 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 			var m engine.Manifest
 			json.Unmarshal([]byte(value), &m)
 			e.listener.ManifestChanged(shown, m)
+		case "badge":
+			// The page, or its service worker, sets its app's badge: an engine.Badge as JSON.
+			var b engine.Badge
+			json.Unmarshal([]byte(value), &b)
+			e.listener.BadgeSet(b)
 		case "print":
 			// The page calls window.print().
 			e.printRequested(shown)

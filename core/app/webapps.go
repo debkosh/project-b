@@ -37,6 +37,9 @@ type webApps struct {
 	// fetched counts them, so no two share a file.
 	fetching map[string]*installQuestion
 	fetched  int
+	// badges are the counts the apps' sites set on their icons, by app: -1 for a badge with
+	// no number, none for no badge. They last while Project B runs.
+	badges map[string]int64
 }
 
 // installQuestion is the question a window's shell shows before a tab's page is installed.
@@ -58,7 +61,7 @@ type installQuestion struct {
 }
 
 func (a *App) startWebApps(e engine.Engine, dir string) {
-	w := &webApps{Manager: webapps.New(dir), a: a, e: e, manifests: map[engine.TabID]engine.Manifest{}, asking: map[engine.WindowID]*installQuestion{}, fetching: map[string]*installQuestion{}}
+	w := &webApps{Manager: webapps.New(dir), a: a, e: e, manifests: map[engine.TabID]engine.Manifest{}, asking: map[engine.WindowID]*installQuestion{}, fetching: map[string]*installQuestion{}, badges: map[string]int64{}}
 	a.WebApps = w
 	a.Tabs.OnClosed(func(t tabs.Tab) {
 		delete(w.manifests, t.ID)
@@ -214,6 +217,41 @@ func (w *webApps) answer(win engine.WindowID, install bool, name, drawn string) 
 	w.a.Tabs.MoveToApp(q.Tab, w.a.openAppWindow(app))
 }
 
+// BadgeSet keeps the count a site set on its app's icon: the apps of its workspace that the
+// page, or the service worker, is of. A site that isn't installed has no icon to badge.
+func (a *App) BadgeSet(b engine.Badge) {
+	for _, app := range a.WebApps.List() {
+		if app.Workspace == b.Workspace && (b.Worker && app.Under(b.URL) || !b.Worker && app.Has(b.URL)) {
+			a.WebApps.setBadge(app.ID, b.Count)
+		}
+	}
+}
+
+// setBadge sets an app's count and the Dock icon's, which is all the apps' together: they have
+// no icon of their own there while they run. A badge with no number shows as a dot, when no
+// other has one.
+func (w *webApps) setBadge(id string, count int64) {
+	if count == 0 {
+		delete(w.badges, id)
+	} else {
+		w.badges[id] = count
+	}
+	var sum int64
+	label := ""
+	for _, n := range w.badges {
+		label = "•"
+		// Past 99 the sum no longer shows, so a count of any size can't overflow it.
+		sum += min(max(n, 0), 100)
+	}
+	switch {
+	case sum > 99:
+		label = "99+"
+	case sum > 0:
+		label = strconv.FormatInt(sum, 10)
+	}
+	w.a.System.SetDockBadge(label)
+}
+
 // setLauncher gives an app its icon among the OS's own apps, or changes it: it starts Project B
 // on this profile with the app's id.
 func (w *webApps) setLauncher(id string) {
@@ -244,6 +282,7 @@ func (w *webApps) remove(id string) {
 	}
 	w.Remove(id)
 	w.a.System.RemoveLauncher(id)
+	w.setBadge(id, 0)
 }
 
 // removeWorkspace takes a deleted workspace's apps away, whose logins went with it.

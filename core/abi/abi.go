@@ -61,6 +61,7 @@ const (
 	HostResolved      Event = 90
 	DesktopSite       Event = 91
 	ManifestChanged   Event = 92
+	BadgeSet          Event = 93
 )
 
 var names = map[Event]string{
@@ -95,6 +96,7 @@ var names = map[Event]string{
 	HostResolved:           "engine.HostResolved",
 	DesktopSite:            "engine.DesktopSite",
 	ManifestChanged:        "engine.ManifestChanged",
+	BadgeSet:               "engine.BadgeSet",
 }
 
 // linksAndImagesOnly is a phone's way: only a long press on a link or an image is the
@@ -211,6 +213,8 @@ func (e *Events) Dispatch(id Event, args []Value) (Value, bool) {
 		tab := engine.TabID(r.int())
 		l.ManifestChanged(tab, engine.Manifest{Page: r.str(), ID: r.str(), Name: r.str(), ShortName: r.str(), Start: r.str(),
 			StartGiven: r.bool(), Scope: r.str(), Display: r.str(), Theme: r.str(), Icons: manifestIcons(r.str())})
+	case BadgeSet:
+		l.BadgeSet(engine.Badge{Workspace: r.str(), URL: r.str(), Worker: r.bool(), Count: r.int()})
 	case DownloadAction:
 		l.DownloadNotificationCommand(int(r.int()), engine.DownloadCommand(r.int()))
 	case DownloadPublished:

@@ -175,6 +175,7 @@ func (r *adapterRecorder) PageFullScreen(tab engine.TabID, on bool) {
 func (r *adapterRecorder) Thumbnail(engine.TabID, int64)                 {}
 func (r *adapterRecorder) FolderChosen(engine.WindowID, string)          {}
 func (r *adapterRecorder) AppLink(engine.TabID, string)                  {}
+func (r *adapterRecorder) BadgeSet(engine.Badge)                         {}
 func (r *adapterRecorder) ManifestChanged(engine.TabID, engine.Manifest) {}
 func (r *adapterRecorder) ImageSaved(string, bool)                       {}
 func (r *adapterRecorder) SecureDNSChecked(string, bool)                 {}
@@ -418,5 +419,17 @@ func TestAManifestCrossesWithItsIcons(t *testing.T) {
 	}, {}}
 	if !reflect.DeepEqual(r.manifests, want) {
 		t.Fatalf("heard %+v", r.manifests)
+	}
+}
+
+func TestABadgeCrosses(t *testing.T) {
+	r := &recorder{}
+	h := New()
+	h.Listen(r)
+	h.Dispatch(BadgeSet, pack("w2", "https://a.test/", true, 7))
+	h.Dispatch(BadgeSet, pack("", "https://a.test/p", false, -1))
+	want := []engine.Badge{{Workspace: "w2", URL: "https://a.test/", Worker: true, Count: 7}, {URL: "https://a.test/p", Count: -1}}
+	if !reflect.DeepEqual(r.badges, want) {
+		t.Fatalf("heard %+v", r.badges)
 	}
 }

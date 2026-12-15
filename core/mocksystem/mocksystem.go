@@ -37,6 +37,7 @@ type System struct {
 	// Launchers are the icons SetLauncher was given.
 	Launchers     *launcher.Fake
 	dock          string
+	badge         string
 	opened, shown []string
 	// gone are the files FileExists says aren't there: Delete's.
 	gone map[string]bool
@@ -335,6 +336,20 @@ func (s *System) AskNotifications(answered func(bool)) {
 			s.notifications.Answer(v)
 		})
 	})
+}
+
+// SetDockBadge keeps the label, for DockBadge.
+func (s *System) SetDockBadge(label string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.badge = label
+}
+
+// DockBadge is what the Dock icon's badge says, "" for none.
+func (s *System) DockBadge() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.badge
 }
 
 func (s *System) SetDockColor(color string) {
