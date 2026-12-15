@@ -138,8 +138,18 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
   change to Chromium. The branch `web-push` has it for clicks, which did nothing for a site in a
   named workspace: it passes the compiler's check, and is not yet built or tried. A subscription
   is kept with its workspace, as service workers' numbers are each storage's own and the same one
-  can be in two. Content's `Unsubscribe` gives only the site and that number, so which workspace's
-  it is has to be read from their service workers' databases. **To settle when writing it.**
+  can be in two.
+- **Ending a subscription finds its workspace too,** settled 2026-12-15, not yet written. Content
+  gives only the site and the number, and leaves emptying the service worker's own record to us.
+  With one subscription of that site and number it is that one. With more, for the same site in
+  two workspaces:
+  - *A page or worker unsubscribes:* it is a workspace with a running process that may use the
+    site's data, which is what content itself asks of the caller
+    (`CanAccessDataForOrigin`). With the site open in both, both end: one kept by mistake would
+    go on sending to a person who turned it off, and one ended by mistake comes back when the
+    site next subscribes, as many do when opened.
+  - *A service worker is removed, or a workspace's are all wiped:* it is the ones whose service
+    worker no longer has the subscription's token (`GetSWData`, under a `StorageScope`).
 - **Google's service takes a browser that isn't Chrome** (tried 2026-12-15 by a script that does
   what `components/gcm_driver` does, with no API key). It checked in, registered subscriptions
   for a site's key and held the connection, and each push, sent as a site's server sends one,
@@ -168,7 +178,7 @@ installed shows none. Counts last while Project B runs. Written, not yet run in 
   restart, and the session keeping the browser's windows while only an app was open.
 - **The mock:** `shell/e2e/web-apps.cjs`: the question in each desktop shell, with the site's icon
   and a drawn one, the app's window, another site and not secure, and Settings, Apps, with an
-  entry for each new screen in the catalogue. Written, not yet run.
+  entry for each new screen in the catalogue. Passed 2026-12-15.
 - **The Mac's icon:** `oskit/launcher`'s tests make, rename and remove real ones in a folder of
   their own, and check macOS reads and verifies them.
 - **Alerts, push and badges:** the web-features registry's rows for notifications, push, badge
