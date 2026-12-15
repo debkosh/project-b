@@ -85,10 +85,11 @@ func (a *App) ManifestChanged(tab engine.TabID, m engine.Manifest) {
 }
 
 // offer is the app the page a tab shows offers, and whether it offers one. installed is the
-// app itself once the tab's workspace has it.
+// app itself once the tab's workspace has it. Where the OS has no icon for an app yet, as on
+// Linux and Android, no page offers one.
 func (w *webApps) offer(t tabs.Tab) (m engine.Manifest, installed *webapps.App, ok bool) {
 	m, ok = w.manifests[t.ID]
-	if !ok || !webapps.Installable(m) {
+	if !ok || !webapps.Installable(m) || !w.a.System.HasLaunchers() {
 		return engine.Manifest{}, nil, false
 	}
 	if a, has := w.Installed(m.ID, t.Workspace); has {

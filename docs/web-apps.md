@@ -6,7 +6,8 @@ browser's windows kept while only an app is open, Settings, Apps, the Mac's icon
 its Dock icon. Its Go tests pass, and `tools/check_web_apps.py` passed on the real Mac app on
 2026-12-15, and `tools/vm/check.py webapps` with the packaged app in the VM the same day: the
 question, the icon in Applications, the Dock's count, and Settings, Apps. Not written yet: the icon on Linux and
-Android, and push. The owner asked for PWA support ("we need pwa support"), with few browser
+Android, and push. Until Linux and Android have the icon, no page there offers to install, and
+Settings has no Apps. The owner asked for PWA support ("we need pwa support"), with few browser
 features in an app's window and all of what makes an app useful: alerts, push and badges.
 
 ## The scope
