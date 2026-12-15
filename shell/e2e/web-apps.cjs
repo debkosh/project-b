@@ -96,7 +96,10 @@ async function theApp(browser) {
   const app = await lib.openWindow(browser, { window: win, viewport: { width: 1000, height: 680 } });
   const here = () => regions({ window: win });
   check('its page is the app page, with the tab itself in it', await until(async () => (await here()).shell === 'app' && (await here()).active === tab));
-  check('and the browser keeps a new tab', await until(async () => (await regions()).active !== tab && (await regions()).visible.length === 1));
+  check('and the browser keeps a new tab', await until(async () => {
+    const { tabs, active } = await regions();
+    return tabs.length === 1 && tabs[0].id === active && active !== tab && tabs[0].url === '';
+  }), JSON.stringify((await regions()).tabs));
   const bar = app.ui.locator('header.bar');
   check("the bar has the app's name and no address", (await until(() => bar.getByText('My Recipes', { exact: true }).isVisible())) && (await bar.locator('.host').count()) === 0);
   await shots(app.page, 'window');
@@ -114,6 +117,10 @@ async function theApp(browser) {
   await bar.getByRole('button', { name: 'Menu' }).click();
   check('its menu has three items', (await until(() => menu.isVisible())) && (await menu.getByRole('menuitem').allInnerTexts()).map((s) => s.trim()).join('|') === 'Open in a tab|Site settings|Remove My Recipes…',
     (await menu.getByRole('menuitem').allInnerTexts()).join('|'));
+  check('on a card of its own over the page', await menu.evaluate((m) => {
+    const s = getComputedStyle(m);
+    return s.backgroundColor !== 'rgba(0, 0, 0, 0)' && s.boxShadow !== 'none';
+  }));
   await shots(app.page, 'window-menu');
   await app.page.keyboard.press('Escape');
 
