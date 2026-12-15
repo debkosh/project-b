@@ -229,7 +229,10 @@ and the next check downloads it again.
 first, with Pause or Resume and Cancel while one runs, Open (a tap on its name too) and Show
 in Finder, or Show in Downloads on a phone, once done, Retry once it failed or was
 cancelled, Details, a × to take one off the list, and Clear all. Go sends it the list in its snapshot and on each change, and takes
-`downloadAction` and `clearDownloads` from it as from a shell. A phone's shells reach it from
+`downloadAction` and `clearDownloads` from it as from a shell. A running one's line says
+its speed, how much of how much, and the time left at that speed, as Chrome's page does:
+"1.2 MB/s · 16 MB of 42 MB · 1 min left". Go measures the speed (`speed` on its row, in bytes
+a second, `core/downloads/speed.go`) over a second or more, smoothed; paused, it has none. A phone's shells reach it from
 their menu, always there, with how many are running beside it (owner, 2026-11-15).
 
 **On a phone** the page is the dense one (design-system.md, "On a phone", owner 2026-11-19;
