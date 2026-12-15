@@ -34,8 +34,9 @@ app useful: alerts, push and badges.
   app window has the 44px bar, with Back, Reload, the app's name and a ⋯ menu.
 
 - 2026-12-15, the owner, "Yes", asked two things: that push goes through Google's service, and
-  that building starts on this plan. The plan he was told: an app shares the logins of the profile and workspace it
-was installed from, and on the Mac its open window sits under Project B's Dock icon.
+  that building starts on this plan. The plan he was told: an app shares the logins of the
+  profile and workspace it was installed from, and on the Mac its open window sits under
+  Project B's Dock icon.
 
 ## What the person sees
 
@@ -107,8 +108,16 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
 
 - **Nothing connects to Google** until a site the person has allowed to notify asks for push.
 - **On a Mac and Linux** a push arrives while Project B runs, and otherwise at its next start.
-- **To check first, before anything is built on it:** that Google's service registers a browser
-  that isn't Chrome. Its code sends no API key, but nobody has tried it from here.
+- **Google's service takes a browser that isn't Chrome** (tried 2026-12-15 by a script that does
+  what `components/gcm_driver` does, with no API key). It checked in, registered subscriptions
+  for a site's key and held the connection, and each push, sent as a site's server sends one,
+  arrived with its bytes as sent: 7 of 7, two of them under a name of our own over port 443. The
+  first push after signing in took up to 9 s, later ones about 0.1 s. Two things Chromium's
+  client already does matter: each subscription has a new id of its own, as Google answers 410,
+  "unsubscribed or expired", for one another client has used; and a registration is tried again,
+  as the first after checking in is refused (`PHONE_REGISTRATION_ERROR`) for a few seconds.
+  **Not tried:** our engine, the page's side (its service worker, decrypting), and Android, where
+  it goes through Play Services.
 
 **Badges.** Content hands a page's count to the engine's `BadgeService`, an empty binder today.
 
@@ -132,7 +141,7 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
 
 ## Order
 
-1. A trial of Google's push from our engine, as everything in push stands on its answer.
+1. A trial of Google's push, as everything in push stands on its answer: done, above.
 2. Alerts on Android: small, and useful at once.
 3. Installing, the shared part and the Mac, with the badge.
 4. Push, on the Mac and Android.
