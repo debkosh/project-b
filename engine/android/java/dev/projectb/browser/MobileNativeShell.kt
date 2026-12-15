@@ -566,7 +566,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             row.removeView(statusRule)
             if (first) {
                 row.addView(status, row.indexOfChild(address), LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-                row.addView(statusRule, row.indexOfChild(address), LinearLayout.LayoutParams(1, dp(16)).apply { marginEnd = dp(8) })
+                // The field's own 14dp start padding is the room after the hairline, as the web
+                // site mark's 8px and its field's start make about the same.
+                row.addView(statusRule, row.indexOfChild(address), LinearLayout.LayoutParams(1, dp(16)))
             } else {
                 row.addView(status, row.indexOfChild(address) + 1, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
             }
