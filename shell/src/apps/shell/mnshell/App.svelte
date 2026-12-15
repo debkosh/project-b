@@ -9,6 +9,7 @@
   import CrashBar from './CrashBar.svelte';
   import FindBar from './FindBar.svelte';
   import Notice from './Notice.svelte';
+  import InstallApp from '@/ui/InstallApp.svelte';
   import PageDialog from './PageDialog.svelte';
   import PageMenu from './PageMenu.svelte';
   import PageTitle from './PageTitle.svelte';
@@ -97,6 +98,7 @@
         {/if}
         <FindBar bind:this={find} />
         <PageDialog />
+        <InstallApp tab={go.active} />
       </main>
     </div>
     <PageMenu />

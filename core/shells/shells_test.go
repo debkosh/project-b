@@ -25,7 +25,8 @@ func TestTheListedShellsAreThoseOfThisKindOfDevice(t *testing.T) {
 }
 
 // Every folder of shell/src/apps/shell is a shell the registry has, and every web shell
-// the registry has is a folder there. A native shell has none.
+// the registry has is a folder there. A native shell has none. The folder app is no shell to
+// choose: it is the page of an installed app's window (docs/web-apps.md).
 func TestTheRegistryAndTheFoldersNameTheSameShells(t *testing.T) {
 	entries, err := os.ReadDir("../../shell/src/apps/shell")
 	if err != nil {
@@ -33,7 +34,7 @@ func TestTheRegistryAndTheFoldersNameTheSameShells(t *testing.T) {
 	}
 	var folders, registered []string
 	for _, e := range entries {
-		if e.IsDir() {
+		if e.IsDir() && e.Name() != "app" {
 			folders = append(folders, e.Name())
 		}
 	}

@@ -31,6 +31,8 @@ const where = {
   // things over from.
   import: () => !phone,
   extensions: () => !phone && !!extensionsSection?.shown(),
+  // Installing a site on a phone's Home screen comes after the desktop's (docs/web-apps.md).
+  apps: () => !phone,
   // Secure DNS's provider, once it's on, and the custom template while Custom is chosen.
   dnsProvider: () => !!state.prefs.secureDns && state.prefs.secureDns !== 'off',
   dnsCustom: () =>
@@ -53,6 +55,11 @@ export const lists = {
     label: 'Workspaces',
     hint: 'Sets of tabs, each with its own cookies and site data',
     summary: () => state.workspaces.map((w) => w.name).join(', '),
+  },
+  apps: {
+    label: 'Apps',
+    hint: 'Sites installed as apps, each in a window of its own',
+    summary: () => state.apps.map((a) => a.name).join(', '),
   },
   sites: {
     label: 'Sites',
@@ -193,6 +200,7 @@ const sectionList = () => [
       return on.filter((x) => x).join(', ') || 'Nowhere';
     },
   },
+  { id: 'apps', label: 'Apps', icon: 'apps', cards: ['apps'], summary: lists.apps.summary },
   {
     id: 'downloads',
     label: 'Downloads',

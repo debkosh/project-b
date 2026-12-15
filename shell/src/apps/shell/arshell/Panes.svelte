@@ -3,6 +3,7 @@
   import NewTabSections from '@/ui/NewTabSections.svelte';
   import * as g from './arshell.svelte.js';
   import FindBar from './FindBar.svelte';
+  import InstallApp from '@/ui/InstallApp.svelte';
   import PageDialog from './PageDialog.svelte';
   import PageNotice from './PageNotice.svelte';
   import Prompt from './Prompt.svelte';
@@ -83,6 +84,7 @@
           <div class="blank" use:shell use:top style:--bar-bottom="{g.ui.barBottom}px" role="presentation" onpointerdown={() => id !== go.active && send({ t: 'activateTab', id })}><NewTabSections tab={id} /></div>
         {/if}
         <PageDialog tab={id} />
+        <InstallApp tab={id} />
         <Prompt tab={id} />
         {#if id === go.active}<FindBar bind:this={find} />{/if}
         <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>

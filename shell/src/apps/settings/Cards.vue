@@ -1,6 +1,7 @@
 <script setup>
 import { computed, inject, provide } from 'vue';
 import { extensionsSection } from '@extensions';
+import Apps from './Apps.vue';
 import BlockLists from './BlockLists.vue';
 import Bookmarks from './Bookmarks.vue';
 import ClearData from './ClearData.vue';
@@ -36,6 +37,7 @@ provide('settingsTitled', props.titled || inject('settingsTitled', false));
 provide('settingsSection', props.section);
 
 const blocks = {
+  apps: Apps,
   blockLists: BlockLists,
   bookmarks: Bookmarks,
   flags: Flags,

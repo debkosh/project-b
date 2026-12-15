@@ -1,8 +1,10 @@
 # Web apps: installing a site
 
-A design, 2026-12-15, agreed the same day. Built so far, in Go and the engine's source: the
-list of installed apps, reading what a page offers, and installing it with its icon. The engine's
-part is not compiled yet, and nothing of it shows in the app. The owner asked for PWA support
+A design, 2026-12-15, agreed the same day. Written so far: the list of installed apps, reading
+what a page offers, the menu item and its question, the app's window, `--app=<id>`, the
+browser's windows kept while only an app is open, and Settings, Apps. Its Go tests pass. The
+engine's part is not compiled yet and the pages have not been run. Not written yet: the icon
+where each system keeps apps, the page being told it runs as an app, push and badges. The owner asked for PWA support
 ("we need pwa support"), with few browser features in an app's window and all of what makes an
 app useful: alerts, push and badges.
 
@@ -73,8 +75,13 @@ hook Go already gets, will tell the page it runs as an app. Chrome's own install
 is a reference only.
 
 **An app's window is an ordinary window with one tab** and a page of its own in place of the
-shell, the same whichever shell the profile uses. `create_window` names the page a window
-holds already.
+shell, the same whichever shell the profile uses (`shell/src/apps/shell/app`). `create_window`
+names the page a window holds already. It takes no other tab: `core/tabs/appwindow.go` sends
+whatever would open one there to a browser window, opening one if there is none.
+
+**Installing:** the menu item asks the window's shell to show the question (`installApp`), and
+the icon is fetched meanwhile. Install waits for it, as the system would have nothing to show
+for an app with none.
 
 **Opening one** is a start of Project B with `--profile` and `--app=<id>`. When the profile is
 running, the hand-over that carries addresses today (`core/instance`) carries the app's id too,
@@ -86,10 +93,10 @@ and the running copy opens the window or brings it to the front.
 | Linux | The desktop's launcher portal (`DynamicLauncher`), which asks the person itself. The window's app id, one fixed name today, is set for each app's window | That GNOME and KDE show the app's icon for its window from inside the Flatpak |
 | Android | A pinned shortcut (`ShortcutManager.requestPinShortcut`), which Android asks about itself | That Back and pull to reload work with our bars gone |
 
-**The hardest part is start-up.** Opening Recipes while Project B is closed should open only
-Recipes, not every browser window from last time, and those windows must still come back when
-Project B itself is opened next. The session keeps one set of windows today, so it has to learn
-to hold the browser's windows while only an app is open.
+**Start-up.** Opening Recipes while Project B is closed opens only Recipes. The session holds
+browser windows only, and is left as it is while none is open, so they come back when a browser
+window is next wanted: Project B opened, a link, New Tab. Closing the last browser window while
+an app is open is as a quit is, and keeps them too (`core/app/appwindow.go`).
 
 ## Alerts, push and badges
 
