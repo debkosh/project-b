@@ -503,6 +503,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	// The links and files the OS hands the app open as a second copy's do, beside the window
 	// used last.
 	a.System.OnOpenURLs(a.Handover)
+	a.System.OnReopened(a.reopened)
 	if cfg.Profile != "" {
 		a.Prefs.OnFrameColorChanged(func(c string) {
 			if err := cfg.Profiles.SetColor(cfg.Profile, c); err != nil {
@@ -878,6 +879,15 @@ func (a *App) Handover(urls []string) {
 			continue
 		}
 		a.Tabs.FromApp(func() { a.Tabs.Open(u) })
+	}
+}
+
+// reopened is Project B opened from the Dock or Finder while it runs. The Mac brings its
+// windows forward itself, the one used last in front, which may be an installed app's: they
+// share the Dock icon. With only apps open the browser is wanted, as at a start.
+func (a *App) reopened() {
+	if len(a.Tabs.BrowserWindows()) == 0 {
+		a.Handover(nil)
 	}
 }
 

@@ -71,6 +71,9 @@ func (f *Fake) AskDefaultBrowser(answered func(bool)) {
 
 func (f *Fake) OnOpenURLs(opened func([]string)) { f.mu.Lock(); f.urls = opened; f.mu.Unlock() }
 
+// OnReopened: the fake is never opened again.
+func (f *Fake) OnReopened(func()) {}
+
 // Hand is the OS handing the running app urls.
 func (f *Fake) Hand(urls []string) {
 	f.mu.Lock()

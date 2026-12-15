@@ -10,6 +10,7 @@ import "C"
 
 import (
 	"strings"
+	"sync/atomic"
 	"unsafe"
 
 	"github.com/debkosh/project-b/oskit"
@@ -21,6 +22,7 @@ type mac struct {
 	asking oskit.Question
 	links  links
 	opens  waits
+	again  atomic.Pointer[func()]
 }
 
 var the = &mac{}
@@ -67,6 +69,20 @@ func (m *mac) AskDefaultBrowser(answered func(bool)) {
 func (m *mac) OnOpenURLs(opened func(urls []string)) {
 	m.links.set(opened)
 	C.oskit_open_receive_links()
+}
+
+func (m *mac) OnReopened(reopened func()) {
+	m.again.Store(&reopened)
+	C.oskit_open_receive_links()
+}
+
+// oskitOpenReopened is macOS opening the app while it runs, on the main thread.
+//
+//export oskitOpenReopened
+func oskitOpenReopened() {
+	if reopened := the.again.Load(); reopened != nil {
+		oskit.Post(*reopened)
+	}
 }
 
 // oskitOpenDefaultBrowser is macOS's answer to AskDefaultBrowser, on the main thread.

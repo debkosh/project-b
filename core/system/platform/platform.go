@@ -81,6 +81,7 @@ func (s *System) AskMedia(kinds []string, answered func(map[string]bool)) {
 func (s *System) OpenMediaSettings(kind string)         { s.media.OpenSettings(kind) }
 func (s *System) OnMediaReturn(returned func())         { s.media.OnReturn(returned) }
 func (s *System) OnOpenURLs(opened func(urls []string)) { s.opener.OnOpenURLs(opened) }
+func (s *System) OnReopened(reopened func())            { s.opener.OnReopened(reopened) }
 
 // VerifyPerson asks the OS to check the person, as verifyPerson does it on this OS.
 func (s *System) VerifyPerson(check system.PersonCheck, answered func(system.Verdict)) (cancel func()) {

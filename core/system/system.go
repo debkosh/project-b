@@ -104,6 +104,11 @@ type System interface {
 	// the picker starts.
 	OnOpenURLs(opened func(urls []string))
 
+	// OnReopened is how the app hears it was opened again while it runs, from the Mac's Dock,
+	// Finder or Spotlight: reopened runs on the main thread. Elsewhere a second copy starts
+	// and hands over instead. Set once, as the app starts.
+	OnReopened(reopened func())
+
 	// VerifyPerson checks that the person at the device is its owner, with whatever the
 	// device has: Touch ID or the Mac's password; a fingerprint, a face or the screen lock
 	// on a phone. The OS asks in a sheet of its own, each time, and nothing is remembered.

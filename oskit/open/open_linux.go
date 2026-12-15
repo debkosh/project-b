@@ -96,6 +96,9 @@ func (l linux) AskDefaultBrowser(answered func(bool)) {
 // already running gets them from the next one, so nothing comes this way.
 func (linux) OnOpenURLs(func([]string)) {}
 
+// OnReopened: a second copy tells the running one, as it does its links.
+func (linux) OnReopened(func()) {}
+
 // configHome is the person's settings folder outside the Flatpak, whose own XDG_CONFIG_HOME is
 // the app's folder in ~/.var/app; Flatpak gives the outside one as HOST_XDG_CONFIG_HOME.
 func configHome() string {
