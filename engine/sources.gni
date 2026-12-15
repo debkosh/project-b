@@ -87,6 +87,8 @@ engine_browser_sources = [
   "$engine_dir/browser/site_data.h",
   "$engine_dir/browser/site_features.cc",
   "$engine_dir/browser/site_features.h",
+  "$engine_dir/browser/storage_scope.cc",
+  "$engine_dir/browser/storage_scope.h",
   "$engine_dir/browser/timeline.cc",
   "$engine_dir/browser/timeline.h",
   "$engine_dir/browser/window.h",
