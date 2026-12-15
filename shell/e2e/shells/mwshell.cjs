@@ -85,6 +85,8 @@ const H = 915;
   // Every control a finger presses is 48px or more each way, Android's least (48dp; a CSS
   // pixel is a dp on a phone). Lists those that aren't.
   const { controls: controlSelector } = await import('../../src/sdk/controls.js');
+  // How long a press is a hold, not a tap, as the shell's own (ui/holdName.js).
+  const { HOLD } = await import('../../src/ui/holdName.js');
   const smallTargets = () => w.shell().evaluate((sel) => [...document.querySelectorAll(sel)]
     .filter((el) => el.checkVisibility({ visibilityProperty: true }) && el.getBoundingClientRect().width > 0)
     // The strip's × badge is a 32px target on purpose, so its tile keeps its size (ux).
@@ -1385,6 +1387,7 @@ const H = 915;
   const heard = () => w.shell().evaluate(() => (window.__heard || []).join(' ')).catch((e) => `(unread: ${e.message.split('\n')[0]})`);
   await page.mouse.move(held.x + 64, held.y + 24);
   await page.mouse.down();
+  const pressedAt = Date.now();
   check('its name whole, with no word Downloading', !(await dlBar.innerText()).includes('Downloading') &&
     (await dlBar.locator('.words').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)), await dlBar.innerText());
   const iconOf = (name) => dlBar.getByRole('button', { name }).locator('path').getAttribute('d');
@@ -1400,6 +1403,9 @@ const H = 915;
   await shots('download-running');
   const through = { shown: await dlBar.isVisible(), said: (await barSaid()).at(-1), heard: await heard() };
   check('held through the pictures, the bar is still there', through.shown, JSON.stringify(through));
+  // A press on its name shorter than HOLD is a tap, which opens Downloads (DownloadBar.svelte,
+  // held); the checks and pictures take about 360ms on an idle Mac, so the hold lasts past it.
+  await page.waitForTimeout(Math.max(0, HOLD + 200 - (Date.now() - pressedAt)));
   await page.mouse.up();
   // Gone at the lift, what took it: the news' time, a tap on its name (the Downloads page), or a
   // sheet over it, which hides it.
