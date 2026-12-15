@@ -2014,6 +2014,118 @@ def download_again():
                 adb("shell", "rm", "-f", shlex.quote("/sdcard/Download/" + stale))
 
 
+def new_tab_and_downloads():
+    """In both Mobile shells, the web one and the native one: the bar's New tab, between the
+    address and the tab count, makes a new tab and goes while the address is edited; and the
+    new tab page, once there is a download, has a Downloads row naming it, which opens the
+    Downloads page."""
+    files = lambda: adb("shell", "ls", "-1", "/sdcard/Download/").splitlines()
+    # first(), not "or": a node with no children is false, as the web row's text node is.
+    named = lambda name: first(lambda: find("shell", text=lambda t: name in (t or "")), lambda: find("shell", label=lambda l: name in (l or "")))
+
+    # The bar's own: a New tab level with the tab count, left of it. The web new tab page is a
+    # region named New tab too, so the bar's is told by where it is.
+    def plus():
+        tabs = find("shell", label="Tabs")
+        if tabs is None:
+            return None
+        _, top, right, bottom = box(tabs)
+        for node in screen_parts()["shell"].iter("node"):
+            if node.get("content-desc") == "New tab":
+                l, t, r, b = box(node)
+                if t < (top + bottom) // 2 < b and r <= right and b - t < 200:
+                    return node
+        return None
+
+    # The new tab with no download yet, for its picture: only on a phone whose list is empty,
+    # as at a run's start; an earlier part's downloads give it the row.
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        try:
+            launch()
+            button = until(plus, 30)
+            if button is None:
+                print("note  %s: no New tab in the bar yet, so no picture of the new tab without a download" % shell, flush=True)
+            else:
+                tap(middle(button))
+                until(lambda: find("shell", text="Frequently visited"), 10)
+                if find("shell", text=lambda t: (t or "").startswith("Downloads")) is None and find("shell", label=lambda l: (l or "").startswith("Downloads")) is None:
+                    shot("68-new-tab-empty-" + shell)
+                else:
+                    print("note  %s: the list has downloads already, so no picture of the new tab without one" % shell, flush=True)
+        finally:
+            use_shell("")
+
+    for shell in ("mwshell", "mkshell"):
+        name = "pb-ntdl-%s-%d.zip" % (shell, int(time.time()))
+        slow = "pb-ntdl-slow-%s-%d.bin" % (shell, int(time.time()))
+        use_shell(shell)
+        try:
+            launch()
+            go(BASE + "/a")
+            see("page", label="to b")
+            go(BASE + "/dl/" + name)
+            check(shell + ": a download goes", until(lambda: name in files() or None, 20) is not None, files())
+            button = until(plus, 10)
+            check(shell + ": the bar has a New tab button left of the tab count", button is not None)
+            if button is None:
+                continue
+            shot("69-bar-new-tab-" + shell)
+            tap(middle(button))
+            check(shell + ": it makes a new tab, its page shown",
+                  until(lambda: find("page", label="to b") is None and find("shell", text="Frequently visited"), 10) is not None)
+            row = until(lambda: named(name), 10)
+            check(shell + ": the new tab has a Downloads row naming the download", row is not None)
+            shot("70-new-tab-downloads-" + shell)
+            tap(middle(see("shell", kind=FIELD)))
+            check(shell + ": while the address is edited, New tab goes",
+                  until(lambda: plus() is None and keyboard_shown(), 10) is True)
+            shot("71-bar-editing-" + shell)
+            key(4)
+            until(lambda: not keyboard_shown(), 5)
+            if row is not None:
+                row = until(lambda: named(name), 10)
+                tap(middle(row))
+                check(shell + ": a tap on it opens the Downloads page, the pill its title and close",
+                      until(lambda: find("shell", label="Close Downloads"), 20) is not None)
+                shot("72-downloads-from-new-tab-" + shell)
+            # A running one, a slow file's, is the one the row names, with how far it has got.
+            launch()
+            go(BASE + "/a")
+            see("page", label="to b")
+            go(BASE + "/slow/" + slow)
+            asked("/slow/" + slow, 10)
+            time.sleep(3)
+            button = until(plus, 10)
+            if button is not None:
+                tap(middle(button))
+            # The row: the node whose words have the name and the percent, the web row's text or
+            # label and the native row's label; the native file label's text has the name alone.
+            whole = lambda w: slow in (w or "") and re.search(r" · \d+%$", w or "") is not None
+            running = until(lambda: first(lambda: find("shell", text=whole), lambda: find("shell", label=whole)), 10)
+            words = ((running.get("text") or "") + (running.get("content-desc") or "")) if running is not None else ""
+            check(shell + ": with one running, the row names it and how far it has got", re.search(r" · \d+%$", words) is not None, words)
+            # The native percent is a label of its own, whole on the screen after the cut name.
+            # The web row is one node to Android, its spans folded into its words, so here only
+            # its box is on the screen; mwshell.cjs checks the web percent's own box.
+            right = screen_size()[0]
+            if shell == "mkshell":
+                percent = find("shell", text=lambda t: re.match(r"^ · \d+%$", t or "") is not None)
+                check(shell + ": a long name is cut, its percent whole after it",
+                      percent is not None and running is not None and box(running)[0] < box(percent)[0] < box(percent)[2] <= right,
+                      (percent.get("text"), percent.get("bounds")) if percent is not None else words)
+            else:
+                check(shell + ": the row, its percent in its label, is whole on the screen",
+                      running is not None and 0 <= box(running)[0] < box(running)[2] <= right,
+                      (words, running.get("bounds")) if running is not None else "")
+            shot("73-new-tab-download-running-" + shell)
+        finally:
+            adb("shell", "am", "force-stop", PACKAGE)
+            use_shell("")
+            for stale in [f for f in files() if "pb-ntdl-" in f]:
+                adb("shell", "rm", "-f", shlex.quote("/sdcard/Download/" + stale))
+
+
 def stream_expired():
     """A streamed video whose pieces answer 403, as a host's do once its link has expired
     (docs/video-streams.md): its row on the Downloads page says "Failed: link expired, reload
@@ -5478,7 +5590,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, logs_for_a_companion)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print("--- part " + part.__name__, flush=True)
