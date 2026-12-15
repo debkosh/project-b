@@ -2956,10 +2956,22 @@ def action_checks():
     elif locked:
         print("SKIP focus.nextPane and focus.previousPane by the real F6 keys: the Mac's screen is locked (deskrig status), so no window takes them", flush=True)
     else:
+        def active():
+            """The active app, the one deskrig's keys go to, as (pid, name): lsappinfo in the
+            desktop session, as the window order says nothing of it."""
+            r = subprocess.run(["deskrig", "run", "--", "/bin/sh", "-c", 'lsappinfo info -only pid -only name "$(lsappinfo front)"'], capture_output=True, text=True, timeout=20)
+            pid = re.search(r'"pid"=(\d+)', r.stdout)
+            name = re.search(r'"LSDisplayName"="([^"]*)"', r.stdout)
+            return (int(pid.group(1)) if pid else None, name.group(1) if name else r.stdout.strip())
         def real_key(combo):
-            """A key from the Mac's own keyboard, to the window in front, which is the app's.
-            deskrig's answer is checked: its output was dropped, so a key it failed to send
-            would have failed as the app's."""
+            """A key from the Mac's own keyboard, to the active app, once that is the app's:
+            a key sent with another app active went to it, a person's Terminal among them
+            (2026-12-15), so it isn't sent at all then. deskrig's answer is checked: its output
+            was dropped, so a key it failed to send would have failed as the app's."""
+            pid, name = active()
+            if pid != app.proc.pid:
+                check(f"the app is the active app for {combo}, so the key is sent", False, f"{name} ({pid}) is active; not sent")
+                return
             r = subprocess.run(["deskrig", "key", combo], capture_output=True, text=True, timeout=20)
             check(f"deskrig sends {combo}", r.returncode == 0, f"exit {r.returncode}: {(r.stdout + r.stderr).strip()}")
         def front_pid():
@@ -2982,6 +2994,23 @@ def action_checks():
         # find bar was still closing, and F6 then landed in the page (18 of 74 runs).
         bar = "document.querySelector('[role=search] input, .find-bar input')"
         app.wait(f"!{bar}", 5)
+        # deskrig's keys go to the active app, not to the window listed first: with the app's
+        # window first but another app active, F6 went to that app (Chrome for Testing logged
+        # it, 2026-12-15) and failed as the app's. Raising doesn't make an app started from a
+        # background shell active (macOS lets the active app keep it), but a person's click
+        # does: so a real click on the toolbar's empty gap, which only drags the window.
+        if active()[0] != app.proc.pid:
+            gap_x, gap_y = toolbar_gap(app)
+            hit = app.cmd("hit", gap_x, gap_y)
+            win = [l.split("\t") for l in subprocess.run(["deskrig", "windows"], capture_output=True, text=True, timeout=20).stdout.splitlines() if l.split("\t")[1:2] == [str(app.proc.pid)]]
+            if hit == "frame" and win:
+                subprocess.run(["deskrig", "shot", os.path.join(OUT, "before-activating-click.png")], capture_output=True, timeout=30)
+                subprocess.run(["deskrig", "click", str(round(int(win[0][2]) + gap_x)), str(round(int(win[0][3]) + gap_y))], capture_output=True, timeout=20)
+                time.sleep(0.5)
+            else:
+                print(f"note no activating click: the gap is {hit!r}, the app's window {'found' if win else 'not listed'}", flush=True)
+        pid, name = active()
+        check("the app is the active app before F6", pid == app.proc.pid, f"{name} ({pid})")
         run("address.focus")
         in_shell = app.wait(f"document.hasFocus()&&!!document.activeElement&&document.activeElement.matches('input')&&!{bar}", 5)
         deadline = time.time() + 5
