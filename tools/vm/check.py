@@ -10,13 +10,16 @@ own before the checks (layout()); positions are in points.
 """
 
 import atexit
+import base64
 import html
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import time
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import screen  # Stops here, saying so, under a Python without numpy.
@@ -1079,6 +1082,230 @@ def workspace_delete_checks():
     guest("/usr/bin/killall", "project_b")
 
 
+WEBAPPS = "/tmp/pb-webapps"  # In the guest: the driver's pipe and output, for web_app_checks.
+RECIPES = f"http://127.0.0.1:{PORT}/recipes/"
+GUEST_APPS = "/Users/admin/Applications"
+# A press anywhere on the page sets the app's count.
+RECIPES_FILES = {
+    "index.html": "<!doctype html><title>Today's recipes</title><link rel=manifest href=manifest.json>"
+                  "<body style='margin:0;background:#7c3aed;color:#fff;font:64px sans-serif'><p>Recipes</p>"
+                  "<script>document.onclick = () => navigator.setAppBadge(3)</script>",
+    "manifest.json": json.dumps({"name": "Recipes", "start_url": "./", "scope": "./", "display": "standalone", "theme_color": "#c2410c",
+                                 "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}),
+}
+
+# The count on the running Project B's Dock icon, and how many icons of it run there.
+DOCK_COUNT = """
+const list = Application("System Events").processes["Dock"].lists[0];
+const out = [];
+for (let k = 0; k < list.uiElements.length; k++) {
+  const item = list.uiElements.at(k);
+  if (item.name() === "Project B" && item.attributes.byName("AXIsApplicationRunning").value()) {
+    let label = "";
+    try { label = item.attributes.byName("AXStatusLabel").value() || ""; } catch (e) {}
+    out.push(label);
+  }
+}
+JSON.stringify(out);
+"""
+
+
+# What macOS's notification centre shows: each element's texts and its middle.
+NOTICES = """
+const out = [];
+function walk(e, depth) {
+  let kids = [];
+  try { kids = e.uiElements(); } catch (x) {}
+  for (const k of kids) {
+    const get = f => { try { return String(f() || ""); } catch (x) { return ""; } };
+    try {
+      const p = k.position(), s = k.size();
+      out.push([[get(k.name), get(k.description), get(k.value)], p[0] + s[0] / 2, p[1] + s[1] / 2]);
+    } catch (x) {}
+    if (depth < 14) walk(k, depth + 1);
+  }
+}
+try { for (const w of Application("System Events").processes["NotificationCenter"].windows()) walk(w, 0); } catch (x) {}
+JSON.stringify(out);
+"""
+
+
+def allow_notifications():
+    """Answers macOS's question whether Project B may notify, if it asks now, as a person does:
+    the pointer over it, Options, Allow. Returns whether it asked. The owner allows this in the
+    VMs (2026-12-15), for notifications only."""
+    def at(text):
+        for texts, x, y in json.loads(guest("/usr/bin/osascript", "-l", "JavaScript", "-e", NOTICES) or "[]"):
+            if text in texts:
+                return x, y
+
+    asked = until(lambda: at("“Project B” Notifications"), bool, 8)
+    if not asked:
+        return False
+    desk.move(asked[0] - 4, asked[1] - 2)
+    desk.move(*asked)
+    for word in ("Options", "Allow"):
+        where = until(lambda: at(word), bool, 5)
+        if not where:
+            shot(f"notifications-no-{word.lower()}")
+            return False
+        desk.click(*where)
+        time.sleep(1)
+    return True
+
+
+def recipes_icon():
+    """The site's icon, 512px: a white plate on orange."""
+    y, x = np.mgrid[:512, :512]
+    plate = (x - 256) ** 2 + (y - 256) ** 2 < 130 ** 2
+    rows = np.where(plate[..., None], 255, np.array([0xC2, 0x41, 0x0C])).astype(np.uint8)
+    chunk = lambda kind, b: struct.pack(">I", len(b)) + kind + b + struct.pack(">I", zlib.crc32(kind + b))
+    raw = b"".join(b"\0" + r.tobytes() for r in rows)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 512, 512, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def web_app_checks():
+    """A site installed as an app (docs/web-apps.md), with the packaged app and real clicks and
+    keys: the question and its name field, the app's window and the browser's keys in it, the
+    count on the Dock, its icon opened from Applications with Project B running and not, and
+    Rename and Remove in Settings. What needs no desktop is in tools/check_web_apps.py."""
+    apps = lambda: guest("/bin/ls", GUEST_APPS).splitlines()
+    running = lambda: guest("/usr/bin/pgrep", "-x", "project_b").split()
+    counts_shown = lambda: json.loads(guest("/usr/bin/osascript", "-l", "JavaScript", "-e", DOCK_COUNT) or "[]")
+    guest("/usr/bin/killall", "project_b")
+    for name in ("Recipes", "My Recipes", "Dinner"):
+        guest("/bin/rm", "-rf", f"{GUEST_APPS}/{name}.app")
+    for name, text in RECIPES_FILES.items():
+        guest("/bin/sh", "-c", f"mkdir -p {PAGES}/recipes && printf '%s' \"$1\" > {PAGES}/recipes/{name}", "sh", text)
+    guest("/bin/sh", "-c", f"printf '%s' \"$1\" | /usr/bin/base64 -D > {PAGES}/recipes/icon.png", "sh", base64.b64encode(recipes_icon()).decode())
+    fresh_profile()
+    launch()
+    time.sleep(1.5)
+    window_or_stop("the app starts on its first profile")
+    go_to(RECIPES)
+    until(titles, lambda t: t == ["Today's recipes"])
+    time.sleep(1)
+
+    # Installing: File, Install Recipes…, a new name typed over the one offered, Enter.
+    open_menu("File")
+    items, _ = menu_items("File")
+    check("File has Install Recipes…", "Install Recipes…" in items, str(items))
+    if "Install Recipes…" not in items:
+        desk.key("escape")
+        sys.exit(1)
+    x, y, w, h = map(float, in_front('get {position, size} of menu item "Install Recipes…" of menu "File" of menu bar item "File" of menu bar 1').split(","))
+    desk.click(x + w / 2, y + h / 2)
+    time.sleep(1.5)
+    shot("wa-question")
+    desk.type("My Recipes")
+    time.sleep(0.4)
+    shot("wa-question-typed")
+    desk.key("return")
+    two = until(windows, lambda w: len(w) == 2, 15)
+    check("Enter installs it, in a window of its own", len(two) == 2, str(two))
+    made = until(apps, lambda a: "My Recipes.app" in a, 15)
+    check("under the name typed over the one offered", "My Recipes.app" in made, str(made))
+    time.sleep(1.5)
+    shot("wa-window")
+
+    # The browser's keys in the app's window, which is in front.
+    shown = lambda: titles()[:1]
+    check("the app's window is in front", shown() == ["Today's recipes"], str(titles()))
+    desk.key("cmd+l")
+    time.sleep(0.5)
+    desk.type(ALPHA)
+    desk.key("return")
+    time.sleep(2)
+    check("Cmd+L and an address do nothing in it", "Alpha" not in titles() and len(windows()) == 2, str(titles()))
+    desk.key("cmd+f")
+    time.sleep(1)
+    shot("wa-find")
+    front = windows()[0]
+    desk.click(front[0] + front[2] / 2, front[1] + front[3] / 2)
+    # macOS asks once for a VM's life, so a later run meets it answered.
+    asked = allow_notifications()
+    counted = until(counts_shown, lambda c: c == ["3"])
+    check("a press on the page sets its count on the Dock icon", counted == ["3"],
+          f"{counted}; macOS {'asked to allow notifications, and was answered' if asked else 'asked nothing'}")
+    shot("wa-dock-count")
+
+    # Its icon, opened as a double-click does.
+    icon = f"{GUEST_APPS}/My Recipes.app"
+    guest("/usr/bin/open", icon)
+    time.sleep(3)
+    check("its icon, with its window open, opens no other and no second Project B", len(windows()) == 2 and len(running()) == 1 and len(counts_shown()) == 1,
+          f"{windows()} {running()} {counts_shown()}")
+    desk.key("cmd+w")
+    one = until(windows, lambda w: len(w) == 1)
+    check("Cmd+W closes the app's window", len(one) == 1, str(titles()))
+    guest("/usr/bin/open", icon)
+    two = until(windows, lambda w: len(w) == 2, 15)
+    check("its icon opens it again, with Project B running", len(two) == 2 and len(running()) == 1 and until(shown, lambda t: t == ["Today's recipes"]) == ["Today's recipes"],
+          f"{titles()} {running()}")
+    guest("/usr/bin/open", GUEST_APPS)
+    time.sleep(2)
+    shot("wa-applications")
+    guest("/usr/bin/osascript", "-e", 'tell application "System Events" to set frontmost of (first process whose bundle identifier is "%s") to true' % BUNDLE_ID)
+    time.sleep(1)
+    check("Cmd+Q ends the app", quit_app())
+    guest("/usr/bin/open", icon)
+    until(windows, lambda w: len(w) >= 1, 30)
+    time.sleep(3)  # A browser window that shouldn't come has had its time to.
+    shot("wa-alone")
+    check("its icon, with Project B closed, opens the app alone", titles() == ["Today's recipes"] and len(running()) == 1, f"{titles()} {running()}")
+    guest("/usr/bin/open", APP)
+    two = until(windows, lambda w: len(w) == 2, 15)
+    check("Project B opened then brings the browser's window", len(two) == 2 and len(running()) == 1, f"{titles()} {running()}")
+    guest("/usr/bin/killall", "project_b")
+    until(running, lambda p: p == [], 15)
+
+    # Settings, Apps: Rename and Remove. The driver only finds the controls.
+    ask = driven(WEBAPPS, None, [f"--root={ROOT}", "--profile=default"])
+    js = lambda expr: json.loads(ask("eval", expr) or "null")
+
+    def settings(expr):
+        answer = ask("evalsettings", expr)
+        return None if answer.startswith("ERR") else json.loads(answer or "null")
+
+    win = window_or_stop("the app starts with its driver")
+
+    # Settings is a tab: its page's points start where the window's page view does.
+    def click(finder):
+        r = until(lambda: settings(f"(e=>e&&{RECT}(e))({finder})"), bool, 10)
+        if not r:
+            check(f"settings shows {finder}", False)
+            sys.exit(1)
+        x0, y0, _, _ = until(lambda: json.loads(ask("bounds"))["reported"], lambda b: b[2] > 0, 10)
+        desk.click(win[0] + x0 + r[0] + r[2] / 2, win[1] + y0 + r[1] + r[3] / 2)
+        time.sleep(0.6)
+
+    item = lambda word: f"[...document.querySelectorAll('[role=menuitem]')].find(b=>b.textContent.trim()==='{word}')"
+    press = lambda word: f"[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent.trim()==='{word}')"
+    names = lambda: settings("[...document.querySelectorAll('[data-app] .name')].map(e=>e.textContent)")
+    # open_settings measures from V, which only a whole run has.
+    desk.dismiss_notifications()
+    click_on(js(f"{RECT}(document.querySelector('[aria-label=Menu]'))"), win)
+    click_on(until(lambda: js(f"(e=>e&&{RECT}(e))({SETTINGS_ITEM})"), bool, 10), win)
+    click("(e=>(e&&e.scrollIntoView({block:'center'}),e))(document.querySelector('[data-section=\"apps\"]'))")
+    check("Settings, Apps lists it", until(names, bool, 10) == ["My Recipes"], str(names()))
+    shot("wa-settings")
+    click("document.querySelector('[aria-label=\"Actions for My Recipes\"]')")
+    click(item("Rename…"))
+    desk.type("Dinner")
+    desk.key("return")
+    renamed = until(apps, lambda a: "Dinner.app" in a and "My Recipes.app" not in a, 15)
+    check("Rename there renames its icon too", "Dinner.app" in renamed and "My Recipes.app" not in renamed and names() == ["Dinner"], f"{renamed} {names()}")
+    shot("wa-settings-renamed")
+    click("document.querySelector('[aria-label=\"Actions for Dinner\"]')")
+    click(item("Remove…"))
+    shot("wa-settings-remove")
+    click(press("Remove"))
+    left = until(apps, lambda a: "Dinner.app" not in a, 15)
+    check("Remove there takes away its icon and its row", "Dinner.app" not in left and until(names, lambda n: n == []) == [], f"{left} {names()}")
+    guest("/usr/bin/killall", "project_b")
+
+
 PASSKEYS = "/tmp/pb-passkeys"  # In the guest: the driver's pipe and output, for passkey_checks.
 
 
@@ -1804,6 +2031,12 @@ if sys.argv[1:] == ["upgrade"]:
 if sys.argv[1:] == ["workspaces"]:
     workspace_checks()
     workspace_delete_checks()
+    finished = True
+    sys.exit(1 if counts()["FAIL"] else 0)
+
+# "check.py webapps" runs only the checks of a site installed as an app.
+if sys.argv[1:] == ["webapps"]:
+    web_app_checks()
     finished = True
     sys.exit(1 if counts()["FAIL"] else 0)
 
