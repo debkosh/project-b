@@ -61,6 +61,16 @@ async function end(w, id) {
   await w.page.close();
 }
 
+// In the question: the title, the name's label, its field, the site and the buttons come one
+// under another, the icon left of them, all inside the card.
+function apart(ask) {
+  const box = (sel) => ask.querySelector(sel).getBoundingClientRect();
+  const card = ask.getBoundingClientRect();
+  const rows = ['.ui-dialog-title', 'label', 'input', '.where', '.ui-dialog-buttons'].map(box);
+  return rows.every((r, i) => r.height > 0 && r.left >= card.left && r.right <= card.right && r.bottom <= (rows[i + 1]?.top ?? card.bottom))
+    && box('.icon').right <= box('input').left;
+}
+
 // The question in one shell: it shows, Escape and Cancel take it away and install nothing.
 async function asks(browser, id) {
   const { w } = await offering(browser, id);
@@ -69,6 +79,8 @@ async function asks(browser, id) {
   check(`${id}: Install asks, with the site's icon`, (await until(() => ask.isVisible())) && (await until(async () => (await ask.locator('img.icon').count()) === 1)));
   check(`${id}: the name is in the field, selected`, await until(() => ask.getByLabel('Name').evaluate((f) => f.value === 'Recipes' && document.activeElement === f && f.selectionEnd - f.selectionStart === 7)));
   check(`${id}: with the site under it and no workspace, as there is one`, (await ask.locator('.where').innerText()) === 'recipes.example');
+  // A shell's own styles can reach in: mnshell's .words, a 28px button, once held the name.
+  check(`${id}: its icon, name, site and buttons are clear of each other`, await ask.evaluate(apart));
   await shots(w.page, `${id}-install`);
   await w.page.keyboard.press('Escape');
   check(`${id}: Escape takes it away`, await until(async () => (await ask.count()) === 0));
