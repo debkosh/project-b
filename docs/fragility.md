@@ -2231,3 +2231,19 @@ the item's partition list before and after the update.
 - **Guard:** downloads' TestAPhonesDeletedSharedCopyDownloadsAgainWithNoQuestion, which
   fails on the old check, and drive_android's download_again, which deletes its copies
   through the media store and downloads again in both Mobile shells.
+
+## A status read through grep -q under pipefail said the opposite, 2026-12-15
+
+- **Seen:** a VM check refused to start in 8 runs of 8, saying the Mac's screen was locked
+  while `deskrig status` said it wasn't (2026-12-15). release.sh's own locked-screen check
+  had the same form, the other way round: a locked screen read as unlocked, never seen
+  because it had only run unlocked.
+- **Cause:** under `set -o pipefail`, `deskrig status | grep -q <line>` fails whenever grep
+  finds its line: grep exits at the match, deskrig is still writing the lines after it and
+  gets SIGPIPE, and the pipeline's status is deskrig's.
+- **Seam:** any command whose output is read by `grep -q` in a script with pipefail.
+- **Fix:** capture first, then grep: `s=$(deskrig status); grep -q '^screen locked: true' <<<"$s"`.
+  release.sh (release-lock-read) and pwa's gate-vm.sh do so.
+- **Guard:** release's fake-deskrig test, which prints the locked line and more after it.
+  New scripts capture first; a check that has only ever run one way is tried the other way
+  too.
