@@ -1,0 +1,140 @@
+# Web apps: installing a site
+
+A design, 2026-12-15, not built and not yet agreed as a whole. The owner asked for PWA support
+("we need pwa support"), with few browser features in an app's window and all of what makes an
+app useful: alerts, push and badges.
+
+## The scope
+
+**In:**
+
+- **Installing:** a site that offers itself as an app gets its icon where the system keeps
+  apps, opens in a window with no tabs and no address, and is listed in Settings. On Android
+  it gets an icon on the Home screen.
+- **Alerts:** a site's notifications, on Android too, where none show today.
+- **Push:** a site reaches the person with its page closed.
+- **Badges:** a site's unread count on an icon.
+
+**Out:**
+
+| Left out | Why |
+|---|---|
+| Zoom, Share, Find, Print and the like in an app's window | The owner: not needed. Where the Mac's menu bar and keys already do them, they stay |
+| An app's own running Dock icon on the Mac | The window would have to be drawn by a second process |
+| An app's own card in Android's recent apps | Android keeps one window ([large-screens.md](large-screens.md)) |
+| Opening files or links of the system with an app, shortcuts in its icon's menu, `navigator.install()`, installed apps in sync | Not asked for |
+
+## Decided
+
+- 2026-12-15, the owner, on what basic means: "No we would need nessesities like alerts and
+  push and badges i meant the browser shell features like zoom share etc".
+- 2026-12-15, the owner: the first phone version has no Find or Share inside an app ("Yes").
+  Android's Back and pulling down to reload must both work there.
+- 2026-12-15, ux: the install item is in the menu only, with no icon in the address field; the
+  app window has the 44px bar, with Back, Reload, the app's name and a ⋯ menu.
+
+**Assumed until he says otherwise:** an app shares the logins of the profile and workspace it
+was installed from, and on the Mac its open window sits under Project B's Dock icon.
+
+## What the person sees
+
+- **Install Recipes…** in the ☰ menu and in File, shown only on an https page whose manifest
+  has a name, a start page, an icon and a display of its own (`standalone`, `minimal-ui` or
+  `fullscreen`). For a site already installed it is **Open Recipes**. On a phone it is **Add
+  to Home screen…**, in the menu sheet.
+- **The question** has the icon, the name, which can be changed, and one quiet line: the site,
+  and the workspace when there is more than one.
+- **The app's window** has our bar and the page. Its ⋯ menu: Open in a tab,
+  Site settings, Remove. On a phone there is no bar.
+- **On another site**, as when signing in, the bar shows that site's host under the app's name,
+  as the address field would show it, with "Not secure" before it on http. A phone shows a bar
+  only then, with a close that goes back to the app. The page's own title is never shown there,
+  as a site could name itself anything.
+- **A link that opens a new tab** opens in a browser window, in the app's workspace.
+- **Settings, Apps:** every installed app, with its site and its workspace.
+- **Removing** takes away the icon and the entry, and leaves the site's data, which Sites clears.
+
+## How it is built
+
+**Go owns it.** `core/webapps` keeps the list in the profile, `webapps.json`: an id Go makes,
+the manifest's id, name, start page, scope and workspace, and the icon beside it. It decides
+what can be installed, which window an app has, and whether an address is the app's own.
+
+**The engine adds one call,** for a tab's manifest and its icon. Content reads and parses the
+manifest (`Page::GetManifest`) and fetches the icon (`WebContents::DownloadImage`, as for
+favicons today). Two hooks Go already gets and doesn't use do the rest: `DidUpdateWebManifestURL`
+says a page has a manifest, and `GetDisplayMode` tells the page it runs as an app. Chrome's own
+install code (`chrome/browser/web_applications`) depends on Chrome's browser layer, which we
+don't link, so it is a reference only. Chromium marks `Page::GetManifest` as to be replaced by
+`PageManifestManager`: a line for [chromium-upgrade.md](chromium-upgrade.md).
+
+**An app's window is an ordinary window with one tab** and a page of its own in place of the
+shell, the same whichever shell the profile uses. `create_window` names the page a window
+holds already.
+
+**Opening one** is a start of Project B with `--profile` and `--app=<id>`. When the profile is
+running, the hand-over that carries addresses today (`core/instance`) carries the app's id too,
+and the running copy opens the window or brings it to the front.
+
+| | The icon | To check first |
+|---|---|---|
+| Mac | A small launcher in `~/Applications`, made and signed on the Mac as it is installed, which starts Project B with the app's id | That macOS opens a launcher signed this way with no warning, and that it still works after Project B updates |
+| Linux | The desktop's launcher portal (`DynamicLauncher`), which asks the person itself. The window's app id, one fixed name today, is set for each app's window | That GNOME and KDE show the app's icon for its window from inside the Flatpak |
+| Android | A pinned shortcut (`ShortcutManager.requestPinShortcut`), which Android asks about itself | That Back and pull to reload work with our bars gone |
+
+**The hardest part is start-up.** Opening Recipes while Project B is closed should open only
+Recipes, not every browser window from last time, and those windows must still come back when
+Project B itself is opened next. The session keeps one set of windows today, so it has to learn
+to hold the browser's windows while only an app is open.
+
+## Alerts, push and badges
+
+They work for any site the person allows, installed or not, as the permission is the site's.
+
+**Alerts on Android.** Go and `oskit/notify` show notifications there already, for downloads;
+a page's don't reach them, as `engine/browser/notifications.cc` is built for the desktop only.
+
+**Push** needs a service that holds a connection for the app and gives each site an address to
+send to. Recommended: **Google's**, as Chrome uses.
+
+| | Google's | A server of ours |
+|---|---|---|
+| Sites | Already send to it | Some take only the push hosts they know |
+| A phone, the app closed | Google's Play Services wakes the app; a phone without them gets no push | A connection of our own kept open, or a second app (UnifiedPush) |
+| To build | Chromium's client, `components/gcm_driver`, and a push service over it. Chrome's own is 1,900 lines and in its browser layer, so ours is written, with Chrome's as the reference | The same service, a client, and a server to run, perhaps Mozilla's autopush |
+| What it learns | That this copy gets a message from a site, and when. The message itself is encrypted to the browser | The same, but it is ours |
+
+- **Nothing connects to Google** until a site the person has allowed to notify asks for push.
+- **On a Mac and Linux** a push arrives while Project B runs, and otherwise at its next start.
+- **To check first, before anything is built on it:** that Google's service registers a browser
+  that isn't Chrome. Its code sends no API key, but nobody has tried it from here.
+
+**Badges.** Content hands a page's count to the engine's `BadgeService`, an empty binder today.
+
+| | The count shows |
+|---|---|
+| Mac | On Project B's Dock icon, the sum of the installed apps' counts, as they have no icon of their own running |
+| Android | The launcher's own dot or number, from the site's notifications |
+| Linux | Depends on the desktop; to check |
+
+## Tests
+
+- **Go:** which manifests can be installed, what is in an app's scope, the list kept across a
+  restart, and the session keeping the browser's windows while only an app was open.
+- **The mock:** the menu item, the question, the app window, another site and not secure, and
+  Settings, Apps, with an entry for each new screen in the catalogue.
+- **Alerts, push and badges:** the web-features registry's rows for notifications, push, badge
+  and badge-sw change with their probes, and a push is sent to a test site with its page closed.
+- **The real app:** a test site with a manifest and a service worker is installed, opened,
+  opened again offline, and removed. Offline use is Chromium's and should work already, but
+  nothing tests it today.
+
+## Order
+
+1. A trial of Google's push from our engine, as everything in push stands on its answer.
+2. Alerts on Android: small, and useful at once.
+3. Installing, the shared part and the Mac, with the badge.
+4. Push, on the Mac and Android.
+5. Installing on Android, then Linux with its push and badge.
+
+Each is released to Dev as soon as it passes.
