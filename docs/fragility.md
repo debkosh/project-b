@@ -113,7 +113,36 @@ The seams:
 - **GitHub as our only server.** The lists and the app's updates are files on GitHub
   releases, put there by its workflows, and GitHub has limits it states nowhere near the
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
-  come hours apart. One so far: block lists three days old.
+  come hours apart, and a release's file is deleted before its next is uploaded. Two so far:
+  block lists three days old, a new profile an hour without block lists.
+
+## A new profile went an hour without block lists, 2026-12-15
+
+- **Seen:** by the tester, in gate-dq's basics on 2026-12-14: area 43 failed with "the test
+  lists didn't load in 90 s: errors [blocking: the manifest isn't signed with the lists'
+  key]". The Lists workflow had replaced the manifest at 09:38 UTC, inside the check's window.
+- **Cause:** the release's manifest and its signature are two files, and GitHub can't
+  replace a release's file in one step: gh's upload deletes the old file, then uploads the
+  new. So for a second or two in each publish a new manifest stands beside the old
+  signature, or one of the two is missing. The app took that as a manifest not ours, rightly,
+  and then waited for its next hourly check: a profile with lists kept them, and a new one
+  had none for an hour. It was always so, but rare while GitHub ran the workflow two or
+  three times a day. Since 2026-12-09 a watcher starts it each hour, and the feature session
+  that made it hourly didn't think of who reads the release while it changes.
+- **Seam:** GitHub as our only server. Nothing there changes two files together, or even one
+  without a moment's absence.
+- **Why a retry, not one signed file:** a single file would still be deleted before its next
+  is uploaded, so the gap would be a 404 in place of a bad signature, with the same hour's
+  wait. Only the reader can close it.
+- **Fix:** the lists-ask-again branch. core/blocking asks again after five seconds, three
+  times, for a manifest that isn't signed or is missing with its signature, before the
+  hour's wait. And the workflow deletes a list's file one run after the manifest stopped
+  naming it, not in the same run, so an app that took the manifest a moment before the new
+  one still finds its lists.
+- **Guard:** core/blocking's TestAManifestCaughtHalfPublishedIsAskedForAgain and
+  TestAManifestThatStaysUnsignedIsLeftAfterThreeMoreAsks, on a release that serves the half
+  swapped pair, and tools/lists/prune_test.sh, which holds the workflow to keeping the files
+  of the manifest in the release. Both fail on what was there.
 
 ## The saved logins' bar left behind by the keyboard, 2026-12-14
 
