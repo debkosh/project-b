@@ -719,9 +719,9 @@ for the app's notifications, asked once a site is allowed, and once refused the 
 with the way to the settings, as for the camera ([media-permissions.md](media-permissions.md)).
 
 A service worker's click handler opens its page with `clients.openWindow()`, which the engine's
-`OpenURL` makes a tab for, in the worker's workspace. **A gap:** content looks for the worker of
-a clicked notification in the profile's own storage alone, so one from a site in a workspace of
-its own, not the first, gets no click event.
+`OpenURL` makes a tab for, in the worker's workspace. Content looks for the worker
+of a clicked notification by its site alone, so the engine names each workspace's storage in turn
+until the one that has the notification answers (`StorageScope`).
 
 **The shell.** In Standard the prompt is the design system's floating surface, from the
 address field's start: a glyph of what is asked, then "*site* wants to use your camera and
