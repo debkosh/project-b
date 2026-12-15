@@ -440,7 +440,10 @@ PAGES["/notify"] = ("<title>Alerts</title><button id=c style='position:fixed;ins
                     "const r = await navigator.serviceWorker.ready;"
                     "await r.showNotification('Alert from the page', {body: 'Its words', tag: 'alert'}); v = 'shown'; }"
                     "catch (e) { v = e.name; } fetch('/said?alerts=' + v); };</script>")
-PAGES["/note-opened"] = "<title>Alert page</title><h1>Opened by the alert</h1>"
+# The same for a site in a workspace of its own, whose storage alone has the name it keeps.
+PAGES["/work-alerts"] = PAGES["/notify"].replace("async () => {", "async () => { localStorage.who = 'Work';")
+PAGES["/note-opened"] = ("<title>Alert page</title><h1>Opened by the alert</h1>"
+                         "<script>fetch('/said?opened-in=' + (localStorage.who || 'Main'))</script>")
 ALERTS_WORKER = ("addEventListener('notificationclick', (e) => { e.notification.close();"
                  "e.waitUntil(clients.openWindow('/note-opened').then((w) => fetch('/said?opened=' + !!w), (x) => fetch('/said?opened=' + x.name))); });")
 
@@ -2184,6 +2187,35 @@ def page_camera():
             adb("shell", "pm", "revoke", PACKAGE, p)
 
 
+def alert_in_another_workspace():
+    """A site in a workspace other than Main, allowed as page_notifications left it: a tap on its
+    service worker's notification opens the page its click handler asks for, in that workspace."""
+    kept = profile_json("workspaces.json")
+    # A fresh web tab goes in the first one listed.
+    profile_file("workspaces.json", {"version": 2, "workspaces": [
+        {"id": "0a1b2c3d", "name": "Work", "color": "#c2410c"}, {"id": "", "name": "Main", "color": "#3470d0"}]})
+    try:
+        launch()
+        served.clear()
+        go(BASE + "/work-alerts")
+        asked("/work-alerts")
+        tap(middle(screen_parts().get("page")))
+        check("a site in another workspace shows one too", asked("/said?alerts=shown", 20), str(served[-5:]))
+        adb("shell", "cmd", "statusbar", "expand-notifications")
+        note = until(lambda: system_node(text="Alert from the page"), 10)
+        if note is not None:
+            tap(middle(note))
+        check("and a tap on it opens its page, in that workspace", asked("/said?opened-in=Work", 15), str(served[-5:]))
+        shot("57-alerts-another-workspace")
+    finally:
+        adb("shell", "cmd", "statusbar", "collapse")
+        if kept:
+            profile_file("workspaces.json", kept)
+        else:
+            adb("shell", "am", "force-stop", PACKAGE)
+            adb("shell", "rm", "-f", "/data/data/%s/%s/workspaces.json" % (PACKAGE, PROFILE))
+
+
 def page_notifications():
     """A page's notifications: Go asks the site in its sheet, then Android 13 and later ask for
     the app itself; the page's service worker shows one in the shade, under the site's name,
@@ -2223,6 +2255,7 @@ def page_notifications():
         check("with the app in front", until(lambda: "BrowserActivity" in in_front_now(), 10) is not None, in_front_now())
         check("and it has gone from the shade", until(lambda: not notification_of("Alert from the page"), 10) is not None)
         shot("55-alerts-opened")
+        alert_in_another_workspace()
         if not asks:
             return
 
