@@ -2071,6 +2071,14 @@ def new_tab_and_downloads():
             if button is None:
                 continue
             shot("69-bar-new-tab-" + shell)
+            # On http, Not secure is at the pill's start, after the warning and before the host,
+            # as the web shell's site mark is; it was at the pill's end in the native one.
+            words = find("shell", text="Not secure")
+            field = find("shell", label=lambda l: (l or "").startswith("Address"))
+            if shell == "mkshell":
+                check(shell + ": on http, Not secure is before the host",
+                      words is not None and field is not None and box(words)[2] <= box(field)[0] + 1,
+                      (words.get("bounds") if words is not None else None, field.get("bounds") if field is not None else None))
             tap(middle(button))
             check(shell + ": it makes a new tab, its page shown",
                   until(lambda: find("page", label="to b") is None and find("shell", text="Frequently visited"), 10) is not None)
@@ -2110,6 +2118,13 @@ def new_tab_and_downloads():
             # its box is on the screen; mwshell.cjs checks the web percent's own box.
             right = screen_size()[0]
             if shell == "mkshell":
+                # The name takes the width "Downloads" leaves, as the web row's does: its label
+                # starts just after the word, not 170dp from the row's end.
+                title = find("shell", text="Downloads")
+                file = find("shell", text=lambda t: slow in (t or "") and "%" not in (t or ""))
+                check(shell + ": the name takes the row's free width, starting just after Downloads",
+                      title is not None and file is not None and 0 <= box(file)[0] - box(title)[2] <= 48,
+                      (title.get("bounds") if title is not None else None, file.get("bounds") if file is not None else None))
                 percent = find("shell", text=lambda t: re.match(r"^ · \d+%$", t or "") is not None)
                 check(shell + ": a long name is cut, its percent whole after it",
                       percent is not None and running is not None and box(running)[0] < box(percent)[0] < box(percent)[2] <= right,
