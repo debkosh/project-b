@@ -30,7 +30,9 @@ VM_HOME = screen.VM_HOME
 TART = VM_HOME + "/bin/tart.app/Contents/MacOS/tart"
 VM = screen.VM
 SHOTS = os.environ.get("PB_VM_SHOTS") or time.strftime(VM_HOME + "/shots/%Y%m%d-%H%M%S")
-BUNDLE_ID = "dev.projectb.browser"
+# PB_BUNDLE_ID is for a copy of the app under an id macOS hasn't met, as on a new Mac: it keeps
+# an app's answers, as to notifications, by that id.
+BUNDLE_ID = os.environ.get("PB_BUNDLE_ID", "dev.projectb.browser")
 APP = "/Applications/Project B.app"
 SCREEN = (1440, 900)
 # A new profile's colours, light, as the guest's appearance is: asked of Go's own tones
@@ -1089,7 +1091,7 @@ GUEST_APPS = "/Users/admin/Applications"
 RECIPES_FILES = {
     "index.html": "<!doctype html><title>Today's recipes</title><link rel=manifest href=manifest.json>"
                   "<body style='margin:0;background:#7c3aed;color:#fff;font:64px sans-serif'><p>Recipes</p>"
-                  "<script>document.onclick = () => navigator.setAppBadge(3)</script>",
+                  "<script>document.onclick = () => navigator.setAppBadge(3).then(() => document.title = 'Counted', e => document.title = e.name)</script>",
     "manifest.json": json.dumps({"name": "Recipes", "start_url": "./", "scope": "./", "display": "standalone", "theme_color": "#c2410c",
                                  "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}),
 }
@@ -1132,8 +1134,10 @@ JSON.stringify(out);
 
 def allow_notifications():
     """Answers macOS's question whether Project B may notify, if it asks now, as a person does:
-    the pointer over it, Options, Allow. Returns whether it asked. The owner allows this in the
-    VMs (2026-12-15), for notifications only."""
+    the pointer over it, Options, Allow. Returns whether it asked and Allow was clicked, which
+    says nothing of what macOS took it for: notifications-allow.png shows the menu clicked, and
+    the count after it is the proof. The owner allows this in the VMs (2026-12-15), for
+    notifications only."""
     def at(text):
         for texts, x, y in json.loads(guest("/usr/bin/osascript", "-l", "JavaScript", "-e", NOTICES) or "[]"):
             if text in texts:
@@ -1145,12 +1149,15 @@ def allow_notifications():
     desk.move(asked[0] - 4, asked[1] - 2)
     desk.move(*asked)
     for word in ("Options", "Allow"):
+        # The banner and its menu move into place: a place read on the way there is another's.
+        time.sleep(1)
         where = until(lambda: at(word), bool, 5)
+        shot(f"notifications-{word.lower()}")
         if not where:
-            shot(f"notifications-no-{word.lower()}")
             return False
         desk.click(*where)
-        time.sleep(1)
+    time.sleep(1)
+    shot("notifications-after")
     return True
 
 
@@ -1223,11 +1230,12 @@ def web_app_checks():
     shot("wa-find")
     front = windows()[0]
     desk.click(front[0] + front[2] / 2, front[1] + front[3] / 2)
+    check("a press on the page reaches it, and its setAppBadge is kept", until(shown, lambda t: t == ["Counted"]) == ["Counted"], str(titles()))
     # macOS asks once for a VM's life, so a later run meets it answered.
     asked = allow_notifications()
     counted = until(counts_shown, lambda c: c == ["3"])
     check("a press on the page sets its count on the Dock icon", counted == ["3"],
-          f"{counted}; macOS {'asked to allow notifications, and was answered' if asked else 'asked nothing'}")
+          f"{counted}; macOS {'asked to allow notifications, and Allow was clicked' if asked else 'asked nothing'}")
     shot("wa-dock-count")
 
     # Its icon, opened as a double-click does.
