@@ -59,6 +59,19 @@ func (r *rig) question(is func(q map[string]any) bool) map[string]any {
 	return q
 }
 
+func TestNoPageIsOfferedToInstallWhereTheOSHasNoIconForIt(t *testing.T) {
+	r := offering(t, recipes)
+	defer r.stop()
+	r.sys.Launchers.SetNone(true)
+	if got := r.installItem(); got != "" {
+		t.Fatalf("the menu says %q", got)
+	}
+	r.sys.Launchers.SetNone(false)
+	if got := r.installItem(); got != "Install Recipes…" {
+		t.Fatalf("with icons again, the menu says %q", got)
+	}
+}
+
 func TestAPageThatOffersAnAppIsInstalledFromTheMenuAndOpened(t *testing.T) {
 	r := offering(t, recipes)
 	defer r.stop()

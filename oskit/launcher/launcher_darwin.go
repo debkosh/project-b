@@ -26,6 +26,8 @@ type mac struct {
 	jobs chan func() error
 }
 
+func (m *mac) Works() bool { return true }
+
 // New returns the launchers of the app running now, whose bundle identifier is appID. failed
 // hears what went wrong with one, on a goroutine of its own.
 func New(appID string, failed func(error)) Launchers {

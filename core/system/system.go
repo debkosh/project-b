@@ -79,7 +79,9 @@ type System interface {
 
 	// SetLauncher puts an icon of its own where the OS keeps its apps, which starts the app
 	// with arguments of its own, or changes the one of its id; RemoveLauncher takes it away
-	// (oskit/launcher). An installed site has one (docs/web-apps.md).
+	// (oskit/launcher). An installed site has one (docs/web-apps.md). HasLaunchers says whether
+	// this OS has them yet: no site is offered to install where it doesn't.
+	HasLaunchers() bool
 	SetLauncher(l launcher.Entry)
 	RemoveLauncher(id string)
 
