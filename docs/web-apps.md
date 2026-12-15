@@ -2,11 +2,11 @@
 
 A design, 2026-12-15, agreed the same day. Written so far: the list of installed apps, reading
 what a page offers, the menu item and its question, the app's window, `--app=<id>`, the
-browser's windows kept while only an app is open, Settings, Apps, and the Mac's icon. Its Go
-tests pass. The engine's part is not compiled yet and the pages have not been run. Not written
-yet: the icon on Linux and Android, push and badges. The owner asked for PWA support ("we need
-pwa support"), with few browser features in an app's window and all of what makes an app
-useful: alerts, push and badges.
+browser's windows kept while only an app is open, Settings, Apps, the Mac's icon, and badges on
+its Dock icon. Its Go tests pass. The engine's part passes the compiler's check of each file
+but is not built yet, and the pages have not been run. Not written yet: the icon on Linux and
+Android, and push. The owner asked for PWA support ("we need pwa support"), with few browser
+features in an app's window and all of what makes an app useful: alerts, push and badges.
 
 ## The scope
 
@@ -143,11 +143,14 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
   **Not tried:** our engine, the page's side (its service worker, decrypting), and Android, where
   it goes through Play Services.
 
-**Badges.** Content hands a page's count to the engine's `BadgeService`, an empty binder today.
+**Badges.** Content hands a page's or a service worker's count to the engine's `BadgeService`
+(`engine/browser/badges.cc`), which tells Go the workspace, the address and the count
+(`PB_EVENT_BADGE`). Go gives it to the installed apps that address is of; a site that isn't
+installed shows none. Counts last while Project B runs. Written, not yet run in the real app.
 
 | | The count shows |
 |---|---|
-| Mac | On Project B's Dock icon, the sum of the installed apps' counts, as they have no icon of their own running |
+| Mac | On Project B's Dock icon, the sum of the installed apps' counts, as they have no icon of their own running: "99+" past 99, and a dot when a site gives no number |
 | Android | The launcher's own dot or number, from the site's notifications |
 | Linux | Depends on the desktop; to check |
 

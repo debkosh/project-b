@@ -41,6 +41,7 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "components/crash/content/browser/crash_handler_host_linux.h"
 #endif
+#include "project_b/engine/browser/badges.h"
 #include "project_b/engine/browser/blocker.h"
 #include "project_b/engine/browser/certificates.h"
 #include "project_b/engine/browser/desktop_site.h"
@@ -516,8 +517,7 @@ void ContentBrowserClient::RegisterBrowserInterfaceBindersForFrame(
     content::RenderFrameHost* render_frame_host,
     mojo::BinderMapWithContext<content::RenderFrameHost*>* map) {
   // navigator.setAppBadge, which chat and mail pages call. It has no feature to turn off.
-  map->Add<blink::mojom::BadgeService>(
-      &DropReceiver<content::RenderFrameHost*, blink::mojom::BadgeService>);
+  map->Add<blink::mojom::BadgeService>(&badges::BindForFrame);
   // The line wrap box on a view-source: page.
   map->Add<blink::mojom::PersistentRendererPrefsService>(
       &DropReceiver<content::RenderFrameHost*,
@@ -529,9 +529,7 @@ void ContentBrowserClient::RegisterBrowserInterfaceBindersForServiceWorker(
     const content::ServiceWorkerVersionBaseInfo& service_worker_version_info,
     mojo::BinderMapWithContext<const content::ServiceWorkerVersionBaseInfo&>* map) {
   // navigator.setAppBadge from a push handler.
-  map->Add<blink::mojom::BadgeService>(
-      &DropReceiver<const content::ServiceWorkerVersionBaseInfo&,
-                    blink::mojom::BadgeService>);
+  map->Add<blink::mojom::BadgeService>(&badges::BindForServiceWorker);
 }
 
 namespace {

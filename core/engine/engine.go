@@ -119,6 +119,16 @@ type Manifest struct {
 	Icons []ManifestIcon
 }
 
+// Badge is what a site asks its app's icon to show (navigator.setAppBadge).
+type Badge struct {
+	Workspace string
+	// URL is the page's address, or the scope of the service worker that asked, with Worker.
+	URL    string
+	Worker bool
+	// Count is its number, -1 for a badge with none, 0 for no badge.
+	Count int64
+}
+
 // ManifestIcon is one of a manifest's icons. Size is the shorter side of the largest it says
 // it has, in pixels, or 0 where it says none or any, as a drawing does.
 type ManifestIcon struct {
@@ -593,6 +603,8 @@ type Listener interface {
 	// ManifestChanged is the web app manifest the page a tab shows names (docs/web-apps.md),
 	// told as it is read, and the zero Manifest once the tab shows a page with none.
 	ManifestChanged(tab TabID, m Manifest)
+	// BadgeSet is a site setting the count on its app's icon, or clearing it.
+	BadgeSet(b Badge)
 	// FaviconChanged carries the page's icon as a data: URL, or "" when the page has
 	// none the engine could fetch.
 	FaviconChanged(tab TabID, dataURL string)

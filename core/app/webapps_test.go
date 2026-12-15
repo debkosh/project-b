@@ -275,3 +275,39 @@ func TestAnInstalledAppsIconStartsItsProfileWithIt(t *testing.T) {
 		r.stop()
 	}
 }
+
+// An installed site's count shows on the Dock icon, from its page or its service worker, and
+// goes as it clears it or is removed. Another workspace's, and a site not installed, show none.
+func TestAnInstalledSitesCountShowsOnTheDock(t *testing.T) {
+	dir, id := installed(t)
+	r := start(t, dir)
+	defer r.stop()
+	var ws string
+	r.onMain(func() { ws = r.a.WebApps.List()[0].Workspace })
+	for _, c := range []struct {
+		b    engine.Badge
+		want string
+	}{
+		{engine.Badge{Workspace: ws, URL: "https://other.test/", Count: 4}, ""},
+		{engine.Badge{Workspace: "another", URL: "https://recipes.test/", Count: 4}, ""},
+		{engine.Badge{Workspace: ws, URL: "https://recipes.test/inbox", Count: 4}, "4"},
+		{engine.Badge{Workspace: ws, URL: "https://recipes.test/", Worker: true, Count: 5}, "5"},
+		{engine.Badge{Workspace: ws, URL: "https://recipes.test/inbox", Count: -1}, "•"},
+		{engine.Badge{Workspace: ws, URL: "https://recipes.test/inbox", Count: 1 << 62}, "99+"},
+		{engine.Badge{Workspace: ws, URL: "https://recipes.test/inbox"}, ""},
+		{engine.Badge{Workspace: ws, URL: "https://recipes.test/inbox", Count: 2}, "2"},
+	} {
+		v, _ := json.Marshal(c.b)
+		r.e.Fire(1, 0, "badge", string(v))
+		r.e.Settle()
+		if got := r.sys.DockBadge(); got != c.want {
+			t.Errorf("after %+v the Dock says %q, want %q", c.b, got, c.want)
+		}
+	}
+	r.openSettings()
+	r.settings(`{"t":"removeApp","id":"` + id + `"}`)
+	r.e.Settle()
+	if got := r.sys.DockBadge(); got != "" {
+		t.Errorf("removed, the Dock says %q", got)
+	}
+}

@@ -257,6 +257,10 @@ typedef enum PBEvent {
                                         // and its address, a space between. Told as the
                                         // tab's page names a manifest, and with the rest
                                         // empty once it shows a page that has none
+  PB_EVENT_BADGE = 93,                  // s: workspace, s: the address of the page that set
+                                        // its app's badge, or a service worker's scope, i: 1
+                                        // for a worker, i: the count, -1 for a badge with no
+                                        // number, 0 for none
   PB_EVENT_PAGE_MESSAGE = 23,           // i: tab, s: the page's name ("settings",
                                         // "history", "bookmarks", "downloads", "report",
                                         // "welcome"), s: json, from the page of ours

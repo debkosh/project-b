@@ -123,6 +123,9 @@ func (a App) Has(u string) bool {
 	return strings.HasPrefix(path(page), path(scope))
 }
 
+// Under says whether the app starts under scope, a service worker's, so the worker is its.
+func (a App) Under(scope string) bool { return App{Scope: scope}.Has(a.Start) }
+
 func path(u *url.URL) string {
 	if p := u.EscapedPath(); p != "" {
 		return p

@@ -72,7 +72,7 @@
     "status": {"mac": "quiet", "linux": "quiet", "android": "works"},
     "why": "On Mac the call goes to an empty binder, so no badge shows; Android doesn't ask the browser",
     "needs": ["go-manager"],
-    "owner": "engine/browser/content_browser_client.cc:ContentBrowserClient::RegisterBrowserInterfaceBindersForFrame",
+    "owner": "engine/browser/badges.cc:BindForFrame",
     "probe": [
       {"name": "setAppBadge", "expect": {"mac": "resolved:undefined", "linux": "resolved:undefined", "android": "resolved:undefined"}, "call": "navigator.setAppBadge(3)"},
       {"name": "clearAppBadge", "expect": {"mac": "resolved:undefined", "linux": "resolved:undefined", "android": "resolved:undefined"}, "call": "navigator.clearAppBadge()"}
@@ -87,7 +87,7 @@
     "status": {"mac": "quiet", "linux": "quiet", "android": "works"},
     "why": "On Mac the call goes to an empty binder, so no badge shows; Android doesn't ask the browser",
     "needs": ["go-manager"],
-    "owner": "engine/browser/content_browser_client.cc:ContentBrowserClient::RegisterBrowserInterfaceBindersForServiceWorker",
+    "owner": "engine/browser/badges.cc:BindForServiceWorker",
     "test": ["check:a service worker that calls setAppBadge keeps its process"]
   },
   {

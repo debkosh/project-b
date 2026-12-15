@@ -72,6 +72,10 @@ type System interface {
 	// colour picked, draws no dot. A phone has no Dock.
 	SetDockColor(color string)
 
+	// SetDockBadge shows label on the app's Dock icon, or nothing for "": the installed sites'
+	// counts (docs/web-apps.md). Linux and a phone have no Dock.
+	SetDockBadge(label string)
+
 	// SetLauncher puts an icon of its own where the OS keeps its apps, which starts the app
 	// with arguments of its own, or changes the one of its id; RemoveLauncher takes it away
 	// (oskit/launcher). An installed site has one (docs/web-apps.md).
