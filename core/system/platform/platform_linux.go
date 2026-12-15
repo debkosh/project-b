@@ -73,8 +73,9 @@ func (s *System) verifyPerson(id int32, _ system.PersonCheck) {
 
 func (s *System) cancelPerson(int32) {}
 
-// SetDockColor and OpenFullDiskAccess are the Mac's: nothing on Linux.
+// SetDockColor, SetDockBadge and OpenFullDiskAccess are the Mac's: nothing on Linux.
 func (s *System) SetDockColor(string) {}
+func (s *System) SetDockBadge(string) {}
 func (s *System) OpenFullDiskAccess() {}
 
 // Report is what a crash report says of this machine: the release, the distribution and the
