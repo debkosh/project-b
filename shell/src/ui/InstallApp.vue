@@ -60,7 +60,7 @@ function answer(yes) {
       <div class="what">
         <img v-if="icon" class="icon" :src="icon" alt="" />
         <span v-else class="icon empty"></span>
-        <div class="words">
+        <div class="named">
           <label for="pb-install-name">Name</label>
           <input id="pb-install-name" ref="field" v-model="name" class="text-field" type="text" spellcheck="false" @keydown.enter.prevent="answer(true)" />
           <p class="where">{{ where }}</p>
@@ -109,13 +109,13 @@ function answer(yes) {
   background: var(--accent-tint);
 }
 
-.words {
+.named {
   flex: 1;
   min-width: 0;
   font-size: calc(13rem / 16);
 }
 
-.words label,
+.named label,
 .where {
   display: block;
   margin: 0;
@@ -124,7 +124,7 @@ function answer(yes) {
   line-height: 1.4;
 }
 
-.words .text-field {
+.named .text-field {
   width: 100%;
   margin: 4px 0;
   box-sizing: border-box;

@@ -50,7 +50,7 @@
       <h2 class="ui-dialog-title">Install {ask.name}?</h2>
       <div class="what">
         {#if icon}<img class="icon" src={icon} alt="" />{:else}<span class="icon empty"></span>{/if}
-        <div class="words">
+        <div class="named">
           <label for="pb-install-name">Name</label>
           <input id="pb-install-name" bind:this={field} bind:value={name} class="text-field" type="text" spellcheck="false" onkeydown={enter} />
           <p class="where">{siteName(ask.site)}{workspace ? ` · ${workspace.name}` : ''}</p>
@@ -99,13 +99,13 @@
   background: var(--accent-tint);
 }
 
-.words {
+.named {
   flex: 1;
   min-width: 0;
   font-size: calc(13rem / 16);
 }
 
-.words label,
+.named label,
 .where {
   display: block;
   margin: 0;
@@ -114,7 +114,7 @@
   line-height: 1.4;
 }
 
-.words .text-field {
+.named .text-field {
   width: 100%;
   margin: 4px 0;
   box-sizing: border-box;
