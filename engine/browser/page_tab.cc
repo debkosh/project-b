@@ -723,6 +723,10 @@ void PageTab::OnManifest(const content::PageManifestManager::ManifestResult& man
   args.Bool(manifest->has_valid_specified_start_url());
   args.Str(manifest->scope().spec());
   args.Str(blink::DisplayModeToString(manifest->display()));
+  const std::optional<SkColor> theme = manifest->theme_color();
+  args.Str(theme ? base::StringPrintf("#%02x%02x%02x", SkColorGetR(*theme),
+                                      SkColorGetG(*theme), SkColorGetB(*theme))
+                 : std::string());
   args.Str(icons);
   hooks::Fire(PB_EVENT_MANIFEST, args);
 }

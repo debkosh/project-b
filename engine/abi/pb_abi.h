@@ -250,7 +250,8 @@ typedef enum PBEvent {
   PB_EVENT_MANIFEST = 92,               // i: tab, s: the address of the page it is of,
                                         // s: id, s: name, s: short name, s: start page,
                                         // i: 1 when the site named that one, s: scope,
-                                        // s: display, s: its icons, one a line: the
+                                        // s: display, s: its theme colour, "#rrggbb" or
+                                        // "" for none, s: its icons, one a line: the
                                         // shorter side of its largest size, 0 for none or
                                         // any, 1 when it is for showing as it is, else 0,
                                         // and its address, a space between. Told as the

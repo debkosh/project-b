@@ -3,12 +3,13 @@ import { nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { pushEscape } from '@/ui/escape.js';
 // The design system's dialog styles: .ui-dialog, its title and its buttons.
 import '@/ui/Dialog.vue';
+import { siteName } from '@/names.js';
 import { focusPage, send } from '@/sdk/vue.js';
 import { removeWebApp } from '@/sdk/webapps.js';
 
 // The question before an app is removed from its own window, over its page. Cancel has the
 // keyboard, as what it asks about goes.
-defineProps({ name: String });
+defineProps({ name: String, site: String });
 const emit = defineEmits(['close']);
 
 const cancel = ref(null);
@@ -31,7 +32,7 @@ function stay() {
   <div v-shell class="remove-ask">
     <div class="ui-dialog card" role="alertdialog" aria-modal="true" :aria-label="`Remove ${name}?`">
       <h2 class="ui-dialog-title">Remove {{ name }}?</h2>
-      <p class="words">Its window closes and its icon goes. You stay signed in to the site.</p>
+      <p class="words">You stay signed in to {{ siteName(site) }}.</p>
       <div class="ui-dialog-buttons">
         <button ref="cancel" type="button" class="text-button" @click="stay">Cancel</button>
         <button type="button" class="text-button danger" @click="removeWebApp">Remove</button>
@@ -58,6 +59,7 @@ function stay() {
 
 .words {
   margin: 0;
+  color: var(--muted);
   font-size: calc(13rem / 16);
   line-height: 1.4;
 }

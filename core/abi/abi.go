@@ -210,7 +210,7 @@ func (e *Events) Dispatch(id Event, args []Value) (Value, bool) {
 	case ManifestChanged:
 		tab := engine.TabID(r.int())
 		l.ManifestChanged(tab, engine.Manifest{Page: r.str(), ID: r.str(), Name: r.str(), ShortName: r.str(), Start: r.str(),
-			StartGiven: r.bool(), Scope: r.str(), Display: r.str(), Icons: manifestIcons(r.str())})
+			StartGiven: r.bool(), Scope: r.str(), Display: r.str(), Theme: r.str(), Icons: manifestIcons(r.str())})
 	case DownloadAction:
 		l.DownloadNotificationCommand(int(r.int()), engine.DownloadCommand(r.int()))
 	case DownloadPublished:

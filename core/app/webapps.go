@@ -1,10 +1,13 @@
 package app
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"image/png"
 	"os"
 	"strconv"
+	"strings"
 
 	"projectb/engine"
 	"projectb/settings"
@@ -40,11 +43,12 @@ type installQuestion struct {
 	Name      string       `json:"name"`
 	Site      string       `json:"site"`
 	Workspace string       `json:"workspace"`
-	// Icon is the app's icon, as an address the shell can draw, "" until it has come. Failed
-	// says it can't: the system would have nothing to show for the app, so it can't be
-	// installed.
-	Icon   string `json:"icon"`
-	Failed bool   `json:"failed"`
+	// Icon is the app's icon, as an address the shell can draw, "" until it has come. Drawn
+	// says it can't: the shell draws one, the name's first letter on Theme, the site's colour,
+	// "" for none, and sends it with the answer.
+	Icon  string `json:"icon"`
+	Drawn bool   `json:"drawn"`
+	Theme string `json:"theme"`
 
 	window   engine.WindowID
 	manifest engine.Manifest
@@ -121,9 +125,9 @@ func (w *webApps) run() {
 		return
 	}
 	win, t := w.a.Tabs.Front(), w.a.Tabs.Active()
-	w.answer(win, false, "")
+	w.answer(win, false, "", "")
 	w.fetched++
-	q := &installQuestion{Tab: t.ID, Name: webapps.NameOf(m), Site: hostOfURL(m.Start), Workspace: t.Workspace, window: win, manifest: m, path: w.NewIconPath(strconv.Itoa(w.fetched))}
+	q := &installQuestion{Tab: t.ID, Name: webapps.NameOf(m), Site: hostOfURL(m.Start), Workspace: t.Workspace, Theme: m.Theme, window: win, manifest: m, path: w.NewIconPath(strconv.Itoa(w.fetched))}
 	w.asking[win], w.fetching[q.path] = q, q
 	w.show(win)
 	w.e.SaveImage(t.ID, webapps.IconOf(m), q.path, 0)
@@ -134,7 +138,7 @@ func (w *webApps) show(win engine.WindowID) {
 	w.a.Shell.SendTo(win, map[string]any{"t": "installApp", "installApp": w.asking[win]})
 }
 
-// imageSaved gives the question whose icon was saved at path its icon, or says it has none.
+// imageSaved gives the question whose icon was saved at path its icon, or has one drawn.
 func (w *webApps) imageSaved(path string, ok bool) {
 	q := w.fetching[path]
 	if q == nil {
@@ -149,11 +153,14 @@ func (w *webApps) imageSaved(path string, ok bool) {
 	if ok {
 		q.Icon = pictureAt(path)
 	}
-	if q.Failed = q.Icon == ""; q.Failed {
-		timeline.Warnf("webapps: no icon at %s, so %s can't be installed", webapps.IconOf(q.manifest), q.Name)
+	if q.Drawn = q.Icon == ""; q.Drawn {
+		timeline.Warnf("webapps: no icon at %s, so %s has its letter for one", webapps.IconOf(q.manifest), q.Name)
 	}
 	w.show(q.window)
 }
+
+// pngAddress starts a PNG as an address.
+const pngAddress = "data:image/png;base64,"
 
 // pictureAt is the PNG at path as an address a page of ours can draw, or "" for none.
 func pictureAt(path string) string {
@@ -161,14 +168,31 @@ func pictureAt(path string) string {
 	if err != nil || len(b) == 0 {
 		return ""
 	}
-	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(b)
+	return pngAddress + base64.StdEncoding.EncodeToString(b)
+}
+
+// saveDrawn keeps the icon a shell drew, a PNG as a data address, at path, and says whether it
+// is one.
+func saveDrawn(path, icon string) bool {
+	b, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(icon, pngAddress))
+	if err == nil {
+		_, err = png.DecodeConfig(bytes.NewReader(b))
+	}
+	if err == nil {
+		err = os.WriteFile(path, b, 0o600)
+	}
+	if err != nil {
+		timeline.Errorf("webapps: the icon the shell drew: %v", err)
+	}
+	return err == nil
 }
 
 // answer ends window win's question: with install it makes the page an app called name, in
-// its tab's workspace, and opens it.
-func (w *webApps) answer(win engine.WindowID, install bool, name string) {
+// its tab's workspace, and the tab becomes the app's window. drawn is the icon the shell drew,
+// where the question asked for one.
+func (w *webApps) answer(win engine.WindowID, install bool, name, drawn string) {
 	q := w.asking[win]
-	if q == nil || install && q.Icon == "" {
+	if q == nil || install && q.Icon == "" && !(q.Drawn && saveDrawn(q.path, drawn)) {
 		return
 	}
 	delete(w.asking, win)
@@ -178,18 +202,20 @@ func (w *webApps) answer(win engine.WindowID, install bool, name string) {
 		return
 	}
 	// Another window may have installed it while this one asked.
-	app, has := w.Installed(q.manifest.ID, q.Workspace)
-	if !has {
-		app = w.Install(q.manifest, q.Workspace, name, q.path)
+	if app, has := w.Installed(q.manifest.ID, q.Workspace); has {
+		os.Remove(q.path)
+		w.a.OpenApp(app.ID)
+		return
 	}
-	w.a.OpenApp(app.ID)
+	app := w.Install(q.manifest, q.Workspace, name, q.path)
+	w.a.Tabs.MoveToApp(q.Tab, w.a.openAppWindow(app))
 }
 
 // withdraw takes back a question about the page a tab no longer shows.
 func (w *webApps) withdraw(tab engine.TabID) {
 	for win, q := range w.asking {
 		if q.Tab == tab {
-			w.answer(win, false, "")
+			w.answer(win, false, "", "")
 		}
 	}
 }
@@ -211,7 +237,7 @@ func (w *webApps) removeWorkspace(id string) {
 	}
 }
 
-// inWindow is what an app's window is told of its app: its name, and whether its page is
+// inWindow is what an app's window is told of its app: its name, its site, and whether its page is
 // another site's, whose address the window's bar then shows. Nil in a browser window.
 func (w *webApps) inWindow(win engine.WindowID) any {
 	app, ok := w.Get(w.a.Tabs.AppIn(win))
@@ -219,7 +245,7 @@ func (w *webApps) inWindow(win engine.WindowID) any {
 		return nil
 	}
 	t, _ := w.a.Tabs.Get(w.a.Tabs.ActiveIn(win))
-	return map[string]any{"id": app.ID, "name": app.Name, "away": t.URL != "" && !app.Has(t.URL)}
+	return map[string]any{"id": app.ID, "name": app.Name, "site": hostOfURL(app.Start), "away": t.URL != "" && !app.Has(t.URL)}
 }
 
 // shellPart is what the shells and the apps' windows hear and ask of apps.
@@ -248,12 +274,13 @@ func (w *webApps) shellPart() shell.Part {
 			var c struct {
 				Install bool   `json:"install"`
 				Name    string `json:"name"`
+				Icon    string `json:"icon"`
 			}
 			json.Unmarshal(msg, &c)
 			tab := w.a.Tabs.ActiveIn(win)
 			switch t {
 			case "installAnswer":
-				w.answer(win, c.Install, c.Name)
+				w.answer(win, c.Install, c.Name, c.Icon)
 			case "webAppToTab":
 				// The app's page goes on in a tab, and its window, left with none, closes.
 				if w.a.Tabs.AppIn(win) != "" {

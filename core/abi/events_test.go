@@ -408,12 +408,12 @@ func TestAManifestCrossesWithItsIcons(t *testing.T) {
 	r := &recorder{}
 	h := New()
 	h.Listen(r)
-	h.Dispatch(ManifestChanged, pack(3, "https://a.test/p", "https://a.test/", "Recipes", "Cook", "https://a.test/home", true, "https://a.test/", "standalone",
+	h.Dispatch(ManifestChanged, pack(3, "https://a.test/p", "https://a.test/", "Recipes", "Cook", "https://a.test/home", true, "https://a.test/", "standalone", "#c2410c",
 		"512 1 https://a.test/512.png\n0 0 https://a.test/mask.svg\n"))
-	h.Dispatch(ManifestChanged, pack(3, "", "", "", "", "", false, "", "", ""))
+	h.Dispatch(ManifestChanged, pack(3, "", "", "", "", "", false, "", "", "", ""))
 	want := []engine.Manifest{{
 		Page: "https://a.test/p", ID: "https://a.test/", Name: "Recipes", ShortName: "Cook", Start: "https://a.test/home", StartGiven: true,
-		Scope: "https://a.test/", Display: "standalone",
+		Scope: "https://a.test/", Display: "standalone", Theme: "#c2410c",
 		Icons: []engine.ManifestIcon{{URL: "https://a.test/512.png", Size: 512, Plain: true}, {URL: "https://a.test/mask.svg"}},
 	}, {}}
 	if !reflect.DeepEqual(r.manifests, want) {

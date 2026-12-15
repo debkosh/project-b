@@ -114,7 +114,9 @@ type Manifest struct {
 	// Display is how the site asks to be shown: "standalone", "minimal-ui", "fullscreen" or
 	// "browser".
 	Display string
-	Icons   []ManifestIcon
+	// Theme is the site's colour, "#rrggbb", or "" when it names none.
+	Theme string
+	Icons []ManifestIcon
 }
 
 // ManifestIcon is one of a manifest's icons. Size is the shorter side of the largest it says
