@@ -160,7 +160,10 @@ const H = 915;
   check('a secure page has no Not secure', (await notSecure.count()) === 0);
   await visit('http://example.com/plain', 'http://example.com/plain');
   check('an http page says Not secure at the pill\'s start', await until(() => notSecure.isVisible()) && (await notSecure.innerText()).trim() === 'Not secure');
-  check('and shows its scheme, http://, before the host', await until(async () => JSON.stringify(await atRest()) === JSON.stringify({ lead: 'http://', host: 'example.com', rest: '/plain', muted: true })), JSON.stringify(await atRest()));
+  // Beside Not secure, a phone's bar has no room for http://, the host and the path: the
+  // path gives way first, then the scheme, whole, so the host shows alone. The scheme shown
+  // whole where there is room is the walk's below, on hosts of growing length.
+  check('and with no room for its scheme beside Not secure, the host alone, the path gone with the scheme', await until(async () => JSON.stringify(await atRest()) === JSON.stringify({ lead: '', host: 'example.com', rest: '', muted: null })), JSON.stringify(await atRest()));
   const danger = await w.shell().evaluate(() => {
     const probe = document.createElement('i');
     probe.style.color = 'var(--danger)';
@@ -2112,6 +2115,24 @@ const H = 915;
     return c && c.text === 'example.com:57020' && c.endShown && (c.startCut || c.fromLeft);
   }), JSON.stringify(await cut()));
   await shots('pill-http-port');
+  // On http the scheme shows whole or not at all: hosts a letter or two longer each time pass
+  // the width where http:// and the host stop fitting, and at none is the scheme cut, as it
+  // was to "http:" against the host, read "httplocalhost". With the scheme gone, the path,
+  // which gives way first, is gone too; a short host still has it.
+  const lead = () => w.shell().evaluate(() => {
+    const l = document.querySelector('.address .address-shown .lead');
+    return { lead: l ? l.textContent : '', whole: !l || l.scrollWidth <= l.clientWidth + 1, rest: !!document.querySelector('.address .address-shown .rest') };
+  });
+  const leads = [];
+  for (let n = 1; n <= 24; n += 2) {
+    const h = `${'e'.repeat(n)}.test`;
+    await visit(`http://${h}/a`, `http://${h}/a`);
+    await until(async () => (await cut())?.text === h);
+    leads.push({ h, ...(await lead()) });
+  }
+  check('on http the scheme is whole or gone, never cut, and the path goes with it',
+    leads.every((l) => l.whole && (l.lead === 'http://' || !l.rest)) && leads.some((l) => l.lead === 'http://') && leads.some((l) => l.lead === ''),
+    JSON.stringify(leads));
   await visit('https://example.com/a', 'https://example.com/a');
   check('a short one reads as it is, from the left', await until(async () => {
     const c = await cut();
