@@ -88,12 +88,13 @@ func New(dir string) *Manager {
 	return m
 }
 
-// Last is what the last run kept, read at start.
+// Last is what is kept: what the last run left, read at start, until this one saves.
 func (m *Manager) Last() Session { return m.last }
 
 // Save keeps s, when it differs from what the file holds: the writer has it at once, and
 // only the newest waits when the disk is behind.
 func (m *Manager) Save(s Session) {
+	m.last = s
 	b, err := json.Marshal(s)
 	if err != nil {
 		timeline.Errorf("session: %v", err)

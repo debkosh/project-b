@@ -48,6 +48,9 @@ type window struct {
 	shell ShellLayout
 	state engine.WindowState
 	sent  engine.WindowLayout
+	// own says the window's page is its own, and not the one that covers the others: an
+	// installed app's window has one whichever shell the profile loads.
+	own bool
 }
 
 // New returns a manager with no windows. Every window it opens is covered by page and
@@ -60,12 +63,17 @@ func New(eng engine.Engine, page engine.Page, color string, theme engine.Theme, 
 // Open makes window id, a little down and right of window near, or where a first window
 // goes when near is 0. Its first layout carries the frame colour, and no band until its
 // shell asks for one. The engine reports its state after it starts.
-func (m *Manager) Open(id, near engine.WindowID) {
-	w := &window{}
+func (m *Manager) Open(id, near engine.WindowID) { m.open(id, near, m.page, false) }
+
+// OpenOwn is Open for a window covered by a page of its own, which SetPage leaves there.
+func (m *Manager) OpenOwn(id, near engine.WindowID, page engine.Page) { m.open(id, near, page, true) }
+
+func (m *Manager) open(id, near engine.WindowID, page engine.Page, own bool) {
+	w := &window{own: own}
 	m.windows[id] = w
 	w.sent = m.layout(w)
-	m.eng.CreateWindow(id, near, m.page, w.sent)
-	timeline.Infof("window %d: opened, loading %s", id, m.page)
+	m.eng.CreateWindow(id, near, page, w.sent)
+	timeline.Infof("window %d: opened, loading %s", id, page)
 	m.event(Event{Kind: Opened, Window: id})
 }
 
@@ -157,13 +165,17 @@ func (m *Manager) HandleShellCrashed(id engine.WindowID) {
 	m.update(id)
 }
 
-// SetPage covers every window with page from now on, in place of the one there. As after
+// SetPage covers every window with page from now on, in place of the one there, but those
+// with a page of their own (OpenOwn). As after
 // a crash, what the old one claimed goes, and the pages stay where they were until the new
 // one reports.
 func (m *Manager) SetPage(page engine.Page) {
 	m.page = page
 	timeline.Infof("windows: every window loads %s now", page)
 	for _, id := range m.Windows() {
+		if m.windows[id].own {
+			continue
+		}
 		m.eng.SetWindowPage(id, page)
 		m.HandleShellCrashed(id)
 	}

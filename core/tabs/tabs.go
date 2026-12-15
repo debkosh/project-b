@@ -198,8 +198,10 @@ type Manager struct {
 	onClosed         []func(Tab)
 	onEmpty          []func(w engine.WindowID)
 	onFront          []func(engine.WindowID)
-	onMoved          []func(tab engine.TabID, from engine.WindowID, fromIndex int, to engine.WindowID)
-	onLeaving        []func(engine.TabID)
+	// browserWindow finds a browser window, or opens one (SetBrowserWindow).
+	browserWindow func(front bool) engine.WindowID
+	onMoved       []func(tab engine.TabID, from engine.WindowID, fromIndex int, to engine.WindowID)
+	onLeaving     []func(engine.TabID)
 	// groupSeq numbers the groups, for their ids.
 	groupSeq int
 	// certificates is each tab's certificate error, until it navigates again; passed is
@@ -277,6 +279,8 @@ type window struct {
 	groups []*Group
 	// held is its tab of each of our pages made ahead (PreparePage), by page.
 	held map[string]engine.TabID
+	// app is the installed app whose window it is, "" for a browser window (appwindow.go).
+	app string
 }
 
 // New returns a manager with no windows, on the profile's workspaces and pins.
@@ -434,11 +438,13 @@ func (m *Manager) PageIn(w engine.WindowID, page string) engine.TabID {
 // new one beside the active tab, opened from it. Either is made active. A new one is the
 // tab PreparePage made, when there is one, its page already loaded.
 func (m *Manager) OpenPage(w engine.WindowID, page string) engine.TabID {
+	workspace := m.NewTabWorkspace(w)
+	w = m.taking(w, true)
 	if id := m.PageIn(w, page); id != 0 {
 		m.Activate(id)
 		return id
 	}
-	workspace, active := m.NewTabWorkspace(w), m.ActiveIn(w)
+	active := m.ActiveIn(w)
 	id := m.unhold(w, page)
 	ahead := id != 0
 	if ahead {
@@ -472,7 +478,7 @@ func (m *Manager) OpenPage(w engine.WindowID, page string) engine.TabID {
 // phone's menu sheet asks for the settings page as it opens, as Settings is a tap away.
 func (m *Manager) PreparePage(w engine.WindowID, page string) {
 	win := m.windows[w]
-	if win == nil || m.PageIn(w, page) != 0 || win.held[page] != 0 {
+	if win == nil || win.app != "" || m.PageIn(w, page) != 0 || win.held[page] != 0 {
 		return
 	}
 	id := m.eng.CreateInternalTab()
@@ -538,7 +544,7 @@ func (m *Manager) CreateIn(w engine.WindowID, workspace string) engine.TabID {
 // or loading nothing for "", and makes it active when foreground, or leaves it behind the
 // active one.
 func (m *Manager) Add(w engine.WindowID, workspace, u string, foreground bool) engine.TabID {
-	id := m.create(w, workspace, u == "")
+	id := m.create(m.taking(w, foreground), workspace, u == "")
 	m.shown(id, foreground)
 	if u != "" {
 		m.loadURL(id, u)
@@ -1239,6 +1245,7 @@ func (m *Manager) HandleTabOpened(opener, id engine.TabID, u, workspace string, 
 	if m.windows[w] == nil {
 		return
 	}
+	w = m.taking(w, foreground)
 	t := m.add(id, w)
 	t.URL, t.Workspace = address(u), workspace
 	// It goes by its opener's page until it has a page of its own: one that opens on the
