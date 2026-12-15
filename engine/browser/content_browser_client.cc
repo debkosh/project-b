@@ -8,10 +8,13 @@
 #include "components/embedder_support/user_agent_utils.h"
 #include "components/version_info/version_info_with_user_agent.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/service_worker_version_base_info.h"
+#include "content/public/browser/site_instance.h"
 #include "content/public/browser/certificate_request_result_type.h"
 #include "content/public/browser/client_certificate_delegate.h"
 #include "net/ssl/client_cert_identity.h"
@@ -40,6 +43,7 @@
 #endif
 #include "project_b/engine/browser/blocker.h"
 #include "project_b/engine/browser/certificates.h"
+#include "project_b/engine/browser/desktop_site.h"
 #include "project_b/engine/browser/forms.h"
 #include "project_b/engine/browser/printing.h"
 #include "project_b/engine/browser/proxy_configs.h"
@@ -49,6 +53,7 @@
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/browser/hooks.h"
 #include "project_b/engine/browser/https_first.h"
+#include "project_b/engine/browser/page_tab.h"
 #include "project_b/engine/browser/browser_main_parts.h"
 #include "project_b/engine/browser/engine.h"
 #include "project_b/engine/browser/events.h"
@@ -301,6 +306,26 @@ bool ContentBrowserClient::HandleExternalProtocol(
     events::OutsideLink(contents, url);
   }
   return true;
+}
+
+// Made as any tab the engine makes on its own, so Go hears of it before its first navigation
+// and shows it. A worker of another context than the profile's opens none.
+void ContentBrowserClient::OpenURL(
+    content::SiteInstance* site_instance,
+    const content::OpenURLParams& params,
+    base::OnceCallback<void(content::WebContents*)> callback) {
+  Engine* engine = Engine::Get();
+  if (!engine || site_instance->GetBrowserContext() != engine->browser_context()) {
+    std::move(callback).Run(nullptr);
+    return;
+  }
+  PageTab* tab = engine->CreateTab(engine->WorkspaceOf(site_instance));
+  Engine::TabOpened(/*opener=*/0, tab->id(), params.url, /*foreground=*/true,
+                    /*new_window=*/false, /*tapped=*/true);
+  content::NavigationController::LoadURLParams load(params);
+  load.override_user_agent = desktop_site::OptionFor(tab->contents(), params.url);
+  tab->contents()->GetController().LoadURLWithParams(load);
+  std::move(callback).Run(tab->contents());
 }
 
 void ContentBrowserClient::CreateThrottlesForNavigation(
