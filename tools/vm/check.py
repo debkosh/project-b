@@ -1256,7 +1256,9 @@ def alert_checks():
     said = alert("", "Main", "The kitchen opens")
     asked = allow_notifications()
     desk.dismiss_notifications()
-    for workspace, who, text in (("", "Main", "Soup is ready"), (WORK_ID, "Work", "Bread is ready")):
+    # Words of this run's own: Notification Center keeps an earlier run's in its list.
+    now = time.strftime("%H:%M:%S")
+    for workspace, who, text in (("", "Main", f"Soup is ready at {now}"), (WORK_ID, "Work", f"Bread is ready at {now}")):
         said = alert(workspace, who, text)
         clicked = click_notice(text, from_list=who != "Main")
         check(f"a notification from a site in {who} is there to click, {'in Notification Center' if who != 'Main' else 'as a banner'}", clicked,
