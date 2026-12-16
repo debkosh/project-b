@@ -111,6 +111,8 @@ class Push : public content::PushMessagingService, public gcm::GCMAppHandler {
     std::string workspace;
     // What the site's server sends to.
     std::string token;
+    // The pushes in a row that showed the person nothing.
+    int silent = 0;
   };
 
   // Runs job once the file of subscriptions is read: at once when it is.
@@ -143,7 +145,13 @@ class Push : public content::PushMessagingService, public gcm::GCMAppHandler {
   void EndIfGone(const Subscription& s);
   // Takes app off the list, and tells the service.
   void Forget(const std::string& app);
-  void DidDeliver(const std::string& app, blink::mojom::PushEventStatus status);
+  void DidDeliver(const std::string& app, int shown_before, blink::mojom::PushEventStatus status);
+
+  // The worker of app's message has ended, and the site had shown this many notifications before
+  // it: counts the message when it showed none and no page of the site's is in front, and tells
+  // Go of the third in a row (docs/web-apps.md).
+  void CountSilent(const std::string& app, int shown_before);
+  int ShownBy(const GURL& origin) const;
 
   // The client of Google's service, made when first needed. It is connected while something
   // holds it: the subscriptions there are, and those being made or ended.

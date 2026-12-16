@@ -1,5 +1,6 @@
 #include "project_b/engine/browser/push.h"
 
+#include <algorithm>
 #include <array>
 #include <set>
 #include <utility>
@@ -34,6 +35,13 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/browser/visibility.h"
+#include "content/public/browser/web_contents.h"
+#include "project_b/engine/abi/pb_abi.h"
+#include "project_b/engine/browser/engine.h"
+#include "project_b/engine/browser/hooks.h"
+#include "project_b/engine/browser/notifications.h"
+#include "project_b/engine/browser/page_tab.h"
 #include "project_b/engine/browser/storage_scope.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/mojom/network_context.mojom.h"
@@ -80,6 +88,9 @@ class FixedKey : public os_crypt_async::KeyProvider {
   bool UseForEncryption() override { return true; }
 };
 #endif
+
+// The pushes in a row that show nothing until the person is told.
+constexpr int kSilentTold = 3;
 
 std::vector<uint8_t> Bytes(const std::string& s) {
   return std::vector<uint8_t>(s.begin(), s.end());
@@ -167,6 +178,7 @@ void Push::DidLoad(std::optional<std::string> json) {
         s.origin = GURL(text("origin"));
         s.workspace = text("workspace");
         s.token = text("token");
+        s.silent = d.FindInt("silent").value_or(0);
         if (s.app.empty() || !s.origin.is_valid() ||
             !base::StringToInt64(text("worker"), &s.worker)) {
           continue;
@@ -190,7 +202,8 @@ void Push::Save() {
                     .Set("origin", s.origin.spec())
                     .Set("worker", base::NumberToString(s.worker))
                     .Set("workspace", s.workspace)
-                    .Set("token", s.token));
+                    .Set("token", s.token)
+                    .Set("silent", s.silent));
   }
   std::string json =
       base::WriteJson(base::DictValue().Set("subscriptions", std::move(list))).value_or("");
@@ -547,7 +560,7 @@ void Push::OnMessage(const std::string& app, const gcm::IncomingMessage& message
   context_->DeliverPushMessage(
       s.origin, s.worker, message.message_id, std::move(payload),
       /*record_network_requests=*/false,
-      base::BindOnce(&Push::DidDeliver, weak_factory_.GetWeakPtr(), app));
+      base::BindOnce(&Push::DidDeliver, weak_factory_.GetWeakPtr(), app, ShownBy(s.origin)));
 }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -566,10 +579,13 @@ void Push::Handled() {
 #endif
 }
 
-void Push::DidDeliver(const std::string& app, blink::mojom::PushEventStatus status) {
+void Push::DidDeliver(const std::string& app,
+                      int shown_before,
+                      blink::mojom::PushEventStatus status) {
   Handled();
   std::optional<blink::mojom::PushUnregistrationReason> reason;
   if (push_messaging::WasPushSuccessful(status, reason)) {
+    CountSilent(app, shown_before);
     return;
   }
   LOG(WARNING) << "push: a message wasn't delivered: " << static_cast<int>(status);
@@ -577,6 +593,39 @@ void Push::DidDeliver(const std::string& app, blink::mojom::PushEventStatus stat
   if (reason && s) {
     End(Subscription(*s), base::DoNothing());
   }
+}
+
+void Push::CountSilent(const std::string& app, int shown_before) {
+  auto s = std::ranges::find(subscriptions_, app, &Subscription::app);
+  if (s == subscriptions_.end()) {
+    return;
+  }
+  const bool seen =
+      ShownBy(s->origin) > shown_before ||
+      std::ranges::any_of(Engine::Get()->tabs(), [&](const auto& tab) {
+        content::WebContents* page = tab.second->contents();
+        return tab.second->workspace() == s->workspace &&
+               page->GetVisibility() == content::Visibility::VISIBLE &&
+               url::IsSameOriginWith(page->GetLastCommittedURL(), s->origin);
+      });
+  const int before = s->silent;
+  s->silent = seen ? 0 : before + 1;
+  if (!seen) {
+    LOG(WARNING) << "push: a push showed nothing, " << s->silent << " in a row";
+  }
+  if (s->silent == kSilentTold) {
+    s->silent = 0;
+    hooks::Args args;
+    args.Str(url::Origin::Create(s->origin).Serialize());
+    hooks::Fire(PB_EVENT_SILENT_PUSHES, args);
+  }
+  if (s->silent != before) {
+    Save();
+  }
+}
+
+int Push::ShownBy(const GURL& origin) const {
+  return static_cast<Notifications*>(context_->GetPlatformNotificationService())->ShownBy(origin);
 }
 
 void Push::OnMessageDecryptionFailed(const std::string& app,

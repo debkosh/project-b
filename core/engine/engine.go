@@ -610,6 +610,9 @@ type Listener interface {
 	ManifestChanged(tab TabID, m Manifest)
 	// BadgeSet is a site setting the count on its app's icon, or clearing it.
 	BadgeSet(b Badge)
+	// SilentPushes is a site sent three pushes in a row that showed the person nothing, though
+	// it promised each would (docs/web-apps.md).
+	SilentPushes(origin string)
 	// FaviconChanged carries the page's icon as a data: URL, or "" when the page has
 	// none the engine could fetch.
 	FaviconChanged(tab TabID, dataURL string)

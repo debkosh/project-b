@@ -174,8 +174,12 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
   fixed key, so that is no protection beyond the folder's own. The keys that open the messages are
   beside it unsealed, as Chromium has them, and so are the cookies. The Mac's keychain would
   protect only that sign-in, and a refusal there would lose every subscription.
-- **Open: a push that shows nothing.** A site promises that each one shows a notification. Chrome
-  shows one of its own when a site breaks that; we don't yet, so a site could be woken unseen.
+- **A push that shows nothing.** A site promises that each one shows a notification. Once a
+  push's worker has ended, the engine counts the push if the site showed nothing meanwhile and no
+  page of its is in front. The third in a row shows one of ours, that the site is working in the
+  background, whose click opens its page in Settings, Sites. Anything shown starts the count
+  again. Chrome shows its own sooner, after a budget kept in its browser layer. Content's count of
+  a worker's visible notifications is no help: it keeps one the person swiped away for days.
 - **Open: Android.** It goes through Play Services, which wakes a closed app, and ours can start
   only with its screen.
 

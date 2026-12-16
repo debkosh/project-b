@@ -5,6 +5,7 @@ package app
 import (
 	"encoding/json"
 	"path/filepath"
+	"strings"
 
 	"github.com/debkosh/project-b/browserdata"
 
@@ -509,6 +510,8 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.System.OnNotificationClicked(func(id, action string) {
 		if id == update.NoteID {
 			a.Update.NoteClicked(action)
+		} else if origin, ok := strings.CutPrefix(id, silentNote); ok {
+			a.Settings.OpenSection(a.browserWindow(e, true), "sites/"+origin)
 		} else if action == "" {
 			a.notificationClicked(e, id)
 		}
