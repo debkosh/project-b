@@ -41,6 +41,11 @@
   export function news(m) {
     const shown = said?.id === m.id;
     if (hidden) return;
+    // Quiet news, its network going or back, only changes what a bar showing it says.
+    if (m.quiet) {
+      if (shown) said = { ...m, lasts: said.lasts };
+      return;
+    }
     const showing = document.visibilityState === 'visible';
     if (m.state === 'gone' || (m.state !== 'progress' && !shown && !showing) || (m.state === 'progress' && !showing)) {
       if (shown) dismiss();

@@ -212,11 +212,30 @@ the shell, closes it, and it gives the keyboard back as it closes; a download be
 press, so no typing is lost. A press on the button makes it the person's list, which stays;
 a list the person opened stays as it is.
 
+**Its network goes.** On a phone a download whose network goes doesn't fail, it waits, as
+Chrome's does (ux-guide.md): Chromium's own AutoResumptionHandler, made once by
+`MakeAutoResume` (engine/android/downloads_android.cc), hears Android's networks and resumes
+it from where the file got to. One begun on Wi-Fi waits for Wi-Fi, so it never spends mobile
+data unasked; one begun on mobile data goes on over either; Resume goes on at once over what
+there is, and from then on over either. It tries five times by itself, then the download fails,
+with Retry. The engine says so with two states of its own (`PB_DOWNLOAD_WAITING` and
+`PB_DOWNLOAD_WAITING_WIFI`), which the list has as `progress` with `waitsFor`, `network` or
+`wifi`. The words are ux's: "Waiting for Wi-Fi" or "Waiting for network", beside the app's
+name in the notification, its bar and its icon still; "Waiting for Wi-Fi · 12 MB of 40 MB" on the Downloads
+page; "Waiting for Wi-Fi: film.mp4" in a download bar that shows it already, as waiting brings
+none up (`quiet` news); and "film.mp4 · Waiting" on the new tab. Each has Resume and Cancel. A
+waiting one counts as running, so the app stays for it with no screen, its service up.
+Not done: a download the app's end cut short doesn't resume by itself. Chrome has Android
+start it again for that; our engine knows no download of an earlier run, so it has Retry.
+Tests: `core/downloads/waiting_test.go`, mwshell.cjs and drive_android.py's
+`download_waits_for_its_network`.
+
 **A connection that goes silent.** Across the Mac's sleep a download's connection can die
 without a word, and content waits on it for good. The engine watches every running download,
 but a paused one, which never times out: one that receives nothing for 30 seconds of waking
 time, the same 30 as the updater's (updates.md), is interrupted as a network timeout,
-which content resumes at once on a new connection from where the file got to. When resuming
+which content resumes at once on a new connection from where the file got to (on a phone, the
+AutoResumptionHandler does, as above: until it was there, nothing did). When resuming
 fails too, the download shows as failed, with Retry, and Copy link in its Details
 (`downloadAction` `retry`, `copyLink`). Retry resumes one this run still has, or starts it
 over as a new download of its address in the same row (`download_url` with tab 0, the

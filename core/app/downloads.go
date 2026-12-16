@@ -107,6 +107,9 @@ func (n *downloadNews) changed(list []downloads.Item, offer bool) []map[string]a
 		if known && was == state {
 			continue
 		}
+		// Its network going, and its going on again, are news only to a bar that shows it
+		// already, whose words change in place, its time as it was.
+		quiet := state == "waiting" || state == "progress" && was == "waiting"
 		m := map[string]any{"t": "downloadNews", "id": d.ID, "state": d.State, "mark": "download"}
 		type act struct {
 			Action string `json:"action"`
@@ -119,8 +122,12 @@ func (n *downloadNews) changed(list []downloads.Item, offer bool) []map[string]a
 			m["words"] = "Waiting: " + d.Name
 			m["actions"] = []act{{"start", "Start now"}, {"cancel", "Cancel"}}
 			m["lasts"] = 2000
+		case "waiting":
+			m["words"] = waitingWords[d.WaitsFor] + ": " + d.Name
+			m["actions"] = []act{{"resume", "Resume"}, {"cancel", "Cancel"}}
+			m["lasts"] = 2000
 		case "progress":
-			if offer {
+			if offer && !quiet {
 				// The question on a line of its own, so a long name never hides it.
 				m["words"] = "Downloading " + d.Name
 				m["ask"] = "Show progress in notifications?"
@@ -168,6 +175,9 @@ func (n *downloadNews) changed(list []downloads.Item, offer bool) []map[string]a
 			// Cancelled: a bar saying it puts itself away.
 			m["state"] = "gone"
 		}
+		if quiet {
+			m["quiet"] = true
+		}
 		out = append(out, m)
 	}
 	return out
@@ -191,11 +201,18 @@ func (a *App) DownloadNotificationCommand(id int, c engine.DownloadCommand) {
 	}
 }
 
+// waitingWords is what one whose network went waits for, as every shell and a phone's
+// notification say it.
+var waitingWords = map[string]string{"wifi": "Waiting for Wi-Fi", "network": "Waiting for network"}
+
 // newsState is a download's state as news tells it: a queued one's is its own, so its start,
-// later, is news.
+// later, is news, and so is a waiting one's.
 func newsState(d downloads.Item) string {
 	if d.Queued {
 		return "queued"
+	}
+	if d.WaitsFor != "" {
+		return "waiting"
 	}
 	return d.State
 }

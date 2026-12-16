@@ -1227,6 +1227,14 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 		case "downloadsFail":
 			// Every running download fails where it got to.
 			e.failDownloads()
+		case "downloadsWait":
+			// The phone's network goes: every running download waits for value, "wifi" or
+			// "network"; with "", it is back, and they go on.
+			if value == "" {
+				e.findNetwork()
+			} else {
+				e.loseNetwork(value == "wifi")
+			}
 		case "downloadsStall":
 			// Every running download's bytes stop where they are, still running.
 			e.stallDownloads()

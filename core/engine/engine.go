@@ -934,6 +934,10 @@ const (
 	DownloadDone
 	DownloadCancelled
 	DownloadFailed
+	// DownloadWaiting is one whose network went, which goes on by itself once there is one;
+	// DownloadWaitingWiFi waits for Wi-Fi alone, as it began on it. Android only.
+	DownloadWaiting
+	DownloadWaitingWiFi
 )
 
 // Download is a download as the engine reports it. Total is -1 when unknown.

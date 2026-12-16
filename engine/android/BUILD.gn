@@ -56,7 +56,9 @@ source_set("browser") {
     "//third_party/crashpad/crashpad/util",
     "//v8",
     "//ui/shell_dialogs",
+    "//components/download/network",
     "//components/download/public/common:public",
+    "//components/download/public/task:public",
     "//components/printing/browser",
     "//components/printing/browser/headless",
     "//components/printing/browser/print_to_pdf",
@@ -201,6 +203,7 @@ android_library("oskit_java") {
 android_resources("resources") {
   sources = [
     "res/drawable-anydpi-v26/icon.xml",
+    "res/drawable/download_still.xml",
     "res/drawable/icon.xml",
     "res/drawable/icon_background.xml",
     "res/drawable/icon_foreground.xml",
@@ -295,6 +298,9 @@ android_library("java") {
     "//base:base_java",
     "//base:process_launcher_java",
     "//build/android:build_java",
+
+    # What tells the download resumer of Android's networks (downloads_android.cc).
+    "//components/download/network:network_java",
     "//components/embedder_support/android:content_view_java",
     "//components/embedder_support/android:web_contents_delegate_java",
 

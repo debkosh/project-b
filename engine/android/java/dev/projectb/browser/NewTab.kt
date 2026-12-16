@@ -102,9 +102,10 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
     private var downloadEnd: TextView? = null
     private var downloadPercent: TextView? = null
 
-    // A running download's note ends in its percent, which shows whole after the name, cut first.
+    // A running download's note ends in its percent, or Waiting, which shows whole after the
+    // name, cut first.
     private fun noteParts(note: String): Pair<String, String> {
-        val m = Regex("^(.*)( · \\d+%)$").find(note) ?: return note to ""
+        val m = Regex("^(.*)( · (?:\\d+%|Waiting))$").find(note) ?: return note to ""
         return m.groupValues[1] to m.groupValues[2]
     }
 

@@ -803,6 +803,11 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private fun news(m: JSONObject) {
         val shown = downloadBar.news?.optLong("id") == m.optLong("id")
         if (newsHidden()) return
+        // Quiet news, its network going or back, only changes what a bar showing it says.
+        if (m.optBoolean("quiet")) {
+            if (shown) downloadBar.show(palette, m)
+            return
+        }
         val showing = windowVisibility == VISIBLE
         val state = m.optString("state")
         if (state == "gone" || (state == "progress" && !showing) || (state != "progress" && !shown && !showing)) {
@@ -1443,11 +1448,13 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     // A new tab, or with a tab's id, one in that tab's group, starting one with it when it has none.
     // What the new tab's Downloads row says after its name: a running download's name with how
-    // far it has got, else the latest's name; empty while the list is empty, for no row.
+    // far it has got, or Waiting while its network is gone, else the latest's name; empty while
+    // the list is empty, for no row.
     private fun downloadNote(): String {
         val d = downloads.firstOrNull { it.optString("state") == "progress" } ?: downloads.firstOrNull() ?: return ""
         val total = d.optLong("total", -1)
         val name = d.optString("name")
+        if (d.optString("waitsFor").isNotEmpty()) return "$name · Waiting"
         return if (d.optString("state") == "progress" && total > 0) "$name · ${d.optLong("received") * 100 / total}%" else name
     }
 
