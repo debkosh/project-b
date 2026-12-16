@@ -143,8 +143,10 @@ export const state = reactive({
   // backup is its backup code, {made}, or null for none.
   sync: { on: false, syncing: false, host: '', lastSynced: 0, error: '', problem: '', locked: false, backup: null },
   syncAddress: '',
-  // The address of the server to start with, which fills the set-up.
+  // The address of the server to start with, which fills the set-up, and the one it had
+  // before, which a device set up then has saved.
   syncStart: '',
+  syncStartBefore: '',
   // Whether this device can scan a backup code's QR (a phone).
   canScan: false,
   syncLink: '',
@@ -225,6 +227,7 @@ export function connect() {
             sync: m.sync || state.sync,
             syncAddress: m.syncAddress || '',
             syncStart: m.syncStart || '',
+            syncStartBefore: m.syncStartBefore || '',
             canScan: !!m.canScan,
             translate: m.translate || state.translate,
             ready: true,

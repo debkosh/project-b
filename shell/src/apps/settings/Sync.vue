@@ -232,7 +232,7 @@ function problem(m) {
     // The server wants a token: the one given isn't it, or none was given.
     case 'token':
       if (d.token.trim()) return { field: 'token', text: "The server didn't accept that token" };
-      d.tokenWay = !!startHost.value && hostOf(d.address) === startHost.value;
+      d.tokenWay = isOurs(d.address);
       return { field: 'token', text: d.tokenWay ? 'This server needs a token.' : 'This server needs a token' };
     case 'unreachable':
       return { field: 'address', text: `Couldn't reach ${host}` };
@@ -251,6 +251,9 @@ function problem(m) {
 }
 
 const startHost = computed(() => hostOf(state.syncStart));
+// Whether an address is on the server to start with, under its name now or the one before,
+// which a device set up then has saved.
+const isOurs = (a) => [state.syncStart, state.syncStartBefore].some((s) => s && hostOf(s) === hostOf(a));
 
 function hostOf(a) {
   try {
