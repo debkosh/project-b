@@ -505,7 +505,12 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; setShadowLayer(dpf(8), 0f, dpf(3), 0x40000000) }
             c.drawRoundRect(pad.toFloat(), pad.toFloat(), (pad + v.width).toFloat(), (pad + v.height).toFloat(), dpf(12), dpf(12), shade)
             c.translate(pad.toFloat(), pad.toFloat())
-            v.draw(c)
+            // Cut to a card's 12dp corners, the web's 12px (Switcher.svelte, .card): a row of
+            // the list is square.
+            val face = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
+            v.draw(Canvas(face))
+            val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = android.graphics.BitmapShader(face, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP) }
+            c.drawRoundRect(0f, 0f, v.width.toFloat(), v.height.toFloat(), dpf(12), dpf(12), cut)
             val r = v.rootView
             val ra = IntArray(2)
             val at = IntArray(2)
