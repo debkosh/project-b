@@ -16,6 +16,7 @@
 #include "content/public/browser/notification_event_dispatcher.h"
 #include "content/public/browser/platform_notification_context.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/common/persistent_notification_status.h"
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/browser/hooks.h"
 #include "project_b/engine/browser/storage_scope.h"
@@ -76,6 +77,8 @@ void Notifications::Show(const std::string& id,
 // it is open in. The system shows the last of them, so the newest is the one clicked.
 void Notifications::Click(const std::string& id,
                           const std::vector<content::StoragePartition*>& partitions) {
+  // Seen once: a tap that started the app, and no click reached the worker, with nothing logged.
+  LOG(INFO) << "notifications: a click";
   shown_.erase(id);
   const GURL site = WorkersSite(id);
   if (!site.is_valid()) {
@@ -109,7 +112,14 @@ void Notifications::ClickNewest(const std::string& id,
   }
   StorageScope scope(newest.second);
   content::NotificationEventDispatcher::GetInstance()->DispatchNotificationClickEvent(
-      context_, id, site, std::nullopt, std::nullopt, base::DoNothing());
+      context_, id, site, std::nullopt, std::nullopt,
+      base::BindOnce(
+          [](content::PersistentNotificationStatus status) {
+            // Its worker is gone, wouldn't start, or turned the click down.
+            if (status != content::PersistentNotificationStatus::kSuccess) {
+              LOG(WARNING) << "notifications: a click wasn't delivered: " << static_cast<int>(status);
+            }
+          }));
 }
 
 void Notifications::DisplayNotification(
