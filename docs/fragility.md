@@ -9,7 +9,7 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Twenty so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Twenty-one so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
@@ -17,7 +17,8 @@ The seams:
   that went unanswered, a site with HTTP/3 off looked up outside
   Secure DNS, the Mac's missing net log, Settings zoomed at a cold
   start, a stream's parts cancelled for their referrer, Save offered for a security key on 160,
-  a resumed download taken for a new one, page scripts heard as extensions changed.
+  a resumed download taken for a new one, page scripts heard as extensions changed, every
+  page on a phone told it was offline.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -116,6 +117,32 @@ The seams:
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
   come hours apart, and a release's file is deleted before its next is uploaded. Two so far:
   block lists three days old, a new profile an hour without block lists.
+
+## Every page on a phone heard it was offline, 2026-12-16
+
+- **Seen:** by him, on his Galaxy A55: a site he uses failed to open with ERR_FAILED in 13
+  milliseconds, at every reload, with the phone online. His report had no network events for
+  the failed load.
+- **Cause:** the site has a service worker, which answers from its cache alone when
+  navigator.onLine is false, and the page wasn't in it. In our Android app navigator.onLine
+  was false on every page and every start, since the first Android build. Content makes its
+  network notifier at start, and on Android it can only make the one that hears Android's
+  networks if the embedder names it. Chrome, WebView and content shell each do; we never did,
+  and nothing says so: content quietly makes one that starts at no connection and waits to be
+  told otherwise, and no one tells it. Most sites never ask, so they worked.
+- **Not the cause:** the log's "Child process's classpath doesn't match, but main process's
+  package hasn't changed", ten times in his report. It is in healthy runs on Android 17 too,
+  beside pages that load; it is no sign of a broken renderer.
+- **Why it was missed:** the Java half was copied from content shell, and the C++ half, one
+  line in its browser_main_parts, was not. No check ever read navigator.onLine on Android: web_apis checks
+  that calls are answered, not that this answer is true.
+- **Seam:** engine and adapter: a duty Chromium leaves to the embedder, and says nothing of
+  when it isn't done.
+- **Fix:** 9f62d2d26 on android-online-state: BrowserMainParts names the factory, and
+  Java's watch on the networks starts once native is up, as Chrome's does.
+- **Guard:** drive_android.py pages_hear_the_network: a page hears it is online on a plain
+  start and on one whose process began in the background, offline as the phone's networks go
+  off, and online as they come back.
 
 ## The download bar's test hold that was a tap on a quiet Mac, 2026-12-15
 
