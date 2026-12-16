@@ -49,7 +49,8 @@ ALLOWED = [
     ("2620:fe::fe", "Secure DNS: Quad9"), ("2620:fe::9", "Secure DNS: Quad9"),
     # Our own.
     ("projectb.debkosh.com", "our update manifest and downloads"),
-    ("memd.debkosh.com", "sync"),
+    ("synckosh.debkosh.com", "sync"),
+    ("memd.debkosh.com", "sync, at the address saved before 2026-12-16"),
 ]
 
 # What one part may reach besides, by the part's name in the log's file name

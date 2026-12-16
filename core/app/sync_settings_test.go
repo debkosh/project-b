@@ -55,6 +55,9 @@ func TestSettingsSync(t *testing.T) {
 	if snapshot["syncStart"] != links.SyncServer {
 		t.Fatalf("the server to start with: %v", snapshot["syncStart"])
 	}
+	if snapshot["syncStartBefore"] != links.SyncServerBefore {
+		t.Fatalf("its address before, which devices have saved: %v", snapshot["syncStartBefore"])
+	}
 	r.settings(`{"t":"syncGetBucket"}`)
 	opened := false
 	for _, tab := range r.tabsNow(1) {
