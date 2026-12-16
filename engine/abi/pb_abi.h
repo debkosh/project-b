@@ -833,6 +833,9 @@ typedef struct PBGoCalls {
   void (*start)(const PBEngineCalls* calls,
                 const char* blocked_hosts,
                 int skip_welcome);
+  // Opens the browser's window in a copy started for a push (--push), which has none, as a
+  // start would have: the person opened the app. Android's alone.
+  void (*open)(void);
   void (*stop)(void);
   void (*run_posted)(void);
 

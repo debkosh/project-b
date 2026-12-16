@@ -1,6 +1,7 @@
 package io.github.sudiptadeb.oskit;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 
 /**
@@ -11,12 +12,30 @@ import android.content.Intent;
  */
 public final class OsKit {
     private static Activity sActivity;
+    private static Context sContext;
+    private static Class<?> sScreen;
 
     private OsKit() {}
 
     /** The activity oskit shows its sheets over and starts its notes' taps in. */
     public static void attach(Activity activity) {
         sActivity = activity;
+        sContext = activity;
+        sScreen = activity.getClass();
+    }
+
+    /** The app runs with no activity: notes are shown, and their taps start screen. */
+    public static void attach(Context context, Class<?> screen) {
+        sContext = context;
+        sScreen = screen;
+    }
+
+    static Context context() {
+        return sContext;
+    }
+
+    static Class<?> screen() {
+        return sScreen;
     }
 
     static Activity activity() {

@@ -151,8 +151,18 @@ final class BrowserWindow extends FrameLayout {
         addSurface();
     }
 
+    /** The app runs for a push, with no window yet: the native side makes it, and Go opens. */
+    void open() {
+        Clipboard.getInstance().setImageFileProvider(images);
+        nativeWindow = BrowserWindowJni.get().open(this, windowAndroid, fontScale());
+        sNativeWindow = nativeWindow;
+        sendWaiting();
+        paintFrame();
+        addSurface();
+    }
+
     /**
-     * A new activity, while the app ran on with no screen for a download: the native window
+     * A new activity, while the app ran on with no screen for a download or a push: the native window
      * takes these views, and gives them its shell, pages and layout again.
      */
     void attach() {
@@ -181,7 +191,7 @@ final class BrowserWindow extends FrameLayout {
         return sNativeWindow != 0;
     }
 
-    /** The last download has ended with no screen: Go stops, saving the profile, and the app ends. */
+    /** The last download or push has ended with no screen: Go stops, saving the profile, and the app ends. */
     static void endWithoutScreen() {
         if (sNativeWindow != 0) BrowserWindowJni.get().stop(sNativeWindow);
         System.exit(0);
@@ -770,6 +780,8 @@ final class BrowserWindow extends FrameLayout {
                 String blockedHosts,
                 boolean skipWelcome,
                 float fontScale);
+
+        long open(BrowserWindow self, WindowAndroid windowAndroid, float fontScale);
 
         long attach(BrowserWindow self, WindowAndroid windowAndroid, float fontScale);
 

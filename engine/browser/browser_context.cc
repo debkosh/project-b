@@ -8,9 +8,7 @@
 #include "url/gurl.h"
 #include "project_b/engine/browser/downloads.h"
 #include "project_b/engine/browser/notifications.h"
-#if !BUILDFLAG(IS_ANDROID)
 #include "project_b/engine/browser/push.h"
-#endif
 
 namespace project_b {
 
@@ -63,10 +61,10 @@ BrowserContext::GetPlatformNotificationService() {
   return notifications_.get();
 }
 
-// A profile's sites' pushes; our own pages have none. Only the Mac's have been tried
-// (docs/web-apps.md): elsewhere a site's subscribe() is refused, as with no service at all.
+// A profile's sites' pushes; our own pages have none. Linux's haven't been tried
+// (docs/web-apps.md): there a site's subscribe() is refused, as with no service at all.
 content::PushMessagingService* BrowserContext::GetPushMessagingService() {
-#if !BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX)
   return nullptr;
 #else
   if (!push_ && !path_.empty()) {

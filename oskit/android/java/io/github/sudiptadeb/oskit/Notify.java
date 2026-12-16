@@ -1,11 +1,11 @@
 package io.github.sudiptadeb.oskit;
 
 import android.Manifest;
-import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -39,9 +39,9 @@ final class Notify {
 
     /** Whether the app may post notifications now: always before Android 13. */
     static boolean allowed() {
-        Activity activity = OsKit.activity();
+        Context context = OsKit.context();
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
-                || activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                         == PackageManager.PERMISSION_GRANTED;
     }
 
@@ -65,8 +65,8 @@ final class Notify {
     }
 
     private static NotificationManager manager() {
-        Activity activity = OsKit.activity();
-        NotificationManager manager = activity.getSystemService(NotificationManager.class);
+        Context context = OsKit.context();
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager.getNotificationChannel(CHANNEL) == null) {
             manager.createNotificationChannel(
                     new NotificationChannel(
@@ -81,15 +81,15 @@ final class Notify {
 
     /** The intent a tap on note id, or on its button action, starts the activity with. */
     private static PendingIntent tap(String id, String action) {
-        Activity activity = OsKit.activity();
+        Context context = OsKit.context();
         Intent intent =
-                new Intent(activity, activity.getClass())
+                new Intent(context, OsKit.screen())
                         .setAction(TAP)
                         .putExtra(EXTRA_ID, id)
                         .putExtra(EXTRA_ACTION, action)
                         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(
-                activity,
+                context,
                 (id + "\n" + action).hashCode(),
                 intent,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -97,14 +97,14 @@ final class Notify {
 
     /** The intent a tap on group as one starts the activity with. */
     private static PendingIntent tapGroup(String group) {
-        Activity activity = OsKit.activity();
+        Context context = OsKit.context();
         Intent intent =
-                new Intent(activity, activity.getClass())
+                new Intent(context, OsKit.screen())
                         .setAction(TAP)
                         .putExtra(EXTRA_GROUP, group)
                         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(
-                activity,
+                context,
                 ("group\n" + group).hashCode(),
                 intent,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -123,14 +123,14 @@ final class Notify {
             boolean quiet) {
         sMain.post(
                 () -> {
-                    Activity activity = OsKit.activity();
+                    Context context = OsKit.context();
                     String channel = quiet ? QUIET : CHANNEL;
                     int icon =
                             ongoing
                                     ? android.R.drawable.stat_sys_download
                                     : android.R.drawable.ic_popup_reminder;
                     Notification.Builder b =
-                            new Notification.Builder(activity, channel)
+                            new Notification.Builder(context, channel)
                                     .setSmallIcon(icon)
                                     .setContentTitle(title)
                                     .setContentText(body)
@@ -153,7 +153,7 @@ final class Notify {
                     manager().notify(tag(id), 0, b.build());
                     if (!group.isEmpty()) {
                         NoteGroup.show(
-                                activity, tag(group), channel, icon, subtitle, tapGroup(group));
+                                context, tag(group), channel, icon, subtitle, tapGroup(group));
                     }
                 });
     }

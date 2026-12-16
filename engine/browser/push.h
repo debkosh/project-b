@@ -14,6 +14,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
+#include "build/build_config.h"
 #include "components/gcm_driver/gcm_app_handler.h"
 #include "components/gcm_driver/instance_id/instance_id.h"
 #include "content/public/browser/push_messaging_service.h"
@@ -54,6 +55,12 @@ class Push : public content::PushMessagingService, public gcm::GCMAppHandler {
   // Ends the subscriptions of sites that may no longer notify, and connects to the service if
   // any is left, for what those are sent from now on and were sent while the app was shut.
   void Check();
+
+#if BUILDFLAG(IS_ANDROID)
+  // Runs ready once the subscriptions are read and the client listens, for the messages Java
+  // has. handled runs as each one is done with: its worker has ended, or none was run.
+  void Listen(base::OnceClosure ready, base::RepeatingClosure handled);
+#endif
 
   // content::PushMessagingService:
   void SubscribeFromDocument(const GURL& origin,
@@ -141,10 +148,14 @@ class Push : public content::PushMessagingService, public gcm::GCMAppHandler {
   // The client of Google's service, made when first needed. It is connected while something
   // holds it: the subscriptions there are, and those being made or ended.
   instance_id::InstanceIDDriver* Client();
+  // A message is done with: Android's app may end (Listen). Nothing elsewhere.
+  void Handled();
   void Hold();
   void Release();
+#if !BUILDFLAG(IS_ANDROID)
   void SocketFactory(
       mojo::PendingReceiver<network::mojom::ProxyResolvingSocketFactory> receiver);
+#endif
 
   const raw_ptr<content::BrowserContext> context_;
   const base::FilePath dir_;
@@ -157,7 +168,11 @@ class Push : public content::PushMessagingService, public gcm::GCMAppHandler {
   // Those the service is being told have ended.
   std::set<std::string> ending_;
   int holds_ = 0;
+#if BUILDFLAG(IS_ANDROID)
+  base::RepeatingClosure handled_;
+#else
   std::unique_ptr<os_crypt_async::OSCryptAsync> crypt_;
+#endif
   std::unique_ptr<gcm::GCMDriver> driver_;
   std::unique_ptr<instance_id::InstanceIDDriver> ids_;
   base::WeakPtrFactory<Push> weak_factory_{this};

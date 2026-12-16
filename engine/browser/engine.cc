@@ -65,8 +65,8 @@
 #include "project_b/engine/android/passkeys_android.h"
 #else
 #include "project_b/engine/browser/passkeys.h"
-#include "project_b/engine/browser/push.h"
 #endif
+#include "project_b/engine/browser/push.h"
 #include "project_b/engine/browser/secure_dns.h"
 #include "project_b/engine/browser/shell_page.h"
 #include "project_b/engine/browser/storage_scope.h"
@@ -430,7 +430,7 @@ void CallClickNotification(const char* id, const char* const* workspaces, size_t
 
 void CallCheckPushes() {
   CheckMainThread();
-#if BUILDFLAG(IS_MAC)  // Where there is one (BrowserContext::GetPushMessagingService).
+#if !BUILDFLAG(IS_LINUX)  // Where there is one (BrowserContext::GetPushMessagingService).
   if (content::BrowserContext* profile = g_engine->browser_context()) {
     static_cast<Push*>(profile->GetPushMessagingService())->Check();
   }
