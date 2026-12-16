@@ -150,6 +150,7 @@ mock() {
     run "a Dev publish keeps the Dev build before it, and a rollback moves only Dev (docs/releasing.md)" python3 tools/release_versions_test.py
     run "the drivers' test certificates: each test name presents its own, and the phone's proxy tunnels only those names (tools/test_certs.py)" python3 -I tools/test_certs.py
     run "the net log reader names each host the engine reached that nobody allowed (tools/net_hosts.py)" python3 -I tools/net_hosts_test.py
+    run "the Android driver tells the shell's renderer from a page's by which started first (tools/drive_android.py)" python3 tools/renderer_order_test.py
     run "the field matching built into the form script is the one recorded (docs/password-autofill.md, Detection)" tools/form-matching.sh check
     run "build the shell" npm --prefix shell run build
     run "every wait for --motion reads the built CSS's .1s as 100ms (shell/src/ui/motion.js)" node tools/motion_read_check.mjs

@@ -122,6 +122,23 @@ The seams:
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
 
+## The driver ended the shell's renderer for the page's, 2026-12-16
+
+- **Seen:** by release, in a gate's run on emu-29: drive_android's
+  a_page_ended_in_the_background failed, the page never loading again back in front, in a part
+  that had not failed before. It held a Stable while the app was looked at for it.
+- **Cause:** the driver took the app's renderer with the lowest pid for the shell's, as the
+  shell's starts first. Android's pids start again from low numbers after 32768, and they did
+  between the shell's renderer, 32612, and the page's, 527. So it ended the shell's, which came
+  back as it should, and the page, never ended, had nothing to load again.
+- **Seam:** tooling and test machines. A pid says which process it is, not when it started.
+- **Fix:** the drive-renderer-order branch. The driver orders the renderers by when each
+  started, from its /proc stat.
+- **Why it was missed:** it only goes wrong when the pids start again in the ten seconds or so
+  between the two, once in tens of thousands of processes on an emulator left running.
+- **Guard:** tools/renderer_order_test.py, with that run's pids, which fails on the old order.
+  It runs in tools/test.sh.
+
 ## A notification clicked after Project B had closed, 2026-12-16
 
 - **Seen:** by the feature session, in its trial of pushes on an emulator: a tap on a site's
