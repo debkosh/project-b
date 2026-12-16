@@ -2385,7 +2385,6 @@ the item's partition list before and after the update.
   notification instead of asking why the tap went wrong.
 - **Seam:** any test change that removes a condition a person also meets (a second
   notification, an update bar, a banner) to make a part pass.
-- **Fix:** notification-groups, in the entry above; page_notifications and
-  two_downloads_in_the_shade show two at once.
+- **Fix:** the entry above; drive_android's `groups_in_the_shade` shows two at once.
 - **Guard:** a test change that steers around app behaviour a person would meet is raised to
   the orchestrator as a bug the same day, with the evidence, before or with the workaround.
