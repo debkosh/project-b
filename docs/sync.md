@@ -221,14 +221,18 @@ given with no token is itself what lets a device in.
 **A server to start with.** Decided 2026-11-23, the owner: "the browser should prefill our
 address and also guide the users to create a sync bucket from our service from the browser
 itself.. currently someone just installing the browser cannot find synckosh service". The
-set-up opens with Server address filled with `https://memd.debkosh.com/sync`
+set-up opens with Server address filled with `https://synckosh.debkosh.com/sync`
 (`links.SyncServer`), there to be changed to any other server's, and offers **Get a free sync
-bucket**, which opens `https://memd.debkosh.com/synckosh` (`links.SyncBucket`) in a tab. That
+bucket**, which opens `https://synckosh.debkosh.com` (`links.SyncBucket`) in a tab. That
 page makes a bucket and its Open in Project B comes back as the deep link. Nothing goes to
 that server before Connect, as with any other. The dev server answers for that address itself
 (`core/cmd/dev/syncserver.go`), so no test reaches it.
 
-**The deep link** the memd page offers is
+The server was at `https://memd.debkosh.com/sync` until 2026-12-16 (`links.SyncServerBefore`).
+That address still reaches the same buckets, so a device that saved it goes on syncing with it
+as it is, and the set-up takes it for ours: with no token it offers the free bucket too.
+
+**The deep link** that page offers is
 
 ```
 project-b://sync?address=<the https address, percent-encoded>
@@ -523,7 +527,7 @@ picture, light and dark, desktop and phone, is made by `shell/e2e/sync.cjs` unde
   afresh (`syncStartFresh`) before it connects.
 - **Setting up is one Dialog** whose title follows the step:
   - **Set up sync:** "Sync through your own server, or try ours.", then muted
-    "memd.debkosh.com is free to try. It can't read your data, and you can host your own.", and
+    "synckosh.debkosh.com is free to try. It can't read your data, and you can host your own.", and
     under it the button Get a free sync bucket, which opens that server's page in a tab and
     closes the Dialog. Server address, filled with the server to start with, the focus in it,
     and Token ("Only if your server gave you one"). The token is hidden as it is typed, with Show and Hide at the field's
