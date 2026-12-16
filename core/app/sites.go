@@ -241,12 +241,31 @@ func (a *App) NotificationShown(n engine.Notification) bool {
 		a.notified = map[string]string{}
 	}
 	a.notified[n.ID] = n.Page
-	host := n.Origin
-	if u, err := url.Parse(n.Origin); err == nil && u.Hostname() != "" {
-		host = sites.Name(u.Hostname())
-	}
-	a.System.ShowNotification(system.Notification{ID: n.ID, Group: n.Origin, Title: n.Title, Subtitle: host, Body: n.Body})
+	a.System.ShowNotification(system.Notification{ID: n.ID, Group: n.Origin, Title: n.Title, Subtitle: hostShown(n.Origin), Body: n.Body})
 	return true
+}
+
+// hostShown is the host of a site's origin as a notification names it.
+func hostShown(origin string) string {
+	if u, err := url.Parse(origin); err == nil && u.Hostname() != "" {
+		return sites.Name(u.Hostname())
+	}
+	return origin
+}
+
+// silentNote begins the id of the app's own notification about a site's silent pushes; the
+// site's origin follows, for a click that starts the app.
+const silentNote = "silent-pushes:"
+
+// SilentPushes tells the person that a site runs unseen; a click opens its page in Settings,
+// Sites, where its notifications can be blocked, which ends its pushes.
+func (a *App) SilentPushes(origin string) {
+	a.System.ShowNotification(system.Notification{
+		ID:    silentNote + origin,
+		Group: "silent-pushes",
+		Title: hostShown(origin) + " is working in the background",
+		Body:  "It was sent three messages and showed you nothing. Open its settings to stop it.",
+	})
 }
 
 // NotificationClosed takes a notification its page or service worker closed off the system,

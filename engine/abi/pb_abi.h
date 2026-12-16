@@ -261,6 +261,8 @@ typedef enum PBEvent {
                                         // its app's badge, or a service worker's scope, i: 1
                                         // for a worker, i: the count, -1 for a badge with no
                                         // number, 0 for none
+  PB_EVENT_SILENT_PUSHES = 94,          // s: the origin of a site sent three pushes in a row
+                                        // that showed the person nothing
   PB_EVENT_PAGE_MESSAGE = 23,           // i: tab, s: the page's name ("settings",
                                         // "history", "bookmarks", "downloads", "report",
                                         // "welcome"), s: json, from the page of ours
