@@ -11,7 +11,6 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.PathUtils;
 import org.chromium.base.library_loader.LibraryLoader;
 import org.chromium.base.library_loader.LibraryProcessType;
-import org.chromium.net.NetworkChangeNotifier;
 import org.chromium.ui.accessibility.AccessibilityState;
 import org.chromium.ui.accessibility.ApplicationStatusAccessibilityStateVisibilityManager;
 
@@ -60,8 +59,6 @@ public final class BrowserApplication extends Application {
     public void onCreate() {
         super.onCreate();
         if (isMainProcess()) {
-            NetworkChangeNotifier.init();
-            NetworkChangeNotifier.setAutoDetectConnectivityState(true);
             // Chromium learns which accessibility services run, a screen reader such as
             // TalkBack among them, once at its first question unless the embedder registers
             // these first, as Chrome does at start. Without them pages never get the screen
