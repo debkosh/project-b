@@ -199,6 +199,8 @@ class Engine {
   void SetQuitErasure(std::vector<std::string> workspaces, Erasure erasure);
   // A workspace's storage: the profile's own for "", null before the profile is open.
   content::StoragePartition* PartitionFor(const std::string& workspace);
+  // Fires a notification's click event, for a site in any of workspaces.
+  void ClickNotification(const std::string& id, const std::vector<std::string>& workspaces);
   // Counts what a workspace's storage holds, by host, for PB_EVENT_SITE_DATA.
   void ListSiteData(const std::string& workspace);
   void CloseTab(int64_t tab);

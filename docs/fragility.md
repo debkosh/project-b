@@ -117,6 +117,31 @@ The seams:
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
   come hours apart, and a release's file is deleted before its next is uploaded. Two so far:
   block lists three days old, a new profile an hour without block lists.
+- **What the system keeps longer than the app.** A notification the app puts on the system is
+  still there after the app has ended, and a press on it starts the app again: what it needs
+  has to be on disk, not in the run that showed it. One so far: a notification clicked after
+  Project B had closed.
+
+## A notification clicked after Project B had closed, 2026-12-16
+
+- **Seen:** by the feature session, in its trial of pushes on an emulator: a tap on a site's
+  notification, the app having ended since it was shown, opened Project B and not the site's
+  page. Ordinary alerts had it from their first day, on a Mac too.
+- **Cause:** Go and the engine each kept a list of the notifications shown, in memory, and
+  dropped a click on one not in it. A new run's lists are empty. Content had kept the
+  notification, with its service worker, in the profile all along.
+- **Seam:** what the system keeps longer than the app.
+- **Found with it:** a site that tags its notifications gives them one id in every workspace it
+  is open in, so a click could reach the same site in the wrong one, with another login.
+- **Fix:** the late-taps branch. Go passes every click on, with the workspaces' ids, and the
+  engine reads the site from the notification's own id and asks each workspace's storage when
+  it kept it: the newest gets the click, as the system shows the last one. One a page showed
+  itself, with no service worker, has no page left to hear it, so its click starts the app alone.
+- **Why it was missed:** every check clicked a notification with the app that showed it still
+  running, and the design said where a click goes but not what happens after the app has ended.
+- **Guard:** drive_android's alerts_after_the_app, in Main and in Work with one tag, and
+  check.py's alerts, after a quit; sites_test.go's
+  TestANotificationOfAnEarlierRunIsClickedAndClosed.
 
 ## Clear cookies when the app quits cleared nothing with Main alone, 2026-12-16
 

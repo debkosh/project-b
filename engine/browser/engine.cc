@@ -432,9 +432,9 @@ void CallExitPageFullScreen(int64_t tab) {
   }
 }
 
-void CallClickNotification(const char* id) {
+void CallClickNotification(const char* id, const char* const* workspaces, size_t count) {
   CheckMainThread();
-  Notifications::Click(id);
+  g_engine->ClickNotification(id, ListOf(workspaces, count));
 }
 
 void CallAnswerPermission(uint32_t request, const int32_t* statuses, size_t count) {
@@ -1386,6 +1386,16 @@ content::StoragePartition* Engine::PartitionFor(const std::string& workspace) {
   return workspace.empty() ? browser_context_->GetDefaultStoragePartition()
                            : browser_context_->GetStoragePartition(
                                  PartitionOf(browser_context_, workspace));
+}
+
+void Engine::ClickNotification(const std::string& id,
+                               const std::vector<std::string>& workspaces) {
+  std::vector<content::StoragePartition*> partitions;
+  for (const std::string& workspace : workspaces) {
+    partitions.push_back(PartitionFor(workspace));
+  }
+  static_cast<Notifications*>(browser_context_->GetPlatformNotificationService())
+      ->Click(id, partitions);
 }
 
 void Engine::ListSiteData(const std::string& workspace) {

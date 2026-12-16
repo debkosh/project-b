@@ -1,6 +1,8 @@
 package app_test
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"testing"
@@ -99,18 +101,34 @@ func TestANotificationShowsOnceItsSiteMayAndItsClickBringsItsTabForward(t *testi
 	r.waitFor(func(m map[string]any) bool { return m["t"] == "tabs" && m["active"] != float64(1) })
 	r.sys.Click("after")
 	r.waitFor(func(m map[string]any) bool { return m["t"] == "tabs" && m["active"] == float64(1) })
-	if got := r.e.NotificationsClicked(); !reflect.DeepEqual(got, []string{"after"}) {
-		t.Fatalf("the page heard clicks on %v", got)
-	}
-	// A second click on it, from the system, is no one's: the first took it.
-	r.sys.Click("after")
-	r.e.Settle()
-	if got := r.e.NotificationsClicked(); len(got) != 1 {
+	if got := r.e.NotificationsClicked(); !reflect.DeepEqual(got, []mockengine.NotificationClick{{ID: "after", Workspaces: []string{""}}}) {
 		t.Fatalf("the page heard clicks on %v", got)
 	}
 }
 
-// A notification its page closes leaves the system, and a click that comes late does nothing.
+// A notification can outlast the run that showed it, and a click on it starts the app: the
+// engine gets the click, with every workspace it may be from, and what its site closes leaves
+// the system.
+func TestANotificationOfAnEarlierRunIsClickedAndClosed(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "workspaces.json"), []byte(`{"version":2,"workspaces":[{"id":"","name":"Main","color":"#3470d0"},{"id":"0a1b2c3d","name":"Work","color":"#c2410c"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := start(t, dir)
+	defer r.stop()
+	const id = "p#https://chat.test/#1room"
+	r.sys.Click(id)
+	r.e.Settle()
+	if got := r.e.NotificationsClicked(); !reflect.DeepEqual(got, []mockengine.NotificationClick{{ID: id, Workspaces: []string{"", "0a1b2c3d"}}}) {
+		t.Fatalf("the engine got clicks on %v", got)
+	}
+	r.main(func() { r.a.NotificationClosed(id) })
+	if got := r.sys.Removed(); !reflect.DeepEqual(got, []string{id}) {
+		t.Fatalf("removed %v", got)
+	}
+}
+
+// A notification its page closes leaves the system.
 func TestANotificationThePageClosesLeavesTheSystem(t *testing.T) {
 	r := start(t, t.TempDir())
 	defer r.stop()
@@ -124,10 +142,5 @@ func TestANotificationThePageClosesLeavesTheSystem(t *testing.T) {
 	r.e.Settle()
 	if got := r.sys.Removed(); !reflect.DeepEqual(got, []string{"n1"}) {
 		t.Fatalf("removed %v", got)
-	}
-	r.sys.Click("n1")
-	r.e.Settle()
-	if got := r.e.NotificationsClicked(); len(got) != 0 {
-		t.Fatalf("the page heard clicks on %v", got)
 	}
 }

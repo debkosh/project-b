@@ -4,16 +4,19 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
 #include "content/public/browser/platform_notification_service.h"
 #include "content/public/browser/storage_partition_config.h"
 #include "url/gurl.h"
 
 namespace content {
 class BrowserContext;
+class StoragePartition;
 }
 
 namespace project_b {
@@ -29,9 +32,10 @@ class Notifications : public content::PlatformNotificationService {
   Notifications& operator=(const Notifications&) = delete;
   ~Notifications() override;
 
-  // A click on a notification a page showed, by its id, in whichever profile showed it:
-  // fires the page's click event. One clicked, closed or gone is ignored.
-  static void Click(const std::string& id);
+  // A click on a notification a site showed, by its id: fires the page's click event, or its
+  // service worker's, in this run's or an earlier one's. partitions are every workspace's. One
+  // closed or gone is ignored.
+  void Click(const std::string& id, const std::vector<content::StoragePartition*>& partitions);
 
   void DisplayNotification(
       const std::string& notification_id,
@@ -59,12 +63,6 @@ class Notifications : public content::PlatformNotificationService {
       const content::NotificationDatabaseData& data) override;
 
  private:
-  // One shown: its origin, and whether a service worker shows it.
-  struct Shown {
-    GURL origin;
-    bool persistent;
-  };
-
   // Asks Go, which shows it on the system, then fires the page's show event.
   void Show(const std::string& id,
             const GURL& origin,
@@ -72,13 +70,15 @@ class Notifications : public content::PlatformNotificationService {
             const blink::PlatformNotificationData& data,
             bool persistent);
 
-  // Fires a service worker's click event in the last of left that has the notification.
-  void ClickIn(std::vector<content::StoragePartitionConfig> left,
-               const std::string& id,
-               const GURL& origin);
+  // When a workspace's storage last had a notification, null for never.
+  using Kept = std::pair<base::Time, content::StoragePartitionConfig>;
+
+  // Fires a service worker's click event in the workspace that showed it last.
+  void ClickNewest(const std::string& id, const GURL& site, std::vector<Kept> kept);
 
   raw_ptr<content::BrowserContext> context_;
-  std::map<std::string, Shown> shown_;
+  // This run's, each by its id, with its site.
+  std::map<std::string, GURL> shown_;
   int64_t next_persistent_id_;
   base::WeakPtrFactory<Notifications> weak_factory_{this};
 };

@@ -1,18 +1,21 @@
 #include "project_b/engine/browser/notifications.h"
 
+#include <algorithm>
 #include <set>
+#include <string_view>
 #include <utility>
 
+#include "base/barrier_callback.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
-#include "base/no_destructor.h"
+#include "base/strings/string_split.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/notification_event_dispatcher.h"
+#include "content/public/browser/platform_notification_context.h"
 #include "content/public/browser/storage_partition.h"
-#include "content/public/common/persistent_notification_status.h"
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/browser/hooks.h"
 #include "project_b/engine/browser/storage_scope.h"
@@ -23,10 +26,13 @@ namespace project_b {
 
 namespace {
 
-// Every profile's, to find the one that showed the notification a click is for.
-std::set<Notifications*>& Live() {
-  static base::NoDestructor<std::set<Notifications*>> live;
-  return *live;
+// The site of a service worker's notification, which content's id for it names:
+// "p#<origin>#...". A page's own starts with "n" and has none here: the page that would hear its
+// click may be gone.
+GURL WorkersSite(const std::string& id) {
+  const std::vector<std::string_view> parts =
+      base::SplitStringPiece(id, "#", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
+  return parts.size() > 2 && parts[0] == "p" ? GURL(parts[1]) : GURL();
 }
 
 }  // namespace
@@ -35,13 +41,9 @@ std::set<Notifications*>& Live() {
 // runs: starting from the time keeps a new run's clear of an earlier one's.
 Notifications::Notifications(content::BrowserContext* context)
     : context_(context),
-      next_persistent_id_(base::Time::Now().InMillisecondsSinceUnixEpoch()) {
-  Live().insert(this);
-}
+      next_persistent_id_(base::Time::Now().InMillisecondsSinceUnixEpoch()) {}
 
-Notifications::~Notifications() {
-  Live().erase(this);
-}
+Notifications::~Notifications() = default;
 
 void Notifications::Show(const std::string& id,
                          const GURL& origin,
@@ -61,59 +63,53 @@ void Notifications::Show(const std::string& id,
   if (!hooks::Ask(PB_EVENT_NOTIFICATION_SHOW, args, &show) || !show.i) {
     return;
   }
-  shown_[id] = {origin, persistent};
+  shown_[id] = origin;
   if (!persistent) {
     content::NotificationEventDispatcher::GetInstance()
         ->DispatchNonPersistentShowEvent(id);
   }
 }
 
-// static
-void Notifications::Click(const std::string& id) {
-  for (Notifications* owner : Live()) {
-    auto it = owner->shown_.find(id);
-    if (it == owner->shown_.end()) {
-      continue;
-    }
-    Shown shown = it->second;
-    owner->shown_.erase(it);
-    auto* dispatcher = content::NotificationEventDispatcher::GetInstance();
-    if (shown.persistent) {
-      std::vector<content::StoragePartitionConfig> partitions;
-      owner->context_->ForEachLoadedStoragePartition(
-          [&](content::StoragePartition* p) { partitions.push_back(p->GetConfig()); });
-      owner->ClickIn(std::move(partitions), id, shown.origin);
-    } else {
-      dispatcher->DispatchNonPersistentClickEvent(id, base::DoNothing());
-    }
+// A service worker's is found by its id alone: the notification may be an earlier run's, left on
+// the system when the app ended. Content keeps it in the database of the workspace that showed
+// it, without saying which, and a site that tags its notifications uses one id in every workspace
+// it is open in. The system shows the last of them, so the newest is the one clicked.
+void Notifications::Click(const std::string& id,
+                          const std::vector<content::StoragePartition*>& partitions) {
+  shown_.erase(id);
+  const GURL site = WorkersSite(id);
+  if (!site.is_valid()) {
+    content::NotificationEventDispatcher::GetInstance()->DispatchNonPersistentClickEvent(
+        id, base::DoNothing());
     return;
+  }
+  const auto found = base::BarrierCallback<Kept>(
+      partitions.size(),
+      base::BindOnce(&Notifications::ClickNewest, weak_factory_.GetWeakPtr(), id, site));
+  for (content::StoragePartition* partition : partitions) {
+    partition->GetPlatformNotificationContext()->ReadNotificationDataAndRecordInteraction(
+        id, site, content::PlatformNotificationContext::Interaction::NONE,
+        base::BindOnce(
+            [](const content::StoragePartitionConfig& in, bool has,
+               const content::NotificationDatabaseData& data) {
+              return Kept(has ? data.creation_time_millis : base::Time(), in);
+            },
+            partition->GetConfig())
+            .Then(found));
   }
 }
 
-// Content doesn't say which workspace's service worker shows a notification, and keeps it in that
-// workspace's database, by an id no other one has (next_persistent_id_): the others answer that
-// they have none.
-void Notifications::ClickIn(std::vector<content::StoragePartitionConfig> left,
-                            const std::string& id,
-                            const GURL& origin) {
-  if (left.empty()) {
+void Notifications::ClickNewest(const std::string& id,
+                                const GURL& site,
+                                std::vector<Kept> kept) {
+  const Kept& newest = *std::ranges::max_element(kept, {}, &Kept::first);
+  if (newest.first.is_null()) {
     LOG(WARNING) << "notifications: no service worker's is " << id;
     return;
   }
-  const content::StoragePartitionConfig partition = left.back();
-  left.pop_back();
-  StorageScope scope(partition);
+  StorageScope scope(newest.second);
   content::NotificationEventDispatcher::GetInstance()->DispatchNotificationClickEvent(
-      context_, id, origin, std::nullopt, std::nullopt,
-      base::BindOnce(
-          [](base::WeakPtr<Notifications> self,
-             std::vector<content::StoragePartitionConfig> left, const std::string& id,
-             const GURL& origin, content::PersistentNotificationStatus status) {
-            if (self && status == content::PersistentNotificationStatus::kDatabaseError) {
-              self->ClickIn(std::move(left), id, origin);
-            }
-          },
-          weak_factory_.GetWeakPtr(), std::move(left), id, origin));
+      context_, id, site, std::nullopt, std::nullopt, base::DoNothing());
 }
 
 void Notifications::DisplayNotification(
@@ -135,11 +131,11 @@ void Notifications::DisplayPersistentNotification(
 }
 
 void Notifications::CloseNotification(const std::string& notification_id) {
-  if (shown_.erase(notification_id)) {
-    hooks::Args args;
-    args.Str(notification_id);
-    hooks::Fire(PB_EVENT_NOTIFICATION_CLOSED, args);
-  }
+  shown_.erase(notification_id);
+  // One of an earlier run's may still be on the system.
+  hooks::Args args;
+  args.Str(notification_id);
+  hooks::Fire(PB_EVENT_NOTIFICATION_CLOSED, args);
 }
 
 void Notifications::ClosePersistentNotification(
@@ -150,7 +146,7 @@ void Notifications::ClosePersistentNotification(
 void Notifications::GetDisplayedNotifications(
     DisplayedNotificationsCallback callback) {
   std::set<std::string> ids;
-  for (const auto& [id, shown] : shown_) {
+  for (const auto& [id, site] : shown_) {
     ids.insert(id);
   }
   std::move(callback).Run(std::move(ids), false);
@@ -160,8 +156,8 @@ void Notifications::GetDisplayedNotificationsForOrigin(
     const GURL& origin,
     DisplayedNotificationsCallback callback) {
   std::set<std::string> ids;
-  for (const auto& [id, shown] : shown_) {
-    if (url::IsSameOriginWith(shown.origin, origin)) {
+  for (const auto& [id, site] : shown_) {
+    if (url::IsSameOriginWith(site, origin)) {
       ids.insert(id);
     }
   }
