@@ -375,6 +375,10 @@ PAGES["/popups"] = ("<title>Popups</title><button id=tap style='display:block;wi
                     "setTimeout(() => window.open('/popped-untapped'), 300)</script>")
 PAGES["/popped-tapped"] = "<title>Popped</title><p>popped"
 PAGES["/popped-untapped"] = "<title>Popped</title><p>popped"
+# A page that says whether it hears it is online, as it loads and at each change.
+PAGES["/online"] = ("<title>Online</title><p>online</p><script>"
+                    "const say = (w) => fetch('/said?' + w + '=' + navigator.onLine);"
+                    "say('online-load'); ononline = onoffline = () => say('online-change');</script>")
 # A page with unsaved work: its beforeunload asks before it goes, once a person has used it.
 PAGES["/unsaved"] = ("<title>Unsaved</title><style>button{display:block;width:100%;height:60vh;font-size:40px}</style>"
                      "<button id=w>unsaved work</button><script>"
@@ -4424,6 +4428,46 @@ def logs_for_a_companion():
     check("adb's shell user is refused the logs", "Permission Denial" in shell and "timeline.log" not in shell, shell[:200])
 
 
+def pages_hear_the_network():
+    """A page's navigator.onLine is the phone's: true on a plain start, and on one whose process
+    Android had started in the background, with its network held back; false as the phone loses
+    its networks, true as they come back. With no notifier named for Android it was false on
+    every start (docs/fragility.md, "Every page on a phone heard it was offline")."""
+    def loads(when):
+        served.clear()
+        go(BASE + "/online")
+        said = asked("/said?online-load=", 20)
+        check("a page hears it is online, %s" % when, "/said?online-load=true" in served, "%s; %s" % (said, served[-4:]))
+    def changes(to):
+        return until(lambda: [s for s in served if s.startswith("/said?online-change=")][-1:] == ["/said?online-change=" + to], 40)
+    # What the phone itself says, so a device with no network fails as that, not as the app.
+    check("the device has a network", "Active default network: none" not in adb("shell", "dumpsys", "connectivity"))
+    launch()
+    loads("the app started by a person")
+    try:
+        served.clear()
+        for radio in ("wifi", "data"):
+            adb("shell", "svc", radio, "disable")
+        check("with the phone's networks off, the page hears it is offline", changes("false"), served[-4:])
+        served.clear()
+    finally:
+        for radio in ("data", "wifi"):
+            adb("shell", "svc", radio, "enable")
+    check("and online as they come back", changes("true"), served[-4:])
+    # The logs provider, read as a companion app reads it, starts the process with no screen.
+    adb("shell", "am", "force-stop", PACKAGE)
+    until(lambda: PACKAGE + "_zygote" not in adb("shell", "ps", "-A", "-o", "NAME"))
+    adb("shell", "content", "read", "--uri", "content://%s.logs/list" % PACKAGE)
+    before = adb("shell", "pidof", PACKAGE).strip()
+    # Android holds back a background app's network a few seconds after it goes there.
+    time.sleep(10)
+    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/" + ACTIVITY, "--ez", "skip-welcome", "true")
+    see("shell", timeout=60, label="Menu")
+    now = adb("shell", "pidof", PACKAGE).strip()
+    check("the app opens in the process a read of its logs started", before != "" and now == before, "%r then %r" % (before, now))
+    loads("its process started in the background")
+
+
 def local_network_asks():
     """A secure public page reaching this device asks first, as Chrome's local network access
     does (docs/local-network.md), in both Mobile shells, the web one and the native one. The
@@ -5590,7 +5634,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, logs_for_a_companion)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print("--- part " + part.__name__, flush=True)
