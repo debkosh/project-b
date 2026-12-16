@@ -6,8 +6,9 @@ browser's windows kept while only an app is open, Settings, Apps, the Mac's icon
 its Dock icon. Its Go tests pass, and `tools/check_web_apps.py` passed on the real Mac app on
 2026-12-15, and `tools/vm/check.py webapps` with the packaged app in the VM the same day: the
 question, the icon in Applications, the Dock's count, and Settings, Apps. Push on a Mac is written, and
-`tools/check_push.py` passed on the real app that day. Not written yet: the icon on Linux and
-Android, and push there. Until Linux and Android have the icon, no page there offers to install, and
+`tools/check_push.py` passed on the real app that day. Push on Android is written, and
+`tools/drive_android.py pushes` passed on Android 10, 14 and 17 emulators by 2026-12-17. Not written yet: the
+icon on Linux and Android, and push on Linux. Until Linux and Android have the icon, no page there offers to install, and
 Settings has no Apps. The owner asked for PWA support ("we need pwa support"), with few browser
 features in an app's window and all of what makes an app useful: alerts, push and badges.
 
@@ -180,8 +181,13 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
   background, whose click opens its page in Settings, Sites. Anything shown starts the count
   again. Chrome shows its own sooner, after a budget kept in its browser layer. Content's count of
   a worker's visible notifications is no help: it keeps one the person swiped away for days.
-- **Open: Android.** It goes through Play Services, which wakes a closed app, and ours can start
-  only with its screen.
+- **On Android** Google Play services registers a site and brings its pushes, also to a closed
+  app: `PushReceiver` starts Go and content with no window, the push goes to its worker, and the
+  app ends again. Opened meanwhile, it shows its window as any start does. Swiped away while a
+  push is handled, the app loses that push: Android ends the worker's process at once (found
+  2026-12-16, on Android 14). A phone without Play
+  services gets no push. `tools/drive_android.py pushes` sends real ones; it runs only when named.
+  It has no check yet of the hosts the app reaches, as the Mac's run has (`tools/net_hosts.py`).
 
 **Badges.** Content hands a page's or a service worker's count to the engine's `BadgeService`
 (`engine/browser/badges.cc`), which tells Go the workspace, the address and the count
@@ -220,7 +226,7 @@ who refused Project B's notifications sees no count until they allow them in Sys
   site's server. It may reach Google's two push hosts, and any other part that does fails
   (docs/testing.md). `tools/vm/check.py push` has the packaged app show a push's notification, and
   a real click on it opens the page its service worker asks for, in the site's workspace, for
-  Main and for another.
+  Main and for another. On Android `tools/drive_android.py pushes`, by name alone.
 
 ## Order
 
