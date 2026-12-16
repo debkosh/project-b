@@ -568,9 +568,11 @@
     "name": "Push messages",
     "api": "PushManager.subscribe()",
     "delegate": "BrowserContext::GetPushMessagingService",
-    "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
-    "why": "No push service: Chrome's rides Google's",
-    "needs": ["delegate", "go-manager"]
+    "status": {"mac": "works", "linux": "quiet", "android": "quiet"},
+    "why": "A site the person lets notify gets pushes through Google's service, as in Chrome. Linux's and Android's are not done: subscribing rejects",
+    "needs": ["delegate", "go-manager"],
+    "owner": "engine/browser/push.cc:Push",
+    "test": ["check:a site subscribes in two workspaces", "check:a click on it opens the page its service worker asks for, in the site's workspace"]
   },
   {
     "id": "background-sync",
