@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -163,14 +164,13 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         }
         grid.removeAllViews()
         if (listed) {
-            // The rows on one rounded surface, a hairline between each.
+            // The rows make one rounded surface, each with its own part of it and the hairline
+            // under it, so a lifted one leaves the plain background, as the web's does.
             val box = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                background = rounded(palette.surface, dpf(12))
                 clipChildren = false
             }
             for ((i, item) in items.withIndex()) {
-                if (i > 0) box.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 1))
                 // The first row's top corners and the last's bottom ones are the surface's, 12dp.
                 // An outline rounds all four or none, so it runs past an edge that stays square.
                 val past = dpf(12).toInt()
@@ -179,7 +179,7 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
                         outline.setRoundRect(0, if (i == 0) 0 else -past, view.width, view.height + if (i == items.lastIndex) 0 else past, dpf(12))
                 }
                 item.clipToOutline = true
-                box.addView(item, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
+                box.addView(item, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48) + if (i == items.lastIndex) 0 else 1))
             }
             grid.addView(box, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
             return
@@ -276,7 +276,7 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
     }
 
     // A row of the list: 48dp, with a 3dp mark on its start edge, the accent for the active
-    // tab or a group's colour.
+    // tab or a group's colour, and a hairline along its foot, but for the last.
     private fun row(palette: Palette, edge: Int?): LinearLayout =
         object : LinearLayout(context) {
             private val bar = Paint()
@@ -286,6 +286,10 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
                     bar.color = edge
                     canvas.drawRect(0f, 0f, dpf(3), height.toFloat(), bar)
                 }
+                val list = parent as? ViewGroup ?: return
+                if (list.getChildAt(list.childCount - 1) === this) return
+                bar.color = palette.line
+                canvas.drawRect(0f, height - 1f, width.toFloat(), height.toFloat(), bar)
             }
         }.apply {
             orientation = LinearLayout.HORIZONTAL
