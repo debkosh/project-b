@@ -408,9 +408,10 @@ type Engine interface {
 	// ExitPageFullScreen takes a tab's page out of full screen, as its own
 	// exitFullscreen() would; PageFullScreen follows.
 	ExitPageFullScreen(tab TabID)
-	// ClickNotification fires the page's click event for a notification it showed, as the
-	// person's click on it on the system does, which reaches the app first (core/system).
-	ClickNotification(id string)
+	// ClickNotification fires the click event of a notification a page or its service worker
+	// showed, as the person's click on it on the system does, which reaches the app first
+	// (core/system). A service worker's may be an earlier run's, shown from any of workspaces.
+	ClickNotification(id string, workspaces []string)
 	// AnswerPermission answers a page's PermissionRequested, one status for each of its
 	// kinds, in their order.
 	AnswerPermission(id PermissionID, statuses []PermissionStatus)

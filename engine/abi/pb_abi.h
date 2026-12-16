@@ -604,10 +604,11 @@ typedef struct PBEngineCalls {
   void (*capture_thumbnail)(int64_t tab, int32_t max_width);
   // Takes a tab's page out of full screen, as its own exitFullscreen() would.
   void (*exit_page_full_screen)(int64_t tab);
-  // Fires the page's click event for a notification it showed, as the person's click on it
-  // does, which reaches Go from the system first. One clicked, closed or gone is ignored, as
-  // is any on a phone, which shows none of a page's.
-  void (*click_notification)(const char* id);
+  // Fires the click event of a notification a page or its service worker showed, as the
+  // person's click on it does, which reaches Go from the system first. A service worker's may
+  // be an earlier run's: it is looked for in each of the count workspaces, "" being the
+  // profile's own storage. One closed or gone is ignored.
+  void (*click_notification)(const char* id, const char* const* workspaces, size_t count);
   // Answers PB_EVENT_PERMISSION_REQUEST: a PBPermissionStatus for each of its kinds, in
   // their order. A request answered already, or whose page has gone, is ignored.
   void (*answer_permission)(uint32_t request, const int32_t* statuses, size_t count);

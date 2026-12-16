@@ -20,8 +20,8 @@ type PermissionAnswer struct {
 
 type permissionLog struct {
 	mu sync.Mutex
-	// clicked is the notifications whose click the app fired in their page, by id.
-	clicked []string
+	// clicked is the notifications whose click the app fired.
+	clicked []NotificationClick
 	last    engine.PermissionID
 	kinds   map[engine.PermissionID][]string
 	answers []PermissionAnswer
@@ -77,17 +77,24 @@ func (e *Engine) showNotification(tab engine.TabID, id string) {
 	e.listener.NotificationShown(engine.Notification{ID: id, Origin: origin, Page: t.current, Title: id})
 }
 
-// ClickNotification records the page's click event, fired as the app asked.
-func (e *Engine) ClickNotification(id string) {
+// NotificationClick is a click event the app had fired: the notification's, and the workspaces
+// it may be from.
+type NotificationClick struct {
+	ID         string
+	Workspaces []string
+}
+
+// ClickNotification records the click event, fired as the app asked.
+func (e *Engine) ClickNotification(id string, workspaces []string) {
 	e.perms.mu.Lock()
 	defer e.perms.mu.Unlock()
-	e.perms.clicked = append(e.perms.clicked, id)
+	e.perms.clicked = append(e.perms.clicked, NotificationClick{id, workspaces})
 }
 
 // NotificationsClicked is every notification whose click the app fired, in order. Any
 // goroutine.
-func (e *Engine) NotificationsClicked() []string {
+func (e *Engine) NotificationsClicked() []NotificationClick {
 	e.perms.mu.Lock()
 	defer e.perms.mu.Unlock()
-	return append([]string{}, e.perms.clicked...)
+	return append([]NotificationClick{}, e.perms.clicked...)
 }

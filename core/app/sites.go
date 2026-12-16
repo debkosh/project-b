@@ -249,11 +249,9 @@ func (a *App) NotificationShown(n engine.Notification) bool {
 	return true
 }
 
-// NotificationClosed takes a notification its page closed off the system.
+// NotificationClosed takes a notification its page or service worker closed off the system,
+// where one of an earlier run's may still be.
 func (a *App) NotificationClosed(id string) {
-	if _, ok := a.notified[id]; !ok {
-		return
-	}
 	delete(a.notified, id)
 	a.System.RemoveNotification(id)
 }
@@ -261,14 +259,12 @@ func (a *App) NotificationClosed(id string) {
 // notificationClicked is a click on a notification the system showed: e fires the page's
 // click event, then the tab that showed it comes to the front, the one at its page's address,
 // or else the first on its site. A service worker's has no page; its own click handler opens
-// one, as the web does it.
+// one, as the web does it, also when the notification is an earlier run's and its click started
+// the app.
 func (a *App) notificationClicked(e engine.Engine, id string) {
-	page, ok := a.notified[id]
-	if !ok {
-		return
-	}
-	e.ClickNotification(id)
+	page := a.notified[id]
 	delete(a.notified, id)
+	e.ClickNotification(id, a.storageIDs())
 	if page == "" {
 		return
 	}
