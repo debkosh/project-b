@@ -67,10 +67,8 @@ class BrowserContext : public content::BrowserContext {
   std::unique_ptr<client_hints::InMemoryClientHintsControllerDelegate> client_hints_;
   // A profile's notifications, made when content first asks.
   std::unique_ptr<Notifications> notifications_;
-#if !BUILDFLAG(IS_ANDROID)
-  // The pushes a profile's sites are sent, made when content first asks or at start_push.
+  // The pushes a profile's sites are sent, made when content first asks or at check_pushes.
   std::unique_ptr<Push> push_;
-#endif
 };
 
 }  // namespace project_b

@@ -21,6 +21,7 @@ char* PBCopyDir(void);
 void PBStart(const PBEngineCalls* calls,
              const char* blocked_hosts,
              int skip_welcome);
+void PBOpen(void);
 void PBStop(void);
 void PBRunPosted(void);
 int PBHook(int32_t hook, const PBValue* args, size_t count, PBValue* result);

@@ -132,6 +132,7 @@ JNIEXPORT jlong JNICALL Java_dev_projectb_browser_GoCore_table(JNIEnv* env, jcla
   static const PBGoCalls go = {
       .copy_dir = PBCopyDir,
       .start = PBStart,
+      .open = PBOpen,
       .stop = PBStop,
       .run_posted = PBRunPosted,
       .hook = PBHook,

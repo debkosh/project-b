@@ -34,7 +34,7 @@ final class Secret {
      */
     static synchronized byte[] get(String name, boolean create) throws Exception {
         String alias = name.toLowerCase(java.util.Locale.ROOT).replace(' ', '_') + "_device_key";
-        File file = new File(OsKit.activity().getApplicationContext().getFilesDir(), FILE);
+        File file = new File(OsKit.context().getApplicationContext().getFilesDir(), FILE);
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
         SecretKey wrap = (SecretKey) store.getKey(alias, null);

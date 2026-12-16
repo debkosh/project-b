@@ -32,6 +32,7 @@ generate_jni("jni_headers") {
     "java/dev/projectb/browser/ExitReasons.java",
     "java/dev/projectb/browser/Passkeys.java",
     "java/dev/projectb/browser/Printing.java",
+    "java/dev/projectb/browser/Pushes.java",
   ]
 }
 
@@ -45,6 +46,7 @@ source_set("browser") {
               "passkeys_android.cc",
               "passkeys_android.h",
               "printing_android.cc",
+              "push_android.cc",
               "window_android.cc",
             ]
   deps = [
@@ -80,9 +82,12 @@ source_set("browser") {
     "//components/embedder_support:user_agent",
     "//components/client_hints/browser:in_memory",
     "//components/embedder_support/android:web_contents_delegate",
+    "//components/gcm_driver",
+    "//components/gcm_driver/instance_id",
     "//components/input",
     "//components/network_time",
     "//components/prefs",
+    "//components/push_messaging",
     "//components/ssl_errors",
     "//components/version_info:version_info_with_user_agent",
     "//components/url_formatter",
@@ -304,6 +309,8 @@ android_library("java") {
     "//components/download/network:network_java",
     "//components/embedder_support/android:content_view_java",
     "//components/embedder_support/android:web_contents_delegate_java",
+    "//components/gcm_driver/android:gcm_driver_java",
+    "//components/gcm_driver/instance_id/android:instance_id_driver_java",
 
     # The GPU process's begin-frame source below Android 13, which has no AChoreographer
     # vsync: without it the GPU process aborts at start. content_shell_java lists it too.
@@ -322,6 +329,7 @@ android_library("java") {
     "//url:url_java",
     "//ui/android:ui_java",
     "//ui/native_theme:os_settings_provider_android_bridge_java",
+    ":cloud_messaging_java",
     ":native_shells_java",
     ":oskit_java",
     ":zxing_core_java",
@@ -343,7 +351,24 @@ android_library("java") {
     "java/dev/projectb/browser/Passkeys.java",
     "java/dev/projectb/browser/Printing.java",
     "java/dev/projectb/browser/ProcessEnds.java",
+    "java/dev/projectb/browser/PushReceiver.java",
+    "java/dev/projectb/browser/Pushes.java",
     _chromium_version_java,
+  ]
+}
+
+# Google's receiver of a push's message (PushReceiver). Chromium's own target of this file is
+# visible to its other targets alone.
+android_aar_prebuilt("cloud_messaging_java") {
+  _dir = "//third_party/android_deps"
+  _name = "com_google_android_gms_play_services_cloud_messaging"
+  aar_path = "$_dir/cipd/libs/$_name/play-services-cloud-messaging.aar"
+  info_path = "$_dir/committed/libs/$_name/$_name.info"
+  enable_bytecode_checks = false
+  deps = [
+    "$google_play_services_package:google_play_services_base_java",
+    "$google_play_services_package:google_play_services_basement_java",
+    "$google_play_services_package:google_play_services_tasks_java",
   ]
 }
 

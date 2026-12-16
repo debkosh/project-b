@@ -17,13 +17,8 @@
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/values.h"
-#include "components/gcm_driver/gcm_client_factory.h"
-#include "components/gcm_driver/gcm_desktop_utils.h"
 #include "components/gcm_driver/gcm_driver.h"
 #include "components/gcm_driver/instance_id/instance_id_driver.h"
-#include "components/os_crypt/async/browser/key_provider.h"
-#include "components/os_crypt/async/browser/os_crypt_async.h"
-#include "components/os_crypt/async/common/algorithm.mojom.h"
 #include "components/push_messaging/app_identifier.h"
 #include "components/push_messaging/push_messaging_utils.h"
 #include "components/version_info/channel.h"
@@ -47,6 +42,16 @@
 #include "third_party/blink/public/mojom/push_messaging/push_messaging_status.mojom.h"
 #include "url/origin.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "components/gcm_driver/gcm_driver_android.h"
+#else
+#include "components/gcm_driver/gcm_client_factory.h"
+#include "components/gcm_driver/gcm_desktop_utils.h"
+#include "components/os_crypt/async/browser/key_provider.h"
+#include "components/os_crypt/async/browser/os_crypt_async.h"
+#include "components/os_crypt/async/common/algorithm.mojom.h"
+#endif
+
 namespace project_b {
 
 namespace {
@@ -56,8 +61,9 @@ using instance_id::InstanceID;
 
 // What our subscriptions go by at Google's service, beside the version, as Chrome's do by a
 // name of this form.
-constexpr char kProduct[] = "dev.projectb.browser";
+[[maybe_unused]] constexpr char kProduct[] = "dev.projectb.browser";
 
+#if !BUILDFLAG(IS_ANDROID)
 // The client seals one thing it keeps, the token this copy signs in to the service with. The
 // keys that open the messages it keeps as they are, in the same folder, and the cookies are
 // beside them (ConfigureNetworkContextParams), so sealing the token guards nothing, and a key
@@ -73,6 +79,7 @@ class FixedKey : public os_crypt_async::KeyProvider {
   }
   bool UseForEncryption() override { return true; }
 };
+#endif
 
 std::vector<uint8_t> Bytes(const std::string& s) {
   return std::vector<uint8_t>(s.begin(), s.end());
@@ -523,11 +530,13 @@ void Push::OnMessage(const std::string& app, const gcm::IncomingMessage& message
   if (!found) {
     // One ended while the service couldn't be told: it is told again.
     Forget(app);
+    Handled();
     return;
   }
   const Subscription s = *found;
   if (!MayNotify(s.origin)) {
     End(s, base::DoNothing());
+    Handled();
     return;
   }
   std::optional<std::string> payload;
@@ -541,7 +550,24 @@ void Push::OnMessage(const std::string& app, const gcm::IncomingMessage& message
       base::BindOnce(&Push::DidDeliver, weak_factory_.GetWeakPtr(), app));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+void Push::Listen(base::OnceClosure ready, base::RepeatingClosure handled) {
+  handled_ = std::move(handled);
+  Client();
+  Loaded(std::move(ready));
+}
+#endif
+
+void Push::Handled() {
+#if BUILDFLAG(IS_ANDROID)
+  if (handled_) {
+    handled_.Run();
+  }
+#endif
+}
+
 void Push::DidDeliver(const std::string& app, blink::mojom::PushEventStatus status) {
+  Handled();
   std::optional<blink::mojom::PushUnregistrationReason> reason;
   if (push_messaging::WasPushSuccessful(status, reason)) {
     return;
@@ -557,6 +583,7 @@ void Push::OnMessageDecryptionFailed(const std::string& app,
                                      const std::string& message,
                                      const std::string& error) {
   LOG(WARNING) << "push: a message didn't open: " << error;
+  Handled();
 }
 
 void Push::OnMessagesDeleted(const std::string& app) {}
@@ -583,6 +610,11 @@ void Push::OnStoreReset() {
 
 instance_id::InstanceIDDriver* Push::Client() {
   if (!ids_) {
+#if BUILDFLAG(IS_ANDROID)
+    // Google Play services has the connection; Java hands over what it brings.
+    driver_ = std::make_unique<gcm::GCMDriverAndroid>(dir_.AppendASCII("Push"), files_,
+                                                      /*enabled=*/true);
+#else
     std::vector<std::pair<os_crypt_async::OSCryptAsync::Precedence,
                           std::unique_ptr<os_crypt_async::KeyProvider>>>
         keys;
@@ -598,16 +630,19 @@ instance_id::InstanceIDDriver* Push::Client() {
         content::GetNetworkConnectionTracker(), version_info::Channel::STABLE, kProduct,
         content::GetUIThreadTaskRunner({}), content::GetIOThreadTaskRunner({}), files_,
         crypt_.get());
+#endif
     ids_ = std::make_unique<instance_id::InstanceIDDriver>(driver_.get());
   }
   return ids_.get();
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 void Push::SocketFactory(
     mojo::PendingReceiver<network::mojom::ProxyResolvingSocketFactory> receiver) {
   context_->GetDefaultStoragePartition()->GetNetworkContext()->CreateProxyResolvingSocketFactory(
       std::move(receiver));
 }
+#endif
 
 void Push::Hold() {
   if (holds_++ == 0) {

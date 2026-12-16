@@ -684,6 +684,8 @@ var (
 	copyDir string
 	// skipWelcome is --skip-welcome: a start that would open the welcome notes it finished.
 	skipWelcome bool
+	// forPush is --push: Android starts this copy for a site's push, with no window.
+	forPush bool
 	// switches are the command line's, by name, which the flags take (app.Config.Switches).
 	switches map[string]string
 )
@@ -705,6 +707,7 @@ func PBInit(argc C.int, argv **C.char) **C.char {
 	}
 	line := cmdline.Parse(words)
 	switches = line.Switches()
+	forPush = line.Has("push")
 	if line.Has("version") {
 		v := appVersion()
 		if v == "" {
@@ -882,6 +885,7 @@ func startProfile(c profiles.Choice) {
 		Switches:     switches,
 		URLs:         started.URLs,
 		App:          started.App,
+		Push:         forPush,
 		BlockedHosts: blocked,
 		Update:       updateConfig(c),
 		CrashReports: crashReports(home),
@@ -909,6 +913,11 @@ func startProfile(c profiles.Choice) {
 
 // quit ends this copy, as another copy relaunching for an update asks.
 func quit() { native.Post(func() { native.AppCommand(engine.AppQuit) }) }
+
+// PBOpen opens the window of a copy started for a push, as the person opens the app.
+//
+//export PBOpen
+func PBOpen() { theApp.Open(nil) }
 
 //export PBStop
 func PBStop() {

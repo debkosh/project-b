@@ -282,6 +282,19 @@ static int64_t JNI_BrowserWindow_Start(JNIEnv* env,
   return reinterpret_cast<intptr_t>(g_browser_window);
 }
 
+// An activity comes to an app that started for a push, with Go running and no window
+// (push_android.cc): the window, then what a start opens in it.
+static int64_t JNI_BrowserWindow_Open(JNIEnv* env,
+                                      const JavaRef<jobject>& obj,
+                                      const JavaRef<jobject>& jwindow_android,
+                                      float font_scale) {
+  Engine::SetFontScale(font_scale);
+  g_browser_window = new BrowserWindow(
+      env, obj, ui::WindowAndroid::FromJavaWindowAndroid(jwindow_android));
+  Go().open();
+  return reinterpret_cast<intptr_t>(g_browser_window);
+}
+
 // A new activity takes over the window, when the app ran on with no screen for a download.
 static int64_t JNI_BrowserWindow_Attach(JNIEnv* env,
                                         const JavaRef<jobject>& obj,
