@@ -55,6 +55,28 @@ export function gesture(el, params) {
     return next;
   }
 
+  // Lifted, the card is in the browser's top layer, as a popover, so neither the grid's scroll
+  // nor a bar cuts it off anywhere on screen. It stays where it is in the document and keeps
+  // the finger; an empty box of its height holds its place in the grid.
+  let slot = null;
+  function raise(r) {
+    lower();
+    slot = document.createElement('div');
+    slot.style.height = `${r.height}px`;
+    el.before(slot);
+    Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    el.popover = 'manual';
+    el.showPopover();
+  }
+
+  function lower() {
+    if (!slot) return;
+    el.popover = null;
+    Object.assign(el.style, { left: '', top: '', width: '', height: '' });
+    slot.remove();
+    slot = null;
+  }
+
   // Back in its place: at once, or eased there, as after a drag let go short.
   function reset(eased = false) {
     clearTimeout(timer);
@@ -67,6 +89,7 @@ export function gesture(el, params) {
     el.style.scale = '';
     el.style.opacity = '';
     if (!eased || !moved) {
+      lower();
       el.style.transform = '';
       el.style.translate = '';
       el.style.transformOrigin = '';
@@ -79,6 +102,7 @@ export function gesture(el, params) {
     const ms = motionMs(el);
     setTimeout(() => {
       if (el.style.transform !== '' || el.style.translate !== '') return;
+      lower();
       el.style.transition = '';
       el.style.transformOrigin = '';
     }, ms);
@@ -95,6 +119,7 @@ export function gesture(el, params) {
       mode = 'lift';
       // It grows, and over a target shrinks, around the finger.
       const r = el.getBoundingClientRect();
+      raise(r);
       el.style.transformOrigin = `${start.x - r.left}px ${start.y - r.top}px`;
       el.classList.add('lifted');
     }, hold);
@@ -182,6 +207,7 @@ export function gesture(el, params) {
     update: (next) => (p = next),
     destroy: () => {
       clearTimeout(timer);
+      slot?.remove();
       el.removeEventListener('touchmove', still);
       el.removeEventListener('contextmenu', press, true);
     },
