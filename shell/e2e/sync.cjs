@@ -133,7 +133,7 @@ const taken = [];
   check('Set up… opens the Dialog, Set up sync, the address field focused', await shown(dialog()) && (await dialog().getAttribute('aria-label')) === 'Set up sync' && (await focused('Server address')));
   // The server to start with: its address is there to change, and a link goes to the page
   // that gives a bucket on it, in a tab, the Dialog going with it.
-  const START = 'https://memd.debkosh.com/sync';
+  const START = 'https://synckosh.debkosh.com/sync';
   check('the address starts as the server to start with, for a person to change', (await field('Server address').inputValue()) === START);
   // On a phone Android zooms a page in around a field that takes focus with the keyboard up,
   // unless the field takes no pinch (design.css; docs/ux-guide.md, "The phone").
@@ -141,7 +141,7 @@ const taken = [];
   check('every field on the page, the Dialog\'s too, takes no pinch, so that Android leaves the page its size when one takes focus',
     pinches.length > 0 && pinches.every((t) => t === 'pan-x pan-y'), JSON.stringify(pinches));
   check('with what that server is, and Get a free sync bucket', (await dialog().innerText()).includes("Sync through your own server, or try ours.") &&
-    (await dialog().innerText()).includes("memd.debkosh.com is free to try. It can't read your data, and you can host your own.") && (await shown(button('Get a free sync bucket'))));
+    (await dialog().innerText()).includes("synckosh.debkosh.com is free to try. It can't read your data, and you can host your own.") && (await shown(button('Get a free sync bucket'))));
   await shot(49, 'start');
   // Connect with that address and no token is no dead end: what the server said, and the way
   // to a token, which does what the button above does.
@@ -150,8 +150,15 @@ const taken = [];
   check('Connect on the server to start with, with no token, says it needs one and how to get one', await until(async () => (await errorUnder('Token').count()) === 1 &&
     (await errorUnder('Token').innerText()).replace(/\s+/g, ' ') === 'This server needs a token. Get a free sync bucket to make one.') && (await way.count()) === 1, await dialog().innerText());
   await shot(50, 'start-needs-token');
+  // The address that server had before, as a device set up then has it saved, is ours too.
+  await field('Server address').fill('https://memd.debkosh.com/sync');
+  await field('Token').fill('x');
+  await field('Token').fill('');
+  check('what was said goes as the token is typed', await until(async () => (await way.count()) === 0));
+  await button('Connect').click();
+  check('the address it had before, memd.debkosh.com, gets the same way to a token', await until(async () => (await way.count()) === 1), await dialog().innerText());
   await way.click(); // does: syncGetBucket
-  check('Get a free sync bucket, there as above, opens its page in a tab, and the Dialog goes', await until(async () => (await dialog().count()) === 0 && (await regions()).tabs.some((t) => t.url === 'https://memd.debkosh.com/synckosh')),
+  check('Get a free sync bucket, there as above, opens its page in a tab, and the Dialog goes', await until(async () => (await dialog().count()) === 0 && (await regions()).tabs.some((t) => t.url === 'https://synckosh.debkosh.com')),
     JSON.stringify((await regions()).tabs.map((t) => t.url)));
   await button('Set up…', card()).click();
   check('with the token as an option', (await field('Token').getAttribute('placeholder')) === 'Only if your server gave you one');
@@ -892,7 +899,7 @@ const taken = [];
   check('its reason in the tooltip', ((await card().locator('.row').getAttribute('title')) || '').includes('moved from another device'));
   await shot(2, 'no-key');
   await button('Set up again…', card()).click();
-  check('Set up again… opens the Dialog as new', await shown(dialog()) && (await field('Server address').inputValue()) === 'https://memd.debkosh.com/sync' && (await field('Token').inputValue()) === '');
+  check('Set up again… opens the Dialog as new', await shown(dialog()) && (await field('Server address').inputValue()) === 'https://synckosh.debkosh.com/sync' && (await field('Token').inputValue()) === '');
   await field('Server address').fill(bucket);
   await field('Token').fill(token2);
   await button('Connect').click();
