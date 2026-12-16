@@ -10376,7 +10376,7 @@
   "id": "native.notification.downloadDone",
   "kind": "notice",
   "name": "Download notification: done or failed (Android)",
-  "when": "A download ends: the file name with Downloaded · size, or Download failed, in the notification shade.",
+  "when": "A download ends: the file name with Downloaded · size, or Download failed, in the notification shade. From two, they show as one, whose tap opens the Downloads page.",
   "doc": "docs/daily-driver.md#downloads",
   "covers": [],
   "steps": [],
