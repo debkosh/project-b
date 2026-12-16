@@ -66,9 +66,9 @@ func (a *android) Show(n Note) {
 			idv[i], labelv[i] = cs(act.ID), cs(act.Label)
 		}
 	}
-	id, title, subtitle, body := cs(n.ID), cs(n.Title), cs(n.Subtitle), cs(n.Body)
+	id, group, title, subtitle, body := cs(n.ID), cs(n.Group), cs(n.Title), cs(n.Subtitle), cs(n.Body)
 	jni.Do(func(env unsafe.Pointer) {
-		C.oskit_notify_show((*C.JNIEnv)(env), id, title, subtitle, body, ids, labels, C.int(len(n.Actions)),
+		C.oskit_notify_show((*C.JNIEnv)(env), id, group, title, subtitle, body, ids, labels, C.int(len(n.Actions)),
 			yes(n.Ongoing), C.double(n.Progress), yes(n.Quiet))
 	})
 }

@@ -198,6 +198,8 @@ func (a *App) DownloadNotificationCommand(id int, c engine.DownloadCommand) {
 		a.Downloads.Act(id, "resume")
 	case engine.DownloadOpen:
 		a.Downloads.Act(id, "open")
+	case engine.DownloadList:
+		a.Tabs.OpenPage(a.Tabs.Front(), "downloads")
 	}
 }
 

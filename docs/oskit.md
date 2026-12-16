@@ -79,6 +79,7 @@ never blocks it, and the main thread never waits.
 package notify
 type Note struct {
     ID, Title, Subtitle, Body string
+    Group string                    // what it belongs with: Android shows two or more as one
     Actions []Action                // buttons: Mac and Android up to 3, Linux the portal's
 }
 type Action struct{ ID, Label string }

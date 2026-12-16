@@ -192,6 +192,7 @@ android_library("oskit_java") {
   sources = [
     "//project_b/oskit/android/java/io/github/sudiptadeb/oskit/Clip.java",
     "//project_b/oskit/android/java/io/github/sudiptadeb/oskit/Media.java",
+    "//project_b/oskit/android/java/io/github/sudiptadeb/oskit/NoteGroup.java",
     "//project_b/oskit/android/java/io/github/sudiptadeb/oskit/Notify.java",
     "//project_b/oskit/android/java/io/github/sudiptadeb/oskit/Open.java",
     "//project_b/oskit/android/java/io/github/sudiptadeb/oskit/OsKit.java",

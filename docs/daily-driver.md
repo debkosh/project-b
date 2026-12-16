@@ -291,7 +291,9 @@ the size once done, which opens the file at a tap as Open does (the tap reaches 
 `PB_DOWNLOAD_OPEN`, Go's Open deciding where; one that starts the app waits for Go); and "Download failed"; a
 cancelled one goes. Pause, Resume and Cancel come back to Go as `PB_EVENT_DOWNLOAD_ACTION`,
 by Go's id, and do what the Downloads page's buttons do. Two quiet channels, as Chrome's:
-"Downloads in progress" and "Completed downloads".
+"Downloads in progress" and "Completed downloads". The finished and failed ones are one group:
+from two, the shade shows them as one, a tap on which opens the Downloads page
+(`PB_DOWNLOAD_LIST`) and leaves them there, and its arrow opens it into them.
 
 **A download outlives the app's screen**, as Chrome's does. Swiping the app away from the
 recent apps ended its activity, and the app ended its process with it (Go's state lives as
@@ -736,6 +738,8 @@ On Android only a service worker shows them (`registration.showNotification()`),
 Chromium: `new Notification()` throws there. Android 13 and later have a permission of their own
 for the app's notifications, asked once a site is allowed, and once refused the prompt says so
 with the way to the settings, as for the camera ([media-permissions.md](media-permissions.md)).
+A site's notifications are one group in Android's shade (`Note.Group`, its origin): a tap on them
+as one is a tap on the newest, and the others stay.
 
 A service worker's click handler opens its page with `clients.openWindow()`, which the engine's
 `OpenURL` makes a tab for, in the worker's workspace. Content looks for the worker of a clicked

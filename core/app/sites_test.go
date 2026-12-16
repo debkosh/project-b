@@ -95,6 +95,10 @@ func TestANotificationShowsOnceItsSiteMayAndItsClickBringsItsTabForward(t *testi
 	if got := r.sys.Notifications(); !reflect.DeepEqual(got, []string{"after"}) {
 		t.Fatalf("shown %v, want only the one after Allow", got)
 	}
+	// Android shows a site's as one, from two.
+	if g := r.sys.Notes()[0].Group; g != "https://chat.test" {
+		t.Fatalf("its group is %q, want its site", g)
+	}
 	// Another tab is active when the person clicks it: the page gets its click, and its tab
 	// comes forward.
 	r.shell(`{"t":"newTab"}`)

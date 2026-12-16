@@ -27,6 +27,7 @@ final class Notify {
     private static final String TAP = "io.github.sudiptadeb.oskit.NOTE";
     private static final String EXTRA_ID = "oskit.id";
     private static final String EXTRA_ACTION = "oskit.action";
+    private static final String EXTRA_GROUP = "oskit.group";
 
     private static final Handler sMain = new Handler(Looper.getMainLooper());
 
@@ -94,8 +95,24 @@ final class Notify {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
+    /** The intent a tap on group as one starts the activity with. */
+    private static PendingIntent tapGroup(String group) {
+        Activity activity = OsKit.activity();
+        Intent intent =
+                new Intent(activity, activity.getClass())
+                        .setAction(TAP)
+                        .putExtra(EXTRA_GROUP, group)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(
+                activity,
+                ("group\n" + group).hashCode(),
+                intent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
     static void show(
             String id,
+            String group,
             String title,
             String subtitle,
             String body,
@@ -107,12 +124,14 @@ final class Notify {
         sMain.post(
                 () -> {
                     Activity activity = OsKit.activity();
+                    String channel = quiet ? QUIET : CHANNEL;
+                    int icon =
+                            ongoing
+                                    ? android.R.drawable.stat_sys_download
+                                    : android.R.drawable.ic_popup_reminder;
                     Notification.Builder b =
-                            new Notification.Builder(activity, quiet ? QUIET : CHANNEL)
-                                    .setSmallIcon(
-                                            ongoing
-                                                    ? android.R.drawable.stat_sys_download
-                                                    : android.R.drawable.ic_popup_reminder)
+                            new Notification.Builder(activity, channel)
+                                    .setSmallIcon(icon)
                                     .setContentTitle(title)
                                     .setContentText(body)
                                     .setSubText(subtitle)
@@ -130,28 +149,48 @@ final class Notify {
                                                 null, actionLabels[i], tap(id, actionIds[i]))
                                         .build());
                     }
+                    if (!group.isEmpty()) b.setGroup(tag(group));
                     manager().notify(tag(id), 0, b.build());
+                    if (!group.isEmpty()) {
+                        NoteGroup.show(
+                                activity, tag(group), channel, icon, subtitle, tapGroup(group));
+                    }
                 });
     }
 
     static void remove(String id) {
-        sMain.post(() -> manager().cancel(tag(id), 0));
+        sMain.post(() -> NoteGroup.cancel(manager(), tag(id), 0));
     }
+
+    private static final String PREFIX = "oskit:";
 
     /** The tag a note is posted under: its id, apart from the app's own notifications. */
     private static String tag(String id) {
-        return "oskit:" + id;
+        return PREFIX + id;
     }
 
     static boolean onIntent(Intent intent) {
         if (intent == null || !TAP.equals(intent.getAction())) {
             return false;
         }
+        String group = intent.getStringExtra(EXTRA_GROUP);
+        if (group != null) {
+            // Its newest note's tap, which Android didn't take away as it does a note tapped.
+            String newest = NoteGroup.newest(manager(), tag(group));
+            if (newest != null) {
+                String note = newest.substring(PREFIX.length());
+                remove(note);
+                clicked(note, "");
+            }
+            return true;
+        }
         String id = intent.getStringExtra(EXTRA_ID);
         String action = intent.getStringExtra(EXTRA_ACTION);
         // A button's tap leaves its note up, where the note's own tap takes it away.
         if (!action.isEmpty()) {
             remove(id);
+        } else {
+            NoteGroup.gone(manager(), tag(id), 0);
         }
         clicked(id, action);
         return true;
