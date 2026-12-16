@@ -15,7 +15,7 @@ static inline int64_t call_create_internal_tab(const PBEngineCalls* c) { return 
 static inline void call_set_first_workspace(const PBEngineCalls* c, const char* workspace) { c->set_first_workspace(workspace); }
 static inline void call_erase_workspace(const PBEngineCalls* c, const char* workspace, const PBErasure* erasure) { c->erase_workspace(workspace, erasure); }
 static inline void call_list_site_data(const PBEngineCalls* c, const char* workspace) { c->list_site_data(workspace); }
-static inline void call_set_quit_erasure(const PBEngineCalls* c, const char* workspaces, const PBErasure* erasure) { c->set_quit_erasure(workspaces, erasure); }
+static inline void call_set_quit_erasure(const PBEngineCalls* c, const char* const* workspaces, size_t count, const PBErasure* erasure) { c->set_quit_erasure(workspaces, count, erasure); }
 static inline void call_close_tab(const PBEngineCalls* c, int64_t tab) { c->close_tab(tab); }
 static inline int call_ask_to_close_tab(const PBEngineCalls* c, int64_t tab) { return c->ask_to_close_tab(tab); }
 static inline void call_open_profile(const PBEngineCalls* c, const char* dir) { c->open_profile(dir); }
@@ -179,11 +179,27 @@ func (e *nativeEngine) EraseWorkspace(workspace string, r engine.Erasure) {
 }
 
 func (e *nativeEngine) SetQuitErasure(workspaces []string, r engine.Erasure) {
-	c := C.CString(strings.Join(workspaces, ","))
-	defer C.free(unsafe.Pointer(c))
+	ids, freeIDs := cList(workspaces)
+	defer freeIDs()
 	er, free := erasure(r)
 	defer free()
-	C.call_set_quit_erasure(e.calls, c, &er)
+	C.call_set_quit_erasure(e.calls, ids, C.size_t(len(workspaces)), &er)
+}
+
+// cList is strings as the engine takes a list whose items may be empty, as Main's id is, with
+// what frees it. Joined, an empty one alone would be no list.
+func cList(of []string) (**C.char, func()) {
+	p := (**C.char)(C.calloc(C.size_t(len(of)+1), C.size_t(unsafe.Sizeof((*C.char)(nil)))))
+	items := unsafe.Slice(p, len(of))
+	for i, s := range of {
+		items[i] = C.CString(s)
+	}
+	return p, func() {
+		for _, c := range items {
+			C.free(unsafe.Pointer(c))
+		}
+		C.free(unsafe.Pointer(p))
+	}
 }
 
 // erasure is an erasure as the engine takes it, with what frees its strings.

@@ -535,11 +535,12 @@ typedef struct PBEngineCalls {
   void (*erase_workspace)(const char* workspace, const PBErasure* erasure);
   // Counts what a workspace's storage holds by host, and says in PB_EVENT_SITE_DATA.
   void (*list_site_data)(const char* workspace);
-  // What to erase as the app quits, in each workspace named, comma-separated, "" being the
+  // What to erase as the app quits, in each of the count workspaces, "" being the
   // profile's own storage: a quit runs it and waits for it before the app ends, at most a
   // few seconds. An erasure of no kinds erases nothing. A desktop's: a phone's app has no
   // quit of its own.
-  void (*set_quit_erasure)(const char* workspaces, const PBErasure* erasure);
+  void (*set_quit_erasure)(const char* const* workspaces, size_t count,
+                           const PBErasure* erasure);
   void (*close_tab)(int64_t tab);
   // A person closing a tab. A page with no beforeunload or unload handler has nothing to
   // say: it returns 0, and the caller closes the tab. Otherwise it returns 1, the
