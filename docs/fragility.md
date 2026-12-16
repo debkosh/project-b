@@ -222,6 +222,19 @@ The seams:
   start and on one whose process began in the background, offline as the phone's networks go
   off, and online as they come back.
 
+## A test that threw left its server running, 2026-12-16
+
+- **Seen:** a mock engine still running hours after a whole mock run, its parent gone. In
+  that run settings.cjs had waited 30 s for a row and thrown.
+- **Cause:** an uncaught throw ends Node, but not the server it started. lib.cjs kills its
+  server then; settings.cjs and picker.cjs start servers of their own and didn't.
+- **Seam:** tooling, a test's server outliving the test.
+- **Why missed:** the server is stopped on a test's last lines, which a pass and a failed
+  check both reach. Only a throw skips them, and nothing looked for servers after a run.
+- **Fix:** both kill their server in process.on('exit'), however the test ends.
+- **Guard:** none of its own. A small script with a stand-in server left it running without
+  that line and ended it with it. A test that starts its own server needs the line too.
+
 ## The download bar's test hold that was a tap on a quiet Mac, 2026-12-15
 
 - **Seen:** mwshell.cjs, in the download bar's part, now and then could not find Pause

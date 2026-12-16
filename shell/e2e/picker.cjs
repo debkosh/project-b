@@ -29,6 +29,8 @@ const bin = path.join(out, 'dev');
 execFileSync('go', ['build', '-tags', 'sqlite_fts5', '-o', bin, './cmd/dev'], { cwd: path.join(root, 'core'), stdio: 'inherit' });
 
 let server;
+// However the test ends, a throw included, its server ends with it.
+process.on('exit', () => server?.kill('SIGKILL'));
 async function startServer() {
   server = spawn(bin, ['-addr=127.0.0.1:0', `-shell=${path.join(root, 'shell/dist')}`, `-root=${profiles}`, '-picker'], { stdio: ['ignore', 'ignore', 'pipe'] });
   base = await new Promise((resolve, reject) => {
