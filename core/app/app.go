@@ -44,6 +44,7 @@ import (
 	"projectb/translate"
 	"projectb/tunnel"
 	"projectb/update"
+	"projectb/webapps"
 	"projectb/window"
 	"projectb/workspaces"
 )
@@ -83,7 +84,11 @@ type Config struct {
 	// windows (docs/web-apps.md). One the profile doesn't have is as none.
 	App          string
 	BlockedHosts []string
-	Update       update.Config
+	// Push is a start for a site's push while the app was shut, on Android: no window opens and
+	// no background job begins until Open, and without one the run leaves the profile as it was
+	// (docs/web-apps.md).
+	Push   bool
+	Update update.Config
 	// Blocking is the block lists' library, catalogue, languages and release
 	// (docs/blocking.md): the real app's libpbblock and the release's address, Plain and
 	// no downloads when left zero, as in the tests and the mock. The app fills in the rest.
@@ -208,6 +213,10 @@ type App struct {
 	// app opens none.
 	browserShown bool
 	quitting     bool
+	// unopened says the app was started for a push and no one has opened it since; open opens
+	// the browser with what the start was given, or with urls (Open). Main thread.
+	unopened bool
+	open     func(urls []string)
 	// dir is the profile's folder.
 	dir string
 
@@ -343,9 +352,13 @@ func Start(e engine.Engine, cfg Config) *App {
 	// A start for an installed app opens its window alone (docs/web-apps.md).
 	installed, forApp := a.WebApps.Get(cfg.App)
 	var first engine.WindowID
-	if forApp {
+	switch {
+	case cfg.Push:
+		a.unopened = true
+		timeline.Infof("app: started for a push, with no window")
+	case forApp:
 		first = a.openAppWindow(installed)
-	} else {
+	default:
 		first = a.openWindow()
 	}
 	// Quitting keeps the session as it was before: the windows that close as the app ends
@@ -586,6 +599,35 @@ func Start(e engine.Engine, cfg Config) *App {
 	// After a crash the last run's windows come back; addresses given at the start open
 	// beside them.
 	a.keptClosed()
+	a.open = func(urls []string) {
+		if cfg.Push {
+			first = a.openWindow()
+			a.unopened = false
+		}
+		a.openFirst(e, cfg, first, installed, forApp, urls)
+	}
+	if !cfg.Push {
+		a.open(cfg.URLs)
+	}
+	return a
+}
+
+// Open opens the browser in an app started for a push, as a start with urls would have: the
+// person opened it while the push was handled. Once it has a window, or had one, it does nothing.
+func (a *App) Open(urls []string) {
+	if !a.unopened {
+		return
+	}
+	timeline.Infof("app: opened while it handles a push")
+	a.open(urls)
+}
+
+// Unopened says the app was started for a push and no one has opened it since.
+func (a *App) Unopened() bool { return a.unopened }
+
+// openFirst is the end of a start: what its first window shows, the session kept from then on,
+// and the background jobs.
+func (a *App) openFirst(e engine.Engine, cfg Config, first engine.WindowID, installed webapps.App, forApp bool, urls []string) {
 	restored := !forApp && a.restore(e, first)
 	// The welcome opens over the window in front, after what the start opens; finishing it
 	// makes the tab a start would have made.
@@ -598,8 +640,8 @@ func Start(e engine.Engine, cfg Config) *App {
 		a.Tabs.OpenApp(first, installed.Workspace, installed.Start)
 	}
 	switch {
-	case len(cfg.URLs) > 0:
-		for _, u := range cfg.URLs {
+	case len(urls) > 0:
+		for _, u := range urls {
 			a.Tabs.OpenIn(u, true)
 		}
 	case !restored && !welcomed && !forApp:
@@ -624,7 +666,6 @@ func Start(e engine.Engine, cfg Config) *App {
 		a.Sites.OnSitesChanged(e.CheckPushes)
 	})
 	later.Run(func() { go a.translator.refresh() })
-	return a
 }
 
 // profileList is the Profiles menu's list: every profile, with a tick on this one.
@@ -752,6 +793,10 @@ func (a *App) Stop() {
 	a.Session.Close()
 	a.Prefs.Close()
 	a.Crash.Stop()
+	// No one saw the notice of the run before: the next start has it to show.
+	if a.unopened {
+		a.Crash.PutBack()
+	}
 	a.stopHTTP3()
 }
 
@@ -932,7 +977,8 @@ func (a *App) MenuChosen(action string) {
 
 // noWindow says the last window has closed, which quits: the app is ending, and what still
 // arrives on a later turn, a key, a menu's item, a link handed over or a download to open,
-// has no window to act in and is left undone.
+// has no window to act in and is left undone. So it is in a start for a push until Open, which
+// what wants a window calls first.
 func (a *App) noWindow() bool { return a.Tabs.Front() == 0 }
 
 func (a *App) MenuList(name string) engine.Menu { return a.Commands.ListItems(name) }
