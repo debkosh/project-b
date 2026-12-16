@@ -171,6 +171,14 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             }
             for ((i, item) in items.withIndex()) {
                 if (i > 0) box.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 1))
+                // The first row's top corners and the last's bottom ones are the surface's, 12dp.
+                // An outline rounds all four or none, so it runs past an edge that stays square.
+                val past = dpf(12).toInt()
+                item.outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: android.graphics.Outline) =
+                        outline.setRoundRect(0, if (i == 0) 0 else -past, view.width, view.height + if (i == items.lastIndex) 0 else past, dpf(12))
+                }
+                item.clipToOutline = true
                 box.addView(item, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
             }
             grid.addView(box, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
