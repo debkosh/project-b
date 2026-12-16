@@ -161,6 +161,24 @@ The seams:
 - **Guard:** drive_first_app's quiterase, with Main and Work and with Main alone, which failed on
   the build before the fix.
 
+## A phone's download failed as its Wi-Fi went, 2026-12-16
+
+- **Seen:** while testing the fix below: a 40 MB download said Download failed within seconds
+  of the phone going from Wi-Fi to mobile data, and stayed so once Wi-Fi was back. The app
+  before that fix did the same.
+- **Cause:** on Android content leaves resuming after a lost network to the embedder: its
+  AutoResumptionHandler does nothing unless it is made and told of each download, as Chrome
+  does. We never made it, so every interruption was an end.
+- **Why it was missed:** the download checks stall, pause and end the app, but none took the
+  network away. On a desktop content resumes by itself, and the docs said the same of a phone.
+- **Seam:** engine and adapter: a duty Chromium leaves to the embedder, as below.
+- **Fix:** the commit that adds `MakeAutoResume` (engine/android/downloads_android.cc), and a
+  waiting state from the engine to every place a download shows (daily-driver.md, "Its
+  network goes").
+- **Guard:** drive_android.py download_waits_for_its_network: Wi-Fi goes in the middle of a
+  download, and it waits, asks the server for nothing over mobile data, and arrives whole.
+- **Known limit:** one the app's end cuts short still needs Retry.
+
 ## Every page on a phone heard it was offline, 2026-12-16
 
 - **Seen:** by him, on his Galaxy A55: a site he uses failed to open with ERR_FAILED in 13
