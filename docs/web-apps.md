@@ -5,8 +5,9 @@ what a page offers, the menu item and its question, the app's window, `--app=<id
 browser's windows kept while only an app is open, Settings, Apps, the Mac's icon, and badges on
 its Dock icon. Its Go tests pass, and `tools/check_web_apps.py` passed on the real Mac app on
 2026-12-15, and `tools/vm/check.py webapps` with the packaged app in the VM the same day: the
-question, the icon in Applications, the Dock's count, and Settings, Apps. Not written yet: the icon on Linux and
-Android, and push. Until Linux and Android have the icon, no page there offers to install, and
+question, the icon in Applications, the Dock's count, and Settings, Apps. Push on a Mac is written, and
+`tools/check_push.py` passed on the real app that day. Not written yet: the icon on Linux and
+Android, and push there. Until Linux and Android have the icon, no page there offers to install, and
 Settings has no Apps. The owner asked for PWA support ("we need pwa support"), with few browser
 features in an app's window and all of what makes an app useful: alerts, push and badges.
 
@@ -117,13 +118,13 @@ an app is open is as a quit is, and keeps them too (`core/app/appwindow.go`).
 
 They work for any site the person allows, installed or not, as the permission is the site's.
 
-**Alerts on Android** are on a branch of their own, `android-alerts`: written 2026-12-15, not
-yet built or run on a phone. It also answers `clients.openWindow()`, which was refused on every
-platform, so a click on a service worker's notification opened nothing.
+**Alerts on Android** show, and a click on one reaches its site, also once Project B has been
+swiped away. `clients.openWindow()`, which a service worker's click handler opens its page with,
+is answered on every platform.
 
 **Workspaces.** Content looks for the worker of a clicked notification in the profile's own
-storage alone (`GetStoragePartitionForUrl`), so a site in a workspace of its own gets no click.
-A push has to find its workspace the same way: both are solved with push, below.
+storage alone (`GetStoragePartitionForUrl`), so the engine names the workspace's storage for that
+call, as it does for a push, below.
 
 **Push** needs a service that holds a connection for the app and gives each site an address to
 send to. **Google's**, as Chrome uses, decided 2026-12-15:
@@ -140,12 +141,10 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
 - **A push reaches its own workspace.** Content delivers a push, and a notification's click, by the
   site alone, and asks the engine which storage the site is in. It asks inside the call that
   delivers, so the engine names the workspace's storage for that call (`StorageScope`), with no
-  change to Chromium. The branch `web-push` has it for clicks, which did nothing for a site in a
-  named workspace: it passes the compiler's check, and is not yet built or tried. A subscription
-  is kept with its workspace, as service workers' numbers are each storage's own and the same one
-  can be in two.
-- **Ending a subscription finds its workspace too,** settled 2026-12-15, not yet written. Content
-  gives only the site and the number, and leaves emptying the service worker's own record to us.
+  change to Chromium. A subscription is kept with its workspace, as service workers' numbers are
+  each storage's own and the same one can be in two.
+- **Ending a subscription finds its workspace too.** Content gives only the site and the number,
+  and leaves emptying the service worker's own record to us.
   With one subscription of that site and number it is that one. With more, for the same site in
   two workspaces:
   - *A page or worker unsubscribes:* it is a workspace with a running process that may use the
@@ -163,8 +162,22 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
   client already does matter: each subscription has a new id of its own, as Google answers 410,
   "unsubscribed or expired", for one another client has used; and a registration is tried again,
   as the first after checking in is refused (`PHONE_REGISTRATION_ERROR`) for a few seconds.
-  **Not tried:** our engine, the page's side (its service worker, decrypting), and Android, where
-  it goes through Play Services.
+- **On a Mac it works** (`engine/browser/push.{h,cc}`, 2026-12-15): `tools/check_push.py` sends
+  real pushes to a site in two workspaces. Each reaches its own service worker alone, with no page
+  open, and one sent while the app is shut comes after its next start. Go asks for the connection
+  once a start is over (`CheckPushes`, docs/startup.md), and it is made only if a site is
+  subscribed. A site that may no longer notify is unsubscribed then too, and at once when its
+  setting changes, so a blocked site keeps no connection open. Linux's engine has the same code and gives sites
+  no push until it is tried there.
+- **What is kept** is in the profile's `chromium` folder: the subscriptions in `push.json`, and
+  Chromium's client's own files in `Push/`. The client seals its sign-in to Google; ours gives it a
+  fixed key, so that is no protection beyond the folder's own. The keys that open the messages are
+  beside it unsealed, as Chromium has them, and so are the cookies. The Mac's keychain would
+  protect only that sign-in, and a refusal there would lose every subscription.
+- **Open: a push that shows nothing.** A site promises that each one shows a notification. Chrome
+  shows one of its own when a site breaks that; we don't yet, so a site could be woken unseen.
+- **Open: Android.** It goes through Play Services, which wakes a closed app, and ours can start
+  only with its screen.
 
 **Badges.** Content hands a page's or a service worker's count to the engine's `BadgeService`
 (`engine/browser/badges.cc`), which tells Go the workspace, the address and the count
@@ -198,6 +211,12 @@ who refused Project B's notifications sees no count until they allow them in Sys
   Dock, is opened again by its icon's script, opens alone and offline, and is removed. It puts one
   app in `~/Applications` and takes it away. Passed 2026-12-15, 31 checks. The icon opened from
   Applications, how it looks and the Dock are for a desktop.
+
+- **Pushes:** `tools/check_push.py`, in `tools/test.sh app`, as above, with `tools/webpush` as the
+  site's server. It may reach Google's two push hosts, and any other part that does fails
+  (docs/testing.md). `tools/vm/check.py push` has the packaged app show a push's notification, and
+  a real click on it opens the page its service worker asks for, in the site's workspace, for
+  Main and for another.
 
 ## Order
 

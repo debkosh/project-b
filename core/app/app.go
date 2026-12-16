@@ -619,6 +619,10 @@ func Start(e engine.Engine, cfg Config) *App {
 	later.Run(a.Update.Start)
 	later.Run(a.Sync.Wanted)
 	later.Run(a.Blocking.Start)
+	later.Run(func() {
+		e.CheckPushes()
+		a.Sites.OnSitesChanged(e.CheckPushes)
+	})
 	later.Run(func() { go a.translator.refresh() })
 	return a
 }

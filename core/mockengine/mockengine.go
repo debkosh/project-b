@@ -97,6 +97,8 @@ type Engine struct {
 	// InlineThumbnails gives each tab's picture as a data: URL, where no server serves
 	// them: in a web page (core/cmd/webdemo). Set before Run.
 	InlineThumbnails bool
+	// PushChecks counts the app's calls of CheckPushes.
+	PushChecks int
 
 	queue    chan func()
 	listener engine.Listener

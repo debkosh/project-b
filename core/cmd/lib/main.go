@@ -68,6 +68,7 @@ static inline int call_page_send(const PBEngineCalls* c, int32_t world, int64_t 
 static inline void call_capture_thumbnail(const PBEngineCalls* c, int64_t tab, int32_t max_width) { c->capture_thumbnail(tab, max_width); }
 static inline void call_exit_page_full_screen(const PBEngineCalls* c, int64_t tab) { c->exit_page_full_screen(tab); }
 static inline void call_click_notification(const PBEngineCalls* c, const char* id, const char* const* workspaces, size_t count) { c->click_notification(id, workspaces, count); }
+static inline void call_check_pushes(const PBEngineCalls* c) { c->check_pushes(); }
 static inline void call_answer_sign_in(const PBEngineCalls* c, int64_t dialog, int ok, const char* username, const char* password) { c->answer_sign_in(dialog, ok, username, password); }
 static inline void call_answer_passkey(const PBEngineCalls* c, int64_t dialog, const char* action, const char* text) { c->answer_passkey(dialog, action, text); }
 static inline void call_answer_dialog(const PBEngineCalls* c, int64_t dialog, int ok, const char* text) { c->answer_dialog(dialog, ok, text); }
@@ -397,6 +398,8 @@ func (e *nativeEngine) ClickNotification(id string, workspaces []string) {
 	defer free()
 	C.call_click_notification(e.calls, cs, in, C.size_t(len(workspaces)))
 }
+
+func (e *nativeEngine) CheckPushes() { C.call_check_pushes(e.calls) }
 
 func (e *nativeEngine) AnswerSignIn(id engine.DialogID, ok bool, username, password string) {
 	u, p := C.CString(username), C.CString(password)
