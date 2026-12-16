@@ -38,7 +38,6 @@ TEST_NAME = "Project B test extension"
 UBOL_ID = "ddkjiahejlhfcafbddmgiahcphecmpfh"
 UBOL_NAME = "uBlock Origin Lite"
 FN_ID = "eljapbgkmlngdpckoiiibecpemleclhh"
-FN_NAME = "Fonts Ninja"
 # An address every ad blocker's default lists block outright.
 AD_URL = "https://ad.doubleclick.net/ddm/ad/pb"
 
@@ -605,11 +604,24 @@ def limit(name, works, detail=""):
         print("known " + name + ("" if detail == "" else " -> " + str(detail)), flush=True)
 
 
+def store_name(extension):
+    """An extension's name as the mock store has it, which is the name the app shows: a
+    store version can rename itself, as Fonts Ninja 9.0.8 became "Fonts Ninja - Font Finder
+    & Identifier", so its name is read, never written here."""
+    with open(os.path.join(STORE_DIR, "catalogue.json")) as f:
+        return next(e["name"] for e in json.load(f) if e["id"] == extension)
+
+
 def fonts_ninja_checks():
     """Fonts Ninja: a button with no popup, which messages the page."""
+    name = store_name(FN_ID)
     app = App(new_profile(), MOCK_STORE)
     install_from_store(app, FN_ID)
-    pin(app, FN_NAME, True)
+    pin(app, name, True)
+    # Its button is labelled by its action's title, not by its name: the profile's one pin.
+    pinned = buttons(app)
+    check("Fonts Ninja's button is pinned, the only one", len(pinned) == 1, pinned)
+    button = pinned[0] if pinned else name
     visit(app, PAGE)
     # Its button has no popup: the service worker sends the page "fn-activate" with
     # tabs.sendMessage, and the content script opens its panel, in a closed shadow root
@@ -622,7 +634,7 @@ def fonts_ninja_checks():
     # (a flake in 0.2.99's run). It says how many clicks it took.
     clicks = 0
     for clicks in (1, 2, 3):
-        click(app, f"[aria-label={json.dumps(FN_NAME)}]")
+        click(app, f".pbx-action[aria-label={json.dumps(button)}]")
         try:
             app.wait(panel, 5, page=True)
             break
