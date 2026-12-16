@@ -3041,8 +3041,24 @@ def history_after_a_restart():
 
 
 def renderers():
-    """The pids of the app's renderers, the shell's first: it starts first."""
-    return sorted(int(pid) for pid, name in children() if "sandboxed" in name)
+    """The pids of the app's renderers, the shell's first: it starts first. By when each
+    started, not by pid: Android's pids start again from low numbers after 32768, so a page's
+    can be under its shell's (docs/fragility.md, "The driver ended the shell's renderer for
+    the page's")."""
+    return by_start([int(pid) for pid, name in children() if "sandboxed" in name],
+                    lambda pid: adb("shell", "cat", "/proc/%d/stat" % pid))
+
+
+def by_start(pids, stat):
+    """pids by when each started, from its /proc stat, leaving out any gone since it was
+    listed. The start, in ticks since the phone booted, is field 22; the name, field 2, is in
+    brackets and may hold spaces, so the count is from its closing one."""
+    started = []
+    for pid in pids:
+        fields = stat(pid).rpartition(")")[2].split()
+        if len(fields) > 19:
+            started.append((int(fields[19]), pid))
+    return [pid for _, pid in sorted(started)]
 
 
 def where_go_runs():
