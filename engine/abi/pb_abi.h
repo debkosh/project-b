@@ -609,6 +609,10 @@ typedef struct PBEngineCalls {
   // be an earlier run's: it is looked for in each of the count workspaces, "" being the
   // profile's own storage. One closed or gone is ignored.
   void (*click_notification)(const char* id, const char* const* workspaces, size_t count);
+  // Ends the pushes of sites that may no longer notify, and connects to the push service when a
+  // site is still subscribed. Called when the start is over (docs/startup.md), and after that
+  // when a site's setting changes. It does nothing but on a Mac, where push has been tried.
+  void (*check_pushes)(void);
   // Answers PB_EVENT_PERMISSION_REQUEST: a PBPermissionStatus for each of its kinds, in
   // their order. A request answered already, or whose page has gone, is ignored.
   void (*answer_permission)(uint32_t request, const int32_t* statuses, size_t count);

@@ -412,6 +412,10 @@ type Engine interface {
 	// showed, as the person's click on it on the system does, which reaches the app first
 	// (core/system). A service worker's may be an earlier run's, shown from any of workspaces.
 	ClickNotification(id string, workspaces []string)
+	// CheckPushes ends the pushes of sites that may no longer notify, and connects to the push
+	// service when one of the profile's sites is still subscribed (docs/web-apps.md). The app
+	// calls it when its start is over, and after that when a site's setting changes.
+	CheckPushes()
 	// AnswerPermission answers a page's PermissionRequested, one status for each of its
 	// kinds, in their order.
 	AnswerPermission(id PermissionID, statuses []PermissionStatus)
