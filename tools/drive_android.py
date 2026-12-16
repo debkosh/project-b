@@ -1920,7 +1920,7 @@ def page_downloads_ask():
     asked = lambda: [f for f in files() if f.startswith("pb-ask-")]
     for shell in ("mwshell", "mkshell"):
         for stale in [f for f in files() if f.startswith("pb-ask-")]:
-            adb("shell", "rm", "-f", shlex.quote("/sdcard/Download/" + stale))
+            delete_shared(stale)
         use_shell(shell)
         try:
             launch()
@@ -1947,7 +1947,7 @@ def page_downloads_ask():
         finally:
             use_shell("")
             for stale in [f for f in files() if f.startswith("pb-ask-")]:
-                adb("shell", "rm", "-f", shlex.quote("/sdcard/Download/" + stale))
+                delete_shared(stale)
 
 
 def delete_shared(name):
@@ -2018,7 +2018,7 @@ def download_again():
         finally:
             use_shell("")
             for stale in [f for f in files() if f.startswith("pb-again-")]:
-                adb("shell", "rm", "-f", shlex.quote("/sdcard/Download/" + stale))
+                delete_shared(stale)
 
 
 def new_tab_and_downloads():
@@ -2148,7 +2148,7 @@ def new_tab_and_downloads():
             adb("shell", "am", "force-stop", PACKAGE)
             use_shell("")
             for stale in [f for f in files() if "pb-ntdl-" in f]:
-                adb("shell", "rm", "-f", shlex.quote("/sdcard/Download/" + stale))
+                delete_shared(stale)
 
 
 def stream_expired():
