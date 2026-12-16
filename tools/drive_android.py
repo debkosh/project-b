@@ -470,6 +470,8 @@ PAGES["/notify"] = ("<title>Alerts</title><button id=c style='position:fixed;ins
                     "catch (e) { v = e.name; } fetch('/said?alerts=' + v); };</script>")
 # The same for a site in a workspace of its own, whose storage alone has the name it keeps.
 PAGES["/work-alerts"] = PAGES["/notify"].replace("async () => {", "async () => { localStorage.who = 'Work';")
+# The same, showing two.
+PAGES["/two-alerts"] = PAGES["/notify"].replace("await r.showNotification(", "await r.showNotification('An earlier alert', {body: 'Shown first', tag: 'earlier'}); await r.showNotification(")
 PAGES["/note-opened"] = ("<title>Alert page</title><h1>Opened by the alert</h1>"
                          "<script>fetch('/said?opened-in=' + (localStorage.who || 'Main'))</script>")
 ALERTS_WORKER = ("addEventListener('notificationclick', (e) => { e.notification.close();"
@@ -2559,6 +2561,104 @@ def press_notification_button(id, command):
     uiautomator waits for a stillness it never has, so its buttons can't be found to tap."""
     adb("shell", "am", "broadcast", "-a", "dev.projectb.browser.DOWNLOAD_COMMAND", "-p", PACKAGE,
         "--el", "id", id, "--ei", "command", str(command))
+
+
+def notes_in_the_shade():
+    """The app's notifications, each by its first line in Android's list of them."""
+    out = adb("shell", "dumpsys", "notification", "--noredact")
+    return [r.split("\n")[0] for r in out.split("NotificationRecord(")[1:] if "pkg=" + PACKAGE in r.split("\n")[0]]
+
+
+def open_group(words):
+    """Opens the group in the shade that shows words, with its arrow, as a person does, unless the
+    shade shows it open: folded, a tap anywhere on it is the group's."""
+    out = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+    nodes = list(ET.fromstring(out[:out.rindex("</hierarchy>") + len("</hierarchy>")]).iter("node"))
+    top = lambda n: box(n)[1]
+    line = next(n for n in nodes if n.get("text") == words)
+    above = [n for n in nodes if n.get("resource-id") == "android:id/expand_button" and top(n) <= top(line)]
+    if above and "Expand" in (above[-1].get("content-desc") or ""):
+        tap(middle(above[-1]))
+        time.sleep(1)
+
+
+def groups_in_the_shade():
+    """Two notifications of a site, and two finished downloads', are a group of ours each. Android
+    makes a bundle of its own of those without one, some seconds after the second: a tap on that
+    reached no site and no download, and cleared them all (docs/fragility.md). With the app shut, a
+    tap on the site's group opens the page of its newest and leaves the other, which a tap then
+    opens, and none is left. A tap on the downloads' opens the Downloads page and leaves both;
+    opened with its arrow, a tap on one opens its file, and one on the last leaves none."""
+    bundled = lambda: [n for n in notes_in_the_shade() if "ranker_group" in n or "Aggregate_" in n]
+    names = ["pb-%s-%d.zip" % (n, int(time.time())) for n in ("first", "second")]
+    forget_notifications()
+    adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
+    launch()
+    try:
+        go(BASE + "/two-alerts")
+        asked("/two-alerts")
+        tap(middle(screen_parts().get("page")))
+        allow = until(lambda: find("shell", text="Allow"), 15)
+        if allow is not None:
+            tap(middle(allow))
+        check("a site shows two notifications", asked("/said?alerts=shown", 20), str(served[-5:]))
+        swipe_away()
+        check("swiped away, the app has ended", until(lambda: not adb("shell", "pidof", PACKAGE).strip(), 30) is not None)
+        # Android 16 and later bundle 3 s after the second.
+        time.sleep(5)
+        check("Android has made no bundle of them", notes_in_the_shade() and not bundled(), str(bundled()))
+        for note, left in (("Alert from the page", "An earlier alert"), ("An earlier alert", None)):
+            served.clear()
+            adb("shell", "cmd", "statusbar", "expand-notifications")
+            line = until(lambda: system_node(text=note), 10)
+            shot("59-group-" + ("last" if left is None else "site"))
+            if line is not None:
+                tap(middle(line))
+            check("a tap on %s opens its page" % ("the one left" if left is None else "the group"), asked("/said?opened-in=Main", 30), str(served[-5:]))
+            check("and it has gone from the shade", until(lambda: notification_of(note) is None, 10) is not None)
+            if left:
+                check("and the other is still there", notification_of(left) is not None)
+        check("and nothing of the app's is left there", until(lambda: not notes_in_the_shade(), 10) is not None, str(notes_in_the_shade()))
+
+        for name in names:
+            go(BASE + "/dl/" + name)
+            check("%s is downloaded, and its notification says so" % name,
+                  until(lambda: (notification_of(name) or "").startswith("Downloaded") or None, 20) is not None, str(notification_of(name)))
+        time.sleep(5)
+        check("Android has made no bundle of the downloads", notes_in_the_shade() and not bundled(), str(bundled()))
+        adb("shell", "cmd", "statusbar", "expand-notifications")
+        line = until(lambda: system_node(text=names[1]), 10)
+        shot("25b-two-downloads")
+        if line is not None:
+            tap(middle(line))
+        row = until(lambda: find("page", text=lambda t: (t or "").startswith(names[0])), 15)
+        check("a tap on the two opens the Downloads page", row is not None and find("shell", label="Close Downloads") is not None)
+        check("and leaves both", all(notification_of(n) for n in names))
+        adb("shell", "cmd", "statusbar", "expand-notifications")
+        if until(lambda: system_node(text=names[0]), 10) is not None:
+            open_group(names[0])
+            shot("25c-two-downloads-open")
+            tap(middle(system_node(text=names[0])))
+        opened = until(lambda: "Window{" in in_front_now() and "BrowserActivity" not in in_front_now() and "NotificationShade" not in in_front_now(), 10)
+        check("opened with its arrow, a tap on one opens its file", opened is not None, in_front_now())
+        check("and leaves the other's notification", notification_of(names[0]) is None and notification_of(names[1]) is not None)
+        key(4)
+        until(lambda: "BrowserActivity" in in_front_now(), 10)
+        adb("shell", "cmd", "statusbar", "expand-notifications")
+        line = until(lambda: system_node(text=names[1]), 10)
+        if line is not None:
+            tap(middle(line))
+        check("a tap on the last leaves nothing of the app's there", line is not None and until(lambda: not notes_in_the_shade(), 10) is not None, str(notes_in_the_shade()))
+    finally:
+        key(4)
+        adb("shell", "cmd", "statusbar", "collapse")
+        adb("shell", "am", "force-stop", PACKAGE)
+        for name in names:
+            delete_shared(name)
+        forget_notifications()
+        kept = profile_json("sites.json")
+        if kept.pop("http://" + BASE, None) is not None:
+            profile_file("sites.json", kept)
 
 
 def download_notifications():
@@ -5860,7 +5960,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.

@@ -22,6 +22,8 @@ import android.provider.MediaStore;
 import android.util.Log;
 import android.webkit.MimeTypeMap;
 
+import io.github.sudiptadeb.oskit.NoteGroup;
+
 import org.chromium.base.ContextUtils;
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
@@ -134,9 +136,10 @@ final class Downloads {
     }
 
     // A tap on a finished download's notification, by Go's id for it: Open, to Go, once Go
-    // listens.
+    // listens. Of ALL, the Downloads page. One that failed has nothing to open.
     static void opened(long id) {
-        DownloadsJni.get().command(id, OPEN_IT);
+        NoteGroup.gone(notifications(ContextUtils.getApplicationContext()), TAG_NOTIFICATION, (int) id);
+        DownloadsJni.get().command(id, id == ALL ? LIST : OPEN_IT);
     }
 
     // Hands Go what 0.3.9 and before kept of each download's shared copy, once Go has started,
@@ -188,7 +191,9 @@ final class Downloads {
     // The action of a notification's Pause, Resume or Cancel, with Go's id and the
     // PBDownloadCommand.
     private static final String COMMAND = "dev.projectb.browser.DOWNLOAD_COMMAND";
-    private static final int CANCEL = 1, PAUSE = 2, RESUME = 3, OPEN_IT = 5;
+    private static final int CANCEL = 1, PAUSE = 2, RESUME = 3, OPEN_IT = 5, LIST = 6;
+    // In a download's id's place: the finished downloads' notifications, tapped as one.
+    private static final long ALL = 0;
     private static final Map<Long, Long> sShownAt = new HashMap<>();
     // The running download whose notification DownloadService shows, keeping the app alive
     // while it runs, or 0. Main thread.
@@ -268,12 +273,14 @@ final class Downloads {
         }
         if (state == 2) {
             forget(id);
-            manager.cancel(TAG_NOTIFICATION, tag);
+            NoteGroup.cancel(manager, TAG_NOTIFICATION, tag);
             return;
         }
         if (state == 0) {
             long now = SystemClock.elapsedRealtime();
             Long at = sShownAt.get(id);
+            // One that had failed leaves the finished ones' group.
+            if (at == null) NoteGroup.gone(manager, TAG_NOTIFICATION, tag);
             if (at != null && now - at < 1000 && !paused && waits == null) return;
             // Waiting, its next news, that it goes on, shows at once.
             if (waits != null) sShownAt.remove(id);
@@ -313,13 +320,12 @@ final class Downloads {
         }
         forget(id);
         if (state == 3) {
-            manager.notify(TAG_NOTIFICATION, tag, new Notification.Builder(context, DONE)
+            finished(context, manager, tag, new Notification.Builder(context, DONE)
                     .setSmallIcon(android.R.drawable.stat_notify_error)
                     .setContentTitle(name)
                     .setContentText("Download failed")
                     .setAutoCancel(true)
-                    .setContentIntent(app(context))
-                    .build());
+                    .setContentIntent(open(context, tag, id)));
             return;
         }
         // Done: a tap opens the file as Open does, which Go decides: in a tab of the app's own,
@@ -327,17 +333,28 @@ final class Downloads {
         // id (opened). While the copy is made, the notification waits: Go shows it again with
         // the copy's address.
         if (sPublishing.contains(path)) return;
-        PendingIntent tap = PendingIntent.getActivity(context, tag,
-                new Intent(context, BrowserActivity.class).setAction(OPEN).putExtra(OPEN, id)
-                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        manager.notify(TAG_NOTIFICATION, tag, new Notification.Builder(context, DONE)
+        finished(context, manager, tag, new Notification.Builder(context, DONE)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle(name)
                 .setContentText(total > 0 ? "Downloaded · " + sizeOf(total) : "Downloaded")
                 .setAutoCancel(true)
-                .setContentIntent(tap)
-                .build());
+                .setContentIntent(open(context, tag, id)));
+    }
+
+    // Shows a finished or failed download's notification, in their group: from two, Android
+    // shows them as one, and a tap on that opens the Downloads page (oskit's NoteGroup).
+    private static void finished(Context context, NotificationManager manager, int tag, Notification.Builder b) {
+        manager.notify(TAG_NOTIFICATION, tag, b.setGroup(TAG_NOTIFICATION).build());
+        NoteGroup.show(context, TAG_NOTIFICATION, DONE, android.R.drawable.stat_sys_download_done,
+                "Downloads", open(context, -1, ALL));
+    }
+
+    // Starts the app's activity with a download's id, or ALL, for Go (opened).
+    private static PendingIntent open(Context context, int request, long id) {
+        return PendingIntent.getActivity(context, request,
+                new Intent(context, BrowserActivity.class).setAction(OPEN).putExtra(OPEN, id)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     private static void forget(long id) {

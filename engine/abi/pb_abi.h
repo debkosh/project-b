@@ -324,6 +324,7 @@ typedef enum PBDownloadCommand {
   PB_DOWNLOAD_RESUME = 3,
   PB_DOWNLOAD_REMOVE = 4,
   PB_DOWNLOAD_OPEN = 5,  // a tap on a finished download's notification: Open, as Go's list's
+  PB_DOWNLOAD_LIST = 6,  // a tap on those notifications as one, of no download: the Downloads page
 } PBDownloadCommand;
 
 // Where on the network an address is, as Chromium's local network access sorts them: this

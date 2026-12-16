@@ -1065,6 +1065,8 @@ const (
 	DownloadRemove
 	// DownloadOpen is a tap on a phone's notification of a finished download: Open.
 	DownloadOpen
+	// DownloadList is a tap on those notifications shown as one, of no download: the Downloads page.
+	DownloadList
 )
 
 // LoadDetail is what the engine knows of a failed load (docs/crash-and-error-reports.md):

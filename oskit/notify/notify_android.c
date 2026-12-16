@@ -30,7 +30,7 @@ int oskit_notify_register(JNIEnv* env) {
   show = (*env)->GetStaticMethodID(
       env, notify, "show",
       "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;"
-      "[Ljava/lang/String;[Ljava/lang/String;ZDZ)V");
+      "Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;ZDZ)V");
   remove_ = (*env)->GetStaticMethodID(env, notify, "remove", "(Ljava/lang/String;)V");
   static const JNINativeMethod natives[] = {
       {"clicked", "(Ljava/lang/String;Ljava/lang/String;)V", (void*)Clicked},
@@ -62,6 +62,7 @@ static jobjectArray Strings(JNIEnv* env, const char** s, int n) {
 
 void oskit_notify_show(JNIEnv* env,
                        const char* id,
+                       const char* group,
                        const char* title,
                        const char* subtitle,
                        const char* body,
@@ -72,14 +73,16 @@ void oskit_notify_show(JNIEnv* env,
                        double progress,
                        int quiet) {
   jstring i = (*env)->NewStringUTF(env, id);
+  jstring g = (*env)->NewStringUTF(env, group);
   jstring t = (*env)->NewStringUTF(env, title);
   jstring s = (*env)->NewStringUTF(env, subtitle);
   jstring b = (*env)->NewStringUTF(env, body);
   jobjectArray ids = Strings(env, action_ids, n_actions);
   jobjectArray labels = Strings(env, action_labels, n_actions);
-  (*env)->CallStaticVoidMethod(env, notify, show, i, t, s, b, ids, labels, (jboolean)(ongoing != 0),
-                               (jdouble)progress, (jboolean)(quiet != 0));
+  (*env)->CallStaticVoidMethod(env, notify, show, i, g, t, s, b, ids, labels,
+                               (jboolean)(ongoing != 0), (jdouble)progress, (jboolean)(quiet != 0));
   (*env)->DeleteLocalRef(env, i);
+  (*env)->DeleteLocalRef(env, g);
   (*env)->DeleteLocalRef(env, t);
   (*env)->DeleteLocalRef(env, s);
   (*env)->DeleteLocalRef(env, b);

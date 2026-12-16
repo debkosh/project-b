@@ -2335,3 +2335,23 @@ the item's partition list before and after the update.
 - **Guard:** release's fake-deskrig test, which prints the locked line and more after it.
   New scripts capture first; a check that has only ever run one way is tried the other way
   too.
+
+## A tap on one of several notifications reached no site on Android, 2026-12-16
+
+- **Seen:** with two or more of the app's notifications in the shade, a tap opened only the app,
+  not the site's page or the file, and cleared them all. Stable 0.3.15 on Android 14, Dev
+  0.3.16 on Android 17, with the app open or shut. One notification alone always worked.
+- **Cause:** Android bundles an app's notifications that have no group of their own, from two,
+  and the bundle's tap is the app's start (the event log's `notification_clicked` names
+  `ranker_group`, or `Aggregate_…Section` from Android 16). In that bundle opened with its arrow,
+  Android 14 gives a tap on a notification to nothing.
+- **Not enough:** a group for each, with no summary. Android 14 leaves those alone; Android 16 and
+  later bundle them too, 3 s after the second is shown (GroupHelper's `isGroupChildWithoutSummary`).
+- **Seam:** any notification posted with `NotificationManager.notify`. From 16 on, six groups or
+  more of one or two each are bundled whatever they have (`AUTOGROUP_SPARSE_GROUPS_AT_COUNT`).
+- **Fix:** a site's notifications are one group and the finished downloads another, each with a
+  summary of ours (oskit's `NoteGroup`), whose tap is the newest one's, or the Downloads page.
+  Android 10 leaves the summary, an empty row, when the last one is tapped: the app takes it away.
+- **Missed:** every test showed one notification. `clear_data` in drive_android worked round
+  "the group's summary" taking a tap on 2026-11-26, and nobody asked what it did to a person.
+- **Guard:** drive_android's `groups_in_the_shade`, with the app shut, 5 s after the second.

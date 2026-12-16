@@ -245,7 +245,7 @@ func (a *App) NotificationShown(n engine.Notification) bool {
 	if u, err := url.Parse(n.Origin); err == nil && u.Hostname() != "" {
 		host = sites.Name(u.Hostname())
 	}
-	a.System.ShowNotification(system.Notification{ID: n.ID, Title: n.Title, Subtitle: host, Body: n.Body})
+	a.System.ShowNotification(system.Notification{ID: n.ID, Group: n.Origin, Title: n.Title, Subtitle: host, Body: n.Body})
 	return true
 }
 

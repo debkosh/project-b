@@ -147,6 +147,8 @@ type System interface {
 // under it, and its body. ID is the engine's, for its click.
 type Notification struct {
 	ID, Title, Subtitle, Body string
+	// Group is what it belongs with, as oskit/notify's: a site's notifications are one group.
+	Group string
 	// Actions are its buttons, as oskit/notify's.
 	Actions []NoteAction
 	// Ongoing is a task still running, Progress its part done, 0 to 1 or -1 for unknown, and

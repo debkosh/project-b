@@ -13,6 +13,9 @@ import (
 // and clicks name it.
 type Note struct {
 	ID, Title, Subtitle, Body string
+	// Group is what it belongs with, as the site that sent it, or "". Android shows two or more
+	// of a group as one, whose tap is the newest one's; the Mac and Linux group by app.
+	Group string
 	// Actions are its buttons, up to three; the OS may show fewer.
 	Actions []Action
 	// Ongoing is a task still running, which the note stays up for, and Progress its part

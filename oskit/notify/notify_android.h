@@ -11,6 +11,7 @@ int oskit_notify_allowed(JNIEnv* env);
 void oskit_notify_ask(JNIEnv* env);
 void oskit_notify_show(JNIEnv* env,
                        const char* id,
+                       const char* group,
                        const char* title,
                        const char* subtitle,
                        const char* body,

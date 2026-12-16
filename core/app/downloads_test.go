@@ -33,6 +33,14 @@ func startDownloading(t *testing.T, profile, dir string, blocked ...string) *rig
 		Update: update.Config{StateDir: filepath.Join(profile, "updates")}})
 }
 
+// On a phone, the finished downloads' notifications shown as one open the Downloads page.
+func TestTheDownloadsNotificationsTappedAsOneOpenTheDownloadsPage(t *testing.T) {
+	r := startDownloading(t, t.TempDir(), t.TempDir())
+	defer r.stop()
+	r.main(func() { r.a.DownloadNotificationCommand(0, engine.DownloadList) })
+	r.waitForTab(func(t map[string]any) bool { return t["page"] == "downloads" })
+}
+
 func TestADownloadGoesToTheFolderAndIsListed(t *testing.T) {
 	profile, dir := t.TempDir(), t.TempDir()
 	r := startDownloading(t, profile, dir)
