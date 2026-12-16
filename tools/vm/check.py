@@ -18,6 +18,7 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 import zlib
 
@@ -1209,6 +1210,7 @@ def click_notice(text, from_list=False):
 
 
 ALERTS = "/tmp/pb-alerts"  # In the guest: the driver's pipe and output, for alert_checks.
+PUSH = "/tmp/pb-push"  # And for push_checks.
 KITCHEN = f"http://127.0.0.1:{PORT}/kitchen/"
 # The page is titled by what its own workspace's storage holds, so the one a click opens says
 # which workspace it is in.
@@ -1221,6 +1223,12 @@ KITCHEN_FILES = {
         await (await navigator.serviceWorker.ready).showNotification('Kitchen', {body: text, tag: order});
         return 'shown';
       }
+      async function subscribe(who, key) {
+        localStorage.who = who;
+        await navigator.serviceWorker.register('sw.js');
+        const worker = await navigator.serviceWorker.ready;
+        return JSON.stringify(await worker.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: key}));
+      }
       function run(job) {
         window.answer = '';
         job.then((v) => (window.answer = v), (e) => (window.answer = 'failed: ' + e));
@@ -1228,15 +1236,14 @@ KITCHEN_FILES = {
       }</script>""",
     "sw.js": """oninstall = () => skipWaiting();
       onactivate = (e) => e.waitUntil(clients.claim());
+      onpush = (e) => { const {text, order} = e.data.json(); e.waitUntil(registration.showNotification('Kitchen', {body: text, tag: order})); };
       onnotificationclick = (e) => { e.notification.close(); e.waitUntil(clients.openWindow('./#' + e.notification.tag)); };""",
 }
 
 
-def alert_checks():
-    """A site's service worker shows a notification, with the packaged app, and a real click on it
-    opens the page its click handler asks for, in the site's workspace: from Main on the banner,
-    and from another workspace in Notification Center's list. Then the same from the list once
-    Project B has quit, which the click starts."""
+def kitchen_open(where):
+    """Starts the app with its driver, on a profile with the workspace Work in which the kitchen's
+    site may notify, and returns the driver's ask."""
     guest("/usr/bin/killall", "project_b")
     for name, text in KITCHEN_FILES.items():
         guest("/bin/sh", "-c", f"mkdir -p {PAGES}/kitchen && printf '%s' \"$1\" > {PAGES}/kitchen/{name}", "sh", text)
@@ -1250,19 +1257,33 @@ def alert_checks():
     for name, kept in (("sites.json", {f"http://127.0.0.1:{PORT}": {"notifications": "allow"}}),
                        ("workspaces.json", {"workspaces": [{"id": WORK_ID, "name": "Work", "color": "#c2410c"}]})):
         guest("/bin/sh", "-c", f"printf '%s' \"$1\" > {PROFILE}/{name}", "sh", json.dumps(kept))
-    ask = driven(ALERTS, None, [f"--root={ROOT}", "--profile=default"])
+    ask = driven(where, None, [f"--root={ROOT}", "--profile=default"])
     window_or_stop("the app starts with its driver")
+    return ask
+
+
+def kitchen_page(ask, workspace, job):
+    """Runs job on the kitchen's page in workspace, then takes the page to another site, and
+    returns what the job said."""
+    tab = ask("opentab", workspace, KITCHEN)
+    page = lambda expr: json.loads((got := ask("evaltab", tab, expr)) and not got.startswith("ERR") and got or "null")
+    until(lambda: page("typeof alertAs"), lambda t: t == "function", 15)
+    page(f"run({job})")
+    said = until(lambda: page("window.answer"), bool, 60)
+    page(f"location.href='http://localhost:{PORT}/alpha.html',1")
+    until(lambda: page("location.hostname"), lambda h: h == "localhost", 10)
+    return said
+
+
+def alert_checks():
+    """A site's service worker shows a notification, with the packaged app, and a real click on it
+    opens the page its click handler asks for, in the site's workspace: from Main on the banner,
+    and from another workspace in Notification Center's list. Then the same from the list once
+    Project B has quit, which the click starts."""
+    ask = kitchen_open(ALERTS)
 
     def alert(workspace, who, text, order):
-        """Shows one from a page in workspace, then takes the page to another site."""
-        tab = ask("opentab", workspace, KITCHEN)
-        page = lambda expr: json.loads((got := ask("evaltab", tab, expr)) and not got.startswith("ERR") and got or "null")
-        until(lambda: page("typeof alertAs"), lambda t: t == "function", 15)
-        page(f"run(alertAs({json.dumps(who)}, {json.dumps(text)}, {json.dumps(order)}))")
-        said = until(lambda: page("window.answer"), bool, 20)
-        page(f"location.href='http://localhost:{PORT}/alpha.html',1")
-        until(lambda: page("location.hostname"), lambda h: h == "localhost", 10)
-        return said
+        return kitchen_page(ask, workspace, f"alertAs({json.dumps(who)}, {json.dumps(text)}, {json.dumps(order)})")
 
     def leave():
         """Cmd+Q, after a click on the page: Notification Center, left open, would have the keys."""
@@ -1298,6 +1319,48 @@ def alert_checks():
             leave()
             ask = driven(ALERTS, None, [f"--root={ROOT}", "--profile=default"])
             window_or_stop("the app starts with its driver again")
+    guest("/usr/bin/killall", "project_b")
+
+
+def push_checks():
+    """A push to a site with no page of its own open, with the packaged app, from Main and from
+    another workspace (docs/web-apps.md): macOS shows its notification, and a real click on that
+    opens the page its service worker asks for, in the site's workspace. Pushes go through
+    Google's service. What needs no desktop is in tools/check_push.py."""
+    sender = os.path.join(tempfile.mkdtemp(prefix="pb-webpush-"), "webpush")
+    subprocess.run(["go", "build", "-o", sender, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../webpush/main.go")], check=True)
+    run = lambda *a: subprocess.run([sender, *a], capture_output=True, text=True, timeout=60, check=True).stdout.strip()
+    private, public = run("key").split()
+    ask = kitchen_open(PUSH)
+
+    def send(to, text, order):
+        return run("send", private, to["endpoint"], to["keys"]["p256dh"], to["keys"]["auth"], json.dumps({"text": text, "order": order}))
+
+    sites = []
+    for workspace, who in (("", "Main"), (WORK_ID, "Work")):
+        said = kitchen_page(ask, workspace, f"subscribe({json.dumps(who)}, {json.dumps(public)})")
+        subscribed = bool(said) and said.startswith("{")
+        check(f"a site in {who} subscribes", subscribed, str(said))
+        if subscribed:
+            sites.append((who, json.loads(said)))
+    if not sites:
+        return
+    # macOS asks at an app id's first notification; answered, it may have let that one go by.
+    # The first push after Project B signs in to the service can take some ten seconds.
+    send(sites[0][1], "The kitchen opens", "51")
+    until(lambda: guest("/usr/bin/osascript", "-l", "JavaScript", "-e", NOTICES), lambda seen: "“Project B” Notifications" in seen or "The kitchen opens" in seen, 30)
+    asked = allow_notifications()
+    desk.dismiss_notifications()
+    # Words of this run's own: Notification Center keeps an earlier run's in its list.
+    now = time.strftime("%H:%M:%S")
+    for (who, to), text, order in zip(sites, (f"Soup is ready at {now}", f"Bread is ready at {now}"), ("52", "53")):
+        sent = send(to, text, order)
+        clicked = click_notice(text)
+        check(f"a push to a site in {who} is shown as a notification, with no page of the site's open", bool(clicked),
+              f"found in {clicked or 'neither place'}; the push service said {sent}; macOS {'asked, and Allow was clicked' if asked else 'asked nothing'}")
+        opened = until(titles, lambda t: f"Order {order} in {who}" in t, 15) if clicked else []
+        shot(f"push-clicked-{who.lower()}")
+        check(f"and a click on it opens the page its service worker asks for, in {who}", f"Order {order} in {who}" in opened, str(opened))
     guest("/usr/bin/killall", "project_b")
 
 
@@ -2185,6 +2248,12 @@ if sys.argv[1:] == ["workspaces"]:
 # "check.py alerts" runs only the check of a click on a site's notification, in two workspaces.
 if sys.argv[1:] == ["alerts"]:
     alert_checks()
+    finished = True
+    sys.exit(1 if counts()["FAIL"] else 0)
+
+# "check.py push" runs only the check of a push's notification and a click on it.
+if sys.argv[1:] == ["push"]:
+    push_checks()
     finished = True
     sys.exit(1 if counts()["FAIL"] else 0)
 
