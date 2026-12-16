@@ -3317,28 +3317,30 @@ def site_data_checks():
 def quit_erasure_checks():
     """Clear cookies when the app quits, on the real engine (docs/settings.md): with it on and
     127.0.0.1 kept, a quit erases what localhost kept, in every workspace, before the app
-    ends, and keeps what 127.0.0.1 kept."""
-    work = "0a1b2c3d"
-    profile = tempfile.mkdtemp(prefix="pb-profile-")
-    with open(os.path.join(profile, "workspaces.json"), "w") as f:
-        json.dump({"version": 2, "workspaces": [{"id": "", "name": "Main", "color": "#3470d0"}, {"id": work, "name": "Work", "color": "#d03434"}]}, f)
-    with open(os.path.join(profile, "prefs.json"), "w") as f:
-        json.dump({"clearCookiesOnQuit": True, "keepCookies": ["127.0.0.1"]}, f)
+    ends, and keeps what 127.0.0.1 kept. With Main and Work, and with Main alone, as most
+    profiles are."""
     local = STORE.replace("127.0.0.1", "localhost")
-    app = App(profile, ["--remote-debugging-port=0"])
+    for ids, where in ((("", "0a1b2c3d"), "in every workspace"), (("",), "with Main the only workspace")):
+        profile = tempfile.mkdtemp(prefix="pb-profile-")
+        if len(ids) > 1:
+            with open(os.path.join(profile, "workspaces.json"), "w") as f:
+                json.dump({"version": 2, "workspaces": [{"id": "", "name": "Main", "color": "#3470d0"}, {"id": ids[1], "name": "Work", "color": "#d03434"}]}, f)
+        with open(os.path.join(profile, "prefs.json"), "w") as f:
+            json.dump({"clearCookiesOnQuit": True, "keepCookies": ["127.0.0.1"]}, f)
+        app = App(profile, ["--remote-debugging-port=0"])
 
-    def keep(tab, value):
-        app.js(f"document.cookie='w={value}; max-age=3600';localStorage.setItem('w','{value}')", tab=tab)
+        def keep(tab, value):
+            app.js(f"document.cookie='w={value}; max-age=3600';localStorage.setItem('w','{value}')", tab=tab)
 
-    keep(open_in(app, "", STORE), "kept")
-    keep(open_in(app, "", local), "main")
-    keep(open_in(app, work, local), "work")
-    app.close()
-    app = App(profile, ["--remote-debugging-port=0"])
-    check("a quit erases every site's cookies and storage but the kept sites', in every workspace",
-          [stored(app, open_in(app, w, local)) for w in ("", work)] == [["", None], ["", None]])
-    check("and keeps the kept site's", stored(app, open_in(app, "", STORE)) == ["w=kept", "kept"])
-    app.close()
+        keep(open_in(app, "", STORE), "kept")
+        for w in ids:
+            keep(open_in(app, w, local), w or "main")
+        app.close()
+        app = App(profile, ["--remote-debugging-port=0"])
+        left = [stored(app, open_in(app, w, local)) for w in ids]
+        check(f"a quit erases every site's cookies and storage but the kept sites', {where}", left == [["", None]] * len(ids), left)
+        check(f"and keeps the kept site's, {where}", stored(app, open_in(app, "", STORE)) == ["w=kept", "kept"])
+        app.close()
 
 
 def shell_checks():

@@ -218,12 +218,17 @@ void CallListSiteData(const char* workspace) {
   g_engine->ListSiteData(workspace);
 }
 
-void CallSetQuitErasure(const char* workspaces, const PBErasure* erasure) {
+std::vector<std::string> ListOf(const char* const* items, size_t count) {
+  std::vector<std::string> list;
+  for (size_t i = 0; i < count; i++) {
+    list.emplace_back(UNSAFE_BUFFERS(items[i]));
+  }
+  return list;
+}
+
+void CallSetQuitErasure(const char* const* workspaces, size_t count, const PBErasure* erasure) {
   CheckMainThread();
-  // "" is a workspace too, the profile's own storage.
-  g_engine->SetQuitErasure(base::SplitString(workspaces, ",", base::TRIM_WHITESPACE,
-                                             base::SPLIT_WANT_ALL),
-                           ErasureOf(erasure));
+  g_engine->SetQuitErasure(ListOf(workspaces, count), ErasureOf(erasure));
 }
 
 void CallCloseTab(int64_t tab) {
