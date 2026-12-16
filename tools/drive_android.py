@@ -2303,9 +2303,7 @@ def alert_in_another_workspace():
     """A site in a workspace other than Main, allowed as page_notifications left it: a tap on its
     service worker's notification opens the page its click handler asks for, in that workspace."""
     kept = profile_json("workspaces.json")
-    # A fresh web tab goes in the first one listed.
-    profile_file("workspaces.json", {"version": 2, "workspaces": [
-        {"id": "0a1b2c3d", "name": "Work", "color": "#c2410c"}, {"id": "", "name": "Main", "color": "#3470d0"}]})
+    work_listed("Work")
     try:
         launch()
         served.clear()
@@ -2321,11 +2319,60 @@ def alert_in_another_workspace():
         shot("57-alerts-another-workspace")
     finally:
         adb("shell", "cmd", "statusbar", "collapse")
-        if kept:
-            profile_file("workspaces.json", kept)
-        else:
-            adb("shell", "am", "force-stop", PACKAGE)
-            adb("shell", "rm", "-f", "/data/data/%s/%s/workspaces.json" % (PACKAGE, PROFILE))
+        workspaces_back(kept)
+
+
+def work_listed(first):
+    """Lists Work beside Main, first first: a fresh web tab goes in the first one listed."""
+    listed = [{"id": "0a1b2c3d", "name": "Work", "color": "#c2410c"}, {"id": "", "name": "Main", "color": "#3470d0"}]
+    profile_file("workspaces.json", {"version": 2, "workspaces": sorted(listed, key=lambda w: w["name"] != first)})
+
+
+def workspaces_back(kept):
+    if kept:
+        profile_file("workspaces.json", kept)
+    else:
+        adb("shell", "am", "force-stop", PACKAGE)
+        adb("shell", "rm", "-f", "/data/data/%s/%s/workspaces.json" % (PACKAGE, PROFILE))
+
+
+def alerts_after_the_app():
+    """A notification left in the shade by an app since swiped away: a tap on it starts the app,
+    which opens the page its site's click handler asks for, in its workspace. The site is open in
+    Main and in Work and tags its notifications, so both have the same id, and the first one's is
+    still kept, its notification having gone with the app's force stop: the last one shown is the
+    one tapped."""
+    kept = profile_json("workspaces.json")
+    pages = {"Main": "/notify", "Work": "/work-alerts"}
+    try:
+        for before, last in (("Work", "Main"), ("Main", "Work")):
+            for workspace in (before, last):
+                work_listed(workspace)
+                launch()
+                served.clear()
+                go(BASE + pages[workspace])
+                asked(pages[workspace])
+                tap(middle(screen_parts().get("page")))
+                if not asked("/said?alerts=shown", 20):
+                    check("a site in %s shows one" % workspace, False, str(served[-5:]))
+                    return
+            swipe_away()
+            closed = until(lambda: not adb("shell", "pidof", PACKAGE).strip(), 30)
+            check("swiped away after a site in %s showed one, the app has ended" % last, closed is not None)
+            if not closed:
+                return
+            served.clear()
+            adb("shell", "cmd", "statusbar", "expand-notifications")
+            note = until(lambda: system_node(text="Alert from the page"), 10)
+            check("and the notification is still in the shade", note is not None)
+            if note is not None:
+                tap(middle(note))
+            check("a tap on it starts the app, which opens its page in %s" % last, asked("/said?opened-in=" + last, 30), str(served[-5:]))
+            time.sleep(1)
+            shot("58-alerts-after-the-app-" + last.lower())
+    finally:
+        adb("shell", "cmd", "statusbar", "collapse")
+        workspaces_back(kept)
 
 
 def page_notifications():
@@ -2368,6 +2415,7 @@ def page_notifications():
         check("and it has gone from the shade", until(lambda: not notification_of("Alert from the page"), 10) is not None)
         shot("55-alerts-opened")
         alert_in_another_workspace()
+        alerts_after_the_app()
         if not asks:
             return
 
