@@ -19,8 +19,7 @@ it is [sync.md](sync.md); this page is only the steps.
   [latest release](https://github.com/debkosh/project-b/releases/latest).
 - **A sync server.** There are two ways to get one:
   - [Option A](#option-a-try-the-small-hosted-server): a small server at
-    [memd.debkosh.com/synckosh](https://memd.debkosh.com/synckosh) that you can use to try
-    sync out.
+    [synckosh.debkosh.com](https://synckosh.debkosh.com) that you can use to try sync out.
   - [Option B](#option-b-run-your-own-server): your own. The server is
     [synckosh](https://github.com/debkosh/synckosh), a Go library, not a ready-made
     program: you put it in a small Go program of your own. One is below.
@@ -36,34 +35,36 @@ items you have of each kind, how big each is and when they change. The whole lis
 ## Option A: try the small hosted server
 
 The project's author runs a sync server at
-[memd.debkosh.com/synckosh](https://memd.debkosh.com/synckosh). It is a small personal VPS,
+[synckosh.debkosh.com](https://synckosh.debkosh.com). It is a small personal VPS,
 there for trying sync out. There is no promise that it stays up or that it keeps your bucket:
 your devices hold the real copy, so nothing on them is lost if it goes away. Move to your own
 server whenever you like.
 
-1. Open [memd.debkosh.com/synckosh](https://memd.debkosh.com/synckosh) and press **Sign in
-   with Google**. In Project B the same page opens from **Settings**, **Sync**, **Set up…**,
-   **Get a free sync bucket**.
+Until 2026-12-16 it was at memd.debkosh.com. A device set up with that address keeps syncing,
+with nothing to change.
+
+1. Open [synckosh.debkosh.com](https://synckosh.debkosh.com), press **Sign in**, and sign in
+   with Google or with an email address. In Project B the same page opens from **Settings**,
+   **Sync**, **Set up…**, **Get a free sync bucket**.
 
    ![Set up sync, with the server to start with](screenshots/sync/desktop-49-start.png)
 
-2. Press **+ New bucket**, give the bucket a name and press **Create**.
+2. Under **Your buckets**, type a name for the bucket and press **New bucket**.
 3. The page shows the bucket's address, which carries its token. Then either:
-   - press **Open in Project B** on a device that has Project B. It opens the set-up with
+   - press **More**, then **Open in Project B**, on a device that has Project B. It opens the set-up with
      the address filled in; or
    - press **Copy**, and paste the address into Project B yourself. That address carries its
      token, so leave Token empty.
 4. Go on from step 2 of [Turn it on, on the first device](#turn-it-on-on-the-first-device).
 
-Your buckets stay listed on that page, each with its address (**Show** and **Copy**),
-**Open in Project B** for your other devices, **Reset** and **Delete**. **Reset** empties the
-bucket on the server, sealed key included, and keeps its address: each device then stops
-syncing and asks to set sync up again, the first with a new passphrase and the others joining
-with it.
+Your buckets stay listed on that page, each with its address (**Show** and **Copy**). Its
+**More** has **Open in Project B** for your other devices, **Empty** and **Delete**. **Empty**
+empties the bucket on the server, sealed key included, and keeps its address: each device then
+stops syncing and asks to set sync up again, the first with a new passphrase and the others
+joining with it.
 
 Treat the address as a secret: it holds the bucket's token. To replace the token, so the old
-one stops working on every device at once, use **New token** on the bucket in memd's own
-dashboard at [memd.debkosh.com](https://memd.debkosh.com).
+one stops working on every device at once, press **New address** under the bucket's **More**.
 
 Besides what any sync server sees, this one knows the account you signed in with.
 
@@ -258,9 +259,9 @@ everything stays on the device and on the server.
   doesn't need the old one.
 - **No device still syncs:** nobody can recover it. The server never had the passphrase or
   the key. Your devices still hold their own bookmarks, history, passwords and passkeys. Reset
-  the bucket on the server. On the hosted server, press **Reset** on the bucket's card. With
-  the program in Option B: stop it, move `server.db` away and start it again. Each device
-  then says **The sync bucket was reset**. Press **Set up again…** on one and choose a new
+  the bucket on the server. On the hosted server, press **Empty** under the bucket's
+  **More**. With the program in Option B: stop it, move `server.db` away and start it again.
+  Each device then says **The sync bucket was reset**. Press **Set up again…** on one and choose a new
   passphrase, then enter it on the others. Each device sends what it holds.
 
 ## What the server can and can't do
