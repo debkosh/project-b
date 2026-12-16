@@ -17,6 +17,7 @@ build/android/project-b-content.apk. The APK is installed over what is there and
 app's data is cleared.
 """
 import atexit
+import hashlib
 import http.server
 import json
 import mimetypes
@@ -273,6 +274,29 @@ class Server(http.server.BaseHTTPRequestHandler):
             return
         # A big file that comes slowly, a quarter of a megabyte each half second, for a
         # download that runs long enough to be paused, resumed and cancelled.
+        # A download that can resume, as most can: 40 MB over about a minute, with ranges and
+        # an ETag, each request's first byte kept (download_waits_for_its_network).
+        if path.startswith("/ranged/"):
+            size, span = len(RANGED), re.match(r"bytes=(\d+)-", self.headers.get("Range", ""))
+            at = int(span.group(1)) if span else 0
+            ranged_from.append(at)
+            self.send_response(206 if span else 200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Disposition", 'attachment; filename="%s"' % path[8:])
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("ETag", '"ranged"')
+            if span:
+                self.send_header("Content-Range", "bytes %d-%d/%d" % (at, size - 1, size))
+            self.send_header("Content-Length", str(size - at))
+            self.end_headers()
+            try:
+                for start in range(at, size, 250000):
+                    self.wfile.write(RANGED[start:start + 250000])
+                    self.wfile.flush()
+                    time.sleep(0.35)
+            except OSError:
+                pass  # Its network went, or the app stopped.
+            return
         if path.startswith("/slow/"):
             chunk = b"x" * 250000
             self.send_response(200)
@@ -472,6 +496,9 @@ PAGES["/full"] = ("<title>Full</title><button id=f style='position:fixed;inset:0
 PAGES["/paint"] = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "android-paint-page.html")).read().replace("<!doctype html>", "")
 
 
+# /ranged/'s file, no two parts of it alike, and where each request for it began.
+RANGED = b"".join(hashlib.sha256(b"%d" % n).digest() for n in range(40000000 // 32))
+ranged_from = []
 # Set when /slowstream/'s pieces may come (stream_download).
 PIECES_GO = threading.Event()
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
@@ -1894,6 +1921,17 @@ def notification_sub(name):
     for record in text.split("NotificationRecord(")[1:]:
         if "pkg=" + PACKAGE in record and "android.title=String (%s)" % name in record:
             said = re.search(r"android\.subText=String \(([^)]*)\)", record)
+            return said.group(1) if said else ""
+    return None
+
+
+def notification_icon(name):
+    """The small icon of the download notification for the file name, as Android keeps it, or
+    None."""
+    text = adb("shell", "dumpsys", "notification", "--noredact")
+    for record in text.split("NotificationRecord(")[1:]:
+        if "pkg=" + PACKAGE in record and "android.title=String (%s)" % name in record:
+            said = re.search(r"icon=Icon\(([^)]*)\)", record)
             return said.group(1) if said else ""
     return None
 
@@ -4567,6 +4605,96 @@ def pages_hear_the_network():
     loads("its process started in the background")
 
 
+def download_waits_for_its_network():
+    """A download whose Wi-Fi goes waits for Wi-Fi, as Chrome's does, and never says it failed
+    (docs/daily-driver.md, "Its network goes"), in both Mobile shells. On mobile data it asks
+    the server for nothing more: its notification says Waiting for Wi-Fi beside the app's name
+    and how far it got, with Resume and Cancel, and so do the bar, if it shows the download,
+    the new tab's row and the Downloads page. In the web shell Wi-Fi comes back, and it goes on
+    by itself and arrives whole; in the native one Resume goes on over mobile data. The file
+    comes from this Mac at 10.0.2.2, over the emulator's own networks, not adb's reverse, so an
+    emulator only. With no AutoResumptionHandler it said Download failed and stayed so."""
+    folder = lambda: adb("shell", "ls", "-1", "/sdcard/Download/").splitlines()
+    network = lambda: (re.findall(r"Active default network: (\S+)", adb("shell", "dumpsys", "connectivity")) or ["none"])[0]
+    adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
+    for shell in ("mwshell", "mkshell"):
+        name = "pb-waits-%s-%d.bin" % (shell, int(time.time()))
+        use_shell(shell)
+        try:
+            launch()
+            # From a page: the new tab names the download in a row of its own.
+            go(BASE + "/a")
+            see("page", label="to b")
+            ranged_from.clear()
+            # Where the bar will be, just over the toolbar: it goes after 2 seconds, sooner than
+            # a reading of the screen finds it.
+            dp = int(re.findall(r"density: (\d+)", adb("shell", "wm", "density"))[-1]) / 160
+            hold_at = (int(110 * dp), int(box(see("shell", label="Menu"))[1] - 45 * dp))
+            go("http://10.0.2.2:%d/ranged/%s" % (PORT, name))
+            until(lambda: notification_of(name) is not None, 25)
+            # A finger on the bar keeps it, so its words change in place.
+            time.sleep(0.4)
+            x, y = map(str, hold_at)
+            finger = subprocess.Popen(ADB + ["shell", "input", "swipe", x, y, x, y, "25000"])
+            check(shell + ": a download over Wi-Fi starts", until(lambda: (notification_of(name) or "").endswith(" of 40 MB"), 15) is not None, notification_of(name))
+            time.sleep(2)
+            held = first(lambda: find("shell", text=name), lambda: find("shell", label=name)) is not None
+            was = network()
+            adb("shell", "svc", "wifi", "disable")
+            check(shell + ": the phone goes to mobile data", until(lambda: network() not in (was, "none"), 40) is not None, network())
+            check(shell + ": its notification says Waiting for Wi-Fi", until(lambda: notification_sub(name) == "Waiting for Wi-Fi", 30) is not None,
+                  "%s | %s" % (notification_of(name), notification_sub(name)))
+            check(shell + ": and how far it got, with Resume and Cancel", re.fullmatch(r"[\d.]+ [KM]B of 40 MB", notification_of(name) or "") is not None and
+                  notification_buttons(name)[1] == ["Resume", "Cancel"], "%s %s" % (notification_of(name), notification_buttons(name)[1]))
+            check(shell + ": its icon is ours, which holds still, not Android's, which moves", "pkg=" + PACKAGE in (notification_icon(name) or ""), notification_icon(name))
+            if held:
+                check(shell + ": a bar that shows it says so in place", until(lambda: first(lambda: find("shell", text="Waiting for Wi-Fi: " + name), lambda: find("shell", label="Waiting for Wi-Fi: " + name)), 5) is not None)
+            else:
+                print("note  %s: the bar had gone before its network did" % shell, flush=True)
+            shot("80-waiting-bar-" + shell)
+            finger.wait(40)
+            had = list(ranged_from)
+            time.sleep(10)
+            check(shell + ": on mobile data it asks the server for nothing more", ranged_from == had and notification_sub(name) == "Waiting for Wi-Fi", "%s then %s" % (had, ranged_from))
+            adb("shell", "cmd", "statusbar", "expand-notifications")
+            time.sleep(2)
+            shot("81-waiting-notification-" + shell)
+            # And folded, for its picture: Android shows the top one opened.
+            fold = system_node(**{"content-desc": "Collapse"})
+            if fold is not None:
+                tap(middle(fold))
+                time.sleep(1)
+                shot("81-waiting-notification-folded-" + shell)
+            adb("shell", "cmd", "statusbar", "collapse")
+            time.sleep(1)
+            press("Tabs")
+            tap(middle(see("shell", label="New Tab")))
+            says = lambda part, want: first(lambda: find(part, text=lambda t: want(t or "")), lambda: find(part, label=lambda t: want(t or "")))
+            row = until(lambda: says("shell", lambda t: t.endswith(name + " · Waiting")), 15)
+            check(shell + ": the new tab's row says Waiting", row is not None)
+            shot("82-waiting-new-tab-" + shell)
+            # The row, not the menu, whose tile's name has how many are running in the native shell.
+            tap(middle(row if row is not None else see_named("shell", "Downloads")))
+            check(shell + ": the Downloads page says it waits for Wi-Fi, and how far it got",
+                  until(lambda: says("page", lambda t: re.search(r"Waiting for Wi-Fi · [\d.]+ [KM]B of 40 MB", t) is not None), 20) is not None)
+            shot("83-waiting-page-" + shell)
+            if shell == "mwshell":
+                adb("shell", "svc", "wifi", "enable")
+                how = "Wi-Fi back, it goes on by itself"
+            else:
+                press_notification_button(notification_buttons(name)[0], 3)
+                how = "Resume goes on over mobile data"
+            check("%s: %s, from where it got to" % (shell, how), until(lambda: len(ranged_from) > len(had), 60) is not None and min(ranged_from[len(had):] or [0]) > 0, ranged_from)
+            check(shell + ": and it arrives", until(lambda: (notification_of(name) or "").startswith("Downloaded"), 150) is not None, "%s | %s" % (notification_of(name), notification_sub(name)))
+            got = adb("shell", "sha256sum", "/sdcard/Download/" + name).split()[:1] if name in folder() else []
+            check(shell + ": whole", got == [hashlib.sha256(RANGED).hexdigest()], got)
+        finally:
+            for radio in ("data", "wifi"):
+                adb("shell", "svc", radio, "enable")
+            delete_shared(name)
+            use_shell("")
+
+
 def local_network_asks():
     """A secure public page reaching this device asks first, as Chrome's local network access
     does (docs/local-network.md), in both Mobile shells, the web one and the native one. The
@@ -5733,7 +5861,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print("--- part " + part.__name__, flush=True)
