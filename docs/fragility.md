@@ -2372,3 +2372,20 @@ the item's partition list before and after the update.
 - **Missed:** every test showed one notification. `clear_data` in drive_android worked round
   "the group's summary" taking a tap on 2026-11-26, and nobody asked what it did to a person.
 - **Guard:** drive_android's `groups_in_the_shade`, with the app shut, 5 s after the second.
+
+## A notification bug was worked around in a test and never raised, 2026-12-16
+
+- **Seen:** with two of the app's notifications in the shade, Android 14 bundled them, and a
+  tap on the bundle opened only the app and cleared them all (pwa's pushes part, 2026-12-16).
+  drive_android had met it on 2026-11-26: downloads' tap "opened the group's summary" while an
+  update notification showed too. The test turned the app's updates off in clear_data and
+  carried on, so every part since showed one notification at a time.
+- **Cause:** the app posts its notifications with no group, so Android makes its own bundle
+  once two show, and the bundle's tap isn't ours. The test's fix removed the second
+  notification instead of asking why the tap went wrong.
+- **Seam:** any test change that removes a condition a person also meets (a second
+  notification, an update bar, a banner) to make a part pass.
+- **Fix:** notification-groups, in the entry above; page_notifications and
+  two_downloads_in_the_shade show two at once.
+- **Guard:** a test change that steers around app behaviour a person would meet is raised to
+  the orchestrator as a bug the same day, with the evidence, before or with the workaround.
