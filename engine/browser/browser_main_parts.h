@@ -53,6 +53,9 @@ class BrowserMainParts : public content::BrowserMainParts {
   // Makes the profile's context, and the extension runtime with it, when Go asks.
   content::BrowserContext* OpenProfile(const base::FilePath& dir);
 
+#if BUILDFLAG(IS_ANDROID)
+  int PreEarlyInitialization() override;
+#endif
   int PreMainMessageLoopRun() override;
   void WillRunMainMessageLoop(
       std::unique_ptr<base::RunLoop>& run_loop) override;
