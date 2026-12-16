@@ -1162,9 +1162,9 @@ def allow_notifications():
 
 
 def click_notice(text, from_list=False):
-    """Clicks the notification that has text, and returns whether it was there to click: its
-    banner, or, from_list or once the banner has gone, its place in Notification Center, which a
-    click on the menu bar's clock opens."""
+    """Clicks the notification that has text, and returns where it was: "a banner", or, from_list
+    or once the banner has gone, "Notification Center", which a click on the menu bar's clock
+    opens; "" when it was in neither."""
     def at():
         for texts, x, y in json.loads(guest("/usr/bin/osascript", "-l", "JavaScript", "-e", NOTICES) or "[]"):
             if any(text in t for t in texts):
@@ -1187,14 +1187,25 @@ def click_notice(text, from_list=False):
         until(at, lambda found: not found, 15)
     elif where:
         where = rests()
+    place = "a banner"
     if from_list or not where:
-        desk.click(SCREEN[0] - 60, 14)
-        time.sleep(1)
-        where = rests()
+        place = "Notification Center"
+        # Left open by an earlier click in it, the clock's first click closes it.
+        for _ in range(2):
+            desk.click(SCREEN[0] - 60, 14)
+            time.sleep(1)
+            where = rests()
+            if where:
+                break
     shot(f"notice-{text.split()[0].lower()}")
     if where:
         desk.click(*where)
-    return bool(where)
+        time.sleep(1.5)
+        # An app's notifications lie in a stack, the newest on top, which the first click opens.
+        if at() and (where := rests()):
+            desk.click(*where)
+            place += ", on a stack"
+    return place if where else ""
 
 
 ALERTS = "/tmp/pb-alerts"  # In the guest: the driver's pipe and output, for alert_checks.
@@ -1204,10 +1215,10 @@ KITCHEN = f"http://127.0.0.1:{PORT}/kitchen/"
 KITCHEN_FILES = {
     "index.html": """<!doctype html><title>Kitchen</title><h1>Kitchen</h1><script>
       document.title = (location.hash ? 'Order ' + location.hash.slice(1) : 'Kitchen') + ' in ' + (localStorage.who || 'nowhere');
-      async function alertAs(who, text) {
+      async function alertAs(who, text, order) {
         localStorage.who = who;
         await navigator.serviceWorker.register('sw.js');
-        await (await navigator.serviceWorker.ready).showNotification('Kitchen', {body: text});
+        await (await navigator.serviceWorker.ready).showNotification('Kitchen', {body: text, tag: order});
         return 'shown';
       }
       function run(job) {
@@ -1217,14 +1228,15 @@ KITCHEN_FILES = {
       }</script>""",
     "sw.js": """oninstall = () => skipWaiting();
       onactivate = (e) => e.waitUntil(clients.claim());
-      onnotificationclick = (e) => { e.notification.close(); e.waitUntil(clients.openWindow('./#42')); };""",
+      onnotificationclick = (e) => { e.notification.close(); e.waitUntil(clients.openWindow('./#' + e.notification.tag)); };""",
 }
 
 
 def alert_checks():
     """A site's service worker shows a notification, with the packaged app, and a real click on it
     opens the page its click handler asks for, in the site's workspace: from Main on the banner,
-    and from another workspace in Notification Center's list."""
+    and from another workspace in Notification Center's list. Then the same from the list once
+    Project B has quit, which the click starts."""
     guest("/usr/bin/killall", "project_b")
     for name, text in KITCHEN_FILES.items():
         guest("/bin/sh", "-c", f"mkdir -p {PAGES}/kitchen && printf '%s' \"$1\" > {PAGES}/kitchen/{name}", "sh", text)
@@ -1241,31 +1253,51 @@ def alert_checks():
     ask = driven(ALERTS, None, [f"--root={ROOT}", "--profile=default"])
     window_or_stop("the app starts with its driver")
 
-    def alert(workspace, who, text):
+    def alert(workspace, who, text, order):
         """Shows one from a page in workspace, then takes the page to another site."""
         tab = ask("opentab", workspace, KITCHEN)
         page = lambda expr: json.loads((got := ask("evaltab", tab, expr)) and not got.startswith("ERR") and got or "null")
         until(lambda: page("typeof alertAs"), lambda t: t == "function", 15)
-        page(f"run(alertAs({json.dumps(who)}, {json.dumps(text)}))")
+        page(f"run(alertAs({json.dumps(who)}, {json.dumps(text)}, {json.dumps(order)}))")
         said = until(lambda: page("window.answer"), bool, 20)
         page(f"location.href='http://localhost:{PORT}/alpha.html',1")
         until(lambda: page("location.hostname"), lambda h: h == "localhost", 10)
         return said
 
+    def leave():
+        """Cmd+Q, after a click on the page: Notification Center, left open, would have the keys."""
+        desk.click(SCREEN[0] / 2, SCREEN[1] / 2)
+        time.sleep(1)
+        return quit_app()
+
     # macOS asks at an app id's first notification; answered, it may have let that one go by.
-    said = alert("", "Main", "The kitchen opens")
+    said = alert("", "Main", "The kitchen opens", "41")
     asked = allow_notifications()
     desk.dismiss_notifications()
     # Words of this run's own: Notification Center keeps an earlier run's in its list.
     now = time.strftime("%H:%M:%S")
-    for workspace, who, text in (("", "Main", f"Soup is ready at {now}"), (WORK_ID, "Work", f"Bread is ready at {now}")):
-        said = alert(workspace, who, text)
+    for workspace, who, text, order in (("", "Main", f"Soup is ready at {now}", "42"), (WORK_ID, "Work", f"Bread is ready at {now}", "43")):
+        said = alert(workspace, who, text, order)
         clicked = click_notice(text, from_list=who != "Main")
-        check(f"a notification from a site in {who} is there to click, {'in Notification Center' if who != 'Main' else 'as a banner'}", clicked,
-              f"the page said {said}; macOS {'asked, and Allow was clicked' if asked else 'asked nothing'}")
-        opened = until(titles, lambda t: f"Order 42 in {who}" in t, 15) if clicked else []
+        check(f"a notification from a site in {who} is there to click", bool(clicked),
+              f"found in {clicked or 'neither place'}; the page said {said}; macOS {'asked, and Allow was clicked' if asked else 'asked nothing'}")
+        opened = until(titles, lambda t: f"Order {order} in {who}" in t, 15) if clicked else []
         shot(f"alert-clicked-{who.lower()}")
-        check(f"and a click on it opens the page its service worker asks for, in {who}", f"Order 42 in {who}" in opened, str(opened))
+        check(f"and a click on it opens the page its service worker asks for, in {who}", f"Order {order} in {who}" in opened, str(opened))
+
+    for workspace, who, text, order in (("", "Main", f"Tea is ready at {now}", "44"), (WORK_ID, "Work", f"Cake is ready at {now}", "45")):
+        said = alert(workspace, who, text, order)
+        time.sleep(1)
+        ended = leave()
+        clicked = ended and click_notice(text, from_list=True)
+        check(f"a notification from a site in {who} is still there to click once Project B has quit", bool(clicked), f"found in {clicked or 'neither place'}; the page said {said}; quit by Cmd+Q: {ended}")
+        opened = until(titles, lambda t: f"Order {order} in {who}" in t, 30) if clicked else []
+        shot(f"alert-clicked-after-quit-{who.lower()}")
+        check(f"and a click on it starts Project B, which opens its page in {who}", f"Order {order} in {who}" in opened, str(opened))
+        if who == "Main":
+            leave()
+            ask = driven(ALERTS, None, [f"--root={ROOT}", "--profile=default"])
+            window_or_stop("the app starts with its driver again")
     guest("/usr/bin/killall", "project_b")
 
 
