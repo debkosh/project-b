@@ -163,7 +163,8 @@ func (e *Engine) DownloadCommand(id engine.DownloadID, c engine.DownloadCommand)
 	m := d.running[id]
 	d.mu.Unlock()
 	failed := m != nil && m.d.State == engine.DownloadFailed
-	if m == nil || m.d.State != engine.DownloadProgress && c != engine.DownloadRemove && !(failed && c == engine.DownloadResume) {
+	waiting := m != nil && (m.d.State == engine.DownloadWaiting || m.d.State == engine.DownloadWaitingWiFi)
+	if m == nil || m.d.State != engine.DownloadProgress && !waiting && c != engine.DownloadRemove && !(failed && c == engine.DownloadResume) {
 		return
 	}
 	switch c {
@@ -172,7 +173,7 @@ func (e *Engine) DownloadCommand(id engine.DownloadID, c engine.DownloadCommand)
 	case engine.DownloadPause:
 		m.d.Paused = true
 	case engine.DownloadResume:
-		// A failed one picks up where it got to, as content resumes one.
+		// A failed or waiting one picks up where it got to, as content resumes one.
 		m.d.Paused, m.d.State, m.d.Reason = false, engine.DownloadProgress, ""
 		e.step(m, downloadSize)
 	case engine.DownloadRemove:
@@ -232,6 +233,45 @@ func (e *Engine) failDownloads() {
 	d.mu.Unlock()
 	for _, m := range failing {
 		e.told(m.d)
+	}
+}
+
+// loseNetwork makes every running download wait for a network, for Wi-Fi alone when wifi, as
+// a phone's engine does when its network goes.
+func (e *Engine) loseNetwork(wifi bool) {
+	d := e.dl()
+	d.mu.Lock()
+	var waiting []engine.Download
+	for _, m := range d.running {
+		if m.d.State == engine.DownloadProgress && !m.d.Paused {
+			m.d.State, m.stalled = engine.DownloadWaiting, true
+			if wifi {
+				m.d.State = engine.DownloadWaitingWiFi
+			}
+			waiting = append(waiting, m.d)
+		}
+	}
+	d.mu.Unlock()
+	for _, w := range waiting {
+		e.told(w)
+	}
+}
+
+// findNetwork runs every waiting download again, still short of its end, as the engine does
+// once there is a network.
+func (e *Engine) findNetwork() {
+	d := e.dl()
+	d.mu.Lock()
+	var going []engine.Download
+	for _, m := range d.running {
+		if m.d.State == engine.DownloadWaiting || m.d.State == engine.DownloadWaitingWiFi {
+			m.d.State = engine.DownloadProgress
+			going = append(going, m.d)
+		}
+	}
+	d.mu.Unlock()
+	for _, g := range going {
+		e.told(g)
 	}
 }
 

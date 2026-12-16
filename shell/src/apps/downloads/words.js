@@ -37,6 +37,10 @@ export const hostOf = (u) => {
 // A queued one's line, Waiting: it starts by itself once another from its site finishes.
 export const queuedWords = (d) => `Waiting: starts when another from ${hostOf(d.url) || 'its site'} finishes`;
 
+// What one whose network went waits for (Go's waitsFor), as the download bar and a phone's
+// notification say it too (core/app/downloads.go).
+const waitingFor = { wifi: 'Waiting for Wi-Fi', network: 'Waiting for network' };
+
 // The time left at a speed, in Chrome's words, as a phone's notification has it: "5 secs
 // left", "1 min left", "2 hours left".
 export function left(secs) {
@@ -59,6 +63,7 @@ export function status(d) {
     case 'progress': {
       const got = d.total > 0 ? `${size(d.received)} of ${size(d.total)}` : size(d.received);
       if (d.paused) return `Paused · ${got}`;
+      if (d.waitsFor) return `${waitingFor[d.waitsFor]} · ${got}`;
       // Running, its speed first and its time left last, as Chrome's page says them, once
       // Go has measured a speed (core/downloads/speed.go).
       if (!(d.speed > 0)) return got;

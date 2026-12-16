@@ -84,6 +84,41 @@ func TestDownloadNews(t *testing.T) {
 	}
 }
 
+// One whose network went says what it waits for, with Resume and Cancel, and its going on
+// again says its name, both quiet: they change a bar that shows it and bring none up, nor the
+// offer of notifications. A failure after waiting is news as any is.
+func TestAWaitingDownloadsNewsIsQuiet(t *testing.T) {
+	film := downloads.Item{ID: 1, Name: "film.mp4", State: "progress"}
+	n := newDownloadNews(nil)
+	one := func(offer bool) map[string]any {
+		t.Helper()
+		news := n.changed([]downloads.Item{film}, offer)
+		if len(news) != 1 {
+			t.Fatalf("%+v said %v", film, news)
+		}
+		return news[0]
+	}
+	if m := one(false); m["quiet"] != nil {
+		t.Fatalf("a start is quiet: %v", m)
+	}
+	for waits, words := range map[string]string{"wifi": "Waiting for Wi-Fi: film.mp4", "network": "Waiting for network: film.mp4"} {
+		film.WaitsFor = waits
+		if m := one(true); wordsOf(m) != words || m["quiet"] != true || fmt.Sprint(m["actions"]) != "[{resume Resume} {cancel Cancel}]" {
+			t.Fatalf("waiting for %s said %v", waits, m)
+		}
+		film.WaitsFor = ""
+		if m := one(true); wordsOf(m) != "film.mp4" || m["quiet"] != true || m["ask"] != nil {
+			t.Fatalf("going on said %v", m)
+		}
+	}
+	film.WaitsFor = "wifi"
+	one(false)
+	film.State, film.WaitsFor, film.Reason = "failed", "", "connection"
+	if m := one(false); m["quiet"] != nil || wordsOf(m) != "Couldn't download film.mp4: the connection stopped" {
+		t.Fatalf("failing after waiting said %v", m)
+	}
+}
+
 func wordsOf(m map[string]any) string {
 	w, _ := m["words"].(string)
 	return w

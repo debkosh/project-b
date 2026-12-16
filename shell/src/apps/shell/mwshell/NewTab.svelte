@@ -50,10 +50,10 @@
   // A closed tab's title, else its address without its scheme.
   const closedTitle = (row) => (row.title && row.title !== row.url ? row.title : row.url.replace(/^https?:\/\//, ''));
   // Each address once, the latest first, as Go lists them.
-  // The download the row names: one running, else the latest; its percent while it runs, kept
-  // whole after the name, which a long one cuts first.
+  // The download the row names: one running, else the latest; its percent while it runs, or
+  // Waiting while its network is gone, kept whole after the name, which a long one cuts first.
   const download = $derived(go.downloads.find((d) => d.state === 'progress') || go.downloads[0]);
-  const downloadPercent = $derived(download?.state === 'progress' && download.total > 0 ? ` · ${Math.floor((100 * download.received) / download.total)}%` : '');
+  const downloadPercent = $derived(download?.waitsFor ? ' · Waiting' : download?.state === 'progress' && download.total > 0 ? ` · ${Math.floor((100 * download.received) / download.total)}%` : '');
   const closedOnce = $derived(closed.items.filter((row, i, all) => all.findIndex((r) => r.url === row.url) === i));
 
   function ask() {

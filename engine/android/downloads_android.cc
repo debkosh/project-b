@@ -2,11 +2,17 @@
 // Go said; once done it is copied into the phone's shared Downloads, where the Files app and
 // other apps find it, and opened from there.
 
+#include <memory>
 #include <utility>
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/callback.h"
+#include "base/time/default_clock.h"
+#include "components/download/network/android/network_status_listener_android.h"
+#include "components/download/public/common/android/auto_resumption_handler.h"
+#include "components/download/public/task/empty_task_scheduler.h"
+#include "components/download/public/task/task_manager_impl.h"
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/android/jni_headers/Downloads_jni.h"
 #include "project_b/engine/browser/downloads.h"
@@ -22,6 +28,23 @@ void ChooseSavePath(content::WebContents* contents,
                     const base::FilePath& suggested,
                     base::OnceCallback<void(const base::FilePath&)> chosen) {
   std::move(chosen).Run(suggested);
+}
+
+// As Chrome's DownloadManagerService makes it, but for the scheduler: Chrome's own has Android
+// start Chrome again to resume. Our engine knows no download of an earlier run (Go keeps the
+// list, and Retry starts one over), so there would be nothing to resume, and none is scheduled.
+void MakeAutoResume() {
+  if (download::AutoResumptionHandler::Get()) {
+    return;
+  }
+  auto config = std::make_unique<download::AutoResumptionHandler::Config>();
+  config->auto_resumption_size_limit = kAutoResumeLimit;
+  download::AutoResumptionHandler::Create(
+      std::make_unique<download::NetworkStatusListenerAndroid>(),
+      std::make_unique<download::TaskManagerImpl>(std::make_unique<download::EmptyTaskScheduler>()),
+      std::move(config), base::DefaultClock::GetInstance());
+  // It resumes nothing until told the downloads of earlier runs: there are none.
+  download::AutoResumptionHandler::Get()->SetResumableDownloads({});
 }
 
 void PublishFile(const base::FilePath& path, const std::string& mime_type) {

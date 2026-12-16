@@ -26,6 +26,11 @@
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/browser/hooks.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "components/download/public/common/android/auto_resumption_handler.h"
+#include "components/download/public/common/download_utils.h"
+#endif
+
 namespace project_b {
 
 namespace {
@@ -34,7 +39,8 @@ Downloads* g_downloads = nullptr;
 
 // A running download that receives nothing for this long has a connection that died
 // without saying so, as one does across the Mac's sleep: it is interrupted as a network
-// timeout, which content resumes at once on a new connection from where the file got to.
+// timeout, which content resumes at once on a new connection from where the file got to,
+// and on Android its AutoResumptionHandler does.
 // The time stops while the Mac sleeps, so it counts from the wake.
 constexpr base::TimeDelta kStalled = base::Seconds(30);
 constexpr base::TimeDelta kStallCheck = base::Seconds(5);
@@ -56,6 +62,13 @@ int32_t StateOf(const download::DownloadItem* item) {
     case download::DownloadItem::CANCELLED:
       return PB_DOWNLOAD_CANCELLED;
     case download::DownloadItem::INTERRUPTED:
+#if BUILDFLAG(IS_ANDROID)
+      // One the AutoResumptionHandler will resume is waiting, as Chrome's pending one is.
+      if (!item->IsPaused() && download::IsInterruptedDownloadAutoResumable(
+                                   const_cast<download::DownloadItem*>(item), kAutoResumeLimit)) {
+        return item->AllowMetered() ? PB_DOWNLOAD_WAITING : PB_DOWNLOAD_WAITING_WIFI;
+      }
+#endif
       return PB_DOWNLOAD_FAILED;
     default:
       return PB_DOWNLOAD_PROGRESS;
@@ -66,7 +79,7 @@ int32_t StateOf(const download::DownloadItem* item) {
 // connection failed or dropped, "server" when the server refused it, "disk" when there was
 // no room for it, or "" for any other reason and for one that hasn't failed.
 const char* ReasonOf(const download::DownloadItem* item) {
-  if (item->GetState() != download::DownloadItem::INTERRUPTED) {
+  if (StateOf(item) != PB_DOWNLOAD_FAILED) {
     return "";
   }
   switch (item->GetLastReason()) {
@@ -103,6 +116,10 @@ Downloads::Downloads() {
 void Downloads::SetDownloadManager(content::DownloadManager* manager) {
   manager_ = manager;
   manager_->AddObserver(this);
+#if BUILDFLAG(IS_ANDROID)
+  // Before any download starts: content asks it then whether the network is metered.
+  MakeAutoResume();
+#endif
 }
 
 // The manager outlives us: it goes with the content side of the profile's context, after
@@ -180,6 +197,9 @@ void Downloads::CheckDownloadAllowed(
 void Downloads::OnDownloadCreated(content::DownloadManager* manager,
                                   download::DownloadItem* item) {
   item->AddObserver(this);
+#if BUILDFLAG(IS_ANDROID)
+  download::AutoResumptionHandler::Get()->OnDownloadStarted(item);
+#endif
 }
 
 void Downloads::OnDownloadUpdated(download::DownloadItem* item) {

@@ -37,10 +37,14 @@ type Item struct {
 	State string `json:"state"` // progress, done, cancelled or failed
 	// Queued is set on one waiting, with its State progress, for its site's running downloads
 	// to make room (queue.go): it has no engine download until it starts.
-	Queued   bool  `json:"queued,omitempty"`
-	Received int64 `json:"received"`
-	Total    int64 `json:"total"`
-	Paused   bool  `json:"paused"`
+	Queued bool `json:"queued,omitempty"`
+	// WaitsFor is set on one whose network went, with its State progress, as it goes on by
+	// itself: "wifi" for one begun on Wi-Fi, which waits for that, or "network" for any.
+	// Resume goes on at once over what there is. A phone's.
+	WaitsFor string `json:"waitsFor,omitempty"`
+	Received int64  `json:"received"`
+	Total    int64  `json:"total"`
+	Paused   bool   `json:"paused"`
 	// Reason is why a failed one failed, as engine.Download has it, or ""; for a stream that
 	// can't be saved, streams.Reason's: "live", "protected", "format", "refused" or "empty",
 	// and "expired" for one whose server answered 403 or 410, its address's token spent.
@@ -101,6 +105,20 @@ var states = map[engine.DownloadState]string{
 	engine.DownloadDone:      "done",
 	engine.DownloadCancelled: "cancelled",
 	engine.DownloadFailed:    "failed",
+}
+
+// stateOf is an item's State for the engine's: one waiting for a network runs still, and
+// says what it waits for beside it. states stays one name to one, for show to read back.
+func stateOf(s engine.DownloadState) string {
+	if waitsFor[s] != "" {
+		return "progress"
+	}
+	return states[s]
+}
+
+var waitsFor = map[engine.DownloadState]string{
+	engine.DownloadWaiting:     "network",
+	engine.DownloadWaitingWiFi: "wifi",
 }
 
 // file is downloads.json.
@@ -535,8 +553,9 @@ func (m *Manager) Updated(d engine.Download) int {
 	if it == nil {
 		it = m.retried(d.URL)
 	}
-	// A step of one that was already running changes its row alone.
-	running := it != nil && it.State == "progress"
+	// A step of one that was already running changes its row alone; its network going or
+	// coming back is more than a step.
+	running := it != nil && it.State == "progress" && it.WaitsFor == waitsFor[d.State]
 	if it == nil {
 		it = &Item{ID: m.next, URL: d.URL, Started: time.Now().Unix()}
 		m.next++
@@ -552,7 +571,7 @@ func (m *Manager) Updated(d engine.Download) int {
 		it.Referrer = d.Referrer
 	}
 	b, known := m.began[d.ID]
-	if d.State != engine.DownloadProgress {
+	if stateOf(d.State) != "progress" {
 		delete(m.began, d.ID)
 	}
 	if known {
@@ -569,7 +588,8 @@ func (m *Manager) Updated(d engine.Download) int {
 		return it.ID
 	}
 	it.Path, it.Name = d.Path, filepath.Base(d.Path)
-	it.State, it.Received, it.Total, it.Paused, it.Reason = states[d.State], d.Received, d.Total, d.Paused, d.Reason
+	it.State, it.Received, it.Total, it.Paused, it.Reason = stateOf(d.State), d.Received, d.Total, d.Paused, d.Reason
+	it.WaitsFor = waitsFor[d.State]
 	it.measure(now())
 	it.publishing = publishes && it.State == "done"
 	// A finished file is handed to the system first, so what showing it done does, such as a

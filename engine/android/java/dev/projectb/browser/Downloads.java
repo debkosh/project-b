@@ -173,7 +173,10 @@ final class Downloads {
     // settling for anything that reads it,
     // with the time left and Pause and Cancel, or Resume and Cancel while paused; once done,
     // a tap opens the shared copy, posted once that copy is made; cancelled, it goes;
-    // failed, it says so. PBDownloadState: 0 progress, 1 done, 2 cancelled, 3 failed. Both
+    // failed, it says so. Its network gone, it says what it waits for where its time left was,
+    // its bar still, with Resume and Cancel, and it counts as running: it goes on by itself, and
+    // the app has to be there for it, as Chrome keeps its service for one. PBDownloadState:
+    // 0 progress, 1 done, 2 cancelled, 3 failed, 4 waiting for a network, 5 for Wi-Fi. Both
     // channels are quiet, as Chrome's are. The app never asks for notifications here: the
     // download bar offers to, once, and the welcome's last step asks (docs/daily-driver.md).
     private static final String RUNNING = "downloads_running";
@@ -250,6 +253,8 @@ final class Downloads {
         Context context = ContextUtils.getApplicationContext();
         NotificationManager manager = notifications(context);
         int tag = (int) id;
+        String waits = state == 4 ? "Waiting for network" : state == 5 ? "Waiting for Wi-Fi" : null;
+        if (waits != null) state = 0;
         if (state == 0 && !paused) {
             sRunning.add(id);
         } else if (sRunning.remove(id)) {
@@ -269,27 +274,31 @@ final class Downloads {
         if (state == 0) {
             long now = SystemClock.elapsedRealtime();
             Long at = sShownAt.get(id);
-            if (at != null && now - at < 1000 && !paused) return;
-            sShownAt.put(id, now);
+            if (at != null && now - at < 1000 && !paused && waits == null) return;
+            // Waiting, its next news, that it goes on, shows at once.
+            if (waits != null) sShownAt.remove(id);
+            else sShownAt.put(id, now);
             String sizes = total > 0 ? sizeOf(received) + " of " + sizeOf(total) : sizeOf(received);
             // Its speed and time left go in the line beside the app's name, which shows with the
             // notification folded: folded, Android shows a running one's bar in its text's place.
-            if (paused) {
+            boolean still = paused || waits != null;
+            if (still) {
                 // Resumed, its speed starts over, as Go's does.
                 sLast.remove(id);
                 sRate.remove(id);
             }
-            String pace = paused ? null : pace(id, now, received, total);
+            String pace = still ? waits : pace(id, now, received, total);
             Notification.Builder b = new Notification.Builder(context, RUNNING)
-                    .setSmallIcon(android.R.drawable.stat_sys_download)
+                    // Android's own moves, as a running one's should and a still one's not.
+                    .setSmallIcon(still ? R.drawable.download_still : android.R.drawable.stat_sys_download)
                     .setContentTitle(name)
                     .setSubText(pace)
                     .setContentText(paused ? "Paused · " + sizes : sizes)
-                    .setProgress(total > 0 ? 100 : 0, total > 0 ? (int) (received * 100 / total) : 0, total <= 0)
+                    .setProgress(total > 0 ? 100 : 0, total > 0 ? (int) (received * 100 / total) : 0, total <= 0 && waits == null)
                     .setOngoing(!paused)
                     .setOnlyAlertOnce(true)
                     .setContentIntent(app(context))
-                    .addAction(action(context, id, paused ? RESUME : PAUSE, paused ? "Resume" : "Pause"))
+                    .addAction(action(context, id, still ? RESUME : PAUSE, still ? "Resume" : "Pause"))
                     .addAction(action(context, id, CANCEL, "Cancel"));
             // One running download's notification is the download service's, which keeps the
             // app alive while it runs: swiping the app away ended the process, and the download.

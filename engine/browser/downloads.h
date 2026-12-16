@@ -122,6 +122,14 @@ void ChooseSavePath(content::WebContents* contents,
 // a desktop, where it already is in the user's Downloads folder.
 void PublishFile(const base::FilePath& path, const std::string& mime_type);
 #if BUILDFLAG(IS_ANDROID)
+// How much a download may have fetched for nothing and still resume by itself: Chrome's
+// (DownloadUtils::GetAutoResumptionSizeLimit).
+inline constexpr int kAutoResumeLimit = 10 * 1024 * 1024;
+// Makes Chromium's AutoResumptionHandler, as Chrome does, once in the process: it hears the
+// phone's networks and resumes by itself a download its network's end interrupted. One begun
+// on Wi-Fi waits for Wi-Fi, never spending mobile data unasked; one begun on mobile data, or
+// resumed on it by the person, goes on over either. Android only.
+void MakeAutoResume();
 // Deletes a finished download's copy in a phone's shared Downloads, by the app's path for
 // it; false when there is none. Android only.
 bool DeleteDownload(const base::FilePath& path);

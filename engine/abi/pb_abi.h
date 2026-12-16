@@ -310,6 +310,11 @@ typedef enum PBDownloadState {
   PB_DOWNLOAD_DONE = 1,
   PB_DOWNLOAD_CANCELLED = 2,
   PB_DOWNLOAD_FAILED = 3,
+  // Its network went, and it goes on by itself once there is one again: any network, or
+  // Wi-Fi alone for one begun on Wi-Fi, so it never spends mobile data unasked; a resume
+  // asked for goes on over whatever there is. Android only.
+  PB_DOWNLOAD_WAITING = 4,
+  PB_DOWNLOAD_WAITING_WIFI = 5,
 } PBDownloadState;
 
 // What can be done to a running download.

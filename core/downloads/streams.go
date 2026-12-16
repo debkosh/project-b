@@ -38,8 +38,8 @@ func sniff(path string) streams.Kind {
 func (m *Manager) playlist(it *Item, d engine.Download, b began) {
 	it.Stream, it.Workspace, it.Space = string(b.stream), b.workspace, int(engine.SpaceOf(d.Server))
 	it.Name, it.Path, it.NoRetry, it.into = b.name, "", false, b.dir
-	it.State, it.Received, it.Total, it.Paused, it.Reason = states[d.State], 0, -1, d.Paused, d.Reason
-	if d.State == engine.DownloadProgress {
+	it.State, it.Received, it.Total, it.Paused, it.Reason = stateOf(d.State), 0, -1, d.Paused, d.Reason
+	if it.State == "progress" {
 		m.show(it)
 		m.changed()
 		return

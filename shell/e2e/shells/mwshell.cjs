@@ -1434,6 +1434,36 @@ const H = 915;
   check('and the lift does not pause it: the bar stays, with Pause', (await dlBar.isVisible()) && JSON.stringify(await barButtons()) === '["Pause","Cancel"]', JSON.stringify(await barButtons().catch(() => [])));
   await dlBar.getByRole('button', { name: 'Cancel' }).tap();
   check('Cancel stops it, and the bar goes', await until(async () => !(await dlBar.isVisible())), JSON.stringify(await barSaid()));
+  // A phone's network going (daily-driver.md, "Its network goes"): a bar that shows the
+  // download says what it waits for, in place, with Resume and Cancel, and goes in its own
+  // time; one that doesn't show stays away. The Downloads page and the new tab's row say it.
+  await fire('download', 'https://example.com/files/film.mp4');
+  await fire('downloadsStall');
+  await until(async () => (await barSaid()).at(-1) === 'film.mp4' && (await dlBar.isVisible()));
+  const waitBox = await barPressable(64, 24);
+  await page.mouse.move(waitBox.x + 64, waitBox.y + 24);
+  await page.mouse.down();
+  const waitPressed = Date.now();
+  await fire('downloadsWait', 'wifi');
+  check('its network gone, a bar that shows it says Waiting for Wi-Fi, with Resume and Cancel', await until(async () => (await barSaid()).at(-1) === 'Waiting for Wi-Fi: film.mp4' &&
+    JSON.stringify(await barButtons()) === '["Resume","Cancel"]'), JSON.stringify([await barSaid(), await barButtons().catch(() => [])]));
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.screenshot({ path: path.join(lib.out, `${id}-download-waiting-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  // Longer than HOLD, or the lift is a tap, which opens Downloads, where no bar shows.
+  await page.waitForTimeout(Math.max(0, HOLD + 200 - (Date.now() - waitPressed)));
+  await page.mouse.up();
+  check('let go, it is still there, over the page', (await dlBar.isVisible()) && (await active()).page !== 'downloads', (await active()).page);
+  await until(async () => !(await dlBar.isVisible()), 5000);
+  const saidBefore = (await barSaid()).length;
+  await fire('downloadsWait', '');
+  await fire('downloadsWait', 'network');
+  await page.waitForTimeout(1000);
+  check('and one that isn\'t shown stays away as the network comes and goes', !(await dlBar.isVisible()) && (await barSaid()).length === saidBefore, JSON.stringify(await barSaid()));
+  await fire('downloadsWait', '');
+  await fire('downloadsFail');
   // A tap on the name: Downloads while it runs; the file once it's done.
   await fire('download', 'https://example.com/files/named.zip');
   await fire('downloadsStall');
@@ -1633,16 +1663,35 @@ const H = 915;
   await fire('downloadsStall');
   await plusButton.tap();
   check('while a download runs, the row names it', await until(async () => (await dlRow.innerText()).includes(running)), await dlRow.innerText().catch(() => ''));
-  const shownPercent = await dlRow.evaluate((row) => {
-    const percent = [...row.querySelectorAll('span')].find((s) => /^ · \d+%$/.test(s.textContent));
+  const rowEnd = () => dlRow.evaluate((row) => {
+    const percent = [...row.querySelectorAll('span')].find((s) => /^ · (\d+%|Waiting)$/.test(s.textContent));
     const file = [...row.querySelectorAll('span')].find((s) => s.textContent.endsWith('.zip') && !s.children.length);
     if (!percent || !file) return { text: row.innerText };
     const p = percent.getBoundingClientRect();
     const r = row.getBoundingClientRect();
-    return { whole: percent.scrollWidth <= percent.clientWidth + 1 && p.right <= r.right && p.width > 0, cut: file.scrollWidth > file.clientWidth + 1, text: row.innerText };
+    return { whole: percent.scrollWidth <= percent.clientWidth + 1 && p.right <= r.right && p.width > 0, cut: file.scrollWidth > file.clientWidth + 1, end: percent.textContent, text: row.innerText };
   });
-  check('a long one is cut, and its percent shows whole after it', shownPercent.whole === true && shownPercent.cut === true, JSON.stringify(shownPercent));
+  const shownPercent = await rowEnd();
+  check('a long one is cut, and its percent shows whole after it', shownPercent.whole === true && shownPercent.cut === true && shownPercent.end !== ' · Waiting', JSON.stringify(shownPercent));
   await shots('new-tab-download-running');
+  // Its network gone, the row says Waiting in the percent's place, and the page what it waits
+  // for and how far it got, its actions Resume and Cancel.
+  await fire('downloadsWait', 'wifi');
+  check('its network gone, the row says Waiting, whole, in the percent\'s place', await until(async () => (await rowEnd()).end === ' · Waiting') && (await rowEnd()).whole === true, JSON.stringify(await rowEnd()));
+  await shots('new-tab-download-waiting');
+  await dlRow.tap();
+  await until(async () => (await downloadsTab())?.id === (await regions()).active);
+  const waitingRow = dlFrame.getByRole('listitem', { name: running });
+  check('and its row on the Downloads page says Waiting for Wi-Fi, then how far it got', await until(async () => /Waiting for Wi-Fi · [\d.]+ K?B of [\d.]+ [KM]?B/.test(await waitingRow.innerText())), await waitingRow.innerText().catch(() => ''));
+  await waitingRow.getByRole('button', { name: `Actions for ${running}` }).tap();
+  const waitingSheet = dlFrame.getByRole('dialog', { name: running });
+  await until(() => waitingSheet.isVisible());
+  const waitingActs = await waitingSheet.getByRole('button').allInnerTexts().catch(() => []);
+  check('with Resume and Cancel, and no Pause or Retry', JSON.stringify(waitingActs) === '["Resume","Cancel","Copy link"]', JSON.stringify(waitingActs));
+  await waitingSheet.getByRole('button', { name: 'Resume' }).tap();
+  check('and Resume runs it at once', await until(async () => !/Waiting/.test(await waitingRow.innerText())), await waitingRow.innerText().catch(() => ''));
+  await ui.getByRole('button', { name: 'Close Downloads' }).tap();
+  await until(async () => !(await downloadsTab()));
   await fire('downloadsFail');
 
   // Find in page, from the menu: a bar in the toolbar's place, the keyboard in it, closed

@@ -16,7 +16,7 @@ type measured struct {
 // the way a phone's notification smooths it, so one slow moment doesn't swing its time left.
 // One paused or no longer running has none, and starts over when it runs again.
 func (it *Item) measure(t time.Time) {
-	if it.State != "progress" || it.Paused || it.Queued {
+	if it.State != "progress" || it.Paused || it.Queued || it.WaitsFor != "" {
 		it.Speed, it.heard = 0, measured{}
 		return
 	}

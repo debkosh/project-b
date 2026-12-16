@@ -1093,7 +1093,9 @@ address field, and a menu button at the far right, in our tones.
   or sideways on it, puts it away, and so does a sheet opening or the Downloads page
   showing, which says it all already; it says nothing while either is there, so it never
   comes back over what the person went on to. The find bar, in the toolbar's place, is
-  never under it.
+  never under it. A download whose network goes says "Waiting for Wi-Fi: big.zip" with
+  Resume and Cancel, in place in a bar that shows it already, with no new 2 seconds: that
+  news is `quiet`, and brings no bar up (daily-driver.md, "Its network goes").
   What it says is Go's download news (`downloadNews`, core/app/downloads.go), each change
   of a download's state told once, the same words and times for the web and the native
   phone shell, which only draw it and keep the rules above for when. The first download's
