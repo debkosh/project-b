@@ -15,6 +15,7 @@ import org.chromium.base.PathUtils;
 import org.chromium.base.library_loader.LibraryLoader;
 import org.chromium.base.library_loader.LibraryProcessType;
 import org.chromium.content_public.browser.BrowserStartupController;
+import org.chromium.net.NetworkChangeNotifier;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.IntentRequestTracker;
 
@@ -84,6 +85,13 @@ public final class BrowserActivity extends Activity {
                             @Override
                             public void onSuccess(
                                     BrowserStartupController.StartupMetrics metrics) {
+                                // Android's networks are watched from here, with native up,
+                                // as Chrome does: this tells native what it finds. Turned on
+                                // before native, the state read then, with Android still
+                                // holding back a background app's network, could stay: native
+                                // refreshes it as it starts and tells no one it changed.
+                                NetworkChangeNotifier.init();
+                                NetworkChangeNotifier.setAutoDetectConnectivityState(true);
                                 window.start(goTable, blocked == null ? "" : blocked, skipWelcome);
                                 // What 0.3.9 and before kept of each download's shared copy,
                                 // to Go once, now that it listens.
