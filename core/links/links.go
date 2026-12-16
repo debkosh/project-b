@@ -22,10 +22,13 @@ const (
 	// SyncServer is the sync server to start with (docs/sync.md, "A server to start with"):
 	// ours, free to try, and it can read nothing of what it keeps, as no sync server can. It
 	// fills the set-up's Address, for a person to change to their own server's.
-	SyncServer = "https://memd.debkosh.com/sync"
+	SyncServer = "https://synckosh.debkosh.com/sync"
+	// SyncServerBefore is SyncServer's address until 2026-12-16. It still reaches the same
+	// buckets, and devices set up before then have it saved, so it counts as ours too.
+	SyncServerBefore = "https://memd.debkosh.com/sync"
 	// SyncBucket is the page where a person gets a bucket on SyncServer: Settings' "Get a free
 	// sync bucket".
-	SyncBucket = "https://memd.debkosh.com/synckosh"
+	SyncBucket = "https://synckosh.debkosh.com"
 
 	// WebStore is where "Chrome Web Store" in the extension manager goes. An extension is
 	// installed from the store's own page.

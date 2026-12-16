@@ -49,6 +49,7 @@ func (a *App) syncSettingsPart() settings.Part {
 	return settings.Part{
 		Snapshot: func(into map[string]any) {
 			into["sync"], into["syncAddress"], into["syncStart"] = a.Sync.Status(), a.Sync.Address(), links.SyncServer
+			into["syncStartBefore"] = links.SyncServerBefore
 			// Whether a backup code can be scanned here, as a QR: a phone's scanner.
 			into["canScan"] = a.System.CanScanCode()
 		},
