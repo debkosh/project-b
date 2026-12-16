@@ -104,6 +104,17 @@ check("a host allowed for one part is allowed in that part's log", found == {}, 
 found = net_hosts.findings(log(lookup, part="browsing_checks"))
 check("and named in any other part's", list(found) == ["google.com"], found)
 
+push = ["android.clients.google.com", "mtalk.google.com"]
+asked = [("URL_REQUEST_START_JOB", {"url": "https://android.clients.google.com/checkin"}),
+         ("HOST_RESOLVER_MANAGER_REQUEST", {"host": "mtalk.google.com:5228"})]
+found = net_hosts.findings(log(asked, part="push_checks"))
+check("the push part may reach Google's two push hosts", found == {}, found)
+for part in ("browsing_checks", "web_app_checks", "extension_checks", ""):
+    found = net_hosts.findings(log(asked, part=part))
+    check(f"and {part or 'a log of no part'} may reach neither", sorted(found) == push, found)
+found = net_hosts.findings(log([("URL_REQUEST_START_JOB", {"url": "https://clients2.google.com/a"})], part="push_checks"))
+check("nor may the push part reach another of Google's", list(found) == ["clients2.google.com"], found)
+
 page = [("URL_REQUEST_START_JOB", {"url": "https://real.example.org/", "initiator": "not an origin", "request_type": "main frame"}),
         ("URL_REQUEST_START_JOB", {"url": "https://widget.example.com/frame", "initiator": "not an origin", "request_type": "subframe"}),
         ("URL_REQUEST_START_JOB", {"url": "https://cdn.example.net/lib.js", "initiator": "https://real.example.org", "request_type": "other"}),
