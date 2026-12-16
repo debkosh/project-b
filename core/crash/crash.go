@@ -234,6 +234,17 @@ func (m *Manager) Stop() {
 	}
 }
 
+// PutBack gives the last run's crash log its name again, after Stop, so the next start finds it
+// as this one did.
+func (m *Manager) PutBack() {
+	if m.last == "" {
+		return
+	}
+	if err := os.Rename(m.last, m.current); err != nil {
+		timeline.Errorf("crash: %v", err)
+	}
+}
+
 // ProcessCrashed adds a line about a child process that crashed to crashes.log.
 func (m *Manager) ProcessCrashed(p engine.ProcessCrash) {
 	f, err := os.OpenFile(m.children, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
