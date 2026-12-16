@@ -222,8 +222,8 @@ class Server(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
-        if path == "/notify-worker.js":
-            data = ALERTS_WORKER.encode()
+        if path in ("/notify-worker.js", "/push-worker.js"):
+            data = (ALERTS_WORKER if path == "/notify-worker.js" else PUSH_WORKER).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/javascript")
             self.send_header("Content-Length", str(len(data)))
@@ -476,6 +476,19 @@ PAGES["/note-opened"] = ("<title>Alert page</title><h1>Opened by the alert</h1>"
                          "<script>fetch('/said?opened-in=' + (localStorage.who || 'Main'))</script>")
 ALERTS_WORKER = ("addEventListener('notificationclick', (e) => { e.notification.close();"
                  "e.waitUntil(clients.openWindow('/note-opened').then((w) => fetch('/said?opened=' + !!w), (x) => fetch('/said?opened=' + x.name))); });")
+# A site's pushes (pushes): its page subscribes with the run's key, in KEY's place. Its worker tells the
+# site as it begins, works as long as it is told, and shows a notification unless told not to. Its
+# scope is its own: with page_notifications' worker in charge of the same one, the first push went
+# to that worker, which ignores it.
+PUSH_PAGE = ("<title>Pushes</title><button id=c style='position:fixed;inset:0;width:100%;height:100%;font-size:40px'>push</button><script>"
+                  "c.onclick = async () => { let v; try { await Notification.requestPermission();"
+                  "await navigator.serviceWorker.register('/push-worker.js', {scope: '/push'}); const r = await navigator.serviceWorker.ready;"
+                  "v = JSON.stringify(await r.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: 'KEY'}));"
+                  "} catch (e) { v = 'failed: ' + e; } fetch('/said?push=' + encodeURIComponent(v)); };</script>")
+PUSH_WORKER = ("onpush = (e) => e.waitUntil((async () => { const m = e.data.json(); await fetch('/said?begun=' + m.text);"
+               "await new Promise((r) => setTimeout(r, m.work));"
+               "if (!m.silent) await registration.showNotification('Push', {body: m.text, tag: m.text}); await fetch('/said?got=' + m.text + '&online=' + navigator.onLine); })());"
+               "onnotificationclick = (e) => { e.notification.close(); e.waitUntil(clients.openWindow('/note-opened')); };")
 
 
 # A page that fills the screen at a tap, as a video's full screen does, and says when it has
@@ -2435,6 +2448,173 @@ def alerts_after_the_app():
     finally:
         adb("shell", "cmd", "statusbar", "collapse")
         workspaces_back(kept)
+
+
+def pushes():
+    """A site's pushes, through Google Play services, with the app in front, swiped away, and
+    opened or swiped away while it handles one (docs/web-apps.md). It needs a phone with Play
+    services, and the internet, so it runs only when named. Play services registers the site with
+    Google and brings the pushes, and tools/webpush sends them from here, made-up words under a
+    new key each run. Nothing checks which hosts the app itself reaches: tools/net_hosts.py reads
+    the net log drive_first_app.py keeps, and an Android run keeps none."""
+    sender = os.path.join(OUT, "webpush")
+    subprocess.run(["go", "build", "-o", sender, ROOT + "/tools/webpush/main.go"], check=True)
+    run = lambda *a: subprocess.run([sender, *a], capture_output=True, text=True, timeout=60).stdout.strip()
+    private, public = run("key").split()
+    pid = lambda: adb("shell", "pidof", PACKAGE).strip()
+    ended = lambda: until(lambda: not pid(), 40) is not None
+    session = lambda: adb("shell", "cat", "/data/data/%s/%s/session.json" % (PACKAGE, PROFILE))
+    start = "am start -n %s/%s" % (PACKAGE, ACTIVITY)
+    PAGES["/pushes"] = PUSH_PAGE.replace("KEY", public)
+    home = BASE + "/pushes"
+    forget_notifications()
+    adb("logcat", "-c")
+    launch()
+    try:
+        go(home)
+        asked("/pushes")
+        tap(middle(screen_parts().get("page")))
+        site = until(lambda: find("shell", text="Allow"), 15)
+        if site is not None:
+            tap(middle(site))
+        question = until(lambda: system_node(**{"resource-id": "com.android.permissioncontroller:id/permission_allow_button"}), 15)
+        if question is not None:
+            tap(middle(question))
+        asked("/said?push=", 60)
+        said = urllib.parse.unquote(next((s for s in served if s.startswith("/said?push=")), "/said?push=nothing")[11:])
+        check("a site subscribes", said.startswith("{"), said[:300])
+        if not said.startswith("{"):
+            return
+        to = json.loads(said)
+
+        def send(text, work=0, silent=False):
+            served.clear()
+            return run("send", private, to["endpoint"], to["keys"]["p256dh"], to["keys"]["auth"], json.dumps({"text": text, "work": work, "silent": silent}))
+
+        def push(text, **how):
+            """Sends one, and says what Google answered and how long until its worker was done."""
+            since = time.time()
+            answer = send(text, **how)
+            done = asked("/said?got=" + text, 60)
+            return done, "%s, %.1f s" % (answer, time.time() - since)
+
+        def shut():
+            swipe_away()
+            if not ended():
+                raise TimeoutError("swiped away, the app never ended")
+
+        def opened(when, text):
+            """The app, opened when a push was being handled, is whole, and the push's notification is there."""
+            see("shell", timeout=60, label="Menu")
+            check("opened %s, the app has its page back" % when, asked("/pushes", 20), str(served[-5:]))
+            check("and the push still shows its notification", until(lambda: notification_of_push(text), 30) is not None)
+            time.sleep(4)
+            check("and the app stays", "BrowserActivity" in in_front_now() and bool(pid()) and find("shell", label="Menu") is not None, in_front_now())
+
+        done, how = push("front")
+        check("with the app in front, a push reaches its worker", done, how)
+        check("and shows its notification", until(lambda: notification_of_push("front"), 10) is not None)
+
+        shut()
+        kept = session()
+        done, how = push("shut")
+        check("with the app shut, one starts it and reaches its worker", done, how)
+        check("which hears it is online", "/said?got=shut&online=true" in served, str(served[-3:]))
+        check("and shows its notification", until(lambda: notification_of_push("shut"), 10) is not None)
+        check("and the app ends again", ended(), pid())
+        check("its session as it was", session() == kept)
+        served.clear()
+        adb("shell", "cmd", "statusbar", "expand-notifications")
+        note = until(lambda: system_node(text="shut"), 10)
+        if note is not None:
+            tap(middle(note))
+        check("a tap on it opens the page its worker asks for", asked("/note-opened", 30), str(served[-5:]))
+        shot("59-push-opened")
+        # The page of the subscription alone, for the checks of what comes back.
+        launch()
+        go(home)
+        asked("/pushes")
+        time.sleep(1)
+
+        shut()
+        phone = subprocess.Popen(ADB + ["shell", "while ! pidof %s > /dev/null; do sleep 0.02; done; %s" % (PACKAGE, start)], stdout=subprocess.DEVNULL)
+        send("early", work=1000)
+        phone.wait(60)
+        opened("as a push starts it", "early")
+
+        shut()
+        send("middle", work=4000)
+        asked("/said?begun=middle", 60)
+        adb("shell", start)
+        opened("while the worker runs", "middle")
+
+        # The app ends a second after its last push.
+        for wait in (0.7, 0.9, 1.0, 1.1, 1.3):
+            shut()
+            push("late%d" % (wait * 10))
+            time.sleep(wait)
+            adb("shell", start)
+            opened("%.1f s after the worker ended" % wait, "late%d" % (wait * 10))
+
+        shut()
+        send("link", work=4000)
+        asked("/said?begun=link", 60)
+        adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", url("/a"), PACKAGE)
+        check("a link opened while a push is handled opens its page", asked("/a", 30), str(served[-5:]))
+        check("beside the page that was there", asked("/pushes", 20), str(served[-5:]))
+
+        launch()
+        send("swiped", work=9000)
+        asked("/said?begun=swiped", 60)
+        swipe_away()
+        # Android ends the worker's process with the app's screen, and the push with it.
+        check("swiped away while the worker runs, the app ends", ended(), pid())
+        done, how = push("next")
+        check("and the next push comes as ever", done, how)
+        ended()
+
+        for n in (1, 2):
+            push("silent%d" % n, silent=True)
+            ended()
+        told = lambda: notification_of("localhost is working in the background")
+        check("two pushes that show nothing bring no notice", told() is None)
+        push("silent3", silent=True)
+        check("the third does", until(told, 10) is not None)
+        ended()
+        adb("shell", "cmd", "statusbar", "expand-notifications")
+        shot("60-push-silent")
+        note = until(lambda: system_node(text="localhost is working in the background"), 10)
+        if note is not None:
+            tap(middle(note))
+        check("and a tap on it opens the site's settings", until(lambda: find("settings", text=lambda t: "localhost" in (t or "")), 30) is not None)
+        shot("61-push-silent-settings")
+
+        launch()
+        adb("shell", "kill", "-SEGV", pid().split()[0])
+        ended()
+        done, how = push("crashed")
+        check("after a crash, a push comes as ever", done, how)
+        ended()
+        adb("shell", start)
+        notice = until(lambda: find("shell", text=lambda t: (t or "").startswith("Project B crashed last time")), 20)
+        check("and the next opening still tells of the crash", notice is not None)
+        shot("62-push-after-crash")
+    except TimeoutError:
+        stopped_here("pushes")
+        raise
+    finally:
+        with open(OUT + "/pushes.log", "w") as f:
+            f.write(adb("logcat", "-d", "-v", "time", "-s", "cr_pb.push:*", "GCMDriver:*", "AndroidRuntime:E"))
+        adb("shell", "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS")
+        adb("shell", "cmd", "statusbar", "collapse")
+        forget_notifications()
+        clear_data()
+
+
+def notification_of_push(text):
+    """Whether Android has the notification the push text showed: its title is every push's."""
+    said = adb("shell", "dumpsys", "notification", "--noredact")
+    return any("pkg=" + PACKAGE in r and re.search(r"android\.text=String \(%s\)" % re.escape(text), r) for r in said.split("NotificationRecord(")[1:]) or None
 
 
 def page_notifications():
@@ -5995,7 +6175,8 @@ def main():
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
-    for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
+    named_only = (pushes,)
+    for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print("--- part " + part.__name__, flush=True)
         try:
