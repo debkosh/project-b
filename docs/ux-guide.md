@@ -27,6 +27,16 @@ guide has the rules every feature follows.
   download is watched by the engine itself, which tries a new connection first, then fails
   saying why in plain words ("Failed: the connection stopped"). A paused download never
   stalls ([daily-driver.md](daily-driver.md)).
+- **A download that lost its network waits; it doesn't fail.** On Android it carries on by
+  itself once a network is back; one begun on Wi-Fi waits for Wi-Fi, and Resume lets it go on
+  over mobile data. It reads "Waiting for Wi-Fi", or "Waiting for network" for one that may
+  use either: in the notification's line beside the app's name, which shows folded, with
+  "12 MB of 40 MB" as its text; on the Downloads page as "Waiting for Wi-Fi · 12 MB of 40 MB";
+  in the bar as "Waiting for Wi-Fi: film.mp4"; on the new tab's Downloads row as
+  "film.mp4 · Waiting". Its bar holds still at its last point, and its actions are a paused
+  one's, Resume and Cancel. Starting to wait doesn't bring the bar up, so a short drop raises
+  nothing; a bar already showing it changes its words in place. Failed stays for what
+  waiting can't mend, a full disk for one. 2026-12-16, ux.
 - **Waiting on the person is not stalling:** while we wait for their answer, macOS's keychain
   question during an import, for one, no clock runs, the line says what it waits for, and
   Cancel still works.
