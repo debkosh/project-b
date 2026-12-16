@@ -408,8 +408,8 @@ that wants the default look follows it.
 The owner, 2026-11-19: phone overlays were big and bulky, and felt bolted on over a page that
 has little room. A phone shows as much page as it can.
 
-- **News is a one-line bar above the toolbar,** 48px: a download started, finished or failed,
-  in words and at most one action (Open, Retry); a running one has two, Pause and Cancel.
+- **News is one bar above the toolbar,** 48px: a download started, finished or failed,
+  in words, the file's name whole, taking a second line inside the 48px when long, and at most one action (Open, Retry); a running one has two, Pause and Cancel.
   A download's Pause, Resume, Cancel and Retry are 44px round icons named when held
   ([ux-guide.md](ux-guide.md#anything-that-takes-time)), Open and Allow words. It hides itself after 2 s; a swipe down or
   sideways puts it away sooner, and a press keeps it while held. A question (Allow
