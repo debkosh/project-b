@@ -2582,6 +2582,23 @@ def open_group(words):
         time.sleep(1)
 
 
+def pull_shade():
+    """Opens the shade, and while it isn't in front (its window is StatusBar on Android 10) closes it
+    and asks again. Android 17's sticks when asked for about half a second after it began to
+    close, as it does here after a tap and Back: 8 times in 60 with the app stopped, and 3 of
+    those ignored a second ask until the shade was closed first. The part then found the
+    download's name in the app's Downloads page and tapped that (emu-37, 2026-12-17)."""
+    for asks in range(1, 5):
+        adb("shell", "cmd", "statusbar", "expand-notifications")
+        if until(lambda: re.search("NotificationShade|StatusBar", in_front_now()), 3):
+            if asks > 1:
+                print("note  the shade opened at ask %d" % asks, flush=True)
+            return
+        adb("shell", "cmd", "statusbar", "collapse")
+        time.sleep(1.5)
+    raise TimeoutError("the shade never opened: " + in_front_now())
+
+
 def groups_in_the_shade():
     """Two notifications of a site, and two finished downloads', are a group of ours each. Android
     makes a bundle of its own of those without one, some seconds after the second: a tap on that
@@ -2609,7 +2626,7 @@ def groups_in_the_shade():
         check("Android has made no bundle of them", notes_in_the_shade() and not bundled(), str(bundled()))
         for note, left in (("Alert from the page", "An earlier alert"), ("An earlier alert", None)):
             served.clear()
-            adb("shell", "cmd", "statusbar", "expand-notifications")
+            pull_shade()
             line = until(lambda: system_node(text=note), 10)
             shot("59-group-" + ("last" if left is None else "site"))
             if line is not None:
@@ -2626,7 +2643,7 @@ def groups_in_the_shade():
                   until(lambda: (notification_of(name) or "").startswith("Downloaded") or None, 20) is not None, str(notification_of(name)))
         time.sleep(5)
         check("Android has made no bundle of the downloads", notes_in_the_shade() and not bundled(), str(bundled()))
-        adb("shell", "cmd", "statusbar", "expand-notifications")
+        pull_shade()
         line = until(lambda: system_node(text=names[1]), 10)
         shot("25b-two-downloads")
         if line is not None:
@@ -2634,7 +2651,7 @@ def groups_in_the_shade():
         row = until(lambda: find("page", text=lambda t: (t or "").startswith(names[0])), 15)
         check("a tap on the two opens the Downloads page", row is not None and find("shell", label="Close Downloads") is not None)
         check("and leaves both", all(notification_of(n) for n in names))
-        adb("shell", "cmd", "statusbar", "expand-notifications")
+        pull_shade()
         if until(lambda: system_node(text=names[0]), 10) is not None:
             open_group(names[0])
             shot("25c-two-downloads-open")
@@ -2644,7 +2661,7 @@ def groups_in_the_shade():
         check("and leaves the other's notification", notification_of(names[0]) is None and notification_of(names[1]) is not None)
         key(4)
         until(lambda: "BrowserActivity" in in_front_now(), 10)
-        adb("shell", "cmd", "statusbar", "expand-notifications")
+        pull_shade()
         line = until(lambda: system_node(text=names[1]), 10)
         if line is not None:
             tap(middle(line))
