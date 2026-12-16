@@ -9,7 +9,7 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Twenty so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Twenty-one so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
@@ -17,7 +17,8 @@ The seams:
   that went unanswered, a site with HTTP/3 off looked up outside
   Secure DNS, the Mac's missing net log, Settings zoomed at a cold
   start, a stream's parts cancelled for their referrer, Save offered for a security key on 160,
-  a resumed download taken for a new one, page scripts heard as extensions changed.
+  a resumed download taken for a new one, page scripts heard as extensions changed, a list of one empty id taken
+  for no list.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -116,6 +117,24 @@ The seams:
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
   come hours apart, and a release's file is deleted before its next is uploaded. Two so far:
   block lists three days old, a new profile an hour without block lists.
+
+## Clear cookies when the app quits cleared nothing with Main alone, 2026-12-16
+
+- **Seen:** by the feature session, reading the code after its own copy of it crashed. With Clear
+  cookies when the app quits on, and no workspace but Main, as most profiles are, a quit
+  erased nothing. It was so from the switch's first day, 2026-11-18.
+- **Cause:** Go names the workspaces to erase to the engine as one comma-separated text, and
+  Main's id is the empty one. Main alone is then the empty text, which Chromium's SplitString
+  takes for no list at all, so the engine had nothing to erase and quit at once. With a
+  second workspace the text has a comma, and both are found.
+- **Seam:** engine and adapter. An empty id is a value on one side and nothing on the other.
+- **Fix:** the late-taps branch. Workspaces cross to the engine as a list with its length, so no
+  id can be lost on the way.
+- **Why it was missed:** the check on the real engine had two workspaces, to see that each is
+  erased, and Go's tests see the list before it becomes text. The simplest profile was never
+  tried.
+- **Guard:** drive_first_app's quiterase, with Main and Work and with Main alone, which failed on
+  the build before the fix.
 
 ## The download bar's test hold that was a tap on a quiet Mac, 2026-12-15
 
