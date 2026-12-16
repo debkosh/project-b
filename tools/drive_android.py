@@ -2171,99 +2171,105 @@ def downloads():
     it, Open opens a zip in another app, and Show in Downloads opens the phone's Downloads app;
     a restart doesn't download it again; and Open shows a text file in a tab of the app's own,
     as the engine shows it itself."""
-    adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
-    launch()
+    # Its files are named by the time, and it leaves none behind: name (1) and the text file
+    # stay to the end of its checks, and a check that stops it early leaves name too.
     name = "pb-check-%d.zip" % int(time.time())
-    go(BASE + "/a")
-    asked("/a")
-    go(BASE + "/dl/" + name)
-    check("a download keeps the page where it was", until(lambda: find("page", text="to b")) is not None)
-    stored = until(lambda: name in adb("shell", "ls", "/sdcard/Download/"), 20)
-    check("the file reaches the phone's Downloads", stored is not None, adb("shell", "ls", "/sdcard/Download/")[-200:])
-    said = until(lambda: (notification_of(name) or "").startswith("Downloaded") or None, 10)
-    check("a notification says it is downloaded", said is not None, str(notification_of(name)))
-    menu("Downloads")
-    row = until(lambda: find("page", text=lambda t: (t or "").startswith(name)))
-    check("the menu's Downloads opens the Downloads page, which lists it by its name", row is not None)
-    check("and the pill says Downloads, with a close", find("shell", label="Close Downloads") is not None)
-    shot("25-downloads")
-    # A tap on the row opens the file (docs/design-system.md, "On a phone").
-    tap(middle(row))
-    # A window other than ours, once Android has one in front: the chooser, or the app.
-    opened = until(lambda: "Window{" in in_front_now() and "BrowserActivity" not in in_front_now(), 10)
-    check("a tap on its row hands the file to another app", opened is not None, in_front_now())
-    shot("26-downloads-open")
-    key(4)
-    until(lambda: "BrowserActivity" in in_front_now(), 10)
-    # Everything else is in its ⋮, a sheet of actions.
-    sheet_item = lambda label: (tap(middle(see("page", label="Actions for " + name))), see_named("page", label))[1]
-    tap(middle(sheet_item("Show in Downloads")))
-    shown = until(lambda: "documentsui" in in_front_now().lower() or "downloads" in in_front_now().lower(), 10)
-    check("Show in Downloads, in its ⋮, opens the phone's Downloads app", shown is not None, in_front_now())
-    shot("27-downloads-shown")
-    key(4)
-    until(lambda: "BrowserActivity" in in_front_now(), 10)
-    tap(middle(sheet_item("Share")))
-    shared = until(lambda: "chooser" in in_front_now().lower() or "intentresolver" in in_front_now().lower(), 10)
-    check("and Share hands its copy in the phone's Downloads to the share sheet", shared is not None, in_front_now())
-    shot("27b-downloads-share")
-    key(4)
-    until(lambda: "BrowserActivity" in in_front_now(), 10)
-    press("Close Downloads")
-    # A tap on the notification opens the file, as Open does.
-    adb("shell", "cmd", "statusbar", "expand-notifications")
-    time.sleep(1)
-    dump = adb("exec-out", "uiautomator", "dump", "/dev/tty")
-    at = re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(name), dump)
-    if at:
-        a, b, c, e = map(int, at.groups())
-        tap(((a + c) // 2, (b + e) // 2))
-    opened = until(lambda: "Window{" in in_front_now() and "BrowserActivity" not in in_front_now() and "NotificationShade" not in in_front_now(), 10)
-    check("a tap on the notification opens the file", at is not None and opened is not None, in_front_now())
-    key(4)
-    adb("shell", "cmd", "statusbar", "collapse")
-    # The same name again, which the phone's Downloads has now: Android takes it only under
-    # the next free name, and once refused it outright, which closed the app.
-    until(lambda: "BrowserActivity" in in_front_now(), 10)
-    go(BASE + "/dl/" + name)
     again = name.replace(".zip", " (1).zip")
-    # The app asks first, as its list has that address: Download again.
-    title = name + " is already downloaded"
-    question = until(lambda: find("shell", text=lambda t: title in (t or "")) or find("shell", label=lambda t: title in (t or "")), 20)
-    check("the same address again asks first", question is not None)
-    if question is not None:
-        tap(middle(see_named("shell", "Download again")))
-    stored = until(lambda: again in adb("shell", "ls", "/sdcard/Download/"), 20)
-    check("the same name again reaches the phone's Downloads as name (1), and the app keeps running",
-          stored is not None and alive(), adb("shell", "ls", "/sdcard/Download/")[-200:])
-    # The tab is still at the page it showed, so a restart loads that, not the download.
-    served.clear()
-    launch()
-    time.sleep(3)
-    check("a restart doesn't download it again", not any(s.startswith("/dl/") for s in served), str(served))
-    # On the Downloads page again: Delete, from its ⋮, last, as it takes the file away.
-    menu("Downloads")
-    see("page", text=lambda t: (t or "").startswith(name))
-    # Delete, asked first, deletes it, and only it: the same name's later copy, name (1),
-    # stays (docs/fragility.md, "Delete on the older of two same-named downloads").
-    tap(middle(sheet_item("Delete")))
-    tap(middle(see("page", text="Delete", kind="android.widget.Button")))
-    files = lambda: adb("shell", "ls", "-1", "/sdcard/Download/").splitlines()
-    check("Delete deletes it from the phone's Downloads, and the list", until(lambda: name not in files() and find("page", label="Actions for " + name) is None, 10) is not None,
-          [f for f in files() if f.startswith(name[:-len(".zip")])])
-    check("and leaves the same name's later copy", again in files() and find("page", label="Actions for " + again) is not None,
-          [f for f in files() if f.startswith(name[:-len(".zip")])])
-    # A text file the engine shows itself: Open, a tap on its row, shows it in a tab here.
-    press("Close Downloads")
     text = "pb-text-%d.txt" % int(time.time())
-    go(BASE + "/dl/" + text)
-    until(lambda: text in adb("shell", "ls", "/sdcard/Download/"), 20)
-    menu("Downloads")
-    tap(middle(see("page", text=lambda t: (t or "").startswith(text))))
-    shown = until(lambda: find("page", text=lambda t: "Project B download check" in (t or "")), 15)
-    page = screen_parts().get("page")
-    check("Open shows a text file in a tab of the app's own", shown is not None and "BrowserActivity" in in_front_now(),
-          (in_front_now(), sorted(screen_parts()), [t for t in (n.get("text") for n in (page.iter("node") if page is not None else ())) if t][:8]))
+    try:
+        adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
+        launch()
+        go(BASE + "/a")
+        asked("/a")
+        go(BASE + "/dl/" + name)
+        check("a download keeps the page where it was", until(lambda: find("page", text="to b")) is not None)
+        stored = until(lambda: name in adb("shell", "ls", "/sdcard/Download/"), 20)
+        check("the file reaches the phone's Downloads", stored is not None, adb("shell", "ls", "/sdcard/Download/")[-200:])
+        said = until(lambda: (notification_of(name) or "").startswith("Downloaded") or None, 10)
+        check("a notification says it is downloaded", said is not None, str(notification_of(name)))
+        menu("Downloads")
+        row = until(lambda: find("page", text=lambda t: (t or "").startswith(name)))
+        check("the menu's Downloads opens the Downloads page, which lists it by its name", row is not None)
+        check("and the pill says Downloads, with a close", find("shell", label="Close Downloads") is not None)
+        shot("25-downloads")
+        # A tap on the row opens the file (docs/design-system.md, "On a phone").
+        tap(middle(row))
+        # A window other than ours, once Android has one in front: the chooser, or the app.
+        opened = until(lambda: "Window{" in in_front_now() and "BrowserActivity" not in in_front_now(), 10)
+        check("a tap on its row hands the file to another app", opened is not None, in_front_now())
+        shot("26-downloads-open")
+        key(4)
+        until(lambda: "BrowserActivity" in in_front_now(), 10)
+        # Everything else is in its ⋮, a sheet of actions.
+        sheet_item = lambda label: (tap(middle(see("page", label="Actions for " + name))), see_named("page", label))[1]
+        tap(middle(sheet_item("Show in Downloads")))
+        shown = until(lambda: "documentsui" in in_front_now().lower() or "downloads" in in_front_now().lower(), 10)
+        check("Show in Downloads, in its ⋮, opens the phone's Downloads app", shown is not None, in_front_now())
+        shot("27-downloads-shown")
+        key(4)
+        until(lambda: "BrowserActivity" in in_front_now(), 10)
+        tap(middle(sheet_item("Share")))
+        shared = until(lambda: "chooser" in in_front_now().lower() or "intentresolver" in in_front_now().lower(), 10)
+        check("and Share hands its copy in the phone's Downloads to the share sheet", shared is not None, in_front_now())
+        shot("27b-downloads-share")
+        key(4)
+        until(lambda: "BrowserActivity" in in_front_now(), 10)
+        press("Close Downloads")
+        # A tap on the notification opens the file, as Open does.
+        adb("shell", "cmd", "statusbar", "expand-notifications")
+        time.sleep(1)
+        dump = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+        at = re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(name), dump)
+        if at:
+            a, b, c, e = map(int, at.groups())
+            tap(((a + c) // 2, (b + e) // 2))
+        opened = until(lambda: "Window{" in in_front_now() and "BrowserActivity" not in in_front_now() and "NotificationShade" not in in_front_now(), 10)
+        check("a tap on the notification opens the file", at is not None and opened is not None, in_front_now())
+        key(4)
+        adb("shell", "cmd", "statusbar", "collapse")
+        # The same name again, which the phone's Downloads has now: Android takes it only under
+        # the next free name, and once refused it outright, which closed the app.
+        until(lambda: "BrowserActivity" in in_front_now(), 10)
+        go(BASE + "/dl/" + name)
+        # The app asks first, as its list has that address: Download again.
+        title = name + " is already downloaded"
+        question = until(lambda: find("shell", text=lambda t: title in (t or "")) or find("shell", label=lambda t: title in (t or "")), 20)
+        check("the same address again asks first", question is not None)
+        if question is not None:
+            tap(middle(see_named("shell", "Download again")))
+        stored = until(lambda: again in adb("shell", "ls", "/sdcard/Download/"), 20)
+        check("the same name again reaches the phone's Downloads as name (1), and the app keeps running",
+              stored is not None and alive(), adb("shell", "ls", "/sdcard/Download/")[-200:])
+        # The tab is still at the page it showed, so a restart loads that, not the download.
+        served.clear()
+        launch()
+        time.sleep(3)
+        check("a restart doesn't download it again", not any(s.startswith("/dl/") for s in served), str(served))
+        # On the Downloads page again: Delete, from its ⋮, last, as it takes the file away.
+        menu("Downloads")
+        see("page", text=lambda t: (t or "").startswith(name))
+        # Delete, asked first, deletes it, and only it: the same name's later copy, name (1),
+        # stays (docs/fragility.md, "Delete on the older of two same-named downloads").
+        tap(middle(sheet_item("Delete")))
+        tap(middle(see("page", text="Delete", kind="android.widget.Button")))
+        files = lambda: adb("shell", "ls", "-1", "/sdcard/Download/").splitlines()
+        check("Delete deletes it from the phone's Downloads, and the list", until(lambda: name not in files() and find("page", label="Actions for " + name) is None, 10) is not None,
+              [f for f in files() if f.startswith(name[:-len(".zip")])])
+        check("and leaves the same name's later copy", again in files() and find("page", label="Actions for " + again) is not None,
+              [f for f in files() if f.startswith(name[:-len(".zip")])])
+        # A text file the engine shows itself: Open, a tap on its row, shows it in a tab here.
+        press("Close Downloads")
+        go(BASE + "/dl/" + text)
+        until(lambda: text in adb("shell", "ls", "/sdcard/Download/"), 20)
+        menu("Downloads")
+        tap(middle(see("page", text=lambda t: (t or "").startswith(text))))
+        shown = until(lambda: find("page", text=lambda t: "Project B download check" in (t or "")), 15)
+        page = screen_parts().get("page")
+        check("Open shows a text file in a tab of the app's own", shown is not None and "BrowserActivity" in in_front_now(),
+              (in_front_now(), sorted(screen_parts()), [t for t in (n.get("text") for n in (page.iter("node") if page is not None else ())) if t][:8]))
+    finally:
+        for left in (name, again, text):
+            delete_shared(left)
 
 
 def page_camera():
