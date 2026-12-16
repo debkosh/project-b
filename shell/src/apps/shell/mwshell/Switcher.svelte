@@ -474,6 +474,10 @@ import { hostName } from '@/names.js';
     flex-direction: column;
     min-width: 0;
     box-sizing: border-box;
+    /* None of a popover's own, which it is while lifted. */
+    margin: 0;
+    padding: 0;
+    color: inherit;
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--surface);
@@ -619,6 +623,14 @@ import { hostName } from '@/names.js';
     z-index: 2;
     box-shadow: var(--shadow-float);
     transition: box-shadow var(--motion) var(--ease), scale var(--motion) var(--ease);
+  }
+
+  /* Lifted, and until it is back in its place, it is over everything (gesture.js, raise), with
+     a card's corners all round, a row of the list too. */
+  .grid .card:popover-open {
+    position: fixed;
+    inset: auto;
+    border-radius: 12px;
   }
 
   .card[hidden] {
