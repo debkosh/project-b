@@ -3846,6 +3846,8 @@ def page_renderer_dies():
     allow_every_log(3)
     saved = until(lambda: (reports() - had) or None, 20)
     report = until(lambda: adb("shell", "cat", "/sdcard/Download/" + sorted(saved)[-1]) or None, 10) if saved else None
+    for left in saved or ():
+        delete_shared(left)
     children = (report or "").split("== Processes that crashed (crashes.log)")[-1].split("\n==")[0]
     check("a page crash's report says the renderer ended while in use, with its page's address",
           any("renderer ended while in use" in l and l.endswith(", " + url("/a")) for l in children.splitlines()),
@@ -4154,6 +4156,8 @@ def a_renderer_check_fails():
     tap(middle(in_report("Save report")))
     saved = until(lambda: (reports() - had) or None, 20)
     report = until(lambda: adb("shell", "cat", "/sdcard/Download/" + sorted(saved)[-1]) or None, 10) if saved else ""
+    for left in saved or ():
+        delete_shared(left)
     dumps = (report or "").split("== Crash dumps")[-1].split("\n==")[0] if "== Crash dumps" in (report or "") else ""
     check("its report has the crash dump, from the renderer, with Chromium's message",
           "Process: renderer" in dumps and "Check failed" in dumps, dumps.strip()[:600] or "no dump section")
