@@ -2317,3 +2317,20 @@ the item's partition list before and after the update.
 - **Guard:** release's fake-deskrig test, which prints the locked line and more after it.
   New scripts capture first; a check that has only ever run one way is tried the other way
   too.
+
+## A notification bug was worked around in a test and never raised, 2026-12-16
+
+- **Seen:** with two of the app's notifications in the shade, Android 14 bundled them, and a
+  tap on the bundle opened only the app and cleared them all (pwa's pushes part, 2026-12-16).
+  drive_android had met it on 2026-11-26: downloads' tap "opened the group's summary" while an
+  update notification showed too. The test turned the app's updates off in clear_data and
+  carried on, so every part since showed one notification at a time.
+- **Cause:** the app posts its notifications with no group, so Android makes its own bundle
+  once two show, and the bundle's tap isn't ours. The test's fix removed the second
+  notification instead of asking why the tap went wrong.
+- **Seam:** any test change that removes a condition a person also meets (a second
+  notification, an update bar, a banner) to make a part pass.
+- **Fix:** notification-groups gives every notification a group; page_notifications and
+  two_downloads_in_the_shade show two at once.
+- **Guard:** a test change that steers around app behaviour a person would meet is raised to
+  the orchestrator as a bug the same day, with the evidence, before or with the workaround.
