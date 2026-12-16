@@ -454,10 +454,11 @@ import { hostName } from '@/names.js';
     text-align: center;
   }
 
+  /* A card swiped or dragged past the side leaves the screen; the grid doesn't scroll to it. */
   .grid {
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden auto;
     overscroll-behavior: contain;
     display: grid;
     align-content: start;
