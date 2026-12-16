@@ -940,6 +940,8 @@ const H = 915;
   // A lifted card over another shrinks to 0.6 so that one shows, outlined and washed in the
   // accent as where it would go; moved off, both step back.
   {
+    // At rest first: the swipe let go short above is still easing back.
+    await until(() => visibleCards.nth(0).evaluate((e) => e.style.transform === '' && e.getAnimations().length === 0));
     const a = await visibleCards.nth(0).boundingBox();
     const b = await visibleCards.nth(1).boundingBox();
     const target = () => visibleCards.nth(1).evaluate((e) => e.classList.contains('drop-target'));
@@ -954,9 +956,36 @@ const H = 915;
     check('and shrinks to 0.6 so most of it shows, its surface washed in the accent', (await size()) === '0.6' && await until(async () => (await wash()) !== plain), `${await size()} ${await wash()} ${plain}`);
     await page.mouse.move(a.x + a.width / 2 + 20, a.y + a.height / 2 + 20);
     check('moved off it, the outline goes and the card is its lifted size', !(await target()) && (await size()) === '1.04', await size());
+    // Over the bars, not cut off by them: what is drawn at a point of it up there is the card,
+    // and its place in the grid stays held.
+    const overAll = (at) => visibleCards.nth(0).evaluate((e, p) => e.contains(document.elementFromPoint(p.x, p.y)), at);
+    const second = (await visibleCards.nth(1).boundingBox()).x;
+    await page.mouse.move(a.x + a.width / 2, 24);
+    check('dragged over the top bar it is drawn over it', await until(() => overAll({ x: a.x + a.width / 2, y: 24 })));
+    await page.mouse.move(a.x + a.width / 2, H - 24);
+    check('and over the bar at the foot', await until(() => overAll({ x: a.x + a.width / 2, y: H - 24 })));
+    check('its place in the grid held meanwhile, the next card where it was', second === b.x && (await visibleCards.nth(1).boundingBox()).y === b.y, JSON.stringify({ was: b, now: await visibleCards.nth(1).boundingBox() }));
     await page.mouse.up();
     check('let go over none, it eases back to its place', await until(async () => !((await visibleCards.nth(0).getAttribute('style')) || '').includes('translate')) &&
       (await switcher.locator('[data-group]').filter({ visible: true }).count()) === 0);
+    const home = async () => JSON.stringify(await visibleCards.nth(0).boundingBox());
+    check('and is a card of the grid again, where it was', await until(async () => (await visibleCards.nth(0).getAttribute('popover')) === null && (await home()) === JSON.stringify(a)), `${await home()} ${JSON.stringify(a)}`);
+  }
+  // A card past the grid's right edge leaves the screen; nothing scrolls sideways to it.
+  {
+    const c = await visibleCards.nth(1).boundingBox();
+    const y = c.y + c.height / 2;
+    await page.mouse.move(c.x + c.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.width / 2 + 40, y);
+    const out = (await visibleCards.nth(1).boundingBox()).x + c.width;
+    await page.mouse.wheel(200, 0);
+    await page.waitForTimeout(200);
+    const grid = await switcher.locator('.grid').evaluate((e) => ({ left: e.scrollLeft, bar: e.offsetHeight - e.clientHeight }));
+    check('a card past the right edge leaves the screen, the grid not scrolling to it nor showing a scrollbar', out > W && grid.left === 0 && grid.bar === 0, JSON.stringify({ out, ...grid }));
+    await page.waitForTimeout(200);
+    await page.mouse.up();
+    await until(async () => !((await visibleCards.nth(1).getAttribute('style')) || '').includes('translate'));
   }
   const [x, y2] = [Number(await visibleCards.nth(0).getAttribute('data-tab')), Number(await visibleCards.nth(1).getAttribute('data-tab'))];
   await dragCard(visibleCards.nth(0), visibleCards.nth(1));
