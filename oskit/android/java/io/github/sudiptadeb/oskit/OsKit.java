@@ -44,11 +44,12 @@ public final class OsKit {
 
     /**
      * An intent the activity was started or brought forward with: true when it was oskit's, a
-     * tap on a note or a link from another app, which it has handed to Go. Call it once Go's
+     * tap on a note or an icon, or a link from another app, which it has handed to Go. Call it once Go's
      * library is loaded; Go keeps what comes before the app listens.
      */
     public static boolean onIntent(Intent intent) {
-        return intent != null && (Notify.onIntent(intent) || Open.onIntent(intent));
+        return intent != null
+                && (Notify.onIntent(intent) || Launcher.onIntent(intent) || Open.onIntent(intent));
     }
 
     /**

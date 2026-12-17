@@ -33,8 +33,8 @@ type Opener interface {
 	OnOpenURLs(opened func(urls []string))
 	// OnReopened is how the app hears it was opened again while it runs, with nothing to open:
 	// on the Mac from its Dock icon, Finder or Spotlight, where no second copy starts. macOS
-	// brings the app's windows forward itself. Elsewhere it calls it never. Set once, as the
-	// app starts.
+	// brings the app's windows forward itself. On Android it is a tap on the app's own icon.
+	// Linux calls it never. Set once, as the app starts.
 	OnReopened(reopened func())
 	// OpenLink hands a link that isn't the web's to the app the OS has for it: tel:, mailto:,
 	// geo:, another app's own scheme, and on Android an intent: link, which names the app and

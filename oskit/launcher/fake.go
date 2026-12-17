@@ -7,6 +7,7 @@ type Fake struct {
 	mu      sync.Mutex
 	entries map[string]Entry
 	none    bool
+	opened  func(string)
 }
 
 // NewFake returns a Fake with no entry.
@@ -35,6 +36,20 @@ func (f *Fake) Remove(id string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.entries, id)
+}
+
+func (f *Fake) OnOpened(opened func(id string)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.opened = opened
+}
+
+// Open is the person opening the entry called id on Android.
+func (f *Fake) Open(id string) {
+	f.mu.Lock()
+	opened := f.opened
+	f.mu.Unlock()
+	opened(id)
 }
 
 // Get is the entry called id.
