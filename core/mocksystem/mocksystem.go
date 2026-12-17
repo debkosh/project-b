@@ -63,6 +63,7 @@ type System struct {
 	scan         string
 	checks       []system.PersonCheck
 	noCheck      bool
+	noKey        bool
 	verdict      system.Verdict
 	holdChecks   bool
 	waitingCheck []func(system.Verdict)
@@ -489,6 +490,20 @@ func (s *System) VerifyPerson(check system.PersonCheck, answered func(system.Ver
 			s.mu.Unlock()
 		}
 	}
+}
+
+// CanUseSecurityKey is true until SetSecurityKey says no key can be seen, as in the Flatpak.
+func (s *System) CanUseSecurityKey() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.noKey
+}
+
+// SetSecurityKey is whether the app can see a security key plugged in.
+func (s *System) SetSecurityKey(can bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.noKey = !can
 }
 
 // CanVerifyPerson is true until SetPersonCheck says the OS has no check, as Linux.

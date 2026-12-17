@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**330 screens, 64 not yet brought up by the runner.**
+**332 screens, 64 not yet brought up by the runner.**
 
 ## Pages
 
@@ -526,6 +526,10 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   fire `passkey create`; fire `passkeyStep error {"reason":"full"}`.
 - **Couldn't reach your phone** `passkey.error.phone-failed` ([doc](passkeys.md#phone-as-key-on-the-mac)): The phone couldn't be reached over Bluetooth.
   fire `passkey create`; fire `passkeyStep error {"reason":"phone-failed"}`.
+- **Can't use a security key** `passkey.error.no-key-create` ([doc](passkeys.md#where-no-key-or-phone-can-be-reached)): On Linux, a page wants a passkey on a security key, and the Flatpak can't see one or reach a phone.
+  start with `-platform=linux`; fire `securityKey none`; fire `passkey create nophone`.
+- **No passkey for this site** `passkey.error.no-key-get` ([doc](passkeys.md#where-no-key-or-phone-can-be-reached)): On Linux, a sign-in for a site with no passkey here, and the Flatpak can't see a security key or reach a phone.
+  start with `-platform=linux`; fire `securityKey none`; fire `passkey get nophone own`.
 - **Passkey: something went wrong** `passkey.error.other` ([doc](passkeys.md#the-steps-as-the-person-sees-them)): The request failed for a reason the app has no words for.
   fire `passkey create`; fire `passkeyStep error {"reason":"mystery"}`.
 - **Save a passkey in Project B** `passkey.own.save` ([doc](passkeys.md#the-card)): A page makes a passkey and Project B offers to keep it itself.
