@@ -27,6 +27,11 @@ grep -q 'tools/lists/prune.sh "$RUNNER_TEMP/keep.txt" "$live/names.txt"' "$here/
 [ "$(grep -c 'prune.sh "' "$here/../../.github/workflows/lists.yml")" = 1 ] ||
   { echo "FAIL prune.sh: the Lists workflow deletes in more than one step"; exit 1; }
 
+# The lists go up first, and every form of the manifest last: one up early names missing files.
+grep -q "find \"\$out\" -type f ! -name 'manifest\.\*'" "$here/../../.github/workflows/lists.yml" &&
+  grep -q '^          upload "$out/manifest.json.sig" "$out/manifest.json" "$out/manifest.signed"$' "$here/../../.github/workflows/lists.yml" ||
+  { echo "FAIL prune.sh: the Lists workflow doesn't upload the manifest's three files last"; exit 1; }
+
 # Run 2: the release has run 1's list and a failed run's file; the new manifest names a2.
 printf '%s\n' manifest.json manifest.json.sig a-1.txt.zst a-failed.txt.zst > "$t/assets.txt"
 printf '%s\n' manifest.json manifest.json.sig a-2.txt.zst > "$t/keep.txt"

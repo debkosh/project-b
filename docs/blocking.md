@@ -407,9 +407,11 @@ So the package is split by list, and a list that changed sends only its change:
   `trusted`, one all of whose sources are uBO's or Brave's own, may; the library compiles
   each list with or without that permission.
 - **`manifest.json`**: each list's current SHA-256 and size, and the patches there are to it.
-  **`manifest.json.sig`**: its Ed25519 signature. **`LICENSES.txt`**: each list's licence and
-  home. A file is deleted one run after the manifest stopped naming it, so an app that took
-  the manifest just before a publish still finds its lists (`tools/lists/prune_test.sh`).
+  **`manifest.json.sig`**: its Ed25519 signature. **`manifest.signed`**: the two as one file,
+  the signature's line and then the manifest's exact bytes. **`LICENSES.txt`**: each list's
+  licence and home. A file is deleted one run after the manifest stopped naming it, so an app
+  that took the manifest just before a publish still finds its lists
+  (`tools/lists/prune_test.sh`).
 - **Within GitHub's limits.** GitHub refuses uploads to a release past about 180 in a
   minute, and a release holds 1000 files at most. The workflow is scheduled hourly but GitHub
   starts it every six to fifteen hours, so a run can find most lists changed, about ten files

@@ -55,6 +55,7 @@ const (
 	maxHistory     = 8
 	manifestName   = "manifest.json"
 	signatureName  = "manifest.json.sig"
+	signedName     = "manifest.signed"
 	licencesName   = "LICENSES.txt"
 	resourcesID    = "resources"
 	maxTextSize    = 256 << 20
@@ -197,6 +198,9 @@ func run(ctx context.Context, c config) (bool, error) {
 	mb = append(mb, '\n')
 	files[manifestName] = mb
 	files[signatureName] = []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(c.key, mb)) + "\n")
+	// The two as one file: GitHub serves each file's old copy for up to a minute after it is
+	// replaced, each for its own time, so a reader of two can get a pair that doesn't match.
+	files[signedName] = slices.Concat(files[signatureName], mb)
 	files[licencesName] = licences
 	if err := os.MkdirAll(c.out, 0o755); err != nil {
 		return false, err
@@ -583,13 +587,13 @@ func sameManifest(a previous, b *Manifest) bool {
 }
 
 // writeKeep writes the names of every file the release keeps: the manifest and its signature,
-// the licences, and each entry's whole file, patches and archive of earlier versions. The
-// workflow deletes the rest.
+// apart and as one file, the licences, and each entry's whole file, patches and archive of
+// earlier versions. The workflow deletes the rest.
 func writeKeep(path string, m *Manifest) error {
 	if path == "" {
 		return nil
 	}
-	names := []string{manifestName, signatureName, licencesName}
+	names := []string{manifestName, signatureName, signedName, licencesName}
 	add := func(it item, e *Entry) {
 		names = append(names, e.File)
 		for _, p := range e.Patches {
