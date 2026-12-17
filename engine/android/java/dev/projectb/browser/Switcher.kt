@@ -19,7 +19,7 @@ import kotlin.math.abs
 
 /**
  * The tab switcher, over the page, as the web Mobile shell's Switcher.svelte: the workspaces as
- * chips while there are two or more, which choose the cards shown, and New Tab; then two columns
+ * chips while there are two or more, which choose the cards shown; then two columns
  * of cards, the active one ringed. A tab's card: a tap shows it, its × or a swipe sideways closes
  * it; held still for a moment it lifts: let go where it is, it opens its menu; moved, it follows
  * the finger, and let go over another card it joins that card's group or starts one with it. A
@@ -39,7 +39,6 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
     interface Actions {
         fun pick(id: Long)
         fun closeTab(id: Long)
-        fun newTab()
         fun card(id: Long)
         fun group(id: String)
         fun closeGroup(id: String)
@@ -64,7 +63,6 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
     private val head = LinearLayout(context)
     private val chips = LinearLayout(context)
     private val chipScroll = HorizontalScrollView(context)
-    private val newTab = IconButton(context, "plus", "New Tab")
     private val asGrid = IconButton(context, "grid", "Grid")
     private val asList = IconButton(context, "list", "List")
     private val grid = LinearLayout(context)
@@ -80,12 +78,10 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         chipScroll.isHorizontalScrollBarEnabled = false
         chipScroll.addView(chips)
         head.addView(chipScroll, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        newTab.setOnClickListener { on.newTab() }
         asGrid.setOnClickListener { on.view("grid") }
         asList.setOnClickListener { on.view("list") }
         head.addView(asGrid, LinearLayout.LayoutParams(dp(48), dp(48)))
         head.addView(asList, LinearLayout.LayoutParams(dp(48), dp(48)))
-        head.addView(newTab, LinearLayout.LayoutParams(dp(48), dp(48)))
         grid.orientation = LinearLayout.VERTICAL
         // A lifted card is drawn wherever the finger takes it.
         grid.clipChildren = false
@@ -98,16 +94,19 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         addView(column)
     }
 
-    /** Draws Go's state: the tabs, the active one, the groups, the workspaces, in the one shown. */
+    /** The first tab show() drew, in a group's card too: what Enter in the bar's field goes to. */
+    var first = 0L
+        private set
+
     // The outline a lifted card draws on where it would go, from show()'s palette.
     private var accent = 0
 
+    /** Draws Go's state: the tabs, the active one, the groups, the workspaces, in the one shown,
+     *  leaving the tabs whose title or address holds every word of query. */
     fun show(palette: Palette, tabs: List<JSONObject>, active: Long, groups: List<JSONObject>,
-             workspaces: List<JSONObject>, workspace: String, listed: Boolean = false) {
+             workspaces: List<JSONObject>, workspace: String, listed: Boolean = false, query: String = "") {
         setBackgroundColor(palette.bar)
         accent = palette.accent
-        newTab.ink = palette.icon
-        newTab.press = palette.press
         for ((b, on) in listOf(asGrid to !listed, asList to listed)) {
             b.ink = if (on) palette.icon else palette.muted
             b.press = palette.press
@@ -153,16 +152,38 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         targets.clear()
         val items = ArrayList<View>()
         val done = HashSet<String>()
+        val words = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }.map { nearly(it) }
+        // What was typed as it was typed, in a title or an address; only when no tab here has
+        // it, every word of it, in any order, a typo forgiven.
+        val typed = query.trim().lowercase()
+        fun exactly(t: JSONObject) = tabLabel(t).lowercase().contains(typed) || t.optString("url").lowercase().contains(typed)
+        val exact = tabs.any { it.optString("workspace") == workspace && exactly(it) }
+        fun matches(t: JSONObject): Boolean {
+            if (exact) return exactly(t)
+            val text = (tabLabel(t) + " " + t.optString("url")).lowercase()
+            return words.all { it.containsMatchIn(text) }
+        }
+        first = 0L
         for (tab in tabs) {
             val g = groups.firstOrNull { inGroup(it, tab.getLong("id")) }
             if (g == null) {
-                if ((tab.optString("workspace")) == workspace) items.add(if (listed) tabRow(palette, tab, active) else tabCard(palette, tab, active))
+                if (tab.optString("workspace") != workspace || !matches(tab)) continue
+                if (first == 0L) first = tab.getLong("id")
+                items.add(if (listed) tabRow(palette, tab, active) else tabCard(palette, tab, active))
             } else if (done.add(g.getString("id"))) {
                 val members = memberTabs(g, tabs)
-                if ((members.firstOrNull()?.optString("workspace") ?: "") == workspace) items.add(if (listed) groupRow(palette, g, members, active) else groupCard(palette, g, members, active))
+                val found = members.firstOrNull { matches(it) }
+                if ((members.firstOrNull()?.optString("workspace") ?: "") != workspace || found == null) continue
+                if (first == 0L) first = found.getLong("id")
+                items.add(if (listed) groupRow(palette, g, members, active) else groupCard(palette, g, members, active))
             }
         }
         grid.removeAllViews()
+        if (items.isEmpty()) {
+            if (words.isNotEmpty()) grid.addView(label(context, 14f, palette.muted).apply { text = "No tabs found"; gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(24) })
+            return
+        }
         if (listed) {
             // The rows make one rounded surface, each with its own part of it and the hairline
             // under it, so a lifted one leaves the plain background, as the web's does.
@@ -193,6 +214,20 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             row!!.addView(item, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { if (i % 2 == 1) marginStart = dp(12) })
         }
         if (items.size % 2 == 1) row!!.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(12) })
+    }
+
+    // A word as typed, or with one typo past its first letter, as the web's search forgives
+    // (filter.js): a letter wrong, missing, too many, or two the wrong way round.
+    private fun nearly(word: String): Regex {
+        val forms = arrayListOf(Regex.escape(word))
+        if (word.length >= 3) for (i in 1 until word.length) {
+            val before = Regex.escape(word.substring(0, i))
+            val after = Regex.escape(word.substring(i + 1))
+            forms.add("$before.?$after")
+            forms.add(before + "." + Regex.escape(word.substring(i)))
+            if (i + 1 < word.length) forms.add(before + Regex.escape("${word[i + 1]}${word[i]}") + Regex.escape(word.substring(i + 2)))
+        }
+        return Regex(forms.joinToString("|"))
     }
 
     private fun card(palette: Palette, ring: Boolean, groupColor: Int?): LinearLayout =

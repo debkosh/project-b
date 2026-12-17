@@ -4232,7 +4232,7 @@
   "id": "switcher.search",
   "kind": "sheet",
   "name": "Switcher search",
-  "when": "The switcher's search button, or four or more tabs, shows a field that filters the cards.",
+  "when": "Typing in the Tabs page's field, in the bar, filters the cards and gives two rows that open it in a new tab: visit the address, or search.",
   "doc": "docs/shells.md#the-mobile-shell",
   "covers": [],
   "steps": [
@@ -4256,14 +4256,17 @@
    },
    {
     "click": {
-     "role": "button",
-     "name": "Search tabs"
+     "role": "textbox",
+     "name": "Search tabs or visit a site"
     }
+   },
+   {
+    "type": "recipes.example/soup"
    }
   ],
   "shows": {
-   "role": "search",
-   "name": "Search tabs"
+   "role": "list",
+   "name": "In a new tab"
   }
  },
  {
@@ -4540,7 +4543,7 @@
   "id": "hold.address",
   "kind": "sheet",
   "name": "Address actions",
-  "when": "A hold on the address in the Mobile bar, while a page shows.",
+  "when": "A hold on the address in the Mobile bar, while a page shows: Paste and go, saying what it opens, while something is copied, then Copy link and Share.",
   "doc": "docs/shells.md#the-mobile-shell",
   "covers": [],
   "steps": [
@@ -4557,6 +4560,12 @@
     "wait": "loaded"
    },
    {
+    "fire": [
+     "clipboard",
+     "https://recipes.example/soup"
+    ]
+   },
+   {
     "hold": {
      "role": "textbox",
      "name": "Address"
@@ -4566,6 +4575,41 @@
   "shows": {
    "role": "dialog",
    "name": "Address actions"
+  }
+ },
+ {
+  "id": "hold.bar",
+  "kind": "sheet",
+  "name": "Bar actions",
+  "when": "A hold on the Mobile bar on the Tabs page, or on one of our pages: Paste and go in a new tab, while something is copied, then New tab.",
+  "doc": "docs/shells.md#the-mobile-shell",
+  "covers": [],
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "clipboard",
+     "https://recipes.example/soup"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Tabs"
+    }
+   },
+   {
+    "hold": {
+     "role": "textbox",
+     "name": "Search tabs or visit a site"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Bar actions"
   }
  },
  {

@@ -24,6 +24,7 @@
     update: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14',
     link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
     copy: 'M9 9h10v10H9zM5 15V5h10',
+    paste: 'M9 5.5H6V20h12V5.5h-3M9 4h6v3.5H9z',
     edit: 'M5 19l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L9 18zM13.5 7.5l3 3',
     // A saved password's Show and Hide, as our pages draw them (ui/LineIcon.vue).
     eye: 'M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 14.75a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5z',

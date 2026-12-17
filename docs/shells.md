@@ -96,7 +96,7 @@ of it.
 | `@/sdk/regions.js` | The markers a shell marks its elements with, each with `mark(el)` and `unmark(el)`. `shell`: this element is the shell's, so presses on it reach the shell. `drag`: this element moves the window wherever it has no control: an empty space, or a whole bar of controls, whose gaps then drag; its controls, and anything in it marked `shell`, stay the shell's. `page`: `mark(el, tab)` and `update(el, tab)`, this tab's page shows here; 0 shows none. |
 | `@/sdk/contextmenu.js` | What a shell sends about the right-click menu, `state.contextMenu`: `chooseContextItem(menu, id)`, `closeContextMenu(menu)`, and `contextMenuPoint(menu)`, where in the window the press was. `@/ui/PageMenu.vue` draws it in the design system's look, at the click; a Vue shell mounts it once. |
 | `@/sdk/bookmarks.js` | `bookmark(url, title)`, `saveBookmark(id, title, parent)`, `removeBookmark(id)`, `moveBookmark(id, parent)`, `isBookmarked(state, url)`, `folders(list)` and `foldersFor(list, id)`, for a star on `state.bookmarks` and the panel `state.bookmarkPanel` asks for ([bookmark-folders.md](bookmark-folders.md)). |
-| `@/sdk/suggest.js` | `suggest(id, text, kinds)`, `chooseSuggestion(row, newTab)` and `suggestionKinds`, every kind. `state.searchEngine` names the engine, for a placeholder. |
+| `@/sdk/suggest.js` | `suggest(id, text, kinds)`, `chooseSuggestion(row, newTab, workspace)` and `suggestionKinds`, every kind. `state.searchEngine` names the engine, for a placeholder. |
 | `@/sdk/find.js` | `findText(tab, text)`, `findNext(tab, forward)` and `closeFind(tab)`, for `state.find`, each naming the tab whose bar it is. `@/ui/FindBar.vue` draws the bar, hung from the top right of the box that holds the page; a shell gives `connect({ focusFind: () => findBar.focus() })`, `findBar` from `@/ui/find.js`. |
 | `@/sdk/dialogs.js` | `answerDialog(id, ok, text, password)`, `answerPasskey(id, action, text)` for a passkey request's step ([passkeys.md](passkeys.md); `@/ui/PasskeyCard.vue` and `.svelte` draw one), and `dialogFor(state, tab)`, the dialog a tab's page waits on. `@/ui/PageDialog.vue` draws a page's dialog and a site's sign-in over the box that holds the active page, which is `position: relative`. |
 | `@/sdk/downloads.js` | What a shell sends about `state.downloads`: `downloadAction(id, action)` and `clearDownloads()`. `@/ui/Downloads.vue` is the Downloads button, shown once there is one, with its list; with `peek`, the list also opens by itself when a download begins, for a shell that gives `connect({ downloadStarted: () => downloadsPanel.started() })`, `downloadsPanel` from `@/ui/downloads.js`. |
@@ -161,6 +161,7 @@ gives the page the same two.
 | `downloads` | `downloads`: the profile's downloads, newest first | One started, ended, changed state or left the list ([daily-driver.md](daily-driver.md#downloads)) |
 | `download` | `download`: one running download's row, as in `downloads` | It moved on, and nothing else in the list changed: the shell replaces its row by `id`. A long list sent whole on every step was drawn again whole each time |
 | `downloadStarted` | `id`: the download's id in `downloads` | A tab of this window began a download while the window was in front; after the `downloads` that lists it. Standard opens its Downloads list by itself on it |
+| `pasteTarget` | `row`: an `address` or a `search`, as in `suggestions`, or `null`; `unread` | In answer to `pasteTarget`: what the copied text opens, `unread` when another app copied it and the shell didn't ask to read it, or none with nothing copied, more than 8 KB, or a clip marked as a secret, as a copied password is |
 | `contextMenu` | `contextMenu`: the open right-click menu, or `null` | A right click in a tab's page, or a long press on a link or an image on a phone: what it was on and the actions that can run there ([daily-driver.md](daily-driver.md#right-click)); `null` once it is answered, or its tab closes, navigates or is no longer shown |
 | `backKey` | | The phone's back key, while the shell said it closes something (`backCloses`) |
 | `keyboard` | `on` | The phone's soft keyboard came up or went: while it is up, the bars under the page step aside, but for the shell's own field that has it (docs/design-system.md, On a phone) |
@@ -284,7 +285,8 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `openFolder` | `bookmark`, `asGroup`, `here` | A folder's Open all: its own bookmarks, each in a tab, the first in the active tab with `here` or else in a new one, the rest behind it; with `asGroup`, in a group named after the folder. From 16 bookmarks on Go opens nothing and sends the window `openFolderAsk` instead ([bookmark-folders.md](bookmark-folders.md#open-all)) |
 | `openFolderAnswer` | `id`, `open` | The answer to the question Go sent the window as `openFolderAsk`, `{id, count, title, line, yes}`, `state.openFolderAsk` in the SDK: `open` opens what was asked about, anything else drops it. The shell shows the question with the confirm it has, in Go's words. A shell that adds an Open all sends `openFolder`, and never opens a folder's bookmarks with a loop of `newTab` of its own: the question is Go's to ask |
 | `bookmark` | `url`, `title`, `on` | Bookmarks the address, or takes its bookmark away: the address bar's star |
-| `chooseSuggestion` | `row`, `newTab` | Runs a row: Go loads its address or search in the active tab, or a new one, shows its tab, reopens a `closed` tab, or runs its action. A row of a list for typed text carries `typed`, and its address is a typed one once it loads |
+| `pasteTarget` | `read` | Asks what Paste and go would open, for a phone's held bar; Go answers with `pasteTarget`. Android 12 and later tell the person when the app reads what another app copied, so that is left `unread` until they choose Paste and go, and the shell asks again with `read`. What the app copied before it last started counts as another's |
+| `chooseSuggestion` | `row`, `newTab`, `workspace` | Runs a row: Go loads its address or search in the active tab, or a new one, beside it and in its group, or with `workspace` last in that one and in no group, shows its tab, reopens a `closed` tab, or runs its action. A row of a list for typed text carries `typed`, and its address is a typed one once it loads |
 | `run` | `text`: an action's id | Runs an action, as its menu item would |
 | `copyText` | `text` | Puts the text on the clipboard, as a context menu's Copy Link does. A shell page's own write needs a click, which an action from the menu bar or a key hasn't |
 | `shareText` | `text` | Hands the text to the system's share sheet, as a context menu's Share Link does: a phone's field shares its page's address |
@@ -1018,8 +1020,8 @@ address field, and a menu button at the far right, in our tones.
   40px. Both phone shells use one helper for these, `ui/swipeAway.js` and its twin
   `SwipeAway.kt`: an 8px slop, one way, armed with a tick, a fling at 0.5px/ms. Held, the tab count gives New tab,
   New tab in group while the tab is in one, and Close this tab; the address at rest gives
-  Copy link, Share and Paste and go, which pastes into the field by the system's own paste
-  (`edit.paste`) and goes there. A hold is a `contextmenu` while the finger is still down:
+  Paste and go, with what it opens under it (`pasteTarget`), Copy link and Share; on the
+  Tabs page and one of our pages the bar gives Paste and go in a new tab, then New tab. A hold is a `contextmenu` while the finger is still down:
   a tap on a field's selected text brings one too, once the finger has lifted, for the
   system's paste menu, and that is a tap. Back is the phone's back key, and in the menu
   while there is somewhere to go back to. The back key, in order (owner, 2026-11-14): it
@@ -1145,8 +1147,9 @@ address field, and a menu button at the far right, in our tones.
   dangerous sites' lists name says **Dangerous** the same way, refused or opened anyway,
   named "Dangerous · Site settings", and its sheet says first which list named it.
 - **The switcher** lies over the page, the bar still under it, which is the Tabs page's
-  then: no address to see or edit, an edit under way ended as it opens, the count pressed
-  (the accent) to go back to the tab, and ⋯; the keyboard comes only for Search tabs. A card per tab in two
+  then: a field of its own in the address's place (`TabsField.svelte`), an edit under way
+  ended as it opens, + filled with the accent, the count pressed to go back to the tab,
+  and ⋯. A card per tab in two
   columns, the workspaces as chips that choose which cards show and where + opens a tab.
   Its cards are the tabs' `role="tab"` elements, kept in the document while it is closed.
   Closing the last tab leaves a new one: the window never has none.
@@ -1154,9 +1157,12 @@ address field, and a menu button at the far right, in our tones.
   same for every card, the picture filling it without stretching and cropped from the top,
   as Chrome's are; without one, the favicon or the first letter. Opening, the switcher
   sends `captureTab` before it covers the page, so the active tab's picture is fresh.
-  A search over the shown workspace's tabs, by title and address in any case, is at the
-  top: there at once with four tabs or more, behind a search button with three or fewer.
-  Its × clears it; Enter shows the first tab found; closing the switcher forgets it.
+  The bar's field, "Search tabs or visit a site", filters the shown workspace's tabs by title
+  and address in any case, showing those with the text as typed, and only when there are none,
+  those with every word of it, in any order, a typo forgiven; and asks Go (`suggest`) for two rows against the bar: visit the
+  address typed, or the visited one it starts, and search for it, each in a new tab in that
+  workspace. Enter shows the first tab found, or else takes the first row. Its × clears it;
+  closing the switcher forgets it.
   While `bookmarksSidebar` is on, Tabs and Bookmarks above it all choose between the cards
   and the bookmarks ([bookmark-folders.md](bookmark-folders.md#on-the-mobile-web-shell));
   it opens on Tabs each time.

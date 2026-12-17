@@ -6,6 +6,7 @@
   import { bookmarksUnder, byId, foldersFor, hasFolder } from '@/ui/bookmarks.js';
   import { untrack } from 'svelte';
   import { chooseSuggestion } from '@/sdk/suggest.js';
+  import { bareURL } from './queries.js';
   import { extensionsBuilt } from '@extensions';
   import BookmarkSheet from './BookmarkSheet.svelte';
   import CardMenu from './CardMenu.svelte';
@@ -170,6 +171,16 @@
   // Whether the address is being edited, which the phone's back key ends, as it closes a
   // sheet: while either is so, the engine gives the key to the shell (backCloses).
   let editing = $state(false);
+  // The Tabs page's field: what it holds, forgotten as the page closes, whether it has the
+  // keyboard, and how much of the cards its rows cover.
+  let tabsField = $state();
+  let query = $state('');
+  let typing = $state(false);
+  let covered = $state(0);
+  let switcher = $state();
+  $effect(() => {
+    if (sheet !== 'switcher') query = '';
+  });
   // The shown tab's page dialog, which the back key answers no, before any sheet.
   let pageDialog;
   const asking = $derived(go.dialogs.some((d) => d.tab === go.active));
@@ -180,11 +191,11 @@
   const finding = $derived(!!go.find && go.find.tab === go.active);
   // While the phone's soft keyboard is up the bars under the page step aside, so a dialog
   // or a field in the page has the room down to the keyboard; they stay while the shell's
-  // own field has it, the address or find (docs/design-system.md, On a phone).
+  // own field has it, the address, the Tabs page's or find (docs/design-system.md, On a phone).
   let keyboard = $state(false);
   // A bar at the page's foot under a finger dragging it: the page's area over the bars.
   let lifted = $state(false);
-  const aside = $derived(keyboard && !editing && !finding);
+  const aside = $derived(keyboard && !editing && !typing && !finding);
   $effect(() => send({ t: 'backCloses', on: !!sheet || editing || asking || finding || !!permission }));
 
   // The phone's back key: what is open over a sheet closes, as the Custom colour sheet
@@ -323,26 +334,32 @@
 
   // A tab that becomes active with a page has the keyboard from Go, as it changes
   // (docs/windows.md#focus-is-gos-decided-2026-12-04); the first, as the shell is made, as
-  // when it reloads, asks for it here. One with nothing in it shows the new tab page, with
-  // the keyboard down so it covers none of it; a tap on the field types.
+  // when it reloads, asks for it here. One with nothing in it that the person asked for has
+  // the address focused, the keyboard up, to type where to go; another, as at a start or once
+  // the last tab closed, shows the new tab page with the keyboard down, covering none of it.
+  let wanted = false;
   function activated() {
     if (go.active === active) return;
     const made = !active;
     active = go.active;
     bars(true);
     workspace = tab.workspace || '';
+    pasted = null;
     address.blur();
-    if (made && tab.url !== '') focusPage();
+    if (wanted && !tab.url && !tab.page) address.focus();
+    else if (made && tab.url !== '') focusPage();
+    wanted = false;
   }
 
-  // A new tab, or with a tab's id, one in that tab's group, starting one with it when it
-  // has none.
+  // A new tab the person asked for, or with a tab's id, one in that tab's group, starting
+  // one with it when it has none.
   function newTab(groupWith = 0) {
     sheet = '';
+    wanted = true;
     send(groupWith ? { t: 'newTab', groupWith } : { t: 'newTab', workspace });
   }
 
-  // The holds of the bar: the tab count's, the address's, and Paste and go's.
+  // The holds of the bar: the tab count's, and the rest of it.
   function holdCount() {
     hold({
       label: 'Tab actions',
@@ -353,20 +370,73 @@
       ].filter(Boolean),
     });
   }
-  function holdAddress() {
+  // Held, the bar asks Go what is copied would open (pasteTarget), and its sheet opens with
+  // the answer, so no row comes in under the finger: Paste and go first, saying where, unless
+  // nothing is copied. On a page it goes there in this tab, with the page's Copy link and
+  // Share after it; on Tabs or one of our pages, in a new tab, with New tab after it. An empty
+  // tab with nothing copied has no row to give, and gives no sheet. What another app copied
+  // Go leaves unread, as Android tells the person when it is read: the row then says no more
+  // than Paste and go, and choosing it asks again, to read it.
+  // pasted is what to do with Go's answer, while one is waited for.
+  let pasted = null;
+  function holdBar() {
+    pasted = openHold;
+    send({ t: 'pasteTarget' });
+  }
+  function openHold(row, unread) {
+    const tabs = sheet === 'switcher';
+    const ours = tabs || !!tab.page;
+    const open = (row) => {
+      if (!row) say('Nothing to paste');
+      else if (ours) openRow(row);
+      else {
+        chooseSuggestion(row);
+        focusPage();
+      }
+    };
+    const paste = (row || unread) && {
+      icon: 'paste',
+      label: 'Paste and go',
+      note: !row ? '' : row.kind === 'search' ? `${row.detail}: ${row.title}` : bareURL(row.url),
+      where: row && ours ? 'in a new tab' : '',
+      run: () => {
+        if (row) return open(row);
+        pasted = open;
+        send({ t: 'pasteTarget', read: true });
+      },
+    };
+    const rows = ours
+      ? [paste, { icon: 'plus', label: 'New tab', run: () => newTab() }]
+      : [
+          paste,
+          tab.url && { icon: 'copy', label: 'Copy link', run: () => {
+            send({ t: 'copyText', text: tab.url });
+            say('Link copied');
+          } },
+          tab.url && { icon: 'share', label: 'Share', run: () => send({ t: 'shareText', text: tab.url }) },
+        ];
+    if (!rows.some(Boolean)) return;
     hold({
-      label: 'Address actions',
-      head: tab.title || tab.url,
-      sub: tab.title ? shownAddress(tab.url).replace(/^https?:\/\/(www\.)?/, '') : '',
-      rows: [
-        tab.url && { icon: 'copy', label: 'Copy link', run: () => {
-          send({ t: 'copyText', text: tab.url });
-          say('Link copied');
-        } },
-        tab.url && { icon: 'share', label: 'Share', run: () => send({ t: 'shareText', text: tab.url }) },
-        { icon: 'fill', label: 'Paste and go', run: () => address.pasteAndGo() },
-      ].filter(Boolean),
+      label: ours ? 'Bar actions' : 'Address actions',
+      back: tabs ? 'switcher' : '',
+      head: ours ? '' : tab.title || tab.url,
+      sub: !ours && tab.title && tab.url ? bareURL(tab.url) : '',
+      rows: rows.filter(Boolean),
     });
+  }
+
+  // What was typed on the Tabs page, or pasted there or over one of our pages, in a new tab:
+  // the row, or the text itself before there is one.
+  function openRow(row, text) {
+    sheet = '';
+    if (row) chooseSuggestion(row, true, workspace);
+    else send({ t: 'newTab', workspace, text, typed: true });
+  }
+  // Enter on the Tabs page shows the first tab found, and says whether there was one.
+  function enterTabs() {
+    const id = switcher.firstFound();
+    if (id) pick(id);
+    return !!id;
   }
 
   // A bookmark's own rows, on the new tab page: Edit bookmark opens the star's panel for
@@ -530,6 +600,7 @@
     // A sheet opening ends the address's editing, the typed text dropped and the keyboard
     // gone, as the native shell's does: the count and ⋯ stay live while it is edited.
     if (name) address?.blur();
+    pasted = null;
     askClose = false;
     sheet = name;
   }
@@ -588,10 +659,16 @@
       sheet = 'link';
     },
     backKey,
+    pasteTarget: ({ row, unread }) => {
+      const then = pasted;
+      pasted = null;
+      then?.(row, unread);
+    },
     downloadNews: (m) => downloadBar?.news(m),
     keyboard: ({ on }) => (keyboard = on),
     suggestions: (m) => {
       address.suggestions(m);
+      tabsField?.suggestions(m);
       newTabPage?.suggestions(m);
     },
   });
@@ -607,7 +684,7 @@
   {#if top}
     <div class="bars head" class:away class:over class:full bind:offsetHeight={headHeight}>
       <div class="tool">
-        <Toolbar {tab} top count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} {beside} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onnewtab={() => newTab()} onholdaddress={holdAddress} onholdlink={holdLink} onpull={() => send({ t: 'reload' })} bind:address />
+        <Toolbar {tab} top count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} {beside} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onnewtab={() => newTab()} onhold={holdBar} onholdlink={holdLink} onentertabs={enterTabs} onopentyped={openRow} bind:tabsField bind:query bind:typing bind:covered onpull={() => send({ t: 'reload' })} bind:address />
         {#if finding}<FindBar bind:this={findBar} />{/if}
       </div>
       {#if marksBar}<MarksBar list={go.bookmarks} folder={go.prefs.bookmarksBarFolder} top onopen={openMark} onfolder={openFolder} />{/if}
@@ -640,12 +717,15 @@
       </div>
     {/if}
     <Switcher
+      bind:this={switcher}
+      {query}
+      {covered}
+      {top}
       open={sheet === 'switcher'}
       groups={go.groups}
       bind:workspace
       onpick={pick}
       onclosetab={(id) => closeTabs([id])}
-      onnewtab={() => newTab()}
       onopen={(url) => {
         sheet = '';
         send({ t: 'newTab', workspace, text: url });
@@ -668,7 +748,7 @@
     <UpdateBar />
     {#if !top}
       <div class="tool">
-        <Toolbar {tab} count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} {beside} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onnewtab={() => newTab()} onholdaddress={holdAddress} onholdlink={holdLink} bind:address />
+        <Toolbar {tab} count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} {beside} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onnewtab={() => newTab()} onhold={holdBar} onholdlink={holdLink} onentertabs={enterTabs} onopentyped={openRow} bind:tabsField bind:query bind:typing bind:covered bind:address />
         {#if finding}<FindBar bind:this={findBar} />{/if}
       </div>
     {/if}
@@ -767,7 +847,11 @@
         send({ t: 'addToGroup', id: cardTab, group: id });
         sheet = cardFrom;
       }}
-      onnewgroup={() => newTab(cardTab)}
+      onnewgroup={() => {
+        // A group is what was asked for, not a page to go to: no keyboard.
+        sheet = '';
+        send({ t: 'newTab', groupWith: cardTab });
+      }}
       onremove={() => {
         send({ t: 'removeFromGroup', id: cardTab });
         sheet = cardFrom;

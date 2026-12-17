@@ -83,6 +83,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var backCloses = false
     // The id of the last suggest sent: only its answer is listed.
     private var asked = 0
+    // What to do with Go's word on what Paste and go would open, while one is waited for; the
+    // person asked for a new tab, whose address takes the keyboard as it shows.
+    private var pasted: ((JSONObject?, Boolean) -> Unit)? = null
+    private var wanted = false
     // The last run's crash, "" when there was none or its notice was dismissed.
     private var crashLog = ""
     // The dialogs pages wait on, oldest first; the profile's downloads, newest first; the
@@ -139,8 +143,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val incoming = TextView(context)
     private val pullChip = PullChip(context)
     private val menu = IconButton(context, "more", "Menu")
-    // + for a new tab, between the pill and the count. It goes while the address is edited,
-    // giving the field its width, and while the switcher is open, which has its own New Tab.
+    // + for a new tab, between the pill and the count, filled with the accent on the Tabs page.
+    // It goes while the address or the Tabs page's field is typed in, giving it its width.
     private val plus = IconButton(context, "plus", "New tab")
     private val suggestions = LinearLayout(context)
     // Over a new tab, which has no page yet: its sites, closed tabs and bookmarks (NewTab.kt).
@@ -168,6 +172,19 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val ours = LinearLayout(context)
     private val oursTitle = TextView(context)
     private val oursClose = IconButton(context, "close", "Close")
+    // On the Tabs page the pill is a field that filters its cards and, with two rows beside it,
+    // opens what is typed in a new tab (the web shell's TabsField.svelte).
+    private val tabsRow = LinearLayout(context)
+    private val tabsGlass = IconView(context, "search", 0, 18f)
+    private val tabsField = EditText(context)
+    private val tabsClear = IconButton(context, "close", "Clear search")
+    private var tabsTyping = false
+    // The field was held: the focus the press gives it after is not typing.
+    private var tabsHeld = false
+    // The two rows, Go's for the text tabsAnswers, asked for as tabsAsked.
+    private var tabsRows = listOf<JSONObject>()
+    private var tabsAnswers = ""
+    private var tabsAsked = 0
     private val findBar = FindBar(context, { send(it) }) { focusPage() }
     // Where a page's dialog goes, over everything, sheets and bars too: the page waits on it.
     private val dialogLayer = FrameLayout(context)
@@ -238,11 +255,19 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         oursTitle.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         oursTitle.setSingleLine(true)
         oursTitle.ellipsize = android.text.TextUtils.TruncateAt.END
-        oursClose.iconSize = 18f
+        // Its × on a round chip, 3dp inside the pill all round, so it is seen at a glance.
+        oursClose.iconSize = 22f
+        oursClose.plateRing = 17f
+        oursClose.ring = 17f
+        oursClose.shift = 4f
+        ours.setOnLongClickListener { holdBar(); true }
+        oursClose.setOnLongClickListener { holdBar(); true }
         oursClose.setOnClickListener { activeTab()?.let { closeTabs(listOf(it.getLong("id"))) } }
         ours.addView(oursTitle, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         ours.addView(oursClose, LinearLayout.LayoutParams(dp(48), dp(48)))
         pill.addView(ours, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        makeTabsRow()
+        pill.addView(tabsRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         incoming.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         incoming.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         incoming.setSingleLine(true)
@@ -269,7 +294,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         address.setOnLongClickListener {
             if (editing) return@setOnLongClickListener false
             addressHeld = true
-            holdAddress()
+            holdBar()
             true
         }
         downloadBar.onName = { m ->
@@ -403,7 +428,14 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             "openFolderAsk" -> m.optJSONObject("openFolderAsk")?.let { askOpenFolder(it) }
             "downloadNews" -> news(m)
             "siteTiles" -> SiteTiles.take(m)
-            "suggestions" -> if (!newTabPage.answer(m.optInt("id"), m.optJSONArray("items") ?: JSONArray()) && m.optInt("id") == asked && editing) {
+            "pasteTarget" -> {
+                val then = pasted
+                pasted = null
+                then?.invoke(m.optJSONObject("row"), m.optBoolean("unread"))
+            }
+            "suggestions" -> if (m.optInt("id") == tabsAsked && sheet == "switcher") {
+                tabsAnswer(m.optJSONArray("items") ?: JSONArray())
+            } else if (!newTabPage.answer(m.optInt("id"), m.optJSONArray("items") ?: JSONArray()) && m.optInt("id") == asked && editing) {
                 suggest(m.optJSONArray("items") ?: JSONArray())
             }
             // The phone's back key, while the shell said it closes something: the sheet open,
@@ -501,12 +533,12 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         address.parts = SiteNames.parts(url, siteOnly)
         val page = tab?.optString("page") ?: ""
         if (page.isNotEmpty() && editing) leave()
-        ours.visibility = if (page.isNotEmpty()) VISIBLE else GONE
-        // While the switcher is open the bar is the Tabs page's: no address, nothing to edit,
-        // the count pressed to go back to the tab, and ⋯ (docs/ux-guide.md, The phone). The
-        // pill keeps its room, so nothing moves as the switcher opens and closes.
-        pill.visibility = if (sheet == "switcher") INVISIBLE else VISIBLE
-        plus.visibility = if (editing || sheet == "switcher") GONE else VISIBLE
+        // While the switcher is open the bar is the Tabs page's: its own field in the pill, New
+        // tab filled, the count pressed to go back to the tab, and ⋯ (docs/ux-guide.md, The phone).
+        val onTabs = sheet == "switcher"
+        ours.visibility = if (page.isNotEmpty() && !onTabs) VISIBLE else GONE
+        tabsRow.visibility = if (onTabs) VISIBLE else GONE
+        plus.visibility = if (editing || tabsTyping) GONE else VISIBLE
         // A tab with nothing in it shows the new tab page, behind what is typed in the address.
         val blank = tab != null && url.isEmpty() && page.isEmpty() && !tab.optBoolean("loading") && !full()
         if (blank && newTabShown != tab!!.getLong("id")) {
@@ -522,7 +554,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             if (tabs.any { it.getLong("id") == leaving && it.optString("url").isEmpty() }) send(JSONObject().put("t", "closeTab").put("id", leaving))
             leaving = 0L
         }
-        (pill.getChildAt(0)).visibility = if (page.isNotEmpty()) GONE else VISIBLE
+        (pill.getChildAt(0)).visibility = if (page.isNotEmpty() || onTabs) GONE else VISIBLE
         if (page.isNotEmpty()) {
             val title = tab!!.optString("title")
             oursTitle.text = title
@@ -582,7 +614,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         statusRule.visibility = status.visibility
         address.contentDescription = if (marked) "Address, $state, ${hostOf(url)}" else "Address"
         clear.visibility = if (editing && address.text.isNotEmpty()) VISIBLE else GONE
-        val loading = tab?.optBoolean("loading") == true && !editing
+        val loading = tab?.optBoolean("loading") == true && !editing && !onTabs
         progress.visibility = if (loading) VISIBLE else GONE
         if (loading) {
             val fraction = maxOf(tab!!.optDouble("progress", 0.0), 0.05)
@@ -630,7 +662,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (newsHidden()) hideNews()
         placeBar()
         if (sheet == "switcher") {
-            switcher.show(palette, tabs, active, groups, workspaces, workspace, switcherView == "list")
+            switcher.show(palette, tabs, active, groups, workspaces, workspace, switcherView == "list", tabsField.text.toString())
         }
         // A page that starts loading in the active tab brings the bars back, as Chrome's do.
         val now = if (tab?.optBoolean("loading") == true) url else ""
@@ -646,7 +678,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private fun finding() = find != null && find!!.optLong("tab") == active && active != 0L
 
     // The bars under the page give their room to the keyboard's: to a dialog, or a page's field.
-    private fun aside() = keyboardUp && !editing && !finding()
+    private fun aside() = keyboardUp && !editing && !tabsTyping && !finding()
 
     private fun full() = pageFullScreen != 0L && pageFullScreen == active
 
@@ -752,15 +784,22 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     }
 
     // A tab that becomes active with nothing in it shows the new tab page; one with a page
-    // wants the page, once the layout shows it.
+    // wants the page, once the layout shows it. A new tab the person asked for has the address
+    // focused, the keyboard up, to type where to go; another, as at a start or once the last
+    // tab closed, has the keyboard down, as the web Mobile shell's.
     private fun activated() {
         if (!snapshotted || active == lastActive) return
         lastActive = active
         bars(true)
         workspace = activeTab()?.optString("workspace") ?: ""
-        if (activeTab()?.optString("url").isNullOrEmpty()) {
-            // The new tab page, the keyboard down, as the web Mobile shell's: a tap on the
-            // address starts typing.
+        pasted = null
+        val asked = wanted
+        wanted = false
+        val id = active
+        if (asked && activeTab()?.optString("url").isNullOrEmpty() && activeTab()?.optString("page").isNullOrEmpty()) {
+            address.clearFocus()
+            post { if (active == id) focusAddress() }
+        } else if (activeTab()?.optString("url").isNullOrEmpty()) {
             focusWhenShown = false
             address.clearFocus()
             focus()
@@ -777,17 +816,27 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         toolbar.line = palette.line
         // The 40dp surface inside the 48dp pill. An inset background pads its view by the
         // insets, which would shrink the field back to 40dp: the field keeps the whole 48.
-        pill.background = android.graphics.drawable.InsetDrawable(rounded(palette.surface, dpf(20)), 0, dp(4), 0, dp(4))
+        // A field being edited wears the accent ring, 1.5dp inside its edge, as the web shell's.
+        val ring = if (editing || tabsTyping) dpf(1.5f).toInt() else 0
+        pill.background = android.graphics.drawable.InsetDrawable(rounded(palette.surface, dpf(20), palette.accent, ring), 0, dp(4), 0, dp(4))
         pill.setPadding(0, 0, 0, 0)
         progress.setBackgroundColor(palette.accent)
         address.setTextColor(palette.text)
         address.setHintTextColor(palette.muted)
         address.muted = palette.muted
         oursTitle.setTextColor(palette.text)
-        for (b in listOf(plus, count, menu, clear, oursClose)) {
+        for (b in listOf(plus, count, menu, clear, tabsClear)) {
             b.ink = palette.icon
             b.press = palette.press
         }
+        if (sheet == "switcher") plus.ink = palette.onAccent
+        plus.plate = if (sheet == "switcher") palette.accent else android.graphics.Color.TRANSPARENT
+        oursClose.ink = palette.text
+        oursClose.plate = palette.press
+        oursClose.press = palette.line
+        tabsGlass.color = palette.muted
+        tabsField.setTextColor(palette.text)
+        tabsField.setHintTextColor(palette.muted)
         suggestions.setBackgroundColor(palette.surface)
     }
 
@@ -860,7 +909,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             asking = null
         }
         sheet = name
+        pasted = null
         if (name.isNotEmpty() && editing) leave()
+        if (name != "switcher") endTabs()
         // A sheet's field with the keyboard, as the bookmark's name after its Enter: taking the
         // field away leaves the keyboard up, over nothing, with the bars aside for it.
         if (sheets.findFocus() != null) imm().hideSoftInputFromWindow(windowToken, 0)
@@ -1121,7 +1172,6 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private inner class SwitcherActions : Switcher.Actions {
         override fun pick(id: Long) = this@MobileNativeShell.pick(id)
         override fun closeTab(id: Long) = closeTabs(listOf(id))
-        override fun newTab() = this@MobileNativeShell.newTab(0)
         override fun view(v: String) = send(JSONObject().put("t", "setPref").put("name", "switcherView").put("value", v))
         override fun card(id: Long) {
             cardTab = id
@@ -1191,7 +1241,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val s = Sheet(context, "Tab", palette) { open("") }
         cardMenu(s, palette, tab, own != null, same,
             add = { send(JSONObject().put("t", "addToGroup").put("id", cardTab).put("group", it)); back(cardFrom) },
-            newGroup = { newTab(cardTab) },
+            // A group is what was asked for, not a page to go to: no keyboard.
+            newGroup = { newTab(cardTab, false) },
             remove = { send(JSONObject().put("t", "removeFromGroup").put("id", cardTab)); back(cardFrom) },
             close = { closeTabs(listOf(cardTab)); if (sheet == "card") back(cardFrom) })
         return s
@@ -1308,22 +1359,48 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         hold(name) { s -> rowsSheet(s, palette, name, rows) }
     }
 
-    // The address's, at rest: Copy link, Share, and Paste and go, which goes where the
-    // clipboard's text says.
-    private fun holdAddress() {
-        val url = activeTab()?.optString("url") ?: ""
-        val title = activeTab()?.optString("title") ?: ""
-        hold("Address actions") { s ->
-            rowsSheet(s, palette, title.ifEmpty { url }, sub = if (title.isNotEmpty()) url.replace(Regex("^https?://(www\\.)?"), "") else null, rows = listOfNotNull(
-                if (url.isNotEmpty()) HeldRow("copy", "Copy link") { open(""); copyLink(url) } else null,
-                if (url.isNotEmpty()) HeldRow("share", "Share") { open(""); send(JSONObject().put("t", "shareText").put("text", url)) } else null,
-                HeldRow("fill", "Paste and go") {
-                    open("")
-                    val clip = (context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip
-                    val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString() ?: ""
-                    go(text)
-                },
-            ))
+    // The bar's, at rest: Go says what is copied would open (pasteTarget), and the sheet opens
+    // with the answer: Paste and go first, saying where, unless nothing is copied. On a page it
+    // goes there in this tab, with the page's Copy link and Share after it; on Tabs or one of our
+    // pages, in a new tab, with New tab after it. An empty tab with nothing copied gives no sheet.
+    // What another app copied Go leaves unread, as Android tells the person when it is read: the
+    // row then says no more than Paste and go, and choosing it asks again, to read it.
+    private fun holdBar() {
+        pasted = ::openHold
+        send(JSONObject().put("t", "pasteTarget"))
+    }
+
+    private fun openHold(row: JSONObject?, unread: Boolean) {
+        val onTabs = sheet == "switcher"
+        val tab = activeTab()
+        val inNew = onTabs || !tab?.optString("page").isNullOrEmpty()
+        val url = tab?.optString("url") ?: ""
+        val title = tab?.optString("title") ?: ""
+        val opens = row?.let { if (it.optString("kind") == "search") "${it.optString("detail")}: ${it.optString("title")}" else bare(it.optString("url")) }
+        fun go(row: JSONObject?) {
+            if (row != null && inNew) return openRow(row)
+            open("")
+            if (row == null) return android.widget.Toast.makeText(context, "Nothing to paste", android.widget.Toast.LENGTH_SHORT).show()
+            send(JSONObject().put("t", "chooseSuggestion").put("row", row).put("newTab", false))
+            focusPage()
+        }
+        val paste = if (row == null && !unread) null
+        else HeldRow("paste", "Paste and go", under = if (opens != null && inNew) "$opens · in a new tab" else opens) { _ ->
+            if (row != null) return@HeldRow go(row)
+            pasted = { read, _ -> go(read) }
+            send(JSONObject().put("t", "pasteTarget").put("read", true))
+        }
+        val rows = if (inNew) listOfNotNull(paste, HeldRow("plus", "New tab") { newTab(0) })
+        else listOfNotNull(
+            paste,
+            if (url.isNotEmpty()) HeldRow("copy", "Copy link") { open(""); copyLink(url) } else null,
+            if (url.isNotEmpty()) HeldRow("share", "Share") { open(""); send(JSONObject().put("t", "shareText").put("text", url)) } else null,
+        )
+        if (rows.isEmpty()) return
+        // The workspace the Tabs page showed, which opening a sheet over it keeps.
+        hold(if (inNew) "Bar actions" else "Address actions", if (onTabs) "switcher" else "") { s ->
+            if (inNew) rowsSheet(s, palette, "", rows)
+            else rowsSheet(s, palette, title.ifEmpty { url }, sub = if (title.isNotEmpty() && url.isNotEmpty()) bare(url) else null, rows = rows)
         }
     }
 
@@ -1471,8 +1548,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }, 1000)
     }
 
-    private fun newTab(groupWith: Long) {
+    // A new tab, in groupWith's group when given, whose address takes the keyboard.
+    private fun newTab(groupWith: Long, keyboard: Boolean = true) {
         open("")
+        wanted = keyboard
         send(if (groupWith != 0L) JSONObject().put("t", "newTab").put("groupWith", groupWith)
              else JSONObject().put("t", "newTab").put("workspace", workspace))
     }
@@ -1607,6 +1686,154 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         end()
         focusPage()
     }
+
+    // MARK: The Tabs page's field
+
+    private fun makeTabsRow() {
+        tabsRow.orientation = LinearLayout.HORIZONTAL
+        tabsRow.gravity = Gravity.CENTER_VERTICAL
+        tabsRow.visibility = GONE
+        tabsField.apply {
+            background = null
+            setSingleLine(true)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(dp(8), 0, dp(8), 0)
+            gravity = Gravity.CENTER_VERTICAL
+            hint = "Search tabs or visit a site"
+            contentDescription = "Search tabs or visit a site"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            setOnFocusChangeListener { _, has ->
+                if (has && tabsHeld) {
+                    post { clearFocus() }
+                    return@setOnFocusChangeListener
+                }
+                if (has == tabsTyping) return@setOnFocusChangeListener
+                tabsTyping = has
+                if (has) {
+                    send(JSONObject().put("t", "focusShell"))
+                    imm().showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
+                } else imm().hideSoftInputFromWindow(windowToken, 0)
+                draw()
+            }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) { if (sheet == "switcher") tabsTyped() }
+            })
+            // Held at rest, it gives the bar's sheet, as the address does.
+            setOnTouchListener { _, e ->
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) tabsHeld = false
+                false
+            }
+            setOnLongClickListener {
+                if (tabsTyping) return@setOnLongClickListener false
+                tabsHeld = true
+                holdBar()
+                true
+            }
+        }
+        onEnter(tabsField) { tabsEnter() }
+        tabsClear.iconSize = 18f
+        tabsClear.visibility = GONE
+        tabsClear.setOnClickListener { tabsField.setText(""); tabsField.requestFocus() }
+        tabsRow.addView(tabsGlass, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginStart = dp(14) })
+        tabsRow.addView(tabsField, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        tabsRow.addView(tabsClear, LinearLayout.LayoutParams(dp(48), dp(48)))
+    }
+
+    // What is typed filters the cards at once, and asks Go for the two rows.
+    private fun tabsTyped() {
+        val text = tabsField.text.toString()
+        tabsClear.visibility = if (text.isNotEmpty()) VISIBLE else GONE
+        if (text.isBlank()) {
+            tabsAsked = 0
+            tabsRows = emptyList()
+            showTabsRows()
+        } else {
+            tabsAsked = ++asked
+            tabsAnswers = text
+            send(JSONObject().put("t", "suggest").put("id", tabsAsked).put("text", text).put("rows", 5)
+                .put("kinds", JSONArray(listOf("address", "search", "history"))))
+        }
+        draw()
+    }
+
+    // The first row is the address the text makes or completes, when it does, then its search.
+    private fun tabsAnswer(items: JSONArray) {
+        val rows = (0 until items.length()).map { items.getJSONObject(it) }
+        val visit = rows.firstOrNull()?.takeIf { it.optString("kind") == "address" || it.optString("inline").isNotEmpty() }
+        tabsRows = listOfNotNull(visit, rows.firstOrNull { it.optString("kind") == "search" })
+        showTabsRows()
+    }
+
+    // The rows on the cards beside the bar, in the place of the address's suggestions, the
+    // cards keeping clear of them.
+    private fun showTabsRows() {
+        suggestions.removeAllViews()
+        for (row in tabsRows) {
+            val search = row.optString("kind") == "search"
+            val title = if (search) row.optString("title") else bare(row.optString("url"))
+            val does = if (search) row.optString("detail") + " in a new tab" else "Visit in a new tab"
+            val v = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), 0, dp(16), 0)
+                isClickable = true
+                setOnClickListener { openRow(row) }
+                background = android.graphics.drawable.StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_pressed), android.graphics.drawable.ColorDrawable(palette.press))
+                }
+            }
+            asButton(v, "$title, $does")
+            v.addView(IconView(context, if (search) "search" else "globe", palette.icon), LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(16) })
+            val lines = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            lines.addView(label(context, 14f, palette.text).apply { text = title })
+            lines.addView(label(context, 12f, palette.muted).apply { text = does })
+            v.addView(lines, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            suggestions.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 1))
+            suggestions.addView(v, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
+        }
+        suggestions.visibility = if (tabsRows.isEmpty()) GONE else VISIBLE
+        val covered = tabsRows.size * (dp(48) + 1)
+        val top = addressBarPosition == "top"
+        switcher.setPadding(0, if (top) covered else 0, 0, if (top) 0 else covered)
+    }
+
+    // Enter shows the first tab found, or else takes the first row; before Go has answered for
+    // what is typed now, what is typed goes as it is.
+    private fun tabsEnter() {
+        val text = tabsField.text.toString()
+        if (text.isBlank()) return
+        if (switcher.first != 0L) return pick(switcher.first)
+        val row = if (tabsAnswers == text) tabsRows.firstOrNull() else null
+        if (row != null) return openRow(row)
+        val to = workspace
+        open("")
+        send(JSONObject().put("t", "newTab").put("workspace", to).put("text", text.trim()).put("typed", true))
+    }
+
+    // A row in a new tab, in the workspace new tabs open in.
+    private fun openRow(row: JSONObject) {
+        val to = workspace
+        open("")
+        send(JSONObject().put("t", "chooseSuggestion").put("row", row).put("newTab", true).put("workspace", to))
+    }
+
+    // The Tabs page closed: its field forgets what it held.
+    private fun endTabs() {
+        if (tabsField.text.isEmpty() && !tabsTyping && tabsRows.isEmpty()) return
+        tabsField.setText("")
+        tabsClear.visibility = GONE
+        tabsField.clearFocus()
+        tabsAsked = 0
+        tabsRows = emptyList()
+        showTabsRows()
+    }
+
+    // An address as a row shows it: without its scheme and www., nor a bare site's slash.
+    private fun bare(url: String): String =
+        SiteNames.shown(url).replace(Regex("^https?://(www\\.)?"), "").replace(Regex("^([^/]*)/$"), "$1")
 
     private fun focusPage() {
         if (active != 0L && layoutShows == active) send(JSONObject().put("t", "focusTab").put("id", active))
@@ -1813,7 +2040,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val gesture = SwipeAway(
             this,
             ways = {
-                if (editing) emptyList()
+                if (editing || tabsTyping) emptyList()
                 else listOf("sideways") + when {
                     addressBarPosition == "top" -> if (activeTab()?.optString("url").isNullOrEmpty() || !activeTab()?.optString("page").isNullOrEmpty()) emptyList() else listOf("down")
                     sheet != "switcher" -> listOf("up")
@@ -1877,7 +2104,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     }
 
     private fun slideTo(x: Float) {
-        for (v in listOf(pill.getChildAt(0), ours)) v.translationX = x
+        for (v in listOf(pill.getChildAt(0), ours, tabsRow)) v.translationX = x
         // A child's move alone doesn't draw the pill again, and its edges fade only as it draws.
         pill.invalidate()
     }
@@ -1887,7 +2114,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         lit = if (now) way else ""
         when (way) {
             "sideways" -> {
-                for (v in listOf(pill.getChildAt(0), ours)) v.animate().alpha(if (now) 0.5f else 1f).setDuration(100).start()
+                for (v in listOf(pill.getChildAt(0), ours, tabsRow)) v.animate().alpha(if (now) 0.5f else 1f).setDuration(100).start()
                 android.animation.ObjectAnimator.ofArgb(incoming, "textColor", incoming.currentTextColor, if (now) palette.text else palette.muted).setDuration(100).start()
             }
             "up" -> {
@@ -1905,7 +2132,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (lit == "sideways") barArmed("sideways", false)
         lit = ""
         side = 0f
-        for (v in listOf(pill.getChildAt(0), ours)) v.animate().translationX(0f).alpha(1f).setDuration(ms).setInterpolator(Motion.ease).start()
+        for (v in listOf(pill.getChildAt(0), ours, tabsRow)) v.animate().translationX(0f).alpha(1f).setDuration(ms).setInterpolator(Motion.ease).start()
         incoming.animate().alpha(0f).setDuration(ms).withEndAction { incoming.visibility = INVISIBLE }.start()
         bottomStack.animate().translationY(0f).setDuration(ms).setInterpolator(Motion.ease).start()
         pullChip.away()
@@ -1913,6 +2140,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     private fun barClose(way: String, d: Float) {
         address.clearFocus()
+        tabsField.clearFocus()
         val ms = Motion.ms(context)
         when (way) {
             "sideways" -> {
@@ -1923,7 +2151,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 switchedFrom = active
                 lit = ""
                 val w = pill.width.toFloat()
-                for (v in listOf(pill.getChildAt(0), ours)) v.animate().translationX(-by * w).alpha(0.5f).setDuration(ms).setInterpolator(Motion.ease).start()
+                for (v in listOf(pill.getChildAt(0), ours, tabsRow)) v.animate().translationX(-by * w).alpha(0.5f).setDuration(ms).setInterpolator(Motion.ease).start()
                 incoming.setTextColor(palette.text)
                 incoming.animate().translationX(0f).alpha(1f).setDuration(ms).setInterpolator(Motion.ease).withEndAction { swipe(by) }.start()
                 // Should the tab not change, as when it went meanwhile.
@@ -1944,7 +2172,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private fun switched() {
         switching = 0
         side = 0f
-        for (v in listOf(pill.getChildAt(0), ours)) {
+        for (v in listOf(pill.getChildAt(0), ours, tabsRow)) {
             v.animate().cancel()
             v.translationX = 0f
             v.alpha = 1f

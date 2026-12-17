@@ -7,6 +7,8 @@
   // and closing the sheet. A row with ask asks first, in a small dialog over the sheet
   // ({ title, yes }); a row with name turns the sheet into a field for a new name
   // ({ value, onsave }), saved on Enter or Save. label names the sheet for a screen reader.
+  // A row's note is a line under its label, as what Paste and go will open; a long one gives
+  // way to where, which says where it goes, "in a new tab".
   // head is its name, and sub, when given, an address under it, as the link sheet's head.
   let { label, head = '', sub = '', rows, onclose } = $props();
   let asking = $state(null);
@@ -60,7 +62,11 @@
       {#each rows as row (row.key ?? row.label)}
         <button class="row" class:danger={row.danger} role="menuitem" aria-current={row.current ? 'page' : undefined} onclick={() => run(row)}>
           {#if row.icon}<Icon name={row.icon} />{:else if row.dot}<span class="dot" style:background={row.dot}></span>{:else if !row.flush}<span class="blank"></span>{/if}
-          <span class="name">{row.label}</span>
+          {#if row.note}
+            <span class="lines"><span class="name">{row.label}</span><span class="note"><span class="note-text">{row.note}</span>{#if row.where}<span class="where">&nbsp;· {row.where}</span>{/if}</span></span>
+          {:else}
+            <span class="name">{row.label}</span>
+          {/if}
           {#if row.detail}<span class="detail" class:whole={row.flush}>{row.detail}</span>{/if}
           {#if row.current}<span class="tick" aria-hidden="true">✓</span>{/if}
         </button>
@@ -134,6 +140,35 @@
     color: var(--text);
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+
+  .lines {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .lines .name {
+    flex: none;
+  }
+
+  .note {
+    display: flex;
+    color: var(--muted);
+    font-size: calc(12rem / 16);
+    white-space: nowrap;
+  }
+
+  .note-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .where {
+    flex: none;
   }
 
   .row[aria-current='page'] .name {
