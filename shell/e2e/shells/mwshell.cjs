@@ -1727,7 +1727,11 @@ const H = 915;
   const running = 'a-long-name-for-a-running-download-of-2026.zip';
   await fire('download', `https://example.com/files/${running}`);
   await fire('downloadsStall');
+  // The tab left is a new tab too, and its row names the download as well: wait until it has
+  // gone, so the row measured is the one that stays.
+  const rowLeft = await dlRow.elementHandle();
   await plusButton.tap();
+  check('the new tab takes the place of the one left', await until(() => rowLeft.evaluate((row) => !row.isConnected)));
   check('while a download runs, the row names it', await until(async () => (await dlRow.innerText()).includes(running)), await dlRow.innerText().catch(() => ''));
   const rowEnd = () => dlRow.evaluate((row) => {
     const percent = [...row.querySelectorAll('span')].find((s) => /^ · (\d+%|Waiting)$/.test(s.textContent));
