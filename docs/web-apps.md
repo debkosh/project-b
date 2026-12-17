@@ -9,8 +9,8 @@ question, the icon in Applications, the Dock's count, and Settings, Apps. Push o
 `tools/check_push.py` passed on the real app that day. Push on Android is written, and
 `tools/drive_android.py pushes` passed on Android 10, 14 and 17 emulators by 2026-12-17. Installing on
 Android is written, and `tools/drive_android.py home_screen_sites` passed on Android 10, 16 and
-17 emulators on 2026-12-17. Not written yet: the icon and push on Linux. Until Linux has the icon, no
-page there offers to install, and Settings has no Apps. The owner asked for PWA support ("we need pwa support"), with few browser
+17 emulators on 2026-12-17. Linux's icon and push are written and not yet seen working on a desktop.
+The owner asked for PWA support ("we need pwa support"), with few browser
 features in an app's window and all of what makes an app useful: alerts, push and badges.
 
 ## The scope
@@ -61,7 +61,8 @@ features in an app's window and all of what makes an app useful: alerts, push an
   Recipes to Home screen?". An icon that doesn't load is the name's first
   letter on the site's colour, and never an error. The page installed from becomes the app's
   window as it is, with no reload, and leaves the browser; a window it was alone in gets a new
-  tab.
+  tab. On Linux the desktop then asks as well, and one that can't add the icon has us say
+  "Couldn’t install Recipes: This desktop wouldn’t add it to your apps. You can keep using it in this tab."
 - **The app's window** has our bar and the page. Its ⋯ menu: Open in a tab,
   Site settings, Remove. The shells' Downloads button joins the bar once a download has begun in
   that window. On a phone there is no bar.
@@ -102,6 +103,19 @@ it, and Go answers `standalone` for a tab in an app's window (`core/cmd/lib/main
 that hides its own "Get the app" line there does. A tab moved into the app's window hears it with
 no reload (checked in the real app).
 
+**On Linux the desktop has the last word.** The portal asks the person too, and only its yes
+installs: after a no nothing is kept, and when the desktop can't add the icon, the window that
+asked says so. A rename goes the same way.
+
+**Ubuntu 24.04 refuses every icon,** any Flatpak's: its portal checks each in a sandbox that its
+AppArmor rules don't let start, and answers "Dynamic launcher icon failed validation" (found in a
+VM, 2026-12-17: the checker takes the same icon without `--sandbox`, and with it says "bwrap:
+loopback: Failed RTM_NEWADDR"). It is Ubuntu's bug 2069526, open since June 2024. Ubuntu put the rule that
+mends it into 24.04 and took it out again that year, as it broke other Flatpaks; 26.04 has it.
+Nothing here checks for that release, so the day it is mended, installing works. The other way,
+writing the desktop files ourselves, needs the Flatpak to have write access to the person's
+applications folder, through which an app can leave its sandbox.
+
 **Opening one** is a start of Project B with `--profile` and `--app=<id>`. When the profile is
 running, the hand-over that carries addresses today (`core/instance`) carries the app's id too,
 and the running copy opens the window or brings it to the front.
@@ -109,7 +123,7 @@ and the running copy opens the window or brings it to the front.
 | | The icon | To check first |
 |---|---|---|
 | Mac | Written (`oskit/launcher`): a small app in `~/Applications`, made and signed on the Mac as it is installed, whose script starts Project B with the profile and the app's id. Renaming makes it again; removing takes it away. A probe made this way opened with no warning on macOS 26 | Its script, run as macOS runs it, opens the app with Project B running. Still to check: opened from Applications itself, with Project B running and not, and after an update |
-| Linux | The desktop's launcher portal (`DynamicLauncher`), which asks the person itself. The window's app id, one fixed name today, is set for each app's window | That GNOME and KDE show the app's icon for its window from inside the Flatpak |
+| Linux | The desktop's launcher portal (`DynamicLauncher`, `oskit/launcher`), which asks the person itself and writes a desktop file that starts the Flatpak with the app's id. Each app's window has that file's name for its app id, so the desktop shows it under the app's icon. A rename asks again, as the portal changes no file without. Chrome does the same inside a Flatpak, behind a flag in 160 | On GNOME and KDE: the question, the icon, the window under it, and a start from closed |
 | Android | A pinned shortcut (`ShortcutManager.requestPinShortcut`, `oskit/launcher`), which Android asks about itself. No app can take one away: a removed app's icon stays, greyed, until the person drags it off | Back works with our bars gone (checked on Android 10, 16 and 17). Still to check: pull to reload there |
 
 ### On Android, in the one window
@@ -199,8 +213,8 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
   open, and one sent while the app is shut comes after its next start. Go asks for the connection
   once a start is over (`CheckPushes`, docs/startup.md), and it is made only if a site is
   subscribed. A site that may no longer notify is unsubscribed then too, and at once when its
-  setting changes, so a blocked site keeps no connection open. Linux's engine has the same code and gives sites
-  no push until it is tried there.
+  setting changes, so a blocked site keeps no connection open. Linux has the same
+  code, not tried there yet.
 - **What is kept** is in the profile's `chromium` folder: the subscriptions in `push.json`, and
   Chromium's client's own files in `Push/`. The client seals its sign-in to Google; ours gives it a
   fixed key, so that is no protection beyond the folder's own. The keys that open the messages are
@@ -234,7 +248,7 @@ who refused Project B's notifications sees no count until they allow them in Sys
 |---|---|
 | Mac | On Project B's Dock icon, the sum of the installed apps' counts, as they have no icon of their own running: "99+" past 99, and a dot when a site gives no number |
 | Android | The launcher's own dot or number, from the site's notifications |
-| Linux | Depends on the desktop; to check |
+| Linux | On each app's own icon (`com.canonical.Unity.LauncherEntry`), where the desktop's dock listens, as KDE's and Ubuntu's are said to; GNOME alone has no counts. To check, also that the Flatpak lets the signal out. A site that gives no number shows none |
 
 ## Tests
 

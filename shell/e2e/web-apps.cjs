@@ -2,7 +2,7 @@
 // with the site's icon and with one drawn when it doesn't load; the tab going on in the app's
 // own window; that window's bar, on the app's site and on another's, its Downloads button and
 // its menu; removing; and Settings, Apps. On Android, in each web shell, an app's page in the one
-// window: no bars, Back, its links, its icon and Project B's. Linux offers none of it yet.
+// window: no bars, Back, its links, its icon and Project B's. On Linux the desktop may refuse.
 // Pictures of each, light and dark, for ux.
 
 const fs = require('fs');
@@ -265,16 +265,35 @@ async function onAndroid(browser, id, size) {
   await lib.stop();
 }
 
-// Linux has no icon for an installed site yet, so nothing there offers to install one.
-async function notOnLinux(browser) {
-  const { w } = await offering(browser, 'pbshell', undefined, 'linux');
-  await w.ui.getByRole('button', { name: 'Menu', exact: true }).click();
-  const menu = w.ui.getByRole('menu').first();
-  check('on Linux the menu has no Install', (await until(() => menu.isVisible())) && !/Install/.test(await menu.innerText()), await menu.innerText());
+// On Linux the desktop has the last word (docs/web-apps.md). It can't add the icon: the window says
+// so, and nothing is installed. It can the next time: the site is.
+async function onLinux(browser, id) {
+  const { w } = await offering(browser, id, undefined, 'linux');
+  const say = (what) => `on Linux, ${id}: ${what}`;
+  const installed = () => fs.existsSync(path.join(lib.profile, 'webapps.json'));
+  const ask = question(w);
+  const install = async () => {
+    await fire('menu', 'app.install');
+    const button = ask.getByRole('button', { name: 'Install', exact: true });
+    await until(() => button.isEnabled());
+    await button.click();
+  };
+  await lib.fire('iconAnswer', 'turnedDown');
+  await install();
+  check(say("after the person's no to the desktop nothing more is said, and nothing is installed"),
+    (await until(async () => (await ask.count()) === 0)) && (await w.ui.getByRole('alertdialog').count()) === 0 && !installed());
+  await lib.fire('iconAnswer', 'refused');
+  await install();
+  const told = w.ui.getByRole('alertdialog', { name: 'Couldn’t install Recipes' });
+  check(say("when the desktop can't add it, the window says so"), (await until(() => told.isVisible())) && /This desktop wouldn’t add it to your apps\. You can keep using it in this tab\./.test(await told.innerText()));
+  check(say('with the keyboard on Close'), await until(() => told.getByRole('button', { name: 'Close' }).evaluate((b) => document.activeElement === b)));
+  await shots(w.page, `${id}-refused`);
   await w.page.keyboard.press('Escape');
-  await lib.fire('menu', 'app.settings', { window: 1 });
-  check('and Settings no Apps', (await until(() => w.settings.getByRole('button', { name: /^Downloads/ }).isVisible())) && (await w.settings.getByRole('button', { name: /^Apps/ }).count()) === 0);
-  await end(w, 'on Linux');
+  check(say('Escape closes it, and nothing is installed'), (await until(async () => (await told.count()) === 0)) && !installed() && (await regions()).windows.length === 1);
+  await lib.fire('iconAnswer', 'added');
+  await install();
+  check(say('once the desktop adds it, it is installed, in a window of its own'), (await until(async () => (await regions()).windows.length === 2)) && installed());
+  await end(w, say('the window'));
   await lib.stop();
 }
 
@@ -284,7 +303,7 @@ async function notOnLinux(browser) {
   await theApp(browser);
   await onAndroid(browser, 'mwshell', { width: 412, height: 915 });
   await onAndroid(browser, 'pbshell', { width: 1000, height: 700 });
-  await notOnLinux(browser);
+  for (const id of ['pbshell', 'arshell']) await onLinux(browser, id);
   await browser.close();
   await lib.done();
 })();

@@ -439,6 +439,9 @@ func (e *Engine) CreateWindow(w, near engine.WindowID, page engine.Page, l engin
 	}
 }
 
+// SetWindowApp does nothing: the dev windows are under no icon.
+func (e *Engine) SetWindowApp(engine.WindowID, string) {}
+
 // SetWindowPage loads another page in the window. Its dev window loads the shell its state
 // names.
 func (e *Engine) SetWindowPage(w engine.WindowID, page engine.Page) {

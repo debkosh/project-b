@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/debkosh/project-b/oskit/launcher"
+
 	"projectb/app"
 	"projectb/engine"
 	"projectb/profiles"
@@ -181,6 +183,61 @@ func TestTheQuestionGoesWithItsPageAndLeavesNoFile(t *testing.T) {
 	}
 }
 
+// Only the desktop's yes installs (docs/web-apps.md): after its no, or when it can't add the icon,
+// nothing is left, and a refusal is said over the page that asked.
+func TestAnAppTheDesktopDoesNotAddIsNotInstalled(t *testing.T) {
+	for name, became := range map[string]launcher.Answer{"turned down": launcher.TurnedDown, "refused": launcher.Refused} {
+		t.Run(name, func(t *testing.T) {
+			r := offering(t, recipes)
+			defer r.stop()
+			r.sys.Launchers.SetAnswer(became)
+			install := func() {
+				r.onMain(func() { r.a.Commands.Run("app.install") })
+				r.question(func(q map[string]any) bool { return q != nil && q["icon"] != "" && q["refused"] == false })
+				r.shell(`{"t":"installAnswer","install":true,"name":"Cooking"}`)
+				r.question(func(q map[string]any) bool { return q == nil })
+			}
+			install()
+			if became == launcher.Refused {
+				r.question(func(q map[string]any) bool { return q != nil && q["refused"] == true })
+				// Even a yes only closes it.
+				r.shell(`{"t":"installAnswer","install":true,"name":"Cooking"}`)
+				r.question(func(q map[string]any) bool { return q == nil })
+			}
+			r.e.Settle()
+			r.onMain(func() {
+				left, _ := filepath.Glob(filepath.Join(filepath.Dir(r.a.WebApps.IconPath("x")), "*"))
+				if len(left) != 0 || len(r.a.WebApps.List()) != 0 {
+					t.Errorf("left %v, installed %v", left, r.a.WebApps.List())
+				}
+			})
+			r.expect("still in the browser", [][]string{{"https://recipes.test/"}}, nil)
+			if got := r.installItem(); got != "Install Recipes…" {
+				t.Errorf("then the menu says %q", got)
+			}
+			r.sys.Launchers.SetAnswer(launcher.Added)
+			install()
+			r.expect("installed the next time", [][]string{{""}}, justRecipes)
+		})
+	}
+}
+
+// A rename holds once the desktop has it.
+func TestARenameTheDesktopTurnsDownLeavesTheName(t *testing.T) {
+	dir, id := installed(t)
+	r := start(t, dir)
+	defer r.stop()
+	r.openSettings()
+	r.sys.Launchers.SetAnswer(launcher.TurnedDown)
+	r.settings(`{"t":"renameApp","id":"` + id + `","name":"Cooking"}`)
+	r.e.Settle()
+	r.onMain(func() {
+		if got := r.a.WebApps.List()[0].Name; got != "Recipes" {
+			t.Errorf("it is called %q", got)
+		}
+	})
+}
+
 func TestAnAppsWindowSaysWhenItsPageIsAnotherSites(t *testing.T) {
 	dir, id := installed(t)
 	r := startApp(t, dir, id)
@@ -321,6 +378,9 @@ func TestAnInstalledSitesCountShowsOnTheDock(t *testing.T) {
 		r.e.Settle()
 		if got := r.sys.DockBadge(); got != c.want {
 			t.Errorf("after %+v the Dock says %q, want %q", c.b, got, c.want)
+		}
+		if got := r.sys.Launchers.Badge(id); c.want != "" && got != max(c.b.Count, 0) {
+			t.Errorf("after %+v its own icon says %d", c.b, got)
 		}
 	}
 	r.openSettings()

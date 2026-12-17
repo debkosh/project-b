@@ -100,6 +100,10 @@ class Window {
   void Show();
   void Close();
   void SetTitle(const std::u16string& title);
+#if BUILDFLAG(IS_LINUX)
+  // The app the desktop takes the window to be of, by its desktop file's name.
+  void SetAppId(const std::string& app);
+#endif
   // Offers the file at path to the system's share sheet, anchored on anchor, in shell
   // coordinates: Android's chooser, or the Mac's sharing picker beside it.
   void ShareFile(const std::string& path, const gfx::RectF& anchor);

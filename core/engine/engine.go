@@ -428,6 +428,9 @@ type Engine interface {
 	// is gone with all it had. The new page starts as a new window's does. The tabs stay
 	// where the window's layout last put them.
 	SetWindowPage(w WindowID, page Page)
+	// SetWindowApp gives window w an app id of its own on Linux, by which the desktop shows it
+	// under an installed site's icon (System.LauncherWindow). It does nothing elsewhere.
+	SetWindowApp(w WindowID, app string)
 
 	// RequestWindow asks a native window to close, minimise, zoom, go in or out of full
 	// screen, or come to the front. What follows arrives as WindowClosed or
