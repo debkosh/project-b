@@ -581,7 +581,7 @@ was built:
   keychain. A key kept in KWallet isn't read: those passwords come as a CSV file.
 - **Firefox's** are read as on the Mac, with Go's own crypto.
 - **The Flatpak** may read each of those folders, read only, and talk to
-  `org.freedesktop.secrets` (`tools/linux/io.github.sudiptadeb.project-b.yml`). That lets
+  `org.freedesktop.secrets` (`tools/linux/io.github.sudiptadeb.project_b.yml`). That lets
   the app ask the keyring for any item, as any app outside a sandbox can; it asks for the
   one Safe Storage item, when the person brings passwords over.
 - **Testing it:** `browserdata` (`TestFindOnLinux`, `TestLoginsOnLinux`), on a Linux home
