@@ -5957,6 +5957,8 @@ def tabs_field():
     address's row opens it in a new tab; + opens a new tab with the keyboard up; and Paste and
     go there opens what is copied in a new tab."""
     for shell in ("mwshell", "mkshell"):
+        # A new profile, as in back_history: /b went to the /busy an earlier part left.
+        clear_data()
         use_shell(shell)
         try:
             for at in ("bottom", "top"):
@@ -5976,13 +5978,14 @@ def tabs_field():
 
                 press("Tabs")
                 until(tabs_page_field)
+                both = until(lambda: all(find("shell", label=lambda l: (l or "").startswith("Close " + t)) is not None for t in ("Page A", "Page B")), 10)
                 shot("67-tabs-%s-%s" % (at, shell))
                 tap(middle(until(tabs_page_field)))
                 check(where + ": a tap on the Tabs page's field brings the keyboard up, the bar staying and + gone",
                       until(lambda: keyboard_shown() and tabs_page_field() is not None and find("shell", label="New tab") is None, 10) is True)
                 type_text("page a")
                 # Page B has the words too, the a in its localhost, so only as typed is it left out.
-                check(where + ": typing leaves the tabs that have it as typed",
+                check(where + ": typing leaves the tabs that have it as typed", both is not None and
                       until(lambda: find("shell", label="Close Page A") is not None and find("shell", label=lambda l: (l or "").startswith("Close Page B")) is None, 10) is True)
                 search = until(lambda: said("shell", "page a", "in a new tab"), 10)
                 bar, page_size = until(tabs_page_field), screen_size()
@@ -6066,6 +6069,8 @@ def card_dropped_on_another():
     native one's never did on a phone, from the lift's start (88de835e5) to 2026-12-15: its
     cards' targets were cleared just after the cards made them, and no part dragged a card."""
     for shell in ("mwshell", "mkshell"):
+        # A new profile, as in back_history: /b went to the /busy tabs_field had left.
+        clear_data()
         use_shell(shell)
         try:
             launch()
