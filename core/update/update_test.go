@@ -123,10 +123,14 @@ func manager(t *testing.T, dir, running, releases string, o *opened) *Manager {
 				return nil
 			}}
 		}}
-	// The app's post runs each on the main thread, one at a time; here they take turns too, as
-	// the updater's goroutine and the notes' fetch both post.
+	return New(cfg, inTurn(), func() {})
+}
+
+// inTurn is a post that runs each function at once, one at a time, as the app's runs them on
+// the main thread: the updater's goroutine and the notes' fetch both post.
+func inTurn() func(func()) {
 	var turn sync.Mutex
-	return New(cfg, func(f func()) { turn.Lock(); defer turn.Unlock(); f() }, func() {})
+	return func(f func()) { turn.Lock(); defer turn.Unlock(); f() }
 }
 
 func eventually(t *testing.T, m *Manager, ok func(State) bool) State {
