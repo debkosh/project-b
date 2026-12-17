@@ -293,6 +293,9 @@ async function onLinux(browser, id) {
   await lib.fire('iconAnswer', 'added');
   await install();
   check(say('once the desktop adds it, it is installed, in a window of its own'), (await until(async () => (await regions()).windows.length === 2)) && installed());
+  await lib.fire('menu', 'app.settings', { window: 1 });
+  await w.settings.getByRole('button', { name: /^Apps/ }).click();
+  check(say('Settings lists it'), await until(async () => (await w.settings.locator('[data-app] .name').innerText()) === 'Recipes'));
   await end(w, say('the window'));
   await lib.stop();
 }
