@@ -1217,6 +1217,8 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 		case "passkeyStep":
 			// A key or a phone brings the newest request to a step, or ends it.
 			e.passkeyStep(value)
+		case "computer":
+			e.computer(value)
 		case "chooseFile":
 			// The page asks for a file; the user picks one in folder value, or cancels
 			// with "".

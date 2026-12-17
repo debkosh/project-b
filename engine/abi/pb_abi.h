@@ -597,6 +597,13 @@ typedef struct PBEngineCalls {
   // "account", "phone", "key", "bluetoothOn", "bluetoothSettings", "retry") and its text,
   // a PIN or an account's index (docs/passkeys.md). The Mac only; nothing elsewhere.
   void (*answer_passkey)(int64_t dialog, const char* action, const char* text);
+  // Answers the QR code a computer's browser shows for a passkey on a phone: code is its
+  // text, and dialog Go's own number for it, below zero (docs/passkeys.md, A computer's QR
+  // code). What the computer asks comes as PB_EVENT_PASSKEY_STEP, key, ownMake and ownSign;
+  // computerEnded, with a reason, "offline" or "away", says the computer wasn't reached or
+  // went. answer_passkey answers with cancel, own, made, signed or ownFailed. No dialog is
+  // opened or closed for it. Android only; nothing elsewhere.
+  void (*answer_computer)(int64_t dialog, const char* code);
   // Finds text in a tab's page, a new search or the next match forward or back; the
   // counts come back through the FindReply hook with request.
   void (*find)(int64_t tab, int32_t request, const char* text, int forward, int find_next);

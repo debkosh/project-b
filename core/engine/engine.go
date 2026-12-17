@@ -380,6 +380,13 @@ type Engine interface {
 	// bluetoothSettings or retry, and its text, a PIN or an account's index. An engine
 	// with no passkey requests does nothing.
 	AnswerPasskey(id DialogID, action, text string)
+	// AnswerComputer answers the QR code a computer's browser shows for a passkey on a
+	// phone (docs/passkeys.md, A computer's QR code): code is its text, and id Go's own for
+	// what follows, below zero. The engine says what the computer asks as PasskeyStep's key,
+	// ownMake and ownSign, says computerEnded with a reason, offline or away, when it can't
+	// reach the computer or loses it, and takes AnswerPasskey's cancel, own, made, signed
+	// and ownFailed. It opens and closes no dialog for it. A phone's alone.
+	AnswerComputer(id DialogID, code string)
 	// Find searches a tab's page for text: a new search, or the next match forward or
 	// back. FindReply answers with request. StopFinding ends it, keeping the match
 	// selected.
