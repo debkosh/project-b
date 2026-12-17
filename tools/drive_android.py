@@ -2452,6 +2452,26 @@ def page_camera():
             adb("shell", "pm", "revoke", PACKAGE, p)
 
 
+def worker_scripts():
+    """For each workspace whose sites have stored a service worker's script: how many scripts
+    content's index of them lists, None with no index yet, and how many are stored."""
+    out = adb("shell", "cd /data/data/%s/%s/chromium && find . -type d -name ScriptCache | while read -r d; do "
+              "echo \"$(xxd -p -s 20 -l 8 \"$d/index-dir/the-real-index\" 2>/dev/null)|$(ls \"$d\" | grep -c '_0$')\"; done" % (PACKAGE, PROFILE))
+    rows = [line.strip().split("|") for line in out.splitlines() if "|" in line]
+    return [(int.from_bytes(bytes.fromhex(listed), "little") if listed else None, int(stored)) for listed, stored in rows]
+
+
+def leave_app():
+    """Home, as a person leaves the app, after a site stored its service worker and before a
+    force stop: content saves its index of the stored scripts as the app leaves the screen, or
+    20 seconds after one is stored. A stop before that can leave an index without the script,
+    which every later start trusts: the worker can't start, and a tap on its notification opens
+    nothing (docs/fragility.md, "A site's service worker lost when the app ends on screen")."""
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    saved = until(lambda: (lambda rows: rows and all(stored and listed == stored for listed, stored in rows))(worker_scripts()), 10)
+    check("the app left, every stored service worker is in its index", saved is not None, str(worker_scripts()))
+
+
 def alert_in_another_workspace():
     """A site in a workspace other than Main, allowed as page_notifications left it: a tap on its
     service worker's notification opens the page its click handler asks for, in that workspace."""
@@ -2470,6 +2490,7 @@ def alert_in_another_workspace():
             tap(middle(note))
         check("and a tap on it opens its page, in that workspace", asked("/said?opened-in=Work", 15), str(served[-5:]))
         shot("57-alerts-another-workspace")
+        leave_app()
     finally:
         adb("shell", "cmd", "statusbar", "collapse")
         workspaces_back(kept)
@@ -2734,6 +2755,7 @@ def page_notifications():
         check("with the app in front", until(lambda: "BrowserActivity" in in_front_now(), 10) is not None, in_front_now())
         check("and it has gone from the shade", until(lambda: not notification_of("Alert from the page"), 10) is not None)
         shot("55-alerts-opened")
+        leave_app()
         alert_in_another_workspace()
         alerts_after_the_app()
         if not asks:

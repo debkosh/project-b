@@ -2449,3 +2449,35 @@ the item's partition list before and after the update.
 - **Fix:** the entry above; drive_android's `groups_in_the_shade` shows two at once.
 - **Guard:** a test change that steers around app behaviour a person would meet is raised to
   the orchestrator as a bug the same day, with the evidence, before or with the workaround.
+
+## A site's service worker lost when the app ends on screen, 2026-12-17
+
+- **Seen:** on Android 10, with the app shut, a tap on a site's notification started the app and
+  opened no page: in Work, in two of the 0.3.16 Stable's runs of `page_notifications`, and
+  probably in Main the day before, whose app log is lost. The log of the second said "The
+  notification event has finished: Disk cache error", then "a click wasn't delivered: 2".
+- **Cause:** content couldn't read the worker's script. Work's index of stored scripts
+  (`Service Worker/ScriptCache/index-dir/the-real-index`) listed none, and its directory time was
+  the script's own, so each later start trusted it and looked no further. By Chromium's code a new
+  store's first index can be saved without a script being stored in the same few milliseconds. It
+  is saved again 20 s after a change, or as the app leaves the screen
+  (`SimpleIndex::OnApplicationStateChange`). The test force-stopped the app, on screen, 2.5 s after
+  the script was stored. Read from the saved files and the code, not yet made to happen on purpose.
+- **A person meets it** when the app dies on screen, by a crash or an update, within about 20 s of a
+  site first storing its worker, and only in that race. One tap opens no page; content then
+  deletes the worker's registration, and a push subscription with it, so the site has to set both
+  up again on a later visit. Swiped away, the app has left the screen first, so the index is saved.
+- **Seam:** Chromium's simple cache, which is every workspace's script store; not Android 10's alone
+  by the code, though seen only there.
+- **Fix:** none, decided 2026-12-17. Chrome has the same gap by the code: the cache and the script
+  store are Chromium's, unpatched here, and nothing found in Chrome saves the index sooner; not
+  made to happen in either. Saving it as a worker is first stored would be a Chromium patch to carry
+  through every upgrade. If it is ever seen outside a test, propose the fix upstream:
+  `SimpleIndexFile::SyncWriteToDisk` reads the directory's time as it writes, after the list of
+  entries was taken, so a file made between the two is left out and the index still looks fresh.
+  The time read before the list is taken would have the next start see a newer directory and
+  rebuild the index from the files.
+- **Missed:** the test's own force stop stood in for a person closing the app, which never ends it
+  on screen. The first failure kept no app log, and a pass of the part alone was read as a rare fault.
+- **Guard:** drive_android's `leave_app` presses Home before the stop and checks that the index
+  lists every stored script. The log lines in notifications.cc name a click that wasn't delivered.
