@@ -3,12 +3,17 @@ package app
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 
 	"projectb/engine"
 	"projectb/shell"
 	"projectb/suggest"
 	"projectb/tabs"
 )
+
+// maxPasted is the longest text Paste and go takes, in bytes: past any address or search, a
+// copied document is neither.
+const maxPasted = 8 << 10
 
 // suggestSources gives the suggestion list its sources beside history: every open tab of
 // the profile but the one the asking window shows, with its workspace's name; the actions that can run now, with their keys;
@@ -74,7 +79,10 @@ func (a *App) suggestSources() suggest.Sources {
 // action runs. forgetSite takes a site the new tab offers out of history, every page of it;
 // forgetPage one page, as a held suggestion's Remove from history does; forgetClosed the
 // newest closed tab at an address from Recently closed, as the new tab page's Remove from
-// list does.
+// list does. pasteTarget asks what Paste and go would open: the row the copied text makes, an
+// address or a search, or none with nothing copied. Text another app copied, which Android tells
+// the person of as it is read, is unread in the answer until the shell asks with read, as they
+// choose Paste and go.
 func (a *App) suggestShellPart(e engine.Engine) shell.Part {
 	return shell.Part{
 		Snapshot: func(map[string]any) {},
@@ -95,12 +103,33 @@ func (a *App) suggestShellPart(e engine.Engine) shell.Part {
 				}
 				return true
 			}
+			if t == "pasteTarget" {
+				var c struct {
+					Read bool `json:"read"`
+				}
+				json.Unmarshal(msg, &c)
+				copied, unread := a.System.CopiedText(!c.Read)
+				target := func(row *suggest.Row) {
+					a.Shell.SendTo(w, map[string]any{"t": "pasteTarget", "row": row, "unread": unread})
+				}
+				// One line, as the field makes of a paste.
+				text := strings.Join(strings.Fields(copied), " ")
+				if text == "" || len(text) > maxPasted {
+					target(nil)
+					return true
+				}
+				a.Suggest.Query(w, text, []string{suggest.KindAddress, suggest.KindSearch}, 1, func(rows []suggest.Row) { target(&rows[0]) })
+				return true
+			}
 			if t != "chooseSuggestion" {
 				return false
 			}
 			var c struct {
 				Row    suggest.Row `json:"row"`
 				NewTab bool        `json:"newTab"`
+				// Workspace has the new tab open in it, last and in no group, as the shell's
+				// own New tab does; with none it opens as a link's does, beside the active tab.
+				Workspace *string `json:"workspace"`
 			}
 			json.Unmarshal(msg, &c)
 			active := a.Tabs.ActiveIn(w)
@@ -124,6 +153,8 @@ func (a *App) suggestShellPart(e engine.Engine) shell.Part {
 				load := func() {
 					switch {
 					case c.Row.URL == "":
+					case c.NewTab && c.Workspace != nil && a.Tabs.PageOf(c.Row.URL) == "":
+						a.Tabs.Add(w, *c.Workspace, c.Row.URL, true)
 					case c.NewTab || active == 0:
 						// Where New Tab opens one: the active tab's workspace, or for a tab of
 						// ours the one it was opened from, or the first when that is gone or the
@@ -136,7 +167,9 @@ func (a *App) suggestShellPart(e engine.Engine) shell.Part {
 				// An http address typed in full loads over http as typed (https_first.go).
 				if c.Row.Typed && c.Row.Kind == suggest.KindAddress {
 					ws := a.Tabs.NewTabWorkspace(w)
-					if t, ok := a.Tabs.Get(active); ok && !c.NewTab && t.Page == "" {
+					if c.NewTab && c.Workspace != nil {
+						ws = *c.Workspace
+					} else if t, ok := a.Tabs.Get(active); ok && !c.NewTab && t.Page == "" {
 						ws = t.Workspace
 					}
 					a.allowTypedHTTP(ws, c.Row.URL)

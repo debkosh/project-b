@@ -337,6 +337,11 @@ func main() {
 			sys.SetScanner(r.FormValue("value"))
 			return
 		}
+		// The text copied, for Paste and go, here or in another app; none for an empty clipboard.
+		if kind := r.FormValue("kind"); kind == "clipboard" || kind == "clipboardTheirs" {
+			sys.SetCopiedText(r.FormValue("value"), kind == "clipboardTheirs")
+			return
+		}
 		if r.FormValue("kind") == "personCheck" {
 			verdicts := map[string]system.Verdict{"verified": system.Verified, "denied": system.Denied, "noScreenLock": system.NoScreenLock}
 			switch what, verdict, _ := strings.Cut(r.FormValue("value"), " "); what {

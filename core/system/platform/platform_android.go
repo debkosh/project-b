@@ -42,6 +42,15 @@ func PBSetSystemCalls(c *C.PBSystemCalls) { calls.Store(c) }
 // CopySecret puts text on the clipboard as a clip marked sensitive (oskit/clip).
 func (s *System) CopySecret(text string) { clip.New().CopySecret(text) }
 
+// CopiedText is the clipboard's text (oskit/clip), another app's left unread when quietly.
+func (s *System) CopiedText(quietly bool) (string, bool) {
+	c := clip.New()
+	if quietly && c.Theirs() {
+		return "", true
+	}
+	return c.Text(), false
+}
+
 // RelaunchAfterQuit has Android start the app again once it has quit: relaunch.Self on a
 // phone, through the activity, as Chrome restarts, with no program started here.
 func RelaunchAfterQuit() { C.call_relaunch_after_quit(calls.Load()) }

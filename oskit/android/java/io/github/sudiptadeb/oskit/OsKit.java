@@ -17,6 +17,7 @@ public final class OsKit {
     /** The activity oskit shows its sheets over and starts its notes' taps in. */
     public static void attach(Activity activity) {
         sActivity = activity;
+        Clip.watch(activity);
     }
 
     static Activity activity() {
