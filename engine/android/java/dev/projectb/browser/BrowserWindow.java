@@ -599,7 +599,18 @@ final class BrowserWindow extends FrameLayout {
         int color = 0xff000000 | rgb;
         activity.getWindow().setBackgroundDrawable(new ColorDrawable(color));
         activity.getWindow().setStatusBarColor(color);
+        setDarkIcons(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR, isLight(color));
         BrowserWindowJni.get().pageColorShown(nativeWindow, isDark() ? pageDark : pageLight);
+    }
+
+    // Whether dark icons are easier to see on a colour than white ones are.
+    private static boolean isLight(int color) {
+        return android.graphics.Color.luminance(color) > 0.179;
+    }
+
+    private void setDarkIcons(int bar, boolean on) {
+        int flags = getSystemUiVisibility();
+        setSystemUiVisibility(on ? flags | bar : flags & ~bar);
     }
 
     // As Go's theme says, or the phone's own dark mode as the system is.
@@ -641,11 +652,7 @@ final class BrowserWindow extends FrameLayout {
         paintFrame();
         OsSettingsProviderAndroidBridge.setPreferredColorScheme(dark);
         activity.getWindow().setNavigationBarColor(dark ? 0xff1b1c1e : 0xffffffff);
-        int flags = getSystemUiVisibility();
-        setSystemUiVisibility(
-                dark
-                        ? flags & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-                        : flags | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        setDarkIcons(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR, !dark);
     }
 
     // A page in full screen: the status and navigation bars go, and a swipe from an edge
