@@ -9,8 +9,9 @@ question, the icon in Applications, the Dock's count, and Settings, Apps. Push o
 `tools/check_push.py` passed on the real app that day. Push on Android is written, and
 `tools/drive_android.py pushes` passed on Android 10, 14 and 17 emulators by 2026-12-17. Installing on
 Android is written, and `tools/drive_android.py home_screen_sites` passed on Android 10, 16 and
-17 emulators on 2026-12-17. Linux's icon and push are written and not yet seen working on a desktop.
-The owner asked for PWA support ("we need pwa support"), with few browser
+17 emulators on 2026-12-17. Linux's icon, counts and push are written, and
+`tools/linux/check_web_apps.py` passed with the Flatpak on KDE (Arch Linux ARM) and GNOME (Debian
+13), both on Wayland, the same day. The owner asked for PWA support ("we need pwa support"), with few browser
 features in an app's window and all of what makes an app useful: alerts, push and badges.
 
 ## The scope
@@ -107,11 +108,18 @@ no reload (checked in the real app).
 installs: after a no nothing is kept, and when the desktop can't add the icon, the window that
 asked says so. A rename goes the same way.
 
+**The desktop file's name** is the Flatpak's id, `.app_` and the app's id. The portal from 1.19 on
+takes it only if each part starts with a letter or an underscore, with a dash only in the last.
+Under the Flatpak's first id, `io.github.sudiptadeb.project-b`, KDE answered "Desktop file id is not
+valid" to every site, so the Flatpak is now `io.github.sudiptadeb.project_b` (docs/research/linux.md).
+The launcher's tests hold its names to that rule.
+
 **Ubuntu 24.04 refuses every icon,** any Flatpak's: its portal checks each in a sandbox that its
 AppArmor rules don't let start, and answers "Dynamic launcher icon failed validation" (found in a
 VM, 2026-12-17: the checker takes the same icon without `--sandbox`, and with it says "bwrap:
 loopback: Failed RTM_NEWADDR"). It is Ubuntu's bug 2069526, open since June 2024. Ubuntu put the rule that
-mends it into 24.04 and took it out again that year, as it broke other Flatpaks; 26.04 has it.
+mends it into 24.04 and took it out again that year, as it broke other Flatpaks; its package list
+has it in 26.04, where we haven't tried.
 Nothing here checks for that release, so the day it is mended, installing works. The other way,
 writing the desktop files ourselves, needs the Flatpak to have write access to the person's
 applications folder, through which an app can leave its sandbox.
@@ -123,7 +131,7 @@ and the running copy opens the window or brings it to the front.
 | | The icon | To check first |
 |---|---|---|
 | Mac | Written (`oskit/launcher`): a small app in `~/Applications`, made and signed on the Mac as it is installed, whose script starts Project B with the profile and the app's id. Renaming makes it again; removing takes it away. A probe made this way opened with no warning on macOS 26 | Its script, run as macOS runs it, opens the app with Project B running. Still to check: opened from Applications itself, with Project B running and not, and after an update |
-| Linux | The desktop's launcher portal (`DynamicLauncher`, `oskit/launcher`), which asks the person itself and writes a desktop file that starts the Flatpak with the app's id. Each app's window has that file's name for its app id, so the desktop shows it under the app's icon. A rename asks again, as the portal changes no file without. Chrome does the same inside a Flatpak, behind a flag in 160 | On GNOME and KDE: the question, the icon, the window under it, and a start from closed |
+| Linux | The desktop's launcher portal (`DynamicLauncher`, `oskit/launcher`), which asks the person itself and writes a desktop file that starts the Flatpak with the app's id. Each app's window has that file's name for its app id, so the desktop shows it under the app's icon. A rename asks again, as the portal changes no file without. Chrome does the same inside a Flatpak, behind a flag in 160 | Checked on GNOME and KDE: the question, the icon, the window, and a start from closed. KDE's question has the name without the site's address, which GNOME's shows. Still to check: Ubuntu 26.04, and after an update |
 | Android | A pinned shortcut (`ShortcutManager.requestPinShortcut`, `oskit/launcher`), which Android asks about itself. No app can take one away: a removed app's icon stays, greyed, until the person drags it off | Back works with our bars gone (checked on Android 10, 16 and 17). Still to check: pull to reload there |
 
 ### On Android, in the one window
@@ -214,7 +222,7 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
   once a start is over (`CheckPushes`, docs/startup.md), and it is made only if a site is
   subscribed. A site that may no longer notify is unsubscribed then too, and at once when its
   setting changes, so a blocked site keeps no connection open. Linux has the same
-  code, not tried there yet.
+  code, and the same check passes in the installed Flatpak on KDE and GNOME (2026-12-17).
 - **What is kept** is in the profile's `chromium` folder: the subscriptions in `push.json`, and
   Chromium's client's own files in `Push/`. The client seals its sign-in to Google; ours gives it a
   fixed key, so that is no protection beyond the folder's own. The keys that open the messages are
@@ -248,7 +256,7 @@ who refused Project B's notifications sees no count until they allow them in Sys
 |---|---|
 | Mac | On Project B's Dock icon, the sum of the installed apps' counts, as they have no icon of their own running: "99+" past 99, and a dot when a site gives no number |
 | Android | The launcher's own dot or number, from the site's notifications |
-| Linux | On each app's own icon (`com.canonical.Unity.LauncherEntry`), where the desktop's dock listens, as KDE's and Ubuntu's are said to; GNOME alone has no counts. To check, also that the Flatpak lets the signal out. A site that gives no number shows none |
+| Linux | On each app's own icon (`com.canonical.Unity.LauncherEntry`), where the desktop's dock listens. KDE's taskbar shows it (seen 2026-12-17), and Ubuntu's dock is said to; GNOME alone shows none, though the signal goes out there too. A site that gives no number shows none |
 
 ## Tests
 
@@ -267,6 +275,11 @@ who refused Project B's notifications sees no count until they allow them in Sys
   app in `~/Applications` and takes it away. Passed 2026-12-15, 31 checks. The icon opened from
   Applications, how it looks and the Dock are for a desktop.
 
+- **On a Linux desktop:** `tools/linux/check_web_apps.py`, run by name with a deskrig VM up and a
+  Flatpak bundle: it answers the desktop's question through the accessibility tree, reads the file
+  and the count's signal, starts the app from its icon with Project B closed, turns a rename down,
+  removes it, and then runs `tools/check_push.py` in the installed app. Its pictures are to be
+  looked at: whether the window is under its own icon shows only there.
 - **Pushes:** `tools/check_push.py`, in `tools/test.sh app`, as above, with `tools/webpush` as the
   site's server. It may reach Google's two push hosts, and any other part that does fails
   (docs/testing.md). `tools/vm/check.py push` has the packaged app show a push's notification, and
