@@ -48,7 +48,7 @@ function toggle(id) {
   open.value = open.value === id ? '' : id;
 }
 
-// The filter keeps the actions whose title has every word typed, in any order (filter.js), or
+// The filter keeps the actions whose title has what was typed, or else every word (filter.js), or
 // one of whose keys has what was typed, in any case, the keys as shown here or as the keymap
 // writes them.
 const filter = ref('');

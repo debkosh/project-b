@@ -45,7 +45,7 @@ How Standard shows them (`shell/src/apps/shell/pbshell/`, `bookmarks.js` for wha
 - **In the command box** (`BookmarkFinder.vue`, the keys in `CommandBox.vue`): a `*` typed
   first narrows the box to bookmarks, a ★ Bookmarks chip before the text, and Go is asked
   nothing. The left lists All bookmarks, then the folders; the right, the chosen folder's
-  bookmarks, its folders' too, whose title and address have every word typed, in any order and with a typo forgiven (shell/src/ui/filter.js), then, once something is
+  bookmarks, its folders' too, whose title or address has what was typed, or when none has it, every word of it, in any order and with a typo forgiven (shell/src/ui/filter.js), then, once something is
   typed, those in other folders after a rule; one not in the chosen folder says which it is
   in. ↑ and ↓ choose a bookmark, ← and → a folder; Enter opens the bookmark where the box's
   rows open, and Shift+Enter the chosen folder's own bookmarks as a group, as the new tab's
@@ -233,7 +233,7 @@ And it asks for what it shows:
 | The shell sends | Go answers |
 |---|---|
 | `showFolders {folders}`: the folders it shows now, `""` the top; an empty list when it shows none | `bookmarkFolder {id, entries}` for each it didn't have: the folder's entries in their places, each as in the tree; and again for a folder whose entries change while it is shown. A folder no longer shown gets nothing more |
-| `bookmarkSearch {id, text, folder, from, limit}`: bookmarks whose title or address has every word, each with one slip forgiven as every search field forgives it (ui/filter.js; `core/bookmarks/match.go`), in a folder and the folders in it, `""` for all; `from` skips that many; `limit` is 100 when left out | `bookmarkSearch {id, found, more}`: those found, in the tree's order, and `more` when there are others |
+| `bookmarkSearch {id, text, folder, from, limit}`: bookmarks whose title or address has the text as typed, or when none has, every word of it, each with one slip forgiven, as every search field does (ui/filter.js; `core/bookmarks/match.go`), in a folder and the folders in it, `""` for all; `from` skips that many; `limit` is 100 when left out | `bookmarkSearch {id, found, more}`: those found, in the tree's order, and `more` when there are others |
 
 Standard's command box searches every bookmark itself, forgiving a typo as every search
 field does (ui/filter.js), so while its bookmark finder is open it asks for them all once

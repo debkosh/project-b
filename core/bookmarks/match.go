@@ -5,8 +5,8 @@ import (
 	"unicode"
 )
 
-// Matching a search's words as every search field in the shells and our pages does
-// (shell/src/ui/filter.js, uFuzzy's intraMode 1), so the same slip finds a password there
+// Matching a search's words, when nothing has the text as it was typed (Search), as every
+// search field in the shells and our pages does (shell/src/ui/filter.js, uFuzzy's intraMode 1), so the same slip finds a password there
 // and a bookmark here: each word typed must be in the text, in any order, with one slip
 // forgiven after its first letter, by the word's length as uFuzzy rules it: a number or a
 // word of one or two letters exactly; three letters with two side by side traded; four with

@@ -42,16 +42,8 @@ import { hostName } from '@/names.js';
   const broken = $state({});
   const inWorkspace = (tab) => (tab.workspace || '') === workspace;
   const words = $derived(query.trim().toLowerCase());
-  // The shown workspace's tabs with what was typed in their title or address, as it was typed;
-  // only when none has it, those with every word typed, in any order, a typo forgiven
-  // (filter.js). Loose matches beside the tab typed out would look like no filter at all:
-  // "page a" is also in "Page B" at localhost, word by word.
-  const found = $derived.by(() => {
-    const texts = (tab) => [tabLabel(tab), tab.url || ''];
-    const tabs = go.tabs.filter(inWorkspace);
-    const exact = tabs.filter((tab) => texts(tab).some((t) => t.toLowerCase().includes(words)));
-    return new Set((exact.length ? exact : find(tabs, texts, words)).map((tab) => tab.id));
-  });
+  // The shown workspace's tabs whose title or address has what was typed (filter.js).
+  const found = $derived(new Set(find(go.tabs.filter(inWorkspace), (tab) => [tabLabel(tab), tab.url || ''], words).map((tab) => tab.id)));
   const matches = (tab) => !words || found.has(tab.id);
   // Closed, it goes back to the tabs, and typing looks through them.
   $effect(() => {

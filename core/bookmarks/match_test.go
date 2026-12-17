@@ -41,3 +41,33 @@ func TestASearchForgivesASlipAsTheSearchFieldsDo(t *testing.T) {
 		t.Errorf("terms = %q", got)
 	}
 }
+
+// A bookmark that has what was typed as it was typed hides those that only have its words, a
+// page at a time too, and in one folder whatever another holds.
+func TestASearchPutsTheTextAsTypedFirst(t *testing.T) {
+	m := open(t, t.TempDir())
+	for _, b := range [][2]string{{"Page A", "http://localhost/a"}, {"Page B", "http://localhost/b"}, {"Page A again", "http://localhost/c"}} {
+		if _, err := m.Add(b[0], b[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	titles := func(text string, from, limit int) (out []string, more bool) {
+		found, more := m.Search(text, "", from, limit)
+		for _, e := range found {
+			out = append(out, e.Title)
+		}
+		slices.Sort(out)
+		return out, more
+	}
+	if got, more := titles("PAGE a ", 0, 10); !slices.Equal(got, []string{"Page A", "Page A again"}) || more {
+		t.Errorf("page a: %q, more %v", got, more)
+	}
+	first, more := titles("page a", 0, 1)
+	second, end := titles("page a", 1, 1)
+	if len(first) != 1 || !more || len(second) != 1 || end || first[0] == second[0] {
+		t.Errorf("page a, one at a time: %q more %v, %q more %v", first, more, second, end)
+	}
+	if got, _ := titles("a pgae", 0, 10); len(got) != 3 {
+		t.Errorf("a pgae, which none has as typed: %q, want all three by its words", got)
+	}
+}
