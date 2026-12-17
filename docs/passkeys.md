@@ -565,7 +565,7 @@ public key until the person removes it there, which the Delete Dialog says.
 
 ## A computer's QR code, scanned on Android
 
-**Proposed 2026-12-17, for Sudipta to agree; not built.** His words that day: "donot want to go
+**Agreed by Sudipta, 2026-12-17** ("yes", to building this design). His words that day: "donot want to go
 the google forms route.. i just want our paskeys to be usable via scan qr". So Project B on
 Android scans the passkey QR code any browser on a computer shows, checks it's him, and signs
 with a passkey kept in Project B. The research is in
@@ -731,9 +731,5 @@ make one again: only its site can ask for a passkey. Sign in on a computer is th
   code handed to the scanner.
 - **By hand, on a real phone**: Bluetooth needs one. A Mac and a Linux or Windows computer, in a
   Chromium browser, Firefox and Safari, on two sites.
-
-### To decide
-
-Sudipta's go to build it.
 
 Later, not now (2026-12-17): security keys on Android, and Bluetooth on Linux for a phone as key.
