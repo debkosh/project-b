@@ -17,8 +17,8 @@ import (
 // taken.
 var PublicKey = ed25519.PublicKey(mustHex("4ca1b52b0ca5f7e7c5f2389c041017dc3546d8b160813a53e6e29628b3911ea3"))
 
-// Releases is where the lists release's files are: the manifest, its signature, and each
-// list and patch by its file name.
+// Releases is where the lists release's files are: the signed manifest, and each list and
+// patch by its file name.
 const Releases = "https://github.com/debkosh/project-b/releases/download/lists/"
 
 func mustHex(s string) []byte {
@@ -29,8 +29,8 @@ func mustHex(s string) []byte {
 	return b
 }
 
-// Manifest is manifest.json, as the workflow writes it: each list's text as it is now, by
-// its SHA-256, and the patches there are to it.
+// Manifest is the manifest in manifest.signed, as the workflow writes it: each list's text as
+// it is now, by its SHA-256, and the patches there are to it.
 type Manifest struct {
 	Format    int              `json:"format"`
 	Published time.Time        `json:"published"`
@@ -60,19 +60,22 @@ var (
 // maxText is the largest text a list may be: the largest lists are a few megabytes.
 const maxText = 64 << 20
 
-// errNotSigned is a manifest and a signature that don't go together: a forgery, or the
-// release caught between replacing one and the other.
-var errNotSigned = errors.New("the manifest isn't signed with the lists' key")
+// signedName is the manifest and its signature as one file. Never read the two apart, as
+// manifest.json and manifest.json.sig: GitHub serves each file's old copy for up to a minute
+// after it is replaced, each for its own time, so they can come as a pair that doesn't match.
+const signedName = "manifest.signed"
 
-// Verify checks that sig, manifest.json.sig as the release has it (its Ed25519 signature
-// in standard base64), signs manifest's exact bytes with key, and only then reads it.
-func Verify(key ed25519.PublicKey, manifest, sig []byte) (*Manifest, error) {
-	raw, err := base64.StdEncoding.DecodeString(string(bytes.TrimSpace(sig)))
+// Verify reads manifest.signed: a line with the Ed25519 signature in standard base64, then
+// the manifest. It checks that the signature signs the manifest's exact bytes with key, and
+// only then reads them.
+func Verify(key ed25519.PublicKey, signed []byte) (*Manifest, error) {
+	sig, manifest, _ := bytes.Cut(signed, []byte("\n"))
+	raw, err := base64.StdEncoding.DecodeString(string(sig))
 	if err != nil || len(raw) != ed25519.SignatureSize {
 		return nil, errors.New("the manifest's signature isn't one")
 	}
 	if !ed25519.Verify(key, manifest, raw) {
-		return nil, errNotSigned
+		return nil, errors.New("the manifest isn't signed with the lists' key")
 	}
 	var m Manifest
 	if err := json.Unmarshal(manifest, &m); err != nil {
