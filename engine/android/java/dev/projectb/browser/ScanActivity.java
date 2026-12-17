@@ -98,7 +98,11 @@ public final class ScanActivity extends Activity implements ScanView.Actions {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().setStatusBarColor(0);
         getWindow().setNavigationBarColor(0);
+        // The panel reaches under the system's buttons, with no strip of Android's behind them.
+        getWindow().setNavigationBarContrastEnforced(false);
         WindowCompat.getInsetsController(getWindow(), mView).setAppearanceLightStatusBars(false);
+        // The panel, with a code's words or its hint, is always what is behind them.
+        WindowCompat.getInsetsController(getWindow(), mView).setAppearanceLightNavigationBars(!mView.getDark());
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xff000000);
         root.addView(mCamera);

@@ -37,6 +37,9 @@ class ScanView(context: Context, look: String, private val on: Actions) : FrameL
     }
 
     private val palette: Palette
+
+    /** Whether the panel is dark, and so what stands behind the system's buttons with it up. */
+    val dark: Boolean
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.WHITE }
     private val dim = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.alpha(Color.BLACK, 0.55f) }
     private val around = Path().apply { fillType = Path.FillType.EVEN_ODD }
@@ -49,7 +52,7 @@ class ScanView(context: Context, look: String, private val on: Actions) : FrameL
     init {
         val given = JSONObject(look)
         val theme = given.optString("theme")
-        val dark = theme == "dark" || theme == "system" &&
+        dark = theme == "dark" || theme == "system" &&
             (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         palette = Palette(given.optJSONObject("tones")?.optJSONObject(if (dark) "dark" else "light"))
         setWillNotDraw(false)
