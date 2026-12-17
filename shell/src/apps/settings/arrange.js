@@ -31,8 +31,6 @@ const where = {
   // things over from.
   import: () => !phone,
   extensions: () => !phone && !!extensionsSection?.shown(),
-  // Installing a site is on the Mac and Android; Linux follows (docs/web-apps.md).
-  apps: () => phone || state.keyboard.platform === 'mac',
   // Secure DNS's provider, once it's on, and the custom template while Custom is chosen.
   dnsProvider: () => !!state.prefs.secureDns && state.prefs.secureDns !== 'off',
   dnsCustom: () =>
