@@ -5,8 +5,9 @@ that outlives a restart, and the ways one ends: its service worker, its page, an
 blocked.
 
 It needs the internet, and sends only what it makes up, to itself. No display is needed:
-everything goes through the app's driver. PB_BIN picks another binary. Not here: the
-notification's look, and a click on it.
+everything goes through the app's driver. PB_BIN picks another binary, and PB_WEBPUSH a built
+tools/webpush, where there is no Go. On Linux tools/linux/check_web_apps.py runs it in the
+installed Flatpak. Not here: the notification's look, and a click on it.
 """
 import http.server
 import json
@@ -111,8 +112,9 @@ def push_checks():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     site = f"http://127.0.0.1:{server.server_port}/"
     sender = os.path.join(tempfile.mkdtemp(prefix="pb-webpush-"), "webpush")
-    subprocess.run(["go", "build", "-o", sender, os.path.join(d.ROOT, "tools/webpush/main.go")], check=True)
-    run = lambda *a: subprocess.run([sender, *a], capture_output=True, text=True, timeout=60, check=True).stdout.strip()
+    if not (ready := os.environ.get("PB_WEBPUSH")):
+        subprocess.run(["go", "build", "-o", sender, os.path.join(d.ROOT, "tools/webpush/main.go")], check=True)
+    run = lambda *a: subprocess.run([ready or sender, *a], capture_output=True, text=True, timeout=60, check=True).stdout.strip()
     private, public = run("key").split()
     send = lambda s, text: run("send", private, s["endpoint"], s["keys"]["p256dh"], s["keys"]["auth"], text)
 
