@@ -611,6 +611,7 @@ const H = 915;
   const many = entries().find((e) => e.kind === 'folder' && e.title === 'Many').id;
   await lib.closeTab(makerTab);
   for (let i = 1; i <= 16; i++) await newBookmark(`Stop ${i}`, `https://stops.example.com/${i}`, many);
+  await until(async () => (await panelName()) === 'Stop 16'); // It comes after Go has kept the bookmark.
   await page.keyboard.press('Escape');
   await until(async () => !(await sheet('Bookmarked').isVisible()));
   await fire('menu', 'tab.new');

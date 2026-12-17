@@ -1918,7 +1918,12 @@ const H = 915;
   await newBookmark('Bread', 'https://bread.example.com/', baking);
   const recipeMarks = [['Salads', 'salads'], ['Curry', 'curry'], ['Flatbread', 'flatbread'], ['Lentil soup', 'soup'], ['Pasta', 'pasta']];
   for (const [title, host] of recipeMarks) await newBookmark(title, `https://${host}.example.com/`, recipes);
+  // Each bookmark brings the star's panel to the shell, after Go has kept the bookmark: Escape
+  // goes once the last one's is up, or it can come after the key and lie over the new tab.
+  const starPanel = ui.getByRole('dialog', { name: 'Bookmarked' });
+  check('the last bookmark\'s panel is up', await until(async () => (await starPanel.getByRole('textbox').first().inputValue().catch(() => '')) === 'Pasta'));
   await page.keyboard.press('Escape');
+  check('Escape closes it', await until(async () => !(await starPanel.isVisible())));
   await lib.closeTab(manager);
   await until(async () => !(await regions()).tabs.some((t) => t.page === 'bookmarks'));
 
