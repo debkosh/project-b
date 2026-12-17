@@ -63,7 +63,7 @@ func TestAPasskeySyncs(t *testing.T) {
 	}
 
 	list, err := b.passkeys.List(ctx, true, "secret.example", nil)
-	if err != nil || len(list) != 1 || !bytes.Equal(list[0].ID, id) || list[0].UserName != "asha@secret.example" || list[0].DisplayName != "Asha Rao" || string(list[0].UserHandle) != "handle-1" {
+	if err != nil || len(list) != 1 || !bytes.Equal(list[0].ID, id) || list[0].UserName != "asha@secret.example" || list[0].DisplayName != "Asha Rao" || string(list[0].UserHandle) != "handle-1" || !list[0].ByCode {
 		t.Fatalf("b's passkeys: %+v, %v", list, err)
 	}
 	data := append(passkeys.AssertionData("secret.example", true), bytes.Repeat([]byte{3}, 32)...)

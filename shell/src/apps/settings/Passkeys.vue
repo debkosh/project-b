@@ -68,6 +68,7 @@ function remove() {
     </div>
     <p class="secondary after">Passkeys sync with your other devices when sync is on.</p>
     <Dialog v-if="deleting" title="Delete this passkey?" @close="deleting = null">
+          <span v-if="!p.byCode" class="secondary old">May not work by QR code</span>
       <p>
         Your passkey for <b>{{ deleting.site }}</b> ({{ deleting.title }}) is deleted here and on your synced devices. {{ deleting.site }} still lists it until you remove it in its settings.
       </p>
@@ -76,6 +77,7 @@ function remove() {
         <button type="button" class="text-button danger" @click="remove">Delete</button>
       </template>
     </Dialog>
+    <p v-if="rows.some((p) => !p.byCode)" class="secondary after">Passkeys made before QR sign-in may work only inside Project B on some sites.</p>
   </section>
 </template>
 

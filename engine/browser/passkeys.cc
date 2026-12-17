@@ -461,6 +461,9 @@ void PasskeyRequest::OwnMade(const std::string& text) {
   response.is_resident_key = true;
   response.transports.emplace();
   response.transports->Put(device::FidoTransportProtocol::kInternal);
+  // A phone with Project B can bring it to another browser by a QR code, and a site that
+  // heard so has that browser offer one (docs/passkeys.md, Passkeys already saved).
+  response.transports->Put(device::FidoTransportProtocol::kHybrid);
   std::move(make_).Run(device::MakeCredentialStatus::kSuccess, std::move(response));
 }
 
