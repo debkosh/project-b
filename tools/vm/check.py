@@ -1501,7 +1501,7 @@ def passkey_checks():
     check("and the page waits for the person", page("document.title") == "asking", str(page("document.title")))
     person()
     made = ended()
-    check("the Mac's password makes the passkey, which the page reads as this device's", made == "made internal platform", str(made))
+    check("the Mac's password makes the passkey, which the page reads as this device's", made == "made hybrid,internal platform", str(made))
 
     page("use()")
     check("signing in shows the passkey here, under the site", named("Sign in to localhost"), str(js(f"{card}?.textContent")))

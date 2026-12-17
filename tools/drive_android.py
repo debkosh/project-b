@@ -3487,7 +3487,7 @@ def passkeys_on_the_phone():
         tap(middle(see("page", text="make")))
         tap(middle(see("shell", text="Save")))
         check("Save brings Android's own check, named for saving", check_person("Save your passkey"))
-        check("the PIN makes the passkey, and the page reads its transport, algorithm and key", asked("/said?make=" + urllib.parse.quote("made internal -7 key")), str(served))
+        check("the PIN makes the passkey, and the page reads its transports, algorithm and key", asked("/said?make=" + urllib.parse.quote("made hybrid,internal -7 key")), str(served))
 
         served.clear()
         tap(middle(see("page", text="use")))

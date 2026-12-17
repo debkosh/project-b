@@ -24,6 +24,7 @@ type item struct {
 	DisplayName string `json:"displayName"`
 	Created     int64  `json:"created"`
 	Key         []byte `json:"key"`
+	ByCode      bool   `json:"byCode,omitempty"`
 }
 
 // Synced is how the passkeys sync: an item each, which its credential ID tells from every
@@ -61,7 +62,7 @@ func (m *Manager) Synced(changed func()) sync.Mapping {
 			if err != nil {
 				return nil, false, err
 			}
-			b, err := json.Marshal(item{ID: id, RPID: r.RPID, UserHandle: r.UserHandle, UserName: r.UserName, DisplayName: r.DisplayName, Created: r.Created, Key: r.key})
+			b, err := json.Marshal(item{ID: id, RPID: r.RPID, UserHandle: r.UserHandle, UserName: r.UserName, DisplayName: r.DisplayName, Created: r.Created, Key: r.key, ByCode: r.ByCode})
 			return b, err == nil, err
 		},
 		Write: func(tx *store.Tx, id string, private json.RawMessage) error {
@@ -70,7 +71,7 @@ func (m *Manager) Synced(changed func()) sync.Mapping {
 			if err != nil || json.Unmarshal(private, &it) != nil || it.RPID == "" || len(it.Key) == 0 {
 				return nil
 			}
-			return m.put(tx, row{Passkey: Passkey{ID: raw, RPID: it.RPID, UserHandle: it.UserHandle, UserName: it.UserName, DisplayName: it.DisplayName, Created: it.Created}, key: it.Key})
+			return m.put(tx, row{Passkey: Passkey{ID: raw, RPID: it.RPID, UserHandle: it.UserHandle, UserName: it.UserName, DisplayName: it.DisplayName, Created: it.Created, ByCode: it.ByCode}, key: it.Key})
 		},
 		Delete: func(tx *store.Tx, id string) error {
 			_, err := tx.Exec(`DELETE FROM passkeys WHERE id = ?`, id)
