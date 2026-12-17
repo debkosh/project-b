@@ -430,11 +430,9 @@ void CallClickNotification(const char* id, const char* const* workspaces, size_t
 
 void CallCheckPushes() {
   CheckMainThread();
-#if !BUILDFLAG(IS_LINUX)  // Where there is one (BrowserContext::GetPushMessagingService).
   if (content::BrowserContext* profile = g_engine->browser_context()) {
     static_cast<Push*>(profile->GetPushMessagingService())->Check();
   }
-#endif
 }
 
 void CallAnswerPermission(uint32_t request, const int32_t* statuses, size_t count) {

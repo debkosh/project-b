@@ -61,17 +61,12 @@ BrowserContext::GetPlatformNotificationService() {
   return notifications_.get();
 }
 
-// A profile's sites' pushes; our own pages have none. Linux's haven't been tried
-// (docs/web-apps.md): there a site's subscribe() is refused, as with no service at all.
+// A profile's sites' pushes; our own pages have none.
 content::PushMessagingService* BrowserContext::GetPushMessagingService() {
-#if BUILDFLAG(IS_LINUX)
-  return nullptr;
-#else
   if (!push_ && !path_.empty()) {
     push_ = std::make_unique<Push>(this, path_);
   }
   return push_.get();
-#endif
 }
 
 content::StorageNotificationService*
