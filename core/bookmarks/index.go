@@ -119,8 +119,8 @@ func (m *Manager) Children(id string) []Entry {
 }
 
 // Search is up to limit bookmarks in folder id and the folders in it, "" for all, whose
-// title or address holds every word of text, each with the slip the search fields forgive
-// (match.go), in the order the shells list a folder's bookmarks: each folder's own folders
+// title or address holds text as it is typed, or when none there does, every word of it, each
+// with the slip the search fields forgive (match.go), in the order the shells list a folder's bookmarks: each folder's own folders
 // first, then its bookmarks; from skips the first found. more says there are others after
 // them. No text finds every one.
 func (m *Manager) Search(text, id string, from, limit int) (found []Entry, more bool) {
@@ -131,11 +131,13 @@ func (m *Manager) Search(text, id string, from, limit int) (found []Entry, more 
 		for _, es := range x.children {
 			for _, e := range es {
 				if e.Kind == KindBookmark {
-					x.text[e.ID] = strings.ToLower(e.Title + " " + e.URL)
+					x.text[e.ID] = strings.ToLower(e.Title + "\n" + e.URL)
 				}
 			}
 		}
 	}
+	typed := strings.ToLower(strings.TrimSpace(text))
+	matches := func(e Entry) bool { return holds(x.text[e.ID], words) }
 	found = []Entry{}
 	n := 0
 	var walk func(id string, seen map[string]bool) bool
@@ -151,7 +153,7 @@ func (m *Manager) Search(text, id string, from, limit int) (found []Entry, more 
 				}
 				continue
 			}
-			if !holds(x.text[e.ID], words) {
+			if !matches(e) {
 				continue
 			}
 			if n++; n <= from {
@@ -164,6 +166,18 @@ func (m *Manager) Search(text, id string, from, limit int) (found []Entry, more 
 			found = append(found, e)
 		}
 		return true
+	}
+	// Those that have it as typed, when any does, hide the rest.
+	if len(words) > 0 {
+		loosely, start, most := matches, from, limit
+		matches = func(e Entry) bool { return strings.Contains(x.text[e.ID], typed) }
+		from, limit = 0, 1
+		walk(id, map[string]bool{})
+		exact := len(found) > 0
+		found, more, n, from, limit = []Entry{}, false, 0, start, most
+		if !exact {
+			matches = loosely
+		}
 	}
 	walk(id, map[string]bool{})
 	return found, more

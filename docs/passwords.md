@@ -74,7 +74,7 @@ Android keeps each app's data from the others, and its logins come by sync.
   key to whoever runs as the person. A Mac's keychain and a phone's keystore don't, so only
   Linux says it (Sudipta, 2026-11-25: "we add a small warning about this if on other
   platforms admin cannot read your keys").
-- **Search passwords:** keeps the logins whose site and username have every word typed, in any order, each with one typo forgiven, so "sbi shankuan" finds sbi.co.in's login for shankuand (shell/src/ui/filter.js, uFuzzy). Escape
+- **Search passwords:** keeps the logins whose site or username has what was typed, or when none has it, every word of it, in any order, each with one typo forgiven, so "sbi shankuan" finds sbi.co.in's login for shankuand (shell/src/ui/filter.js, uFuzzy). Escape
   empties it. None matching: "No saved password matches “…”".
 - **One row a login, on a Mac and on a phone alike:** its site's mark, the site, the
   username ("No username" when it has none), and at its end three icon buttons: Show, Copy

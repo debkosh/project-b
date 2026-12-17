@@ -39,7 +39,7 @@ function saved(ms) {
   return `Saved ${d.toLocaleDateString('en-GB', opts)}`;
 }
 
-// The filter keeps the logins whose site and username have every word typed, in any order,
+// The filter keeps the logins whose site or username has what was typed, or else every word,
 // as "sbi shankuan" (filter.js).
 const filter = ref('');
 const all = computed(() => state.passwords || []);
