@@ -599,8 +599,8 @@ in Project B.
 
 A screen of our own over ZXing's camera view, which reads on until the person acts, where its
 ready-made screen closes at the first code. A panel at the bottom says what was read, with one
-big button that does it. Nothing happens before the press. Another code in view takes the
-panel's place. ✕ at the top left, the torch at the top right.
+big button that does it. Nothing happens before the press. ✕ at the top left, the torch at the
+top right. Reviewed by ux 2026-12-17, whose changes are in the rules below.
 
 | The code holds | The panel says | The button | Under it |
 |---|---|---|---|
@@ -609,9 +609,17 @@ panel's place. ✕ at the top left, the torch at the top right.
 | A passkey request | Passkey sign-in. A computer wants one of your passkeys. | Sign in on your computer | |
 | A passkey request to make one | New passkey. A computer wants to save a passkey on this phone. | Save a passkey | |
 | A Wi-Fi network | Its name, Wi-Fi network | Join network, in Android's own question (Android 11 and later) | Copy password |
-| A link for another app, as a payment or a phone number | Opens in another app, and the link under it | Open app | Copy |
+| A link for another app, as a payment or a phone number | Opens in, and the app's name where Android gives it, else another app; the link under it | Open app | Copy |
 | Anything else | Text, and what it says | Copy | Search |
 
+- **The panel stays on its code.** Another passing through the view doesn't swap it under the
+  thumb: that needs the first to be out of view for a second, or the panel swiped down.
+- The button is 56px high, here alone: the phone is held out, with one thumb. The small ones
+  under it have 48px to press.
+- The panel has a hairline at its top, as in dark it is near the camera's own colour.
+- An address takes two lines at most, cut in its middle, so the site stays.
+- Copy password marks the copy as sensitive, so Android's preview of it shows dots. The password
+  is never drawn.
 - The site in an address is drawn as the address bar draws it, so a lookalike name shows.
   `javascript:`, `data:`, `file:` and our own pages' addresses are text, never opened.
 - A link for another app goes the way a page's does ([outside-links.md](outside-links.md)), with
@@ -700,10 +708,11 @@ computer's browser may offer no QR code. From this change on ours also say "from
 may not work by QR code on such a site. It works in Project B as before, and by QR code on a site
 whose sign-in names no passkey. Making it again is the person's choice, and nothing asks for it.
 
-**Settings' Passkeys marks them**, in two groups: "Work by QR code too", and "For Project B":
-"Made before scanning. Some sites take these only inside Project B." The store keeps which a
-passkey is as it is made, in a column of its own that syncs. With none of one kind, its heading
-isn't there. Sign in on a computer is the phone's alone: a computer has no scanner.
+**Settings' Passkeys marks them**: an older one's row says "May not work by QR code" under its
+account, and the list, with one there, has a line below: "Passkeys made before QR sign-in may work
+only inside Project B on some sites." One that works has no mark, as soon most will. The store
+keeps which a passkey is as it is made, in a column of its own that syncs. There is no button to
+make one again: only its site can ask for a passkey. Sign in on a computer is the phone's alone: a computer has no scanner.
 
 ### Limits
 
