@@ -448,6 +448,8 @@ typedef struct PBWindowLayout {
   // How the window's own parts (buttons, title bar) are drawn: 0 as the system is,
   // 1 light, 2 dark.
   int32_t theme;
+  // Whether Android's navigation bar is the frame's colour too, as its status bar is.
+  int32_t frame_bars;
 } PBWindowLayout;
 
 // Matches engine.WindowRequest. The first four do what pressing that window button does.

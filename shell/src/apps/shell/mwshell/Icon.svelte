@@ -8,6 +8,8 @@
     reload: 'M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5',
     stop: 'M6 6l12 12M18 6L6 18',
     plus: 'M12 5v14M5 12h14',
+    // A phone with a plus: Add to Home screen.
+    home: 'M8 3.5h8A1.5 1.5 0 0 1 17.5 5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM12 9v6M9 12h6',
     close: 'M7 7l10 10M17 7L7 17',
     lock: 'M7.5 11V8.5a4.5 4.5 0 0 1 9 0V11M6.5 11h11v8h-11z',
     warn: 'M12 4l8.5 15h-17zM12 10v4M12 16.8h.01',

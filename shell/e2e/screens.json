@@ -791,6 +791,48 @@
   }
  },
  {
+  "id": "webapp.android.add",
+  "kind": "sheet",
+  "name": "Add a site to the Home screen",
+  "when": "On Android, on a page that offers itself as an app, someone picks Add to Home screen… in the ⋯ menu.",
+  "doc": "docs/web-apps.md#on-android-in-the-one-window",
+  "covers": [],
+  "steps": [],
+  "todo": "on Android only: web-apps.cjs has its pictures",
+  "shows": {
+   "role": "dialog",
+   "name": "Add Recipes to Home screen?"
+  }
+ },
+ {
+  "id": "webapp.android.away",
+  "kind": "bar",
+  "name": "An installed site's slim bar",
+  "when": "On Android, an installed site's page goes to another site, as when signing in: that site's host, and a close that goes back.",
+  "doc": "docs/web-apps.md#on-android-in-the-one-window",
+  "covers": [],
+  "steps": [],
+  "todo": "on Android only: web-apps.cjs has its pictures",
+  "shows": {
+   "role": "banner",
+   "name": ""
+  }
+ },
+ {
+  "id": "webapp.android.remove",
+  "kind": "dialog",
+  "name": "Remove a site from the Home screen?",
+  "when": "On Android, someone picks Remove… beside a site in Settings, Apps.",
+  "doc": "docs/web-apps.md#on-android-in-the-one-window",
+  "covers": [],
+  "steps": [],
+  "todo": "on Android only: web-apps.cjs has its pictures",
+  "shows": {
+   "role": "dialog",
+   "name": "Remove Recipes?"
+  }
+ },
+ {
   "id": "webapp.remove",
   "kind": "dialog",
   "name": "Remove an app?",

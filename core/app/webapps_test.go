@@ -33,7 +33,13 @@ func (r *rig) installItem() (title string) {
 // offering is an app on recipes.test's page, which offers itself.
 func offering(t *testing.T, m engine.Manifest) *rig {
 	t.Helper()
-	r := start(t, t.TempDir())
+	return offeringIn(t, t.TempDir(), m)
+}
+
+// offeringIn is offering with the profile folder dir.
+func offeringIn(t *testing.T, dir string, m engine.Manifest) *rig {
+	t.Helper()
+	r := start(t, dir)
 	r.visit("https://recipes.test/")
 	b, _ := json.Marshal(m)
 	r.manifest(string(b))

@@ -7,9 +7,10 @@ its Dock icon. Its Go tests pass, and `tools/check_web_apps.py` passed on the re
 2026-12-15, and `tools/vm/check.py webapps` with the packaged app in the VM the same day: the
 question, the icon in Applications, the Dock's count, and Settings, Apps. Push on a Mac is written, and
 `tools/check_push.py` passed on the real app that day. Push on Android is written, and
-`tools/drive_android.py pushes` passed on Android 10, 14 and 17 emulators by 2026-12-17. Not written yet: the
-icon on Linux and Android, and push on Linux. Until Linux and Android have the icon, no page there offers to install, and
-Settings has no Apps. The owner asked for PWA support ("we need pwa support"), with few browser
+`tools/drive_android.py pushes` passed on Android 10, 14 and 17 emulators by 2026-12-17. Installing on
+Android is written, and `tools/drive_android.py home_screen_sites` passed on Android 10 and 16
+emulators on 2026-12-17. Not written yet: the icon and push on Linux. Until Linux has the icon, no
+page there offers to install, and Settings has no Apps. The owner asked for PWA support ("we need pwa support"), with few browser
 features in an app's window and all of what makes an app useful: alerts, push and badges.
 
 ## The scope
@@ -56,7 +57,8 @@ features in an app's window and all of what makes an app useful: alerts, push an
   `fullscreen`). For a site already installed it is **Open Recipes**. On a phone it is **Add
   to Home screen…**, in the menu sheet.
 - **The question** has the icon, the name, which can be changed, and one quiet line: the site,
-  and the workspace when there is more than one. An icon that doesn't load is the name's first
+  and the workspace when there is more than one. Its title is "Install Recipes?", on a phone "Add
+  Recipes to Home screen?". An icon that doesn't load is the name's first
   letter on the site's colour, and never an error. The page installed from becomes the app's
   window as it is, with no reload, and leaves the browser; a window it was alone in gets a new
   tab.
@@ -108,7 +110,36 @@ and the running copy opens the window or brings it to the front.
 |---|---|---|
 | Mac | Written (`oskit/launcher`): a small app in `~/Applications`, made and signed on the Mac as it is installed, whose script starts Project B with the profile and the app's id. Renaming makes it again; removing takes it away. A probe made this way opened with no warning on macOS 26 | Its script, run as macOS runs it, opens the app with Project B running. Still to check: opened from Applications itself, with Project B running and not, and after an update |
 | Linux | The desktop's launcher portal (`DynamicLauncher`), which asks the person itself. The window's app id, one fixed name today, is set for each app's window | That GNOME and KDE show the app's icon for its window from inside the Flatpak |
-| Android | A pinned shortcut (`ShortcutManager.requestPinShortcut`), which Android asks about itself | That Back and pull to reload work with our bars gone |
+| Android | A pinned shortcut (`ShortcutManager.requestPinShortcut`, `oskit/launcher`), which Android asks about itself. No app can take one away: a removed app's icon stays, greyed, until the person drags it off | Back works with our bars gone (checked on Android 10 and 16). Still to check: pull to reload there |
+
+### On Android, in the one window
+
+Android keeps one window and the engine's code there is written for one, so an app
+is a page of that window shown with none of our bars, not a window of its own. Reviewed by ux,
+2026-12-17:
+
+- **Its icon** opens it, or shows its page as it was left. **Project B's own icon,** or a link from
+  another app, shows the browser at the tab used last; the app's page stays open behind it.
+- **The switcher** doesn't show an app's page, and the tab count doesn't count it.
+- **Back** goes back in the app's page, and with nothing to go back to leaves to the Home screen.
+- **A link that opens a new tab** opens an ordinary tab in the browser. Back there, with nothing to
+  go back to, shows the app again, and the tab stays.
+- **On another site** a slim bar has that site's host, cut at its start, "Not secure" on http, and a
+  close that goes back to the app.
+- **No bar on a wide window** either, whichever shell it has.
+- **Remove and Site settings** are in Settings, Apps alone, as the app has no menu.
+- **The status and navigation bars** take the site's theme colour, or the theme's own without one,
+  with dark or light icons, whichever show on it.
+- **The icon** is the site's picture, which the Home screen draws small in a white circle, as it
+  does any that isn't made to be cut to a shape. Not done: a site's `maskable` icon, when its
+  manifest has one, filling the circle. The engine would tell Go which icons are, and the
+  shortcut take that one as an adaptive icon.
+- **Removing** greys the icon, which stays until the person takes it off: Android lets no app do
+  that.
+
+Chrome's installed sites have no menu and the same slim bar; Firefox's keep a toolbar. One thing
+is less than Chrome's: it gives each installed site its own card in the recent apps, where ours
+all share Project B's.
 
 **Start-up.** Opening Recipes while Project B is closed opens only Recipes. The session holds
 browser windows only, and is left as it is while none is open, so they come back when a browser

@@ -31,8 +31,8 @@ const where = {
   // things over from.
   import: () => !phone,
   extensions: () => !phone && !!extensionsSection?.shown(),
-  // Installing a site comes to the Mac first; Linux and phones follow (docs/web-apps.md).
-  apps: () => !phone && state.keyboard.platform === 'mac',
+  // Installing a site is on the Mac and Android; Linux follows (docs/web-apps.md).
+  apps: () => phone || state.keyboard.platform === 'mac',
   // Secure DNS's provider, once it's on, and the custom template while Custom is chosen.
   dnsProvider: () => !!state.prefs.secureDns && state.prefs.secureDns !== 'off',
   dnsCustom: () =>
@@ -58,7 +58,7 @@ export const lists = {
   },
   apps: {
     label: 'Apps',
-    hint: 'Sites installed as apps, each in a window of its own',
+    hint: phone ? 'Sites on your Home screen' : 'Sites installed as apps, each in a window of its own',
     summary: () => state.apps.map((a) => a.name).join(', '),
   },
   sites: {

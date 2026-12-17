@@ -84,9 +84,10 @@ func (s *System) Dismiss(on bool) {
 	s.dismiss = on
 }
 
-func (s *System) HasLaunchers() bool           { return s.Launchers.Works() }
-func (s *System) SetLauncher(l launcher.Entry) { s.Launchers.Set(l) }
-func (s *System) RemoveLauncher(id string)     { s.Launchers.Remove(id) }
+func (s *System) HasLaunchers() bool                      { return s.Launchers.Works() }
+func (s *System) SetLauncher(l launcher.Entry)            { s.Launchers.Set(l) }
+func (s *System) RemoveLauncher(id string)                { s.Launchers.Remove(id) }
+func (s *System) OnLauncherOpened(opened func(id string)) { s.Launchers.OnOpened(opened) }
 
 func (s *System) OpenFile(path string) {
 	s.mu.Lock()

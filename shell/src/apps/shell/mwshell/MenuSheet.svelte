@@ -39,7 +39,7 @@
   const placed = new Set(['app.settings', 'find.open', 'history.show', 'bookmarks.show', 'downloads.show', 'page.print']);
   // A check that can't apply here isn't shown, as Chrome hides Desktop site on its own pages.
   const lifted = $derived((go.menu || []).filter((item) => item.action && !item.items && !placed.has(item.action) && !(item.checkable && !item.enabled)));
-  const liftedIcons = { 'page.print': 'print', 'page.desktopSite': 'desktop' };
+  const liftedIcons = { 'page.print': 'print', 'page.desktopSite': 'desktop', 'app.install': 'home' };
   // An action's item in the tree, wherever it is, for whether it can run now.
   function find(items, action) {
     for (const item of items || []) {

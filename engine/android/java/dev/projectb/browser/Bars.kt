@@ -219,3 +219,51 @@ class CrashBar(context: Context, private val dismiss: () -> Unit, private val de
         detailsButton.setTextColor(palette.muted)
     }
 }
+
+/**
+ * The slim bar over an installed app's page while it shows another site, as when signing in, as
+ * the web shell's AppBar.svelte: that site's host, cut at its start, as the end of a host is
+ * whose it is, the word for one that isn't safe before it, and a close that goes back to the app.
+ */
+@SuppressLint("ViewConstructor")
+class AppBar(context: Context, private val close: () -> Unit) : Bar(context) {
+    private val button = IconButton(context, "close", "Close")
+    private val mark = IconView(context, "warn", 0, 16f)
+    private val word = label(context, 15f, 0)
+    private val host = label(context, 15f, 0)
+
+    init {
+        lineOnTop = false
+        button.setOnClickListener { close() }
+        host.ellipsize = android.text.TextUtils.TruncateAt.START
+        addView(button, LayoutParams(dp(48), dp(48)))
+        addView(mark, LayoutParams(dp(16), dp(16)).apply { marginStart = dp(8) })
+        addView(word, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(4) })
+        addView(host, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginStart = dp(8)
+            marginEnd = dp(16)
+        })
+    }
+
+    fun show(palette: Palette, tab: JSONObject, name: String) {
+        setBackgroundColor(palette.bar)
+        line = palette.line
+        button.ink = palette.icon
+        button.press = palette.press
+        asButton(button, "Back to $name")
+        val refused = tab.optJSONObject("notice")?.optString("kind")
+        val said = when {
+            tab.optJSONObject("danger") != null -> "Dangerous"
+            refused == "certificate" || refused == "http" -> "Not secure"
+            tab.optString("connection").let { it.isNotEmpty() && it != "secure" } -> "Not secure"
+            else -> ""
+        }
+        mark.color = palette.danger
+        mark.visibility = if (said.isEmpty()) GONE else VISIBLE
+        word.text = said
+        word.setTextColor(palette.danger)
+        word.visibility = mark.visibility
+        host.text = hostOf(tab.optString("url"))
+        host.setTextColor(palette.text)
+    }
+}
