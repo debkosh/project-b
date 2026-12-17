@@ -41,6 +41,11 @@ From the owner:
 The colours come from the profile's frame colour and theme, which are Go's prefs, not a
 shell's ([shells.md](shells.md#colours)).
 
+**Android's status and navigation bars follow the colour behind them, not the theme.** Their
+clock and icons go dark on a light colour and white on a dark one, whether that colour is the
+frame colour or an installed site's theme colour, so a light frame colour in the dark theme
+still has readable icons. 2026-12-17, with Home screen apps; ux.
+
 Never write a colour literal in a component. Use these variables, which Go's tones set:
 
 | Variable | Use |
