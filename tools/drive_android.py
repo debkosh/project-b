@@ -731,12 +731,23 @@ def type_text(text):
     adb("shell", "input", "text", text.replace(" ", "%s"))
 
 
+def type_address(text):
+    """Types in the address field. On Android 17 a key at a time, as fast as a quick typist:
+    its Gboard takes the field's completion away by an old count of it, and letters of one
+    `input text` burst went with it, so a drive opened another address (docs/fragility.md, "An
+    address typed in a burst lost letters"). Each key is its own command, all in one shell."""
+    if int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0) < 37:
+        return type_text(text)
+    keys = " ".join(shlex.quote(c.replace(" ", "%s")) for c in text)
+    adb("shell", 'for c in %s; do input text "$c"; done' % keys)
+
+
 def type_in_bar(text):
     """Taps the address field and types, waiting for the field to have the keyboard and
     then to show what was typed."""
     tap(middle(see("shell", kind=FIELD)))
     see("shell", kind=FIELD, focused="true")
-    type_text(text)
+    type_address(text)
     return see("shell", kind=FIELD, text=lambda shown: shown.lower().startswith(text.lower()))
 
 
