@@ -641,6 +641,9 @@ typedef struct PBEngineCalls {
   // Loads another page in the window in place of the one covering it, as create_window
   // names one. The tabs stay where its layout last put them.
   void (*set_window_page)(int64_t window, const char* page);
+  // On Linux, gives the window an app id of its own, by which the desktop shows it under an
+  // installed site's icon. Elsewhere it does nothing.
+  void (*set_window_app)(int64_t window, const char* app);
   void (*request_window)(int64_t window, int32_t request);  // PBWindowRequest
   // Puts the window's frame on screen there, y down from the top of the main screen.
   void (*set_window_bounds)(int64_t window, double x, double y, double w, double h);

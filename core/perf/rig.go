@@ -107,6 +107,7 @@ func (e *Eng) CreateWindow(w, near engine.WindowID, p engine.Page, l engine.Wind
 	e.Calls[CWindow]++
 }
 func (e *Eng) SetWindowPage(engine.WindowID, engine.Page)           { e.Calls[CWindow]++ }
+func (e *Eng) SetWindowApp(engine.WindowID, string)                 { e.Calls[CWindow]++ }
 func (e *Eng) RequestWindow(engine.WindowID, engine.WindowRequest)  { e.Calls[CWindow]++ }
 func (e *Eng) SetWindowBounds(engine.WindowID, engine.Rect)         { e.Calls[CWindow]++ }
 func (e *Eng) SetWindowMode(engine.WindowID, engine.WindowMode)     { e.Calls[CWindow]++ }

@@ -589,6 +589,12 @@ void Window::SetTitle(const std::u16string& title) {
   }
 }
 
+void Window::SetAppId(const std::string& app) {
+  if (impl_->host->platform()) {
+    impl_->host->platform()->SetWindowClass(app, app, app);
+  }
+}
+
 // Sharing comes with the portals (step 4).
 void Window::ShareFile(const std::string& path, const gfx::RectF& anchor) {}
 void Window::ShareText(const std::string& text) {}

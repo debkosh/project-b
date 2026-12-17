@@ -44,12 +44,13 @@ func (a *android) Works() bool {
 	return yes
 }
 
-func (a *android) Set(e Entry) {
+func (a *android) Set(e Entry, answered func(Answer)) {
 	id, name, icon := C.CString(e.ID), C.CString(e.Name), C.CString(e.Icon)
 	defer C.free(unsafe.Pointer(id))
 	defer C.free(unsafe.Pointer(name))
 	defer C.free(unsafe.Pointer(icon))
 	jni.Do(func(env unsafe.Pointer) { C.oskit_launcher_set((*C.JNIEnv)(env), id, name, icon) })
+	answered(Added)
 }
 
 func (a *android) Remove(id string) {
@@ -68,6 +69,9 @@ func (a *android) OnOpened(opened func(id string)) {
 		oskit.Post(func() { opened(early) })
 	}
 }
+
+func (a *android) Window(string) string   { return "" }
+func (a *android) SetBadge(string, int64) {}
 
 func (a *android) open(id string) {
 	a.mu.Lock()

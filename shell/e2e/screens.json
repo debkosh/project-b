@@ -777,6 +777,20 @@
   }
  },
  {
+  "id": "webapp.install.refused",
+  "kind": "dialog",
+  "name": "The desktop couldn't add a site",
+  "when": "On Linux, the desktop can't add the icon of a site someone installs, as Ubuntu 24.04 can't. Nothing is installed.",
+  "doc": "docs/web-apps.md#what-the-person-sees",
+  "covers": [],
+  "steps": [],
+  "todo": "on Linux only: web-apps.cjs has its pictures",
+  "shows": {
+   "role": "alertdialog",
+   "name": "Couldn\u2019t install Recipes"
+  }
+ },
+ {
   "id": "webapp.window",
   "kind": "page",
   "name": "An installed app's window",

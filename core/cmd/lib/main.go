@@ -30,6 +30,7 @@ static inline void call_set_blocker(const PBEngineCalls* c, const PBBlockerHooks
 static inline void call_blocker_changed(const PBEngineCalls* c) { c->blocker_changed(); }
 static inline void call_set_blocking_off(const PBEngineCalls* c, const char* origins) { c->set_blocking_off(origins); }
 static inline void call_set_window_page(const PBEngineCalls* c, int64_t window, const char* page) { c->set_window_page(window, page); }
+static inline void call_set_window_app(const PBEngineCalls* c, int64_t window, const char* app) { c->set_window_app(window, app); }
 static inline void call_create_window(const PBEngineCalls* c, int64_t window, int64_t near, const char* page, const PBWindowLayout* layout, const PBRegion* regions, size_t count, const PBVisibleTab* tabs, size_t tab_count) { c->create_window(window, near, page, layout, regions, count, tabs, tab_count); }
 static inline void call_set_window_bounds(const PBEngineCalls* c, int64_t window, double x, double y, double w, double h) { c->set_window_bounds(window, x, y, w, h); }
 static inline void call_set_window_mode(const PBEngineCalls* c, int64_t window, int32_t mode) { c->set_window_mode(window, mode); }
@@ -465,6 +466,12 @@ func (e *nativeEngine) SetWindowPage(w engine.WindowID, page engine.Page) {
 	p := C.CString(string(page))
 	defer C.free(unsafe.Pointer(p))
 	C.call_set_window_page(e.calls, C.int64_t(w), p)
+}
+
+func (e *nativeEngine) SetWindowApp(w engine.WindowID, app string) {
+	a := C.CString(app)
+	defer C.free(unsafe.Pointer(a))
+	C.call_set_window_app(e.calls, C.int64_t(w), a)
 }
 
 func (e *nativeEngine) OpenProfile(dir string) {

@@ -572,6 +572,13 @@ void CallSetWindowPage(int64_t window, const char* page) {
   g_engine->SetWindowPage(window, page);
 }
 
+void CallSetWindowApp(int64_t window, const char* app) {
+  CheckMainThread();
+#if BUILDFLAG(IS_LINUX)
+  g_engine->SetWindowApp(window, app);
+#endif
+}
+
 void CallSetWindowLayout(int64_t window,
                          const PBWindowLayout* l,
                          const PBRegion* regions,
@@ -894,6 +901,7 @@ const PBEngineCalls* Engine::Calls() {
       .answer_permission = CallAnswerPermission,
       .create_window = CallCreateWindow,
       .set_window_page = CallSetWindowPage,
+      .set_window_app = CallSetWindowApp,
       .request_window = CallRequestWindow,
       .set_window_bounds = CallSetWindowBounds,
       .set_window_mode = CallSetWindowMode,
@@ -1268,6 +1276,12 @@ void Engine::QuitNow() {
   timeline::Mark("app.quit", "");
   quit_.Run();
 }
+
+#if BUILDFLAG(IS_LINUX)
+void Engine::SetWindowApp(int64_t window, const std::string& app) {
+  this->window(window)->window->SetAppId(app);
+}
+#endif
 
 void Engine::SetWindowPage(int64_t window, const std::string& page) {
   AppWindow* w = this->window(window);

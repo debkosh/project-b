@@ -195,10 +195,10 @@ func (m *Manager) Installed(manifestID, workspace string) (App, bool) {
 	return m.list[i], true
 }
 
-// Install adds the app of a manifest to the list, for a workspace, under name, or under the
-// manifest's own for "", and takes the PNG at icon as its icon. The caller has checked it is
-// Installable and not Installed.
-func (m *Manager) Install(f engine.Manifest, workspace, name, icon string) App {
+// Make is the app of a manifest, for a workspace, under name, or under the manifest's own for "",
+// and takes the PNG at icon as its icon. It is on the list once Added; Drop forgets one that won't
+// be. The caller has checked it is Installable.
+func (m *Manager) Make(f engine.Manifest, workspace, name, icon string) App {
 	if name = strings.TrimSpace(name); name == "" {
 		name = NameOf(f)
 	}
@@ -208,8 +208,26 @@ func (m *Manager) Install(f engine.Manifest, workspace, name, icon string) App {
 	if err := os.Rename(icon, m.IconPath(a.ID)); err != nil {
 		timeline.Errorf("webapps: %s's icon: %v", a.Name, err)
 	}
+	return a
+}
+
+// Add puts an app made by Make on the list. The caller has checked its site isn't Installed.
+func (m *Manager) Add(a App) {
 	m.list = append(m.list, a)
 	m.changed()
+}
+
+// Drop takes the icon of an app made by Make away, when it isn't to be added.
+func (m *Manager) Drop(a App) {
+	if err := os.Remove(m.IconPath(a.ID)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		timeline.Warnf("webapps: %v", err)
+	}
+}
+
+// Install makes the app of a manifest and adds it.
+func (m *Manager) Install(f engine.Manifest, workspace, name, icon string) App {
+	a := m.Make(f, workspace, name, icon)
+	m.Add(a)
 	return a
 }
 
@@ -230,10 +248,8 @@ func (m *Manager) Remove(id string) {
 	if i < 0 {
 		return
 	}
+	m.Drop(m.list[i])
 	m.list = slices.Delete(m.list, i, i+1)
-	if err := os.Remove(m.IconPath(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		timeline.Warnf("webapps: %v", err)
-	}
 	m.changed()
 }
 

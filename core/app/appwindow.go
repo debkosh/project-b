@@ -59,6 +59,9 @@ func (a *App) openAppWindow(app webapps.App) engine.WindowID {
 	a.lastWindow++
 	w := a.lastWindow
 	a.Window.OpenOwn(w, near, pageApp)
+	if id := a.System.LauncherWindow(app.ID); id != "" {
+		a.WebApps.e.SetWindowApp(w, id)
+	}
 	a.Tabs.AddAppWindow(w, app.ID)
 	return w
 }

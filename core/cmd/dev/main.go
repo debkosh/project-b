@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/debkosh/project-b/browserdata"
+	"github.com/debkosh/project-b/oskit/launcher"
 
 	"projectb/app"
 	"projectb/engine"
@@ -136,7 +137,6 @@ func main() {
 		sys.SetMediaOS("macos")
 	}
 	if *platform == "linux" {
-		sys.Launchers.SetNone(true)      // No icons for installed sites yet (oskit/launcher).
 		sys.SetDesktop("gnome")          // The desktop the Linux pages' words are checked on.
 		sys.SetDefaultBrowserStale(true) // As the Flatpak, it reads the default at start.
 		sys.SetPersonCheck(false)        // Linux has no check of the person.
@@ -357,6 +357,12 @@ func main() {
 			} else {
 				sys.Reopen()
 			}
+			return
+		}
+		// What becomes of the next installed sites' icons: "added", "turnedDown" or "refused", as
+		// a Linux desktop answers (oskit/launcher).
+		if r.FormValue("kind") == "iconAnswer" {
+			sys.Launchers.SetAnswer(map[string]launcher.Answer{"turnedDown": launcher.TurnedDown, "refused": launcher.Refused}[r.FormValue("value")])
 			return
 		}
 		// The OS's own camera, microphone and notifications permission, which the mock system plays: "refuse"

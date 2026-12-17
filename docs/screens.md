@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**333 screens, 67 not yet brought up by the runner.**
+**334 screens, 68 not yet brought up by the runner.**
 
 ## Pages
 
@@ -472,6 +472,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a desktop; the shell sends `{"t": "navigate", "text": "https://recipes.example/"}`; wait for the page to load; fire `manifest …`; fire `menu app.install`; wait for the dialog **Install Recipes?**; wait for the button **Install**.
 - **Install a site whose icon doesn't load** `webapp.install.drawn` ([doc](web-apps.md#what-the-person-sees)): The site's icon can't be had, so the question has the name's first letter on the site's colour.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://recipes.example/"}`; wait for the page to load; fire `manifest …`; fire `menu app.install`; wait for the dialog **Install Recipes?**.
+- **The desktop couldn't add a site** `webapp.install.refused` ([doc](web-apps.md#what-the-person-sees)): On Linux, the desktop can't add the icon of a site someone installs, as Ubuntu 24.04 can't. Nothing is installed.
+  Not brought up yet: on Linux only: web-apps.cjs has its pictures
 - **Remove a site from the Home screen?** `webapp.android.remove` ([doc](web-apps.md#on-android-in-the-one-window)): On Android, someone picks Remove… beside a site in Settings, Apps.
   Not brought up yet: on Android only: web-apps.cjs has its pictures
 - **Remove an app?** `webapp.remove` ([doc](web-apps.md#what-the-person-sees)): Someone picks Remove Recipes… in an app's own window.
