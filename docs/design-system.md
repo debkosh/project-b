@@ -195,6 +195,7 @@ Our pages follow it, as a site that asks Chrome to does ([font-size.md](font-siz
 | Gaps | 4px between toolbar buttons, 8px between buttons in a group, 12px between an icon and its text in a header |
 | Touch | buttons, menu rows and segmented controls grow to 44px; hover does nothing. Standard on a touch screen with no mouse does the same in its own bars ([large-screens.md](large-screens.md)) |
 | A phone | every control a finger presses is at least 48px each way, Android's least (48dp; a CSS pixel is a dp on a phone). What it draws may be smaller inside its target, as a 32px chip in a 48px row, or a 40px button in a 48px target. The Mobile shell's tests check every control on each screen (`shell/e2e/shells/mwshell.cjs`) |
+| The QR scanner | The QR scanner's main action is full width and 56px tall, for a phone held out with one thumb. Nowhere else. |
 
 ## Motion
 
