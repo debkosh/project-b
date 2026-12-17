@@ -61,6 +61,7 @@ OUT = os.environ.get("OUT", ROOT + "/build/android-drive-content")
 FIELD = "android.widget.EditText"  # The address field is the shell's only text field.
 
 PAGES = {
+    "/fast-typing": "<title>Typed fast</title>typed fast",
     "/a": "<title>Page A</title><a href=/b style='display:block;height:200px;font-size:40px'>to b</a>",
     # A page that starts two downloads by itself, the second a while after the first
     # (page_downloads_ask).
@@ -2059,6 +2060,52 @@ def download_again():
             use_shell("")
             for stale in [f for f in files() if f.startswith("pb-again-")]:
                 adb("shell", "rm", "-f", shlex.quote("/sdcard/Download/" + stale))
+
+
+def fast_typing():
+    """An address typed fast into the field while it completes arrives whole, in both Mobile
+    shells, and Backspace takes what it should. Android 17's Gboard deletes the completion
+    itself, by its last count of it, and letters typed since went too (docs/fragility.md,
+    "The address field lost letters typed fast"). The address is a visited one, so that it
+    completes to its end, and long, so that there are many letters to lose."""
+    address = BASE + "/fast-typing?" + "BPQ7MW9XC5G96tO071lwmUPsGQQicqC1I8JEUoj5R6aYeJI7mePViv1Oy"
+    shown = lambda: find("shell", kind=FIELD).get("text") if find("shell", kind=FIELD) is not None else None
+    reads = lambda want: until(lambda: shown() == want, 10)
+
+    def begin():
+        tap(middle(see("shell", kind=FIELD)))
+        see("shell", kind=FIELD, focused="true")
+
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        try:
+            launch()
+            adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "http://" + address, PACKAGE)
+            check(shell + ": the address is visited", until(lambda: any(p.startswith("/fast-typing?") for p in served), 20))
+            time.sleep(2)  # Into the history, which completes it.
+            wrong = []
+            for _ in range(6):
+                begin()
+                type_text(address)
+                if not reads(address):
+                    wrong.append(shown())
+                key(111)
+                time.sleep(0.5)
+            check(shell + ": an address typed fast into its completion arrives whole, 6 times", not wrong, "typed %s, showed %s" % (address, wrong))
+            # As far as only this address goes, its completion after it, then Backspace.
+            begun = BASE + "/fast-t"
+            begin()
+            type_text(begun)
+            whole = reads(address)
+            key(67)
+            check(shell + ": Backspace takes the completion alone", whole and reads(begun), "completed %s, then %r" % (whole, shown()))
+            adb("shell", "input", "keyevent", "67", "67")
+            check(shell + ": and then the letters", reads(begun[:-2]), repr(shown()))
+            key(111)
+        finally:
+            served[:] = [p for p in served if not p.startswith("/fast-typing?")]
+            adb("shell", "am", "force-stop", PACKAGE)
+            use_shell("")
 
 
 def new_tab_and_downloads():
@@ -5977,7 +6024,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, fast_typing, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print("--- part " + part.__name__, flush=True)

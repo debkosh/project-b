@@ -464,6 +464,90 @@ const H = 915;
   check('and the next answer completes nothing, so Enter is what was typed', (await fieldNow()).value === 'e' + rest[0], JSON.stringify(await fieldNow()));
   check('the search, what was typed, moves nearest the field', (await suggestions.last().locator('.url').innerText()).startsWith('Search '), await suggestions.last().innerText());
 
+  // A keyboard that takes the completion away itself, as Android 17's Gboard does, moves the
+  // caret to the end and deletes as many letters as it last counted there, so one typed since
+  // went with it (docs/fragility.md, "The address field lost letters typed fast"). Each step
+  // is a letter typed, a wait in ms, or { deletes } so many letters, all in the page, as the
+  // time between is what tells such a delete from a person's. A letter the completion doesn't
+  // take goes in as any does, and { answers } is Go completing it at once.
+  const keyboard = (...steps) => field.evaluate(async (el, steps) => {
+    const event = (type, inputType, data) => new InputEvent(type, { inputType, data, bubbles: true, cancelable: type === 'beforeinput' });
+    const later = (ms) => new Promise((done) => setTimeout(done, ms));
+    const drawn = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+    const shown = [];
+    for (const step of steps) {
+      if (typeof step === 'string') {
+        if (el.dispatchEvent(event('beforeinput', 'insertText', step))) {
+          el.setRangeText(step, el.selectionStart, el.selectionEnd, 'end');
+          el.dispatchEvent(event('input', 'insertText', step));
+        }
+      } else if (typeof step === 'number') await later(step);
+      else if (step.answers) {
+        const row = { ...window.lastAnswer.items[0], inline: step.answers };
+        window.__shellReceive(JSON.stringify({ ...window.lastAnswer, id: window.lastSuggest.id, items: [row] }));
+      } else {
+        el.setSelectionRange(el.value.length - step.deletes, el.value.length);
+        if (el.dispatchEvent(event('beforeinput', 'deleteContentBackward', null))) el.setRangeText('');
+        // The field has drawn what its listener made of it before Chromium says input.
+        await drawn();
+        el.dispatchEvent(event('input', 'deleteContentBackward', null));
+      }
+      await drawn();
+      shown.push(`${el.value} ${el.selectionStart}-${el.selectionEnd}`);
+    }
+    await later(50);
+    return { shown, value: el.value, start: el.selectionStart, end: el.selectionEnd };
+  }, steps);
+  // The field as typed by a person: e, with the completion after it.
+  const completed = async () => {
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('e');
+    return until(async () => {
+      const f = await fieldNow();
+      return f.value === 'e' + rest && f.start === 1 && f.end === f.value.length;
+    });
+  };
+  const nextTwo = rest.slice(0, 2);
+  const shows = (f, value) => f.value === value && f.start === value.length && f.end === value.length;
+  let start = await completed();
+  let after = await keyboard(...nextTwo, { deletes: rest.length });
+  check('a keyboard deleting the completion by an old count takes no letter typed since, and leaves the caret after them', start && shows(after, 'e' + nextTwo), JSON.stringify({ start, after }));
+  await page.keyboard.type('q');
+  check('and the next letter follows them', await until(async () => shows(await fieldNow(), 'e' + nextTwo + 'q')), JSON.stringify(await fieldNow()));
+  // One letter from the completion, which the keyboard then deletes; the next as any letter,
+  // completed at once, and a delete that reaches into both.
+  start = await completed();
+  after = await keyboard(nextTwo[0], { deletes: rest.length }, nextTwo[1], { answers: rest.slice(2) }, { deletes: rest.length });
+  check('nor a letter typed just before the completion came, nor one an earlier delete had left', start && after.shown[3] === `e${rest} 3-${rest.length + 1}` && shows(after, 'e' + nextTwo), JSON.stringify({ start, after }));
+  start = await completed();
+  after = await keyboard(...nextTwo, { deletes: rest.length - 2 });
+  check('by the right count it takes the completion alone', start && shows(after, 'e' + nextTwo), JSON.stringify({ start, after }));
+  // A person's own deletes take what they always did: a word swiped away on the keyboard,
+  // Backspace held, and everything selected, over a completion and without one.
+  start = await completed();
+  after = await keyboard(...nextTwo, 400, { deletes: rest.length });
+  check('a word swiped away goes, letters, completion and all', start && shows(after, 'e'), JSON.stringify({ start, after }));
+  start = await completed();
+  await page.keyboard.type(nextTwo);
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Backspace');
+  check('Backspace held takes the completion, then a letter at a time', start && await until(async () => shows(await fieldNow(), 'e' + nextTwo[0])), JSON.stringify(await fieldNow()));
+  await page.keyboard.press('Backspace');
+  check('and goes on with no completion', await until(async () => shows(await fieldNow(), 'e')), JSON.stringify(await fieldNow()));
+  start = await completed();
+  after = await keyboard(...nextTwo, { deletes: rest.length + 1 });
+  check('everything deleted the moment it is typed goes', start && shows(after, ''), JSON.stringify({ start, after }));
+  start = await completed();
+  await page.keyboard.type(nextTwo);
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Backspace');
+  check('everything selected over a completion goes', start && await until(async () => shows(await fieldNow(), '')), JSON.stringify(await fieldNow()));
+  await page.keyboard.type('zq');
+  await listAnswers('zq');
+  const uncompleted = await fieldNow();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Backspace');
+  check('and with no completion', uncompleted.value === 'zq' && await until(async () => shows(await fieldNow(), '')), JSON.stringify({ uncompleted, now: await fieldNow() }));
+
   // From three letters, as many rows as fit above the keyboard, five at least.
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.type('example.net/m');
