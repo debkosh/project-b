@@ -57,12 +57,22 @@ type System struct {
 	// for AnswerCheck, those waiting, and how many were taken back.
 	// secret is what CopySecret last put on the clipboard as a secret.
 	secret string
+	// copied is the clipboard's text, and copiedTheirs whether another app put it there:
+	// SetCopiedText.
+	copied       string
+	copiedTheirs bool
 	// scanner is whether there is a scanner, and scan what the next scan reads, "" for a
 	// person who leaves it: SetScanner.
-	scanner      bool
-	scan         string
+	scanner bool
+	scan    string
+	// panel is what the open scanner of any code says of scan, and press its ScanCodes'
+	// pressed: nil while none is open. bluetooth is how AskBluetooth ends.
+	panel        *system.ScanPanel
+	press        func(text, action string)
+	bluetooth    system.Bluetooth
 	checks       []system.PersonCheck
 	noCheck      bool
+	noKey        bool
 	verdict      system.Verdict
 	holdChecks   bool
 	waitingCheck []func(system.Verdict)
@@ -84,9 +94,14 @@ func (s *System) Dismiss(on bool) {
 	s.dismiss = on
 }
 
-func (s *System) HasLaunchers() bool           { return s.Launchers.Works() }
-func (s *System) SetLauncher(l launcher.Entry) { s.Launchers.Set(l) }
-func (s *System) RemoveLauncher(id string)     { s.Launchers.Remove(id) }
+func (s *System) HasLaunchers() bool { return s.Launchers.Works() }
+func (s *System) SetLauncher(l launcher.Entry, answered func(launcher.Answer)) {
+	s.Launchers.Set(l, answered)
+}
+func (s *System) RemoveLauncher(id string)                { s.Launchers.Remove(id) }
+func (s *System) LauncherWindow(id string) string         { return s.Launchers.Window(id) }
+func (s *System) SetLauncherBadge(id string, count int64) { s.Launchers.SetBadge(id, count) }
+func (s *System) OnLauncherOpened(opened func(id string)) { s.Launchers.OnOpened(opened) }
 
 func (s *System) OpenFile(path string) {
 	s.mu.Lock()
@@ -116,11 +131,90 @@ func (s *System) SetScanner(text string) {
 	s.scanner, s.scan = true, text
 }
 
+// ScanCodes opens the scanner, which reads what SetScanner said, if anything.
+func (s *System) ScanCodes(_ string, read func(text string) system.ScanPanel, pressed func(text, action string)) {
+	s.mu.Lock()
+	text, has := s.scan, s.scanner
+	s.mu.Unlock()
+	if !has {
+		return
+	}
+	var panel *system.ScanPanel
+	if text != "" {
+		p := read(text)
+		panel = &p
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.panel, s.press = panel, pressed
+}
+
+// ScanPanel is what the open scanner says of the code it read, or nil.
+func (s *System) ScanPanel() *system.ScanPanel {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.panel
+}
+
+// PressScan presses the open scanner's button, or the small one under it. What the scanner
+// does itself, a copy or a join, it does alone.
+func (s *System) PressScan(other bool) {
+	s.mu.Lock()
+	panel, press, text := s.panel, s.press, s.scan
+	s.mu.Unlock()
+	if panel == nil {
+		return
+	}
+	action := panel.Action
+	if other {
+		action = panel.OtherAction
+	}
+	if action == "copy" || action == "wifi" {
+		return
+	}
+	s.mu.Lock()
+	s.panel, s.press = nil, nil
+	s.mu.Unlock()
+	s.post(func() { press(text, action) })
+}
+
+// SetBluetooth is how every AskBluetooth ends from now on.
+func (s *System) SetBluetooth(b system.Bluetooth) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.bluetooth = b
+}
+
+func (s *System) AskBluetooth(answered func(system.Bluetooth)) {
+	s.mu.Lock()
+	b := s.bluetooth
+	s.mu.Unlock()
+	s.post(func() { answered(b) })
+}
+
 // CopySecret keeps text as the secret last copied, for Secret.
 func (s *System) CopySecret(text string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.secret = text
+}
+
+// CopiedText is what SetCopiedText last put on the clipboard.
+func (s *System) CopiedText(quietly bool) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if quietly && s.copiedTheirs && s.copied != "" {
+		return "", true
+	}
+	return s.copied, false
+}
+
+// SetCopiedText has the clipboard hold text, as this app's Copy does, or with theirs another's;
+// "" empties it.
+func (s *System) SetCopiedText(text string, theirs bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.copied, s.copiedTheirs = text, theirs
 }
 
 // Secret is what CopySecret last put on the clipboard as a secret.
@@ -489,6 +583,20 @@ func (s *System) VerifyPerson(check system.PersonCheck, answered func(system.Ver
 			s.mu.Unlock()
 		}
 	}
+}
+
+// CanUseSecurityKey is true until SetSecurityKey says no key can be seen, as in the Flatpak.
+func (s *System) CanUseSecurityKey() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.noKey
+}
+
+// SetSecurityKey is whether the app can see a security key plugged in.
+func (s *System) SetSecurityKey(can bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.noKey = !can
 }
 
 // CanVerifyPerson is true until SetPersonCheck says the OS has no check, as Linux.

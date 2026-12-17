@@ -8,6 +8,8 @@
     reload: 'M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5',
     stop: 'M6 6l12 12M18 6L6 18',
     plus: 'M12 5v14M5 12h14',
+    // A phone with a plus: Add to Home screen.
+    home: 'M8 3.5h8A1.5 1.5 0 0 1 17.5 5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM12 9v6M9 12h6',
     close: 'M7 7l10 10M17 7L7 17',
     lock: 'M7.5 11V8.5a4.5 4.5 0 0 1 9 0V11M6.5 11h11v8h-11z',
     warn: 'M12 4l8.5 15h-17zM12 10v4M12 16.8h.01',
@@ -24,6 +26,7 @@
     update: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14',
     link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
     copy: 'M9 9h10v10H9zM5 15V5h10',
+    paste: 'M9 5.5H6V20h12V5.5h-3M9 4h6v3.5H9z',
     edit: 'M5 19l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L9 18zM13.5 7.5l3 3',
     // A saved password's Show and Hide, as our pages draw them (ui/LineIcon.vue).
     eye: 'M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 14.75a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5z',
@@ -54,6 +57,8 @@
     // The switcher's two views: a grid of cards, or a list of rows.
     grid: 'M5 5h5.5v5.5H5zM13.5 5H19v5.5h-5.5zM5 13.5h5.5V19H5zM13.5 13.5H19V19h-5.5z',
     list: 'M5 7h14M5 12h14M5 17h14',
+    // Scan QR code (docs/passkeys.md).
+    qr: 'M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4M8 8h3v3H8zM14 8h2v2h-2zM8 14h2v2H8zM14 14h2v2h-2z',
     // Translate: 文A, as the desktop's address field draws it.
     desktop: 'M3.5 5h17v11h-17zM9 20h6M12 16v4',
     translate: 'M3.5 5.5h9M8 3.5v2M11 5.5c-.8 3.6-3.2 6-6.75 7.5M5.75 8.25c1.1 2.2 2.9 3.9 5.25 4.75M12.5 20.5l3.5-8.5 3.5 8.5M13.5 18h5',

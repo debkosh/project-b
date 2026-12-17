@@ -110,8 +110,9 @@ The seams:
   run.
 - **What a platform doesn't have.** A thing one OS has no way to do is not a setting the
   person left off. Answered as that, it tells them to fix what they can't, in words written
-  for another OS. Two so far: saved passwords Linux couldn't show, passkeys Linux couldn't
-  save.
+  for another OS. And a step that waits for a thing has to know the thing can come. Three so
+  far: saved passwords Linux couldn't show, passkeys Linux couldn't save, a security key asked
+  for that no Flatpak could reach.
 - **GitHub as our only server.** The lists and the app's updates are files on GitHub
   releases, put there by its workflows, and GitHub has limits it states nowhere near the
   commands that meet them: uploads in a minute, files in a release, and scheduled runs that
@@ -121,6 +122,27 @@ The seams:
   still there after the app has ended, and a press on it starts the app again: what it needs
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
+
+## A security key asked for that could never be heard, 2026-12-17
+
+- **Seen:** by the feature session, reading what passkeys do on Linux, then on 0.3.15 in a
+  Debian VM. A site that wants a security key got "Plug it in and touch it", and so did a
+  sign-in on a site with no passkey saved. The card was still there after 68 seconds, past the
+  site's own limit of 60, with nothing a person could do but Cancel.
+- **Cause:** a Flatpak sees only the devices its manifest names, and ours names the graphics
+  card. A security key is a hidraw device, which needs all devices. And a phone needs
+  Bluetooth, which the app can't reach there either. The engine had nothing to find and no way
+  to say so, and Go drew the step as it does on a Mac.
+- **Seam:** what a platform doesn't have.
+- **Found with it:** words that named "this Mac" on Linux.
+- **Fix:** the linux-passkey-no-key branch. The system says whether it can use a security key,
+  on Linux from the sandbox's own /.flatpak-info. Where it can't, no card offers one, and a
+  site that needs one gets a card that says so and ends its wait. A person who gives the app
+  all devices has the steps as before.
+- **Why it was missed:** the steps were designed and tried on a Mac, and the mock always had a
+  key to offer. Linux's checks save and use our own passkeys, which work there.
+- **Guard:** passkeys_own_test.go's two security key tests and passkeys.cjs's, with a mock that
+  has no key, and platform_linux_test.go's TestAllDevicesInFlatpakInfo.
 
 ## The driver ended the shell's renderer for the page's, 2026-12-16
 
@@ -221,6 +243,19 @@ The seams:
 - **Guard:** drive_android.py pages_hear_the_network: a page hears it is online on a plain
   start and on one whose process began in the background, offline as the phone's networks go
   off, and online as they come back.
+
+## A test that threw left its server running, 2026-12-16
+
+- **Seen:** a mock engine still running hours after a whole mock run, its parent gone. In
+  that run settings.cjs had waited 30 s for a row and thrown.
+- **Cause:** an uncaught throw ends Node, but not the server it started. lib.cjs kills its
+  server then; settings.cjs and picker.cjs start servers of their own and didn't.
+- **Seam:** tooling, a test's server outliving the test.
+- **Why missed:** the server is stopped on a test's last lines, which a pass and a failed
+  check both reach. Only a throw skips them, and nothing looked for servers after a run.
+- **Fix:** both kill their server in process.on('exit'), however the test ends.
+- **Guard:** none of its own. A small script with a stand-in server left it running without
+  that line and ended it with it. A test that starts its own server needs the line too.
 
 ## The download bar's test hold that was a tap on a quiet Mac, 2026-12-15
 

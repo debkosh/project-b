@@ -97,6 +97,8 @@ type Engine struct {
 	// InlineThumbnails gives each tab's picture as a data: URL, where no server serves
 	// them: in a web page (core/cmd/webdemo). Set before Run.
 	InlineThumbnails bool
+	// PushChecks counts the app's calls of CheckPushes.
+	PushChecks int
 
 	queue    chan func()
 	listener engine.Listener
@@ -436,6 +438,9 @@ func (e *Engine) CreateWindow(w, near engine.WindowID, page engine.Page, l engin
 		e.Post(func() { e.reportWindow(w) })
 	}
 }
+
+// SetWindowApp does nothing: the dev windows are under no icon.
+func (e *Engine) SetWindowApp(engine.WindowID, string) {}
 
 // SetWindowPage loads another page in the window. Its dev window loads the shell its state
 // names.
@@ -878,6 +883,7 @@ func (e *Engine) Edits() []engine.EditCommand {
 //	 "ours":[{"tab":id,"page":"settings"}] our tabs whose page the window holds,
 //	 "regions":[{x,y,w,h,"area":"drag"|"shell"}],
 //	 "frameColor":"#rrggbb", "frameDark":its colour while the window is dark,
+//	 "frameBars":whether Android's navigation bar has it too,
 //	 "frameWidth":px, "controls":the window buttons or null,
 //	 "cornerRadius":px, "popup":the extension popup or null,
 //	 "showRegions":whether to outline every rectangle the window manager tracks}
@@ -922,7 +928,7 @@ func (e *Engine) WindowState(w engine.WindowID) []byte {
 		controls = &s.Controls
 	}
 	b, _ := json.Marshal(map[string]any{"t": "window", "shell": page.Shell(), "pages": pages, "ours": ours, "regions": regions,
-		"frameColor": l.FrameColor, "frameDark": l.FrameDark, "frameWidth": l.FrameWidth, "controls": controls, "cornerRadius": s.CornerRadius,
+		"frameColor": l.FrameColor, "frameDark": l.FrameDark, "frameBars": l.FrameBars, "frameWidth": l.FrameWidth, "controls": controls, "cornerRadius": s.CornerRadius,
 		"popup": e.openPopup(w), "showRegions": e.showRegions})
 	return b
 }
@@ -1211,6 +1217,8 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 		case "passkeyStep":
 			// A key or a phone brings the newest request to a step, or ends it.
 			e.passkeyStep(value)
+		case "computer":
+			e.computer(value)
 		case "chooseFile":
 			// The page asks for a file; the user picks one in folder value, or cancels
 			// with "".

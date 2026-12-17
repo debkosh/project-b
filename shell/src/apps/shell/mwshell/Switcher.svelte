@@ -10,7 +10,7 @@ import { hostName } from '@/names.js';
   import { groupLabel, groupOf, tabCount } from './groups.js';
 
   // The tab switcher, over the page: the workspaces as chips while there are two or more, which
-  // choose the cards shown, and New tab; then two columns of cards, the active one ringed.
+  // choose the cards shown; then two columns of cards, the active one ringed.
   // A tab's card: a tap shows it, its × or a swipe sideways closes it, a long press opens
   // its menu (oncard), and held and dragged onto another card it joins that one's group or
   // starts one with it (ondrop). A
@@ -21,15 +21,16 @@ import { hostName } from '@/names.js';
   // tab). A held workspace chip gives its menu (onholdworkspace). It stays in the document while closed, so every tab is always an element
   // (docs/shells.md, rule 4). A card shows its page as it last looked, Go's tab.thumb,
   // cropped from the top, or its favicon or letter until there is a picture.
-  // A search over the workspace's tabs, by title and address, sits at the top: always there
-  // with four tabs or more, behind a search button with three or fewer.
+  // The bar's field (TabsField.svelte) searches the workspace's tabs, by title and address:
+  // query is what it holds, and covered how much of the cards its rows lie over, at the top
+  // with the bar on top, else at the foot.
   // While bookmarksSidebar is on, Tabs and Bookmarks at the very top choose between the cards
   // and the bookmarks (docs/bookmark-folders.md, Where bookmarks show): the folders from
   // the top, a tap on a bookmark opening it in a new tab (onopen, with its address).
   // The tabs show as Go's switcherView says (docs/design-system.md, On a phone): the grid of
   // cards, or a list, one 48px row a tab (its favicon, title, host and ×) and a group one row
   // that opens its sheet. The grid and list buttons at the top change it alone.
-  let { open, groups, workspace = $bindable(), onpick, onclosetab, onnewtab, oncard, ongroup, onclosegroup, ondrop, onopen, onmovegroup, onholdgroup, onholdworkspace } = $props();
+  let { open, groups, query, covered, top, workspace = $bindable(), onpick, onclosetab, oncard, ongroup, onclosegroup, ondrop, onopen, onmovegroup, onholdgroup, onholdworkspace } = $props();
   let view = $state('tabs');
   const listed = $derived(go.prefs.switcherView === 'list');
   const setView = (value) => send({ t: 'setPref', name: 'switcherView', value });
@@ -39,33 +40,28 @@ import { hostName } from '@/names.js';
   // picture is drawn only while the switcher is open, so a new one is fetched only when it
   // can be seen, not each time Go makes one.
   const broken = $state({});
-  let query = $state('');
-  // Whether the field was opened with the search button, on a short list.
-  let searching = $state(false);
-  let field = $state();
   const inWorkspace = (tab) => (tab.workspace || '') === workspace;
-  const long = $derived(go.tabs.filter(inWorkspace).length > 3);
   const words = $derived(query.trim().toLowerCase());
-  // Every word typed, in any order, in a tab's title or address (filter.js).
-  const found = $derived(new Set(find(go.tabs, (tab) => [tabLabel(tab), tab.url || ''], words).map((tab) => tab.id)));
+  // The shown workspace's tabs with what was typed in their title or address, as it was typed;
+  // only when none has it, those with every word typed, in any order, a typo forgiven
+  // (filter.js). Loose matches beside the tab typed out would look like no filter at all:
+  // "page a" is also in "Page B" at localhost, word by word.
+  const found = $derived.by(() => {
+    const texts = (tab) => [tabLabel(tab), tab.url || ''];
+    const tabs = go.tabs.filter(inWorkspace);
+    const exact = tabs.filter((tab) => texts(tab).some((t) => t.toLowerCase().includes(words)));
+    return new Set((exact.length ? exact : find(tabs, texts, words)).map((tab) => tab.id));
+  });
   const matches = (tab) => !words || found.has(tab.id);
-  // Each search starts afresh: closed, the switcher forgets it.
+  // Closed, it goes back to the tabs, and typing looks through them.
   $effect(() => {
-    if (open) return;
-    query = '';
-    searching = false;
-    view = 'tabs';
+    if (!open || words) view = 'tabs';
   });
 
-  function search() {
-    searching = true;
-    queueMicrotask(() => field?.focus());
-  }
-
-  function clear() {
-    query = '';
-    if (long) field?.focus();
-    else searching = false;
+  // The first tab the search found, in the order shown, one in a group too; 0 for none.
+  export function firstFound() {
+    const item = items.find(shows);
+    return (item && (item.tab || item.tabs.find(matches)).id) || 0;
   }
 
   // Where a card was let go: on a group's card, or one of its tabs, it joins that group;
@@ -117,7 +113,7 @@ import { hostName } from '@/names.js';
   };
 </script>
 
-<div class="switcher" hidden={!open} use:shell role="dialog" aria-label="Tabs">
+<div class="switcher" hidden={!open} style:padding-top={top && covered ? `${covered}px` : undefined} style:padding-bottom={!top && covered ? `${covered}px` : undefined} use:shell role="dialog" aria-label="Tabs">
   {#if go.prefs.bookmarksSidebar}
     <div class="views" role="radiogroup" aria-label="Show">
       <button role="radio" aria-checked={!marks} onclick={() => (view = 'tabs')}>Tabs · {go.tabs.filter(inWorkspace).length}</button>
@@ -144,36 +140,9 @@ import { hostName } from '@/names.js';
     {:else}
       <span class="spacer"></span>
     {/if}
-    {#if !long && !searching}
-      <button class="new" aria-label="Search tabs" onclick={search}><Icon name="search" /></button>
-    {/if}
     <button class="new small" aria-pressed={!listed} aria-label="Grid" onclick={() => setView('grid')}><Icon name="grid" size={18} /></button>
     <button class="new small" aria-pressed={listed} aria-label="List" onclick={() => setView('list')}><Icon name="list" size={18} /></button>
-    <button class="new" aria-label="New Tab" onclick={onnewtab}><Icon name="plus" /></button>
   </div>
-  {#if !marks && (long || searching)}
-    <div class="search" role="search" aria-label="Search tabs">
-      <Icon name="search" size={18} />
-      <input
-        bind:this={field}
-        bind:value={query}
-        aria-label="Search tabs"
-        placeholder="Search tabs"
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-        enterkeyhint="search"
-        onkeydown={(e) => {
-          // Enter shows the first tab found.
-          const first = e.key === 'Enter' && items.find((item) => item.tab && shows(item));
-          if (first) onpick(first.tab.id);
-        }}
-      />
-      {#if query || !long}
-        <button class="clear" aria-label="Clear search" onmousedown={(e) => e.preventDefault()} onclick={clear}><Icon name="close" size={18} /></button>
-      {/if}
-    </div>
-  {/if}
   <div class="grid" class:list={listed} hidden={marks}>
     {#if none}<p class="none">No tabs found</p>{/if}
     {#each items as item (item.key)}
@@ -252,6 +221,7 @@ import { hostName } from '@/names.js';
     position: absolute;
     inset: 0;
     z-index: 4;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     background: var(--bar);
@@ -401,52 +371,6 @@ import { hostName } from '@/names.js';
     color: var(--icon);
   }
 
-  /* The search: a field the width of the grid, on the surface, its clear reaching 48px. */
-  .search {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 40px;
-    margin: 0 12px 8px;
-    padding: 0 0 0 14px;
-    border-radius: 20px;
-    background: var(--surface);
-    color: var(--muted);
-  }
-
-  .search input {
-    flex: 1;
-    min-width: 0;
-    height: 48px;
-    margin: -4px 0;
-    padding: 0;
-    border: 0;
-    outline: none;
-    background: none;
-    color: var(--text);
-    font: inherit;
-    font-size: calc(14rem / 16);
-  }
-
-  .search input::placeholder {
-    color: var(--muted);
-  }
-
-  .search .clear {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 48px;
-    height: 48px;
-    margin: -4px 0;
-    padding: 0;
-    border: 0;
-    border-radius: 24px;
-    background: none;
-    color: var(--icon);
-  }
-
   .none {
     grid-column: 1 / -1;
     margin: 24px 0;
@@ -454,10 +378,11 @@ import { hostName } from '@/names.js';
     text-align: center;
   }
 
+  /* A card swiped or dragged past the side leaves the screen; the grid doesn't scroll to it. */
   .grid {
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden auto;
     overscroll-behavior: contain;
     display: grid;
     align-content: start;
@@ -473,6 +398,10 @@ import { hostName } from '@/names.js';
     flex-direction: column;
     min-width: 0;
     box-sizing: border-box;
+    /* None of a popover's own, which it is while lifted. */
+    margin: 0;
+    padding: 0;
+    color: inherit;
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--surface);
@@ -618,6 +547,14 @@ import { hostName } from '@/names.js';
     z-index: 2;
     box-shadow: var(--shadow-float);
     transition: box-shadow var(--motion) var(--ease), scale var(--motion) var(--ease);
+  }
+
+  /* Lifted, and until it is back in its place, it is over everything (gesture.js, raise), with
+     a card's corners all round, a row of the list too. */
+  .grid .card:popover-open {
+    position: fixed;
+    inset: auto;
+    border-radius: 12px;
   }
 
   .card[hidden] {

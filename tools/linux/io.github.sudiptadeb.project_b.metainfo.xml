@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- What GNOME Software and KDE Discover show on the app's page as it installs. -->
 <component type="desktop-application">
-  <id>io.github.sudiptadeb.project-b</id>
+  <id>io.github.sudiptadeb.project_b</id>
   <name>Project B</name>
   <summary>A browser with a shell anyone can customise (beta)</summary>
   <metadata_license>MIT</metadata_license>
@@ -36,7 +36,7 @@
       <image type="source" width="1280" height="800">https://projectb.debkosh.com/linux/screenshots/3-welcome.png</image>
     </screenshot>
   </screenshots>
-  <launchable type="desktop-id">io.github.sudiptadeb.project-b.desktop</launchable>
+  <launchable type="desktop-id">io.github.sudiptadeb.project_b.desktop</launchable>
   <url type="homepage">https://github.com/debkosh/project-b</url>
   <url type="bugtracker">https://github.com/debkosh/project-b/issues</url>
   <content_rating type="oars-1.1"/>

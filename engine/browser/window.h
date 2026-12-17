@@ -64,6 +64,8 @@ class Window {
     // How the window's own parts are drawn: 0 as the system is, 1 light, 2 dark. Only
     // this window: pages keep following the system.
     int theme;
+    // Android's navigation bar is the frame's colour too, as its status bar is.
+    bool frame_bars;
   };
   // A page the window shows, and where, in shell coordinates.
   struct Page {
@@ -98,6 +100,10 @@ class Window {
   void Show();
   void Close();
   void SetTitle(const std::u16string& title);
+#if BUILDFLAG(IS_LINUX)
+  // The app the desktop takes the window to be of, by its desktop file's name.
+  void SetAppId(const std::string& app);
+#endif
   // Offers the file at path to the system's share sheet, anchored on anchor, in shell
   // coordinates: Android's chooser, or the Mac's sharing picker beside it.
   void ShareFile(const std::string& path, const gfx::RectF& anchor);

@@ -12,14 +12,14 @@ import { activeTab, isNewTab, state } from '@/sdk/vue.js';
 
 // The command box shows where the page goes on a new tab, one with nothing loaded, which has
 // no page to show.
-const shown = computed(() => !state.pageFullScreen && isNewTab(activeTab.value));
+const shown = computed(() => !state.pageFullScreen && !state.webApp && isNewTab(activeTab.value));
 </script>
 
 <!-- The page hole shows the active tab. With no tabs no page shows there, and the shell
      draws the area itself, as its own: a press there reaches no page and doesn't drag. -->
 <template>
   <div class="main">
-    <CrashNotice v-if="!state.pageFullScreen" />
+    <CrashNotice v-if="!state.pageFullScreen && !state.webApp" />
     <div class="stage">
       <div v-if="!shown" v-page="state.active" class="page-view"></div>
       <CommandBox v-if="shown" :key="state.active" />
@@ -28,7 +28,7 @@ const shown = computed(() => !state.pageFullScreen && isNewTab(activeTab.value))
       <PageDialog />
       <InstallApp :tab="state.active" />
       <OpenFolderAsk />
-      <UpdateNotice />
+      <UpdateNotice v-if="!state.webApp" />
     </div>
   </div>
 </template>

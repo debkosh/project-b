@@ -28,6 +28,8 @@ public final class BrowserActivity extends Activity {
     // Go listens: until then a tap on a download's notification waits here, by Go's id for it.
     private boolean started;
     private long pendingDownload = -1;
+    // A push had started the app, with no window, before this activity came (Pushes).
+    private boolean forPush;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -44,17 +46,21 @@ public final class BrowserActivity extends Activity {
         // folder Android gives the app, named outright as the desktop's --user-data-dir does.
         // One process holds it, so the claim is always this copy's and Go never says quit:
         // added is never null here.
+        // After a push's start Go has begun already, and opens its window for this activity.
+        forPush = Pushes.activityStarts();
         GoSystem.attach(this);
         OsKit.attach(this);
         // A page's passkey requests are ours to answer (docs/passkeys.md).
         Passkeys.register();
-        String data = PathUtils.getDataDirectory();
-        String[] added =
-                GoCore.init(
-                        new String[] {
-                            "project_b", "--root=" + data, "--user-data-dir=" + data + "/profile"
-                        });
-        CommandLine.getInstance().appendSwitchesAndArguments(added);
+        if (!forPush) {
+            String data = PathUtils.getDataDirectory();
+            String[] added =
+                    GoCore.init(
+                            new String[] {
+                                "project_b", "--root=" + data, "--user-data-dir=" + data + "/profile"
+                            });
+            CommandLine.getInstance().appendSwitchesAndArguments(added);
+        }
 
         intentRequests = IntentRequestTracker.createFromActivity(this);
         windowAndroid =
@@ -73,8 +79,9 @@ public final class BrowserActivity extends Activity {
         openDownload(getIntent());
         long goTable = GoCore.table();
         // A link from another app or a tap on a page's notification that started the app:
-        // oskit keeps it for Go, which takes it once it starts.
-        OsKit.onIntent(getIntent());
+        // oskit keeps it for Go, which takes it once it starts. A Go that runs takes it at once,
+        // so after a push's start it waits for the window.
+        if (!forPush) OsKit.onIntent(getIntent());
         BrowserStartupController.getInstance()
                 .startBrowserProcessesAsync(
                         LibraryProcessType.PROCESS_BROWSER,
@@ -85,14 +92,15 @@ public final class BrowserActivity extends Activity {
                             @Override
                             public void onSuccess(
                                     BrowserStartupController.StartupMetrics metrics) {
-                                // Android's networks are watched from here, with native up,
-                                // as Chrome does: this tells native what it finds. Turned on
-                                // before native, the state read then, with Android still
-                                // holding back a background app's network, could stay: native
-                                // refreshes it as it starts and tells no one it changed.
-                                NetworkChangeNotifier.init();
-                                NetworkChangeNotifier.setAutoDetectConnectivityState(true);
-                                window.start(goTable, blocked == null ? "" : blocked, skipWelcome);
+                                // The push's own callback has run before this one.
+                                if (forPush) {
+                                    window.open();
+                                    OsKit.onIntent(getIntent());
+                                } else {
+                                    watchNetworks();
+                                    window.start(goTable, blocked == null ? "" : blocked, skipWelcome);
+                                    Pushes.goRuns();
+                                }
                                 // What 0.3.9 and before kept of each download's shared copy,
                                 // to Go once, now that it listens.
                                 Downloads.reportKept();
@@ -108,6 +116,17 @@ public final class BrowserActivity extends Activity {
                                 finish();
                             }
                         });
+    }
+
+    /**
+     * Android's networks are watched from here, with native up, as Chrome does: this tells
+     * native what it finds. Turned on before native, the state read then, with Android still
+     * holding back a background app's network, could stay: native refreshes it as it starts and
+     * tells no one it changed.
+     */
+    static void watchNetworks() {
+        NetworkChangeNotifier.init();
+        NetworkChangeNotifier.setAutoDetectConnectivityState(true);
     }
 
     // The app ran on with no screen for a download, after the last activity went: Go and
@@ -138,6 +157,10 @@ public final class BrowserActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         openDownload(intent);
+        if (forPush && !started) {
+            setIntent(intent);
+            return;
+        }
         OsKit.onIntent(intent);
     }
 
@@ -183,6 +206,8 @@ public final class BrowserActivity extends Activity {
         OsKit.onActivityResult(requestCode);
         if (requestCode == GoSystem.SCAN_REQUEST) {
             GoSystem.codeScanned(resultCode, data);
+        } else if (requestCode == GoSystem.BLUETOOTH_REQUEST) {
+            GoSystem.bluetoothTurned(resultCode);
         }
     }
 
@@ -193,6 +218,9 @@ public final class BrowserActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         windowAndroid.handlePermissionResult(requestCode, permissions, results);
         OsKit.onRequestPermissionsResult(requestCode);
+        if (requestCode == GoSystem.NEARBY_REQUEST) {
+            GoSystem.nearbyAnswered();
+        }
     }
 
     // The activity handles uiMode and fontScale itself, so a theme that follows the system
@@ -259,6 +287,7 @@ public final class BrowserActivity extends Activity {
             Downloads.whenNoneRunning(BrowserWindow::endWithoutScreen);
             return;
         }
+        if (forPush && !started) Pushes.stopUnopened();
         window.stop();
         super.onDestroy();
         if (relaunch) ProcessPhoenix.triggerRebirth(getApplicationContext());

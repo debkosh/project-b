@@ -91,6 +91,9 @@ func (e *Engine) ClickNotification(id string, workspaces []string) {
 	e.perms.clicked = append(e.perms.clicked, NotificationClick{id, workspaces})
 }
 
+// CheckPushes is counted: no site is sent a push here.
+func (e *Engine) CheckPushes() { e.PushChecks++ }
+
 // NotificationsClicked is every notification whose click the app fired, in order. Any
 // goroutine.
 func (e *Engine) NotificationsClicked() []NotificationClick {

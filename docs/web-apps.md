@@ -5,9 +5,13 @@ what a page offers, the menu item and its question, the app's window, `--app=<id
 browser's windows kept while only an app is open, Settings, Apps, the Mac's icon, and badges on
 its Dock icon. Its Go tests pass, and `tools/check_web_apps.py` passed on the real Mac app on
 2026-12-15, and `tools/vm/check.py webapps` with the packaged app in the VM the same day: the
-question, the icon in Applications, the Dock's count, and Settings, Apps. Not written yet: the icon on Linux and
-Android, and push. Until Linux and Android have the icon, no page there offers to install, and
-Settings has no Apps. The owner asked for PWA support ("we need pwa support"), with few browser
+question, the icon in Applications, the Dock's count, and Settings, Apps. Push on a Mac is written, and
+`tools/check_push.py` passed on the real app that day. Push on Android is written, and
+`tools/drive_android.py pushes` passed on Android 10, 14 and 17 emulators by 2026-12-17. Installing on
+Android is written, and `tools/drive_android.py home_screen_sites` passed on Android 10, 16 and
+17 emulators on 2026-12-17. Linux's icon, counts and push are written, and
+`tools/linux/check_web_apps.py` passed with the Flatpak on KDE (Arch Linux ARM) and GNOME (Debian
+13), both on Wayland, the same day. The owner asked for PWA support ("we need pwa support"), with few browser
 features in an app's window and all of what makes an app useful: alerts, push and badges.
 
 ## The scope
@@ -54,10 +58,12 @@ features in an app's window and all of what makes an app useful: alerts, push an
   `fullscreen`). For a site already installed it is **Open Recipes**. On a phone it is **Add
   to Home screen…**, in the menu sheet.
 - **The question** has the icon, the name, which can be changed, and one quiet line: the site,
-  and the workspace when there is more than one. An icon that doesn't load is the name's first
+  and the workspace when there is more than one. Its title is "Install Recipes?", on a phone "Add
+  Recipes to Home screen?". An icon that doesn't load is the name's first
   letter on the site's colour, and never an error. The page installed from becomes the app's
   window as it is, with no reload, and leaves the browser; a window it was alone in gets a new
-  tab.
+  tab. On Linux the desktop then asks as well, and one that can't add the icon has us say
+  "Couldn’t install Recipes: This desktop wouldn’t add it to your apps. You can keep using it in this tab."
 - **The app's window** has our bar and the page. Its ⋯ menu: Open in a tab,
   Site settings, Remove. The shells' Downloads button joins the bar once a download has begun in
   that window. On a phone there is no bar.
@@ -98,6 +104,26 @@ it, and Go answers `standalone` for a tab in an app's window (`core/cmd/lib/main
 that hides its own "Get the app" line there does. A tab moved into the app's window hears it with
 no reload (checked in the real app).
 
+**On Linux the desktop has the last word.** The portal asks the person too, and only its yes
+installs: after a no nothing is kept, and when the desktop can't add the icon, the window that
+asked says so. A rename goes the same way.
+
+**The desktop file's name** is the Flatpak's id, `.app_` and the app's id. The portal from 1.19 on
+takes it only if each part starts with a letter or an underscore, with a dash only in the last.
+Under the Flatpak's first id, `io.github.sudiptadeb.project-b`, KDE answered "Desktop file id is not
+valid" to every site, so the Flatpak is now `io.github.sudiptadeb.project_b` (docs/research/linux.md).
+The launcher's tests hold its names to that rule.
+
+**Ubuntu 24.04 refuses every icon,** any Flatpak's: its portal checks each in a sandbox that its
+AppArmor rules don't let start, and answers "Dynamic launcher icon failed validation" (found in a
+VM, 2026-12-17: the checker takes the same icon without `--sandbox`, and with it says "bwrap:
+loopback: Failed RTM_NEWADDR"). It is Ubuntu's bug 2069526, open since June 2024. Ubuntu put the rule that
+mends it into 24.04 and took it out again that year, as it broke other Flatpaks; its package list
+has it in 26.04, where we haven't tried.
+Nothing here checks for that release, so the day it is mended, installing works. The other way,
+writing the desktop files ourselves, needs the Flatpak to have write access to the person's
+applications folder, through which an app can leave its sandbox.
+
 **Opening one** is a start of Project B with `--profile` and `--app=<id>`. When the profile is
 running, the hand-over that carries addresses today (`core/instance`) carries the app's id too,
 and the running copy opens the window or brings it to the front.
@@ -105,8 +131,37 @@ and the running copy opens the window or brings it to the front.
 | | The icon | To check first |
 |---|---|---|
 | Mac | Written (`oskit/launcher`): a small app in `~/Applications`, made and signed on the Mac as it is installed, whose script starts Project B with the profile and the app's id. Renaming makes it again; removing takes it away. A probe made this way opened with no warning on macOS 26 | Its script, run as macOS runs it, opens the app with Project B running. Still to check: opened from Applications itself, with Project B running and not, and after an update |
-| Linux | The desktop's launcher portal (`DynamicLauncher`), which asks the person itself. The window's app id, one fixed name today, is set for each app's window | That GNOME and KDE show the app's icon for its window from inside the Flatpak |
-| Android | A pinned shortcut (`ShortcutManager.requestPinShortcut`), which Android asks about itself | That Back and pull to reload work with our bars gone |
+| Linux | The desktop's launcher portal (`DynamicLauncher`, `oskit/launcher`), which asks the person itself and writes a desktop file that starts the Flatpak with the app's id. Each app's window has that file's name for its app id, so the desktop shows it under the app's icon. A rename asks again, as the portal changes no file without. Chrome does the same inside a Flatpak, behind a flag in 160 | Checked on GNOME and KDE: the question, the icon, the window, and a start from closed. KDE's question has the name without the site's address, which GNOME's shows. Still to check: Ubuntu 26.04, and after an update |
+| Android | A pinned shortcut (`ShortcutManager.requestPinShortcut`, `oskit/launcher`), which Android asks about itself. No app can take one away: a removed app's icon stays, greyed, until the person drags it off | Back works with our bars gone (checked on Android 10, 16 and 17). Still to check: pull to reload there |
+
+### On Android, in the one window
+
+Android keeps one window and the engine's code there is written for one, so an app
+is a page of that window shown with none of our bars, not a window of its own. Reviewed by ux,
+2026-12-17:
+
+- **Its icon** opens it, or shows its page as it was left. **Project B's own icon,** or a link from
+  another app, shows the browser at the tab used last; the app's page stays open behind it.
+- **The switcher** doesn't show an app's page, and the tab count doesn't count it.
+- **Back** goes back in the app's page, and with nothing to go back to leaves to the Home screen.
+- **A link that opens a new tab** opens an ordinary tab in the browser. Back there, with nothing to
+  go back to, shows the app again, and the tab stays.
+- **On another site** a slim bar has that site's host, cut at its start, "Not secure" on http, and a
+  close that goes back to the app.
+- **No bar on a wide window** either, whichever shell it has.
+- **Remove and Site settings** are in Settings, Apps alone, as the app has no menu.
+- **The status and navigation bars** take the site's theme colour, or the theme's own without one,
+  with dark or light icons, whichever show on it.
+- **The icon** is the site's picture, which the Home screen draws small in a white circle, as it
+  does any that isn't made to be cut to a shape. Not done: a site's `maskable` icon, when its
+  manifest has one, filling the circle. The engine would tell Go which icons are, and the
+  shortcut take that one as an adaptive icon.
+- **Removing** greys the icon, which stays until the person takes it off: Android lets no app do
+  that.
+
+Chrome's installed sites have no menu and the same slim bar; Firefox's keep a toolbar. One thing
+is less than Chrome's: it gives each installed site its own card in the recent apps, where ours
+all share Project B's.
 
 **Start-up.** Opening Recipes while Project B is closed opens only Recipes. The session holds
 browser windows only, and is left as it is while none is open, so they come back when a browser
@@ -117,13 +172,13 @@ an app is open is as a quit is, and keeps them too (`core/app/appwindow.go`).
 
 They work for any site the person allows, installed or not, as the permission is the site's.
 
-**Alerts on Android** are on a branch of their own, `android-alerts`: written 2026-12-15, not
-yet built or run on a phone. It also answers `clients.openWindow()`, which was refused on every
-platform, so a click on a service worker's notification opened nothing.
+**Alerts on Android** show, and a click on one reaches its site, also once Project B has been
+swiped away. `clients.openWindow()`, which a service worker's click handler opens its page with,
+is answered on every platform.
 
 **Workspaces.** Content looks for the worker of a clicked notification in the profile's own
-storage alone (`GetStoragePartitionForUrl`), so a site in a workspace of its own gets no click.
-A push has to find its workspace the same way: both are solved with push, below.
+storage alone (`GetStoragePartitionForUrl`), so the engine names the workspace's storage for that
+call, as it does for a push, below.
 
 **Push** needs a service that holds a connection for the app and gives each site an address to
 send to. **Google's**, as Chrome uses, decided 2026-12-15:
@@ -140,12 +195,10 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
 - **A push reaches its own workspace.** Content delivers a push, and a notification's click, by the
   site alone, and asks the engine which storage the site is in. It asks inside the call that
   delivers, so the engine names the workspace's storage for that call (`StorageScope`), with no
-  change to Chromium. The branch `web-push` has it for clicks, which did nothing for a site in a
-  named workspace: it passes the compiler's check, and is not yet built or tried. A subscription
-  is kept with its workspace, as service workers' numbers are each storage's own and the same one
-  can be in two.
-- **Ending a subscription finds its workspace too,** settled 2026-12-15, not yet written. Content
-  gives only the site and the number, and leaves emptying the service worker's own record to us.
+  change to Chromium. A subscription is kept with its workspace, as service workers' numbers are
+  each storage's own and the same one can be in two.
+- **Ending a subscription finds its workspace too.** Content gives only the site and the number,
+  and leaves emptying the service worker's own record to us.
   With one subscription of that site and number it is that one. With more, for the same site in
   two workspaces:
   - *A page or worker unsubscribes:* it is a workspace with a running process that may use the
@@ -163,8 +216,31 @@ send to. **Google's**, as Chrome uses, decided 2026-12-15:
   client already does matter: each subscription has a new id of its own, as Google answers 410,
   "unsubscribed or expired", for one another client has used; and a registration is tried again,
   as the first after checking in is refused (`PHONE_REGISTRATION_ERROR`) for a few seconds.
-  **Not tried:** our engine, the page's side (its service worker, decrypting), and Android, where
-  it goes through Play Services.
+- **On a Mac it works** (`engine/browser/push.{h,cc}`, 2026-12-15): `tools/check_push.py` sends
+  real pushes to a site in two workspaces. Each reaches its own service worker alone, with no page
+  open, and one sent while the app is shut comes after its next start. Go asks for the connection
+  once a start is over (`CheckPushes`, docs/startup.md), and it is made only if a site is
+  subscribed. A site that may no longer notify is unsubscribed then too, and at once when its
+  setting changes, so a blocked site keeps no connection open. Linux has the same
+  code, and the same check passes in the installed Flatpak on KDE and GNOME (2026-12-17).
+- **What is kept** is in the profile's `chromium` folder: the subscriptions in `push.json`, and
+  Chromium's client's own files in `Push/`. The client seals its sign-in to Google; ours gives it a
+  fixed key, so that is no protection beyond the folder's own. The keys that open the messages are
+  beside it unsealed, as Chromium has them, and so are the cookies. The Mac's keychain would
+  protect only that sign-in, and a refusal there would lose every subscription.
+- **A push that shows nothing.** A site promises that each one shows a notification. Once a
+  push's worker has ended, the engine counts the push if the site showed nothing meanwhile and no
+  page of its is in front. The third in a row shows one of ours, that the site is working in the
+  background, whose click opens its page in Settings, Sites. Anything shown starts the count
+  again. Chrome shows its own sooner, after a budget kept in its browser layer. Content's count of
+  a worker's visible notifications is no help: it keeps one the person swiped away for days.
+- **On Android** Google Play services registers a site and brings its pushes, also to a closed
+  app: `PushReceiver` starts Go and content with no window, the push goes to its worker, and the
+  app ends again. Opened meanwhile, it shows its window as any start does. Swiped away while a
+  push is handled, the app loses that push: Android ends the worker's process at once (found
+  2026-12-16, on Android 14). A phone without Play
+  services gets no push. `tools/drive_android.py pushes` sends real ones; it runs only when named.
+  It has no check yet of the hosts the app reaches, as the Mac's run has (`tools/net_hosts.py`).
 
 **Badges.** Content hands a page's or a service worker's count to the engine's `BadgeService`
 (`engine/browser/badges.cc`), which tells Go the workspace, the address and the count
@@ -180,7 +256,7 @@ who refused Project B's notifications sees no count until they allow them in Sys
 |---|---|
 | Mac | On Project B's Dock icon, the sum of the installed apps' counts, as they have no icon of their own running: "99+" past 99, and a dot when a site gives no number |
 | Android | The launcher's own dot or number, from the site's notifications |
-| Linux | Depends on the desktop; to check |
+| Linux | On each app's own icon (`com.canonical.Unity.LauncherEntry`), where the desktop's dock listens. KDE's taskbar shows it (seen 2026-12-17), and Ubuntu's dock is said to; GNOME alone shows none, though the signal goes out there too. A site that gives no number shows none |
 
 ## Tests
 
@@ -198,6 +274,17 @@ who refused Project B's notifications sees no count until they allow them in Sys
   Dock, is opened again by its icon's script, opens alone and offline, and is removed. It puts one
   app in `~/Applications` and takes it away. Passed 2026-12-15, 31 checks. The icon opened from
   Applications, how it looks and the Dock are for a desktop.
+
+- **On a Linux desktop:** `tools/linux/check_web_apps.py`, run by name with a deskrig VM up and a
+  Flatpak bundle: it answers the desktop's question through the accessibility tree, reads the file
+  and the count's signal, starts the app from its icon with Project B closed, turns a rename down,
+  removes it, and then runs `tools/check_push.py` in the installed app. Its pictures are to be
+  looked at: whether the window is under its own icon shows only there.
+- **Pushes:** `tools/check_push.py`, in `tools/test.sh app`, as above, with `tools/webpush` as the
+  site's server. It may reach Google's two push hosts, and any other part that does fails
+  (docs/testing.md). `tools/vm/check.py push` has the packaged app show a push's notification, and
+  a real click on it opens the page its service worker asks for, in the site's workspace, for
+  Main and for another. On Android `tools/drive_android.py pushes`, by name alone.
 
 ## Order
 

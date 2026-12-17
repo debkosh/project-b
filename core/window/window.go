@@ -33,6 +33,7 @@ type Manager struct {
 	eng       engine.Engine
 	page      engine.Page
 	color     string
+	app       *appColour
 	theme     engine.Theme
 	windows   map[engine.WindowID]*window
 	onChanged []func(engine.WindowID, engine.Rect, float64)
@@ -41,6 +42,10 @@ type Manager struct {
 	// front says which window is in front, which the tabs manager keeps.
 	front func() engine.WindowID
 }
+
+// appColour is the colour the windows' frames have while an installed app's page shows in
+// Android's one window, "#rrggbb" or tones.None.
+type appColour struct{ color string }
 
 // window is what the manager keeps for one window: the shell's last report, the
 // engine's last state, and the layout last sent.
@@ -106,6 +111,13 @@ func (m *Manager) layout(w *window) engine.WindowLayout {
 		FrameWidth: w.shell.Frame,
 		Theme:      m.theme,
 	}
+	if m.app != nil {
+		l.FrameBars = true
+		l.FrameColor, l.FrameDark = m.app.color, m.app.color
+		if m.app.color == tones.None {
+			l.FrameColor, l.FrameDark = tones.For(tones.None, false)["--bar"], tones.For(tones.None, true)["--bar"]
+		}
+	}
 	for _, r := range w.shell.Controls {
 		l.Regions = append(l.Regions, engine.Region{Rect: r, Area: engine.AreaShell})
 	}
@@ -125,7 +137,7 @@ func (m *Manager) update(id engine.WindowID) {
 	w := m.windows[id]
 	l := m.layout(w)
 	if l.ViewW == w.sent.ViewW && l.ViewH == w.sent.ViewH && slices.Equal(l.Tabs, w.sent.Tabs) &&
-		l.FrameColor == w.sent.FrameColor && l.FrameDark == w.sent.FrameDark && l.PageColor == w.sent.PageColor && l.PageDark == w.sent.PageDark && l.FrameWidth == w.sent.FrameWidth && l.Theme == w.sent.Theme &&
+		l.FrameColor == w.sent.FrameColor && l.FrameDark == w.sent.FrameDark && l.PageColor == w.sent.PageColor && l.PageDark == w.sent.PageDark && l.FrameWidth == w.sent.FrameWidth && l.FrameBars == w.sent.FrameBars && l.Theme == w.sent.Theme &&
 		slices.Equal(l.Regions, w.sent.Regions) {
 		return
 	}
@@ -240,6 +252,20 @@ func (m *Manager) SetColor(color string) {
 	for _, f := range m.onColor {
 		f(color)
 	}
+}
+
+// ShowApp gives the frame, and with it Android's status and navigation bars, an installed app's
+// colour while its page shows, or with tones.None the plain light or dark of a page with none.
+// The shells and our pages keep the profile's.
+func (m *Manager) ShowApp(color string) {
+	m.app = &appColour{color}
+	m.updateAll()
+}
+
+// LeaveApp gives the frame the profile's colour again.
+func (m *Manager) LeaveApp() {
+	m.app = nil
+	m.updateAll()
 }
 
 // SetTheme draws the windows' own parts light, dark or as the system does.

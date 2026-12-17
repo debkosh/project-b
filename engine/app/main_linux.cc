@@ -68,6 +68,7 @@ int main(int argc, const char** argv) {
   static const PBGoCalls go = {
       .copy_dir = PB_FIND(PBCopyDir),
       .start = PB_FIND(PBStart),
+      .open = PB_FIND(PBOpen),
       .stop = PB_FIND(PBStop),
       .run_posted = PB_FIND(PBRunPosted),
       .hook = PB_FIND(PBHook),

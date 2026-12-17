@@ -27,6 +27,8 @@ type passkeyRow struct {
 	Unnamed   bool   `json:"unnamed,omitempty"`
 	// Created is when it was made, Unix milliseconds.
 	Created int64 `json:"created"`
+	// ByCode: it works by a computer's QR code on every site; one without is marked.
+	ByCode bool `json:"byCode"`
 }
 
 func (a *App) passkeySettingsPart(e engine.Engine) settings.Part {
@@ -66,7 +68,7 @@ func (a *App) passkeySettingsPart(e engine.Engine) settings.Part {
 			rows := []passkeyRow{}
 			for _, p := range all {
 				account := accountRow(p.UserName, p.DisplayName)
-				rows = append(rows, passkeyRow{ID: b64(p.ID), Site: p.RPID, Title: account.Title, Secondary: account.Secondary, Unnamed: account.Unnamed, Created: p.Created})
+				rows = append(rows, passkeyRow{ID: b64(p.ID), Site: p.RPID, Title: account.Title, Secondary: account.Secondary, Unnamed: account.Unnamed, Created: p.Created, ByCode: p.ByCode})
 			}
 			e.Post(func() {
 				a.Settings.Send(map[string]any{"t": "passkeys", "passkeys": rows, "notHere": notHere, "keyring": keyring})
@@ -79,6 +81,9 @@ func (a *App) passkeySettingsPart(e engine.Engine) settings.Part {
 			switch t {
 			case "passkeysList":
 				list()
+			case "passkeyScan":
+				// Sign in on a computer, a phone's: the scanner.
+				a.scan()
 			case "passkeyDelete":
 				var c struct {
 					ID string `json:"id"`

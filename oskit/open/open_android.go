@@ -7,6 +7,7 @@ package open
 import "C"
 
 import (
+	"sync/atomic"
 	"unsafe"
 
 	"github.com/debkosh/project-b/oskit"
@@ -20,6 +21,7 @@ type android struct {
 	asking oskit.Question
 	links  links
 	opens  waits
+	again  atomic.Pointer[func()]
 }
 
 var the = &android{}
@@ -67,8 +69,7 @@ func (a *android) AskDefaultBrowser(answered func(bool)) {
 
 func (a *android) OnOpenURLs(opened func(urls []string)) { a.links.set(opened) }
 
-// OnReopened: Android brings the app's one activity back as it was.
-func (a *android) OnReopened(func()) {}
+func (a *android) OnReopened(reopened func()) { a.again.Store(&reopened) }
 
 func (a *android) OpenDateSettings() {
 	jni.Do(func(env unsafe.Pointer) { C.oskit_open_date_settings((*C.JNIEnv)(env)) })
@@ -92,6 +93,16 @@ func oskitOpenLinkOpened(id C.int64_t, opened C.int) { the.opens.answer(int64(id
 //
 //export oskitOpenDefaultBrowser
 func oskitOpenDefaultBrowser(yes C.int) { the.asking.Answer(yes != 0) }
+
+// oskitOpenReopened is a tap on the app's own icon, on the main thread. The one that started
+// the app comes before OnReopened, and is let go.
+//
+//export oskitOpenReopened
+func oskitOpenReopened() {
+	if reopened := the.again.Load(); reopened != nil {
+		oskit.Post(*reopened)
+	}
+}
 
 // oskitOpenURLs is a link another app sent, on the main thread.
 //

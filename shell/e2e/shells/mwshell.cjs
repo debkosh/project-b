@@ -69,9 +69,11 @@ const H = 915;
   };
   const tabCount = (n) => until(async () => (await regions()).tabs.length === n);
   const inField = () => w.shell().evaluate(() => document.hasFocus() && document.activeElement?.getAttribute('aria-label') === 'Address');
-  // A tab with nothing in it shows the new tab page, with the keyboard down
+  // A tab with nothing in it shows the new tab page, with the keyboard down at a start or once
+  // the last tab closed, and up, the address focused, for one the person asked for
   // (docs/daily-driver.md, A new tab).
   const newTabPage = async () => (await ui.getByRole('region', { name: 'New tab' }).isVisible()) && !(await inField());
+  const newTabTyping = async () => (await ui.getByRole('region', { name: 'New tab' }).isVisible()) && await inField();
   const visit = async (text, url) => {
     await field.tap();
     await page.keyboard.press('ControlOrMeta+A');
@@ -341,7 +343,8 @@ const H = 915;
   await menuButton.tap();
   await menu.getByRole('button', { name: 'New Tab' }).tap();
   await tabCount(2);
-  check('New tab opens an empty tab with the new tab page, the keyboard down', await until(async () => (await active()).url === '' && await newTabPage()));
+  check('New tab opens an empty tab with the new tab page, the address focused to type in', await until(async () => (await active()).url === '' && await newTabTyping()));
+  await shots('new-tab-typing');
   check('the count says 2', (await tabsButton.innerText()) === '2');
   await visit('example.net/mail', 'https://example.net/mail');
 
@@ -540,18 +543,67 @@ const H = 915;
   const card = await cards.first().boundingBox();
   check('two columns', card.width > 150 && card.width < W / 2, JSON.stringify(card));
   await shots('switcher');
-  // A search over the tabs: with three or fewer, behind a search button.
-  const searchField = switcher.getByRole('textbox', { name: 'Search tabs' });
-  check('with two tabs the search waits behind a button', (await searchField.count()) === 0);
-  await switcher.getByRole('button', { name: 'Search tabs' }).tap();
-  check('which shows the field, the keyboard in it', await until(async () => (await searchField.isVisible()) && await searchField.evaluate((el) => el === document.activeElement)));
+  // The bar's field on the Tabs page filters the cards, and two rows beside it open what is
+  // typed in a new tab (docs/ux-guide.md, "The Tabs page owns the bar").
+  const searchField = ui.getByRole('textbox', { name: 'Search tabs or visit a site' });
+  const tabRows = ui.getByRole('list', { name: 'In a new tab' }).getByRole('button');
+  const plusInBar = ui.getByRole('group', { name: 'Toolbar' }).getByRole('button', { name: 'New tab', exact: true });
+  check('the bar has one field, Search tabs or visit a site, not focused, with New tab filled beside it', (await searchField.isVisible()) && !(await searchField.evaluate((el) => el === document.activeElement)) &&
+    (await plusInBar.locator('.filled').count()) === 1);
+  check('and the page has neither a search nor a New tab of its own', (await switcher.getByRole('textbox').count()) === 0 && (await switcher.getByRole('button', { name: /New tab|Search tabs/i }).count()) === 0);
+  await searchField.tap();
+  await fire('keyboard', 'up');
+  check('a tap focuses it, the bar up over the keyboard and New tab giving it the room', await until(async () => (await searchField.evaluate((el) => el === document.activeElement)) && (await searchField.isVisible()) && (await plusInBar.count()) === 0));
   await page.keyboard.type('MAIL');
   check('typing keeps the cards whose title or address holds it, any case', await until(async () => (await cards.filter({ visible: true }).count()) === 1 && /example\.net/.test(await cards.filter({ visible: true }).first().innerText())), await switcher.innerText());
+  const rowsSay = () => tabRows.allInnerTexts().then((l) => l.map((t) => t.replace(/\s*\n\s*/g, ' | ').trim()));
+  check('words make one row, the search in a new tab', await until(async () => JSON.stringify(await rowsSay()) === '["MAIL | Search DuckDuckGo in a new tab"]'), JSON.stringify(await rowsSay()));
+  await ui.getByRole('button', { name: 'Clear search' }).tap();
+  check('its × clears it, every card and no row, the keyboard staying', await until(async () => (await cards.filter({ visible: true }).count()) === 2 && (await tabRows.count()) === 0) && await searchField.evaluate((el) => el === document.activeElement));
+  await page.keyboard.type('mock example.c');
+  check('a tab that has it as typed hides one that only has its words, the c of Mock', await until(async () => (await cards.filter({ visible: true }).count()) === 1 && /example\.com/.test(await cards.filter({ visible: true }).first().innerText())), await switcher.innerText());
+  await searchField.fill('mail mock');
+  check('and with none that has it so, its words in any order find the tab', await until(async () => (await cards.filter({ visible: true }).count()) === 1 && /example\.net/.test(await cards.filter({ visible: true }).first().innerText())), await switcher.innerText());
+  await searchField.fill('');
+  await page.keyboard.type('recipes.example/soup');
+  check('an address makes two, visiting it first, then its search', await until(async () => JSON.stringify(await rowsSay()) === '["recipes.example/soup | Visit in a new tab","recipes.example/soup | Search DuckDuckGo in a new tab"]'), JSON.stringify(await rowsSay()));
+  check('and no tab found says so', await until(() => switcher.getByText('No tabs found').isVisible()));
+  const rowsBox = await ui.getByRole('list', { name: 'In a new tab' }).boundingBox();
+  const barNow = await box('.toolbar');
+  check('the rows are the window\'s width, against the bar', rowsBox.x === 0 && rowsBox.width === W && Math.abs(rowsBox.y + rowsBox.height - barNow.top) <= 1, JSON.stringify({ rowsBox, barNow }));
   await shots('switcher-search');
-  await page.keyboard.type('zzz');
-  check('none found says so', await until(() => switcher.getByText('No tabs found').isVisible()));
-  await switcher.getByRole('button', { name: 'Clear search' }).tap();
-  check('its × clears it, every card back, and on a short list puts the field away', await until(async () => (await cards.filter({ visible: true }).count()) === 2 && (await searchField.count()) === 0));
+  await fire('keyboard', 'down');
+  await page.keyboard.press('Escape');
+  await until(async () => !(await switcher.isVisible()));
+  await tabsButton.tap();
+  check('closed and opened again, the field is empty and every card there', await until(async () => (await searchField.inputValue()) === '' && (await cards.filter({ visible: true }).count()) === 2));
+  // Enter: the first tab found, else the first row; and a row itself.
+  const secondTab = (await regions()).tabs[1].id;
+  await searchField.tap();
+  await page.keyboard.type('mail');
+  await until(async () => (await cards.filter({ visible: true }).count()) === 1);
+  await page.keyboard.press('Enter');
+  check('Enter shows the first tab found', await until(async () => !(await switcher.isVisible()) && (await regions()).active === secondTab && (await regions()).tabs.length === 2));
+  for (const [how, open, url] of [
+    ['Enter with no tab found takes the first row, the address', () => page.keyboard.press('Enter'), 'https://recipes.example/soup'],
+    ['Enter before any row has come goes to what was typed', null, 'https://recipes.example/soup'],
+    ['a tap on the search row searches', () => tabRows.nth(1).tap(), 'https://duckduckgo.com/?q=recipes.example%2Fsoup'],
+  ]) {
+    await tabsButton.tap();
+    await searchField.tap();
+    await page.keyboard.type('recipes.example/soup');
+    if (open) {
+      await until(async () => (await tabRows.count()) === 2);
+      await open();
+    } else await page.keyboard.press('Enter');
+    check(`${how}, in a new tab`, await until(async () => !(await switcher.isVisible()) && (await regions()).tabs.length === 3 && (await active()).url === url), JSON.stringify(await active()));
+    await lib.closeTab((await regions()).active);
+    await tabCount(2);
+    await fire('menu', 'tab.select2');
+    await until(async () => (await regions()).active === secondTab);
+  }
+  await tabsButton.tap();
+  await until(() => switcher.isVisible());
   // Page pictures: a card shows tab.thumb, Go's picture of its page, cropped from the top
   // of a phone-shaped place; one without shows its favicon or letter. The engine's pictures
   // come on their own branch; here one is handed to the shell as Go sends a tab.
@@ -596,8 +648,8 @@ const H = 915;
   await tabsButton.tap();
   await until(() => switcher.isVisible());
   const old = (await regions()).tabs[0].id;
-  await switcher.getByRole('button', { name: 'New Tab' }).tap();
-  check('the switcher\'s New Tab opens an empty tab with the new tab page', await until(async () => (await regions()).tabs.length === 2 && (await active()).url === '' && await newTabPage()));
+  await plusInBar.tap();
+  check('the Tabs page\'s New tab opens an empty tab with the new tab page, the address focused', await until(async () => (await regions()).tabs.length === 2 && (await active()).url === '' && await newTabTyping()));
   check('and shuts the switcher', await until(async () => !(await switcher.isVisible())));
   await fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify({ t: 'closeTab', id: old }) });
   await tabCount(1);
@@ -665,7 +717,7 @@ const H = 915;
   check('the switcher has a chip per workspace, Main first', await until(async () => (await chips.allInnerTexts()).join() === 'Main,Work'), await switcher.locator('.head').innerHTML());
   await chips.nth(1).tap();
   check('Work shows none of Main\'s cards', await until(async () => (await cards.filter({ visible: true }).count()) === 0));
-  await switcher.getByRole('button', { name: 'New Tab' }).tap();
+  await plusInBar.tap();
   check('+ there opens a tab in Work', await until(async () => (await regions()).tabs.length === 3 && (await active()).workspace === '0a1b2c3d'), JSON.stringify(await active()));
   await visit('example.com/work', 'https://example.com/work');
   await tabsButton.tap();
@@ -686,7 +738,7 @@ const H = 915;
   check('a long press on a card opens its menu', await until(() => cardMenu.isVisible()));
   await cardMenu.getByRole('menuitem', { name: 'Add to group' }).tap();
   await cardMenu.getByRole('menuitem', { name: 'New group' }).tap();
-  check('New group opens an empty tab with the new tab page', await until(async () => (await regions()).tabs.length === 4 && (await active()).url === '' && await newTabPage()));
+  check('New group opens an empty tab with the new tab page, the keyboard down', await until(async () => (await regions()).tabs.length === 4 && (await active()).url === '' && await newTabPage()));
   check('and the strip shows the group, the tab and the new one', await until(async () => (await strip.isVisible()) && (await stripTabs.count()) === 2));
   const stripBox = await box('[role=group][aria-label^="Group "]');
   check('the strip is 49px with its hairline, just over the toolbar', Math.round(stripBox.height) === 49 && Math.round(stripBox.bottom) === H - 48, JSON.stringify(stripBox));
@@ -877,21 +929,6 @@ const H = 915;
   await tabCount(4);
   for (const t of (await regions()).tabs) if (!t.url) await fire('navigate', `https://example.com/card/${t.id}`, { tab: t.id });
   await until(async () => (await regions()).tabs.every((t) => t.url && !t.loading));
-  // With four tabs or more in the workspace, the search field is there at once.
-  const extra = (await regions()).tabs.length;
-  await fire('menu', 'tab.new');
-  await tabCount(extra + 1);
-  const extraTab = (await regions()).active;
-  await fire('navigate', 'https://example.com/card/extra', { tab: extraTab });
-  await until(async () => !(await active()).loading && (await active()).url !== '');
-  await tabsButton.tap();
-  await until(() => switcher.isVisible());
-  // The shown workspace's tabs: each card's, and each in a group's card.
-  const shownTabs = await w.shell().evaluate(() => [...document.querySelectorAll('.switcher [data-tab]')].filter((el) => !el.closest('.card').hidden).length);
-  check(`with ${shownTabs} tabs, more than three, the search field is there at once`, shownTabs > 3 && (await switcher.getByRole('textbox', { name: 'Search tabs' }).isVisible()) && (await switcher.getByRole('button', { name: 'Search tabs' }).count()) === 0, String(shownTabs));
-  await page.keyboard.press('Escape');
-  await lib.closeTab(extraTab);
-  await tabCount(extra);
   await tabsButton.tap();
   const visibleCards = switcher.locator('.card:not([data-group])').filter({ visible: true });
   await until(async () => (await visibleCards.count()) >= 3 && (await box('.switcher')).bottom === H - 48);
@@ -940,6 +977,8 @@ const H = 915;
   // A lifted card over another shrinks to 0.6 so that one shows, outlined and washed in the
   // accent as where it would go; moved off, both step back.
   {
+    // At rest first: the swipe let go short above is still easing back.
+    await until(() => visibleCards.nth(0).evaluate((e) => e.style.transform === '' && e.getAnimations().length === 0));
     const a = await visibleCards.nth(0).boundingBox();
     const b = await visibleCards.nth(1).boundingBox();
     const target = () => visibleCards.nth(1).evaluate((e) => e.classList.contains('drop-target'));
@@ -954,9 +993,36 @@ const H = 915;
     check('and shrinks to 0.6 so most of it shows, its surface washed in the accent', (await size()) === '0.6' && await until(async () => (await wash()) !== plain), `${await size()} ${await wash()} ${plain}`);
     await page.mouse.move(a.x + a.width / 2 + 20, a.y + a.height / 2 + 20);
     check('moved off it, the outline goes and the card is its lifted size', !(await target()) && (await size()) === '1.04', await size());
+    // Over the bars, not cut off by them: what is drawn at a point of it up there is the card,
+    // and its place in the grid stays held.
+    const overAll = (at) => visibleCards.nth(0).evaluate((e, p) => e.contains(document.elementFromPoint(p.x, p.y)), at);
+    const second = (await visibleCards.nth(1).boundingBox()).x;
+    await page.mouse.move(a.x + a.width / 2, 24);
+    check('dragged over the top bar it is drawn over it', await until(() => overAll({ x: a.x + a.width / 2, y: 24 })));
+    await page.mouse.move(a.x + a.width / 2, H - 24);
+    check('and over the bar at the foot', await until(() => overAll({ x: a.x + a.width / 2, y: H - 24 })));
+    check('its place in the grid held meanwhile, the next card where it was', second === b.x && (await visibleCards.nth(1).boundingBox()).y === b.y, JSON.stringify({ was: b, now: await visibleCards.nth(1).boundingBox() }));
     await page.mouse.up();
     check('let go over none, it eases back to its place', await until(async () => !((await visibleCards.nth(0).getAttribute('style')) || '').includes('translate')) &&
       (await switcher.locator('[data-group]').filter({ visible: true }).count()) === 0);
+    const home = async () => JSON.stringify(await visibleCards.nth(0).boundingBox());
+    check('and is a card of the grid again, where it was', await until(async () => (await visibleCards.nth(0).getAttribute('popover')) === null && (await home()) === JSON.stringify(a)), `${await home()} ${JSON.stringify(a)}`);
+  }
+  // A card past the grid's right edge leaves the screen; nothing scrolls sideways to it.
+  {
+    const c = await visibleCards.nth(1).boundingBox();
+    const y = c.y + c.height / 2;
+    await page.mouse.move(c.x + c.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.width / 2 + 40, y);
+    const out = (await visibleCards.nth(1).boundingBox()).x + c.width;
+    await page.mouse.wheel(200, 0);
+    await page.waitForTimeout(200);
+    const grid = await switcher.locator('.grid').evaluate((e) => ({ left: e.scrollLeft, bar: e.offsetHeight - e.clientHeight }));
+    check('a card past the right edge leaves the screen, the grid not scrolling to it nor showing a scrollbar', out > W && grid.left === 0 && grid.bar === 0, JSON.stringify({ out, ...grid }));
+    await page.waitForTimeout(200);
+    await page.mouse.up();
+    await until(async () => !((await visibleCards.nth(1).getAttribute('style')) || '').includes('translate'));
   }
   const [x, y2] = [Number(await visibleCards.nth(0).getAttribute('data-tab')), Number(await visibleCards.nth(1).getAttribute('data-tab'))];
   await dragCard(visibleCards.nth(0), visibleCards.nth(1));
@@ -1643,7 +1709,7 @@ const H = 915;
   check('the bar has a New tab button, between the address and the tab count', await plusButton.isVisible() &&
     (await plusButton.boundingBox()).x < (await tabsButton.boundingBox()).x);
   await plusButton.tap();
-  check('which makes a new tab and shows it', await until(async () => (await regions()).tabs.length === tabsBeforePlus + 1 && await newTabPage()));
+  check('which makes a new tab and shows it', await until(async () => (await regions()).tabs.length === tabsBeforePlus + 1 && await newTabTyping()));
   await field.tap();
   check('while the address is edited, it goes, and the field has its room', await until(async () => !(await plusButton.isVisible())));
   await shots('bar-editing');

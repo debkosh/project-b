@@ -56,6 +56,7 @@ func (a *App) registerActions(e engine.Engine) {
 	desktop := add("page.desktopSite", "Desktop site", func() { a.toggleDesktopSite(e) })
 	desktop.Enabled = func() bool { return desktopSiteable(a.Tabs.Active()) }
 	desktop.Checked = func() bool { return a.Tabs.Active().Desktop }
+	add("scan.code", "Scan QR code", a.scan).Absent = func() bool { return !a.System.CanScanCode() }
 	add("find.next", "Find Next", func() { a.finds.step(a.Tabs.Front(), true) }).Enabled = browsing
 	add("find.previous", "Find Previous", func() { a.finds.step(a.Tabs.Front(), false) }).Enabled = browsing
 	add("window.new", "New Window", func() { a.NewWindow("") })

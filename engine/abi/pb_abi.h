@@ -261,6 +261,8 @@ typedef enum PBEvent {
                                         // its app's badge, or a service worker's scope, i: 1
                                         // for a worker, i: the count, -1 for a badge with no
                                         // number, 0 for none
+  PB_EVENT_SILENT_PUSHES = 94,          // s: the origin of a site sent three pushes in a row
+                                        // that showed the person nothing
   PB_EVENT_PAGE_MESSAGE = 23,           // i: tab, s: the page's name ("settings",
                                         // "history", "bookmarks", "downloads", "report",
                                         // "welcome"), s: json, from the page of ours
@@ -446,6 +448,8 @@ typedef struct PBWindowLayout {
   // How the window's own parts (buttons, title bar) are drawn: 0 as the system is,
   // 1 light, 2 dark.
   int32_t theme;
+  // Whether Android's navigation bar is the frame's colour too, as its status bar is.
+  int32_t frame_bars;
 } PBWindowLayout;
 
 // Matches engine.WindowRequest. The first four do what pressing that window button does.
@@ -593,6 +597,13 @@ typedef struct PBEngineCalls {
   // "account", "phone", "key", "bluetoothOn", "bluetoothSettings", "retry") and its text,
   // a PIN or an account's index (docs/passkeys.md). The Mac only; nothing elsewhere.
   void (*answer_passkey)(int64_t dialog, const char* action, const char* text);
+  // Answers the QR code a computer's browser shows for a passkey on a phone: code is its
+  // text, and dialog Go's own number for it, below zero (docs/passkeys.md, A computer's QR
+  // code). What the computer asks comes as PB_EVENT_PASSKEY_STEP, key, ownMake and ownSign;
+  // computerEnded, with a reason, "offline" or "away", says the computer wasn't reached or
+  // went. answer_passkey answers with cancel, own, made, signed or ownFailed. No dialog is
+  // opened or closed for it. Android only; nothing elsewhere.
+  void (*answer_computer)(int64_t dialog, const char* code);
   // Finds text in a tab's page, a new search or the next match forward or back; the
   // counts come back through the FindReply hook with request.
   void (*find)(int64_t tab, int32_t request, const char* text, int forward, int find_next);
@@ -615,6 +626,10 @@ typedef struct PBEngineCalls {
   // be an earlier run's: it is looked for in each of the count workspaces, "" being the
   // profile's own storage. One closed or gone is ignored.
   void (*click_notification)(const char* id, const char* const* workspaces, size_t count);
+  // Ends the pushes of sites that may no longer notify, and connects to the push service when a
+  // site is still subscribed. Called when the start is over (docs/startup.md), and after that
+  // when a site's setting changes.
+  void (*check_pushes)(void);
   // Answers PB_EVENT_PERMISSION_REQUEST: a PBPermissionStatus for each of its kinds, in
   // their order. A request answered already, or whose page has gone, is ignored.
   void (*answer_permission)(uint32_t request, const int32_t* statuses, size_t count);
@@ -633,6 +648,9 @@ typedef struct PBEngineCalls {
   // Loads another page in the window in place of the one covering it, as create_window
   // names one. The tabs stay where its layout last put them.
   void (*set_window_page)(int64_t window, const char* page);
+  // On Linux, gives the window an app id of its own, by which the desktop shows it under an
+  // installed site's icon. Elsewhere it does nothing.
+  void (*set_window_app)(int64_t window, const char* app);
   void (*request_window)(int64_t window, int32_t request);  // PBWindowRequest
   // Puts the window's frame on screen there, y down from the top of the main screen.
   void (*set_window_bounds)(int64_t window, double x, double y, double w, double h);
@@ -829,6 +847,9 @@ typedef struct PBGoCalls {
   void (*start)(const PBEngineCalls* calls,
                 const char* blocked_hosts,
                 int skip_welcome);
+  // Opens the browser's window in a copy started for a push (--push), which has none, as a
+  // start would have: the person opened the app. Android's alone.
+  void (*open)(void);
   void (*stop)(void);
   void (*run_posted)(void);
 

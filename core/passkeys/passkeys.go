@@ -67,6 +67,10 @@ type Passkey struct {
 	DisplayName string
 	// Created is when it was made, Unix milliseconds.
 	Created int64
+	// ByCode says its site was told, as it was made, that a phone can bring it to another
+	// browser, so a computer offers its QR code for it (docs/passkeys.md, Passkeys already
+	// saved). One made before we told sites so has it false.
+	ByCode bool
 }
 
 // Manager is one profile's passkeys.
@@ -93,6 +97,9 @@ CREATE TABLE passkeys (
   key BLOB NOT NULL
 ) WITHOUT ROWID;
 CREATE INDEX passkeys_rp ON passkeys (rp_id)`)
+		return err
+	}, func(tx *store.Tx) error {
+		_, err := tx.Exec(`ALTER TABLE passkeys ADD COLUMN by_code INTEGER NOT NULL DEFAULT 0`)
 		return err
 	})
 	// Starting fresh makes a new profile key, which opens none of these rows.
@@ -173,7 +180,7 @@ type row struct {
 	key []byte // the private key, PKCS #8
 }
 
-const columns = `id, rp_id, created, user_handle, user_name, display_name, key`
+const columns = `id, rp_id, created, user_handle, user_name, display_name, key, by_code`
 
 // The sealed columns. Each seal binds the row's id and its site, so a value moved to
 // another row, or a row to another site, doesn't open.
@@ -198,8 +205,8 @@ func (m *Manager) put(tx *store.Tx, r row) error {
 			return err
 		}
 	}
-	_, err := tx.Exec(`INSERT OR REPLACE INTO passkeys (`+columns+`) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		id, r.RPID, r.Created, sealed[0], sealed[1], sealed[2], sealed[3])
+	_, err := tx.Exec(`INSERT OR REPLACE INTO passkeys (`+columns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, r.RPID, r.Created, sealed[0], sealed[1], sealed[2], sealed[3], r.ByCode)
 	return err
 }
 
@@ -208,7 +215,7 @@ func (m *Manager) scan(r interface{ Scan(...any) error }, withKey bool) (row, er
 	var out row
 	var id string
 	var handle, user, display, key []byte
-	if err := r.Scan(&id, &out.RPID, &out.Created, &handle, &user, &display, &key); err != nil {
+	if err := r.Scan(&id, &out.RPID, &out.Created, &handle, &user, &display, &key, &out.ByCode); err != nil {
 		return row{}, err
 	}
 	var err error
@@ -326,7 +333,7 @@ func (m *Manager) Make(ctx context.Context, asked bool, rpID string, user User, 
 	}
 	id = make([]byte, 16)
 	rand.Read(id)
-	made := row{Passkey: Passkey{ID: id, RPID: rpID, UserHandle: user.Handle, UserName: user.Name, DisplayName: user.DisplayName, Created: store.Now()}, key: der}
+	made := row{Passkey: Passkey{ID: id, RPID: rpID, UserHandle: user.Handle, UserName: user.Name, DisplayName: user.DisplayName, Created: store.Now(), ByCode: true}, key: der}
 	err = m.sealed(ctx, asked, func(tx *store.Tx) error { return m.put(tx, made) })
 	if err != nil {
 		return nil, nil, err

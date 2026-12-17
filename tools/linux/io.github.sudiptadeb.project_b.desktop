@@ -2,7 +2,7 @@
 Type=Application
 Name=Project B
 Exec=project-b %U
-Icon=io.github.sudiptadeb.project-b
+Icon=io.github.sudiptadeb.project_b
 Categories=Network;WebBrowser;
 MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;
-StartupWMClass=io.github.sudiptadeb.project-b
+StartupWMClass=io.github.sudiptadeb.project_b

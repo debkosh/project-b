@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -35,6 +36,9 @@ func (s *System) CopySecret(text string) {
 	}
 	writeClipboard(text)
 }
+
+// CopiedText is none: only a phone's shells ask for it.
+func (s *System) CopiedText(bool) (string, bool) { return "", false }
 
 // DefaultBrowserLive is false in the Flatpak: its permission to read mimeapps.list mounts the
 // file as it was when the sandbox started, so a change the desktop's settings make meanwhile,
@@ -72,6 +76,26 @@ func (s *System) verifyPerson(id int32, _ system.PersonCheck) {
 }
 
 func (s *System) cancelPerson(int32) {}
+
+// CanUseSecurityKey: a key is a /dev/hidraw device, and the Flatpak has those only with all
+// devices, which our manifest doesn't ask for and a person can give it (flatpak override
+// --device=all). Flatpak writes what this run was given in /.flatpak-info; there is no such
+// file outside a Flatpak, where nothing stands between the app and a key.
+func (s *System) CanUseSecurityKey() bool {
+	info, err := os.ReadFile("/.flatpak-info")
+	return err != nil || allDevices(string(info))
+}
+
+// allDevices is whether info, a Flatpak's /.flatpak-info, gives the app all devices, as
+// "devices=dri;all;".
+func allDevices(info string) bool {
+	for _, line := range strings.Split(info, "\n") {
+		if list, ok := strings.CutPrefix(line, "devices="); ok {
+			return slices.Contains(strings.Split(list, ";"), "all")
+		}
+	}
+	return false
+}
 
 // SetDockColor and OpenFullDiskAccess are the Mac's: nothing on Linux.
 func (s *System) SetDockColor(string) {}
@@ -112,3 +136,7 @@ func DownloadsDir(home string) string { return filepath.Join(home, "Downloads") 
 func (s *System) CanScanCode() bool { return false }
 
 func (s *System) scanCode(id int32, _ string) { s.scanned(id, "", false) }
+
+func (s *System) scanCodes(string) {}
+
+func (s *System) askBluetooth(id int32) { s.bluetoothAnswered(id, system.BluetoothRefused) }

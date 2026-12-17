@@ -9,6 +9,7 @@ int main(int argc, const char** argv) {
   static const PBGoCalls go = {
       .copy_dir = PBCopyDir,
       .start = PBStart,
+      .open = PBOpen,
       .stop = PBStop,
       .run_posted = PBRunPosted,
       .hook = PBHook,

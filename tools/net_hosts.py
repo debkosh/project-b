@@ -57,6 +57,8 @@ ALLOWED = [
 # (drive_first_app writes NNN-<part>.json): sites it loads on purpose.
 PART_ALLOWED = {
     "secure_dns_checks": [("google.com", "the part loads it and checks the test's DoH server was asked")],
+    "push_checks": [("android.clients.google.com", "registers this copy with Google's push service, and makes and ends a site's subscription"),
+                    ("mtalk.google.com", "the connection the pushes of subscribed sites come on")],
     "web_store_checks": [("lh3.googleusercontent.com", "the item's icon, which the browser fetches for the install prompt")],
 }
 # drive_extensions' test ad (its AD_URL), which a part's test page asks for to see the blocker

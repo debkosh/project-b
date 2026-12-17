@@ -1,10 +1,18 @@
 package dev.projectb.browser;
 
 import android.app.KeyguardManager;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.le.AdvertiseCallback;
+import android.bluetooth.le.AdvertiseData;
+import android.bluetooth.le.AdvertiseSettings;
+import android.bluetooth.le.BluetoothLeAdvertiser;
+import android.os.ParcelUuid;
 import android.util.Base64;
 import android.util.LongSparseArray;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.Log;
 import org.chromium.blink.mojom.AuthenticationExtensionsClientOutputs;
 import org.chromium.blink.mojom.Authenticator;
 import org.chromium.blink.mojom.AuthenticatorAttachment;
@@ -56,6 +64,7 @@ import java.security.NoSuchAlgorithmException;
 final class Passkeys implements Authenticator {
     // The COSE algorithm of the keys Go makes: ES256.
     private static final int ES256 = -7;
+    private static final String TAG = "pb.passkeys";
 
     // The requests Go knows of, by its id. Main thread.
     private static final LongSparseArray<Passkeys> sRequests = new LongSparseArray<>();
@@ -342,6 +351,66 @@ final class Passkeys implements Authenticator {
         }
     }
 
+    /**
+     * Sends the Bluetooth signal a computer close by waits for after its QR code is read
+     * (docs/passkeys.md, How it works): the standard's service, 0xfff9, with the engine's 20
+     * bytes. Returns what stops it, or null where the phone can't send one.
+     */
+    @CalledByNative
+    private static Object startSignal(byte[] payload) {
+        BluetoothManager bluetooth =
+                ContextUtils.getApplicationContext().getSystemService(BluetoothManager.class);
+        BluetoothAdapter adapter = bluetooth == null ? null : bluetooth.getAdapter();
+        BluetoothLeAdvertiser sender = adapter == null ? null : adapter.getBluetoothLeAdvertiser();
+        if (sender == null) {
+            Log.w(TAG, "No Bluetooth signal: this phone can't send one now");
+            return null;
+        }
+        ParcelUuid service = ParcelUuid.fromString("0000fff9-0000-1000-8000-00805f9b34fb");
+        AdvertiseSettings settings =
+                new AdvertiseSettings.Builder()
+                        .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+                        .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
+                        .setConnectable(false)
+                        .build();
+        AdvertiseData data =
+                new AdvertiseData.Builder()
+                        .addServiceUuid(service)
+                        .addServiceData(service, payload)
+                        .build();
+        AdvertiseCallback signal =
+                new AdvertiseCallback() {
+                    @Override
+                    public void onStartFailure(int code) {
+                        Log.w(TAG, "No Bluetooth signal: Android's error %d", code);
+                    }
+                };
+        try {
+            sender.startAdvertising(settings, data, signal);
+        } catch (SecurityException e) {
+            // Nearby devices was taken back since Go asked for it.
+            Log.w(TAG, "No Bluetooth signal: not allowed");
+            return null;
+        }
+        return signal;
+    }
+
+    @CalledByNative
+    private static void stopSignal(Object signal) {
+        BluetoothAdapter adapter =
+                ContextUtils.getApplicationContext()
+                        .getSystemService(BluetoothManager.class)
+                        .getAdapter();
+        // None once Bluetooth is off, which stopped it.
+        BluetoothLeAdvertiser sender = adapter.getBluetoothLeAdvertiser();
+        if (sender == null) return;
+        try {
+            sender.stopAdvertising((AdvertiseCallback) signal);
+        } catch (SecurityException e) {
+            Log.w(TAG, "The Bluetooth signal wasn't stopped: not allowed");
+        }
+    }
+
     private CommonCredentialInfo info(JSONObject from) throws JSONException {
         CommonCredentialInfo info = new CommonCredentialInfo();
         info.rawId = decode(from, "credentialId");
@@ -356,7 +425,8 @@ final class Passkeys implements Authenticator {
         r.info = info(from);
         r.authenticatorAttachment = AuthenticatorAttachment.PLATFORM;
         r.attestationObject = decode(from, "attestationObject");
-        r.transports = new int[] {AuthenticatorTransport.INTERNAL};
+        // By a QR code too, as on the Mac (docs/passkeys.md, Passkeys already saved).
+        r.transports = new int[] {AuthenticatorTransport.HYBRID, AuthenticatorTransport.INTERNAL};
         r.publicKeyDer = decode(from, "publicKey");
         r.publicKeyAlgo = ES256;
         r.echoCredProps = mEchoCredProps;

@@ -50,8 +50,17 @@ func New(appID string, failed func(error)) Launchers {
 	return m
 }
 
-func (m *mac) Set(e Entry)      { m.jobs <- func() error { return m.set(e) } }
+func (m *mac) Set(e Entry, answered func(Answer)) {
+	m.jobs <- func() error { return m.set(e) }
+	answered(Added)
+}
 func (m *mac) Remove(id string) { m.jobs <- func() error { return m.remove(id) } }
+
+// OnOpened: an entry starts the app with its Args.
+func (m *mac) OnOpened(func(string)) {}
+
+func (m *mac) Window(string) string   { return "" }
+func (m *mac) SetBadge(string, int64) {}
 
 func (m *mac) bundleID(id string) string { return m.appID + ".app." + id }
 

@@ -4,6 +4,8 @@
 #   tools/test.sh mock      Go's own tests, and the shells in a browser on the mock engine:
 #                           the contract every shell keeps, and each one's own tests.
 #                           Needs Go and `npm install`. No Chromium build, runs anywhere.
+#   tools/test.sh engine    The engine's own C++ tests. Needs them built:
+#                           TARGETS=project_b/engine:computer_request_test tools/build.sh
 #   tools/test.sh app       The real app through its driver and through ChromeDriver.
 #                           Needs the build, or PB_BIN, and ChromeDriver. No display.
 #   tools/test.sh quit      The real app downloads a file and quits, and must end cleanly.
@@ -188,6 +190,7 @@ mock() {
     run "a download of a file the list has already asks first, in every shell" node shell/e2e/download-again.cjs
     run "a passkey request's steps, on every desktop shell" node shell/e2e/passkeys.cjs
     run "Settings' Passkeys, on the mock engine" node shell/e2e/passkey-settings.cjs
+    run "Scan QR code on a phone, and a computer's passkey request in its sheet, in the Mobile shell on the mock engine" node shell/e2e/scan-mobile.cjs
     run "installed sites: the question, an app's window and Settings' Apps, on the mock engine" node shell/e2e/web-apps.cjs
     run "Settings' Passwords, on the mock engine" node shell/e2e/password-settings.cjs
     run "filling a saved login, in the Standard shell on the mock engine" node shell/e2e/password-fill.cjs
@@ -207,6 +210,12 @@ mock() {
     run "extensions on the mock engine" node shell/e2e/extensions.cjs
 }
 
+engine() {
+    local test=chromium/src/out/pb/computer_request_test
+    [ -x "$test" ] || cannot engine "no $test. Build it: TARGETS=project_b/engine:computer_request_test tools/build.sh"
+    run "a computer's passkey request, from its QR code to its answer (engine/browser/computer_request.cc)" "$test" --test-launcher-print-test-stdio=always --single-process-tests
+}
+
 app() {
     need_app app
     need_driver app
@@ -215,6 +224,8 @@ app() {
     run "the real app through ChromeDriver" python3 tools/drive_chromedriver.py
     # It puts an app of its own in ~/Applications, and takes it away.
     [ "$(uname)" != Darwin ] || run "a site installed as an app" env PB_BIN="$BIN" python3 tools/check_web_apps.py
+    # Real pushes, through Google's service.
+    [ "$(uname)" != Darwin ] || run "pushes to a site" env PB_BIN="$BIN" python3 tools/check_push.py
     if built extensions; then
         run "extensions in the real app" env PB_BIN="$BIN" python3 tools/drive_extensions.py
     else
@@ -289,8 +300,8 @@ android() {
 for group in "$@"; do
     GROUP=$group
     case $group in
-        mock | app | quit | basics | screen | vm | android) $group ;;
-        *) echo "no group called $group: mock, app, quit, basics, screen, vm or android" >&2; exit 2 ;;
+        mock | engine | app | quit | basics | screen | vm | android) $group ;;
+        *) echo "no group called $group: mock, engine, app, quit, basics, screen, vm or android" >&2; exit 2 ;;
     esac
 done
 echo "$SUMMARY"

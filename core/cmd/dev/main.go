@@ -27,8 +27,10 @@ import (
 	"time"
 
 	"github.com/debkosh/project-b/browserdata"
+	"github.com/debkosh/project-b/oskit/launcher"
 
 	"projectb/app"
+	"projectb/commands"
 	"projectb/engine"
 	"projectb/flags"
 	"projectb/keys"
@@ -93,6 +95,9 @@ func main() {
 	later.Wait = 0
 	// As on Android, the window's size picks the shell (docs/large-screens.md).
 	shells.OnAndroid = *platform == "android"
+	if *platform == "android" {
+		commands.OS = "android" // So the menu has Android's own entries (commands.Node's Only).
+	}
 	var syncSrv *syncServer
 	if *withSyncServer {
 		syncSrv = startSyncServer(filepath.Join(filepath.Dir(*profile), "sync-server.db"))
@@ -132,12 +137,10 @@ func main() {
 	// mediaOS fire refuses them.
 	if *platform == "android" {
 		sys.SetMediaOS("android")
-		sys.Launchers.SetNone(true) // No icons for installed sites yet (oskit/launcher).
 	} else if *platform != "linux" {
 		sys.SetMediaOS("macos")
 	}
 	if *platform == "linux" {
-		sys.Launchers.SetNone(true)      // Nor has Linux icons for installed sites yet.
 		sys.SetDesktop("gnome")          // The desktop the Linux pages' words are checked on.
 		sys.SetDefaultBrowserStale(true) // As the Flatpak, it reads the default at start.
 		sys.SetPersonCheck(false)        // Linux has no check of the person.
@@ -337,6 +340,26 @@ func main() {
 			sys.SetScanner(r.FormValue("value"))
 			return
 		}
+		// The text copied, for Paste and go, here or in another app; none for an empty clipboard.
+		if kind := r.FormValue("kind"); kind == "clipboard" || kind == "clipboardTheirs" {
+			sys.SetCopiedText(r.FormValue("value"), kind == "clipboardTheirs")
+			return
+		}
+		// A press on what the open scanner says of the code it read, main or other; and how
+		// the OS answers about Bluetooth: on, refused or off.
+		if r.FormValue("kind") == "scanPress" {
+			sys.PressScan(r.FormValue("value") == "other")
+			return
+		}
+		if r.FormValue("kind") == "bluetooth" {
+			sys.SetBluetooth(map[string]system.Bluetooth{"refused": system.BluetoothRefused, "off": system.BluetoothOff, "none": system.BluetoothNone}[r.FormValue("value")])
+			return
+		}
+		// Whether the app can see a security key: none for no, as in the Flatpak.
+		if r.FormValue("kind") == "securityKey" {
+			sys.SetSecurityKey(r.FormValue("value") != "none")
+			return
+		}
 		if r.FormValue("kind") == "personCheck" {
 			verdicts := map[string]system.Verdict{"verified": system.Verified, "denied": system.Denied, "noScreenLock": system.NoScreenLock}
 			switch what, verdict, _ := strings.Cut(r.FormValue("value"), " "); what {
@@ -348,6 +371,22 @@ func main() {
 			default:
 				sys.SetVerdict(verdicts[what])
 			}
+			return
+		}
+		// A tap on an icon of the Home screen: an installed site's by its id, or with none the
+		// app's own.
+		if r.FormValue("kind") == "icon" {
+			if id := r.FormValue("value"); id != "" {
+				e.Post(func() { sys.Launchers.Open(id) })
+			} else {
+				sys.Reopen()
+			}
+			return
+		}
+		// What becomes of the next installed sites' icons: "added", "turnedDown" or "refused", as
+		// a Linux desktop answers (oskit/launcher).
+		if r.FormValue("kind") == "iconAnswer" {
+			sys.Launchers.SetAnswer(map[string]launcher.Answer{"turnedDown": launcher.TurnedDown, "refused": launcher.Refused}[r.FormValue("value")])
 			return
 		}
 		// The OS's own camera, microphone and notifications permission, which the mock system plays: "refuse"
@@ -450,7 +489,7 @@ func main() {
 			close(done)
 		})
 		<-done
-		out := map[string]any{"tabs": goTabs, "active": active, "settings": settings, "prepared": prepared, "report": report, "regions": shell, "drag": drag, "bounds": mockengine.Page(l), "visible": append([]engine.VisibleTab{}, l.Tabs...), "closed": e.Closed(win), "quit": e.Quit(), "windows": e.Windows(), "hidden": e.Hidden(win), "windowColor": l.FrameColor, "shownColor": e.ShownColor(), "frameWidth": l.FrameWidth, "page": e.PageOf(win), "shell": e.PageOf(win).Shell(), "focused": e.Focused(), "focusWaiting": e.FocusWaiting(win), "leftApp": e.Left(), "dock": sys.DockColor(), "dockBadge": sys.DockBadge(), "opened": opened.Load(), "menu": e.Menu(), "edits": e.Edits(), "permissions": e.PermissionAnswers(), "notifications": sys.Notifications(), "notificationsAllowed": sys.NotificationsAllowed(), "clipboard": e.Clipboard(), "secretCopied": sys.Secret(), "openedFiles": sys.Opened(), "shown": sys.Shown(), "dialogAnswers": e.DialogAnswers(), "passkeyAnswers": e.PasskeyAnswers(), "dateSettings": sys.DateSettingsOpened(), "personChecks": sys.Checks(), "personChecksCancelled": sys.CancelledChecks(), "window": e.Reported(win), "shared": e.Shared(), "deleted": e.Deleted(), "sharedText": e.SharedText(), "copiedImage": e.CopiedImage(), "savedImages": e.SavedImages(), "published": e.Published(), "findsStopped": e.FindsStopped()}
+		out := map[string]any{"tabs": goTabs, "active": active, "settings": settings, "prepared": prepared, "report": report, "regions": shell, "drag": drag, "bounds": mockengine.Page(l), "visible": append([]engine.VisibleTab{}, l.Tabs...), "closed": e.Closed(win), "quit": e.Quit(), "windows": e.Windows(), "hidden": e.Hidden(win), "windowColor": l.FrameColor, "shownColor": e.ShownColor(), "frameWidth": l.FrameWidth, "page": e.PageOf(win), "shell": e.PageOf(win).Shell(), "focused": e.Focused(), "focusWaiting": e.FocusWaiting(win), "leftApp": e.Left(), "dock": sys.DockColor(), "dockBadge": sys.DockBadge(), "opened": opened.Load(), "menu": e.Menu(), "edits": e.Edits(), "permissions": e.PermissionAnswers(), "notifications": sys.Notifications(), "notificationsAllowed": sys.NotificationsAllowed(), "clipboard": e.Clipboard(), "secretCopied": sys.Secret(), "scanPanel": sys.ScanPanel(), "openedFiles": sys.Opened(), "shown": sys.Shown(), "dialogAnswers": e.DialogAnswers(), "passkeyAnswers": e.PasskeyAnswers(), "dateSettings": sys.DateSettingsOpened(), "personChecks": sys.Checks(), "personChecksCancelled": sys.CancelledChecks(), "window": e.Reported(win), "shared": e.Shared(), "deleted": e.Deleted(), "sharedText": e.SharedText(), "copiedImage": e.CopiedImage(), "savedImages": e.SavedImages(), "published": e.Published(), "findsStopped": e.FindsStopped()}
 		// What Go sent to page scripts: each {world, tab, frame, document, kind, payload}.
 		sent := []map[string]any{}
 		for _, s := range e.PagesSent() {

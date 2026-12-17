@@ -70,15 +70,15 @@ func TestOpenAndReveal(t *testing.T) {
 
 func TestDefaultApp(t *testing.T) {
 	list := `[Added Associations]
-x-scheme-handler/https=io.github.sudiptadeb.project-b.desktop;
+x-scheme-handler/https=io.github.sudiptadeb.project_b.desktop;
 
 [Default Applications]
 text/html=firefox.desktop
-x-scheme-handler/https = io.github.sudiptadeb.project-b.desktop;firefox.desktop;
+x-scheme-handler/https = io.github.sudiptadeb.project_b.desktop;firefox.desktop;
 x-scheme-handler/http=firefox.desktop;
 `
 	for mime, want := range map[string]string{
-		"x-scheme-handler/https": "io.github.sudiptadeb.project-b.desktop",
+		"x-scheme-handler/https": "io.github.sudiptadeb.project_b.desktop",
 		"x-scheme-handler/http":  "firefox.desktop",
 		"text/html":              "firefox.desktop",
 		"x-scheme-handler/ftp":   "",

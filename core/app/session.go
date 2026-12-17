@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	"projectb/commands"
@@ -143,7 +144,7 @@ func (a *App) keepSession(e engine.Engine) {
 		}
 	})
 	a.Tabs.OnClosedAt(func(t tabs.Tab, w engine.WindowID, index int) {
-		if a.quitting || t.Page != "" || a.Tabs.AppIn(w) != "" {
+		if a.quitting || t.Page != "" || !slices.Contains(a.Tabs.BrowserWindows(), w) {
 			return
 		}
 		st := sessionTab(t)

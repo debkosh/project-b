@@ -66,8 +66,10 @@
 #else
 #include "project_b/engine/browser/passkeys.h"
 #endif
+#include "project_b/engine/browser/push.h"
 #include "project_b/engine/browser/secure_dns.h"
 #include "project_b/engine/browser/shell_page.h"
+#include "project_b/engine/browser/storage_scope.h"
 #if BUILDFLAG(IS_MAC)
 #include "project_b/engine/browser/mac_app.h"
 #endif
@@ -108,11 +110,6 @@ std::string NativeShellId(const std::string& page) {
 #endif
 
 Engine* g_engine = nullptr;
-
-// Every workspace's partition is in this domain of the profile's context, named by the
-// workspace's id and kept on disk, in chromium/Storage/ext/workspace/ in the profile's
-// folder.
-constexpr char kWorkspaceDomain[] = "workspace";
 
 // What erasing a workspace takes: everything a site keeps in a partition, and the cache.
 // The two left out change how the rest is removed, not what.
@@ -170,12 +167,6 @@ class Eraser : public content::BrowsingDataRemover::Observer {
                           content::BrowsingDataRemover::Observer>
       observation_{this};
 };
-
-content::StoragePartitionConfig PartitionOf(content::BrowserContext* context,
-                                            const std::string& workspace) {
-  return content::StoragePartitionConfig::Create(
-      context, kWorkspaceDomain, workspace, /*in_memory=*/false);
-}
 
 // Every call from Go except post_wakeup must already be on the main thread.
 void CheckMainThread() {
@@ -416,6 +407,13 @@ void CallAnswerSignIn(int64_t dialog, int ok, const char* username, const char* 
   Dialogs::Get()->AnswerSignIn(dialog, ok, username, password);
 }
 
+void CallAnswerComputer(int64_t dialog, const char* code) {
+  CheckMainThread();
+#if BUILDFLAG(IS_ANDROID)
+  AnswerComputer(g_engine->browser_context(), dialog, code);
+#endif
+}
+
 void CallAnswerPasskey(int64_t dialog, const char* action, const char* text) {
   CheckMainThread();
 #if BUILDFLAG(IS_ANDROID)
@@ -435,6 +433,13 @@ void CallExitPageFullScreen(int64_t tab) {
 void CallClickNotification(const char* id, const char* const* workspaces, size_t count) {
   CheckMainThread();
   g_engine->ClickNotification(id, ListOf(workspaces, count));
+}
+
+void CallCheckPushes() {
+  CheckMainThread();
+  if (content::BrowserContext* profile = g_engine->browser_context()) {
+    static_cast<Push*>(profile->GetPushMessagingService())->Check();
+  }
 }
 
 void CallAnswerPermission(uint32_t request, const int32_t* statuses, size_t count) {
@@ -527,6 +532,7 @@ Window::Layout LayoutOf(const PBWindowLayout* l,
       .page_rgb = static_cast<uint32_t>(l->page_rgb),
       .page_rgb_dark = static_cast<uint32_t>(l->page_rgb_dark),
       .theme = l->theme,
+      .frame_bars = l->frame_bars != 0,
   };
   layout.regions.reserve(region_count);
   for (size_t i = 0; i < region_count; i++) {
@@ -569,6 +575,13 @@ void CallCreateWindow(int64_t window,
 void CallSetWindowPage(int64_t window, const char* page) {
   CheckMainThread();
   g_engine->SetWindowPage(window, page);
+}
+
+void CallSetWindowApp(int64_t window, const char* app) {
+  CheckMainThread();
+#if BUILDFLAG(IS_LINUX)
+  g_engine->SetWindowApp(window, app);
+#endif
 }
 
 void CallSetWindowLayout(int64_t window,
@@ -883,15 +896,18 @@ const PBEngineCalls* Engine::Calls() {
       .answer_dialog = CallAnswerDialog,
       .answer_sign_in = CallAnswerSignIn,
       .answer_passkey = CallAnswerPasskey,
+      .answer_computer = CallAnswerComputer,
       .find = CallFind,
       .stop_finding = CallStopFinding,
       .print = CallPrint,
       .capture_thumbnail = CallCaptureThumbnail,
       .exit_page_full_screen = CallExitPageFullScreen,
       .click_notification = CallClickNotification,
+      .check_pushes = CallCheckPushes,
       .answer_permission = CallAnswerPermission,
       .create_window = CallCreateWindow,
       .set_window_page = CallSetWindowPage,
+      .set_window_app = CallSetWindowApp,
       .request_window = CallRequestWindow,
       .set_window_bounds = CallSetWindowBounds,
       .set_window_mode = CallSetWindowMode,
@@ -1267,6 +1283,12 @@ void Engine::QuitNow() {
   quit_.Run();
 }
 
+#if BUILDFLAG(IS_LINUX)
+void Engine::SetWindowApp(int64_t window, const std::string& app) {
+  this->window(window)->window->SetAppId(app);
+}
+#endif
+
 void Engine::SetWindowPage(int64_t window, const std::string& page) {
   AppWindow* w = this->window(window);
 #if BUILDFLAG(IS_ANDROID)
@@ -1336,7 +1358,7 @@ PageTab* Engine::CreateTab(const std::string& workspace, bool empty) {
   }
   if (!workspace.empty()) {
     params.site_instance = content::SiteInstance::CreateForFixedStoragePartition(
-        browser_context_, GURL(), PartitionOf(browser_context_, workspace));
+        browser_context_, GURL(), WorkspacePartition(browser_context_, workspace));
   }
   params.initially_hidden = true;
   return Add(content::WebContents::Create(params), workspace);
@@ -1355,11 +1377,7 @@ PageTab* Engine::AdoptTab(std::unique_ptr<content::WebContents> contents) {
 }
 
 std::string Engine::WorkspaceOf(content::SiteInstance* site) const {
-  const content::StoragePartitionConfig& partition =
-      browser_context_->GetStoragePartition(site)->GetConfig();
-  return partition.partition_domain() == kWorkspaceDomain
-             ? partition.partition_name()
-             : std::string();
+  return project_b::WorkspaceOf(browser_context_->GetStoragePartition(site)->GetConfig());
 }
 
 void Engine::SetFirstWorkspace(const std::string& workspace) {
@@ -1385,7 +1403,7 @@ content::StoragePartition* Engine::PartitionFor(const std::string& workspace) {
   }
   return workspace.empty() ? browser_context_->GetDefaultStoragePartition()
                            : browser_context_->GetStoragePartition(
-                                 PartitionOf(browser_context_, workspace));
+                                 WorkspacePartition(browser_context_, workspace));
 }
 
 void Engine::ClickNotification(const std::string& id,
@@ -1416,7 +1434,7 @@ void Engine::Erase(const std::string& workspace,
     filter->AddRegisterableDomain(site);
   }
   if (!workspace.empty()) {
-    filter->SetStoragePartitionConfig(PartitionOf(browser_context_, workspace));
+    filter->SetStoragePartitionConfig(WorkspacePartition(browser_context_, workspace));
   }
   content::BrowsingDataRemover* remover =
       browser_context_->GetBrowsingDataRemover();

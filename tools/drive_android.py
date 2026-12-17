@@ -222,8 +222,8 @@ class Server(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
-        if path == "/notify-worker.js":
-            data = ALERTS_WORKER.encode()
+        if path in ("/notify-worker.js", "/push-worker.js"):
+            data = (ALERTS_WORKER if path == "/notify-worker.js" else PUSH_WORKER).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/javascript")
             self.send_header("Content-Length", str(len(data)))
@@ -346,6 +346,15 @@ class Server(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return
         body = PAGES.get(path)
+        # A web app manifest goes as it is: HTML before it, and it isn't JSON.
+        if path.endswith(".json") and body:
+            data = body.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/manifest+json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         head = "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
         data = (head + (body or "")).encode()
         self.send_response(200 if body else 404)
@@ -392,6 +401,15 @@ PAGES["/switches"] = ("<title>Switches</title><h1>Switches</h1>"
                       "<p><label><input type=checkbox role=switch checked> Wrapped</label></p>"
                       "<p><span id=lb>By id</span> <button role=switch aria-checked=false aria-labelledby=lb>y</button></p>"
                       "<p><label for=f>Field</label> <input id=f></p>")
+# A site that offers itself for the Home screen (docs/web-apps.md), its colour a light one, which
+# the status bar's icons must be dark on. Its page has a link within it, one to a new tab and one
+# to another site, each a third of the screen.
+PAGES["/recipes.json"] = json.dumps({"name": "Recipes", "start_url": "/recipes", "scope": "/recipes", "display": "standalone", "theme_color": "#f2c14e",
+                                     "icons": [{"src": "/pic/icon.png", "sizes": "512x512", "type": "image/png"}]})
+PAGES["/recipes"] = ("<title>Recipes</title><link rel=manifest href=/recipes.json><style>body{margin:0;font-size:28px}a{display:block;height:30vh}</style>"
+                     "<a href=/recipes/soup>soup</a><a href=/b target=_blank>blog</a><a href='http://127.0.0.1:{port}/recipes-signin'>sign in</a>")
+PAGES["/recipes/soup"] = "<title>Soup</title><h1>the soup page</h1>"
+PAGES["/recipes-signin"] = "<title>Sign in</title><h1>the sign-in page</h1>"
 # Pop-ups (docs/site-features.md, Pop-ups): one the page opens on its own as it loads, and one
 # a tap opens.
 PAGES["/popups"] = ("<title>Popups</title><button id=tap style='display:block;width:100%;height:40vh;font-size:40px'>tap to open</button><script>"
@@ -476,6 +494,19 @@ PAGES["/note-opened"] = ("<title>Alert page</title><h1>Opened by the alert</h1>"
                          "<script>fetch('/said?opened-in=' + (localStorage.who || 'Main'))</script>")
 ALERTS_WORKER = ("addEventListener('notificationclick', (e) => { e.notification.close();"
                  "e.waitUntil(clients.openWindow('/note-opened').then((w) => fetch('/said?opened=' + !!w), (x) => fetch('/said?opened=' + x.name))); });")
+# A site's pushes (pushes): its page subscribes with the run's key, in KEY's place. Its worker tells the
+# site as it begins, works as long as it is told, and shows a notification unless told not to. Its
+# scope is its own: with page_notifications' worker in charge of the same one, the first push went
+# to that worker, which ignores it.
+PUSH_PAGE = ("<title>Pushes</title><button id=c style='position:fixed;inset:0;width:100%;height:100%;font-size:40px'>push</button><script>"
+                  "c.onclick = async () => { let v; try { await Notification.requestPermission();"
+                  "await navigator.serviceWorker.register('/push-worker.js', {scope: '/push'}); const r = await navigator.serviceWorker.ready;"
+                  "v = JSON.stringify(await r.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: 'KEY'}));"
+                  "} catch (e) { v = 'failed: ' + e; } fetch('/said?push=' + encodeURIComponent(v)); };</script>")
+PUSH_WORKER = ("onpush = (e) => e.waitUntil((async () => { const m = e.data.json(); await fetch('/said?begun=' + m.text);"
+               "await new Promise((r) => setTimeout(r, m.work));"
+               "if (!m.silent) await registration.showNotification('Push', {body: m.text, tag: m.text}); await fetch('/said?got=' + m.text + '&online=' + navigator.onLine); })());"
+               "onnotificationclick = (e) => { e.notification.close(); e.waitUntil(clients.openWindow('/note-opened')); };")
 
 
 # A page that fills the screen at a tap, as a video's full screen does, and says when it has
@@ -508,6 +539,7 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 PORT = server.server_port
 BASE = "localhost:%d" % PORT
 PAGES["/phone"] = PAGES["/phone"].replace("{port}", str(PORT))
+PAGES["/recipes"] = PAGES["/recipes"].replace("{port}", str(PORT))
 
 
 # Every adb call has a time limit: one screencap that never returned held a run for seven
@@ -715,6 +747,48 @@ def menu(label):
         last = now
         time.sleep(0.15)
     press(label)
+
+
+def keyboard_away():
+    """Puts away the keyboard a new tab the person asked for brings up, as Back does, for what
+    is under it."""
+    until(keyboard_shown, 10)
+    key(4)
+    until(lambda: not keyboard_shown(), 5)
+
+
+def new_tab():
+    """A new tab from the menu, its page whole: its address has the keyboard, put away."""
+    menu("New Tab")
+    keyboard_away()
+
+
+def copy_link():
+    """Copy link, in the sheet shown, and the system's own card for what was copied gone: from
+    Android 13 it lies over the bar at the foot for some seconds, and a hold there went to its
+    Quick Share."""
+    tap(middle(see_named("shell", "Copy link")))
+    until(lambda: named("shell", "Copy link") is None, 5)
+    card = lambda: "ClipboardOverlay" in adb("shell", "dumpsys", "window", "windows")
+    if until(card, 3):
+        until(lambda: not card(), 20)
+
+
+def said(part, *words):
+    """The first node in a part whose label or text has every one of words: a row of two lines
+    is one name to Android, put together its own way in each shell."""
+    has = lambda t: all(w in (t or "") for w in words)
+    return first(lambda: find(part, label=has), lambda: find(part, text=has))
+
+
+def tabs_page_field():
+    """The Tabs page's field in the bar, or None: the one field there, beside the page's Grid
+    button. Its name is checked where uiautomator gives a web field's, from Android 16 on."""
+    field = find("shell", kind=FIELD)
+    if field is None or named("shell", "Grid") is None:
+        return None
+    told = any("Search tabs or visit a site" in v for v in field.attrib.values())
+    return field if told or int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0) < 36 else None
 
 
 def host(address):
@@ -979,10 +1053,13 @@ def browsing():
           repr(history_title(url("/b"))))
 
     # Tabs: New Tab is in the menu, the count opens the switcher, a card per tab. A new tab
-    # shows the new tab page with the keyboard down (docs/daily-driver.md, A new tab).
+    # asked for shows the new tab page, its address focused and the keyboard up
+    # (docs/daily-driver.md, A new tab).
     menu("New Tab")
     see("shell", text="Frequently visited")
-    check("a new tab shows the new tab page, the keyboard down", find("shell", kind=FIELD, focused="true") is None)
+    check("a new tab shows the new tab page, its address focused and the keyboard up",
+          until(lambda: keyboard_shown() and find("shell", kind=FIELD, focused="true") is not None, 10) is True)
+    shot("06a-new-tab")
     go(BASE + "/c")
     check("New Tab in the menu opens a tab", asked("/c"))
     press("Tabs")
@@ -1177,7 +1254,7 @@ def mobile_shell():
         time.sleep(1)
         shot("30-page-" + scheme)
         press("Tabs")
-        see("shell", label="New Tab")
+        until(tabs_page_field)
         shot("31-switcher-" + scheme)
         key(4)
         press("Menu")
@@ -1407,7 +1484,7 @@ def folder_hold():
         use_shell(shell)
         try:
             launch()
-            menu("New Tab")
+            new_tab()
             folders = lambda: {id: (parent, title) for id, parent, title in store_rows("SELECT id, parent, title FROM bookmarks WHERE kind = 'folder'")}
             rows = lambda *names: all(named("shell", n) is not None for n in names)
             places = lambda: [n.get("content-desc") or n.get("text") for n in (lambda v: v.iter("node") if v is not None else ())(screen_parts().get("shell"))
@@ -1432,7 +1509,7 @@ def folder_hold():
             check(shell + ": Open all opens its bookmarks, the first here and the rest behind it, in no group",
                   asked("/a") and asked("/b") and until(lambda: find("page", label="to b")) is not None
                   and find("shell", label=lambda l: (l or "").startswith("Group ")) is None, str(served))
-            menu("New Tab")
+            new_tab()
             long_press(middle(see_named("shell", "Reading")))
             served.clear()
             tap(middle(see_named("shell", "Open all in a group")))
@@ -1440,7 +1517,7 @@ def folder_hold():
             check(shell + ": Open all in a group opens them in a group named after the folder",
                   asked("/a") and asked("/b") and until(group) is not None, "%s; the shell says %s" % (served, shown_words("shell")[:300]))
             shot("41-folder-group-" + shell)
-            menu("New Tab")
+            new_tab()
 
             long_press(middle(see_named("shell", "Reading")))
             tap(middle(see_named("shell", "Move to…")))
@@ -1476,7 +1553,7 @@ def folder_hold():
 
             # A big folder's Open all asks first, in Go's words, and only its Open all opens them
             # (docs/bookmark-folders.md, Open all). Many is inside the folder now named Soon.
-            menu("New Tab")
+            new_tab()
             tap(middle(see_named("shell", "Soon")))
             long_press(middle(see_named("shell", "Many")))
             served.clear()
@@ -1508,7 +1585,7 @@ def folder_hold():
 
             # Delete on a folder that holds things asks first, in the shell's own dialog, the
             # sheet under it: the back key is Cancel, and its Delete takes the folder away.
-            menu("New Tab")
+            new_tab()
             long_press(middle(see_named("shell", "Soon")))
             tap(middle(see_named("shell", "Delete")))
             check(shell + ": Delete on a folder that holds things asks first", until(lambda: asks("Delete Soon and all it holds?")) is not None, "the shell says %s" % shown_words("shell")[:300])
@@ -1527,7 +1604,7 @@ def folder_hold():
             settings_section("Appearance", "Theme")
             tap(middle(see("settings", text="Dark")))
             close_settings()
-            menu("New Tab")
+            new_tab()
             long_press(middle(see_named("shell", "Soon")))
             tap(middle(see_named("shell", "Delete")))
             until(lambda: asks("Delete Soon and all it holds?"))
@@ -1546,7 +1623,7 @@ def folder_hold():
             settings_section("Appearance", "Theme")
             tap(middle(see("settings", text="Light")))
             close_settings()
-            menu("New Tab")
+            new_tab()
             if asks("Delete") is None:
                 long_press(middle(see_named("shell", "Soon")))
             tap(middle(see_named("shell", "Delete")))
@@ -2098,6 +2175,7 @@ def new_tab_and_downloads():
                   button is not None and not keyboard_shown(), "New tab %s, keyboard %s" % (button is not None, keyboard_shown()))
             if button is not None:
                 tap(middle(button))
+                keyboard_away()
                 until(lambda: find("shell", text="Frequently visited"), 10)
                 if find("shell", text=lambda t: (t or "").startswith("Downloads")) is None and find("shell", label=lambda l: (l or "").startswith("Downloads")) is None:
                     shot("68-new-tab-empty-" + shell)
@@ -2132,6 +2210,7 @@ def new_tab_and_downloads():
             tap(middle(button))
             check(shell + ": it makes a new tab, its page shown",
                   until(lambda: find("page", label="to b") is None and find("shell", text="Frequently visited"), 10) is not None)
+            keyboard_away()
             row = until(lambda: named(name), 10)
             check(shell + ": the new tab has a Downloads row naming the download", row is not None)
             shot("70-new-tab-downloads-" + shell)
@@ -2157,6 +2236,7 @@ def new_tab_and_downloads():
             button = until(plus, 10)
             if button is not None:
                 tap(middle(button))
+                keyboard_away()
             # The row: the node whose words have the name and the percent, the web row's text or
             # label and the native row's label; the native file label's text has the name alone.
             whole = lambda w: slow in (w or "") and re.search(r" · \d+%$", w or "") is not None
@@ -2437,6 +2517,173 @@ def alerts_after_the_app():
         workspaces_back(kept)
 
 
+def pushes():
+    """A site's pushes, through Google Play services, with the app in front, swiped away, and
+    opened or swiped away while it handles one (docs/web-apps.md). It needs a phone with Play
+    services, and the internet, so it runs only when named. Play services registers the site with
+    Google and brings the pushes, and tools/webpush sends them from here, made-up words under a
+    new key each run. Nothing checks which hosts the app itself reaches: tools/net_hosts.py reads
+    the net log drive_first_app.py keeps, and an Android run keeps none."""
+    sender = os.path.join(OUT, "webpush")
+    subprocess.run(["go", "build", "-o", sender, ROOT + "/tools/webpush/main.go"], check=True)
+    run = lambda *a: subprocess.run([sender, *a], capture_output=True, text=True, timeout=60).stdout.strip()
+    private, public = run("key").split()
+    pid = lambda: adb("shell", "pidof", PACKAGE).strip()
+    ended = lambda: until(lambda: not pid(), 40) is not None
+    session = lambda: adb("shell", "cat", "/data/data/%s/%s/session.json" % (PACKAGE, PROFILE))
+    start = "am start -n %s/%s" % (PACKAGE, ACTIVITY)
+    PAGES["/pushes"] = PUSH_PAGE.replace("KEY", public)
+    home = BASE + "/pushes"
+    forget_notifications()
+    adb("logcat", "-c")
+    launch()
+    try:
+        go(home)
+        asked("/pushes")
+        tap(middle(screen_parts().get("page")))
+        site = until(lambda: find("shell", text="Allow"), 15)
+        if site is not None:
+            tap(middle(site))
+        question = until(lambda: system_node(**{"resource-id": "com.android.permissioncontroller:id/permission_allow_button"}), 15)
+        if question is not None:
+            tap(middle(question))
+        asked("/said?push=", 60)
+        said = urllib.parse.unquote(next((s for s in served if s.startswith("/said?push=")), "/said?push=nothing")[11:])
+        check("a site subscribes", said.startswith("{"), said[:300])
+        if not said.startswith("{"):
+            return
+        to = json.loads(said)
+
+        def send(text, work=0, silent=False):
+            served.clear()
+            return run("send", private, to["endpoint"], to["keys"]["p256dh"], to["keys"]["auth"], json.dumps({"text": text, "work": work, "silent": silent}))
+
+        def push(text, **how):
+            """Sends one, and says what Google answered and how long until its worker was done."""
+            since = time.time()
+            answer = send(text, **how)
+            done = asked("/said?got=" + text, 60)
+            return done, "%s, %.1f s" % (answer, time.time() - since)
+
+        def shut():
+            swipe_away()
+            if not ended():
+                raise TimeoutError("swiped away, the app never ended")
+
+        def opened(when, text):
+            """The app, opened when a push was being handled, is whole, and the push's notification is there."""
+            see("shell", timeout=60, label="Menu")
+            check("opened %s, the app has its page back" % when, asked("/pushes", 20), str(served[-5:]))
+            check("and the push still shows its notification", until(lambda: notification_of_push(text), 30) is not None)
+            time.sleep(4)
+            check("and the app stays", "BrowserActivity" in in_front_now() and bool(pid()) and find("shell", label="Menu") is not None, in_front_now())
+
+        done, how = push("front")
+        check("with the app in front, a push reaches its worker", done, how)
+        check("and shows its notification", until(lambda: notification_of_push("front"), 10) is not None)
+
+        shut()
+        kept = session()
+        done, how = push("shut")
+        check("with the app shut, one starts it and reaches its worker", done, how)
+        check("which hears it is online", "/said?got=shut&online=true" in served, str(served[-3:]))
+        check("and shows its notification", until(lambda: notification_of_push("shut"), 10) is not None)
+        check("and the app ends again", ended(), pid())
+        check("its session as it was", session() == kept)
+        served.clear()
+        adb("shell", "cmd", "statusbar", "expand-notifications")
+        note = until(lambda: system_node(text="shut"), 10)
+        if note is not None:
+            tap(middle(note))
+        check("a tap on it opens the page its worker asks for", asked("/note-opened", 30), str(served[-5:]))
+        shot("59-push-opened")
+        # The page of the subscription alone, for the checks of what comes back.
+        launch()
+        go(home)
+        asked("/pushes")
+        time.sleep(1)
+
+        shut()
+        phone = subprocess.Popen(ADB + ["shell", "while ! pidof %s > /dev/null; do sleep 0.02; done; %s" % (PACKAGE, start)], stdout=subprocess.DEVNULL)
+        send("early", work=1000)
+        phone.wait(60)
+        opened("as a push starts it", "early")
+
+        shut()
+        send("middle", work=4000)
+        asked("/said?begun=middle", 60)
+        adb("shell", start)
+        opened("while the worker runs", "middle")
+
+        # The app ends a second after its last push.
+        for wait in (0.7, 0.9, 1.0, 1.1, 1.3):
+            shut()
+            push("late%d" % (wait * 10))
+            time.sleep(wait)
+            adb("shell", start)
+            opened("%.1f s after the worker ended" % wait, "late%d" % (wait * 10))
+
+        shut()
+        send("link", work=4000)
+        asked("/said?begun=link", 60)
+        adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", url("/a"), PACKAGE)
+        check("a link opened while a push is handled opens its page", asked("/a", 30), str(served[-5:]))
+        check("beside the page that was there", asked("/pushes", 20), str(served[-5:]))
+
+        launch()
+        send("swiped", work=9000)
+        asked("/said?begun=swiped", 60)
+        swipe_away()
+        # Android ends the worker's process with the app's screen, and the push with it.
+        check("swiped away while the worker runs, the app ends", ended(), pid())
+        done, how = push("next")
+        check("and the next push comes as ever", done, how)
+        ended()
+
+        for n in (1, 2):
+            push("silent%d" % n, silent=True)
+            ended()
+        told = lambda: notification_of("localhost is working in the background")
+        check("two pushes that show nothing bring no notice", told() is None)
+        push("silent3", silent=True)
+        check("the third does", until(told, 10) is not None)
+        ended()
+        adb("shell", "cmd", "statusbar", "expand-notifications")
+        shot("60-push-silent")
+        note = until(lambda: system_node(text="localhost is working in the background"), 10)
+        if note is not None:
+            tap(middle(note))
+        check("and a tap on it opens the site's settings", until(lambda: find("settings", text=lambda t: "localhost" in (t or "")), 30) is not None)
+        shot("61-push-silent-settings")
+
+        launch()
+        adb("shell", "kill", "-SEGV", pid().split()[0])
+        ended()
+        done, how = push("crashed")
+        check("after a crash, a push comes as ever", done, how)
+        ended()
+        adb("shell", start)
+        notice = until(lambda: find("shell", text=lambda t: (t or "").startswith("Project B crashed last time")), 20)
+        check("and the next opening still tells of the crash", notice is not None)
+        shot("62-push-after-crash")
+    except TimeoutError:
+        stopped_here("pushes")
+        raise
+    finally:
+        with open(OUT + "/pushes.log", "w") as f:
+            f.write(adb("logcat", "-d", "-v", "time", "-s", "cr_pb.push:*", "GCMDriver:*", "AndroidRuntime:E"))
+        adb("shell", "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS")
+        adb("shell", "cmd", "statusbar", "collapse")
+        forget_notifications()
+        clear_data()
+
+
+def notification_of_push(text):
+    """Whether Android has the notification the push text showed: its title is every push's."""
+    said = adb("shell", "dumpsys", "notification", "--noredact")
+    return any("pkg=" + PACKAGE in r and re.search(r"android\.text=String \(%s\)" % re.escape(text), r) for r in said.split("NotificationRecord(")[1:]) or None
+
+
 def page_notifications():
     """A page's notifications: Go asks the site in its sheet, then Android 13 and later ask for
     the app itself; the page's service worker shows one in the shade, under the site's name,
@@ -2530,6 +2777,110 @@ def settings_back():
     check("and only then out of Settings", until(lambda: "settings" not in screen_parts()) is not None)
 
 
+def home_screen_sites():
+    """A site added to the Home screen (docs/web-apps.md, "On Android, in the one window"), by
+    the launcher's own icon and real touches: its page alone on screen, Back, its links, another
+    site's slim bar, Project B's icon, a start from closed, and removing it."""
+    start = "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n %s/%s" % (PACKAGE, ACTIVITY)
+    bars = lambda: find("shell", label="Menu") is not None
+    on_page = lambda words: until(lambda: find("page", text=lambda t: words in (t or "")), 20) is not None
+    link = lambda words: tap(middle(see("page", text=words)))
+
+    def android_add():
+        """The button in Android's own question. Android 10 says "Add to Home screen" in its title,
+        so its button's words come first; Android 17's is no Button, but words in a box."""
+        for words in ("add automatically", "add to home screen", "add"):
+            found = system_node(text=lambda t: t.lower() == words)
+            if found is not None:
+                return found
+        return None
+
+    def icon():
+        """The site's icon on the Home screen, whichever of its screens the launcher put it on."""
+        key(3)
+        for _ in range(4):
+            found = until(lambda: system_node(text="Recipes"), 5)
+            if found is not None:
+                return found
+            width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+            adb("shell", "input", "swipe", str(width * 8 // 10), str(height // 3), str(width // 10), str(height // 3), "200")
+            time.sleep(1)
+        return None
+
+    launch()
+    go(BASE + "/recipes")
+    check("the app asks for the site's manifest", asked("/recipes.json"))
+    menu("Add to Home screen…")
+    add = see("shell", text="Add")
+    shot("62-home-add")
+    tap(middle(add))
+    asks = still(android_add)
+    check("Android asks before it adds the icon", asks is not None)
+    shot("63-home-android-asks")
+    if asks is not None:
+        tap(middle(asks))
+    check("the site's page stays, with no bar of ours", on_page("soup") and not bars())
+    shot("64-home-app")
+
+    link("soup")
+    check("a link within it goes on there", on_page("the soup page") and not bars())
+    key(4)
+    check("Back goes back in it", on_page("blog") and not bars())
+    link("sign in")
+    close = until(lambda: find("shell", label="Back to Recipes"), 20)
+    check("another site has the slim bar, its host in it", close is not None and find("shell", text=lambda t: "127.0.0.1" in (t or "")) is not None)
+    shot("65-home-away")
+    if close is not None:
+        tap(middle(close))
+    check("its close goes back to the site", on_page("blog") and until(lambda: find("shell", label="Back to Recipes") is None) is not None)
+    link("blog")
+    check("a link to a new tab opens it in the browser", asked("/b") and until(bars, 20) is not None)
+    shot("66-home-link")
+    key(4)
+    check("and Back there shows the site again", on_page("blog") and not bars())
+
+    place = icon()
+    check("its icon is on the Home screen", place is not None)
+    shot("67-home-screen")
+    if place is None:
+        return
+    adb("shell", start)
+    check("Project B's own icon shows the browser", until(bars, 20) is not None)
+    tap(middle(icon()))
+    check("the site's shows it again, as it was", on_page("blog") and not bars())
+    swipe_away()
+    until(lambda: not adb("shell", "pidof", PACKAGE).strip(), 40)
+    served.clear()
+    tap(middle(icon()))
+    check("with the app closed, the icon starts it on the site alone", asked("/recipes", 60) and on_page("blog") and not bars(), str(served[-5:]))
+    for _ in range(2):
+        key(4)
+        if until(lambda: PACKAGE not in in_front_now(), 5):
+            break
+    check("Back with nothing to go back to leaves for the Home screen", PACKAGE not in in_front_now(), in_front_now())
+
+    adb("shell", start)
+    until(bars, 30)
+    menu("Settings")
+    see("settings")
+    settings_section("Apps", "Recipes")
+    shot("68-home-settings")
+    tap(middle(still(lambda: named("settings", "Actions for Recipes"))))
+    tap(middle(still(lambda: named("settings", "Remove…"))))
+    said = until(lambda: find("settings", text=lambda t: "Home screen icon stays" in (t or "")), 10)
+    check("Remove says the icon stays", said is not None)
+    shot("69-home-remove")
+    tap(middle(still(lambda: named("settings", "Remove"))))
+    check("removed, Settings has none", until(lambda: find("settings", text=lambda t: "No apps yet" in (t or "")), 10) is not None)
+    place = icon()
+    if place is not None:
+        tap(middle(place))
+        time.sleep(3)
+    shot("70-home-removed-icon")
+    check("and its icon opens nothing of ours", PACKAGE not in in_front_now(), in_front_now())
+    key(3)
+
+
 def notifications_allowed():
     return "android.permission.POST_NOTIFICATIONS: granted=true" in adb("shell", "dumpsys", "package", PACKAGE)
 
@@ -2582,6 +2933,23 @@ def open_group(words):
         time.sleep(1)
 
 
+def pull_shade():
+    """Opens the shade, and while it isn't in front (its window is StatusBar on Android 10) closes it
+    and asks again. Android 17's sticks when asked for about half a second after it began to
+    close, as it does here after a tap and Back: 8 times in 60 with the app stopped, and 3 of
+    those ignored a second ask until the shade was closed first. The part then found the
+    download's name in the app's Downloads page and tapped that (emu-37, 2026-12-17)."""
+    for asks in range(1, 5):
+        adb("shell", "cmd", "statusbar", "expand-notifications")
+        if until(lambda: re.search("NotificationShade|StatusBar", in_front_now()), 3):
+            if asks > 1:
+                print("note  the shade opened at ask %d" % asks, flush=True)
+            return
+        adb("shell", "cmd", "statusbar", "collapse")
+        time.sleep(1.5)
+    raise TimeoutError("the shade never opened: " + in_front_now())
+
+
 def groups_in_the_shade():
     """Two notifications of a site, and two finished downloads', are a group of ours each. Android
     makes a bundle of its own of those without one, some seconds after the second: a tap on that
@@ -2609,7 +2977,7 @@ def groups_in_the_shade():
         check("Android has made no bundle of them", notes_in_the_shade() and not bundled(), str(bundled()))
         for note, left in (("Alert from the page", "An earlier alert"), ("An earlier alert", None)):
             served.clear()
-            adb("shell", "cmd", "statusbar", "expand-notifications")
+            pull_shade()
             line = until(lambda: system_node(text=note), 10)
             shot("59-group-" + ("last" if left is None else "site"))
             if line is not None:
@@ -2626,7 +2994,7 @@ def groups_in_the_shade():
                   until(lambda: (notification_of(name) or "").startswith("Downloaded") or None, 20) is not None, str(notification_of(name)))
         time.sleep(5)
         check("Android has made no bundle of the downloads", notes_in_the_shade() and not bundled(), str(bundled()))
-        adb("shell", "cmd", "statusbar", "expand-notifications")
+        pull_shade()
         line = until(lambda: system_node(text=names[1]), 10)
         shot("25b-two-downloads")
         if line is not None:
@@ -2634,7 +3002,7 @@ def groups_in_the_shade():
         row = until(lambda: find("page", text=lambda t: (t or "").startswith(names[0])), 15)
         check("a tap on the two opens the Downloads page", row is not None and find("shell", label="Close Downloads") is not None)
         check("and leaves both", all(notification_of(n) for n in names))
-        adb("shell", "cmd", "statusbar", "expand-notifications")
+        pull_shade()
         if until(lambda: system_node(text=names[0]), 10) is not None:
             open_group(names[0])
             shot("25c-two-downloads-open")
@@ -2644,7 +3012,7 @@ def groups_in_the_shade():
         check("and leaves the other's notification", notification_of(names[0]) is None and notification_of(names[1]) is not None)
         key(4)
         until(lambda: "BrowserActivity" in in_front_now(), 10)
-        adb("shell", "cmd", "statusbar", "expand-notifications")
+        pull_shade()
         line = until(lambda: system_node(text=names[1]), 10)
         if line is not None:
             tap(middle(line))
@@ -3442,7 +3810,7 @@ def passkeys_on_the_phone():
     """Our own passkeys on a phone (docs/passkeys.md, Our own passkeys), the only way there.
     With no screen lock, Save says to set one and the page is refused. With a PIN set, Save
     brings Android's own check, the PIN typed into it makes the passkey, and the page reads
-    its transport, algorithm and key; signing in shows the passkey as a row, a tap and the
+    its transports, algorithm and key; signing in shows the passkey as a row, a tap and the
     PIN again sign in, and the page gets its user handle; a no to the check refuses the
     page. The PIN is cleared at the end, whatever happened: a lock left on stalls every
     other run."""
@@ -3487,7 +3855,7 @@ def passkeys_on_the_phone():
         tap(middle(see("page", text="make")))
         tap(middle(see("shell", text="Save")))
         check("Save brings Android's own check, named for saving", check_person("Save your passkey"))
-        check("the PIN makes the passkey, and the page reads its transport, algorithm and key", asked("/said?make=" + urllib.parse.quote("made internal -7 key")), str(served))
+        check("the PIN makes the passkey, and the page reads its transports, algorithm and key", asked("/said?make=" + urllib.parse.quote("made hybrid,internal -7 key")), str(served))
 
         served.clear()
         tap(middle(see("page", text="use")))
@@ -3514,6 +3882,155 @@ def passkeys_on_the_phone():
         check("the PIN is cleared after the run", until(lambda: "true" in adb("shell", "locksettings", "get-disabled").lower()) is not None, adb("shell", "locksettings", "get-disabled"))
     go(BASE + "/a")
     asked("/a")
+
+
+def scans_a_code():
+    """Scan QR code (docs/passkeys.md, A computer's QR code, scanned on Android), in both phone
+    shells. The menu's row opens the scanner, which asks for the camera the first time. A code
+    is typed in with its Enter, as a hand-held scanner types one: what a real camera reads is
+    not something an emulator can show. The panel says what each code holds, and nothing
+    happens before a press: an address opens in a new tab, a phone number in the dialer, and a
+    Wi-Fi network in Android's own question, its password nowhere on the screen. A computer's
+    passkey code asks for Nearby devices on Android 12 and later: a no says what to do, and a
+    yes brings the sheet that looks for the computer, which the back key ends. The computer
+    itself needs a real phone's Bluetooth."""
+    # Its key is a true point of the curve, as the engine reads it; no computer holds it.
+    computer = "FIDO:/065915856528344706988414377066158568188019158804156146138044907528874302198829127798400000001342281410000000000000000000056294995342131200000285231153922107096654083076"
+    sdk = int(adb("shell", "getprop", "ro.build.version.sdk"))
+    bluetooth = "android.hardware.bluetooth" in adb("shell", "pm", "list", "features")
+    # "Night mode: no", as the device was.
+    night = adb("shell", "cmd", "uimode", "night").split(":")[-1].strip()
+    asked_for = ["android.permission.CAMERA"] + (["android.permission.BLUETOOTH_ADVERTISE", "android.permission.BLUETOOTH_CONNECT"] if sdk >= 31 else [])
+
+    def fresh():
+        for permission in asked_for:
+            adb("shell", "pm", "revoke", PACKAGE, permission)
+            adb("shell", "pm", "clear-permission-flags", PACKAGE, permission, "user-set", "user-fixed")
+
+    def scanner():
+        """The scanner in front and able to see, its question about the camera answered."""
+        front = in_front_now()
+        if "GrantPermissions" in front:
+            allow = first(lambda: system_button("While using the app", 2), lambda: system_button("Allow", 2))
+            if allow is not None:
+                tap(middle(allow))
+            return None
+        return "ScanActivity" in front and "android.permission.CAMERA: granted=true" in adb("shell", "dumpsys", "package", PACKAGE)
+
+    def scan(text):
+        """Opens the scanner from the menu and gives it a code holding text."""
+        menu("Scan QR code")
+        until(scanner, 40)
+        until(lambda: system_node(text="Point your camera at a QR code"), 20)
+        adb("shell", "input", "text", shlex.quote(text))
+        key(66)
+
+    def said(text, timeout=20):
+        return until(lambda: system_node(text=text), timeout)
+
+    def screen():
+        return adb("exec-out", "uiautomator", "dump", "/dev/tty")
+
+    def computer_sheet(title, timeout=30):
+        """The sheet of no tab, by its title: the native shell's own, or the web shell's page."""
+        return until(lambda: first(lambda: system_node(text=title), lambda: system_node(label=title)), timeout)
+
+    try:
+        for shell in ("mwshell", "mkshell"):
+            fresh()
+            use_shell(shell)
+            launch()
+            go(BASE + "/a")
+            asked("/a")
+            menu("Scan QR code")  # does: scan.code
+            check("%s: the menu's Scan QR code opens the scanner, once Android's question about the camera is answered" % shell, until(scanner, 40) is not None, in_front_now())
+            check("%s: with nothing read it says what to do" % shell, said("Point your camera at a QR code") is not None)
+            time.sleep(3)
+            shot("scan-%s-empty" % shell)
+            # The frame's left edge, 116dp from the middle, at three heights: the camera's picture
+            # is dimmed on its outer side alone.
+            w, h = (int(n) for n in re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+            edge = w // 2 - 116 * int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) // 160
+            sides = [(sum(pixel_at(edge + 20, y)), sum(pixel_at(edge - 20, y))) for y in (h // 3 - 120, h // 3, h // 3 + 120)]
+            check("%s: the camera shows clear inside the frame and dimmed around it" % shell, any(inside > outside * 1.6 for inside, outside in sides), str(sides))
+            adb("shell", "input", "text", shlex.quote("http://" + BASE + "/b"))
+            key(66)
+            served.clear()
+            opens = said("Open")
+            check("%s: an address: its site, and Open" % shell, opens is not None and host(BASE) in screen())
+            shot("scan-%s-address" % shell)
+            check("%s: nothing opens before the press" % shell, not any(s.startswith("/b") for s in served), str(served))
+            tap(middle(opens))
+            check("%s: Open opens it in a new tab" % shell, asked("/b") and until(in_front, 10) is not None, str(served))
+
+            if shell == "mkshell":
+                # The scanner is one for both shells: what else a code holds, once.
+                scan("tel:+15550100")
+                opens = said("Call")
+                check("a phone number is its own title, with Call", opens is not None and system_node(text="+15550100") is not None and system_node(text="Phone number") is not None)
+                shot("scan-phone-number")
+                tap(middle(opens))
+                check("and Call opens the dialer", until(lambda: "dialer" in in_front_now().lower(), 10) is not None, in_front_now())
+                launch()
+                scan("sms:+15550100")
+                check("a link for another app names it", said("Open app") is not None and until(lambda: system_node(text=lambda w: w.startswith("Opens in ") and w != "Opens in another app"), 5) is not None)
+                shot("scan-another-app")
+                key(4)
+                scan("WIFI:T:WPA;S:Corner Cafe;P:copper-lantern;;")
+                joins = said("Join network" if sdk >= 30 else "Copy password and open Wi-Fi")
+                check("a Wi-Fi network is named, and its password is nowhere on the screen", joins is not None and "Corner Cafe" in screen() and "copper-lantern" not in screen())
+                shot("scan-wifi")
+                tap(middle(joins))
+                check("its button brings Android's own question or Wi-Fi settings", until(lambda: "settings" in in_front_now().lower() and PACKAGE not in in_front_now(), 10) is not None, in_front_now())
+                shot("scan-wifi-join")
+                # Android's question, or its settings, would stay open behind the app.
+                adb("shell", "am", "force-stop", "com.android.settings")
+                launch()
+                adb("shell", "cmd", "uimode", "night", "yes")
+                scan("https://example.com/menu")
+                check("the panel shows in dark", said("Open") is not None)
+                shot("scan-dark")
+                key(4)
+                adb("shell", "cmd", "uimode", "night", night)
+
+            scan(computer)
+            signs = said("Sign in on your computer")
+            check("%s: a computer's code is a passkey sign-in" % shell, signs is not None and "Passkey sign-in" in screen())
+            shot("scan-%s-passkey" % shell)
+            tap(middle(signs))
+            if sdk >= 31:
+                no = until(lambda: first(lambda: system_button("Don't allow", 1)), 20)
+                check("%s: Android asks for Nearby devices after the first such code" % shell, no is not None, in_front_now())
+                tap(middle(no))
+                check("%s: a no says why, and what to do" % shell, computer_sheet("Project B can't use Bluetooth") is not None)
+                shot("scan-%s-no-bluetooth" % shell)
+                tap(middle(first(lambda: system_node(text="Close"), lambda: system_node(label="Close"))))
+                scan(computer)
+                tap(middle(said("Sign in on your computer")))
+
+            if not bluetooth:
+                # As on the Android 10 emulator.
+                check("%s: a device with no Bluetooth says so" % shell, computer_sheet("This phone has no Bluetooth") is not None)
+                shot("scan-%s-bluetooth-none" % shell)
+                key(4)
+                check("%s: the back key closes it" % shell, until(lambda: computer_sheet("This phone has no Bluetooth", 0) is None, 10) is not None and in_front())
+                continue
+
+            def connecting():
+                # Nearby devices once more, and Bluetooth if the emulator has it off.
+                allow = system_button("Allow", 1)
+                if allow is not None:
+                    tap(middle(allow))
+                return computer_sheet("Connecting to your computer", 1)
+            check("%s: a yes brings the sheet that looks for the computer" % shell, until(connecting, 40) is not None, in_front_now())
+            shot("scan-%s-connecting" % shell)
+            key(4)
+            check("%s: the back key ends it" % shell, until(lambda: computer_sheet("Connecting to your computer", 0) is None, 10) is not None and in_front())
+    finally:
+        adb("shell", "cmd", "uimode", "night", night)
+        use_shell("")
+        # A question once answered isn't asked again: the next run is to see each.
+        fresh()
 
 
 def passwords_on_the_phone():
@@ -4784,7 +5301,8 @@ def download_waits_for_its_network():
             adb("shell", "cmd", "statusbar", "collapse")
             time.sleep(1)
             press("Tabs")
-            tap(middle(see("shell", label="New Tab")))
+            tap(middle(see("shell", label="New tab")))
+            keyboard_away()
             says = lambda part, want: first(lambda: find(part, text=lambda t: want(t or "")), lambda: find(part, label=lambda t: want(t or "")))
             row = until(lambda: says("shell", lambda t: t.endswith(name + " · Waiting")), 15)
             check(shell + ": the new tab's row says Waiting", row is not None)
@@ -5248,7 +5766,8 @@ def long_press_menu():
 def holds():
     """What a hold and a swipe give in both Mobile shells, the web one and the native one
     (docs/shells.md, What a hold gives): the tab count's New tab and Close this tab; the
-    address's Copy link, Share and Paste and go, with no edit begun; a swipe up along the bar
+    address's Paste and go, saying what it opens, once a link is copied, then Copy link and
+    Share, with no edit begun; a swipe up along the bar
     opening the switcher; in a group, a tap on the open tab in the strip closing nothing, a
     swipe sideways along the bar going to the next tab and back, and a held favicon giving its
     card's menu; and a group's card held in the switcher giving
@@ -5268,22 +5787,27 @@ def holds():
             until(lambda: named("shell", "Close this tab") is None, 5)
 
             long_press(middle(see("shell", kind=FIELD)))
-            check(shell + ": a held address gives Copy link, Share and Paste and go, and no edit",
-                  until(lambda: all(named("shell", n) is not None for n in ("Copy link", "Share", "Paste and go"))) is not None
+            check(shell + ": a held address gives Copy link and Share, and no edit",
+                  until(lambda: all(named("shell", n) is not None for n in ("Copy link", "Share"))) is not None
                   and not keyboard_shown())
+            copy_link()
+            long_press(middle(see("shell", kind=FIELD)))
+            paste = until(lambda: said("shell", "Paste and go", BASE + "/a"))
+            copy = named("shell", "Copy link")
+            check(shell + ": with a link copied, Paste and go comes first, showing it", paste is not None and copy is not None and box(paste)[1] < box(copy)[1],
+                  "the shell says %s" % shown_words("shell")[:300])
             shot("61-hold-address-" + shell)
             key(4)
-            until(lambda: named("shell", "Paste and go") is None, 5)
+            until(lambda: said("shell", "Paste and go") is None, 5)
 
             left, top, right, bottom = box(see("shell", label="Tabs"))
             x, y = (left + right) // 2, (top + bottom) // 2
             adb("shell", "input", "swipe", str(x), str(y), str(x), str(y - 300), "250")
             check(shell + ": a swipe up along the bar opens the switcher", until(lambda: find("shell", label="Close Page A")) is not None)
-            # The bar is the Tabs page's then: no address to see or edit (docs/ux-guide.md, The phone).
-            # No field at all: with one tab, the switcher's search waits behind its button; and
-            # the web shell's field isn't labelled Address to the driver, so it is found by kind.
-            check(shell + ": the Tabs page shows no address and leaves no field focused",
-                  until(lambda: find("shell", kind=FIELD) is None, 5) and not keyboard_shown(), str(find("shell", kind=FIELD)))
+            # The bar is the Tabs page's then: its own field, no address (docs/ux-guide.md, The phone).
+            check(shell + ": the Tabs page's bar has its own field in the address's place, not focused",
+                  until(lambda: (lambda f: f is not None and f.get("focused") != "true")(tabs_page_field()), 5) and not keyboard_shown(),
+                  (lambda f: f.attrib if f is not None else None)(find("shell", kind=FIELD)))
             key(4)
             until(lambda: find("shell", label="Close Page A") is None, 5)
             long_press(middle(see_named("page", "to b")))
@@ -5360,8 +5884,7 @@ def holds():
             # The count stays live while the address is edited; one tap on it then ends the edit
             # and opens Tabs, with the bar on top and at the foot, where the keyboard going drops
             # the bar under the finger: the count acts on the press while editing (docs/ux-guide.md).
-            # launch() starts with no tabs kept, so Page A is the one tab and the switcher's
-            # search waits behind its button. Not clear_data(): a start right after it was
+            # launch() starts with no tabs kept, so Page A is the one tab. Not clear_data(): a start right after it was
             # killed by the clearing's own late task removal, and hung (2026-12-08).
             for at in ("top", "bottom"):
                 adb("shell", "am", "force-stop", PACKAGE)
@@ -5378,7 +5901,7 @@ def holds():
                 check(shell + ": the count tapped once mid-edit, the bar " + ("on top" if at == "top" else "at the foot") + ", opens Tabs with the edit ended, the keyboard down",
                       until(lambda: find("shell", label="Close Page A")) is not None
                       and until(lambda: not keyboard_shown() and find("shell", kind=FIELD, focused="true") is None, 5)
-                      and find("shell", kind=FIELD) is None, str(find("shell", kind=FIELD)))
+                      and tabs_page_field() is not None, (lambda f: f.attrib if f is not None else None)(find("shell", kind=FIELD)))
                 shot("66-tabs-mid-edit-%s-%s" % (at, shell))
                 key(4)
                 until(lambda: find("shell", label="Close Page A") is None, 5)
@@ -5389,6 +5912,155 @@ def holds():
             profile_file("prefs.json", prefs)
         except TimeoutError:
             stopped_here("holds", "holds-" + shell)
+            raise
+        finally:
+            use_shell("")
+
+
+def tabs_field():
+    """The Tabs page's field, and what a hold on the bar gives there and on one of our pages, in
+    both Mobile shells (docs/ux-guide.md, "The Tabs page owns the bar"), with the bar at the foot
+    and on top: typing filters the cards, over the keyboard; Enter shows the first found; an
+    address's row opens it in a new tab; + opens a new tab with the keyboard up; and Paste and
+    go there opens what is copied in a new tab."""
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        try:
+            for at in ("bottom", "top"):
+                where = shell + ", the bar " + ("on top" if at == "top" else "at the foot")
+                adb("shell", "am", "force-stop", PACKAGE)
+                prefs = profile_json("prefs.json")
+                prefs["addressBarPosition"] = at
+                profile_file("prefs.json", prefs)
+                launch()
+                go(BASE + "/a")
+                see("page", label="to b")
+                long_press(middle(see("shell", kind=FIELD)))
+                copy_link()
+                menu("New Tab")
+                go(BASE + "/b")
+                asked("/b")
+
+                press("Tabs")
+                until(tabs_page_field)
+                shot("67-tabs-%s-%s" % (at, shell))
+                tap(middle(until(tabs_page_field)))
+                check(where + ": a tap on the Tabs page's field brings the keyboard up, the bar staying and + gone",
+                      until(lambda: keyboard_shown() and tabs_page_field() is not None and find("shell", label="New tab") is None, 10) is True)
+                type_text("page a")
+                # Page B has the words too, the a in its localhost, so only as typed is it left out.
+                check(where + ": typing leaves the tabs that have it as typed",
+                      until(lambda: find("shell", label="Close Page A") is not None and find("shell", label=lambda l: (l or "").startswith("Close Page B")) is None, 10) is True)
+                search = until(lambda: said("shell", "page a", "in a new tab"), 10)
+                bar, page_size = until(tabs_page_field), screen_size()
+                check(where + ": and a row searches for it in a new tab, against the bar",
+                      search is not None and bar is not None and (box(search)[1] >= box(bar)[1] if at == "top" else box(search)[3] <= box(bar)[3]),
+                      (search.get("bounds") if search is not None else None, bar.get("bounds") if bar is not None else None, page_size))
+                shot("67-tabs-typing-%s-%s" % (at, shell))
+                key(66)
+                check(where + ": Enter shows the first tab found", until(lambda: find("page", label="to b"), 10) is not None
+                      and until(lambda: not keyboard_shown(), 5) is True)
+
+                press("Tabs")
+                tap(middle(until(tabs_page_field)))
+                until(keyboard_shown, 10)
+                served.clear()
+                type_text(BASE + "/c")
+                visit = until(lambda: said("shell", "Visit in a new tab"), 10)
+                check(where + ": an address makes a row that visits it", visit is not None, "the shell says %s" % shown_words("shell")[:300])
+                shot("67-tabs-address-%s-%s" % (at, shell))
+                if visit is not None:
+                    tap(middle(visit))
+                    check(where + ": which opens it in a new tab", asked("/c"), str(served))
+
+                press("Tabs")
+                tap(middle(see("shell", label="New tab")))
+                check(where + ": + on the Tabs page opens a new tab, the keyboard up",
+                      until(lambda: keyboard_shown() and find("shell", text="Frequently visited") is not None, 10) is True)
+                keyboard_away()
+
+                press("Tabs")
+                long_press(middle(until(tabs_page_field)))
+                check(where + ": the Tabs page's bar held gives Paste and go in a new tab, then New tab",
+                      until(lambda: said("shell", "Paste and go", BASE + "/a", "in a new tab") is not None and named("shell", "New tab") is not None, 10) is True
+                      and not keyboard_shown(), "the shell says %s" % shown_words("shell")[:300])
+                shot("67-hold-tabs-%s-%s" % (at, shell))
+                key(4)
+                until(tabs_page_field, 5)
+                key(4)
+                until(lambda: tabs_page_field() is None, 5)
+
+                menu("Settings")
+                see("shell", label="Close Settings")
+                shot("67-settings-bar-%s-%s" % (at, shell))
+                served.clear()
+                long_press(middle(see("shell", text="Settings")))
+                paste = until(lambda: said("shell", "Paste and go", BASE + "/a", "in a new tab"), 10)
+                check(where + ": Settings' bar held gives it too", paste is not None, "the shell says %s" % shown_words("shell")[:300])
+                shot("67-hold-settings-%s-%s" % (at, shell))
+                if paste is not None:
+                    tap(middle(paste))
+                    check(where + ": and it opens what was copied", asked("/a"), str(served))
+
+            # What the app copied before it last started counts as another app's: not read at the
+            # hold, and read once Paste and go is chosen.
+            launch()
+            go(BASE + "/b")
+            asked("/b")
+            served.clear()
+            long_press(middle(see("shell", kind=FIELD)))
+            paste = until(lambda: named("shell", "Paste and go"), 10)
+            check(shell + ": what it can't say it copied itself, Paste and go doesn't show", paste is not None and said("shell", "Paste and go", "/a") is None,
+                  "the shell says %s" % shown_words("shell")[:300])
+            shot("67-hold-theirs-%s" % shell)
+            if paste is not None:
+                tap(middle(paste))
+                check(shell + ": and choosing it goes there", asked("/a"), str(served))
+        except TimeoutError:
+            stopped_here("tabs_field", "tabs_field-" + shell)
+            raise
+        finally:
+            adb("shell", "am", "force-stop", PACKAGE)
+            prefs = profile_json("prefs.json")
+            prefs.pop("addressBarPosition", None)
+            profile_file("prefs.json", prefs)
+            use_shell("")
+
+
+def card_dropped_on_another():
+    """In both Mobile shells' switchers, a tab's card held and dragged onto another tab's makes
+    a group of the two, by a finger as a person's goes: down, still a moment, across, up. The
+    native one's never did on a phone, from the lift's start (88de835e5) to 2026-12-15: its
+    cards' targets were cleared just after the cards made them, and no part dragged a card."""
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        try:
+            launch()
+            go(BASE + "/a")
+            see("page", label="to b")
+            menu("New Tab")
+            go(BASE + "/b")
+            press("Tabs")
+            # The native card is labelled with its tab's title; the web shell's rows and cards
+            # carry it as text only.
+            card = lambda title: until(lambda: first(lambda: find("shell", label=lambda l: (l or "").startswith(title)),
+                                                     lambda: find("shell", text=lambda t: (t or "").startswith(title))))
+            a, b = card("Page A"), card("Page B")
+            if a is None or b is None:
+                raise TimeoutError("never showed in the shell: the cards of Page A and Page B")
+            a, b = middle(a), middle(b)
+            adb("shell", "input", "motionevent", "DOWN", str(a[0]), str(a[1]))
+            time.sleep(0.8)
+            for i in range(1, 7):
+                adb("shell", "input", "motionevent", "MOVE", str(a[0] + (b[0] - a[0]) * i // 6), str(a[1] + (b[1] - a[1]) * i // 6))
+            time.sleep(0.4)
+            shot("67-card-over-another-" + shell)
+            adb("shell", "input", "motionevent", "UP", str(b[0]), str(b[1]))
+            check(shell + ": a tab's card held and dropped on another tab's makes a group of the two",
+                  until(lambda: find("shell", label=lambda l: (l or "").startswith("Group "))) is not None)
+            shot("68-card-grouped-" + shell)
+        except TimeoutError:
+            stopped_here("card_dropped_on_another", "card-drop-" + shell)
             raise
         finally:
             use_shell("")
@@ -5976,9 +6648,10 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
-    for part in [p for p in every if not sys.argv[1:] or p.__name__ in sys.argv[1:]]:
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, card_dropped_on_another, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+    named_only = (pushes,)
+    for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
         print("--- part " + part.__name__, flush=True)
         try:
