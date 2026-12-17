@@ -62,10 +62,11 @@ The seams:
   what it is composing is its own until the word ends; and when it goes, what stood over it
   goes down with it, from under a finger still on the glass. And Android can zoom a page
   in a little around a field that asks for the keyboard while it is up, unless that field
-  takes no pinch. And what is there for the keyboard has to go with it. Five so far: a
+  takes no pinch. And what is there for the keyboard has to go with it. And it edits a field
+  by what it last saw there, which a key since may have changed. Six so far: a
   Dialog's buttons under the keyboard, the keyboard left up by the native star's sheet, the
   first letter typed twice, a tap on a saved login's chip lost, the saved logins' bar left
-  behind by the keyboard.
+  behind by the keyboard, letters lost from an address typed in a burst.
   Settings zoomed by itself was first counted here, and was a cold start's layout.
 - **Work that takes time.** A rule made for work nobody asked for, such as waiting before
   saying it is busy, doesn't fit a press, which needs its answer at once; and a clock that
@@ -143,6 +144,31 @@ The seams:
   key to offer. Linux's checks save and use our own passkeys, which work there.
 - **Guard:** passkeys_own_test.go's two security key tests and passkeys.cjs's, with a mock that
   has no key, and platform_linux_test.go's TestAllDevicesInFlatpakInfo.
+
+## An address typed in a burst lost letters, 2026-12-17
+
+- **Seen:** by a feature session's test on Android 17: a long address typed by one `input text`
+  into the phone's address field, while it completed a visited one, showed with one to eight
+  letters missing. On one emulator 6 of 6 visited addresses lost some, and 2 of 6 new ones;
+  0.3.15 did the same. On Android 14 none did.
+- **No person has been seen to lose one.** On Android 17, quick taps on Gboard's own keys, about
+  19 ms each, lost nothing in 20 tries, nor one `input text` a letter in 20; a paste and a word
+  glided over a completion lost nothing in 6 each. Other keyboards weren't tried.
+- **Cause:** Android 17's Gboard takes the field's completion away itself before it puts some
+  text in. It moves the caret to the end and deletes as many letters as the completion had when
+  it last looked. A letter that went in since makes that too many, and goes too. The field's own
+  events showed it: in one run eight such deletes were the eight damaged addresses, letter for
+  letter. Android 14's Gboard composes its words, and the field completes nothing then.
+- **Seam:** the phone's keyboard, which edits a field by what it last saw there.
+- **Tried, and not merged:** the address-letters branch holds back a delete, over a completion,
+  that starts in a letter typed less than 150 ms before. Visited addresses still lost a letter
+  in 1 of 10, for a reason not found, and it is a guess at time for what no person has met. Its
+  deletes by Gboard's Backspace, tapped, held, swiped and of everything, were right in 24 of 24.
+- **Why it was missed:** the drives type short addresses, with few letters to lose, and nothing
+  read a long one back.
+- **Guard:** none in the app. drive_android types addresses a key at a time on Android 17
+  (type_address), so that no drive opens another address for it.
+- **If a person ever reports it:** start from that branch, with the field's events logged.
 
 ## The driver ended the shell's renderer for the page's, 2026-12-16
 
