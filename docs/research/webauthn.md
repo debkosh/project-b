@@ -165,6 +165,13 @@ second factor via security keys". Four questions, read against Chromium 160.0.81
 6f4e158c8 and the sources linked. Nothing here has been built or tried on a device; what that
 leaves unproved is listed at the end.
 
+**Decided, Sudipta, 2026-12-17:** "donot want to go the google forms route.. i just want our
+paskeys to be usable via scan qr". So part 3, scanning a computer's QR code (3a), comes now, with
+Google's relay and no Google form; its design is in
+[passkeys.md](../passkeys.md#a-computers-qr-code-scanned-on-android). **Later:** security keys on
+Android (1) and a phone as key on Linux, which needs Bluetooth (4). The recommendation below is
+from before this.
+
 ### In short
 
 | | Can it be done with no one's permission? | Recommended |

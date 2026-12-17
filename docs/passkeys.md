@@ -562,3 +562,133 @@ public key until the person removes it there, which the Delete Dialog says.
 - Our AAGUID in the passkey provider list sites read, so they show the name Project B.
 - Passkeys in a sign-in field's list, with saved logins' fill.
 - Bringing passkeys in from other managers (FIDO's credential exchange format), his to decide.
+
+## A computer's QR code, scanned on Android
+
+**Proposed 2026-12-17, for Sudipta to agree; not built.** His words that day: "donot want to go
+the google forms route.. i just want our paskeys to be usable via scan qr". So Project B on
+Android scans the passkey QR code any browser on a computer shows, checks it's him, and signs
+with a passkey kept in Project B. The research is in
+[research/webauthn.md](research/webauthn.md).
+
+### What the person does
+
+1. On the computer, the site's sign-in, then the browser's "use a phone", which shows a QR code.
+2. In Project B on the phone, Scan QR code in the ⋮ menu, or Sign in on a computer in Settings'
+   Passkeys. The scanner is the one a backup code has.
+3. The first time, Android asks for Nearby devices. With Bluetooth off, Android's own question
+   to turn it on.
+4. The phone and the computer find each other, the sheet names the site and lists its accounts
+   here, and a press on one brings Android's fingerprint, face or screen lock.
+5. The computer is signed in.
+
+Making a passkey goes the same way: the computer's site asks for one, and the phone saves it
+in Project B.
+
+### The sheet
+
+One bottom sheet from the scan to the end. It belongs to no tab, and stays over whichever is
+shown. Reviewed by ux 2026-12-17.
+
+| Step | Title | Words | Controls |
+|---|---|---|---|
+| Connecting | Connecting to your computer | Keep your phone near it. | A thin progress bar; Cancel |
+| Sign in | Sign in to **example.com** on your computer | | A row per account, one row too; Cancel |
+| Save | Create a passkey | Save a passkey for **example.com** in Project B? | Save, Cancel |
+| Signed | Passkey used | Finish on your computer. | Done |
+| Saved | Passkey saved | Finish on your computer. | Done |
+
+The phone never hears whether the site took the answer, so no step says "signed in".
+
+| What went wrong | Title | Words | Controls |
+|---|---|---|---|
+| The computer wasn't found in a minute, or went away | Couldn't reach your computer | Turn on Bluetooth on your computer and keep your phone near it. Then scan a new code. | Scan again, Close |
+| The relay wasn't reached | Couldn't connect | Check that your phone is online, then scan a new code. | Scan again, Close |
+| Nearby devices refused | Project B can't use Bluetooth | Your computer finds your phone over Bluetooth. Allow Nearby devices for Project B in Android's settings. | Open settings, Close |
+| No passkey here for the site | No passkey for this site | Project B has no passkey saved for **example.com**. On your computer, sign in another way. | Close |
+| Saved already, no screen lock, the profile's key not here | As [the card](#the-card)'s | | Close |
+
+Cancel, Back or a swipe down ends the request, and the computer stops waiting. A locked
+profile gets Profile Lock's unlock Dialog before the accounts, as a site in the browser does.
+
+**Borrowed.** PassKeyChain: Scan QR code from its passkeys' list, one place that follows the
+request to its end, and "scan a fresh code" when it fails; not its list of technical steps.
+Keyguard: the way in from the app's main menu, a request that ends by itself, and nothing
+kept from it. Android, Windows and Safari: the site and the account named before the check.
+
+### How it works
+
+The FIDO standard's hybrid transport, from the phone's side. The code holds a key and a secret
+made for this one request. The phone opens a connection to a relay, and sends a Bluetooth
+signal only a computer close by can hear and only that code's computer can read. The two then
+have an encrypted channel the relay can't read, and the computer sends the request over it.
+
+- **Chromium's own code does it**: `device/fido/cable/v2_authenticator`, the other side of what
+  the Mac uses for a phone. We write its `Platform`: the Bluetooth signal, and a make or a
+  sign handed to Go.
+- **The relay is Google's**, `cable.ua5v.com`, as on the Mac and as in Chrome. It sees the two
+  addresses and the times, not the site, the account or the passkey. It is reached through
+  the profile's own network, so a proxy and Secure DNS apply.
+- **The engine to Go**: the steps and answers of [our own passkeys](#the-authenticator-the-engine),
+  for a request with no tab: `ownMake` and `ownSign` carry the request, `made` and `signed` the
+  answer. New is the code's text going down, and the connection's state and errors coming up.
+- **Go** keeps the sheet's state, as for every card, and makes and signs through
+  `core/passkeys`, which checks the person each time.
+- **Nothing is remembered** about the computer: each sign-in is a new scan.
+
+### Permissions
+
+| Permission | When it is asked | For |
+|---|---|---|
+| Camera | The first scan, as today | Reading the code |
+| Nearby devices (`BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT`), Android 12 and later | After the first passkey code is read | Sending the signal, and asking to turn Bluetooth on |
+| `BLUETOOTH`, `BLUETOOTH_ADMIN`, Android 10 and 11 | Never, they come with the install | The same |
+
+We never look for devices around the phone, and ask for no location.
+
+### What keeps it safe
+
+- **The computer vouches for the site.** On the phone's own pages we check that a page may ask
+  for a site's passkey. Here the computer's browser does that, as the standard has it, so the
+  sheet always names the site and no account is chosen for the person.
+- **Someone else's code.** A person sent a picture of a code by an attacker could scan it. The
+  attacker's computer must then hear the phone's Bluetooth signal, so it has to be in the same
+  room. We always send that signal and have no way round it.
+- **Only a scan starts it.** A `FIDO:/` link on a page or from another app does nothing.
+- **The check is made for each use**, in `core/passkeys`, as for any passkey here.
+
+### Passkeys already saved
+
+A passkey tells its site, when it is made, how it can be reached. Ours say "on this device"
+alone (`internal`), so at a site that asks for a passkey by its id, after an email is typed, the
+computer's browser may offer no QR code. From this change on ours also say "from a phone"
+(`hybrid`), on every platform, since they sync. A site keeps what it heard, so **a passkey made
+before this may have to be made again on such a site**. A site whose sign-in names no passkey
+isn't affected.
+
+### Limits
+
+- The computer needs Bluetooth, and both need the internet.
+- A site that also asks a passkey for a secret of its own (the `prf` extension, used to unlock
+  some encrypted vaults) gets the sign-in and not the secret. Chromium's code says a phone can
+  do it, so such a site may offer it.
+- The phone's camera app can't hand us a code: Android gives those to Google's services.
+
+### Tests
+
+- **Go and the mock**: every step, error and answer, with a mock computer.
+- **In one process, in C++**: our `Platform` against Chromium's own computer side, with a
+  relay in the test, for a make, a sign, a refusal and a computer that goes away.
+- **On an emulator**: the ways in, each permission given and refused, and the sheet, with the
+  code handed to the scanner.
+- **By hand, on a real phone**: Bluetooth needs one. A Mac and a Linux or Windows computer, in a
+  Chromium browser, Firefox and Safari, on two sites.
+
+### To decide
+
+1. **What the scanner takes.** Any code (recommended, by ux too): Scan QR code in the menu opens
+   a web link in a new tab, and a passkey's code starts this. Or passkeys alone: then the menu
+   says Sign in on a computer, since people will point a Scan QR code at anything.
+2. **This design as a whole**, with passkeys made before it possibly needing to be made again.
+
+Later, not now (2026-12-17): security keys on Android, and Bluetooth on Linux for a phone as key.
