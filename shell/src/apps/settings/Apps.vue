@@ -3,6 +3,7 @@ import { inject, nextTick, ref } from 'vue';
 import Dialog from '@/ui/Dialog.vue';
 import RowMenu from '@/ui/RowMenu.vue';
 import { siteName } from '@/names.js';
+import { phone } from '@/phone.js';
 import { send, state } from './state.js';
 
 // The sites installed as apps (docs/web-apps.md): a row each, with its icon, its name, and its
@@ -58,7 +59,7 @@ function remove() {
   <section aria-label="Apps">
     <h2 v-if="!titled">Apps</h2>
     <div class="card">
-      <div v-if="!state.apps.length" class="row empty">No apps yet. Install one from a site's ☰ menu.</div>
+      <div v-if="!state.apps.length" class="row empty">{{ phone ? "No apps yet. Add one to your Home screen from a site's menu." : "No apps yet. Install one from a site's ☰ menu." }}</div>
       <div v-for="a in state.apps" :key="a.id" class="row" :data-app="a.id" @contextmenu.prevent="menus[a.id]?.open()">
         <img class="icon" :src="a.icon" alt="" />
         <span class="label">
@@ -82,7 +83,8 @@ function remove() {
       </template>
     </Dialog>
     <Dialog v-if="removing" :title="`Remove ${removing.name}?`" @close="removing = null">
-      <p class="stays">You stay signed in to {{ siteName(removing.site) }}.</p>
+      <!-- Android lets no app take an icon off the Home screen, its own neither. -->
+      <p class="stays"><template v-if="phone">Its Home screen icon stays until you remove it. </template>You stay signed in to {{ siteName(removing.site) }}.</p>
       <template #buttons>
         <button type="button" class="text-button" @click="removing = null">Cancel</button>
         <button type="button" class="text-button danger" @click="remove">Remove</button>

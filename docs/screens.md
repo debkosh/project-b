@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**330 screens, 64 not yet brought up by the runner.**
+**333 screens, 67 not yet brought up by the runner.**
 
 ## Pages
 
@@ -135,6 +135,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 
 ## Bars
 
+- **An installed site's slim bar** `webapp.android.away` ([doc](web-apps.md#on-android-in-the-one-window)): On Android, an installed site's page goes to another site, as when signing in: that site's host, and a close that goes back.
+  Not brought up yet: on Android only: web-apps.cjs has its pictures
 - **Pop-ups blocked indicator** `site.popups-blocked` ([doc](site-features.md#pop-ups)): Project B blocked a pop-up the page opened without a tap, and the address field counts it.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `popup https://example.com/popup`.
 - **Download bar: failed** `downloads.bar.failed` ([doc](shells.md#the-mobile-shell)): On a phone, a download fails ("Couldn't download …", Retry).
@@ -253,6 +255,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 
 ## Sheets
 
+- **Add a site to the Home screen** `webapp.android.add` ([doc](web-apps.md#on-android-in-the-one-window)): On Android, on a page that offers itself as an app, someone picks Add to Home screen… in the ⋯ menu.
+  Not brought up yet: on Android only: web-apps.cjs has its pictures
 - **Android refused camera/mic** `permission.os.android` ([doc](media-permissions.md)): The site is allowed, but Android hasn't let Project B use the camera or microphone.
   start with `-platform=android`; the shell sends `{"t": "navigate", "text": "https://os.test/call"}`; wait for the page to load; fire `permission camera`; click the button **Always allow**; fire `mediaOS refuse camera`; fire `permission camera`.
 - **Android refused notifications** `permission.os.android-notifications` ([doc](media-permissions.md)): The site is allowed, but Android hasn't let Project B show notifications.
@@ -468,6 +472,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a desktop; the shell sends `{"t": "navigate", "text": "https://recipes.example/"}`; wait for the page to load; fire `manifest …`; fire `menu app.install`; wait for the dialog **Install Recipes?**; wait for the button **Install**.
 - **Install a site whose icon doesn't load** `webapp.install.drawn` ([doc](web-apps.md#what-the-person-sees)): The site's icon can't be had, so the question has the name's first letter on the site's colour.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://recipes.example/"}`; wait for the page to load; fire `manifest …`; fire `menu app.install`; wait for the dialog **Install Recipes?**.
+- **Remove a site from the Home screen?** `webapp.android.remove` ([doc](web-apps.md#on-android-in-the-one-window)): On Android, someone picks Remove… beside a site in Settings, Apps.
+  Not brought up yet: on Android only: web-apps.cjs has its pictures
 - **Remove an app?** `webapp.remove` ([doc](web-apps.md#what-the-person-sees)): Someone picks Remove Recipes… in an app's own window.
   Not brought up yet: in the app's window: web-apps.cjs has its pictures
 - **Page alert** `page.dialog.alert` ([doc](daily-driver.md#javascript-dialogs)): A page calls alert() and waits for OK.

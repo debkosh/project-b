@@ -527,6 +527,7 @@ Window::Layout LayoutOf(const PBWindowLayout* l,
       .page_rgb = static_cast<uint32_t>(l->page_rgb),
       .page_rgb_dark = static_cast<uint32_t>(l->page_rgb_dark),
       .theme = l->theme,
+      .frame_bars = l->frame_bars != 0,
   };
   layout.regions.reserve(region_count);
   for (size_t i = 0; i < region_count; i++) {

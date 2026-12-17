@@ -520,6 +520,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	// used last.
 	a.System.OnOpenURLs(a.Handover)
 	a.System.OnReopened(a.reopened)
+	a.System.OnLauncherOpened(func(id string) { a.OpenApp(id) })
 	if cfg.Profile != "" {
 		a.Prefs.OnFrameColorChanged(func(c string) {
 			if err := cfg.Profiles.SetColor(cfg.Profile, c); err != nil {
@@ -936,9 +937,10 @@ func (a *App) Handover(urls []string) {
 
 // reopened is Project B opened from the Dock or Finder while it runs. The Mac brings its
 // windows forward itself, the one used last in front, which may be an installed app's: they
-// share the Dock icon. With only apps open the browser is wanted, as at a start.
+// share the Dock icon. With only apps open the browser is wanted, as at a start. On Android its
+// own icon was tapped, and an app's page gives way to the browser.
 func (a *App) reopened() {
-	if len(a.Tabs.BrowserWindows()) == 0 {
+	if len(a.Tabs.BrowserWindows()) == 0 || shells.OnAndroid && a.inApp() {
 		a.Handover(nil)
 	}
 }

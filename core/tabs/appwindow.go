@@ -37,8 +37,17 @@ func (m *Manager) MoveToApp(id engine.TabID, w engine.WindowID) {
 	m.Move(id, w, 0)
 }
 
-// AppIn is the installed app window w is of, or "" for a browser window.
+// AppIn is the installed app window w shows: the one it is of, or whose page covers it in the
+// one window (onewindow.go). It is "" for a window showing a browser tab.
 func (m *Manager) AppIn(w engine.WindowID) string {
+	if app := m.AppOf(m.ActiveIn(w)); app != "" {
+		return app
+	}
+	return m.ownedBy(w)
+}
+
+// ownedBy is the installed app window w is of, or "" for a browser window.
+func (m *Manager) ownedBy(w engine.WindowID) string {
 	if win := m.windows[w]; win != nil {
 		return win.app
 	}
@@ -47,7 +56,7 @@ func (m *Manager) AppIn(w engine.WindowID) string {
 
 // BrowserWindows returns the windows that aren't an app's, the one used last first.
 func (m *Manager) BrowserWindows() []engine.WindowID {
-	return slices.DeleteFunc(m.Windows(), func(w engine.WindowID) bool { return m.AppIn(w) != "" })
+	return slices.DeleteFunc(m.Windows(), func(w engine.WindowID) bool { return m.ownedBy(w) != "" })
 }
 
 // SetBrowserWindow sets what finds the browser window that takes a tab an app's window
@@ -57,7 +66,7 @@ func (m *Manager) SetBrowserWindow(f func(front bool) engine.WindowID) { m.brows
 // taking is the window a tab meant for window w opens in: w, or a browser window when w is
 // an app's, which comes to the front for a tab that is shown.
 func (m *Manager) taking(w engine.WindowID, shown bool) engine.WindowID {
-	if m.AppIn(w) == "" {
+	if m.ownedBy(w) == "" {
 		return w
 	}
 	return m.browserWindow(shown)

@@ -92,6 +92,7 @@ final class BrowserWindow extends FrameLayout {
     private int frameDark;
     private int pageLight;
     private int pageDark;
+    private boolean framedNavigationBar;
     private boolean hasFrame;
     private FrameLayout.LayoutParams pageParams = matchParent();
     // Five numbers a region, x, y, w, h and what a press there does, in order: the first that
@@ -581,16 +582,20 @@ final class BrowserWindow extends FrameLayout {
      * The frame colour, light and dark, which differ only while no colour is picked: the one for
      * the theme shows in the status bar and wherever a camera cutout keeps the window away. Our
      * pages' background, light and dark: the one for the theme shows where nothing draws, so a
-     * page of ours opens on its own colour.
+     * page of ours opens on its own colour. navigationBar says the navigation bar is the frame
+     * colour too, as while an installed app's page shows.
      */
     @CalledByNative
-    private void setFrameColor(int light, int dark, int page, int pageDarkRgb) {
+    private void setFrameColor(
+            int light, int dark, int page, int pageDarkRgb, boolean navigationBar) {
         frameLight = light;
         frameDark = dark;
         pageLight = page;
         pageDark = pageDarkRgb;
+        framedNavigationBar = navigationBar;
         hasFrame = true;
         paintFrame();
+        paintNavigationBar();
     }
 
     private void paintFrame() {
@@ -601,6 +606,14 @@ final class BrowserWindow extends FrameLayout {
         activity.getWindow().setStatusBarColor(color);
         setDarkIcons(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR, isLight(color));
         BrowserWindowJni.get().pageColorShown(nativeWindow, isDark() ? pageDark : pageLight);
+    }
+
+    private void paintNavigationBar() {
+        boolean dark = isDark();
+        int color = 0xff000000 | (dark ? frameDark : frameLight);
+        if (!framedNavigationBar) color = dark ? 0xff1b1c1e : 0xffffffff;
+        activity.getWindow().setNavigationBarColor(color);
+        setDarkIcons(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR, isLight(color));
     }
 
     // Whether dark icons are easier to see on a colour than white ones are.
@@ -651,8 +664,7 @@ final class BrowserWindow extends FrameLayout {
         boolean dark = isDark();
         paintFrame();
         OsSettingsProviderAndroidBridge.setPreferredColorScheme(dark);
-        activity.getWindow().setNavigationBarColor(dark ? 0xff1b1c1e : 0xffffffff);
-        setDarkIcons(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR, !dark);
+        paintNavigationBar();
     }
 
     // A page in full screen: the status and navigation bars go, and a swipe from an edge

@@ -308,6 +308,15 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 			if m.onBack != nil && m.onBack(w) {
 				return
 			}
+			// At the start of an installed app's page the key leaves for the Home screen, and at
+			// the start of a tab the app opened it goes back to the app (tabs/onewindow.go).
+			if t, _ := m.tabs.Get(id); t.App != "" {
+				m.eng.RequestWindow(w, engine.WindowMinimise)
+				return
+			}
+			if m.tabs.ReturnToApp(id) {
+				return
+			}
 			m.Interaction(w, "tab.close", func() { m.tabs.AskToClose(id, true) })
 			return
 		}

@@ -565,6 +565,9 @@ func (e *nativeEngine) withLayout(l engine.WindowLayout, call func(*C.PBWindowLa
 		page_rgb: C.int32_t(page), page_rgb_dark: C.int32_t(pageDark),
 		theme: C.int32_t(l.Theme),
 	}
+	if l.FrameBars {
+		layout.frame_bars = 1
+	}
 	call(&layout, first, C.size_t(len(regions)), firstTab, C.size_t(len(tabs)))
 }
 
@@ -897,9 +900,9 @@ func startProfile(c profiles.Choice) {
 		Languages:    languages(),
 	})
 	events.Listen(theApp)
-	// A page in an installed app's window is told it runs as an app; elsewhere content answers.
+	// An installed app's page is told it runs as an app; elsewhere content answers.
 	hooks.Delegate.AnswerGetDisplayMode(func(tab, _ content.WebContents) (content.DisplayMode, bool) {
-		return content.DisplayModeStandalone, theApp.Tabs.AppIn(theApp.Tabs.WindowOf(engine.TabID(tab.ID))) != ""
+		return content.DisplayModeStandalone, theApp.Tabs.AppOf(engine.TabID(tab.ID)) != ""
 	})
 	owner.Serve(func(s instance.Start) {
 		native.Post(func() {

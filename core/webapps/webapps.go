@@ -32,6 +32,8 @@ type App struct {
 	Name  string `json:"name"`
 	Start string `json:"start"`
 	Scope string `json:"scope"`
+	// Theme is the site's colour, "#rrggbb", or "" when it named none.
+	Theme string `json:"theme,omitempty"`
 }
 
 // file is webapps.json.
@@ -202,7 +204,7 @@ func (m *Manager) Install(f engine.Manifest, workspace, name, icon string) App {
 	}
 	b := make([]byte, 8)
 	rand.Read(b)
-	a := App{ID: hex.EncodeToString(b), ManifestID: f.ID, Workspace: workspace, Name: name, Start: f.Start, Scope: f.Scope}
+	a := App{ID: hex.EncodeToString(b), ManifestID: f.ID, Workspace: workspace, Name: name, Start: f.Start, Scope: f.Scope, Theme: f.Theme}
 	if err := os.Rename(icon, m.IconPath(a.ID)); err != nil {
 		timeline.Errorf("webapps: %s's icon: %v", a.Name, err)
 	}

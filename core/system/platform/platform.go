@@ -46,9 +46,10 @@ func New() *System { return the }
 
 func launcherFailed(err error) { timeline.Errorf("launcher: %v", err) }
 
-func (s *System) HasLaunchers() bool           { return s.launchers.Works() }
-func (s *System) SetLauncher(l launcher.Entry) { s.launchers.Set(l) }
-func (s *System) RemoveLauncher(id string)     { s.launchers.Remove(id) }
+func (s *System) HasLaunchers() bool                      { return s.launchers.Works() }
+func (s *System) SetLauncher(l launcher.Entry)            { s.launchers.Set(l) }
+func (s *System) RemoveLauncher(id string)                { s.launchers.Remove(id) }
+func (s *System) OnLauncherOpened(opened func(id string)) { s.launchers.OnOpened(opened) }
 
 func (s *System) SetDockBadge(label string) { s.notes.SetBadge(label) }
 

@@ -99,6 +99,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var asking: JSONObject? = null
     private var find: JSONObject? = null
     private var pageFullScreen = 0L
+    // The installed app whose page shows, which is in no list of tabs, and has the window to
+    // itself: no bar of ours but appBar's on another site (docs/web-apps.md).
+    private var webApp: JSONObject? = null
     // The page dialog shown, by its id, so a dialog is drawn once and answered once.
     private var dialogShown: PageDialog? = null
     private var dialogShownId: Any? = null
@@ -151,6 +154,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var leaving = 0L
     private val switcher = Switcher(context, SwitcherActions())
     private val strip = Strip(context, StripActions())
+    private val appBar = AppBar(context) { send(JSONObject().put("t", "webAppReturn")) }
     private val crashBar = CrashBar(context, { send(JSONObject().put("t", "dismissCrash")) }) { send(JSONObject().put("t", "crashDetails")) }
     // Go's download news, said over the foot of the page; it puts itself away after the
     // time the news gives.
@@ -309,6 +313,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         addView(pullChip, LayoutParams(dp(32), dp(32), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         addView(topStack, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP))
         addView(bottomStack, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        appBar.visibility = GONE
+        addView(appBar, LayoutParams(LayoutParams.MATCH_PARENT, dp(48) + 1, Gravity.TOP))
         addView(switcher, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(suggestions, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(downloadBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
@@ -348,7 +354,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 draw()
             }
             "theme", "windowColor", "addressBarPosition", "workspaces", "update", "crashLog",
-            "dialogs", "bookmarks", "find", "pageFullScreen", "prefs" -> {
+            "dialogs", "bookmarks", "find", "pageFullScreen", "prefs", "webApp" -> {
                 take(m)
                 draw()
             }
@@ -372,7 +378,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 focusAddress()
             }
             "scroll" -> {
-                if (m.optLong("tab") == active && sheet.isEmpty() && !editing && !finding()) bars(m.optString("direction") != "down")
+                if (m.optLong("tab") == active && sheet.isEmpty() && !editing && !finding() && webApp == null) bars(m.optString("direction") != "down")
             }
             // The find key, or Find in page from the menu: the bar shows with the keyboard in it.
             "focusFind" -> {
@@ -482,9 +488,11 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         list("permissionPrompts")?.let { prompts = it }
         if (m.has("find")) find = m.optJSONObject("find")
         if (m.has("pageFullScreen")) pageFullScreen = m.optLong("pageFullScreen")
+        if (m.has("webApp")) webApp = m.optJSONObject("webApp")
     }
 
-    private fun activeTab(): JSONObject? = tabs.firstOrNull { it.getLong("id") == active }
+    private fun activeTab(): JSONObject? =
+        webApp?.optJSONObject("tab")?.takeIf { it.getLong("id") == active } ?: tabs.firstOrNull { it.getLong("id") == active }
 
     // MARK: Drawing
 
@@ -506,7 +514,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         pill.visibility = if (sheet == "switcher") INVISIBLE else VISIBLE
         plus.visibility = if (editing || sheet == "switcher") GONE else VISIBLE
         // A tab with nothing in it shows the new tab page, behind what is typed in the address.
-        val blank = tab != null && url.isEmpty() && page.isEmpty() && !tab.optBoolean("loading") && !full()
+        val blank = tab != null && url.isEmpty() && page.isEmpty() && !tab.optBoolean("loading") && !full() && webApp == null
         if (blank && newTabShown != tab!!.getLong("id")) {
             newTabShown = tab.getLong("id")
             newTabPage.reset()
@@ -602,8 +610,12 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             if (sheet.isNotEmpty()) { sheet = ""; sheets.removeAllViews(); switcher.visibility = GONE }
             if (editing) { address.clearFocus(); end() }
         }
-        topStack.visibility = if (full() || gone) INVISIBLE else VISIBLE
-        bottomStack.visibility = if (full() || gone || aside()) INVISIBLE else VISIBLE
+        val app = webApp
+        if (app != null && editing) { address.clearFocus(); end() }
+        topStack.visibility = if (full() || gone || app != null) INVISIBLE else VISIBLE
+        bottomStack.visibility = if (full() || gone || aside() || app != null) INVISIBLE else VISIBLE
+        appBar.visibility = if (away(app) && !full()) VISIBLE else GONE
+        if (app != null && tab != null && away(app)) appBar.show(palette, tab, app.optString("name"))
         // The find bar in the toolbar's place while the shown tab's search is open.
         val finding = finding()
         if (finding) findBar.show(palette, find!!)
@@ -648,6 +660,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     private fun full() = pageFullScreen != 0L && pageFullScreen == active
 
+    private fun away(app: JSONObject?) = app?.optBoolean("away") == true
+
     // The shown tab's page dialog, the oldest it waits on: another tab's waits until it shows.
     private fun showDialog() {
         val d = dialogs.firstOrNull { it.optLong("tab") == active }
@@ -678,7 +692,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (show) {
             away = false
             gone = false
-            if (!full()) {
+            if (!full() && webApp == null) {
                 topStack.visibility = VISIBLE
                 if (!aside()) bottomStack.visibility = VISIBLE
             }
@@ -740,8 +754,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private class Heights(val top: Int, val bottom: Int, val strip: Int)
 
     private fun heights(): Heights {
-        if (gone || full()) return Heights(0, 0, 0)
         val bar = dp(48) + 1
+        webApp?.let { return Heights(if (away(it) && !full()) bar else 0, 0, 0) }
+        if (gone || full()) return Heights(0, 0, 0)
         val top = addressBarPosition == "top"
         val strip = if (activeGroup() != null) bar else 0
         val crash = if (crashLog.isNotEmpty()) bar else 0

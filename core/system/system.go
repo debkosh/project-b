@@ -81,9 +81,12 @@ type System interface {
 	// with arguments of its own, or changes the one of its id; RemoveLauncher takes it away
 	// (oskit/launcher). An installed site has one (docs/web-apps.md). HasLaunchers says whether
 	// this OS has them yet: no site is offered to install where it doesn't.
+	// OnLauncherOpened is how one opened on Android reaches Go, by its id, on the main thread:
+	// there it starts no copy with arguments. Set once, as the app starts.
 	HasLaunchers() bool
 	SetLauncher(l launcher.Entry)
 	RemoveLauncher(id string)
+	OnLauncherOpened(opened func(id string))
 
 	// OpenFullDiskAccess opens the Mac's System Settings at Privacy & Security's Full Disk
 	// Access, where the person can let the app read what macOS keeps behind it. A phone's data
@@ -108,8 +111,8 @@ type System interface {
 	OnOpenURLs(opened func(urls []string))
 
 	// OnReopened is how the app hears it was opened again while it runs, from the Mac's Dock,
-	// Finder or Spotlight: reopened runs on the main thread. Elsewhere a second copy starts
-	// and hands over instead. Set once, as the app starts.
+	// Finder or Spotlight, or by its icon on Android: reopened runs on the main thread. On Linux
+	// a second copy starts and hands over instead. Set once, as the app starts.
 	OnReopened(reopened func())
 
 	// VerifyPerson checks that the person at the device is its owner, with whatever the

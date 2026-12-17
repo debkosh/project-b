@@ -268,6 +268,8 @@ export function focusPage() {
 
 // activeTab is the tab the address bar, back, forward and reload act on.
 export function activeTab(s) {
+  // An installed app's page in Android's one window is in no list of tabs: webApp has it.
+  if (s.webApp?.tab?.id === s.active) return s.webApp.tab;
   return s.tabs.find((t) => t.id === s.active) || emptyTab;
 }
 

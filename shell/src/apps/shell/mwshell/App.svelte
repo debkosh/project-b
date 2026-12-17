@@ -7,6 +7,7 @@
   import { untrack } from 'svelte';
   import { chooseSuggestion } from '@/sdk/suggest.js';
   import { extensionsBuilt } from '@extensions';
+  import AppBar from './AppBar.svelte';
   import BookmarkSheet from './BookmarkSheet.svelte';
   import CardMenu from './CardMenu.svelte';
   import CrashBar from './CrashBar.svelte';
@@ -15,6 +16,7 @@
   import FolderSheet from './FolderSheet.svelte';
   import Extensions from './Extensions.svelte';
   import GroupSheet from './GroupSheet.svelte';
+  import InstallSheet from './InstallSheet.svelte';
   import LinkSheet from './LinkSheet.svelte';
   import MarksBar from './MarksBar.svelte';
   import MenuSheet from './MenuSheet.svelte';
@@ -48,6 +50,14 @@
   setFrame(0);
 
   const tab = $derived(activeTab(go));
+  // The installed app whose page shows, which has the window to itself: no bar of ours but
+  // AppBar's on another site (docs/web-apps.md, "On Android, in the one window").
+  const app = $derived(go.webApp);
+  $effect(() => {
+    if (app) editing = false;
+  });
+  // Go's question before the shown tab's site goes on the Home screen.
+  const install = $derived(go.installApp && go.installApp.tab === go.active ? go.installApp : null);
   // The address bar on top, as a setting has it, rather than at the foot. The group strip
   // stays at the foot either way, as Chrome's does.
   const top = $derived(go.addressBarPosition === 'top');
@@ -185,7 +195,7 @@
   // A bar at the page's foot under a finger dragging it: the page's area over the bars.
   let lifted = $state(false);
   const aside = $derived(keyboard && !editing && !finding);
-  $effect(() => send({ t: 'backCloses', on: !!sheet || editing || asking || finding || !!permission }));
+  $effect(() => send({ t: 'backCloses', on: !!sheet || editing || asking || finding || !!permission || !!install }));
 
   // The phone's back key: what is open over a sheet closes, as the Custom colour sheet
   // (escape.js), the page's dialog is answered no, the sheet open closes, or the editing
@@ -278,7 +288,7 @@
   function scrolled(m) {
     const editing = document.activeElement?.getAttribute('aria-label') === 'Address';
     if (m.tab === go.active) translateCard?.scrolled();
-    if (settling) return;
+    if (settling || app) return;
     if (m.tab === go.active && !sheet && !editing && !finding) bars(m.direction !== 'down');
   }
 
@@ -331,7 +341,7 @@
     active = go.active;
     bars(true);
     workspace = tab.workspace || '';
-    address.blur();
+    address?.blur();
     if (made && tab.url !== '') focusPage();
   }
 
@@ -575,7 +585,7 @@
     focusAddressBar: () => {
       sheet = '';
       bars(true);
-      address.focus();
+      address?.focus();
     },
     scroll: scrolled,
     // Go's right-click menu: the sheet opens on one for the shown tab. Go drops it when
@@ -591,7 +601,7 @@
     downloadNews: (m) => downloadBar?.news(m),
     keyboard: ({ on }) => (keyboard = on),
     suggestions: (m) => {
-      address.suggestions(m);
+      address?.suggestions(m);
       newTabPage?.suggestions(m);
     },
   });
@@ -600,11 +610,13 @@
 <!-- Escape closes the switcher; a Sheet closes itself, through escape.js. -->
 <svelte:window onkeydown={(e) => e.key === 'Escape' && sheet === 'switcher' && ((sheet = ''), e.preventDefault())} />
 
-<div class="window" data-settling={settling || undefined} data-bars={shown ? 'shown' : 'hidden'} style:--head="{headHeight}px" style:--strip="{stripHeight}px" style:--foot="{footHeight}px" style:--covered="{over && !away ? stripHeight + footHeight : 0}px">
+<div class="window" data-settling={settling || undefined} data-bars={shown ? 'shown' : 'hidden'} style:--head="{headHeight}px" style:--strip="{stripHeight}px" style:--foot="{app ? 0 : footHeight}px" style:--covered="{over && !away ? stripHeight + footHeight : 0}px">
   {#if clear && !full}
     <div class="clear" use:shell use:drag style:height="{clear}px"></div>
   {/if}
-  {#if top}
+  {#if app}
+    {#if app.away && !full}<AppBar {tab} name={app.name} />{/if}
+  {:else if top}
     <div class="bars head" class:away class:over class:full bind:offsetHeight={headHeight}>
       <div class="tool">
         <Toolbar {tab} top count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} {beside} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onnewtab={() => newTab()} onholdaddress={holdAddress} onholdlink={holdLink} onpull={() => send({ t: 'reload' })} bind:address />
@@ -617,7 +629,7 @@
     <main use:page={go.active} class:lifted>
       {#if !full && tab.notice}
         <PageNotice {tab} oncertificate={() => ((certFrom = ''), (sheet = 'certificate'))} />
-      {:else if !full && !tab.url && !tab.loading}
+      {:else if !full && !app && !tab.url && !tab.loading}
         {#key tab.id}<NewTab bind:this={newTabPage} onopenall={openAll} onreopen={reopen} onholdlink={holdLink} onholdfolder={holdFolder} {bookmarkRows} ondensity={chooseDensity} />{/key}
       {/if}
       <!-- A download as it happens, over the foot of the page; never over a sheet, nor over
@@ -627,9 +639,9 @@
            while it is up. Never over a sheet. -->
       <PasswordBar tab={go.active} hidden={!!sheet || full} {keyboard} onlifted={(on) => (lifted = on)} />
       <!-- The offer to translate the page, and how it goes, above the bars. -->
-      <TranslateCard bind:this={translateCard} {tab} hidden={!!sheet || full || editing} />
+      <TranslateCard bind:this={translateCard} {tab} hidden={!!sheet || full || editing || !!app} />
     </main>
-    {#if group || (marksBar && !top)}
+    {#if !app && (group || (marksBar && !top))}
       <div class="bars strip" class:away class:over class:full bind:offsetHeight={stripHeight}>
         {#if marksBar && !top}<MarksBar list={go.bookmarks} folder={go.prefs.bookmarksBarFolder} onopen={openMark} onfolder={openFolder} />{/if}
         {#if group}<Strip {group} tabs={tabsOf(group)} active={go.active} onsheet={() => onsheet('group')} onpick={pick} onclosetab={(id) => closeTabs([id])} onnewtab={() => newTab(go.active)} oncard={(id) => {
@@ -663,16 +675,18 @@
       onholdworkspace={holdWorkspace}
     />
   </div>
-  <div class="bars foot" class:away class:over class:full class:aside bind:offsetHeight={footHeight}>
-    <CrashBar />
-    <UpdateBar />
-    {#if !top}
-      <div class="tool">
-        <Toolbar {tab} count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} {beside} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onnewtab={() => newTab()} onholdaddress={holdAddress} onholdlink={holdLink} bind:address />
-        {#if finding}<FindBar bind:this={findBar} />{/if}
-      </div>
-    {/if}
-  </div>
+  {#if !app}
+    <div class="bars foot" class:away class:over class:full class:aside bind:offsetHeight={footHeight}>
+      <CrashBar />
+      <UpdateBar />
+      {#if !top}
+        <div class="tool">
+          <Toolbar {tab} count={go.tabs.length} {sheet} {onsheet} onswipe={swipe} {beside} onedit={(on) => (editing = on)} onclose={(id) => closeTabs([id])} onholdcount={holdCount} onnewtab={() => newTab()} onholdaddress={holdAddress} onholdlink={holdLink} bind:address />
+          {#if finding}<FindBar bind:this={findBar} />{/if}
+        </div>
+      {/if}
+    </div>
+  {/if}
   {#if sheet === 'menu'}
     <MenuSheet {tab} {group} {workspace} onholdhistory={holdHistory} onclose={() => (sheet = '')} onnewtab={(inGroup) => newTab(inGroup ? go.active : 0)} {onsheet} onworkspace={(id) => (workspace = id)} />
   {:else if sheet === 'site' && /^https?:/.test(tab.url || '')}
@@ -693,6 +707,8 @@
     {#key tab.id}
       <SitePasswordsSheet {tab} onclose={() => (sheet = '')} />
     {/key}
+  {:else if !sheet && install}
+    {#key install}<InstallSheet ask={install} />{/key}
   {:else if !sheet && permission}
     <!-- A site's question about its camera, microphone or notifications, or the OS's no. -->
     <PermissionSheet prompt={permission} />
