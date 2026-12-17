@@ -41,8 +41,8 @@ type Setup struct {
 	Client *http.Client
 	// Every is how often the lists are checked while the app runs; an hour when 0.
 	Every time.Duration
-	// Again is how long the worker waits before it asks again for a manifest the release was
-	// in the middle of replacing; five seconds when 0.
+	// Again is how long the worker waits before it asks again for a manifest that isn't there,
+	// as while the release replaces it; five seconds when 0.
 	Again time.Duration
 	// Hosts are the built-in hosts (core/adblock), the network rules until the ads group's
 	// lists are there.

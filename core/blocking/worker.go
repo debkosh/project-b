@@ -18,10 +18,10 @@ import (
 
 // The lists' folder:
 //
-//	manifest.json, manifest.json.sig, manifest.etag  the last manifest taken, and its ETag
-//	texts/<list>-<sha256>.txt                        each list's text
-//	resources/<id>-<sha256>.json                     the scriptlets and stand-ins
-//	engines/<blocker>-<unit>-<key>.engine            each unit's compiled engine
+//	manifest.signed, manifest.etag         the last manifest taken, and its ETag
+//	texts/<list>-<sha256>.txt              each list's text
+//	resources/<id>-<sha256>.json           the scriptlets and stand-ins
+//	engines/<blocker>-<unit>-<key>.engine  each unit's compiled engine
 //
 // Every file is written aside and renamed into place, so another profile's copy of the app
 // reads a whole one or none.
@@ -98,12 +98,11 @@ func (w *worker) run() {
 func (w *worker) scan() {
 	w.texts = scanTexts(filepath.Join(w.m.s.Dir, "texts"), ".txt")
 	w.resources = scanTexts(filepath.Join(w.m.s.Dir, "resources"), ".json")
-	b, err1 := os.ReadFile(filepath.Join(w.m.s.Dir, "manifest.json"))
-	sig, err2 := os.ReadFile(filepath.Join(w.m.s.Dir, "manifest.json.sig"))
-	if err1 != nil || err2 != nil {
+	b, err := os.ReadFile(filepath.Join(w.m.s.Dir, signedName))
+	if err != nil {
 		return
 	}
-	man, err := Verify(w.m.s.Key, b, sig)
+	man, err := Verify(w.m.s.Key, b)
 	if err != nil {
 		errorf("the manifest on disk: %v", err)
 		return
@@ -365,7 +364,7 @@ func (w *worker) statusNow() Status {
 // the resources while Block ads is on. It says whether the resources changed.
 func (w *worker) fetch() (bool, error) {
 	err := w.fetchManifest()
-	for again := 0; again < manifestAgain && errors.As(err, new(halfPublished)) && w.pause(); again++ {
+	for again := 0; again < manifestAgain && errors.Is(err, errMissing) && w.pause(); again++ {
 		logf("asking for the manifest again: %v", err)
 		err = w.fetchManifest()
 	}
@@ -392,15 +391,10 @@ func (w *worker) fetch() (bool, error) {
 	return resources, nil
 }
 
-// halfPublished is a manifest caught while the release replaced it. GitHub can't replace a
-// release's file in one step: the workflow's upload deletes the old file, then uploads the
-// new, and the manifest and its signature are two files. So for a second or two one of them
-// is missing, or a new one stands beside an old one. A fetch that meets that asks again
-// after Setup.Again, manifestAgain times, before it leaves it to the next hour's check.
-type halfPublished struct{ error }
-
-func (e halfPublished) Unwrap() error { return e.error }
-
+// manifestAgain is how many more times a fetch asks for a manifest that isn't there, each
+// after Setup.Again, before it leaves it to the next hour's check. GitHub can't replace a
+// release's file in one step: the workflow's upload deletes the old one, then uploads the
+// new.
 const manifestAgain = 3
 
 // errMissing is a file the release doesn't have.
@@ -419,7 +413,7 @@ func (w *worker) pause() bool {
 // fetchManifest asks for the manifest with the last ETag and takes a new one only signed,
 // and no older than the one it has.
 func (w *worker) fetchManifest() error {
-	req, err := http.NewRequestWithContext(w.m.ctx, http.MethodGet, w.m.s.BaseURL+"manifest.json", nil)
+	req, err := http.NewRequestWithContext(w.m.ctx, http.MethodGet, w.m.s.BaseURL+signedName, nil)
 	if err != nil {
 		return err
 	}
@@ -436,7 +430,7 @@ func (w *worker) fetchManifest() error {
 		return nil
 	}
 	if resp.StatusCode == http.StatusNotFound {
-		return halfPublished{fmt.Errorf("the manifest: %w", errMissing)}
+		return fmt.Errorf("the manifest: %w", errMissing)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("the manifest: %s", resp.Status)
@@ -445,17 +439,7 @@ func (w *worker) fetchManifest() error {
 	if err != nil {
 		return fmt.Errorf("the manifest: %v", err)
 	}
-	sig, err := w.get("manifest.json.sig", 1<<10)
-	if errors.Is(err, errMissing) {
-		return halfPublished{err}
-	}
-	if err != nil {
-		return err
-	}
-	man, err := Verify(w.m.s.Key, b, sig)
-	if errors.Is(err, errNotSigned) {
-		return halfPublished{err}
-	}
+	man, err := Verify(w.m.s.Key, b)
 	if err != nil {
 		return err
 	}
@@ -464,7 +448,7 @@ func (w *worker) fetchManifest() error {
 	}
 	dir := w.m.s.Dir
 	etag := resp.Header.Get("ETag")
-	if err := errors.Join(writeAside(dir, "manifest.json", b), writeAside(dir, "manifest.json.sig", sig), writeAside(dir, "manifest.etag", []byte(etag+"\n"))); err != nil {
+	if err := errors.Join(writeAside(dir, signedName, b), writeAside(dir, "manifest.etag", []byte(etag+"\n"))); err != nil {
 		errorf("%v", err)
 	}
 	w.manifest, w.etag = man, etag

@@ -34,12 +34,8 @@ type Release struct {
 	files     map[string][]byte
 	lists     map[string][]string
 	resources map[string][]string
-	manifest  []byte
-	sig       []byte
-	// before is the signature of the manifest before this one; half is how many asks for the
-	// signature still get it, and missing how many asks for a file still get a 404.
-	before    []byte
-	half      int
+	signed    []byte // manifest.signed
+	// missing is how many asks for a file still get a 404.
 	missing   map[string]int
 	etag      int
 	published time.Time
@@ -66,7 +62,7 @@ func (r *Release) serve(w http.ResponseWriter, req *http.Request) {
 	defer r.mu.Unlock()
 	name := strings.TrimPrefix(req.URL.Path, "/")
 	etag := `"` + strconv.Itoa(r.etag) + `"`
-	if name == "manifest.json" && r.manifest != nil && req.Header.Get("If-None-Match") == etag {
+	if name == "manifest.signed" && r.signed != nil && req.Header.Get("If-None-Match") == etag {
 		r.asked = append(r.asked, name+" 304")
 		w.WriteHeader(http.StatusNotModified)
 		return
@@ -79,15 +75,9 @@ func (r *Release) serve(w http.ResponseWriter, req *http.Request) {
 	}
 	var b []byte
 	switch name {
-	case "manifest.json":
-		b = r.manifest
+	case "manifest.signed":
+		b = r.signed
 		w.Header().Set("ETag", etag)
-	case "manifest.json.sig":
-		b = r.sig
-		if r.half > 0 {
-			r.half--
-			b = r.before
-		}
 	default:
 		b = r.files[name]
 	}
@@ -98,7 +88,7 @@ func (r *Release) serve(w http.ResponseWriter, req *http.Request) {
 	w.Write(b)
 }
 
-// Asked is what was asked for, in order: a file's name, "manifest.json 304" for a manifest
+// Asked is what was asked for, in order: a file's name, "manifest.signed 304" for a manifest
 // not changed. It starts again empty.
 func (r *Release) Asked() []string {
 	r.mu.Lock()
@@ -106,15 +96,6 @@ func (r *Release) Asked() []string {
 	a := r.asked
 	r.asked = nil
 	return a
-}
-
-// HalfPublished serves the signature of the manifest before the last one to the next n asks
-// for it, as the release has it while the workflow replaces the two files: a new manifest
-// beside the old signature.
-func (r *Release) HalfPublished(n int) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.half = n
 }
 
 // Missing answers the next n asks for file with a 404, as the release does between deleting
@@ -190,24 +171,28 @@ func (r *Release) Publish() {
 	for id, v := range r.resources {
 		put(m.Resources, id, v, ".json")
 	}
-	r.before = r.sig
-	r.manifest, _ = json.Marshal(m)
-	r.sig = []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(r.Key, r.manifest)) + "\n")
+	b, _ := json.Marshal(m)
+	r.signed = Sign(r.Key, b)
 	r.etag++
 }
 
-// Manifest is the published manifest and its signature.
-func (r *Release) Manifest() (manifest, sig []byte) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.manifest, r.sig
+// Sign is manifest.signed of a manifest: the signature's line, then the manifest.
+func Sign(key ed25519.PrivateKey, manifest []byte) []byte {
+	return append([]byte(base64.StdEncoding.EncodeToString(ed25519.Sign(key, manifest))+"\n"), manifest...)
 }
 
-// SetManifest serves manifest and sig in place of the published ones.
-func (r *Release) SetManifest(manifest, sig []byte) {
+// Signed is the published manifest.signed.
+func (r *Release) Signed() []byte {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.manifest, r.sig = manifest, sig
+	return r.signed
+}
+
+// SetSigned serves b in place of the published manifest.signed.
+func (r *Release) SetSigned(b []byte) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.signed = b
 	r.etag++
 }
 
