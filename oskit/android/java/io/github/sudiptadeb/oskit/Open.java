@@ -76,21 +76,10 @@ public final class Open {
      */
     static boolean startLink(String link) {
         Activity activity = OsKit.activity();
-        Intent intent;
-        try {
-            intent =
-                    link.regionMatches(true, 0, "intent:", 0, 7)
-                            ? Intent.parseUri(link, Intent.URI_INTENT_SCHEME)
-                            : new Intent(Intent.ACTION_VIEW, Uri.parse(link));
-        } catch (Exception e) {
-            Log.w(TAG, "not a link to open", e);
+        Intent intent = intentOf(link);
+        if (intent == null) {
             return false;
         }
-        intent.addCategory(Intent.CATEGORY_BROWSABLE);
-        intent.setComponent(null);
-        intent.setSelector(null);
-        intent.setClipData(null);
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         String scheme = intent.getScheme() == null ? "" : intent.getScheme().toLowerCase();
         String own = activity.getPackageName();
         ResolveInfo only = activity.getPackageManager().resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY);
@@ -113,6 +102,48 @@ public final class Open {
             Log.i(TAG, "no app opens the link");
             return false;
         }
+    }
+
+    /** A link as the intent startLink starts, stripped of what a link may not say; null for none. */
+    private static Intent intentOf(String link) {
+        Intent intent;
+        try {
+            intent =
+                    link.regionMatches(true, 0, "intent:", 0, 7)
+                            ? Intent.parseUri(link, Intent.URI_INTENT_SCHEME)
+                            : new Intent(Intent.ACTION_VIEW, Uri.parse(link));
+        } catch (Exception e) {
+            Log.w(TAG, "not a link to open", e);
+            return null;
+        }
+        intent.addCategory(Intent.CATEGORY_BROWSABLE);
+        intent.setComponent(null);
+        intent.setSelector(null);
+        intent.setClipData(null);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return intent;
+    }
+
+    /**
+     * The name of the app a link opens in; "" when it is the person's choice among several, or
+     * can't be told; null when no app here takes it. An intent: link may have a way on
+     * without its app, so none is never said of it.
+     */
+    public static String appName(String link) {
+        Intent intent = intentOf(link);
+        if (intent == null) {
+            return null;
+        }
+        PackageManager packages = OsKit.activity().getPackageManager();
+        ResolveInfo app = packages.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY);
+        if (app == null) {
+            return link.regionMatches(true, 0, "intent:", 0, 7) ? "" : null;
+        }
+        // Android's own list to choose from stands for several.
+        if (app.activityInfo.packageName.equals("android")) {
+            return "";
+        }
+        return app.loadLabel(packages).toString();
     }
 
     /** Opens Android's Date & time settings, for a clock that is wrong. */

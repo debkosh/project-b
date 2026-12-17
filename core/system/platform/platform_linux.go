@@ -133,3 +133,7 @@ func DownloadsDir(home string) string { return filepath.Join(home, "Downloads") 
 func (s *System) CanScanCode() bool { return false }
 
 func (s *System) scanCode(id int32, _ string) { s.scanned(id, "", false) }
+
+func (s *System) scanCodes(string) {}
+
+func (s *System) askBluetooth(id int32) { s.bluetoothAnswered(id, system.BluetoothRefused) }

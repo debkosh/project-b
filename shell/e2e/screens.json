@@ -8613,6 +8613,609 @@
   }
  },
  {
+  "id": "passkey.computer.connecting",
+  "kind": "sheet",
+  "name": "Connecting to your computer",
+  "when": "On a phone, someone scanned a computer's passkey QR code and pressed its button.",
+  "doc": "docs/passkeys.md#the-sheet",
+  "covers": [
+   "passkeyStep:connecting"
+  ],
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  },
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "scanner",
+     "FIDO:/000000005594154620000000000000000000000000000000000000000000000000000000000000000000000000001342242816000000000000000000056294995342131200000285231153922107096654083076"
+    ]
+   },
+   {
+    "send": {
+     "t": "run",
+     "text": "scan.code"
+    }
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "scanPress",
+     "main"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Connecting to your computer"
+  }
+ },
+ {
+  "id": "passkey.computer.own",
+  "kind": "sheet",
+  "name": "Sign in on your computer",
+  "when": "The computer is reached and asks for a passkey this phone has.",
+  "doc": "docs/passkeys.md#the-sheet",
+  "covers": [],
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  },
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "passkey",
+     "create only"
+    ]
+   },
+   {
+    "wait": 300
+   },
+   {
+    "send": {
+     "t": "answerPasskey",
+     "id": 1,
+     "action": "own",
+     "text": ""
+    }
+   },
+   {
+    "wait": 600
+   },
+   {
+    "fire": [
+     "scanner",
+     "FIDO:/000000005594154620000000000000000000000000000000000000000000000000000000000000000000000000001342242816000000000000000000056294995342131200000285231153922107096654083076"
+    ]
+   },
+   {
+    "send": {
+     "t": "run",
+     "text": "scan.code"
+    }
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "scanPress",
+     "main"
+    ]
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "computer",
+     "get"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Sign in to example.com on your computer"
+  }
+ },
+ {
+  "id": "passkey.computer.save",
+  "kind": "sheet",
+  "name": "Save a passkey for a computer's site",
+  "when": "The computer is reached and its site makes a new passkey.",
+  "doc": "docs/passkeys.md#the-sheet",
+  "covers": [],
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  },
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "scanner",
+     "FIDO:/000000005594154620000000000000000000000000000000000000000000000000000000000000000000000000001342242816000000000000000000056294995342131200000285231153922109321447142404"
+    ]
+   },
+   {
+    "send": {
+     "t": "run",
+     "text": "scan.code"
+    }
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "scanPress",
+     "main"
+    ]
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "computer",
+     "create"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Create a passkey"
+  }
+ },
+ {
+  "id": "passkey.computer.used",
+  "kind": "sheet",
+  "name": "Passkey used",
+  "when": "The phone signed for the computer; the sheet stays until Done.",
+  "doc": "docs/passkeys.md#the-sheet",
+  "covers": [
+   "passkeyStep:used"
+  ],
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  },
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "passkey",
+     "create only"
+    ]
+   },
+   {
+    "wait": 300
+   },
+   {
+    "send": {
+     "t": "answerPasskey",
+     "id": 1,
+     "action": "own",
+     "text": ""
+    }
+   },
+   {
+    "wait": 600
+   },
+   {
+    "fire": [
+     "scanner",
+     "FIDO:/000000005594154620000000000000000000000000000000000000000000000000000000000000000000000000001342242816000000000000000000056294995342131200000285231153922107096654083076"
+    ]
+   },
+   {
+    "send": {
+     "t": "run",
+     "text": "scan.code"
+    }
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "scanPress",
+     "main"
+    ]
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "computer",
+     "get"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "/^Asha Rao/"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Passkey used"
+  }
+ },
+ {
+  "id": "passkey.computer.saved",
+  "kind": "sheet",
+  "name": "Passkey saved",
+  "when": "The phone saved a passkey for the computer's site; the sheet stays until Done.",
+  "doc": "docs/passkeys.md#the-sheet",
+  "covers": [
+   "passkeyStep:saved"
+  ],
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  },
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "scanner",
+     "FIDO:/000000005594154620000000000000000000000000000000000000000000000000000000000000000000000000001342242816000000000000000000056294995342131200000285231153922109321447142404"
+    ]
+   },
+   {
+    "send": {
+     "t": "run",
+     "text": "scan.code"
+    }
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "scanPress",
+     "main"
+    ]
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "computer",
+     "create"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Save"
+    }
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Passkey saved"
+  }
+ },
+ {
+  "id": "passkey.computer.none",
+  "kind": "sheet",
+  "name": "No passkey for this site (a computer's)",
+  "when": "The computer asks for a site this phone has no passkey for.",
+  "doc": "docs/passkeys.md#the-sheet",
+  "covers": [
+   "passkeyStep:none"
+  ],
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  },
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "scanner",
+     "FIDO:/000000005594154620000000000000000000000000000000000000000000000000000000000000000000000000001342242816000000000000000000056294995342131200000285231153922107096654083076"
+    ]
+   },
+   {
+    "send": {
+     "t": "run",
+     "text": "scan.code"
+    }
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "scanPress",
+     "main"
+    ]
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "computer",
+     "get site=other.example"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "No passkey for this site"
+  }
+ },
+ {
+  "id": "passkey.computer.away",
+  "kind": "sheet",
+  "name": "Couldn't reach your computer",
+  "when": "The computer wasn't found in a minute, or went away.",
+  "doc": "docs/passkeys.md#the-sheet",
+  "covers": [
+   "passkeyStep:away"
+  ],
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  },
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "scanner",
+     "FIDO:/000000005594154620000000000000000000000000000000000000000000000000000000000000000000000000001342242816000000000000000000056294995342131200000285231153922107096654083076"
+    ]
+   },
+   {
+    "send": {
+     "t": "run",
+     "text": "scan.code"
+    }
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "scanPress",
+     "main"
+    ]
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "computer",
+     "away"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Couldn't reach your computer"
+  }
+ },
+ {
+  "id": "passkey.computer.offline",
+  "kind": "sheet",
+  "name": "Couldn't connect",
+  "when": "The phone can't reach the relay it meets the computer through.",
+  "doc": "docs/passkeys.md#the-sheet",
+  "covers": [
+   "passkeyStep:offline"
+  ],
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  },
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "scanner",
+     "FIDO:/000000005594154620000000000000000000000000000000000000000000000000000000000000000000000000001342242816000000000000000000056294995342131200000285231153922107096654083076"
+    ]
+   },
+   {
+    "send": {
+     "t": "run",
+     "text": "scan.code"
+    }
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "scanPress",
+     "main"
+    ]
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "computer",
+     "offline"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Couldn't connect"
+  }
+ },
+ {
+  "id": "passkey.computer.noBluetooth",
+  "kind": "sheet",
+  "name": "Project B can't use Bluetooth",
+  "when": "Someone refused Nearby devices, which the phone's signal to the computer needs.",
+  "doc": "docs/passkeys.md#the-sheet",
+  "covers": [
+   "passkeyStep:noBluetooth"
+  ],
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  },
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "bluetooth",
+     "refused"
+    ]
+   },
+   {
+    "fire": [
+     "scanner",
+     "FIDO:/000000005594154620000000000000000000000000000000000000000000000000000000000000000000000000001342242816000000000000000000056294995342131200000285231153922107096654083076"
+    ]
+   },
+   {
+    "send": {
+     "t": "run",
+     "text": "scan.code"
+    }
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "scanPress",
+     "main"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Project B can't use Bluetooth"
+  }
+ },
+ {
+  "id": "passkey.computer.bluetoothNone",
+  "kind": "sheet",
+  "name": "This phone has no Bluetooth",
+  "when": "Someone scanned a computer's passkey code on a device with no Bluetooth.",
+  "doc": "docs/passkeys.md#the-sheet",
+  "covers": [
+   "passkeyStep:bluetoothNone"
+  ],
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  },
+  "steps": [
+   {
+    "phone": true
+   },
+   {
+    "fire": [
+     "bluetooth",
+     "none"
+    ]
+   },
+   {
+    "fire": [
+     "scanner",
+     "FIDO:/000000005594154620000000000000000000000000000000000000000000000000000000000000000000000000001342242816000000000000000000056294995342131200000285231153922107096654083076"
+    ]
+   },
+   {
+    "send": {
+     "t": "run",
+     "text": "scan.code"
+    }
+   },
+   {
+    "wait": 300
+   },
+   {
+    "fire": [
+     "scanPress",
+     "main"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "This phone has no Bluetooth"
+  }
+ },
+ {
+  "id": "scan.noApp",
+  "kind": "sheet",
+  "name": "No app here opens this",
+  "when": "A scanned code's link is for an app this phone doesn't have.",
+  "doc": "docs/passkeys.md#the-scanner",
+  "covers": [
+   "passkeyStep:noApp"
+  ],
+  "steps": [],
+  "todo": "needs a mock fire that has no app take a link (mocksystem's NoApps); core/app/scan_test.go brings it up",
+  "shows": {
+   "role": "dialog",
+   "name": "No app here opens this"
+  }
+ },
+ {
+  "id": "native.scanner.any",
+  "kind": "page",
+  "name": "Scan QR code (Android)",
+  "when": "On a phone, Scan QR code in the menu, or Sign in on a computer in Settings' Passkeys: the camera's picture with a frame, Close and the torch over it, and a panel at the foot that says what the code read holds, with one big button that does it.",
+  "doc": "docs/passkeys.md#the-scanner",
+  "covers": [],
+  "steps": [],
+  "todo": "Android's own screen (ScanActivity.java); on the mock, fire scanner plays it, /mock/regions' scanPanel is the panel, and fire scanPress presses it",
+  "shows": {
+   "role": "button",
+   "name": "Close"
+  }
+ },
+ {
   "id": "downloads.ask-where",
   "kind": "dialog",
   "name": "Save panel (Ask where to save)",

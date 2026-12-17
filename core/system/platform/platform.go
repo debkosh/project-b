@@ -35,6 +35,12 @@ type System struct {
 	// scans are the scans of a code the OS has not answered, as checks are.
 	scans    map[int32]func(string, bool)
 	lastScan int32
+	// readCode words a code for the open scanner of any kind, and codePressed hears its
+	// button; bluetooth are the questions about it not yet answered, as checks are.
+	readCode      func(string) system.ScanPanel
+	codePressed   func(text, action string)
+	bluetooth     map[int32]func(system.Bluetooth)
+	lastBluetooth int32
 }
 
 var the = &System{notes: notify.New(), opener: open.New(), media: media.New(), launchers: launcher.New("dev.projectb.browser", launcherFailed)}
@@ -111,6 +117,30 @@ func (s *System) ScanCode(prompt string, answered func(text string, ok bool)) {
 	s.lastScan++
 	s.scans[s.lastScan] = answered
 	s.scanCode(s.lastScan, prompt)
+}
+
+// ScanCodes opens the scanner of any code, as scanCodes does it on this OS.
+func (s *System) ScanCodes(look string, read func(text string) system.ScanPanel, pressed func(text, action string)) {
+	s.readCode, s.codePressed = read, pressed
+	s.scanCodes(look)
+}
+
+// AskBluetooth asks for Bluetooth, as askBluetooth does it on this OS.
+func (s *System) AskBluetooth(answered func(system.Bluetooth)) {
+	if s.bluetooth == nil {
+		s.bluetooth = map[int32]func(system.Bluetooth){}
+	}
+	s.lastBluetooth++
+	s.bluetooth[s.lastBluetooth] = answered
+	s.askBluetooth(s.lastBluetooth)
+}
+
+// bluetoothAnswered ends question id about Bluetooth.
+func (s *System) bluetoothAnswered(id int32, b system.Bluetooth) {
+	if answered := s.bluetooth[id]; answered != nil {
+		delete(s.bluetooth, id)
+		answered(b)
+	}
 }
 
 // scanned ends scan id with what it read, or with ok false.

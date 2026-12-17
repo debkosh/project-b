@@ -46,6 +46,16 @@ function remove() {
       Your keyring unlocks them, and nothing asks when one is used, so an administrator of this computer, or a program running as you, can read them.
       <button type="button" class="link" @click="send({ t: 'openHelp', page: 'saved-on-linux' })">Learn more</button>
     </p>
+    <!-- A phone's alone: a computer has no scanner. -->
+    <div v-if="state.canScan" class="card computer">
+      <button type="button" class="row scan" @click="send({ t: 'passkeyScan' })">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4M8 8h3v3H8zM14 8h2v2h-2zM8 14h2v2H8zM14 14h2v2h-2z" /></svg>
+        <span class="who">
+          <span class="name">Sign in on a computer</span>
+          <span class="secondary name">Scan the code it shows</span>
+        </span>
+      </button>
+    </div>
     <div class="card">
       <div v-if="state.passkeysNotHere" class="row empty">These passkeys were made on another device and only open there.</div>
       <div v-else-if="state.passkeysKeyring" class="row keyring">
@@ -58,6 +68,7 @@ function remove() {
         <span class="who">
           <span class="name" :title="p.site">{{ p.site }}</span>
           <span class="secondary name" :class="{ unnamed: p.unnamed }" :title="account(p)">{{ account(p) }}</span>
+          <span v-if="!p.byCode" class="secondary old">May not work by QR code</span>
         </span>
         <span v-if="!phone" class="when secondary">{{ made(p.created) }}</span>
         <button v-if="phone" type="button" class="icon-button" :aria-label="`Delete passkey for ${p.site}, ${p.title}`" @click="deleting = p">
@@ -66,9 +77,9 @@ function remove() {
         <button v-else type="button" class="text-button" :aria-label="`Delete passkey for ${p.site}, ${p.title}`" @click="deleting = p">Delete…</button>
       </div>
     </div>
+    <p v-if="rows.some((p) => !p.byCode)" class="secondary after">Passkeys made before QR sign-in may work only inside Project B on some sites.</p>
     <p class="secondary after">Passkeys sync with your other devices when sync is on.</p>
     <Dialog v-if="deleting" title="Delete this passkey?" @close="deleting = null">
-          <span v-if="!p.byCode" class="secondary old">May not work by QR code</span>
       <p>
         Your passkey for <b>{{ deleting.site }}</b> ({{ deleting.title }}) is deleted here and on your synced devices. {{ deleting.site }} still lists it until you remove it in its settings.
       </p>
@@ -77,7 +88,6 @@ function remove() {
         <button type="button" class="text-button danger" @click="remove">Delete</button>
       </template>
     </Dialog>
-    <p v-if="rows.some((p) => !p.byCode)" class="secondary after">Passkeys made before QR sign-in may work only inside Project B on some sites.</p>
   </section>
 </template>
 
@@ -86,9 +96,31 @@ function remove() {
   margin: 0 4px 12px;
 }
 
-.passkey {
+.passkey,
+.scan {
   gap: 12px;
   min-height: 56px;
+}
+
+.computer {
+  margin-bottom: 14px;
+}
+
+.scan {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--icon);
+  font: inherit;
+  text-align: left;
+}
+
+.scan svg {
+  flex: none;
+}
+
+.scan .name:not(.secondary) {
+  color: var(--text);
 }
 
 .mark {

@@ -33,3 +33,14 @@ func SetPasswordSettle(d time.Duration) func() {
 	passwords.Settle = d
 	return func() { passwords.Settle = was }
 }
+
+// SetComputerPatience sets how long a computer whose code was scanned is looked for, and
+// returns what puts it back.
+func SetComputerPatience(d time.Duration) func() {
+	was := computerPatience
+	computerPatience = d
+	return func() { computerPatience = was }
+}
+
+// ScanPanel is what the scanner says of a code.
+var ScanPanel = scanPanel

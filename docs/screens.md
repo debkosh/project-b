@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**332 screens, 64 not yet brought up by the runner.**
+**344 screens, 66 not yet brought up by the runner.**
 
 ## Pages
 
@@ -132,6 +132,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   Not brought up yet: each shell's .splash has no role and is aria-busy only until the first snapshot arrives, a few milliseconds; the welcome's own splash (WelcomeApp.vue) is aria-hidden and plays only on a first start that fills the whole window
 - **Appearance: Show only the site's name** `settings.appearance.siteOnly` ([doc](ux-guide.md#the-address-at-rest)): Appearance's switch that has the address bar show only the site's name at rest; off, the whole address.
   fire `menu app.settings`; click the button **/^Appearance/**.
+- **Scan QR code (Android)** `native.scanner.any` ([doc](passkeys.md#the-scanner)): On a phone, Scan QR code in the menu, or Sign in on a computer in Settings' Passkeys: the camera's picture with a frame, Close and the torch over it, and a panel at the foot that says what the code read holds, with one big button that does it.
+  Not brought up yet: Android's own screen (ScanActivity.java); on the mock, fire scanner plays it, /mock/regions' scanPanel is the panel, and fire scanPress presses it
 
 ## Bars
 
@@ -337,6 +339,28 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**; click the button **Certificate**.
 - **Site settings: Certificate not valid** `sheet.site.certificateNotValid` ([doc](cert-error-page.md#the-certificate)): On a phone, the site sheet of a site opened anyway past a certificate warning: the row says Certificate not valid, with why.
   on a phone; fire `certificate https://old.test/`; wait for the alert **/old\.test's certificate has expired/**; click the button **Open anyway**; wait for the page to load; click the button **/Site settings/**.
+- **Connecting to your computer** `passkey.computer.connecting` ([doc](passkeys.md#the-sheet)): On a phone, someone scanned a computer's passkey QR code and pressed its button.
+  start with `-platform=android`; on a phone; fire `scanner …`; the shell sends `{"t": "run", "text": "scan.code"}`; wait 300 ms; fire `scanPress main`.
+- **Sign in on your computer** `passkey.computer.own` ([doc](passkeys.md#the-sheet)): The computer is reached and asks for a passkey this phone has.
+  start with `-platform=android`; on a phone; fire `passkey create only`; wait 300 ms; the shell sends `{"t": "answerPasskey", "id": 1, "action": "own", "text": ""}`; wait 600 ms; fire `scanner …`; the shell sends `{"t": "run", "text": "scan.code"}`; wait 300 ms; fire `scanPress main`; wait 300 ms; fire `computer get`.
+- **Save a passkey for a computer's site** `passkey.computer.save` ([doc](passkeys.md#the-sheet)): The computer is reached and its site makes a new passkey.
+  start with `-platform=android`; on a phone; fire `scanner …`; the shell sends `{"t": "run", "text": "scan.code"}`; wait 300 ms; fire `scanPress main`; wait 300 ms; fire `computer create`.
+- **Passkey used** `passkey.computer.used` ([doc](passkeys.md#the-sheet)): The phone signed for the computer; the sheet stays until Done.
+  start with `-platform=android`; on a phone; fire `passkey create only`; wait 300 ms; the shell sends `{"t": "answerPasskey", "id": 1, "action": "own", "text": ""}`; wait 600 ms; fire `scanner …`; the shell sends `{"t": "run", "text": "scan.code"}`; wait 300 ms; fire `scanPress main`; wait 300 ms; fire `computer get`; click the button **/^Asha Rao/**.
+- **Passkey saved** `passkey.computer.saved` ([doc](passkeys.md#the-sheet)): The phone saved a passkey for the computer's site; the sheet stays until Done.
+  start with `-platform=android`; on a phone; fire `scanner …`; the shell sends `{"t": "run", "text": "scan.code"}`; wait 300 ms; fire `scanPress main`; wait 300 ms; fire `computer create`; click the button **Save**.
+- **No passkey for this site (a computer's)** `passkey.computer.none` ([doc](passkeys.md#the-sheet)): The computer asks for a site this phone has no passkey for.
+  start with `-platform=android`; on a phone; fire `scanner …`; the shell sends `{"t": "run", "text": "scan.code"}`; wait 300 ms; fire `scanPress main`; wait 300 ms; fire `computer get site=other.example`.
+- **Couldn't reach your computer** `passkey.computer.away` ([doc](passkeys.md#the-sheet)): The computer wasn't found in a minute, or went away.
+  start with `-platform=android`; on a phone; fire `scanner …`; the shell sends `{"t": "run", "text": "scan.code"}`; wait 300 ms; fire `scanPress main`; wait 300 ms; fire `computer away`.
+- **Couldn't connect** `passkey.computer.offline` ([doc](passkeys.md#the-sheet)): The phone can't reach the relay it meets the computer through.
+  start with `-platform=android`; on a phone; fire `scanner …`; the shell sends `{"t": "run", "text": "scan.code"}`; wait 300 ms; fire `scanPress main`; wait 300 ms; fire `computer offline`.
+- **Project B can't use Bluetooth** `passkey.computer.noBluetooth` ([doc](passkeys.md#the-sheet)): Someone refused Nearby devices, which the phone's signal to the computer needs.
+  start with `-platform=android`; on a phone; fire `bluetooth refused`; fire `scanner …`; the shell sends `{"t": "run", "text": "scan.code"}`; wait 300 ms; fire `scanPress main`.
+- **This phone has no Bluetooth** `passkey.computer.bluetoothNone` ([doc](passkeys.md#the-sheet)): Someone scanned a computer's passkey code on a device with no Bluetooth.
+  start with `-platform=android`; on a phone; fire `bluetooth none`; fire `scanner …`; the shell sends `{"t": "run", "text": "scan.code"}`; wait 300 ms; fire `scanPress main`.
+- **No app here opens this** `scan.noApp` ([doc](passkeys.md#the-scanner)): A scanned code's link is for an app this phone doesn't have.
+  Not brought up yet: needs a mock fire that has no app take a link (mocksystem's NoApps); core/app/scan_test.go brings it up
 
 ## Popups
 

@@ -19,5 +19,12 @@ export function answerPasskey(id, action, text = '') {
 // dialogFor is the dialog the page of tab waits on, or null: the oldest, as the page asks
 // one at a time.
 export function dialogFor(state, tab) {
-  return state.dialogs.find((d) => d.tab === tab) || null;
+  return state.dialogs.find((d) => d.tab === tab && !d.sheet) || null;
+}
+
+// sheetDialog is the dialog no page asked for, or null: a computer's passkey request, whose
+// QR code a phone scanned (docs/passkeys.md). It shows over any tab, as a bottom sheet. Only
+// a phone's shell ever has one.
+export function sheetDialog(state) {
+  return state.dialogs.find((d) => d.sheet) || null;
 }
