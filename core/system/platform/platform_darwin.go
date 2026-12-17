@@ -102,6 +102,10 @@ func (s *System) CanScanCode() bool { return false }
 
 func (s *System) scanCode(id int32, _ string) { s.scanned(id, "", false) }
 
+func (s *System) scanCodes(string) {}
+
+func (s *System) askBluetooth(id int32) { s.bluetoothAnswered(id, system.BluetoothRefused) }
+
 // SetDockProgress draws a progress bar along the foot of the app's Dock icon, fraction of the
 // way, 0 to 1, as the update downloads; -1 takes it away (core/update's Dock).
 func SetDockProgress(fraction float64) { C.pb_system_dock_progress(C.double(fraction)) }

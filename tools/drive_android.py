@@ -3810,7 +3810,7 @@ def passkeys_on_the_phone():
     """Our own passkeys on a phone (docs/passkeys.md, Our own passkeys), the only way there.
     With no screen lock, Save says to set one and the page is refused. With a PIN set, Save
     brings Android's own check, the PIN typed into it makes the passkey, and the page reads
-    its transport, algorithm and key; signing in shows the passkey as a row, a tap and the
+    its transports, algorithm and key; signing in shows the passkey as a row, a tap and the
     PIN again sign in, and the page gets its user handle; a no to the check refuses the
     page. The PIN is cleared at the end, whatever happened: a lock left on stalls every
     other run."""
@@ -3882,6 +3882,155 @@ def passkeys_on_the_phone():
         check("the PIN is cleared after the run", until(lambda: "true" in adb("shell", "locksettings", "get-disabled").lower()) is not None, adb("shell", "locksettings", "get-disabled"))
     go(BASE + "/a")
     asked("/a")
+
+
+def scans_a_code():
+    """Scan QR code (docs/passkeys.md, A computer's QR code, scanned on Android), in both phone
+    shells. The menu's row opens the scanner, which asks for the camera the first time. A code
+    is typed in with its Enter, as a hand-held scanner types one: what a real camera reads is
+    not something an emulator can show. The panel says what each code holds, and nothing
+    happens before a press: an address opens in a new tab, a phone number in the dialer, and a
+    Wi-Fi network in Android's own question, its password nowhere on the screen. A computer's
+    passkey code asks for Nearby devices on Android 12 and later: a no says what to do, and a
+    yes brings the sheet that looks for the computer, which the back key ends. The computer
+    itself needs a real phone's Bluetooth."""
+    # Its key is a true point of the curve, as the engine reads it; no computer holds it.
+    computer = "FIDO:/065915856528344706988414377066158568188019158804156146138044907528874302198829127798400000001342281410000000000000000000056294995342131200000285231153922107096654083076"
+    sdk = int(adb("shell", "getprop", "ro.build.version.sdk"))
+    bluetooth = "android.hardware.bluetooth" in adb("shell", "pm", "list", "features")
+    # "Night mode: no", as the device was.
+    night = adb("shell", "cmd", "uimode", "night").split(":")[-1].strip()
+    asked_for = ["android.permission.CAMERA"] + (["android.permission.BLUETOOTH_ADVERTISE", "android.permission.BLUETOOTH_CONNECT"] if sdk >= 31 else [])
+
+    def fresh():
+        for permission in asked_for:
+            adb("shell", "pm", "revoke", PACKAGE, permission)
+            adb("shell", "pm", "clear-permission-flags", PACKAGE, permission, "user-set", "user-fixed")
+
+    def scanner():
+        """The scanner in front and able to see, its question about the camera answered."""
+        front = in_front_now()
+        if "GrantPermissions" in front:
+            allow = first(lambda: system_button("While using the app", 2), lambda: system_button("Allow", 2))
+            if allow is not None:
+                tap(middle(allow))
+            return None
+        return "ScanActivity" in front and "android.permission.CAMERA: granted=true" in adb("shell", "dumpsys", "package", PACKAGE)
+
+    def scan(text):
+        """Opens the scanner from the menu and gives it a code holding text."""
+        menu("Scan QR code")
+        until(scanner, 40)
+        until(lambda: system_node(text="Point your camera at a QR code"), 20)
+        adb("shell", "input", "text", shlex.quote(text))
+        key(66)
+
+    def said(text, timeout=20):
+        return until(lambda: system_node(text=text), timeout)
+
+    def screen():
+        return adb("exec-out", "uiautomator", "dump", "/dev/tty")
+
+    def computer_sheet(title, timeout=30):
+        """The sheet of no tab, by its title: the native shell's own, or the web shell's page."""
+        return until(lambda: first(lambda: system_node(text=title), lambda: system_node(label=title)), timeout)
+
+    try:
+        for shell in ("mwshell", "mkshell"):
+            fresh()
+            use_shell(shell)
+            launch()
+            go(BASE + "/a")
+            asked("/a")
+            menu("Scan QR code")  # does: scan.code
+            check("%s: the menu's Scan QR code opens the scanner, once Android's question about the camera is answered" % shell, until(scanner, 40) is not None, in_front_now())
+            check("%s: with nothing read it says what to do" % shell, said("Point your camera at a QR code") is not None)
+            time.sleep(3)
+            shot("scan-%s-empty" % shell)
+            # The frame's left edge, 116dp from the middle, at three heights: the camera's picture
+            # is dimmed on its outer side alone.
+            w, h = (int(n) for n in re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+            edge = w // 2 - 116 * int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) // 160
+            sides = [(sum(pixel_at(edge + 20, y)), sum(pixel_at(edge - 20, y))) for y in (h // 3 - 120, h // 3, h // 3 + 120)]
+            check("%s: the camera shows clear inside the frame and dimmed around it" % shell, any(inside > outside * 1.6 for inside, outside in sides), str(sides))
+            adb("shell", "input", "text", shlex.quote("http://" + BASE + "/b"))
+            key(66)
+            served.clear()
+            opens = said("Open")
+            check("%s: an address: its site, and Open" % shell, opens is not None and host(BASE) in screen())
+            shot("scan-%s-address" % shell)
+            check("%s: nothing opens before the press" % shell, not any(s.startswith("/b") for s in served), str(served))
+            tap(middle(opens))
+            check("%s: Open opens it in a new tab" % shell, asked("/b") and until(in_front, 10) is not None, str(served))
+
+            if shell == "mkshell":
+                # The scanner is one for both shells: what else a code holds, once.
+                scan("tel:+15550100")
+                opens = said("Call")
+                check("a phone number is its own title, with Call", opens is not None and system_node(text="+15550100") is not None and system_node(text="Phone number") is not None)
+                shot("scan-phone-number")
+                tap(middle(opens))
+                check("and Call opens the dialer", until(lambda: "dialer" in in_front_now().lower(), 10) is not None, in_front_now())
+                launch()
+                scan("sms:+15550100")
+                check("a link for another app names it", said("Open app") is not None and until(lambda: system_node(text=lambda w: w.startswith("Opens in ") and w != "Opens in another app"), 5) is not None)
+                shot("scan-another-app")
+                key(4)
+                scan("WIFI:T:WPA;S:Corner Cafe;P:copper-lantern;;")
+                joins = said("Join network" if sdk >= 30 else "Copy password and open Wi-Fi")
+                check("a Wi-Fi network is named, and its password is nowhere on the screen", joins is not None and "Corner Cafe" in screen() and "copper-lantern" not in screen())
+                shot("scan-wifi")
+                tap(middle(joins))
+                check("its button brings Android's own question or Wi-Fi settings", until(lambda: "settings" in in_front_now().lower() and PACKAGE not in in_front_now(), 10) is not None, in_front_now())
+                shot("scan-wifi-join")
+                # Android's question, or its settings, would stay open behind the app.
+                adb("shell", "am", "force-stop", "com.android.settings")
+                launch()
+                adb("shell", "cmd", "uimode", "night", "yes")
+                scan("https://example.com/menu")
+                check("the panel shows in dark", said("Open") is not None)
+                shot("scan-dark")
+                key(4)
+                adb("shell", "cmd", "uimode", "night", night)
+
+            scan(computer)
+            signs = said("Sign in on your computer")
+            check("%s: a computer's code is a passkey sign-in" % shell, signs is not None and "Passkey sign-in" in screen())
+            shot("scan-%s-passkey" % shell)
+            tap(middle(signs))
+            if sdk >= 31:
+                no = until(lambda: first(lambda: system_button("Don't allow", 1)), 20)
+                check("%s: Android asks for Nearby devices after the first such code" % shell, no is not None, in_front_now())
+                tap(middle(no))
+                check("%s: a no says why, and what to do" % shell, computer_sheet("Project B can't use Bluetooth") is not None)
+                shot("scan-%s-no-bluetooth" % shell)
+                tap(middle(first(lambda: system_node(text="Close"), lambda: system_node(label="Close"))))
+                scan(computer)
+                tap(middle(said("Sign in on your computer")))
+
+            if not bluetooth:
+                # As on the Android 10 emulator.
+                check("%s: a device with no Bluetooth says so" % shell, computer_sheet("This phone has no Bluetooth") is not None)
+                shot("scan-%s-bluetooth-none" % shell)
+                key(4)
+                check("%s: the back key closes it" % shell, until(lambda: computer_sheet("This phone has no Bluetooth", 0) is None, 10) is not None and in_front())
+                continue
+
+            def connecting():
+                # Nearby devices once more, and Bluetooth if the emulator has it off.
+                allow = system_button("Allow", 1)
+                if allow is not None:
+                    tap(middle(allow))
+                return computer_sheet("Connecting to your computer", 1)
+            check("%s: a yes brings the sheet that looks for the computer" % shell, until(connecting, 40) is not None, in_front_now())
+            shot("scan-%s-connecting" % shell)
+            key(4)
+            check("%s: the back key ends it" % shell, until(lambda: computer_sheet("Connecting to your computer", 0) is None, 10) is not None and in_front())
+    finally:
+        adb("shell", "cmd", "uimode", "night", night)
+        use_shell("")
+        # A question once answered isn't asked again: the next run is to see each.
+        fresh()
 
 
 def passwords_on_the_phone():
@@ -6499,7 +6648,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, card_dropped_on_another, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:

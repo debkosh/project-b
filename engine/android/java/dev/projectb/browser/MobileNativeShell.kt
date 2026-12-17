@@ -107,7 +107,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // itself: no bar of ours but appBar's on another site (docs/web-apps.md).
     private var webApp: JSONObject? = null
     // The page dialog shown, by its id, so a dialog is drawn once and answered once.
-    private var dialogShown: PageDialog? = null
+    private var dialogShown: View? = null
     private var dialogShownId: Any? = null
     // What a long press in the page was on, for the "link" sheet; the group whose sheet is
     // open, and whether it opens asking to close it; the tab whose card menu is open.
@@ -453,7 +453,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             }
             "backKey" -> when {
                 confirmShown != null -> confirmShown!!.end(false)
-                dialogShown != null -> dialogShown!!.answer(false)
+                dialogShown != null -> answerNo()
                 sheet.isNotEmpty() -> open("")
                 finding() -> findBar.close()
                 else -> leave()
@@ -696,15 +696,38 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     private fun away(app: JSONObject?) = app?.optBoolean("away") == true
 
+    // The back key's way out of the dialog shown: no.
+    private fun answerNo() {
+        (dialogShown as? PageDialog)?.answer(false)
+        (dialogShown as? ComputerSheet)?.answer(false)
+    }
+
     // The shown tab's page dialog, the oldest it waits on: another tab's waits until it shows.
+    // A computer's passkey request is no tab's, and shows over any.
     private fun showDialog() {
-        val d = dialogs.firstOrNull { it.optLong("tab") == active }
+        val d = dialogs.firstOrNull { it.optBoolean("sheet") } ?: dialogs.firstOrNull { it.optLong("tab") == active }
         // A passkey request is one dialog whose step changes: each step is drawn anew.
         val shownId = d?.let { "${it.opt("id")}:${it.optJSONObject("passkey")?.optInt("seq") ?: 0}" }
         if (shownId == dialogShownId && (d == null) == (dialogShown == null)) return
+        dialogShownId = shownId
+        val sheetUp = dialogShown as? ComputerSheet
+        if (d?.optBoolean("sheet") == true) {
+            if (editing) leave()
+            // Its next step goes into the sheet that is up.
+            val v = sheetUp ?: ComputerSheet(context, palette) { send(it) }
+            if (sheetUp == null) {
+                dialogLayer.removeAllViews()
+                dialogLayer.addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+                dialogShown = v
+                send(JSONObject().put("t", "focusShell"))
+            }
+            v.show(d)
+            backClosesNow()
+            return
+        }
         dialogLayer.removeAllViews()
         dialogShown = null
-        dialogShownId = shownId
+        if (sheetUp != null && d == null) focusPage()
         if (d != null) {
             if (editing) leave()
             val v = PageDialog(context, palette, d, { send(it) }) { focusPage() }
@@ -1048,7 +1071,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // is nowhere to go, so the row keeps its places, Bookmark, Reload or Stop, New tab, and New
     // tab in group while the tab is in one; then a second row as the first (docs/design-system.md,
     // On a phone): History, Bookmarks, Downloads, with how many are running, Find and Print; then
-    // Desktop site on a web page, checked while the page was loaded so; then Workspaces, where new tabs open, while there are two or more, the update while one is
+    // Desktop site on a web page, checked while the page was loaded so; Scan QR code; then Workspaces, where new tabs open, while there are two or more, the update while one is
     // ready, and Settings. Each acts and closes the sheet, but Bookmark, which shows its star
     // filled on a bookmarked page: Go answers it with the star's panel, which takes the sheet's
     // place.
@@ -1133,6 +1156,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 }
             })
         }
+        s.content.addView(sheetRow(context, palette, "qr", "Scan QR code") {
+            open("")
+            run("scan.code")
+        })
         if (workspaces.size > 1) {
             s.content.addView(sheetRow(context, palette, "workspace", "Workspaces", "chevron") { workspaceList(s) })
         }

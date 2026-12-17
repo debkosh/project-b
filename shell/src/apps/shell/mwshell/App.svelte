@@ -28,6 +28,7 @@
   import TranslateSheet from './TranslateSheet.svelte';
   import SitePasswordsSheet from './SitePasswordsSheet.svelte';
   import CertificateSheet from './CertificateSheet.svelte';
+  import ComputerSheet from './ComputerSheet.svelte';
   import PageDialog from './PageDialog.svelte';
   import PageNotice from './PageNotice.svelte';
   import PasswordBar from './PasswordBar.svelte';
@@ -193,7 +194,7 @@
   });
   // The shown tab's page dialog, which the back key answers no, before any sheet.
   let pageDialog;
-  const asking = $derived(go.dialogs.some((d) => d.tab === go.active));
+  const asking = $derived(go.dialogs.some((d) => d.tab === go.active || d.sheet));
   // The shown tab's find bar, in the toolbar's place, which the back key closes.
   let findBar = $state();
   // The new tab page, while the shown tab has no page yet.
@@ -878,6 +879,7 @@
       }}
     />
   {/if}
+  <ComputerSheet />
   {#if note}<div class="note" role="status">{note}</div>{/if}
   {#if extensionsBuilt && go.extensions}
     <Extensions extensions={go.extensions} open={sheet === 'extensions'} onclose={() => (sheet = '')} />

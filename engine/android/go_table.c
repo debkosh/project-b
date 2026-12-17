@@ -14,6 +14,9 @@
 void PBSetSystemCalls(const PBSystemCalls* calls);
 void PBSystemPersonVerified(int32_t id, int verdict);
 void PBSystemCodeScanned(int32_t id, char* text, int ok);
+char* PBSystemCodeRead(char* text, int length);
+void PBSystemCodePressed(char* text, int length, char* action);
+void PBSystemBluetoothAnswered(int32_t id, int answer);
 // oskit's (oskit/internal/jni): its packages find their Java and register their natives.
 void OskitAttach(void* env);
 
@@ -22,6 +25,8 @@ static jclass go_system;
 static jmethodID go_system_verify_person;
 static jmethodID go_system_cancel_person;
 static jmethodID go_system_scan_code;
+static jmethodID go_system_scan_codes;
+static jmethodID go_system_ask_bluetooth;
 static jmethodID go_system_process_ends;
 static jmethodID go_system_relaunch_after_quit;
 
@@ -77,6 +82,28 @@ static void system_scan_code(int32_t id, const char* prompt) {
   detach(env, attached);
 }
 
+static void system_scan_codes(const char* look) {
+  int attached;
+  JNIEnv* env = attach(&attached);
+  if (env == NULL) {
+    return;
+  }
+  jstring l = (*env)->NewStringUTF(env, look);
+  (*env)->CallStaticVoidMethod(env, go_system, go_system_scan_codes, l);
+  (*env)->DeleteLocalRef(env, l);
+  detach(env, attached);
+}
+
+static void system_ask_bluetooth(int32_t id) {
+  int attached;
+  JNIEnv* env = attach(&attached);
+  if (env == NULL) {
+    return;
+  }
+  (*env)->CallStaticVoidMethod(env, go_system, go_system_ask_bluetooth, (jint)id);
+  detach(env, attached);
+}
+
 static void system_cancel_person(int32_t id) {
   int attached;
   JNIEnv* env = attach(&attached);
@@ -124,6 +151,8 @@ static const PBSystemCalls system_calls = {
     .verify_person = system_verify_person,
     .cancel_person = system_cancel_person,
     .scan_code = system_scan_code,
+    .scan_codes = system_scan_codes,
+    .ask_bluetooth = system_ask_bluetooth,
     .process_ends = system_process_ends,
     .relaunch_after_quit = system_relaunch_after_quit,
 };
@@ -155,6 +184,8 @@ JNIEXPORT jlong JNICALL Java_dev_projectb_browser_GoCore_table(JNIEnv* env, jcla
     go_system_verify_person = (*env)->GetStaticMethodID(env, go_system, "verifyPerson", "(ILjava/lang/String;Ljava/lang/String;)V");
     go_system_cancel_person = (*env)->GetStaticMethodID(env, go_system, "cancelPerson", "(I)V");
     go_system_scan_code = (*env)->GetStaticMethodID(env, go_system, "scanCode", "(ILjava/lang/String;)V");
+    go_system_scan_codes = (*env)->GetStaticMethodID(env, go_system, "scanCodes", "(Ljava/lang/String;)V");
+    go_system_ask_bluetooth = (*env)->GetStaticMethodID(env, go_system, "askBluetooth", "(I)V");
     go_system_process_ends = (*env)->GetStaticMethodID(env, go_system, "processEnds", "()Ljava/lang/String;");
     go_system_relaunch_after_quit = (*env)->GetStaticMethodID(env, go_system, "relaunchAfterQuit", "()V");
     PBSetSystemCalls(&system_calls);
@@ -209,6 +240,36 @@ JNIEXPORT jobjectArray JNICALL Java_dev_projectb_browser_GoCore_init(JNIEnv* env
 JNIEXPORT void JNICALL Java_dev_projectb_browser_GoCore_personVerified(JNIEnv* env, jclass cls,
                                                                         jint id, jint verdict) {
   PBSystemPersonVerified(id, verdict);
+}
+
+// What to say of a code the open scanner read, UTF-8 both ways: the panel as JSON.
+JNIEXPORT jbyteArray JNICALL Java_dev_projectb_browser_GoCore_codeRead(JNIEnv* env, jclass cls,
+                                                                        jbyteArray text) {
+  jsize length = (*env)->GetArrayLength(env, text);
+  jbyte* bytes = (*env)->GetByteArrayElements(env, text, NULL);
+  char* panel = PBSystemCodeRead((char*)bytes, length);
+  (*env)->ReleaseByteArrayElements(env, text, bytes, JNI_ABORT);
+  jsize size = (jsize)strlen(panel);
+  jbyteArray out = (*env)->NewByteArray(env, size);
+  (*env)->SetByteArrayRegion(env, out, 0, size, (const jbyte*)panel);
+  free(panel);
+  return out;
+}
+
+// A press on what the scanner said of a code, with the scanner closed.
+JNIEXPORT void JNICALL Java_dev_projectb_browser_GoCore_codePressed(JNIEnv* env, jclass cls,
+                                                                     jbyteArray text, jstring action) {
+  jbyte* bytes = (*env)->GetByteArrayElements(env, text, NULL);
+  const char* what = (*env)->GetStringUTFChars(env, action, NULL);
+  PBSystemCodePressed((char*)bytes, (*env)->GetArrayLength(env, text), (char*)what);
+  (*env)->ReleaseStringUTFChars(env, action, what);
+  (*env)->ReleaseByteArrayElements(env, text, bytes, JNI_ABORT);
+}
+
+// How a question about Bluetooth ended.
+JNIEXPORT void JNICALL Java_dev_projectb_browser_GoCore_bluetoothAnswered(JNIEnv* env, jclass cls,
+                                                                           jint id, jint answer) {
+  PBSystemBluetoothAnswered(id, answer);
 }
 
 // How a scan of a code ended, from GoSystem on the main thread: its text, or nothing read.

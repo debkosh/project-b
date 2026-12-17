@@ -126,7 +126,9 @@ export const state = {
   // answers with answerDialog (dialogs.js). Kind passkey is a passkey request, whose
   // card changes in place: passkey is its step, {step, seq, primary, other, pin, accounts,
   // code, bluetooth} (docs/passkeys.md), host the site, ok its primary button or "", and
-  // it is answered with answerPasskey; answerDialog with no cancels it.
+  // it is answered with answerPasskey; answerDialog with no cancels it. One with sheet is a
+  // computer's, whose QR code a phone scanned: tab is 0, it shows over any tab as a bottom
+  // sheet (sheetDialog), and its step's busy says something is waited for.
   dialogs: [],
   // The active tab's search while its find bar is open, or null: {tab, text, matches,
   // active}, active counting from 1 and 0 for none. find.js acts on it; focusFind asks the

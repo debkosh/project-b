@@ -206,6 +206,8 @@ public final class BrowserActivity extends Activity {
         OsKit.onActivityResult(requestCode);
         if (requestCode == GoSystem.SCAN_REQUEST) {
             GoSystem.codeScanned(resultCode, data);
+        } else if (requestCode == GoSystem.BLUETOOTH_REQUEST) {
+            GoSystem.bluetoothTurned(resultCode);
         }
     }
 
@@ -216,6 +218,9 @@ public final class BrowserActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         windowAndroid.handlePermissionResult(requestCode, permissions, results);
         OsKit.onRequestPermissionsResult(requestCode);
+        if (requestCode == GoSystem.NEARBY_REQUEST) {
+            GoSystem.nearbyAnswered();
+        }
     }
 
     // The activity handles uiMode and fontScale itself, so a theme that follows the system

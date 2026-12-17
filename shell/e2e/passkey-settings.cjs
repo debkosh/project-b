@@ -45,6 +45,17 @@ const phone = layout === 'phone';
   };
   await save(1, 'asha');
   await save(2, 'work');
+  // Asha's is one made before a new passkey told its site that a QR code works for it. The
+  // account is sealed, so it is the older of the two that is marked, below the app.
+  {
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(path.join(lib.profile, 'store.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
+    db.exec('UPDATE passkeys SET by_code = 0 WHERE created = (SELECT MIN(created) FROM passkeys)');
+    db.close();
+  }
+  // A phone has a scanner.
+  if (phone) await lib.fire('scanner', 'a locker code');
 
   await lib.fire('menu', 'app.settings');
   await until(async () => (await regions()).settings !== 0);
@@ -72,7 +83,7 @@ const phone = layout === 'phone';
   const list = page.getByRole('region', { name: 'Passkeys', exact: true });
   const rows = list.locator('.row.passkey');
   const whos = async () => (await rows.locator('.who').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')).sort();
-  check('with a row per passkey: the site, and the account', (await until(async () => (await rows.count()) === 2)) && JSON.stringify(await whos()) === '["example.com Asha Rao · asha@example.com","example.com Work Rao · work@example.com"]', JSON.stringify(await whos()));
+  check('with a row per passkey: the site, and the account', (await until(async () => (await rows.count()) === 2)) && JSON.stringify(await whos()) === '["example.com Asha Rao · asha@example.com May not work by QR code","example.com Work Rao · work@example.com"]', JSON.stringify(await whos()));
   check('each with its site\'s mark, 32px', JSON.stringify(await rows.locator('.mark').evaluateAll((all) => all.map((m) => [m.textContent, m.offsetWidth, m.offsetHeight]))) === '[["E",32,32],["E",32,32]]');
   const del = rows.first().getByRole('button');
   if (phone) {
@@ -81,7 +92,15 @@ const phone = layout === 'phone';
   } else {
     check('each says when it was made, with Delete… after it', (await rows.first().locator('.when').innerText()) === 'Made today' && (await del.innerText()) === 'Delete…' && /^Delete passkey for example\.com, (Asha|Work) Rao$/.test(await del.getAttribute('aria-label')));
   }
-  check('and under them, that they sync', (await list.locator('p.after').innerText()) === 'Passkeys sync with your other devices when sync is on.');
+  check('and under them, what the mark is, and that they sync', JSON.stringify(await list.locator('p.after').allInnerTexts()) === '["Passkeys made before QR sign-in may work only inside Project B on some sites.","Passkeys sync with your other devices when sync is on."]', JSON.stringify(await list.locator('p.after').allInnerTexts()));
+  const computer = list.getByRole('button', { name: /^Sign in on a computer/ });
+  if (phone) {
+    check('a phone has Sign in on a computer over them, which opens the scanner', (await computer.innerText()).replace(/\s+/g, ' ') === 'Sign in on a computer Scan the code it shows' && (await computer.boundingBox()).height >= 56);
+    await computer.click(); // does: passkeyScan
+    check('and the scanner reads', await until(async () => (await regions()).scanPanel?.title === 'Text'), JSON.stringify((await regions()).scanPanel));
+  } else {
+    check('a computer has no Sign in on a computer: it has no scanner', (await computer.count()) === 0);
+  }
   await shoot('list');
 
   // Delete asks first.
@@ -99,6 +118,7 @@ const phone = layout === 'phone';
   const msg = await sent;
   check('Delete sends Go the passkey', !!msg && /^[\w-]{22}$/.test(msg.id), JSON.stringify(msg));
   check('and its row goes', await until(async () => (await rows.count()) === 1 && !(await rows.first().innerText()).includes(who)), JSON.stringify(await rows.allInnerTexts()));
+  check('the line about QR sign-in is there while an older one is', (await list.locator('p.after').count()) === ((await rows.first().innerText()).includes('Asha') ? 2 : 1));
 
   // The last one gone: the page says there are none, and the row has no count.
   await rows.first().getByRole('button').click();
