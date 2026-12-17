@@ -609,13 +609,14 @@ panel's place. ✕ at the top left, the torch at the top right.
 | A passkey request | Passkey sign-in. A computer wants one of your passkeys. | Sign in on your computer | |
 | A passkey request to make one | New passkey. A computer wants to save a passkey on this phone. | Save a passkey | |
 | A Wi-Fi network | Its name, Wi-Fi network | Join network, in Android's own question (Android 11 and later) | Copy password |
-| A link for another app, as a payment or a phone number | Opens in another app, and the link | Open app | Copy |
+| A link for another app, as a payment or a phone number | Opens in another app, and the link under it | Open app | Copy |
 | Anything else | Text, and what it says | Copy | Search |
 
 - The site in an address is drawn as the address bar draws it, so a lookalike name shows.
   `javascript:`, `data:`, `file:` and our own pages' addresses are text, never opened.
-- A link for another app goes the way a page's does ([Outside links](outside-links.md)), but
-  needs no second question: the panel asked it.
+- A link for another app goes the way a page's does ([outside-links.md](outside-links.md)), with
+  the same limits on what it may start. Where no app takes it, the panel says "No app here opens
+  this", and Copy is the button.
 - A backup code's scan (docs/sync.md) keeps its own way: the first code goes into the field.
 
 ### The sheet
