@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
@@ -149,8 +150,10 @@ func (r *rig) publish() (changed bool, out string, m *Manifest) {
 	for _, n := range strings.Fields(string(kb)) {
 		kept[n] = true
 	}
-	if !kept[manifestName] {
-		r.t.Fatalf("keep doesn't name %s", manifestName)
+	for _, n := range []string{manifestName, signatureName, signedName} {
+		if !kept[n] {
+			r.t.Fatalf("keep doesn't name %s", n)
+		}
 	}
 	all, _ := os.ReadDir(r.release)
 	for _, e := range all {
@@ -188,6 +191,15 @@ func (r *rig) manifest() *Manifest {
 	tampered[len(tampered)/2] ^= 1
 	if ed25519.Verify(r.pub, tampered, sig) {
 		r.t.Fatal("a changed manifest verified")
+	}
+	// The one file: the signature's line, then the manifest's exact bytes.
+	one, err := os.ReadFile(filepath.Join(r.release, signedName))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	line, rest, _ := bytes.Cut(one, []byte("\n"))
+	if string(line) != strings.TrimSpace(string(sb)) || !bytes.Equal(rest, mb) {
+		r.t.Fatalf("%s isn't the signature's line and then the manifest", signedName)
 	}
 	var m Manifest
 	if err := json.Unmarshal(mb, &m); err != nil {
