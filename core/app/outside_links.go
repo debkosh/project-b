@@ -14,6 +14,12 @@ import (
 // device without that app (outsideFallback), or, for an app it names, that app's page in the
 // store: the store's app first, then the store's site in the tab.
 func (a *App) openOutside(tab engine.TabID, link string) {
+	a.openOutsideOr(link, func(web string) { a.Tabs.Load(tab, web) }, func() {})
+}
+
+// openOutsideOr is openOutside for a link with any tab or none: load has what it gives for a
+// device without the app, and none runs when it gives nothing.
+func (a *App) openOutsideOr(link string, load func(web string), none func()) {
 	a.System.OpenLink(link, func(opened bool) {
 		if opened {
 			return
@@ -21,13 +27,15 @@ func (a *App) openOutside(tab engine.TabID, link string) {
 		web, app := outsideFallback(link)
 		switch {
 		case web != "":
-			a.Tabs.Load(tab, web)
+			load(web)
 		case app != "":
 			a.System.OpenLink("market://details?id="+app, func(opened bool) {
 				if !opened {
-					a.Tabs.Load(tab, "https://play.google.com/store/apps/details?id="+app)
+					load("https://play.google.com/store/apps/details?id=" + app)
 				}
 			})
+		default:
+			none()
 		}
 	})
 }

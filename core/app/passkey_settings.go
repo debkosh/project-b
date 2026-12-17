@@ -81,6 +81,9 @@ func (a *App) passkeySettingsPart(e engine.Engine) settings.Part {
 			switch t {
 			case "passkeysList":
 				list()
+			case "passkeyScan":
+				// Sign in on a computer, a phone's: the scanner.
+				a.scan()
 			case "passkeyDelete":
 				var c struct {
 					ID string `json:"id"`

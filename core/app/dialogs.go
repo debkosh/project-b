@@ -32,6 +32,9 @@ type pageDialog struct {
 	Insecure bool   `json:"insecure,omitempty"`
 	// A passkey request's step (passkeys.go).
 	Passkey *passkeyStep `json:"passkey,omitempty"`
+	// Sheet: it is no page's, so it has no tab, and shows over any as a bottom sheet
+	// (passkeys_computer.go).
+	Sheet bool `json:"sheet,omitempty"`
 }
 
 func dialogOf(d engine.Dialog) pageDialog {

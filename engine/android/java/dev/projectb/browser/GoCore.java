@@ -31,4 +31,13 @@ final class GoCore {
 
     /** How scan id of a code ended: its text, or ok false when nothing was read. */
     static native void codeScanned(int id, String text, boolean ok);
+
+    /** What to say of a code the open scanner read, UTF-8: system.ScanPanel as JSON. */
+    static native byte[] codeRead(byte[] text);
+
+    /** A press on what the scanner said of a code, once it has closed: what the button does. */
+    static native void codePressed(byte[] text, String action);
+
+    /** How question id about Bluetooth ended: 0 on, 1 not allowed, 2 left off. */
+    static native void bluetoothAnswered(int id, int answer);
 }

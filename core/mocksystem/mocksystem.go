@@ -63,8 +63,13 @@ type System struct {
 	copiedTheirs bool
 	// scanner is whether there is a scanner, and scan what the next scan reads, "" for a
 	// person who leaves it: SetScanner.
-	scanner      bool
-	scan         string
+	scanner bool
+	scan    string
+	// panel is what the open scanner of any code says of scan, and press its ScanCodes'
+	// pressed: nil while none is open. bluetooth is how AskBluetooth ends.
+	panel        *system.ScanPanel
+	press        func(text, action string)
+	bluetooth    system.Bluetooth
 	checks       []system.PersonCheck
 	noCheck      bool
 	noKey        bool
@@ -124,6 +129,67 @@ func (s *System) SetScanner(text string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.scanner, s.scan = true, text
+}
+
+// ScanCodes opens the scanner, which reads what SetScanner said, if anything.
+func (s *System) ScanCodes(_ string, read func(text string) system.ScanPanel, pressed func(text, action string)) {
+	s.mu.Lock()
+	text, has := s.scan, s.scanner
+	s.mu.Unlock()
+	if !has {
+		return
+	}
+	var panel *system.ScanPanel
+	if text != "" {
+		p := read(text)
+		panel = &p
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.panel, s.press = panel, pressed
+}
+
+// ScanPanel is what the open scanner says of the code it read, or nil.
+func (s *System) ScanPanel() *system.ScanPanel {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.panel
+}
+
+// PressScan presses the open scanner's button, or the small one under it. What the scanner
+// does itself, a copy or a join, it does alone.
+func (s *System) PressScan(other bool) {
+	s.mu.Lock()
+	panel, press, text := s.panel, s.press, s.scan
+	s.mu.Unlock()
+	if panel == nil {
+		return
+	}
+	action := panel.Action
+	if other {
+		action = panel.OtherAction
+	}
+	if action == "copy" || action == "wifi" {
+		return
+	}
+	s.mu.Lock()
+	s.panel, s.press = nil, nil
+	s.mu.Unlock()
+	s.post(func() { press(text, action) })
+}
+
+// SetBluetooth is how every AskBluetooth ends from now on.
+func (s *System) SetBluetooth(b system.Bluetooth) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.bluetooth = b
+}
+
+func (s *System) AskBluetooth(answered func(system.Bluetooth)) {
+	s.mu.Lock()
+	b := s.bluetooth
+	s.mu.Unlock()
+	s.post(func() { answered(b) })
 }
 
 // CopySecret keeps text as the secret last copied, for Secret.

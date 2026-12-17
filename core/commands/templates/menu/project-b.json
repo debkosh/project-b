@@ -164,6 +164,11 @@
           "shell": "top"
         },
         {
+          "action": "scan.code",
+          "only": "android",
+          "shell": "top"
+        },
+        {
           "action": "view.tabsSide",
           "desktop": true
         },

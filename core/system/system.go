@@ -154,12 +154,70 @@ type System interface {
 	// or it couldn't open. Where there is none it answers false.
 	CanScanCode() bool
 	ScanCode(prompt string, answered func(text string, ok bool))
+	// ScanCodes opens the scanner for a code of any kind (docs/passkeys.md, The scanner), in
+	// the app's look, its theme and tones as JSON: its
+	// camera reads on, and read words the panel each code gets. A press on the panel's
+	// button closes the scanner and runs pressed with the code and the button's action; what
+	// the panel can do by itself, a copy or joining a Wi-Fi network, and leaving the scanner,
+	// run nothing. Where there is no scanner it does nothing.
+	ScanCodes(look string, read func(text string) ScanPanel, pressed func(text, action string))
+
+	// AskBluetooth asks for what a signal to a computer close by needs (docs/passkeys.md, A
+	// computer's QR code): the OS's permission, once, and Bluetooth on. answered runs once.
+	// A phone's alone; elsewhere it answers BluetoothRefused.
+	AskBluetooth(answered func(Bluetooth))
 
 	// Report is what a crash report says of this device, for the app at version: the
 	// release, the OS and the device, and on Android the app's own log and the lines of
 	// ended, this run's children that crashed, by pid.
 	Report(version string, ended []int) []crash.Section
 }
+
+// ScanPanel is what the scanner's panel says of a code it read, and what its buttons do.
+type ScanPanel struct {
+	// Icon is the kind's: link, passkey, wifi, phone, app or text. Title and Detail say what the
+	// code holds.
+	Icon   string `json:"icon"`
+	Title  string `json:"title"`
+	Detail string `json:"detail"`
+	// Button is the one big button, and Action what it does: copy and wifi are the
+	// scanner's own, and any other goes to ScanCodes' pressed.
+	Button string `json:"button"`
+	Action string `json:"action"`
+	// Other is the small button under it, "" for none, and OtherAction what that does.
+	Other       string `json:"other,omitempty"`
+	OtherAction string `json:"otherAction,omitempty"`
+	// Copy is what copy puts on the clipboard, and Secret marks it as a password.
+	Copy   string `json:"copy,omitempty"`
+	Secret bool   `json:"secret,omitempty"`
+	// Link is a link for another app, whose name the scanner puts in the title where the
+	// OS gives it.
+	Link string `json:"link,omitempty"`
+	// WiFi is the network wifi asks the OS to join.
+	WiFi *WiFi `json:"wifi,omitempty"`
+}
+
+// WiFi is a network as its QR code names it. Security is wpa, sae (WPA3 alone) or "" for an
+// open one.
+type WiFi struct {
+	Name     string `json:"name"`
+	Password string `json:"password,omitempty"`
+	Security string `json:"security,omitempty"`
+	Hidden   bool   `json:"hidden,omitempty"`
+}
+
+// Bluetooth is how AskBluetooth ended.
+type Bluetooth int
+
+const (
+	BluetoothOn Bluetooth = iota
+	// BluetoothRefused: the person, or the OS for them, refused the permission.
+	BluetoothRefused
+	// BluetoothOff: Bluetooth is off, and the person left it so.
+	BluetoothOff
+	// BluetoothNone: the device has no Bluetooth.
+	BluetoothNone
+)
 
 // Notification is a page's notification as the system shows it: its title, the site's host
 // under it, and its body. ID is the engine's, for its click.

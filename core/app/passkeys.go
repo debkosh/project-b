@@ -36,6 +36,8 @@ type passkeyStep struct {
 	Pin *passkeyPin `json:"pin,omitempty"`
 	// An account step's rows, in the key's order; a row sends account with its index.
 	Accounts []passkeyAccount `json:"accounts,omitempty"`
+	// Something is being waited for, which a shell shows with a moving bar.
+	Busy bool `json:"busy,omitempty"`
 	// A phone step's QR code, a row of 0 and 1 for each row of modules with no quiet
 	// zone, and the line under it when Bluetooth isn't on.
 	Code      []string          `json:"code,omitempty"`
@@ -270,6 +272,8 @@ type passkeyCards struct {
 	seq     int
 	// The requests our own passkeys can answer (passkeys_own.go).
 	own map[engine.DialogID]*ownPasskey
+	// The last request of a computer's (passkeys_computer.go): 0, then down from -1.
+	computer engine.DialogID
 }
 
 // opened keeps a request until its first step: d's message is the site.
@@ -304,7 +308,7 @@ func (k *passkeyCards) put(id engine.DialogID, word func(d pageDialog) pageDialo
 func (k *passkeyCards) hide(id engine.DialogID) {
 	for i, d := range k.p.list {
 		if d.ID == id && d.Kind == "passkey" {
-			k.waiting[id] = pageDialog{ID: d.ID, Tab: d.Tab, Kind: d.Kind, Host: d.Host}
+			k.waiting[id] = pageDialog{ID: d.ID, Tab: d.Tab, Kind: d.Kind, Host: d.Host, Sheet: d.Sheet}
 			k.p.list = append(k.p.list[:i:i], k.p.list[i+1:]...)
 			k.p.changed()
 			return

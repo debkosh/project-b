@@ -37,6 +37,7 @@ reaches the person. The research behind it, with the options not taken yet, is i
 | Passkeys saved in Project B, synced ([Our own passkeys](#our-own-passkeys)) | Yes | Yes | Yes |
 | USB security key, with or without a PIN | Yes | No (the Flatpak can't see one) | No |
 | A phone's passkey, by QR code and Bluetooth | Yes | No (the Flatpak has no Bluetooth) | No |
+| A passkey saved in Project B, used on a computer by its QR code ([below](#a-computers-qr-code-scanned-on-android)) | | | Yes |
 | Touch ID, the Mac's keychain, iCloud Keychain | No (needs an Apple team) | | |
 | The phone's own passkeys | | | No (needs the system's approval of the app) |
 
@@ -609,13 +610,18 @@ top right. Reviewed by ux 2026-12-17, whose changes are in the rules below.
 | A passkey request | Passkey sign-in. A computer wants one of your passkeys. | Sign in on your computer | |
 | A passkey request to make one | New passkey. A computer wants to save a passkey on this phone. | Save a passkey | |
 | A Wi-Fi network | Its name, Wi-Fi network | Join network, in Android's own question (Android 11 and later) | Copy password |
-| A link for another app, as a payment or a phone number | Opens in, and the app's name where Android gives it, else another app; the link under it | Open app | Copy |
+| The same on Android 10, which has no such question | The same | Copy password and open Wi-Fi, which says "Password copied. Paste it when Android asks." An open network: Open Wi-Fi settings | |
+| A phone number | The number, Phone number | Call, which opens the dialer with it | Copy |
+| A link for another app, as a payment | Opens in, and the app's name where Android gives it, else another app; the link under it | Open app | Copy |
 | Anything else | Text, and what it says | Copy | Search |
 
 - **The panel stays on its code.** Another passing through the view doesn't swap it under the
   thumb: that needs the first to be out of view for a second, or the panel swiped down.
 - The button is 56px high, here alone: the phone is held out, with one thumb. The small ones
   under it have 48px to press.
+- Around the frame the camera's picture is dimmed, 55% black, so the white frame, ✕, torch and
+  status bar show over a bright screen or paper. The whole width is still read.
+- ✕ and the torch are each in a round 40px chip, 40% black, in their 48px to press.
 - The panel has a hairline at its top, as in dark it is near the camera's own colour.
 - An address takes two lines at most, cut in its middle, so the site stays.
 - Copy password marks the copy as sensitive, so Android's preview of it shows dots. The password
@@ -647,6 +653,7 @@ The phone never hears whether the site took the answer, so no step says "signed 
 | The computer wasn't found in a minute, or went away | Couldn't reach your computer | Turn on Bluetooth on your computer and keep your phone near it. Then scan a new code. | Scan again, Close |
 | The relay wasn't reached | Couldn't connect | Check that your phone is online, then scan a new code. | Scan again, Close |
 | Nearby devices refused | Project B can't use Bluetooth | Your computer finds your phone over Bluetooth. Allow Nearby devices for Project B in Android's settings. | Open settings, Close |
+| The phone has no Bluetooth | This phone has no Bluetooth | Your computer needs it to find your phone. On your computer, sign in another way. | Close |
 | No passkey here for the site | No passkey for this site | Project B has no passkey saved for **example.com**. On your computer, sign in another way. | Close |
 | Saved already, no screen lock, the profile's key not here | As [the card](#the-card)'s | | Close |
 
@@ -666,16 +673,26 @@ signal only a computer close by can hear and only that code's computer can read.
 have an encrypted channel the relay can't read, and the computer sends the request over it.
 
 - **Chromium's own code does it**: `device/fido/cable/v2_authenticator`, the other side of what
-  the Mac uses for a phone. We write its `Platform`: the Bluetooth signal, and a make or a
-  sign handed to Go.
+  the Mac uses for a phone. We write its `Platform` (`engine/browser/computer_request.{h,cc}`),
+  a make or a sign handed to Go, and the Bluetooth signal (`Passkeys.java`, `startSignal`).
+  Chromium builds that code for its tests alone, so `engine/android/BUILD.gn` builds it, with the
+  CTAP code `//device/fido` leaves out on Android (`phone_as_key`).
 - **The relay is Google's**, `cable.ua5v.com`, as on the Mac and as in Chrome. It sees the two
   addresses and the times, not the site, the account or the passkey. It is reached through
   the profile's own network, so a proxy and Secure DNS apply.
 - **The engine to Go**: the steps and answers of [our own passkeys](#the-authenticator-the-engine),
   for a request with no tab: `ownMake` and `ownSign` carry the request, `made` and `signed` the
-  answer. New is the code's text going down, and the connection's state and errors coming up.
-- **Go** keeps the sheet's state, as for every card, and makes and signs through
-  `core/passkeys`, which checks the person each time.
+  answer. New is the code's text going down, `answer_computer(id, code)`, and one step coming up,
+  `computerEnded`, whose `reason` is `offline` for a relay not reached and `away` for the rest.
+  The id is Go's own, below zero, as the engine opens no dialog for it. The computer hears a
+  no as a no, and "saved already" as that; a site that named no passkey hears a no where there is
+  none here, as Chromium's code would answer it nothing and leave the computer waiting.
+- **Go** (`core/app/passkeys_computer.go`, and `scan.go` for the panel's words) keeps the sheet's
+  state, as for every card, and makes and signs through `core/passkeys`, which checks the person
+  each time. A shell gets the sheet as a dialog of tab 0 with `sheet` true, whose step's `busy`
+  says something is waited for.
+- **The scanner** is `ScanActivity.java` and `ScanView.kt`, one for both phone shells. It also reads
+  a code typed with its Enter, as a hand-held scanner types one.
 - **Nothing is remembered** about the computer: each sign-in is a new scan.
 
 ### Permissions
@@ -724,11 +741,13 @@ make one again: only its site can ask for a passkey. Sign in on a computer is th
 
 ### Tests
 
-- **Go and the mock**: every step, error and answer, with a mock computer.
-- **In one process, in C++**: our `Platform` against Chromium's own computer side, with a
-  relay in the test, for a make, a sign, a refusal and a computer that goes away.
-- **On an emulator**: the ways in, each permission given and refused, and the sheet, with the
-  code handed to the scanner.
+- **Go and the mock** (`core/app/scan_test.go`, `shell/e2e/scan-mobile.cjs`): every step, error and
+  answer, with a mock computer (fire `computer`, `scanner`, `scanPress`, `bluetooth`).
+- **In one process, in C++** (`engine/browser/computer_request_test.cc`, the target
+  `project_b/engine:computer_request_test`): ours against Chromium's own computer side, with a
+  relay in the test, for a make, a sign, each refusal and a computer that goes away.
+- **On an emulator** (`tools/drive_android.py scans_a_code`): the ways in, each permission given and
+  refused, and the sheet, with the code typed to the scanner.
 - **By hand, on a real phone**: Bluetooth needs one. A Mac and a Linux or Windows computer, in a
   Chromium browser, Firefox and Safari, on two sites.
 

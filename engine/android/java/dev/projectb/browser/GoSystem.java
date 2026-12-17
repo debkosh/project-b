@@ -1,8 +1,12 @@
 package dev.projectb.browser;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.KeyguardManager;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.os.Build;
@@ -31,6 +35,11 @@ final class GoSystem {
      */
     static final int SCAN_REQUEST = 0x05d1;
 
+    /** The same, for Android's question to turn Bluetooth on, and for its permission. */
+    static final int BLUETOOTH_REQUEST = 0x05d2;
+
+    static final int NEARBY_REQUEST = 0x05d3;
+
     // The scan Go waits on, by its number, 0 for none: the scanner is one screen.
     private static int sScan;
 
@@ -43,6 +52,11 @@ final class GoSystem {
 
     static void attach(Activity activity) {
         sActivity = activity;
+    }
+
+    /** Whether the app's own screen is there, and with it the Go core. */
+    static boolean attached() {
+        return sActivity != null;
     }
 
 
@@ -167,6 +181,90 @@ final class GoSystem {
         }
         String text = resultCode == Activity.RESULT_OK && data != null ? data.getStringExtra(Intents.Scan.RESULT) : null;
         sMain.post(() -> GoCore.codeScanned(id, text == null ? "" : text, text != null));
+    }
+
+    /** Opens the scanner for a code of any kind, in the app's look. */
+    @UsedByReflection("go_table.c")
+    static void scanCodes(String look) {
+        sMain.post(() -> sActivity.startActivity(new Intent(sActivity, ScanActivity.class).putExtra(ScanActivity.LOOK, look)));
+    }
+
+    /** A press on what that scanner said, which has closed: Go's, once the app is in front. */
+    static void codePressed(byte[] code, String action) {
+        sMain.post(() -> GoCore.codePressed(code, action));
+    }
+
+    // How a question about Bluetooth ended, as Go knows it (core/system's Bluetooth).
+    private static final int BLUETOOTH_ON = 0;
+    private static final int BLUETOOTH_REFUSED = 1;
+    private static final int BLUETOOTH_OFF = 2;
+    private static final int BLUETOOTH_NONE = 3;
+
+    // The question Go waits on, by its number, 0 for none.
+    private static int sBluetooth;
+
+    /**
+     * Asks for what a Bluetooth signal needs: Android 12's Nearby devices, whose two
+     * permissions are one question, and then Bluetooth on, in Android's own question.
+     */
+    @UsedByReflection("go_table.c")
+    static void askBluetooth(int id) {
+        sMain.post(
+                () -> {
+                    if (sBluetooth != 0) {
+                        bluetoothAnswered(BLUETOOTH_OFF);
+                    }
+                    sBluetooth = id;
+                    if (nearbyAllowed()) {
+                        turnBluetoothOn();
+                    } else {
+                        sActivity.requestPermissions(
+                                new String[] {Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT},
+                                NEARBY_REQUEST);
+                    }
+                });
+    }
+
+    private static boolean nearbyAllowed() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                || (sActivity.checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) == PackageManager.PERMISSION_GRANTED
+                        && sActivity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED);
+    }
+
+    private static void turnBluetoothOn() {
+        BluetoothAdapter adapter = sActivity.getSystemService(BluetoothManager.class).getAdapter();
+        if (adapter == null) {
+            bluetoothAnswered(BLUETOOTH_NONE);
+        } else if (adapter.isEnabled()) {
+            bluetoothAnswered(BLUETOOTH_ON);
+        } else {
+            sActivity.startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), BLUETOOTH_REQUEST);
+        }
+    }
+
+    /** The question about Nearby devices is answered. */
+    static void nearbyAnswered() {
+        if (sBluetooth == 0) {
+            return;
+        }
+        if (nearbyAllowed()) {
+            turnBluetoothOn();
+        } else {
+            bluetoothAnswered(BLUETOOTH_REFUSED);
+        }
+    }
+
+    /** The question to turn Bluetooth on is answered. */
+    static void bluetoothTurned(int resultCode) {
+        bluetoothAnswered(resultCode == Activity.RESULT_OK ? BLUETOOTH_ON : BLUETOOTH_OFF);
+    }
+
+    private static void bluetoothAnswered(int answer) {
+        int id = sBluetooth;
+        sBluetooth = 0;
+        if (id != 0) {
+            sMain.post(() -> GoCore.bluetoothAnswered(id, answer));
+        }
     }
 
     private static void personVerified(int id, int verdict) {
