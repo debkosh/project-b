@@ -62,10 +62,11 @@ The seams:
   what it is composing is its own until the word ends; and when it goes, what stood over it
   goes down with it, from under a finger still on the glass. And Android can zoom a page
   in a little around a field that asks for the keyboard while it is up, unless that field
-  takes no pinch. And what is there for the keyboard has to go with it. Five so far: a
+  takes no pinch. And what is there for the keyboard has to go with it. And it edits a field
+  by what it last saw there, which a key since may have changed. Six so far: a
   Dialog's buttons under the keyboard, the keyboard left up by the native star's sheet, the
   first letter typed twice, a tap on a saved login's chip lost, the saved logins' bar left
-  behind by the keyboard.
+  behind by the keyboard, letters lost from an address typed fast.
   Settings zoomed by itself was first counted here, and was a cold start's layout.
 - **Work that takes time.** A rule made for work nobody asked for, such as waiting before
   saying it is busy, doesn't fit a press, which needs its answer at once; and a clock that
@@ -121,6 +122,31 @@ The seams:
   still there after the app has ended, and a press on it starts the app again: what it needs
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
+
+## The address field lost letters typed fast, 2026-12-17
+
+- **Seen:** by a feature session's test on Android 17: an address typed in one burst into the
+  phone's address field, while it completed a visited one, showed with one to eight letters
+  missing, in most tries. The Stable before did the same. No person's typing has shown it:
+  quick taps on Gboard, a paste and a word glided over a completion lost nothing.
+- **Cause:** Android 17's Gboard takes the field's completion away itself before it puts some
+  text in. It moves the caret to the end and deletes as many letters as the completion had when
+  it last looked. A letter had gone in since, so the count was too high, and the delete took
+  that letter too. In the notes of one run, eight such deletes were the eight damaged
+  addresses, letter for letter. Android 14's Gboard composes its words
+  instead, and the field completes nothing while it does.
+- **Seam:** the phone's keyboard, which edits a field by what it last saw there.
+- **Fix:** the address-letters branch (shell/src/ui/unseenLetters.js), in the phone's field and
+  Standard's, which a tablet has. A delete to the field's end, over a completion, that starts in
+  a letter typed less than 150 ms before takes the completion alone. The keyboard's came 2 to
+  33 ms after, and no person deletes a letter so soon. One of everything is never held
+  back: a completion shows only after a letter, so the keyboard's never starts at the first.
+- **Why it was missed:** the field's checks type with a desktop's keys, which delete nothing by
+  themselves, and the phone's drives type short addresses on Android 14.
+- **Guard:** mwshell.cjs deletes as the keyboard does, by an old count and by the right one, and
+  as a person does, a word swiped away, Backspace held and everything selected. drive_android's
+  fast_typing types a long visited address six times and reads each back whole; it can only fail
+  on Android 17.
 
 ## The driver ended the shell's renderer for the page's, 2026-12-16
 

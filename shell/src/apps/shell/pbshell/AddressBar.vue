@@ -17,6 +17,7 @@ import { saveOfferFor } from '@/sdk/passwords.js';
 import { addressBar, nextQuery, translateAsk } from './state.js';
 import { addressOf, shownAddress, shownParts } from '@/names.js';
 import AddressShown from '@/ui/AddressShown.vue';
+import { unseenLetters } from '@/ui/unseenLetters.js';
 
 const input = ref(null);
 const focused = ref(false);
@@ -45,6 +46,8 @@ function composeStart() {
   }
 }
 let deleting = false;
+// The letters just typed, which a tablet's keyboard may not have seen.
+const unseen = unseenLetters();
 
 let latestQuery = 0;
 // The text the latest ask was for, and the text the list on screen answers: until Go's
@@ -106,6 +109,7 @@ function ask() {
 }
 
 function onInput(e) {
+  unseen.typed(typed.value.length, text.value.length);
   edited.value = true;
   typed.value = text.value;
   highlight.value = -1;
@@ -126,9 +130,17 @@ function showInline(rest) {
   nextTick(() => input.value?.setSelectionRange(typed.value.length, text.value.length, 'backward'));
 }
 
-// A key that matches the completion's next letter keeps the rest of it on show, rather than
-// dropping it until Go answers again.
+// A keyboard's delete of the completion that reaches into letters it hasn't seen takes the
+// completion alone. A key that matches the completion's next letter keeps the rest of it on
+// show, rather than dropping it until Go answers again.
 function onBeforeInput(e) {
+  if (unseen.kept(e, input.value, typed.value)) {
+    deleting = true;
+    inline.value = '';
+    text.value = typed.value;
+    ask();
+    return;
+  }
   const rest = inline.value;
   if (!rest || e.inputType !== 'insertText' || !e.data || highlight.value >= 0) return;
   const el = input.value;
@@ -136,6 +148,7 @@ function onBeforeInput(e) {
   if (!rest.toLowerCase().startsWith(e.data.toLowerCase())) return;
   e.preventDefault();
   edited.value = true;
+  unseen.typed(typed.value.length, typed.value.length + e.data.length);
   typed.value += e.data;
   showInline(rest.slice(e.data.length));
   if (!inline.value) items.value = items.value.map((r, i) => (i === 0 ? { ...r, inline: '' } : r));
@@ -246,6 +259,7 @@ function onMouseUp(e) {
 function onBlur() {
   focused.value = false;
   composes = false;
+  unseen.clear();
   dropEscape?.();
   dropEscape = null;
   if (inline.value) text.value = typed.value;

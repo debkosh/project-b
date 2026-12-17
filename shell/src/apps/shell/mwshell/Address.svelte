@@ -8,6 +8,7 @@
   import { nextQuery } from './queries.js';
   import { addressOf, hostName, shownAddress, shownParts } from '@/names.js';
   import AddressShown from '@/ui/AddressShown.svelte';
+  import { unseenLetters } from '@/ui/unseenLetters.js';
 
   // The address pill. At rest it shows the host and the page's lock; a tap turns it into
   // the field, with the whole address selected (docs/daily-driver.md, What the address field
@@ -41,6 +42,8 @@
   // completion on show when a word begins goes; a keyboard that types letters as keys
   // completes as before.
   let composes = false;
+  // The letters just typed, which the keyboard may not have seen.
+  const unseen = unseenLetters();
   let items = $state([]);
   // The id of the last suggest sent: only its answer is listed.
   let asked = 0;
@@ -183,6 +186,7 @@
   function end() {
     editing = false;
     composes = false;
+    unseen.clear();
     items = [];
     asked = 0;
     inline = '';
@@ -195,6 +199,7 @@
   }
 
   function oninput(e) {
+    unseen.typed(typed.length, text.length);
     deleting = e?.inputType?.startsWith('delete') ?? false;
     inline = '';
     typed = text;
@@ -217,13 +222,22 @@
     input?.setSelectionRange(typed.length, text.length, 'backward');
   }
 
-  // A key that matches the completion's next letter keeps the rest of it on show, rather than
-  // dropping it until Go answers again.
+  // A keyboard's delete of the completion that reaches into letters it hasn't seen takes the
+  // completion alone. A key that matches the completion's next letter keeps the rest of it on
+  // show, rather than dropping it until Go answers again.
   function onbeforeinput(e) {
+    if (unseen.kept(e, input, typed)) {
+      deleting = true;
+      inline = '';
+      text = typed;
+      ask();
+      return;
+    }
     if (!inline || e.inputType !== 'insertText' || !e.data) return;
     if (input.selectionStart !== typed.length || input.selectionEnd !== text.length) return;
     if (!inline.toLowerCase().startsWith(e.data.toLowerCase())) return;
     e.preventDefault();
+    unseen.typed(typed.length, typed.length + e.data.length);
     typed += e.data;
     showInline(inline.slice(e.data.length));
     ask();
