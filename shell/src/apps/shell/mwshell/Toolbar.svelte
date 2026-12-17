@@ -5,25 +5,29 @@
   import { motionMs } from '@/ui/motion.js';
   import Address from './Address.svelte';
   import Icon from './Icon.svelte';
+  import TabsField from './TabsField.svelte';
 
   // The one bar: the address pill filling it, + for a new tab (onnewtab), the tab count,
   // which opens the switcher, and ⋯, which opens the menu. The count and ⋯ stay while the
   // address is edited, so the tabs are a tap away from an empty new tab too; + goes, giving
-  // the field its width, as editing is itself where a new page starts, and so does it on the
-  // Tabs page, which has its own New Tab. A swipe
+  // the field its width, as editing is itself where a new page starts. A swipe
   // sideways along it goes to the tab before or after (onswipe, -1 or 1). For one of our
   // tabs, settings, the pill is its title and a close instead, with nothing to type (rule
   // 19); the field stays, hidden, for the next web tab. The close is onclose's, as the
   // last tab's close leaves a new tab. A swipe up along the bar at the foot opens the
   // switcher; a drag down along the bar on top reloads (onpull), as pulling the page does.
   // Held, the tab count gives New tab, New tab in group and Close this tab (onholdcount), and
-  // the address Copy link, Share and Paste and go (onholdaddress); a held suggestion gives
-  // the link sheet (onholdlink). While the switcher is open the bar is the Tabs page's: no
-  // address, nothing to edit, the count pressed to go back to the tab, and ⋯
+  // the rest of the bar Paste and go and what goes with it (onhold); a held suggestion gives
+  // the link sheet (onholdlink). While the switcher is open the bar is the Tabs page's: a
+  // field that filters its cards and opens what is typed in a new tab (TabsField.svelte), with
+  // New tab filled beside it, the count pressed to go back to the tab, and ⋯
   // (docs/ux-guide.md, The phone).
-  let { tab, count, top, sheet, onsheet, onswipe, beside = () => null, onedit, onclose, onholdcount, onholdaddress, onholdlink, onnewtab, onpull = () => {}, address = $bindable() } = $props();
+  let { tab, count, top, sheet, onsheet, onswipe, beside = () => null, onedit, onclose, onholdcount, onhold, onholdlink, onnewtab, onentertabs, onopentyped, onpull = () => {}, address = $bindable(), tabsField = $bindable(), query = $bindable(), typing = $bindable(), covered = $bindable() } = $props();
   let editing = $state(false);
-  // While the address is edited the count and ⋯ act on the press, not its release: the
+  const tabs = $derived(sheet === 'switcher');
+  // Either field has the keyboard.
+  const busy = $derived(editing || typing);
+  // While a field is typed in the count and ⋯ act on the press, not its release: the
   // press ends the edit, the keyboard goes, and a bar at the foot drops under the finger,
   // so the release landed on the page and the tap was lost (docs/ux-guide.md, The phone).
   // The click the release still gives is then the press's own, and is let go. At rest they
@@ -31,7 +35,7 @@
   let pressed = '';
   function pressDown(e, name) {
     pressed = '';
-    if (!editing) return;
+    if (!busy) return;
     e.preventDefault();
     pressed = name;
     // Only the release of this press: a click with no press before it, by a key, still acts.
@@ -74,7 +78,7 @@
   // Whether the field was being edited as the press began: a mouse's press on the pill focuses
   // the field at once, and the drag it starts is still a swipe, as a finger's is.
   let editedAtPress = $state(false);
-  const ways = $derived(editedAtPress ? [] : ['sideways', ...(top ? (tab.url && !tab.page ? ['down'] : []) : sheet !== 'switcher' ? ['up'] : [])]);
+  const ways = $derived(editedAtPress ? [] : ['sideways', ...(top ? (tab.url && !tab.page ? ['down'] : []) : !tabs ? ['up'] : [])]);
 
   function nameOf(t) {
     if (t.page || !t.url) return t.title || 'New tab';
@@ -157,19 +161,23 @@
   const ring = 2 * Math.PI * 13;
 </script>
 
-<div class="toolbar" role="group" aria-label="Toolbar" class:top class:editing class:easing bind:this={bar} use:shell use:drag use:swipeAway={{ ways, follow: false, reach: (way) => (way === 'sideways' ? ARM_SIDE : ARM_PULL), progress, armed, back: short, close, held: (on) => on && (editedAtPress = editing) }} style:transform={lift ? `translateY(${-(Math.min(lift, ARM_PULL) + Math.max(0, lift - ARM_PULL) / 3)}px)` : undefined}>
+<div class="toolbar" role="group" aria-label="Toolbar" class:top class:tabs class:editing={busy || (tabs && query)} class:easing bind:this={bar} use:shell use:drag use:swipeAway={{ ways, follow: false, reach: (way) => (way === 'sideways' ? ARM_SIDE : ARM_PULL), progress, armed, back: short, close, held: (on) => on && (editedAtPress = busy) }} style:transform={lift ? `translateY(${-(Math.min(lift, ARM_PULL) + Math.max(0, lift - ARM_PULL) / 3)}px)` : undefined}>
   <div class="slide" class:sliding={side || switching} bind:clientWidth={slideWidth}>
   <div class="moving" class:armed={lit === 'sideways'} class:out={switching} style:transform={switching ? `translateX(${switching > 0 ? -100 : 100}%)` : side ? `translateX(${side}px)` : undefined}>
-  {#if sheet === 'switcher'}
-    <div class="field"></div>
+  {#if tabs}
+    <TabsField bind:this={tabsField} bind:query bind:typing bind:covered {top} onenter={onentertabs} onopen={onopentyped} {onhold} />
   {:else if tab.page}
-    <div class="ours">
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="ours" oncontextmenu={(e) => {
+      e.preventDefault();
+      onhold();
+    }}>
       <span class="title">{tab.title}</span>
-      <button class="close" aria-label="Close {tab.title}" onclick={() => onclose(tab.id)}><Icon name="close" size={18} /></button>
+      <button class="close" aria-label="Close {tab.title}" onclick={() => onclose(tab.id)}><span class="chip-close"><Icon name="close" size={22} /></span></button>
     </div>
   {/if}
-  <div class="field" class:hidden={tab.page || sheet === 'switcher'}>
-    <Address bind:this={address} {tab} {top} onsite={() => onsheet('site')} onhold={onholdaddress} {onholdlink} onedit={(on) => {
+  <div class="field" class:hidden={tab.page || tabs}>
+    <Address bind:this={address} {tab} {top} onsite={() => onsheet('site')} {onhold} {onholdlink} onedit={(on) => {
       editing = on;
       onedit(on);
     }} />
@@ -179,8 +187,8 @@
     <span class="incoming" class:armed={lit === 'sideways' || switching} style:opacity={switching ? 1 : Math.min(1, Math.abs(side) / ARM_SIDE)} style:transform={switching ? 'translateX(0)' : side < 0 ? `translateX(${slideWidth + side}px)` : `translateX(calc(-100% + ${side}px))`}>{nameOf(incoming)}</span>
   {/if}
   </div>
-  {#if !editing && sheet !== 'switcher'}
-    <button class="new" aria-label="New tab" onclick={onnewtab}><Icon name="plus" /></button>
+  {#if !busy}
+    <button class="new" aria-label="New tab" onclick={onnewtab}><span class:filled={tabs}><Icon name="plus" /></span></button>
   {/if}
   <button class="count" class:on={sheet === 'switcher' || lit === 'up'} aria-label="Tabs" aria-haspopup="dialog" aria-expanded={sheet === 'switcher'} onpointerdown={(e) => pressDown(e, 'switcher')} onclick={() => tapped('switcher')} oncontextmenu={(e) => {
     e.preventDefault();
@@ -242,12 +250,44 @@
     place-items: center;
     width: 48px;
     height: 48px;
-    margin: -4px -6px -4px 0;
+    margin: -4px -10px -4px 0;
     padding: 0;
     border: 0;
     border-radius: 50%;
     background: none;
-    color: var(--icon);
+    color: var(--text);
+  }
+
+  /* A round chip, 3px inside the pill all round, so the close is seen at a glance. */
+  .chip-close {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--press);
+  }
+
+  button.close:active {
+    background: none;
+  }
+
+  .close:active .chip-close {
+    background: var(--line);
+  }
+
+  .new span {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+  }
+
+  /* On the Tabs page New tab is the thing to do: filled with the accent. */
+  .new .filled {
+    background: var(--accent);
+    color: var(--on-accent);
   }
 
   .toolbar {
@@ -266,6 +306,11 @@
     /* Every drag along the bar is the bar's own: sideways for the next tab, up for the
        switcher, down on top to reload. While the address is edited its list scrolls. */
     touch-action: none;
+  }
+
+  /* Over the Tabs page, which the field's rows lie on. */
+  .toolbar.tabs {
+    z-index: 5;
   }
 
   .toolbar.editing {

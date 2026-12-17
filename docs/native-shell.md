@@ -343,7 +343,7 @@ Each step builds, runs on the emulator, and is committed with its test and a pic
 3. **Address editing:** the field over the keyboard, suggestions growing upward, Enter, back
    to cancel, a new tab opening in edit.
 4. **The menu sheet** and **the switcher** (cards, the workspace chips, close by × and by
-   swipe, + for a new tab), the back key closing each.
+   swipe, the bar's field that searches them), the back key closing each.
 5. **Groups:** the strip, + in group, the group sheet, group cards, Add to group.
 6. **The long-press link menu**, **the page notices**, **the bars hiding on scroll**, the
    address bar on top.

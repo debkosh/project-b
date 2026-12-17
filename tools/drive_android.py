@@ -749,6 +749,48 @@ def menu(label):
     press(label)
 
 
+def keyboard_away():
+    """Puts away the keyboard a new tab the person asked for brings up, as Back does, for what
+    is under it."""
+    until(keyboard_shown, 10)
+    key(4)
+    until(lambda: not keyboard_shown(), 5)
+
+
+def new_tab():
+    """A new tab from the menu, its page whole: its address has the keyboard, put away."""
+    menu("New Tab")
+    keyboard_away()
+
+
+def copy_link():
+    """Copy link, in the sheet shown, and the system's own card for what was copied gone: from
+    Android 13 it lies over the bar at the foot for some seconds, and a hold there went to its
+    Quick Share."""
+    tap(middle(see_named("shell", "Copy link")))
+    until(lambda: named("shell", "Copy link") is None, 5)
+    card = lambda: "ClipboardOverlay" in adb("shell", "dumpsys", "window", "windows")
+    if until(card, 3):
+        until(lambda: not card(), 20)
+
+
+def said(part, *words):
+    """The first node in a part whose label or text has every one of words: a row of two lines
+    is one name to Android, put together its own way in each shell."""
+    has = lambda t: all(w in (t or "") for w in words)
+    return first(lambda: find(part, label=has), lambda: find(part, text=has))
+
+
+def tabs_page_field():
+    """The Tabs page's field in the bar, or None: the one field there, beside the page's Grid
+    button. Its name is checked where uiautomator gives a web field's, from Android 16 on."""
+    field = find("shell", kind=FIELD)
+    if field is None or named("shell", "Grid") is None:
+        return None
+    told = any("Search tabs or visit a site" in v for v in field.attrib.values())
+    return field if told or int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0) < 36 else None
+
+
 def host(address):
     """An address's host, without www., which the Mobile shell's address pill shows at rest,
     alone or in the whole address."""
@@ -1011,10 +1053,13 @@ def browsing():
           repr(history_title(url("/b"))))
 
     # Tabs: New Tab is in the menu, the count opens the switcher, a card per tab. A new tab
-    # shows the new tab page with the keyboard down (docs/daily-driver.md, A new tab).
+    # asked for shows the new tab page, its address focused and the keyboard up
+    # (docs/daily-driver.md, A new tab).
     menu("New Tab")
     see("shell", text="Frequently visited")
-    check("a new tab shows the new tab page, the keyboard down", find("shell", kind=FIELD, focused="true") is None)
+    check("a new tab shows the new tab page, its address focused and the keyboard up",
+          until(lambda: keyboard_shown() and find("shell", kind=FIELD, focused="true") is not None, 10) is True)
+    shot("06a-new-tab")
     go(BASE + "/c")
     check("New Tab in the menu opens a tab", asked("/c"))
     press("Tabs")
@@ -1209,7 +1254,7 @@ def mobile_shell():
         time.sleep(1)
         shot("30-page-" + scheme)
         press("Tabs")
-        see("shell", label="New Tab")
+        until(tabs_page_field)
         shot("31-switcher-" + scheme)
         key(4)
         press("Menu")
@@ -1439,7 +1484,7 @@ def folder_hold():
         use_shell(shell)
         try:
             launch()
-            menu("New Tab")
+            new_tab()
             folders = lambda: {id: (parent, title) for id, parent, title in store_rows("SELECT id, parent, title FROM bookmarks WHERE kind = 'folder'")}
             rows = lambda *names: all(named("shell", n) is not None for n in names)
             places = lambda: [n.get("content-desc") or n.get("text") for n in (lambda v: v.iter("node") if v is not None else ())(screen_parts().get("shell"))
@@ -1464,7 +1509,7 @@ def folder_hold():
             check(shell + ": Open all opens its bookmarks, the first here and the rest behind it, in no group",
                   asked("/a") and asked("/b") and until(lambda: find("page", label="to b")) is not None
                   and find("shell", label=lambda l: (l or "").startswith("Group ")) is None, str(served))
-            menu("New Tab")
+            new_tab()
             long_press(middle(see_named("shell", "Reading")))
             served.clear()
             tap(middle(see_named("shell", "Open all in a group")))
@@ -1472,7 +1517,7 @@ def folder_hold():
             check(shell + ": Open all in a group opens them in a group named after the folder",
                   asked("/a") and asked("/b") and until(group) is not None, "%s; the shell says %s" % (served, shown_words("shell")[:300]))
             shot("41-folder-group-" + shell)
-            menu("New Tab")
+            new_tab()
 
             long_press(middle(see_named("shell", "Reading")))
             tap(middle(see_named("shell", "Move to…")))
@@ -1508,7 +1553,7 @@ def folder_hold():
 
             # A big folder's Open all asks first, in Go's words, and only its Open all opens them
             # (docs/bookmark-folders.md, Open all). Many is inside the folder now named Soon.
-            menu("New Tab")
+            new_tab()
             tap(middle(see_named("shell", "Soon")))
             long_press(middle(see_named("shell", "Many")))
             served.clear()
@@ -1540,7 +1585,7 @@ def folder_hold():
 
             # Delete on a folder that holds things asks first, in the shell's own dialog, the
             # sheet under it: the back key is Cancel, and its Delete takes the folder away.
-            menu("New Tab")
+            new_tab()
             long_press(middle(see_named("shell", "Soon")))
             tap(middle(see_named("shell", "Delete")))
             check(shell + ": Delete on a folder that holds things asks first", until(lambda: asks("Delete Soon and all it holds?")) is not None, "the shell says %s" % shown_words("shell")[:300])
@@ -1559,7 +1604,7 @@ def folder_hold():
             settings_section("Appearance", "Theme")
             tap(middle(see("settings", text="Dark")))
             close_settings()
-            menu("New Tab")
+            new_tab()
             long_press(middle(see_named("shell", "Soon")))
             tap(middle(see_named("shell", "Delete")))
             until(lambda: asks("Delete Soon and all it holds?"))
@@ -1578,7 +1623,7 @@ def folder_hold():
             settings_section("Appearance", "Theme")
             tap(middle(see("settings", text="Light")))
             close_settings()
-            menu("New Tab")
+            new_tab()
             if asks("Delete") is None:
                 long_press(middle(see_named("shell", "Soon")))
             tap(middle(see_named("shell", "Delete")))
@@ -2130,6 +2175,7 @@ def new_tab_and_downloads():
                   button is not None and not keyboard_shown(), "New tab %s, keyboard %s" % (button is not None, keyboard_shown()))
             if button is not None:
                 tap(middle(button))
+                keyboard_away()
                 until(lambda: find("shell", text="Frequently visited"), 10)
                 if find("shell", text=lambda t: (t or "").startswith("Downloads")) is None and find("shell", label=lambda l: (l or "").startswith("Downloads")) is None:
                     shot("68-new-tab-empty-" + shell)
@@ -2164,6 +2210,7 @@ def new_tab_and_downloads():
             tap(middle(button))
             check(shell + ": it makes a new tab, its page shown",
                   until(lambda: find("page", label="to b") is None and find("shell", text="Frequently visited"), 10) is not None)
+            keyboard_away()
             row = until(lambda: named(name), 10)
             check(shell + ": the new tab has a Downloads row naming the download", row is not None)
             shot("70-new-tab-downloads-" + shell)
@@ -2189,6 +2236,7 @@ def new_tab_and_downloads():
             button = until(plus, 10)
             if button is not None:
                 tap(middle(button))
+                keyboard_away()
             # The row: the node whose words have the name and the percent, the web row's text or
             # label and the native row's label; the native file label's text has the name alone.
             whole = lambda w: slow in (w or "") and re.search(r" · \d+%$", w or "") is not None
@@ -5104,7 +5152,8 @@ def download_waits_for_its_network():
             adb("shell", "cmd", "statusbar", "collapse")
             time.sleep(1)
             press("Tabs")
-            tap(middle(see("shell", label="New Tab")))
+            tap(middle(see("shell", label="New tab")))
+            keyboard_away()
             says = lambda part, want: first(lambda: find(part, text=lambda t: want(t or "")), lambda: find(part, label=lambda t: want(t or "")))
             row = until(lambda: says("shell", lambda t: t.endswith(name + " · Waiting")), 15)
             check(shell + ": the new tab's row says Waiting", row is not None)
@@ -5568,7 +5617,8 @@ def long_press_menu():
 def holds():
     """What a hold and a swipe give in both Mobile shells, the web one and the native one
     (docs/shells.md, What a hold gives): the tab count's New tab and Close this tab; the
-    address's Copy link, Share and Paste and go, with no edit begun; a swipe up along the bar
+    address's Paste and go, saying what it opens, once a link is copied, then Copy link and
+    Share, with no edit begun; a swipe up along the bar
     opening the switcher; in a group, a tap on the open tab in the strip closing nothing, a
     swipe sideways along the bar going to the next tab and back, and a held favicon giving its
     card's menu; and a group's card held in the switcher giving
@@ -5588,22 +5638,27 @@ def holds():
             until(lambda: named("shell", "Close this tab") is None, 5)
 
             long_press(middle(see("shell", kind=FIELD)))
-            check(shell + ": a held address gives Copy link, Share and Paste and go, and no edit",
-                  until(lambda: all(named("shell", n) is not None for n in ("Copy link", "Share", "Paste and go"))) is not None
+            check(shell + ": a held address gives Copy link and Share, and no edit",
+                  until(lambda: all(named("shell", n) is not None for n in ("Copy link", "Share"))) is not None
                   and not keyboard_shown())
+            copy_link()
+            long_press(middle(see("shell", kind=FIELD)))
+            paste = until(lambda: said("shell", "Paste and go", BASE + "/a"))
+            copy = named("shell", "Copy link")
+            check(shell + ": with a link copied, Paste and go comes first, showing it", paste is not None and copy is not None and box(paste)[1] < box(copy)[1],
+                  "the shell says %s" % shown_words("shell")[:300])
             shot("61-hold-address-" + shell)
             key(4)
-            until(lambda: named("shell", "Paste and go") is None, 5)
+            until(lambda: said("shell", "Paste and go") is None, 5)
 
             left, top, right, bottom = box(see("shell", label="Tabs"))
             x, y = (left + right) // 2, (top + bottom) // 2
             adb("shell", "input", "swipe", str(x), str(y), str(x), str(y - 300), "250")
             check(shell + ": a swipe up along the bar opens the switcher", until(lambda: find("shell", label="Close Page A")) is not None)
-            # The bar is the Tabs page's then: no address to see or edit (docs/ux-guide.md, The phone).
-            # No field at all: with one tab, the switcher's search waits behind its button; and
-            # the web shell's field isn't labelled Address to the driver, so it is found by kind.
-            check(shell + ": the Tabs page shows no address and leaves no field focused",
-                  until(lambda: find("shell", kind=FIELD) is None, 5) and not keyboard_shown(), str(find("shell", kind=FIELD)))
+            # The bar is the Tabs page's then: its own field, no address (docs/ux-guide.md, The phone).
+            check(shell + ": the Tabs page's bar has its own field in the address's place, not focused",
+                  until(lambda: (lambda f: f is not None and f.get("focused") != "true")(tabs_page_field()), 5) and not keyboard_shown(),
+                  (lambda f: f.attrib if f is not None else None)(find("shell", kind=FIELD)))
             key(4)
             until(lambda: find("shell", label="Close Page A") is None, 5)
             long_press(middle(see_named("page", "to b")))
@@ -5680,8 +5735,7 @@ def holds():
             # The count stays live while the address is edited; one tap on it then ends the edit
             # and opens Tabs, with the bar on top and at the foot, where the keyboard going drops
             # the bar under the finger: the count acts on the press while editing (docs/ux-guide.md).
-            # launch() starts with no tabs kept, so Page A is the one tab and the switcher's
-            # search waits behind its button. Not clear_data(): a start right after it was
+            # launch() starts with no tabs kept, so Page A is the one tab. Not clear_data(): a start right after it was
             # killed by the clearing's own late task removal, and hung (2026-12-08).
             for at in ("top", "bottom"):
                 adb("shell", "am", "force-stop", PACKAGE)
@@ -5698,7 +5752,7 @@ def holds():
                 check(shell + ": the count tapped once mid-edit, the bar " + ("on top" if at == "top" else "at the foot") + ", opens Tabs with the edit ended, the keyboard down",
                       until(lambda: find("shell", label="Close Page A")) is not None
                       and until(lambda: not keyboard_shown() and find("shell", kind=FIELD, focused="true") is None, 5)
-                      and find("shell", kind=FIELD) is None, str(find("shell", kind=FIELD)))
+                      and tabs_page_field() is not None, (lambda f: f.attrib if f is not None else None)(find("shell", kind=FIELD)))
                 shot("66-tabs-mid-edit-%s-%s" % (at, shell))
                 key(4)
                 until(lambda: find("shell", label="Close Page A") is None, 5)
@@ -5711,6 +5765,116 @@ def holds():
             stopped_here("holds", "holds-" + shell)
             raise
         finally:
+            use_shell("")
+
+
+def tabs_field():
+    """The Tabs page's field, and what a hold on the bar gives there and on one of our pages, in
+    both Mobile shells (docs/ux-guide.md, "The Tabs page owns the bar"), with the bar at the foot
+    and on top: typing filters the cards, over the keyboard; Enter shows the first found; an
+    address's row opens it in a new tab; + opens a new tab with the keyboard up; and Paste and
+    go there opens what is copied in a new tab."""
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        try:
+            for at in ("bottom", "top"):
+                where = shell + ", the bar " + ("on top" if at == "top" else "at the foot")
+                adb("shell", "am", "force-stop", PACKAGE)
+                prefs = profile_json("prefs.json")
+                prefs["addressBarPosition"] = at
+                profile_file("prefs.json", prefs)
+                launch()
+                go(BASE + "/a")
+                see("page", label="to b")
+                long_press(middle(see("shell", kind=FIELD)))
+                copy_link()
+                menu("New Tab")
+                go(BASE + "/b")
+                asked("/b")
+
+                press("Tabs")
+                until(tabs_page_field)
+                shot("67-tabs-%s-%s" % (at, shell))
+                tap(middle(until(tabs_page_field)))
+                check(where + ": a tap on the Tabs page's field brings the keyboard up, the bar staying and + gone",
+                      until(lambda: keyboard_shown() and tabs_page_field() is not None and find("shell", label="New tab") is None, 10) is True)
+                type_text("page a")
+                # Page B has the words too, the a in its localhost, so only as typed is it left out.
+                check(where + ": typing leaves the tabs that have it as typed",
+                      until(lambda: find("shell", label="Close Page A") is not None and find("shell", label=lambda l: (l or "").startswith("Close Page B")) is None, 10) is True)
+                search = until(lambda: said("shell", "page a", "in a new tab"), 10)
+                bar, page_size = until(tabs_page_field), screen_size()
+                check(where + ": and a row searches for it in a new tab, against the bar",
+                      search is not None and bar is not None and (box(search)[1] >= box(bar)[1] if at == "top" else box(search)[3] <= box(bar)[3]),
+                      (search.get("bounds") if search is not None else None, bar.get("bounds") if bar is not None else None, page_size))
+                shot("67-tabs-typing-%s-%s" % (at, shell))
+                key(66)
+                check(where + ": Enter shows the first tab found", until(lambda: find("page", label="to b"), 10) is not None
+                      and until(lambda: not keyboard_shown(), 5) is True)
+
+                press("Tabs")
+                tap(middle(until(tabs_page_field)))
+                until(keyboard_shown, 10)
+                served.clear()
+                type_text(BASE + "/c")
+                visit = until(lambda: said("shell", "Visit in a new tab"), 10)
+                check(where + ": an address makes a row that visits it", visit is not None, "the shell says %s" % shown_words("shell")[:300])
+                shot("67-tabs-address-%s-%s" % (at, shell))
+                if visit is not None:
+                    tap(middle(visit))
+                    check(where + ": which opens it in a new tab", asked("/c"), str(served))
+
+                press("Tabs")
+                tap(middle(see("shell", label="New tab")))
+                check(where + ": + on the Tabs page opens a new tab, the keyboard up",
+                      until(lambda: keyboard_shown() and find("shell", text="Frequently visited") is not None, 10) is True)
+                keyboard_away()
+
+                press("Tabs")
+                long_press(middle(until(tabs_page_field)))
+                check(where + ": the Tabs page's bar held gives Paste and go in a new tab, then New tab",
+                      until(lambda: said("shell", "Paste and go", BASE + "/a", "in a new tab") is not None and named("shell", "New tab") is not None, 10) is True
+                      and not keyboard_shown(), "the shell says %s" % shown_words("shell")[:300])
+                shot("67-hold-tabs-%s-%s" % (at, shell))
+                key(4)
+                until(tabs_page_field, 5)
+                key(4)
+                until(lambda: tabs_page_field() is None, 5)
+
+                menu("Settings")
+                see("shell", label="Close Settings")
+                shot("67-settings-bar-%s-%s" % (at, shell))
+                served.clear()
+                long_press(middle(see("shell", text="Settings")))
+                paste = until(lambda: said("shell", "Paste and go", BASE + "/a", "in a new tab"), 10)
+                check(where + ": Settings' bar held gives it too", paste is not None, "the shell says %s" % shown_words("shell")[:300])
+                shot("67-hold-settings-%s-%s" % (at, shell))
+                if paste is not None:
+                    tap(middle(paste))
+                    check(where + ": and it opens what was copied", asked("/a"), str(served))
+
+            # What the app copied before it last started counts as another app's: not read at the
+            # hold, and read once Paste and go is chosen.
+            launch()
+            go(BASE + "/b")
+            asked("/b")
+            served.clear()
+            long_press(middle(see("shell", kind=FIELD)))
+            paste = until(lambda: named("shell", "Paste and go"), 10)
+            check(shell + ": what it can't say it copied itself, Paste and go doesn't show", paste is not None and said("shell", "Paste and go", "/a") is None,
+                  "the shell says %s" % shown_words("shell")[:300])
+            shot("67-hold-theirs-%s" % shell)
+            if paste is not None:
+                tap(middle(paste))
+                check(shell + ": and choosing it goes there", asked("/a"), str(served))
+        except TimeoutError:
+            stopped_here("tabs_field", "tabs_field-" + shell)
+            raise
+        finally:
+            adb("shell", "am", "force-stop", PACKAGE)
+            prefs = profile_json("prefs.json")
+            prefs.pop("addressBarPosition", None)
+            profile_file("prefs.json", prefs)
             use_shell("")
 
 
@@ -6336,7 +6500,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, card_dropped_on_another, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, card_dropped_on_another, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
