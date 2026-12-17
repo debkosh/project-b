@@ -22,3 +22,12 @@ void oskit_clip_copy_secret(const char* text) {
     dispatch_async(dispatch_get_main_queue(), copy);
   }
 }
+
+char* oskit_clip_text(void) {
+  NSPasteboard* board = NSPasteboard.generalPasteboard;
+  if ([board availableTypeFromArray:@[ @"org.nspasteboard.ConcealedType" ]] != nil) {
+    return NULL;
+  }
+  NSString* text = [board stringForType:NSPasteboardTypeString];
+  return text == nil ? NULL : strdup(text.UTF8String);
+}

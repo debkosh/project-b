@@ -138,6 +138,11 @@ type System interface {
 	// Clipboard's history honour; on Android the clip's sensitive flag, which also hides the
 	// system's preview of it from Android 13.
 	CopySecret(text string)
+	// CopiedText is the text on the clipboard, for a phone's Paste and go: "" when it holds
+	// none or what it holds is marked a secret, and always on Linux. Android 12 and later tell
+	// the person as it reads what another app copied. Quietly, such text is left unread, and
+	// unread says it is there. On the main thread.
+	CopiedText(quietly bool) (text string, unread bool)
 
 	// CanScanCode is whether this device has a scanner of the app's to read a QR code
 	// with its camera: a phone's. ScanCode opens it over the app, under prompt; answered

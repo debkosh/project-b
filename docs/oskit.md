@@ -121,7 +121,11 @@ type Opener interface {
 }
 
 package clip
-type Clipboard interface{ CopySecret(text string) }
+type Clipboard interface {
+    CopySecret(text string)
+    Text() string // the text copied, "" for none or a secret
+    Theirs() bool // it holds text Android would tell the person Text read
+}
 ```
 
 The names and meanings are core/system's today, so the adapter is a line per method.

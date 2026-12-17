@@ -189,3 +189,49 @@ func TestAPhoneFieldsRowsAndItsPageRow(t *testing.T) {
 		t.Fatalf("clipboard = %q", got)
 	}
 }
+
+// Paste and go's target is the row the copied text makes, an address or a search, on one
+// line; nothing copied, or a whole document, makes none. In a workspace given, the row opens
+// in a tab of its own there.
+func TestPasteAndGoSaysWhatItWouldOpen(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	target := func(copied string) any {
+		r.t.Helper()
+		r.sys.SetCopiedText(copied, false)
+		r.shell(`{"t":"pasteTarget"}`)
+		return r.waitFor(func(m map[string]any) bool { return m["t"] == "pasteTarget" })["row"]
+	}
+	for _, none := range []string{"", " \n ", strings.Repeat("word ", 4000)} {
+		if row := target(none); row != nil {
+			t.Fatalf("%.20q copied: target %v, want none", none, row)
+		}
+	}
+	for copied, want := range map[string]string{
+		" recipes.test/soup\n": "address https://recipes.test/soup",
+		"http://plain.test/":   "address http://plain.test/",
+		"leek\nsoup":           "search https://duckduckgo.com/?q=leek+soup",
+	} {
+		row, _ := target(copied).(map[string]any)
+		if got := fmt.Sprint(row["kind"], " ", row["url"]); got != want {
+			t.Errorf("%q copied: target %s, want %s", copied, got, want)
+		}
+	}
+
+	// Another app's copy is read only as the person chooses Paste and go.
+	r.sys.SetCopiedText("recipes.test/soup", true)
+	for _, read := range []bool{false, true} {
+		r.shell(fmt.Sprintf(`{"t":"pasteTarget","read":%v}`, read))
+		m := r.waitFor(func(m map[string]any) bool { return m["t"] == "pasteTarget" })
+		if m["unread"] == read || (m["row"] != nil) != read {
+			t.Errorf("another app's copy, read %v: %v", read, m)
+		}
+	}
+
+	r.shell(`{"t":"createWorkspace","text":"Work","color":"#5b7fd6"}`)
+	all := r.waitFor(func(m map[string]any) bool { w, ok := m["workspaces"].([]any); return ok && len(w) == 2 })["workspaces"].([]any)
+	work := all[1].(map[string]any)["id"].(string)
+	r.visit("https://first.test/")
+	r.shell(fmt.Sprintf(`{"t":"chooseSuggestion","row":{"kind":"address","url":"http://plain.test/","typed":true},"newTab":true,"workspace":%q}`, work))
+	r.waitForTab(func(tab map[string]any) bool { return tab["url"] == "http://plain.test/" && tab["workspace"] == work })
+}

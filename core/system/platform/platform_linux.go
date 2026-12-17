@@ -36,6 +36,9 @@ func (s *System) CopySecret(text string) {
 	writeClipboard(text)
 }
 
+// CopiedText is none: only a phone's shells ask for it.
+func (s *System) CopiedText(bool) (string, bool) { return "", false }
+
 // DefaultBrowserLive is false in the Flatpak: its permission to read mimeapps.list mounts the
 // file as it was when the sandbox started, so a change the desktop's settings make meanwhile,
 // which replace the file, shows at the next start.

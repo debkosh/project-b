@@ -35,6 +35,9 @@ func withPath(path string, call func(*C.char)) {
 // (oskit/clip).
 func (s *System) CopySecret(text string) { clip.New().CopySecret(text) }
 
+// CopiedText is the clipboard's text (oskit/clip).
+func (s *System) CopiedText(bool) (string, bool) { return clip.New().Text(), false }
+
 func (s *System) Desktop() string { return "" }
 
 func (s *System) DefaultBrowserLive() bool { return true }

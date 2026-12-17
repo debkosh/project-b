@@ -26,3 +26,23 @@ func (android) CopySecret(text string) {
 	defer C.free(unsafe.Pointer(c))
 	jni.Do(func(env unsafe.Pointer) { C.oskit_clip_copy_secret((*C.JNIEnv)(env), c) })
 }
+
+func (android) Theirs() bool {
+	is := false
+	jni.Do(func(env unsafe.Pointer) { is = C.oskit_clip_theirs((*C.JNIEnv)(env)) != 0 })
+	return is
+}
+
+func (android) Text() string {
+	out := ""
+	jni.Do(func(env unsafe.Pointer) {
+		var size C.int
+		b := C.oskit_clip_text((*C.JNIEnv)(env), &size)
+		if b == nil {
+			return
+		}
+		out = C.GoStringN(b, size)
+		C.free(unsafe.Pointer(b))
+	})
+	return out
+}

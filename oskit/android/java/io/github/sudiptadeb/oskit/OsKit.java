@@ -22,6 +22,7 @@ public final class OsKit {
         sActivity = activity;
         sContext = activity;
         sScreen = activity.getClass();
+        Clip.watch(activity);
     }
 
     /** The app runs with no activity: notes are shown, and their taps start screen. */

@@ -57,6 +57,10 @@ type System struct {
 	// for AnswerCheck, those waiting, and how many were taken back.
 	// secret is what CopySecret last put on the clipboard as a secret.
 	secret string
+	// copied is the clipboard's text, and copiedTheirs whether another app put it there:
+	// SetCopiedText.
+	copied       string
+	copiedTheirs bool
 	// scanner is whether there is a scanner, and scan what the next scan reads, "" for a
 	// person who leaves it: SetScanner.
 	scanner      bool
@@ -126,6 +130,24 @@ func (s *System) CopySecret(text string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.secret = text
+}
+
+// CopiedText is what SetCopiedText last put on the clipboard.
+func (s *System) CopiedText(quietly bool) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if quietly && s.copiedTheirs && s.copied != "" {
+		return "", true
+	}
+	return s.copied, false
+}
+
+// SetCopiedText has the clipboard hold text, as this app's Copy does, or with theirs another's;
+// "" empties it.
+func (s *System) SetCopiedText(text string, theirs bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.copied, s.copiedTheirs = text, theirs
 }
 
 // Secret is what CopySecret last put on the clipboard as a secret.
