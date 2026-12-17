@@ -4924,8 +4924,14 @@ def links_to_other_sites():
         until(lambda: find("shell", label=lambda l: (l or "").startswith("Close ")) is None, 5)
         return count
 
+    def visits():
+        """The other site's addresses in history, each with its visits: a part before this one
+        may have been there, as home_screen_sites has."""
+        return {u: n for u, n in store_rows("SELECT url, visits FROM history") if other in u}
+
     set_links("block")
     shot("40-links-block-sheet")
+    before = visits()
     del seen[:]
     blocked = 0
     for n, words, opens, paths in links_page.WAYS:
@@ -4944,7 +4950,8 @@ def links_to_other_sites():
               and (not opens or find("shell", label=links_page.popups_word(blocked)) is not None),
               "alive=%s count=%s tabs=%s reached=%s" % (bool(alive), count is not None, tabs(), reached()))
     shot("41-links-blocked")
-    check("under Block, nothing of the other site went into history", not any(other in u for u in history()))
+    after = visits()
+    check("under Block, nothing of the other site went into history", after == before and origin + "/leave" in history(), "before %s, after %s" % (before, after))
     go("%s:%d/typed" % (other, PORT))
     check("under Block, an address typed still goes", until(lambda: "%s/typed" % other in seen, 15))
 
