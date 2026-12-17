@@ -29,6 +29,7 @@ type passkeyRequest struct {
 	// credential IDs a sign-in allows and a new passkey's site already has, base64url; and
 	// who a new passkey is for.
 	own, only      bool
+	site           string
 	allow, exclude []string
 	user           string
 }
@@ -42,10 +43,10 @@ const mockLink = "FIDO:/01234567890123456789012345678901234567890123456789012345
 // openPasskey is a page in tab asking for a passkey: value is "create" or "get", and after
 // it, each after a space: nophone when phone as key isn't there; own when our own passkeys
 // can answer, only when they are the only way; allow= and exclude= with credential IDs
-// between commas; user= with the name a new passkey is for.
+// between commas; user= with the name a new passkey is for; site= with the site.
 func (e *Engine) openPasskey(tab engine.TabID, value string) {
 	words := strings.Fields(value)
-	r := &passkeyRequest{request: words[0], phone: true, user: "asha"}
+	r := &passkeyRequest{request: words[0], phone: true, user: "asha", site: "example.com"}
 	for _, w := range words[1:] {
 		k, v, _ := strings.Cut(w, "=")
 		switch k {
@@ -61,6 +62,8 @@ func (e *Engine) openPasskey(tab engine.TabID, value string) {
 			r.exclude = strings.Split(v, ",")
 		case "user":
 			r.user = v
+		case "site":
+			r.site = v
 		}
 	}
 	e.mu.Lock()
@@ -75,12 +78,12 @@ func (e *Engine) openPasskey(tab engine.TabID, value string) {
 	e.dialogs.waiting[id] = tab
 	e.dialogs.passkeys[id] = r
 	e.mu.Unlock()
-	e.listener.DialogOpened(engine.Dialog{ID: id, Tab: tab, Kind: "passkey", Message: "example.com", Origin: "https://example.com"})
+	e.listener.DialogOpened(engine.Dialog{ID: id, Tab: tab, Kind: "passkey", Message: r.site, Origin: "https://" + r.site})
 	e.keyStep(id, r)
 }
 
 func (e *Engine) keyStep(id engine.DialogID, r *passkeyRequest) {
-	carries := map[string]any{"request": r.request, "site": "example.com", "phone": r.phone}
+	carries := map[string]any{"request": r.request, "site": r.site, "phone": r.phone}
 	if r.own {
 		carries["own"], carries["only"] = true, r.only
 		if r.request == "get" {

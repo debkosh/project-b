@@ -32,6 +32,9 @@ type ownPasskey struct {
 	allow   [][]byte
 	only    bool
 	key     string
+	// noKey: ours is the only way because no security key or phone can be reached here,
+	// though the page would take one.
+	noKey bool
 	// declined: the person chose a security key or a phone, and the engine's key steps
 	// show as they are.
 	declined bool
@@ -149,8 +152,13 @@ func (k *passkeyCards) offer(id engine.DialogID, o *ownPasskey) {
 }
 
 // none is a sign-in for a site with no passkey here: a security key or a phone, where
-// there is one, and else the page hears no at once.
+// there is one; a card that says there is nothing, where neither can be reached; and else
+// the page hears no at once.
 func (k *passkeyCards) none(id engine.DialogID, o *ownPasskey) {
+	if o.noKey {
+		k.noKey(id, o.request)
+		return
+	}
 	if o.only {
 		k.p.e.AnswerPasskey(id, "cancel", "")
 		return
@@ -285,16 +293,21 @@ func (k *passkeyCards) ownStep(id engine.DialogID, step, carries string) bool {
 	case "key":
 		var c struct {
 			Request string   `json:"request"`
+			Phone   bool     `json:"phone"`
 			Own     bool     `json:"own"`
 			Only    bool     `json:"only"`
 			Allow   []string `json:"allow"`
 		}
 		json.Unmarshal([]byte(carries), &c)
+		noKey := !c.Only && !c.Phone && !k.p.a.System.CanUseSecurityKey()
 		if !c.Own {
-			return false
+			if noKey {
+				k.noKey(id, c.Request)
+			}
+			return noKey
 		}
 		o := k.ownOf(id)
-		o.request, o.only, o.allow, o.key = c.Request, c.Only, unb64s(c.Allow), carries
+		o.request, o.only, o.noKey, o.allow, o.key = c.Request, c.Only || noKey, noKey, unb64s(c.Allow), carries
 		if o.declined {
 			return false
 		}

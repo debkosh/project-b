@@ -8427,6 +8427,72 @@
   }
  },
  {
+  "id": "passkey.error.no-key-create",
+  "kind": "dialog",
+  "name": "Can't use a security key",
+  "when": "On Linux, a page wants a passkey on a security key, and the Flatpak can't see one or reach a phone.",
+  "doc": "docs/passkeys.md#where-no-key-or-phone-can-be-reached",
+  "covers": [
+   "passkeyError:no-key-create"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "securityKey",
+     "none"
+    ]
+   },
+   {
+    "fire": [
+     "passkey",
+     "create nophone"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Can't use a security key"
+  },
+  "start": {
+   "args": [
+    "-platform=linux"
+   ]
+  }
+ },
+ {
+  "id": "passkey.error.no-key-get",
+  "kind": "dialog",
+  "name": "No passkey for this site",
+  "when": "On Linux, a sign-in for a site with no passkey here, and the Flatpak can't see a security key or reach a phone.",
+  "doc": "docs/passkeys.md#where-no-key-or-phone-can-be-reached",
+  "covers": [
+   "passkeyError:no-key-get"
+  ],
+  "steps": [
+   {
+    "fire": [
+     "securityKey",
+     "none"
+    ]
+   },
+   {
+    "fire": [
+     "passkey",
+     "get nophone own"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "No passkey for this site"
+  },
+  "start": {
+   "args": [
+    "-platform=linux"
+   ]
+  }
+ },
+ {
   "id": "passkey.error.other",
   "kind": "dialog",
   "name": "Passkey: something went wrong",

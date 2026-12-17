@@ -32,13 +32,13 @@ reaches the person. The research behind it, with the options not taken yet, is i
 
 ## What it covers
 
-| | Mac | Android |
-|---|---|---|
-| Passkeys saved in Project B, synced ([Our own passkeys](#our-own-passkeys)) | Yes | Yes |
-| USB security key, with or without a PIN | Yes | No (needs the system's approval of the app) |
-| A phone's passkey, by QR code and Bluetooth | Yes | No |
-| Touch ID, the Mac's keychain, iCloud Keychain | No (needs an Apple team) | |
-| The phone's own passkeys | | No (needs the system's approval of the app) |
+| | Mac | Linux | Android |
+|---|---|---|---|
+| Passkeys saved in Project B, synced ([Our own passkeys](#our-own-passkeys)) | Yes | Yes | Yes |
+| USB security key, with or without a PIN | Yes | No (the Flatpak can't see one) | No |
+| A phone's passkey, by QR code and Bluetooth | Yes | No (the Flatpak has no Bluetooth) | No |
+| Touch ID, the Mac's keychain, iCloud Keychain | No (needs an Apple team) | | |
+| The phone's own passkeys | | | No (needs the system's approval of the app) |
 
 ## Limitations
 
@@ -55,6 +55,12 @@ reaches the person. The research behind it, with the options not taken yet, is i
   team and Apple's browser entitlement; Project B signs with its own certificate and has no
   team, nor plans one (option C is off). A Mac signs in with a security key or a phone, and
   later with our own passkeys.
+- **On Linux, only passkeys saved in Project B.** A security key is a `/dev/hidraw` device, which
+  a Flatpak has only with all devices, the camera among them, and a phone needs the desktop's
+  Bluetooth service; our manifest asks for neither (the ways there:
+  `docs/research/webauthn.md`). A person who gives the app all devices (`flatpak override --user
+  --device=all io.github.sudiptadeb.project-b`) has security keys as on the Mac. What the card
+  says otherwise is [below](#where-no-key-or-phone-can-be-reached).
 - **Phone as key needs the app opened from Finder** (or `open`): started from a terminal,
   the terminal is the responsible app, content keeps Bluetooth off, and Use a phone isn't
   offered.
@@ -188,7 +194,7 @@ the card, Cancel still in view.
 **Bluetooth**, 12px under the code, its button on the same row; nothing when it is on. Off
 and `canTurnOn`: "Bluetooth is off." with Turn on Bluetooth, a normal text button at 13px,
 centred on the row. Off otherwise: "Turn on
-Bluetooth on this Mac." `denied`: "Project B can't use Bluetooth. Allow it in System
+Bluetooth on this Mac.", "this computer" on Linux. `denied`: "Project B can't use Bluetooth. Allow it in System
 Settings › Privacy & Security › Bluetooth." with Open System Settings, which the engine
 opens.
 
@@ -204,8 +210,24 @@ Errors:
 | `key-removed` | Your security key was unplugged | Plug it in and try again. | Yes |
 | `no-passkey-support`, `no-uv`, `no-large-blob`, `no-algorithm` | Use another key | This security key can't do what **example.com** asks. Try another key or a phone. | Yes |
 | `full` | Your security key is full | It has no room for another passkey. Remove one with the key maker's app, or use another key. | No |
-| `phone-failed` | Couldn't reach your phone | Make sure Bluetooth is on for this Mac and your phone, and try again. | Yes |
+| `phone-failed` | Couldn't reach your phone | Make sure Bluetooth is on for this Mac (on Linux, this computer) and your phone, and try again. | Yes |
 | `other` | Something went wrong | The request didn't finish. | Yes |
+| `no-key-create`, Go's own | Can't use a security key | **example.com** wants a security key or phone for this passkey. Project B can't reach either on Linux. Close, then choose another way. | No |
+| `no-key-get`, Go's own | No passkey for this site | Project B has no passkey saved for **example.com**, and can't reach a security key or phone on Linux. Close, then sign in another way. | No |
+
+### Where no key or phone can be reached
+
+The engine looks for a security key whether or not one could ever be seen, so its `key` step
+comes in the Flatpak too, and the card used to say "Plug it in and touch it" there until the
+page gave up (2026-12-17, on 0.3.15). Go asks the system (`CanUseSecurityKey`: on Linux,
+whether `/.flatpak-info` gives the app all devices), and with no phone either (`phone` false in
+the step) shows neither:
+
+- Save, the site's passkeys and the locked card stand without Use a security key or phone, as
+  on a phone.
+- A page that wants a key gets `no-key-create`, and a sign-in for a site with no passkey here
+  `no-key-get`. Close ends the request as Cancel does. The person pressed a button on the page,
+  so something answers, where a phone refuses at once.
 
 ## What Go sends a shell
 
@@ -257,7 +279,8 @@ theme, never dimmed: 200px, centred, radius 4, its quiet zone of four modules in
   (`WebAuthn.addVirtualAuthenticator`, CTAP2 over USB, with and without user verification)
   on a local test page: create, then get, through our steps; two accounts on one key to see
   the `account` step; an error (`already-registered`). The PIN step can't be driven by a
-  virtual key; it is checked by hand with a real key.
+  virtual key; it is checked by hand with a real key. In the Flatpak the virtual key needs
+  `flatpak run --device=all`, as a real one does.
 - **By hand, once**: a real security key with a PIN, and an Android phone and an iPhone by
   QR code, on webauthn.io.
 - The `webauthn` row of `core/webfeatures/registry.json` moves from `unknown` to what the Mac
