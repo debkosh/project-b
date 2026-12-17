@@ -4,6 +4,8 @@
 #   tools/test.sh mock      Go's own tests, and the shells in a browser on the mock engine:
 #                           the contract every shell keeps, and each one's own tests.
 #                           Needs Go and `npm install`. No Chromium build, runs anywhere.
+#   tools/test.sh engine    The engine's own C++ tests. Needs them built:
+#                           TARGETS=project_b/engine:computer_request_test tools/build.sh
 #   tools/test.sh app       The real app through its driver and through ChromeDriver.
 #                           Needs the build, or PB_BIN, and ChromeDriver. No display.
 #   tools/test.sh quit      The real app downloads a file and quits, and must end cleanly.
@@ -208,6 +210,12 @@ mock() {
     run "extensions on the mock engine" node shell/e2e/extensions.cjs
 }
 
+engine() {
+    local test=chromium/src/out/pb/computer_request_test
+    [ -x "$test" ] || cannot engine "no $test. Build it: TARGETS=project_b/engine:computer_request_test tools/build.sh"
+    run "a computer's passkey request, from its QR code to its answer (engine/browser/computer_request.cc)" "$test" --test-launcher-print-test-stdio=always --single-process-tests
+}
+
 app() {
     need_app app
     need_driver app
@@ -292,8 +300,8 @@ android() {
 for group in "$@"; do
     GROUP=$group
     case $group in
-        mock | app | quit | basics | screen | vm | android) $group ;;
-        *) echo "no group called $group: mock, app, quit, basics, screen, vm or android" >&2; exit 2 ;;
+        mock | engine | app | quit | basics | screen | vm | android) $group ;;
+        *) echo "no group called $group: mock, engine, app, quit, basics, screen, vm or android" >&2; exit 2 ;;
     esac
 done
 echo "$SUMMARY"
