@@ -76,6 +76,9 @@ func (s *System) cancelPerson(id int32) { C.call_cancel_person(calls.Load(), C.i
 // CanVerifyPerson: a phone has BiometricPrompt.
 func (s *System) CanVerifyPerson() bool { return true }
 
+// CanUseSecurityKey: not on Android (docs/passkeys.md, Limitations).
+func (s *System) CanUseSecurityKey() bool { return false }
+
 // CanScanCode: a phone has the scanner (engine/android/third_party/zxing).
 func (s *System) CanScanCode() bool { return true }
 

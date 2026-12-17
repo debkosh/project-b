@@ -132,6 +132,10 @@ type System interface {
 	// key and asks to be unlocked, is what stands before a saved password.
 	CanVerifyPerson() bool
 
+	// CanUseSecurityKey is whether the app can see a security key plugged in here. In the
+	// Flatpak it can't, unless the person gave the app all devices.
+	CanUseSecurityKey() bool
+
 	// CopySecret puts text on the clipboard marked as a secret, a password a person copied,
 	// so that what keeps or shows the clipboard's history leaves it out: on the Mac the
 	// pasteboard's concealed and transient types, which clipboard managers and Universal

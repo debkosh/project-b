@@ -7,6 +7,7 @@ import (
 
 	"rsc.io/qr"
 
+	"projectb/commands"
 	"projectb/engine"
 	"projectb/timeline"
 )
@@ -69,6 +70,14 @@ type passkeyBluetooth struct {
 	Button *passkeyButton `json:"button,omitempty"`
 }
 
+// thisComputer names the computer a desktop's words are about.
+func thisComputer() string {
+	if commands.OS == "darwin" {
+		return "this Mac"
+	}
+	return "this computer"
+}
+
 // tries words how many tries are left.
 func tries(n int) string {
 	if n == 1 {
@@ -98,7 +107,11 @@ func passkeyError(reason, site string) (title, words string, again bool) {
 	case "full":
 		return "Your security key is full", "It has no room for another passkey. Remove one with the key maker's app, or use another key.", false
 	case "phone-failed":
-		return "Couldn't reach your phone", "Make sure Bluetooth is on for this Mac and your phone, and try again.", true
+		return "Couldn't reach your phone", "Make sure Bluetooth is on for " + thisComputer() + " and your phone, and try again.", true
+	case "no-key-create":
+		return "Can't use a security key", site + " wants a security key or phone for this passkey. Project B can't reach either on Linux. Close, then choose another way.", false
+	case "no-key-get":
+		return "No passkey for this site", "Project B has no passkey saved for " + site + ", and can't reach a security key or phone on Linux. Close, then sign in another way.", false
 	}
 	return "Something went wrong", "The request didn't finish.", true
 }
@@ -230,7 +243,7 @@ func passkeyDialog(d pageDialog, step, carries string) pageDialog {
 		case c.Bluetooth == "off" && c.CanTurnOn:
 			s.Bluetooth = &passkeyBluetooth{Words: "Bluetooth is off.", Button: &passkeyButton{Label: "Turn on Bluetooth", Action: "bluetoothOn"}}
 		case c.Bluetooth == "off":
-			s.Bluetooth = &passkeyBluetooth{Words: "Turn on Bluetooth on this Mac."}
+			s.Bluetooth = &passkeyBluetooth{Words: "Turn on Bluetooth on " + thisComputer() + "."}
 		}
 	case "phoneBusy":
 		p.Title, p.Message = "Check your phone", "Follow the steps on your phone."
@@ -340,6 +353,15 @@ func (k *passkeyCards) step(id engine.DialogID, step, carries string) {
 		return
 	}
 	k.put(id, func(d pageDialog) pageDialog { return passkeyDialog(d, step, carries) })
+}
+
+// noKey is the card for a request nothing here can answer: no security key can be seen and
+// no phone reached, and the page wants one, or wants a passkey we don't have. The engine
+// would wait for a key until the page gives up.
+func (k *passkeyCards) noKey(id engine.DialogID, request string) {
+	k.put(id, func(d pageDialog) pageDialog {
+		return passkeyDialog(d, "error", `{"reason":"no-key-`+request+`"}`)
+	})
 }
 
 // answer passes what the person did at request id's step to the engine, unless the card

@@ -341,6 +341,11 @@ func main() {
 			sys.SetCopiedText(r.FormValue("value"), kind == "clipboardTheirs")
 			return
 		}
+		// Whether the app can see a security key: none for no, as in the Flatpak.
+		if r.FormValue("kind") == "securityKey" {
+			sys.SetSecurityKey(r.FormValue("value") != "none")
+			return
+		}
 		if r.FormValue("kind") == "personCheck" {
 			verdicts := map[string]system.Verdict{"verified": system.Verified, "denied": system.Denied, "noScreenLock": system.NoScreenLock}
 			switch what, verdict, _ := strings.Cut(r.FormValue("value"), " "); what {
