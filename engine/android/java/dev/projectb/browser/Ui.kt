@@ -153,6 +153,12 @@ open class IconButton(context: Context, var icon: String, name: String) : View(c
     // The press circle's radius in dp: 20, a 40dp circle, or half the button where it is its
     // own circle, as the download bar's 44dp ones.
     var ring = 20f
+    // A circle of plate behind the icon at all times, plateRing its radius in dp, and how far
+    // towards the end, in dp, the icon and its circles sit off the button's middle.
+    var plate = Color.TRANSPARENT
+        set(v) { field = v; invalidate() }
+    var plateRing = 20f
+    var shift = 0f
 
     private val behind = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -162,6 +168,11 @@ open class IconButton(context: Context, var icon: String, name: String) : View(c
     }
 
     override fun onDraw(canvas: Canvas) {
+        canvas.translate(dpf(shift), 0f)
+        if (plate != Color.TRANSPARENT) {
+            behind.color = plate
+            canvas.drawCircle(width / 2f, height / 2f, dpf(plateRing), behind)
+        }
         if (isPressed) {
             behind.color = press
             canvas.drawCircle(width / 2f, height / 2f, dpf(ring), behind)
@@ -268,9 +279,9 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
     }
 }
 
-/** A 48dp row of a sheet: an icon, its name, and a chevron or a tick at its end. */
+/** A 48dp row of a sheet: an icon, its name, with a line under it when given, and a chevron or a tick at its end. */
 fun sheetRow(context: Context, palette: Palette, icon: String?, name: String, end: String? = null,
-             nameColor: Int = palette.text, enabled: Boolean = true, note: String? = null, onClick: () -> Unit): View {
+             nameColor: Int = palette.text, enabled: Boolean = true, note: String? = null, under: String? = null, onClick: () -> Unit): View {
     val row = LinearLayout(context)
     row.orientation = LinearLayout.HORIZONTAL
     row.gravity = Gravity.CENTER_VERTICAL
@@ -281,14 +292,22 @@ fun sheetRow(context: Context, palette: Palette, icon: String?, name: String, en
     row.isClickable = enabled
     row.isEnabled = enabled
     row.setOnClickListener { if (enabled) onClick() }
-    asButton(row, name)
+    asButton(row, if (under != null) "$name, $under" else name)
     // Disabled, as the web shell's: dimmed, and pressing it does nothing.
     val fade = { c: Int -> if (enabled) c else Palette.alpha(c, 0.38f) }
     if (icon != null) {
         row.addView(IconView(context, icon, fade(palette.icon)), LinearLayout.LayoutParams(row.dp(24), row.dp(24)).apply { marginEnd = row.dp(16) })
     }
-    row.addView(label(context, 14f, fade(nameColor)), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    (row.getChildAt(row.childCount - 1) as TextView).text = name
+    val words = label(context, 14f, fade(nameColor)).apply { text = name }
+    val room = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+    if (under == null) row.addView(words, room)
+    else row.addView(LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(words)
+        // A long line is cut in its middle, so its start and how it ends both show.
+        addView(label(context, 12f, palette.muted).apply { text = under; ellipsize = TextUtils.TruncateAt.MIDDLE },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = row.dp(2) })
+    }, room)
     if (note != null) row.addView(label(context, 12f, palette.muted).apply { text = note },
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = row.dp(8) })
     if (end != null) row.addView(IconView(context, end, fade(palette.icon)), LinearLayout.LayoutParams(row.dp(24), row.dp(24)))

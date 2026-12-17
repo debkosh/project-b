@@ -20,9 +20,10 @@ export function suggest(id, text, kinds = suggestionKinds) {
 
 // chooseSuggestion runs a row: Go loads its address or search in the active tab, or in a
 // new one, shows its tab, in whichever window it is, reopens a closed tab, or runs its
-// action.
-export function chooseSuggestion(row, newTab = false) {
-  send({ t: 'chooseSuggestion', row, newTab });
+// action. A new tab is beside the active one, in its group, as a link's is; with a workspace,
+// last in that workspace and in no group, as New tab's is.
+export function chooseSuggestion(row, newTab = false, workspace = undefined) {
+  send({ t: 'chooseSuggestion', row, newTab, ...(workspace === undefined ? {} : { workspace }) });
 }
 
 // typedFirst is a list after a delete, when Enter must be what was typed: the row that is

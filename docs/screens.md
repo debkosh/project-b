@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**334 screens, 68 not yet brought up by the runner.**
+**335 screens, 68 not yet brought up by the runner.**
 
 ## Pages
 
@@ -275,8 +275,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**.
 - **Tab switcher** `switcher` ([doc](shells.md#the-mobile-shell)): A tap on the tab count, or a swipe up along the bar, shows a card per tab in two columns over the page. The bar is the Tabs page's then: only the count, pressed, and the menu, with no address to see or edit.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**.
-- **Switcher search** `switcher.search` ([doc](shells.md#the-mobile-shell)): The switcher's search button, or four or more tabs, shows a field that filters the cards.
-  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**; click the button **Search tabs**.
+- **Switcher search** `switcher.search` ([doc](shells.md#the-mobile-shell)): Typing in the Tabs page's field, in the bar, filters the cards and gives two rows that open it in a new tab: visit the address, or search.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Tabs**; click the textbox **Search tabs or visit a site**; type `recipes.example/soup`.
 - **Switcher: Bookmarks view** `switcher.bookmarks` ([doc](bookmark-folders.md#on-the-mobile-web-shell)): While Bookmarks › In the tab switcher is on, Bookmarks at the top of the switcher shows the bookmark folders instead of the cards.
   on a phone; the shell sends `{"t": "bookmark", "url": "https://shop.example.com/", "title": "Shop"}`; wait for the dialog **Bookmarked**; press Escape; the shell sends `{"t": "setPref", "name": "bookmarksSidebar", "value": "true"}`; click the button **Tabs**; click the radio **Bookmarks**.
 - **Tab card menu** `sheet.card` ([doc](shells.md#the-mobile-shell)): A long press on a tab's card in the switcher, or on a favicon in the group strip.
@@ -287,8 +287,10 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**; wait for the group **/^Group /**; click the button **/^Group /**.
 - **Tab actions** `hold.count` ([doc](shells.md#the-mobile-shell)): A hold on the tab count: New tab, New tab in group (only while in a group), and Close this tab.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; hold the button **Tabs**.
-- **Address actions** `hold.address` ([doc](shells.md#the-mobile-shell)): A hold on the address in the Mobile bar, while a page shows.
-  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/docs"}`; wait for the page to load; hold the textbox **Address**.
+- **Address actions** `hold.address` ([doc](shells.md#the-mobile-shell)): A hold on the address in the Mobile bar, while a page shows: Paste and go, saying what it opens, while something is copied, then Copy link and Share.
+  on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/docs"}`; wait for the page to load; fire `clipboard https://recipes.example/soup`; hold the textbox **Address**.
+- **Bar actions** `hold.bar` ([doc](shells.md#the-mobile-shell)): A hold on the Mobile bar on the Tabs page, or on one of our pages: Paste and go in a new tab, while something is copied, then New tab.
+  on a phone; fire `clipboard https://recipes.example/soup`; click the button **Tabs**; hold the textbox **Search tabs or visit a site**.
 - **Held suggestion** `hold.suggestion` ([doc](shells.md#the-mobile-shell)): A hold on a suggestion that is a page: the link sheet, plus Remove from history for a page from history.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/one"}`; wait for the page to load; click the textbox **Address**; type `example.com/one`; wait for the list **Suggestions**; hold the button **/^(?!.*Search)(?!Edit ).*example\.com\/one/**.
 - **Held frequent site** `hold.site` ([doc](shells.md#the-mobile-shell)): A hold on a Frequently visited tile on the new tab page: the link sheet, then Remove.

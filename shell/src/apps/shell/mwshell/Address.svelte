@@ -5,7 +5,7 @@
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
   import { popupsWord, refused, siteMark } from '@/sdk/sites.js';
-  import { nextQuery } from './queries.js';
+  import { bareURL, nextQuery } from './queries.js';
   import { addressOf, hostName, shownAddress, shownParts } from '@/names.js';
   import AddressShown from '@/ui/AddressShown.svelte';
 
@@ -128,7 +128,6 @@
       return tab.url;
     }
   });
-  const bareURL = (u) => shownAddress(u).replace(/^https?:\/\/(www\.)?/, '');
   // What went wrong with the page, said at the pill's end. A page refused for its site
   // failed at nothing: its mark below says why.
   const status = $derived(tab.blocked ? 'Blocked' : tab.crashed ? 'Crashed' : tab.error && !refused(tab) ? 'Failed' : '');
@@ -287,22 +286,12 @@
     input.setSelectionRange(text.length, text.length);
   }
 
-  // Paste and go, from the field's hold: what the clipboard holds goes in the field, by
-  // the system's own paste, and is gone to as Enter would.
-  let pasting = 0;
   // Whether the press now on the field began at rest: its hold is the field's sheet, even
   // where the press has focused it meanwhile, as a mouse's right button does.
   // A tap that lands on the text it has just selected brings the system's paste menu, a
   // contextmenu once the finger has lifted: only one while it is still down is a hold.
   let atRest = true;
   let pressing = false;
-  export function pasteAndGo() {
-    input.focus();
-    text = '';
-    oninput();
-    pasting = setTimeout(() => (pasting = 0), 1000);
-    send({ t: 'run', text: 'edit.paste' });
-  }
 
   function held(item) {
     const rows = item.kind === 'history' ? [{ icon: 'close', label: 'Remove from history', danger: true, run: () => send({ t: 'forgetPage', url: item.url }) }] : [];
@@ -363,11 +352,6 @@
     oninput={(e) => {
       text = e.currentTarget.value;
       oninput(e);
-      if (pasting && text.trim()) {
-        clearTimeout(pasting);
-        pasting = 0;
-        go(text);
-      }
     }}
     onpointerdown={() => {
       atRest = !editing;
