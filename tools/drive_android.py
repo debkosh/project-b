@@ -346,6 +346,15 @@ class Server(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return
         body = PAGES.get(path)
+        # A web app manifest goes as it is: HTML before it, and it isn't JSON.
+        if path.endswith(".json") and body:
+            data = body.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/manifest+json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         head = "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
         data = (head + (body or "")).encode()
         self.send_response(200 if body else 404)
@@ -392,6 +401,15 @@ PAGES["/switches"] = ("<title>Switches</title><h1>Switches</h1>"
                       "<p><label><input type=checkbox role=switch checked> Wrapped</label></p>"
                       "<p><span id=lb>By id</span> <button role=switch aria-checked=false aria-labelledby=lb>y</button></p>"
                       "<p><label for=f>Field</label> <input id=f></p>")
+# A site that offers itself for the Home screen (docs/web-apps.md), its colour a light one, which
+# the status bar's icons must be dark on. Its page has a link within it, one to a new tab and one
+# to another site, each a third of the screen.
+PAGES["/recipes.json"] = json.dumps({"name": "Recipes", "start_url": "/recipes", "scope": "/recipes", "display": "standalone", "theme_color": "#f2c14e",
+                                     "icons": [{"src": "/pic/icon.png", "sizes": "512x512", "type": "image/png"}]})
+PAGES["/recipes"] = ("<title>Recipes</title><link rel=manifest href=/recipes.json><style>body{margin:0;font-size:28px}a{display:block;height:30vh}</style>"
+                     "<a href=/recipes/soup>soup</a><a href=/b target=_blank>blog</a><a href='http://127.0.0.1:{port}/recipes-signin'>sign in</a>")
+PAGES["/recipes/soup"] = "<title>Soup</title><h1>the soup page</h1>"
+PAGES["/recipes-signin"] = "<title>Sign in</title><h1>the sign-in page</h1>"
 # Pop-ups (docs/site-features.md, Pop-ups): one the page opens on its own as it loads, and one
 # a tap opens.
 PAGES["/popups"] = ("<title>Popups</title><button id=tap style='display:block;width:100%;height:40vh;font-size:40px'>tap to open</button><script>"
@@ -521,6 +539,7 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 PORT = server.server_port
 BASE = "localhost:%d" % PORT
 PAGES["/phone"] = PAGES["/phone"].replace("{port}", str(PORT))
+PAGES["/recipes"] = PAGES["/recipes"].replace("{port}", str(PORT))
 
 
 # Every adb call has a time limit: one screencap that never returned held a run for seven
@@ -2708,6 +2727,110 @@ def settings_back():
     check("then to the list of sections", until(lambda: "settings" in screen_parts() and named("settings", "Sites") is None and find("settings", text=SETTINGS_LIST) is not None) is not None)
     key(4)
     check("and only then out of Settings", until(lambda: "settings" not in screen_parts()) is not None)
+
+
+def home_screen_sites():
+    """A site added to the Home screen (docs/web-apps.md, "On Android, in the one window"), by
+    the launcher's own icon and real touches: its page alone on screen, Back, its links, another
+    site's slim bar, Project B's icon, a start from closed, and removing it."""
+    start = "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n %s/%s" % (PACKAGE, ACTIVITY)
+    bars = lambda: find("shell", label="Menu") is not None
+    on_page = lambda words: until(lambda: find("page", text=lambda t: words in (t or "")), 20) is not None
+    link = lambda words: tap(middle(see("page", text=words)))
+
+    def android_add():
+        """The button in Android's own question. Android 10 says "Add to Home screen" in its title,
+        so its button's words come first; Android 17's is no Button, but words in a box."""
+        for words in ("add automatically", "add to home screen", "add"):
+            found = system_node(text=lambda t: t.lower() == words)
+            if found is not None:
+                return found
+        return None
+
+    def icon():
+        """The site's icon on the Home screen, whichever of its screens the launcher put it on."""
+        key(3)
+        for _ in range(4):
+            found = until(lambda: system_node(text="Recipes"), 5)
+            if found is not None:
+                return found
+            width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+            adb("shell", "input", "swipe", str(width * 8 // 10), str(height // 3), str(width // 10), str(height // 3), "200")
+            time.sleep(1)
+        return None
+
+    launch()
+    go(BASE + "/recipes")
+    check("the app asks for the site's manifest", asked("/recipes.json"))
+    menu("Add to Home screen…")
+    add = see("shell", text="Add")
+    shot("62-home-add")
+    tap(middle(add))
+    asks = still(android_add)
+    check("Android asks before it adds the icon", asks is not None)
+    shot("63-home-android-asks")
+    if asks is not None:
+        tap(middle(asks))
+    check("the site's page stays, with no bar of ours", on_page("soup") and not bars())
+    shot("64-home-app")
+
+    link("soup")
+    check("a link within it goes on there", on_page("the soup page") and not bars())
+    key(4)
+    check("Back goes back in it", on_page("blog") and not bars())
+    link("sign in")
+    close = until(lambda: find("shell", label="Back to Recipes"), 20)
+    check("another site has the slim bar, its host in it", close is not None and find("shell", text=lambda t: "127.0.0.1" in (t or "")) is not None)
+    shot("65-home-away")
+    if close is not None:
+        tap(middle(close))
+    check("its close goes back to the site", on_page("blog") and until(lambda: find("shell", label="Back to Recipes") is None) is not None)
+    link("blog")
+    check("a link to a new tab opens it in the browser", asked("/b") and until(bars, 20) is not None)
+    shot("66-home-link")
+    key(4)
+    check("and Back there shows the site again", on_page("blog") and not bars())
+
+    place = icon()
+    check("its icon is on the Home screen", place is not None)
+    shot("67-home-screen")
+    if place is None:
+        return
+    adb("shell", start)
+    check("Project B's own icon shows the browser", until(bars, 20) is not None)
+    tap(middle(icon()))
+    check("the site's shows it again, as it was", on_page("blog") and not bars())
+    swipe_away()
+    until(lambda: not adb("shell", "pidof", PACKAGE).strip(), 40)
+    served.clear()
+    tap(middle(icon()))
+    check("with the app closed, the icon starts it on the site alone", asked("/recipes", 60) and on_page("blog") and not bars(), str(served[-5:]))
+    for _ in range(2):
+        key(4)
+        if until(lambda: PACKAGE not in in_front_now(), 5):
+            break
+    check("Back with nothing to go back to leaves for the Home screen", PACKAGE not in in_front_now(), in_front_now())
+
+    adb("shell", start)
+    until(bars, 30)
+    menu("Settings")
+    see("settings")
+    settings_section("Apps", "Recipes")
+    shot("68-home-settings")
+    tap(middle(still(lambda: named("settings", "Actions for Recipes"))))
+    tap(middle(still(lambda: named("settings", "Remove…"))))
+    said = until(lambda: find("settings", text=lambda t: "Home screen icon stays" in (t or "")), 10)
+    check("Remove says the icon stays", said is not None)
+    shot("69-home-remove")
+    tap(middle(still(lambda: named("settings", "Remove"))))
+    check("removed, Settings has none", until(lambda: find("settings", text=lambda t: "No apps yet" in (t or "")), 10) is not None)
+    place = icon()
+    if place is not None:
+        tap(middle(place))
+        time.sleep(3)
+    shot("70-home-removed-icon")
+    check("and its icon opens nothing of ours", PACKAGE not in in_front_now(), in_front_now())
+    key(3)
 
 
 def notifications_allowed():
@@ -6173,7 +6296,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:

@@ -8,8 +8,8 @@ its Dock icon. Its Go tests pass, and `tools/check_web_apps.py` passed on the re
 question, the icon in Applications, the Dock's count, and Settings, Apps. Push on a Mac is written, and
 `tools/check_push.py` passed on the real app that day. Push on Android is written, and
 `tools/drive_android.py pushes` passed on Android 10, 14 and 17 emulators by 2026-12-17. Installing on
-Android is written, and `tools/drive_android.py home_screen_sites` passed on Android 10 and 16
-emulators on 2026-12-17. Not written yet: the icon and push on Linux. Until Linux has the icon, no
+Android is written, and `tools/drive_android.py home_screen_sites` passed on Android 10, 16 and
+17 emulators on 2026-12-17. Not written yet: the icon and push on Linux. Until Linux has the icon, no
 page there offers to install, and Settings has no Apps. The owner asked for PWA support ("we need pwa support"), with few browser
 features in an app's window and all of what makes an app useful: alerts, push and badges.
 
@@ -110,7 +110,7 @@ and the running copy opens the window or brings it to the front.
 |---|---|---|
 | Mac | Written (`oskit/launcher`): a small app in `~/Applications`, made and signed on the Mac as it is installed, whose script starts Project B with the profile and the app's id. Renaming makes it again; removing takes it away. A probe made this way opened with no warning on macOS 26 | Its script, run as macOS runs it, opens the app with Project B running. Still to check: opened from Applications itself, with Project B running and not, and after an update |
 | Linux | The desktop's launcher portal (`DynamicLauncher`), which asks the person itself. The window's app id, one fixed name today, is set for each app's window | That GNOME and KDE show the app's icon for its window from inside the Flatpak |
-| Android | A pinned shortcut (`ShortcutManager.requestPinShortcut`, `oskit/launcher`), which Android asks about itself. No app can take one away: a removed app's icon stays, greyed, until the person drags it off | Back works with our bars gone (checked on Android 10 and 16). Still to check: pull to reload there |
+| Android | A pinned shortcut (`ShortcutManager.requestPinShortcut`, `oskit/launcher`), which Android asks about itself. No app can take one away: a removed app's icon stays, greyed, until the person drags it off | Back works with our bars gone (checked on Android 10, 16 and 17). Still to check: pull to reload there |
 
 ### On Android, in the one window
 
