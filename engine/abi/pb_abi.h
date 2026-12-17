@@ -621,7 +621,7 @@ typedef struct PBEngineCalls {
   void (*click_notification)(const char* id, const char* const* workspaces, size_t count);
   // Ends the pushes of sites that may no longer notify, and connects to the push service when a
   // site is still subscribed. Called when the start is over (docs/startup.md), and after that
-  // when a site's setting changes. It does nothing but on a Mac, where push has been tried.
+  // when a site's setting changes.
   void (*check_pushes)(void);
   // Answers PB_EVENT_PERMISSION_REQUEST: a PBPermissionStatus for each of its kinds, in
   // their order. A request answered already, or whose page has gone, is ignored.
