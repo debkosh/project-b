@@ -100,14 +100,22 @@ func TestAShellAsksForAFolderAtATime(t *testing.T) {
 	if m["id"] != 7.0 || len(m["found"].([]any)) != 100 || m["more"] != true {
 		t.Fatalf("a search: id %v, %d found, more %v", m["id"], len(m["found"].([]any)), m["more"])
 	}
-	r.shell(`{"t":"bookmarkSearch","id":8,"text":"place 1","folder":"` + trips + `","from":0}`)
-	m = r.waitFor(func(m map[string]any) bool { return m["t"] == "bookmarkSearch" })
-	var titles []string
-	for _, e := range m["found"].([]any) {
-		titles = append(titles, e.(map[string]any)["title"].(string))
-	}
-	// Place 1, 10 to 19, 21, 31 and on to 91, and 100 to 149.
-	if len(titles) != 69 || !slices.Contains(titles, "Place 149") || m["more"] != false {
-		t.Fatalf("every word in Trips: %d found, more %v", len(titles), m["more"])
+	for _, s := range []struct {
+		text string
+		want int
+		has  bool // Place 21, which has the 1 but not "place 1".
+	}{
+		{"place 1", 61, false}, // As typed: Place 1, 10 to 19, and 100 to 149.
+		{"1 place", 69, true},  // No title has it as typed, so each word alone: 21, 31 and on to 91 too.
+	} {
+		r.shell(`{"t":"bookmarkSearch","id":8,"text":"` + s.text + `","folder":"` + trips + `","from":0}`)
+		m = r.waitFor(func(m map[string]any) bool { return m["t"] == "bookmarkSearch" })
+		var titles []string
+		for _, e := range m["found"].([]any) {
+			titles = append(titles, e.(map[string]any)["title"].(string))
+		}
+		if len(titles) != s.want || !slices.Contains(titles, "Place 149") || slices.Contains(titles, "Place 21") != s.has || m["more"] != false {
+			t.Fatalf("%q in Trips: %d found, more %v, want %d", s.text, len(titles), m["more"], s.want)
+		}
 	}
 }
