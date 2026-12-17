@@ -29,6 +29,7 @@ import (
 	"github.com/debkosh/project-b/browserdata"
 
 	"projectb/app"
+	"projectb/commands"
 	"projectb/engine"
 	"projectb/flags"
 	"projectb/keys"
@@ -93,6 +94,9 @@ func main() {
 	later.Wait = 0
 	// As on Android, the window's size picks the shell (docs/large-screens.md).
 	shells.OnAndroid = *platform == "android"
+	if *platform == "android" {
+		commands.OS = "android" // So the menu has Android's own entries (commands.Node's Only).
+	}
 	var syncSrv *syncServer
 	if *withSyncServer {
 		syncSrv = startSyncServer(filepath.Join(filepath.Dir(*profile), "sync-server.db"))
