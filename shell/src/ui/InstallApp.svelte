@@ -17,6 +17,7 @@
   const workspace = $derived(go.workspaces.length > 1 && go.workspaces.find((w) => w.id === ask?.workspace));
   let name = $state('');
   let field = $state();
+  let close = $state();
   const icon = $derived(ask?.drawn ? letterIcon(name || ask.name, ask.theme, go.tones.light['--accent']) : ask?.icon || '');
   const ready = $derived(icon !== '' && name.trim() !== '');
 
@@ -25,7 +26,7 @@
     name = untrack(() => ask.name);
     send({ t: 'focusShell' });
     tick().then(() => {
-      field?.focus();
+      (field ?? close)?.focus();
       field?.select();
     });
     return pushEscape(() => answer(false));
@@ -46,6 +47,15 @@
 
 {#if ask}
   <div use:shell class="install-app">
+    {#if ask.refused}
+    <div class="ui-dialog card" role="alertdialog" aria-modal="true" aria-label={`Couldn’t install ${ask.name}`}>
+      <h2 class="ui-dialog-title">Couldn’t install {ask.name}</h2>
+      <p class="refused">This desktop wouldn’t add it to your apps. You can keep using it in this tab.</p>
+      <div class="ui-dialog-buttons">
+        <button bind:this={close} type="button" class="text-button primary" onclick={() => answer(false)}>Close</button>
+      </div>
+    </div>
+    {:else}
     <div class="ui-dialog card" role="dialog" aria-modal="true" aria-label={`Install ${ask.name}?`}>
       <h2 class="ui-dialog-title">Install {ask.name}?</h2>
       <div class="what">
@@ -61,6 +71,7 @@
         <button type="button" class="text-button primary" disabled={!ready} onclick={() => answer(true)}>Install</button>
       </div>
     </div>
+    {/if}
   </div>
 {/if}
 
@@ -122,6 +133,12 @@
 
 .where {
   overflow-wrap: anywhere;
+}
+
+.refused {
+  margin: 0;
+  font-size: calc(13rem / 16);
+  line-height: 1.5;
 }
 
 .card :global(.ui-dialog-buttons) {

@@ -37,6 +37,10 @@ class Notifications : public content::PlatformNotificationService {
   // closed or gone is ignored.
   void Click(const std::string& id, const std::vector<content::StoragePartition*>& partitions);
 
+  // How many of a site's were shown in this run. A push's is among them by the time its worker
+  // has ended (Push).
+  int ShownBy(const GURL& origin) const;
+
   void DisplayNotification(
       const std::string& notification_id,
       const GURL& origin,
@@ -79,6 +83,7 @@ class Notifications : public content::PlatformNotificationService {
   raw_ptr<content::BrowserContext> context_;
   // This run's, each by its id, with its site.
   std::map<std::string, GURL> shown_;
+  std::map<GURL, int> shown_by_;
   int64_t next_persistent_id_;
   base::WeakPtrFactory<Notifications> weak_factory_{this};
 };

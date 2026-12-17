@@ -1,7 +1,9 @@
 // Sites installed as apps (docs/web-apps.md), on the mock: the question in each desktop shell,
 // with the site's icon and with one drawn when it doesn't load; the tab going on in the app's
 // own window; that window's bar, on the app's site and on another's, its Downloads button and
-// its menu; removing; and Settings, Apps. Linux offers none of it yet. Pictures of each, light and dark, for ux.
+// its menu; removing; and Settings, Apps. On Android, in each web shell, an app's page in the one
+// window: no bars, Back, its links, its icon and Project B's. On Linux the desktop may refuse.
+// Pictures of each, light and dark, for ux.
 
 const fs = require('fs');
 const path = require('path');
@@ -11,7 +13,14 @@ const lib = require('./lib.cjs');
 const { check, fire, regions, settle, until } = lib;
 const site = 'https://recipes.example/';
 
+// still returns once what is sliding in has come to rest, as a phone's sheet does; an
+// animation that never ends is left after a second.
+const still = (page) =>
+  Promise.all(page.frames().map((f) => f.evaluate(() =>
+    Promise.race([Promise.allSettled(document.getAnimations().map((a) => a.finished)).then(() => {}), new Promise((r) => setTimeout(r, 1000))])).catch(() => {})));
+
 async function shots(page, what) {
+  await still(page);
   for (const scheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: scheme });
     await settle(page);
@@ -35,10 +44,10 @@ const drawIcon = (page) =>
   });
 
 // A new profile's first window in shell id, its tab on the site, which offers itself.
-async function offering(browser, id, icon, platform = 'mac') {
+async function offering(browser, id, icon, platform = 'mac', size = undefined) {
   for (const f of ['webapps.json', 'webapps']) fs.rmSync(path.join(lib.profile, f), { recursive: true, force: true });
   await lib.start([`-use=${id}`, `-platform=${platform}`]);
-  const w = await lib.openWindow(browser);
+  const w = await lib.openWindow(browser, size && { viewport: size, hasTouch: true });
   await until(async () => (await regions()).active);
   const tab = (await regions()).active;
   await fire('navigate', site, { tab });
@@ -173,16 +182,121 @@ async function theApp(browser) {
   await lib.stop();
 }
 
-// Linux has no icon for an installed site yet, so nothing there offers to install one.
-async function notOnLinux(browser) {
-  const { w } = await offering(browser, 'pbshell', undefined, 'linux');
-  await w.ui.getByRole('button', { name: 'Menu', exact: true }).click();
-  const menu = w.ui.getByRole('menu').first();
-  check('on Linux the menu has no Install', (await until(() => menu.isVisible())) && !/Install/.test(await menu.innerText()), await menu.innerText());
+// On Android an app is a page of the one window, in the phone's shell and a wide window's.
+async function onAndroid(browser, id, size) {
+  const { w, tab } = await offering(browser, id, undefined, 'android', size);
+  const say = (what) => `Android, ${id}: ${what}`;
+  const whole = async () => {
+    const p = (await regions()).visible.find((x) => x.tab === tab)?.rect;
+    return !!p && p.x === 0 && p.y === 0 && p.w === size.width && p.h === size.height;
+  };
+  const backKey = async () => {
+    await settle(w.page);
+    await fire('backKey');
+  };
+  // The installed apps as Go last saved them, none before it has.
+  const apps = () => {
+    const file = path.join(lib.profile, 'webapps.json');
+    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).apps : [];
+  };
+  // The mock's window starts wide, so a phone's has Standard until its own size has settled
+  // (core/app/shellpick.go). Only Mobile gives a page the window's whole width.
+  check(say('its shell shows the page'), await until(async () =>
+    new RegExp(`/shell/${id}/`).test(w.shell()?.url() || '') &&
+    (await regions()).visible.some((p) => p.tab === tab && (id !== 'mwshell' || p.rect.w === size.width))), w.shell()?.url());
+  if (id === 'mwshell') {
+    await w.ui.getByRole('button', { name: 'Menu' }).tap();
+    await w.ui.getByRole('menuitem', { name: 'Add to Home screen…' }).tap();
+  } else await fire('menu', 'app.install');
+  const ask = w.ui.getByRole('dialog', { name: 'Add Recipes to Home screen?' });
+  check(say('the menu asks about the Home screen, with the icon and the name'), (await until(async () => (await ask.locator('img.icon').count()) === 1)) && (await ask.getByLabel('Name').inputValue()) === 'Recipes');
+  const left = async (what) => Math.round((await what.boundingBox()).x);
+  const [field, host] = [ask.getByLabel('Name'), ask.locator('.where')];
+  check(say('its host is under the name, lined up with it'), (await left(field)) === (await left(host)) && (await host.boundingBox()).y > (await field.boundingBox()).y);
+  check(say('and Cancel is outlined'), await ask.getByRole('button', { name: 'Cancel' }).evaluate((b) => getComputedStyle(b).borderTopWidth === '1px'));
+  await shots(w.page, `${id}-android-add`);
+  await ask.getByRole('button', { name: 'Add', exact: true }).tap();
+  check(say('added, its page has the whole window, with no bar of ours'), await until(whole), JSON.stringify((await regions()).visible));
+  check(say('and no list of tabs has it, the window a new tab of its own'), await until(async () => {
+    const { tabs, active, windows } = await regions();
+    return windows.length === 1 && active === tab && tabs.length === 1 && tabs[0].id !== tab;
+  }), JSON.stringify((await regions()).tabs));
+  check(say("Android's bars are the site's colour"), await until(async () => (await regions()).windowColor === '#c2410c'), (await regions()).windowColor);
+  await shots(w.page, `${id}-android-app`);
+
+  await fire('navigate', 'http://signin.example/', { tab });
+  const bar = w.ui.locator('.app-bar');
+  check(say("another site has a slim bar, its host and Not secure"), (await until(() => bar.isVisible())) && (await bar.locator('.host').innerText()) === 'signin.example' && (await bar.locator('.mark').innerText()).trim() === 'Not secure');
+  await shots(w.page, `${id}-android-away`);
+  await bar.getByRole('button', { name: 'Back to Recipes' }).tap(); // does: webAppReturn
+  check(say("its close goes back to the app's page"), (await until(async () => (await bar.count()) === 0)) && (await until(whole)));
+
+  // Project B's own icon, then the app's.
+  await fire('icon', '');
+  check(say("Project B's icon shows the browser, with its bars"), await until(async () => (await regions()).active !== tab && (await regions()).windowColor !== '#c2410c'));
+  await until(() => apps().length === 1);
+  const [{ id: app }] = apps();
+  await fire('icon', app);
+  check(say("the app's icon shows its page again"), (await until(async () => (await regions()).active === tab)) && (await until(whole)));
+
+  // A link to a new tab opens it in the browser; Back at its start is the app again.
+  await fire('open', 'https://blog.example/', { tab });
+  check(say('its link opens an ordinary tab'), await until(async () => (await regions()).active !== tab && (await regions()).tabs.some((t) => t.url === 'https://blog.example/')));
+  await shots(w.page, `${id}-android-link`);
+  await backKey();
+  check(say('Back there shows the app, and the tab stays'), (await until(async () => (await regions()).active === tab)) && (await regions()).tabs.some((t) => t.url === 'https://blog.example/'));
+
+  // Settings, Apps: the icon is the person's to remove.
+  await fire('icon', '');
+  await until(async () => (await regions()).active !== tab);
+  await fire('menu', 'app.settings');
+  await w.settings.getByRole('button', { name: /^Apps/ }).tap();
+  const row = w.settings.locator('[data-app]');
+  await until(() => row.isVisible());
+  await shots(w.page, `${id}-android-settings`);
+  await row.getByRole('button', { name: 'Actions for Recipes' }).tap();
+  await w.settings.getByRole('menuitem', { name: 'Remove…' }).tap();
+  const remove = w.settings.getByRole('dialog', { name: 'Remove Recipes?' });
+  check(say('Remove says the icon stays'), (await until(() => remove.isVisible())) && (await remove.locator('.stays').innerText()) === 'Its Home screen icon stays until you remove it. You stay signed in to recipes.example.', await remove.locator('.stays').innerText());
+  await shots(w.page, `${id}-android-remove`);
+  await remove.getByRole('button', { name: 'Remove', exact: true }).tap();
+  check(say('removed, its page is gone'), (await until(async () => (await row.count()) === 0)) && !(await regions()).visible.some((p) => p.tab === tab));
+  await end(w, say('the window'));
+  await lib.stop();
+}
+
+// On Linux the desktop has the last word (docs/web-apps.md). It can't add the icon: the window says
+// so, and nothing is installed. It can the next time: the site is.
+async function onLinux(browser, id) {
+  const { w } = await offering(browser, id, undefined, 'linux');
+  const say = (what) => `on Linux, ${id}: ${what}`;
+  const installed = () => fs.existsSync(path.join(lib.profile, 'webapps.json'));
+  const ask = question(w);
+  const install = async () => {
+    await fire('menu', 'app.install');
+    const button = ask.getByRole('button', { name: 'Install', exact: true });
+    await until(() => button.isEnabled());
+    await button.click();
+  };
+  await lib.fire('iconAnswer', 'turnedDown');
+  await install();
+  check(say("after the person's no to the desktop nothing more is said, and nothing is installed"),
+    (await until(async () => (await ask.count()) === 0)) && (await w.ui.getByRole('alertdialog').count()) === 0 && !installed());
+  await lib.fire('iconAnswer', 'refused');
+  await install();
+  const told = w.ui.getByRole('alertdialog', { name: 'Couldn’t install Recipes' });
+  check(say("when the desktop can't add it, the window says so"), (await until(() => told.isVisible())) && /This desktop wouldn’t add it to your apps\. You can keep using it in this tab\./.test(await told.innerText()));
+  check(say('with the keyboard on Close'), await until(() => told.getByRole('button', { name: 'Close' }).evaluate((b) => document.activeElement === b)));
+  await shots(w.page, `${id}-refused`);
   await w.page.keyboard.press('Escape');
+  check(say('Escape closes it, and nothing is installed'), (await until(async () => (await told.count()) === 0)) && !installed() && (await regions()).windows.length === 1);
+  await lib.fire('iconAnswer', 'added');
+  await install();
+  check(say('once the desktop adds it, it is installed, in a window of its own'), (await until(async () => (await regions()).windows.length === 2)) && installed());
   await lib.fire('menu', 'app.settings', { window: 1 });
-  check('and Settings no Apps', (await until(() => w.settings.getByRole('button', { name: /^Downloads/ }).isVisible())) && (await w.settings.getByRole('button', { name: /^Apps/ }).count()) === 0);
-  await end(w, 'on Linux');
+  await w.settings.getByRole('button', { name: /^Apps/ }).click();
+  check(say('Settings lists it'), await until(async () => (await w.settings.locator('[data-app] .name').innerText()) === 'Recipes'));
+  await end(w, say('the window'));
   await lib.stop();
 }
 
@@ -190,7 +304,9 @@ async function notOnLinux(browser) {
   const browser = await chromium.launch();
   for (const id of ['pbshell', 'arshell', 'fxshell', 'tmshell', 'mnshell']) await asks(browser, id);
   await theApp(browser);
-  await notOnLinux(browser);
+  await onAndroid(browser, 'mwshell', { width: 412, height: 915 });
+  await onAndroid(browser, 'pbshell', { width: 1000, height: 700 });
+  for (const id of ['pbshell', 'arshell']) await onLinux(browser, id);
   await browser.close();
   await lib.done();
 })();

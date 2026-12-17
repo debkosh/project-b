@@ -145,16 +145,30 @@ guide has the rules every feature follows.
   and come back on a scroll up, as phone browsers do. 2026-11-19, over always shown and hiding
   once the page loads: "ok with you".
 - **The Tabs page owns the bar.** While Tabs is open, the bar, on top or at the foot, shows no
-  address and nothing to edit: the pill's place is empty, the count is drawn pressed and takes
-  the person back to their tab, and ⋯ stays. Opening Tabs mid-edit ends the edit and the
-  keyboard goes; it comes up only for Search tabs, and a new address starts from +, a new tab.
-  2026-12-08: "when in tabs page why current url and editing allowed which doesnot make sense
-  right"; the look, ux.
-- **Starting on a new tab brings up no keyboard.** The app opened to an empty tab shows the new
-  tab whole, with its frequently visited sites, its Downloads row and the bar's +; the address
-  takes the keyboard only when tapped. The keyboard would cover what the new tab is there to
-  offer, and the + hides while the address is edited. 2026-12-15, the native shell focused the
-  address there and the web shell didn't: "you pick"; ux.
+  address: the pill is one field of its own, "Search tabs or visit a site", with + beside it
+  filled with the accent, a 40px circle; the count is drawn pressed and takes the person back to
+  their tab, and ⋯ stays. Typing filters the cards, and two rows against the bar open what is
+  typed in a new tab: visit the address, when it makes one, and search for it. Enter shows the
+  first tab found, or else takes the first row. The page itself has no search and no + of its
+  own, only the workspaces and the grid and list buttons. Opening Tabs mid-edit ends the edit and
+  the keyboard goes; it comes up as the field is tapped. 2026-12-08: "when in tabs page why
+  current url and editing allowed which doesnot make sense right"; the field, 2026-12-17, over
+  the empty place there was; the look, ux.
+- **A new tab asked for is ready to type in; one found open isn't.** +, the menu's New tab, the
+  held tab count's and the Tabs page's + open it with the address focused and the keyboard up:
+  the person is going somewhere. The app opened to an empty tab, or the one closing the last tab
+  leaves, shows the new tab whole with the keyboard down, its frequently visited sites, its
+  Downloads row and the bar's + in sight. A new group's tab too: the group was asked for. The
+  start, 2026-12-15; the rest, 2026-12-17; ux.
+- **Our pages keep their name in the bar,** with a close that is seen at a glance: a 22px × on a
+  round 34px chip in the press colour, 3px inside the pill, its target 48px. 2026-12-17; ux.
+- **Paste and go says where it goes.** A held bar gives it first, with what is copied under it as
+  it will open: the address, or the search. On a page it goes there in this tab, with Copy link
+  and Share after it; on Tabs and our pages, in a new tab, with New tab after it. With nothing
+  copied it isn't there, nor for a copied password, which is never shown or searched. What another
+  app copied isn't read at the hold, so the row is Paste and go alone and reads it once chosen:
+  Android's "pasted from your clipboard" before anyone chose to paste looks like snooping.
+  2026-12-17; ux.
 - **A page Android ended in the background just reloads.** Coming back to it shows the normal
   loading look and nothing else: no notice, no toast, no "Reloaded" line, so the page seems to
   have stayed, as Chrome on Android does. Until the first paint, the empty page area takes the

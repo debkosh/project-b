@@ -9,7 +9,7 @@ import (
 
 // socketDir is a folder every copy of the app shares. Inside the Flatpak each copy has a /tmp
 // of its own, so it is the app's folder in the user's runtime folder, which Flatpak shares
-// between every copy of one app: $XDG_RUNTIME_DIR/app/io.github.sudiptadeb.project-b.
+// between every copy of one app: $XDG_RUNTIME_DIR/app/io.github.sudiptadeb.project_b.
 // Outside it, the runtime folder itself, or the temporary folder when there is none.
 func socketDir() string {
 	run := os.Getenv("XDG_RUNTIME_DIR")

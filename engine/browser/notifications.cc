@@ -65,10 +65,16 @@ void Notifications::Show(const std::string& id,
     return;
   }
   shown_[id] = origin;
+  ++shown_by_[origin];
   if (!persistent) {
     content::NotificationEventDispatcher::GetInstance()
         ->DispatchNonPersistentShowEvent(id);
   }
+}
+
+int Notifications::ShownBy(const GURL& origin) const {
+  const auto it = shown_by_.find(origin);
+  return it == shown_by_.end() ? 0 : it->second;
 }
 
 // A service worker's is found by its id alone: the notification may be an earlier run's, left on

@@ -36,6 +36,7 @@ object Icons {
         "update" to "M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14",
         "link" to "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
         "copy" to "M9 9h10v10H9zM5 15V5h10",
+        "paste" to "M9 5.5H6V20h12V5.5h-3M9 4h6v3.5H9z",
         "edit" to "M5 19l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L9 18zM13.5 7.5l3 3",
         "tab" to "M4 6h16v13H4zM4 10h16",
         "image" to "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01",
@@ -60,6 +61,14 @@ object Icons {
         "grid" to "M5 5h5.5v5.5H5zM13.5 5H19v5.5h-5.5zM5 13.5h5.5V19H5zM13.5 13.5H19V19h-5.5z",
         "list" to "M5 7h14M5 12h14M5 17h14",
         "check" to "M5 12.5l4.5 4.5L19 7.5",
+        // The QR scanner's (docs/passkeys.md): the way in, its torch off and on, and the kinds of code.
+        "qr" to "M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4M8 8h3v3H8zM14 8h2v2h-2zM8 14h2v2H8zM14 14h2v2h-2z",
+        "torch" to "M8 4h8v4l-2 3v9h-4v-9L8 8z",
+        "torchOn" to "M8 8h8v2l-2 3v8h-4v-8L8 10zM12 2.5v2.5M6 3.5l1.5 1.8M18 3.5l-1.5 1.800",
+        "passkey" to "M8 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h9M18 12v3M15 12v2",
+        "wifi" to "M4 10c5-4.500 11-4.500 16 0M7 13.500c3-2.700 7-2.700 10 0M10 17c1.200-1 2.800-1 4 0",
+        "phone" to "M8.5 4H5.500a1.500 1.500 0 0 0-1.500 1.600C4.600 13.500 10.500 19.400 18.400 20a1.500 1.500 0 0 0 1.600-1.500v-3l-4-1.500-1.500 2c-2.500-1-5-3.500-6-6l2-1.500z",
+        "outside" to "M13 5h6v6M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4",
         "folder" to "M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4.5l2 2H19a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z",
     )
 

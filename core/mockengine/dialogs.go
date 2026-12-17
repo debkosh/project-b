@@ -16,6 +16,7 @@ type dialogs struct {
 	// (passkeys.go).
 	passkeys       map[engine.DialogID]*passkeyRequest
 	passkeyAnswers []PasskeyAnswer
+	computerCode   string
 }
 
 // DialogAnswer is one answer the app gave a page's dialog.

@@ -18,7 +18,7 @@ import sys
 import tempfile
 import time
 
-APP = "io.github.sudiptadeb.project-b"
+APP = "io.github.sudiptadeb.project_b"
 OWN = os.path.join(os.path.expanduser("~"), ".var/app", APP)
 SCRATCH = os.path.join(OWN, "pb-shots")
 PAGES = ["https://example.com/", "https://example.org/", "https://www.iana.org/help/example-domains"]

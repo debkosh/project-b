@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"projectb/app"
+	"projectb/commands"
 	"projectb/keys"
 	"projectb/mockengine"
 	"projectb/passkeys"
@@ -470,5 +471,82 @@ func TestARequestEndingDuringTheCheck(t *testing.T) {
 	r.e.Settle()
 	if n, _ := r.a.Passkeys.Total(); n != 0 {
 		t.Fatalf("%d passkeys made for a request that ended", n)
+	}
+}
+
+// Where no security key can be seen and no phone reached, as in the Flatpak, nothing offers
+// either: Save stands alone, a site with no passkey here gets a card that says so, and so
+// does a page that wants a key. Each used to show "Plug it in and touch it", and wait.
+func TestWithNoSecurityKeyOrPhoneToReach(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.sys.SetPersonCheck(false)
+	r.sys.SetSecurityKey(false)
+	r.visit("https://a.test/")
+	r.show(1)
+
+	// A page that wants this device alone hears no at once, as anywhere.
+	r.e.Fire(1, 0, "passkey", "get only")
+	r.answerTo("cancel")
+	r.e.Settle()
+
+	closes := func(d, p map[string]any) {
+		t.Helper()
+		if p["primary"] != "cancel" || p["other"] != nil {
+			t.Fatalf("card = %v", p)
+		}
+		before := len(r.e.PasskeyAnswers())
+		r.passkeyAnswer(d["id"], "cancel", "")
+		r.dialogs(func(l []any) bool { return len(l) == 0 })
+		if all := r.e.PasskeyAnswers(); len(all) != before+1 || all[before].Action != "cancel" {
+			t.Fatalf("Close told the engine %v", all[before:])
+		}
+	}
+	r.e.Fire(1, 0, "passkey", "create nophone")
+	d, p := r.passkey("error")
+	words(t, d, "Can't use a security key", "example.com wants a security key or phone for this passkey. Project B can't reach either on Linux. Close, then choose another way.", "Close", "")
+	closes(d, p)
+	r.e.Fire(1, 0, "passkey", "get nophone own")
+	d, p = r.passkey("error")
+	words(t, d, "No passkey for this site", "Project B has no passkey saved for example.com, and can't reach a security key or phone on Linux. Close, then sign in another way.", "Close", "")
+	closes(d, p)
+
+	r.e.Fire(1, 0, "passkey", "create nophone own")
+	d, p = r.passkey("save")
+	if p["other"] != nil {
+		t.Fatalf("Save beside a way that isn't there: %v", p)
+	}
+	r.passkeyAnswer(d["id"], "own", "")
+	r.answerTo("made")
+	r.dialogs(func(l []any) bool { return len(l) == 0 })
+	r.e.Fire(1, 0, "passkey", "get nophone own")
+	d, p = r.passkey("own")
+	if p["other"] != nil || len(p["accounts"].([]any)) != 1 {
+		t.Fatalf("own step = %v", p)
+	}
+	r.passkeyAnswer(d["id"], "cancel", "")
+	r.dialogs(func(l []any) bool { return len(l) == 0 })
+}
+
+// Bluetooth's words name the computer they run on.
+func TestBluetoothWordsNameTheComputer(t *testing.T) {
+	was := commands.OS
+	defer func() { commands.OS = was }()
+	for os, name := range map[string]string{"darwin": "this Mac", "linux": "this computer"} {
+		commands.OS = os
+		r := start(t, t.TempDir())
+		r.visit("https://a.test/")
+		r.show(1)
+		r.e.Fire(1, 0, "passkey", "get")
+		r.passkey("key")
+		r.e.Fire(1, 0, "passkeyStep", `phone {"link":"FIDO:/1","bluetooth":"off","canTurnOn":false}`)
+		_, p := r.passkey("phone")
+		if b := p["bluetooth"].(map[string]any); b["words"] != "Turn on Bluetooth on "+name+"." {
+			t.Errorf("%s: %v", os, b)
+		}
+		r.e.Fire(1, 0, "passkeyStep", `error {"reason":"phone-failed"}`)
+		d, _ := r.passkey("error")
+		words(t, d, "Couldn't reach your phone", "Make sure Bluetooth is on for "+name+" and your phone, and try again.", "Try again", "Close")
+		r.stop()
 	}
 }

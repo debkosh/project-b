@@ -91,6 +91,10 @@ type Tab struct {
 	// has one tab for a pin at most, and its pinned tabs come first in its order, in the
 	// pins' order. A pinned tab is in no group.
 	Pin string `json:"pin,omitempty"`
+	// App is the installed app whose page it is, in an OS's one window (onewindow.go), "" for a
+	// tab. fromApp says an app's page opened the tab (ReturnToApp).
+	App     string `json:"app,omitempty"`
+	fromApp bool
 	// HTTPAllowedUntil is when its http page's host stops being allowed over http with no
 	// warning (https.go), in Unix milliseconds, 0 for one that isn't.
 	HTTPAllowedUntil int64 `json:"httpAllowedUntil,omitempty"`
@@ -281,6 +285,9 @@ type window struct {
 	held map[string]engine.TabID
 	// app is the installed app whose window it is, "" for a browser window (appwindow.go).
 	app string
+	// apps are the installed apps' pages it holds where the OS has one window (onewindow.go),
+	// in no other list here.
+	apps []engine.TabID
 }
 
 // New returns a manager with no windows, on the profile's workspaces and pins.
@@ -354,7 +361,7 @@ func (m *Manager) frontMaybeChanged(was engine.WindowID) {
 // front now.
 func (m *Manager) RemoveWindow(w engine.WindowID) {
 	m.dropHeld(w)
-	for _, id := range m.windows[w].order {
+	for _, id := range slices.Concat(m.windows[w].order, m.windows[w].apps) {
 		t := *m.tabs[id]
 		delete(m.tabs, id)
 		delete(m.certificates, id)
@@ -639,7 +646,7 @@ func (m *Manager) Activate(id engine.TabID) {
 		}
 	}
 	win.active = id
-	if win.cycle == nil {
+	if win.cycle == nil && m.tabs[id].App == "" {
 		win.touch(id)
 	}
 	if u, ok := m.waiting[id]; ok {
@@ -758,6 +765,10 @@ func (m *Manager) close(id engine.TabID, recent bool) {
 		return
 	}
 	w := m.windowOf[id]
+	if m.tabs[id].App != "" {
+		m.closeApp(id)
+		return
+	}
 	// As it was, in its group, for whoever keeps closed tabs to bring back.
 	was := *m.tabs[id]
 	if u, ok := m.waiting[id]; ok {
@@ -882,6 +893,9 @@ func (m *Manager) All() []Tab {
 	var out []Tab
 	for _, w := range ids {
 		out = append(out, m.AllIn(w)...)
+		for _, id := range m.windows[w].apps {
+			out = append(out, *m.tabs[id])
+		}
 	}
 	return out
 }
@@ -898,7 +912,7 @@ func (m *Manager) CountByWorkspace() map[string]int {
 	return counts
 }
 
-// AllIn returns copies of window w's tabs, in order.
+// AllIn returns copies of window w's tabs, in order, without the apps' pages it holds.
 func (m *Manager) AllIn(w engine.WindowID) []Tab {
 	order := m.windows[w].order
 	out := make([]Tab, len(order))
@@ -1253,6 +1267,7 @@ func (m *Manager) HandleTabOpened(opener, id engine.TabID, u, workspace string, 
 	if o := m.tabs[opener]; o != nil {
 		t.opener, t.openerURL = opener, o.URL
 		t.byPage = true
+		t.fromApp = o.App != ""
 		if m.guard != nil && !m.pageMayOpen(t, u, !tapped) {
 			return
 		}

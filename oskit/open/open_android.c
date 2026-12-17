@@ -19,6 +19,10 @@ static void JNICALL Opened(JNIEnv* env, jclass cls, jstring url) {
   (*env)->ReleaseStringUTFChars(env, url, u);
 }
 
+static void JNICALL Reopened(JNIEnv* env, jclass cls) {
+  oskitOpenReopened();
+}
+
 int oskit_open_register(JNIEnv* env) {
   jclass c = (*env)->FindClass(env, "io/github/sudiptadeb/oskit/Open");
   if (c == NULL) {
@@ -38,8 +42,9 @@ int oskit_open_register(JNIEnv* env) {
       {"defaultBrowserAnswered", "(Z)V", (void*)DefaultBrowserAnswered},
       {"opened", "(Ljava/lang/String;)V", (void*)Opened},
       {"linkOpened", "(JZ)V", (void*)LinkOpened},
+      {"reopened", "()V", (void*)Reopened},
   };
-  return (*env)->RegisterNatives(env, open_, natives, 3) == JNI_OK;
+  return (*env)->RegisterNatives(env, open_, natives, 4) == JNI_OK;
 }
 
 static void WithString(JNIEnv* env, jmethodID method, const char* s) {

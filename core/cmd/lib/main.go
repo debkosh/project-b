@@ -30,6 +30,7 @@ static inline void call_set_blocker(const PBEngineCalls* c, const PBBlockerHooks
 static inline void call_blocker_changed(const PBEngineCalls* c) { c->blocker_changed(); }
 static inline void call_set_blocking_off(const PBEngineCalls* c, const char* origins) { c->set_blocking_off(origins); }
 static inline void call_set_window_page(const PBEngineCalls* c, int64_t window, const char* page) { c->set_window_page(window, page); }
+static inline void call_set_window_app(const PBEngineCalls* c, int64_t window, const char* app) { c->set_window_app(window, app); }
 static inline void call_create_window(const PBEngineCalls* c, int64_t window, int64_t near, const char* page, const PBWindowLayout* layout, const PBRegion* regions, size_t count, const PBVisibleTab* tabs, size_t tab_count) { c->create_window(window, near, page, layout, regions, count, tabs, tab_count); }
 static inline void call_set_window_bounds(const PBEngineCalls* c, int64_t window, double x, double y, double w, double h) { c->set_window_bounds(window, x, y, w, h); }
 static inline void call_set_window_mode(const PBEngineCalls* c, int64_t window, int32_t mode) { c->set_window_mode(window, mode); }
@@ -68,8 +69,10 @@ static inline int call_page_send(const PBEngineCalls* c, int32_t world, int64_t 
 static inline void call_capture_thumbnail(const PBEngineCalls* c, int64_t tab, int32_t max_width) { c->capture_thumbnail(tab, max_width); }
 static inline void call_exit_page_full_screen(const PBEngineCalls* c, int64_t tab) { c->exit_page_full_screen(tab); }
 static inline void call_click_notification(const PBEngineCalls* c, const char* id, const char* const* workspaces, size_t count) { c->click_notification(id, workspaces, count); }
+static inline void call_check_pushes(const PBEngineCalls* c) { c->check_pushes(); }
 static inline void call_answer_sign_in(const PBEngineCalls* c, int64_t dialog, int ok, const char* username, const char* password) { c->answer_sign_in(dialog, ok, username, password); }
 static inline void call_answer_passkey(const PBEngineCalls* c, int64_t dialog, const char* action, const char* text) { c->answer_passkey(dialog, action, text); }
+static inline void call_answer_computer(const PBEngineCalls* c, int64_t dialog, const char* code) { c->answer_computer(dialog, code); }
 static inline void call_answer_dialog(const PBEngineCalls* c, int64_t dialog, int ok, const char* text) { c->answer_dialog(dialog, ok, text); }
 static inline void call_answer_permission(const PBEngineCalls* c, uint32_t id, const int32_t* statuses, size_t count) { c->answer_permission(id, statuses, count); }
 static inline void call_send_to_page(const PBEngineCalls* c, int64_t tab, const char* json, size_t length) { c->send_to_page(tab, json, length); }
@@ -398,6 +401,8 @@ func (e *nativeEngine) ClickNotification(id string, workspaces []string) {
 	C.call_click_notification(e.calls, cs, in, C.size_t(len(workspaces)))
 }
 
+func (e *nativeEngine) CheckPushes() { C.call_check_pushes(e.calls) }
+
 func (e *nativeEngine) AnswerSignIn(id engine.DialogID, ok bool, username, password string) {
 	u, p := C.CString(username), C.CString(password)
 	defer C.free(unsafe.Pointer(u))
@@ -414,6 +419,12 @@ func (e *nativeEngine) AnswerPasskey(id engine.DialogID, action, text string) {
 	defer C.free(unsafe.Pointer(a))
 	defer C.free(unsafe.Pointer(t))
 	C.call_answer_passkey(e.calls, C.int64_t(id), a, t)
+}
+
+func (e *nativeEngine) AnswerComputer(id engine.DialogID, code string) {
+	c := C.CString(code)
+	defer C.free(unsafe.Pointer(c))
+	C.call_answer_computer(e.calls, C.int64_t(id), c)
 }
 
 func (e *nativeEngine) AnswerPermission(id engine.PermissionID, statuses []engine.PermissionStatus) {
@@ -462,6 +473,12 @@ func (e *nativeEngine) SetWindowPage(w engine.WindowID, page engine.Page) {
 	p := C.CString(string(page))
 	defer C.free(unsafe.Pointer(p))
 	C.call_set_window_page(e.calls, C.int64_t(w), p)
+}
+
+func (e *nativeEngine) SetWindowApp(w engine.WindowID, app string) {
+	a := C.CString(app)
+	defer C.free(unsafe.Pointer(a))
+	C.call_set_window_app(e.calls, C.int64_t(w), a)
 }
 
 func (e *nativeEngine) OpenProfile(dir string) {
@@ -561,6 +578,9 @@ func (e *nativeEngine) withLayout(l engine.WindowLayout, call func(*C.PBWindowLa
 		frame_rgb: C.int32_t(rgb), frame_rgb_dark: C.int32_t(dark), frame_width: C.double(l.FrameWidth),
 		page_rgb: C.int32_t(page), page_rgb_dark: C.int32_t(pageDark),
 		theme: C.int32_t(l.Theme),
+	}
+	if l.FrameBars {
+		layout.frame_bars = 1
 	}
 	call(&layout, first, C.size_t(len(regions)), firstTab, C.size_t(len(tabs)))
 }
@@ -681,6 +701,8 @@ var (
 	copyDir string
 	// skipWelcome is --skip-welcome: a start that would open the welcome notes it finished.
 	skipWelcome bool
+	// forPush is --push: Android starts this copy for a site's push, with no window.
+	forPush bool
 	// switches are the command line's, by name, which the flags take (app.Config.Switches).
 	switches map[string]string
 )
@@ -702,6 +724,7 @@ func PBInit(argc C.int, argv **C.char) **C.char {
 	}
 	line := cmdline.Parse(words)
 	switches = line.Switches()
+	forPush = line.Has("push")
 	if line.Has("version") {
 		v := appVersion()
 		if v == "" {
@@ -879,6 +902,7 @@ func startProfile(c profiles.Choice) {
 		Switches:     switches,
 		URLs:         started.URLs,
 		App:          started.App,
+		Push:         forPush,
 		BlockedHosts: blocked,
 		Update:       updateConfig(c),
 		CrashReports: crashReports(home),
@@ -890,9 +914,9 @@ func startProfile(c profiles.Choice) {
 		Languages:    languages(),
 	})
 	events.Listen(theApp)
-	// A page in an installed app's window is told it runs as an app; elsewhere content answers.
+	// An installed app's page is told it runs as an app; elsewhere content answers.
 	hooks.Delegate.AnswerGetDisplayMode(func(tab, _ content.WebContents) (content.DisplayMode, bool) {
-		return content.DisplayModeStandalone, theApp.Tabs.AppIn(theApp.Tabs.WindowOf(engine.TabID(tab.ID))) != ""
+		return content.DisplayModeStandalone, theApp.Tabs.AppOf(engine.TabID(tab.ID)) != ""
 	})
 	owner.Serve(func(s instance.Start) {
 		native.Post(func() {
@@ -906,6 +930,11 @@ func startProfile(c profiles.Choice) {
 
 // quit ends this copy, as another copy relaunching for an update asks.
 func quit() { native.Post(func() { native.AppCommand(engine.AppQuit) }) }
+
+// PBOpen opens the window of a copy started for a push, as the person opens the app.
+//
+//export PBOpen
+func PBOpen() { theApp.Open(nil) }
 
 //export PBStop
 func PBStop() {

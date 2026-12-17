@@ -108,6 +108,8 @@ fs.writeFileSync(moreFlags, JSON.stringify([
 ]));
 
 let server;
+// However the test ends, a throw included, its server ends with it.
+process.on('exit', () => server?.kill('SIGKILL'));
 async function startServer() {
   server = spawn(bin, ['-addr=127.0.0.1:0', `-shell=${path.join(root, 'shell/dist')}`, `-profile=${profile}`, `-root=${profilesRoot}`, `-id=${profileID}`, `-flags=${moreFlags}`,
     '-version=0.2.0', `-releases=http://127.0.0.1:${releaseServer.address().port}/releases.json`, `-app=${path.join(installed, 'Project B.app')}`], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -1475,6 +1477,7 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
     start: () => page.getByRole('radiogroup', { name: 'On start, open' }),
     workspaces: () => page.getByRole('region', { name: 'Workspaces', exact: true }),
     bookmarks: () => page.getByRole('region', { name: 'Bookmarks', exact: true }),
+    apps: () => page.getByRole('region', { name: 'Apps', exact: true }),
     downloads: () => page.getByRole('combobox', { name: 'Name downloads' }),
     languages: () => page.getByRole('combobox', { name: 'Translate into' }),
     privacy: () => page.locator('[data-section="sites"]'),

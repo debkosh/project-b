@@ -69,23 +69,23 @@
     "name": "App badge",
     "api": "navigator.setAppBadge(), navigator.clearAppBadge()",
     "interface": {"name": "blink.mojom.BadgeService", "scope": ["frame"]},
-    "status": {"mac": "works", "linux": "quiet", "android": "works"},
-    "why": "An installed site's count shows on the Mac's Dock icon, once Project B may notify; a site that isn't installed has none, as in Chrome. Linux shows none yet; Android doesn't ask the browser",
+    "status": {"mac": "works", "linux": "works", "android": "works"},
+    "why": "An installed site's count shows on the Mac's Dock icon, once Project B may notify, and on Linux on its own icon, where the desktop has counts, as KDE does and GNOME doesn't; a site that isn't installed has none, as in Chrome. Android doesn't ask the browser",
     "needs": ["go-manager"],
     "owner": "engine/browser/badges.cc:BindForFrame",
     "probe": [
       {"name": "setAppBadge", "expect": {"mac": "resolved:undefined", "linux": "resolved:undefined", "android": "resolved:undefined"}, "call": "navigator.setAppBadge(3)"},
       {"name": "clearAppBadge", "expect": {"mac": "resolved:undefined", "linux": "resolved:undefined", "android": "resolved:undefined"}, "call": "navigator.clearAppBadge()"}
     ],
-    "test": ["probe:setAppBadge", "probe:clearAppBadge", "check:the page's count is on the Dock icon"]
+    "test": ["probe:setAppBadge", "probe:clearAppBadge", "check:the page's count is on the Dock icon", "check:its count reaches the desktop, for its own file"]
   },
   {
     "id": "badge-sw",
     "name": "App badge from a service worker",
     "api": "navigator.setAppBadge() in a service worker",
     "interface": {"name": "blink.mojom.BadgeService", "scope": ["service_worker"]},
-    "status": {"mac": "works", "linux": "quiet", "android": "works"},
-    "why": "An installed site's count shows on the Mac's Dock icon, once Project B may notify; a site that isn't installed has none, as in Chrome. Linux shows none yet; Android doesn't ask the browser",
+    "status": {"mac": "works", "linux": "works", "android": "works"},
+    "why": "An installed site's count shows on the Mac's Dock icon, once Project B may notify, and on Linux on its own icon, where the desktop has counts, as KDE does and GNOME doesn't; a site that isn't installed has none, as in Chrome. Android doesn't ask the browser",
     "needs": ["go-manager"],
     "owner": "engine/browser/badges.cc:BindForServiceWorker",
     "test": ["check:a service worker that calls setAppBadge keeps its process", "check:and its service worker's count"]
@@ -568,9 +568,11 @@
     "name": "Push messages",
     "api": "PushManager.subscribe()",
     "delegate": "BrowserContext::GetPushMessagingService",
-    "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
-    "why": "No push service: Chrome's rides Google's",
-    "needs": ["delegate", "go-manager"]
+    "status": {"mac": "works", "linux": "works", "android": "works"},
+    "why": "A site the person lets notify gets pushes through Google's service, as in Chrome; on Android through Google Play services, which a phone has to have",
+    "needs": ["delegate", "go-manager"],
+    "owner": "engine/browser/push.cc:Push",
+    "test": ["check:a site subscribes in two workspaces", "check:a click on it opens the page its service worker asks for, in the site's workspace", "check:drive_android pushes"]
   },
   {
     "id": "background-sync",

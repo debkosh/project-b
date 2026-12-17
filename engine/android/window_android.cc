@@ -282,6 +282,19 @@ static int64_t JNI_BrowserWindow_Start(JNIEnv* env,
   return reinterpret_cast<intptr_t>(g_browser_window);
 }
 
+// An activity comes to an app that started for a push, with Go running and no window
+// (push_android.cc): the window, then what a start opens in it.
+static int64_t JNI_BrowserWindow_Open(JNIEnv* env,
+                                      const JavaRef<jobject>& obj,
+                                      const JavaRef<jobject>& jwindow_android,
+                                      float font_scale) {
+  Engine::SetFontScale(font_scale);
+  g_browser_window = new BrowserWindow(
+      env, obj, ui::WindowAndroid::FromJavaWindowAndroid(jwindow_android));
+  Go().open();
+  return reinterpret_cast<intptr_t>(g_browser_window);
+}
+
 // A new activity takes over the window, when the app ran on with no screen for a download.
 static int64_t JNI_BrowserWindow_Attach(JNIEnv* env,
                                         const JavaRef<jobject>& obj,
@@ -300,6 +313,7 @@ struct Window::Impl {
   uint32_t frame_rgb_dark = 0;
   uint32_t page_rgb = 0;
   uint32_t page_rgb_dark = 0;
+  bool frame_bars = false;
   bool has_frame = false;
   int theme = -1;
   // The last layout, which SetPages hands Java with the page.
@@ -429,17 +443,20 @@ bool Window::SetLayout(Layout layout) {
   if (!impl_->has_frame || layout.frame_rgb != impl_->frame_rgb ||
       layout.frame_rgb_dark != impl_->frame_rgb_dark ||
       layout.page_rgb != impl_->page_rgb ||
-      layout.page_rgb_dark != impl_->page_rgb_dark) {
+      layout.page_rgb_dark != impl_->page_rgb_dark ||
+      layout.frame_bars != impl_->frame_bars) {
     impl_->has_frame = true;
     impl_->frame_rgb = layout.frame_rgb;
     impl_->frame_rgb_dark = layout.frame_rgb_dark;
     impl_->page_rgb = layout.page_rgb;
     impl_->page_rgb_dark = layout.page_rgb_dark;
+    impl_->frame_bars = layout.frame_bars;
     Java_BrowserWindow_setFrameColor(env, g_browser_window->java(),
                                      static_cast<int32_t>(layout.frame_rgb),
                                      static_cast<int32_t>(layout.frame_rgb_dark),
                                      static_cast<int32_t>(layout.page_rgb),
-                                     static_cast<int32_t>(layout.page_rgb_dark));
+                                     static_cast<int32_t>(layout.page_rgb_dark),
+                                     layout.frame_bars);
   }
   if (layout.theme != impl_->theme) {
     impl_->theme = layout.theme;

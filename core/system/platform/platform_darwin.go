@@ -35,6 +35,9 @@ func withPath(path string, call func(*C.char)) {
 // (oskit/clip).
 func (s *System) CopySecret(text string) { clip.New().CopySecret(text) }
 
+// CopiedText is the clipboard's text (oskit/clip).
+func (s *System) CopiedText(bool) (string, bool) { return clip.New().Text(), false }
+
 func (s *System) Desktop() string { return "" }
 
 func (s *System) DefaultBrowserLive() bool { return true }
@@ -51,6 +54,9 @@ func (s *System) cancelPerson(id int32) { C.pb_system_cancel_person(C.int32_t(id
 
 // CanVerifyPerson: the Mac has its sheet.
 func (s *System) CanVerifyPerson() bool { return true }
+
+// CanUseSecurityKey: any app on the Mac can.
+func (s *System) CanUseSecurityKey() bool { return true }
 
 func (s *System) SetDockColor(color string) {
 	if color == tones.None {
@@ -95,6 +101,10 @@ func DownloadsDir(home string) string { return filepath.Join(home, "Downloads") 
 func (s *System) CanScanCode() bool { return false }
 
 func (s *System) scanCode(id int32, _ string) { s.scanned(id, "", false) }
+
+func (s *System) scanCodes(string) {}
+
+func (s *System) askBluetooth(id int32) { s.bluetoothAnswered(id, system.BluetoothRefused) }
 
 // SetDockProgress draws a progress bar along the foot of the app's Dock icon, fraction of the
 // way, 0 to 1, as the update downloads; -1 takes it away (core/update's Dock).

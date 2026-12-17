@@ -230,6 +230,31 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await button('Cancel').click();
     await until(async () => (await card.count()) === 0);
 
+    // No security key can be seen and no phone reached, as in the Flatpak: Save has no way
+    // beside it, and a page that wants a key gets a card that says so, with Close alone.
+    await fire('securityKey', 'none');
+    await fire('passkey', 'create nophone own');
+    check('with no key or phone to reach, Save stands with Cancel alone', (await named('Create a passkey')) && JSON.stringify(await buttons()) === '["Cancel","Save"]', JSON.stringify(await buttons()));
+    await button('Cancel').click();
+    await until(async () => (await card.count()) === 0);
+    await fire('passkey', 'create nophone');
+    check('a page that wants a key is told there can be none, with Close alone', (await named("Can't use a security key")) && (await card.locator('p').first().innerText()) === "example.com wants a security key or phone for this passkey. Project B can't reach either on Linux. Close, then choose another way." && JSON.stringify(await buttons()) === '["Close"]', await card.innerText().catch(() => ''));
+    await shoot('no-key-create');
+    await button('Close').click();
+    check('and Close ends the request', (await until(async () => (await card.count()) === 0)) && (await last()).action === 'cancel', JSON.stringify(await last()));
+    await fire('passkey', 'get nophone own');
+    check('signing in with no passkey here says so too', (await named('No passkey for this site')) && (await card.locator('p').first().innerText()) === "Project B has no passkey saved for example.com, and can't reach a security key or phone on Linux. Close, then sign in another way." && JSON.stringify(await buttons()) === '["Close"]', await card.innerText().catch(() => ''));
+    await shoot('no-key-get');
+    await button('Close').click();
+    await until(async () => (await card.count()) === 0);
+    const long = 'accounts.a-very-long-company-name-that-fills-a-line.example.com';
+    await fire('passkey', `create nophone site=${long}`);
+    check('a long site name wraps inside the card', (await named("Can't use a security key")) && (await card.locator('p b').innerText()) === long && (await card.evaluate((el) => [el, ...el.querySelectorAll('p')].every((e) => e.scrollWidth <= e.clientWidth))), await card.innerText().catch(() => ''));
+    await shoot('no-key-long');
+    await button('Close').click();
+    await until(async () => (await card.count()) === 0);
+    await fire('securityKey', 'there');
+
     // Save: the OS checks the person, and the card is away meanwhile.
     await fire('personCheck', 'hold');
     await fire('passkey', 'create own');

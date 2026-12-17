@@ -31,7 +31,7 @@ import subprocess
 import sys
 import time
 
-APP = "io.github.sudiptadeb.project-b"
+APP = "io.github.sudiptadeb.project_b"
 HOME = os.path.expanduser("~")
 OWN = os.path.join(HOME, ".var/app", APP)
 DATA = os.path.join(OWN, "data/project-b")

@@ -8,7 +8,7 @@
 #                         app's updater (core/update, Commits)
 #   project-b.flatpakref  one click in GNOME Software or KDE Discover installs the app
 #   project-b.flatpakrepo adds the repository itself
-#   io.github.sudiptadeb.project-b.flatpak   the app in one file, deskrig's way in
+#   io.github.sudiptadeb.project_b.flatpak   the app in one file, deskrig's way in
 #   tools/linux/flatpak-release.sh
 # Before the repository is kept, the app installed from it must pass restart_check.py in the
 # VM's desktop session. Needs pb-ubuntu running (tools/linux/vm.sh start) and the signing key, in the kosh at
@@ -19,7 +19,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-app=io.github.sudiptadeb.project-b
+app=io.github.sudiptadeb.project_b
 url=${PB_FLATPAK_URL:-https://projectb.debkosh.com}
 check=${PB_FLATPAK_CHECK:-}
 key=${KEYKOSH_ROOT:-$HOME/mykeykosh}/project-b/flatpak-repo-signing.asc
@@ -83,7 +83,7 @@ flatpak build-bundle --gpg-sign=\$fpr --gpg-homedir="\$GNUPGHOME" --gpg-keys=rep
 export XDG_RUNTIME_DIR=/run/user/\$(id -u) WAYLAND_DISPLAY=wayland-0
 export DBUS_SESSION_BUS_ADDRESS=unix:path=\$XDG_RUNTIME_DIR/bus
 flatpak --user uninstall -y --noninteractive --delete-data $app >/dev/null 2>&1 || true
-flatpak --user remote-delete --force project-b-origin >/dev/null 2>&1 || true
+flatpak --user remote-delete --force project_b-origin >/dev/null 2>&1 || true
 flatpak --user install -y --noninteractive --bundle $app.flatpak >/dev/null
 remote=\$(flatpak --user remotes --columns=url,options | grep -F "$url/repo/") ||
   { echo "FAILED: the bundle installed no remote for $url/repo/"; exit 1; }

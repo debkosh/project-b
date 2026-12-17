@@ -1,6 +1,7 @@
 package io.github.sudiptadeb.oskit;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 
 /**
@@ -11,12 +12,31 @@ import android.content.Intent;
  */
 public final class OsKit {
     private static Activity sActivity;
+    private static Context sContext;
+    private static Class<?> sScreen;
 
     private OsKit() {}
 
     /** The activity oskit shows its sheets over and starts its notes' taps in. */
     public static void attach(Activity activity) {
         sActivity = activity;
+        sContext = activity;
+        sScreen = activity.getClass();
+        Clip.watch(activity);
+    }
+
+    /** The app runs with no activity: notes are shown, and their taps start screen. */
+    public static void attach(Context context, Class<?> screen) {
+        sContext = context;
+        sScreen = screen;
+    }
+
+    static Context context() {
+        return sContext;
+    }
+
+    static Class<?> screen() {
+        return sScreen;
     }
 
     static Activity activity() {
@@ -25,11 +45,12 @@ public final class OsKit {
 
     /**
      * An intent the activity was started or brought forward with: true when it was oskit's, a
-     * tap on a note or a link from another app, which it has handed to Go. Call it once Go's
+     * tap on a note or an icon, or a link from another app, which it has handed to Go. Call it once Go's
      * library is loaded; Go keeps what comes before the app listens.
      */
     public static boolean onIntent(Intent intent) {
-        return intent != null && (Notify.onIntent(intent) || Open.onIntent(intent));
+        return intent != null
+                && (Notify.onIntent(intent) || Launcher.onIntent(intent) || Open.onIntent(intent));
     }
 
     /**

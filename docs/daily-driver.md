@@ -884,7 +884,8 @@ print sheet with the page, on Letter there by the locale.
 ## A new tab
 
 The owner, 2026-11-16, approved the mocks: on a phone "tiles, recent bookmarks, then All
-bookmarks and History", the keyboard staying down; and in Standard's box "yes to frequent
+bookmarks and History", the keyboard staying down (since 2026-12-17 only at a start and once
+the last tab closed: [ux-guide.md](ux-guide.md#the-phone)); and in Standard's box "yes to frequent
 sites and latest bookmarks or stuff with a cap on how many to list total".
 
 **One list from Go.** What a new tab offers is Go's suggestion list for nothing typed: the
@@ -951,8 +952,9 @@ it was chosen on goes, so the tab comes back in its place (the order since 2026-
 top bookmark folder as tiles while
 `bookmarksNewTab` is on ([bookmark-folders.md](bookmark-folders.md#where-bookmarks-show));
 then All bookmarks and History, which open those pages of ours (`bookmarks.show`,
-`history.show`). It asks Go for the sites alone. The keyboard stays down, so nothing covers the tiles; a tap
-on the address field starts typing. A long press on a tile shows a × on each, which takes
+`history.show`). It asks Go for the sites alone. A new tab the person asked for has the address
+focused and the keyboard up; at a start, or once the last tab closed, the keyboard stays down,
+so nothing covers the tiles, and a tap on the address field starts typing. A long press on a tile shows a × on each, which takes
 that site out of history, every page of it (`forgetSite {url}`); a tap elsewhere ends that.
 The page goes as soon as the tab starts loading anything. A section with nothing in it isn't
 drawn.

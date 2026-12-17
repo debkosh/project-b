@@ -22,6 +22,14 @@ typedef struct PBSystemCalls {
   // reaches Go as PBSystemCodeScanned(id, text, 1), or (id, "", 0) when the person left it
   // or it couldn't open, on the main thread.
   void (*scan_code)(int32_t id, const char* prompt);
+  // Opens the scanner for a code of any kind (ScanActivity.java), in the app's look, its
+  // theme and tones as JSON. It asks Go what to say of each code it reads, PBSystemCodeRead,
+  // and tells it a press on that, PBSystemCodePressed, both on the main thread.
+  void (*scan_codes)(const char* look);
+  // Asks for what a signal to a computer close by needs: Android 12's Nearby devices, and
+  // Bluetooth on. PBSystemBluetoothAnswered(id, 0 on, 1 not allowed, 2 left off) follows on
+  // the main thread.
+  void (*ask_bluetooth)(int32_t id);
   // What Android says of the app's processes that ended, newest first, for a crash report
   // (ProcessEnds.java): each one's reason, signal and memory, renderers' among them. The
   // text is malloc'd, for the caller to free; NULL when it can't be had.

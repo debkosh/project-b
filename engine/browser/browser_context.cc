@@ -8,6 +8,7 @@
 #include "url/gurl.h"
 #include "project_b/engine/browser/downloads.h"
 #include "project_b/engine/browser/notifications.h"
+#include "project_b/engine/browser/push.h"
 
 namespace project_b {
 
@@ -60,8 +61,12 @@ BrowserContext::GetPlatformNotificationService() {
   return notifications_.get();
 }
 
+// A profile's sites' pushes; our own pages have none.
 content::PushMessagingService* BrowserContext::GetPushMessagingService() {
-  return nullptr;
+  if (!push_ && !path_.empty()) {
+    push_ = std::make_unique<Push>(this, path_);
+  }
+  return push_.get();
 }
 
 content::StorageNotificationService*

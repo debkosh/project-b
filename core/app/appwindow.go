@@ -2,6 +2,7 @@ package app
 
 import (
 	"projectb/engine"
+	"projectb/shells"
 	"projectb/timeline"
 	"projectb/webapps"
 )
@@ -15,7 +16,8 @@ import (
 var pageApp = engine.ShellPage("app")
 
 // OpenApp shows the installed app called id: its window, brought to the front, or a new one
-// at its start page. It says whether there is such an app.
+// at its start page. On Android, which has one window, it is its page there
+// (tabs/onewindow.go). It says whether there is such an app.
 func (a *App) OpenApp(id string) bool {
 	if a.noWindow() {
 		return true
@@ -24,6 +26,14 @@ func (a *App) OpenApp(id string) bool {
 	if !ok {
 		timeline.Warnf("webapps: no app %s to open", id)
 		return false
+	}
+	if shells.OnAndroid {
+		if page := a.Tabs.AppPage(id); page != 0 {
+			a.Tabs.Activate(page)
+		} else {
+			a.Tabs.OpenAppPage(a.Tabs.Front(), id, app.Workspace, app.Start)
+		}
+		return true
 	}
 	if w := a.appWindow(id); w != 0 {
 		a.Window.Request(w, engine.WindowFront)
@@ -49,6 +59,9 @@ func (a *App) openAppWindow(app webapps.App) engine.WindowID {
 	a.lastWindow++
 	w := a.lastWindow
 	a.Window.OpenOwn(w, near, pageApp)
+	if id := a.System.LauncherWindow(app.ID); id != "" {
+		a.WebApps.e.SetWindowApp(w, id)
+	}
 	a.Tabs.AddAppWindow(w, app.ID)
 	return w
 }
@@ -63,6 +76,7 @@ func (a *App) inApp() bool { return a.Tabs.AppIn(a.Tabs.Front()) != "" }
 func (a *App) browserWindow(e engine.Engine, front bool) engine.WindowID {
 	if ws := a.Tabs.BrowserWindows(); len(ws) > 0 {
 		if front {
+			a.Tabs.LeaveApp(ws[0])
 			a.Window.Request(ws[0], engine.WindowFront)
 		}
 		return ws[0]

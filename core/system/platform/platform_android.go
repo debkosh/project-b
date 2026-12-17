@@ -8,12 +8,15 @@ package platform
 static inline void call_verify_person(const PBSystemCalls* c, int32_t id, const char* title, const char* subtitle) { c->verify_person(id, title, subtitle); }
 static inline void call_cancel_person(const PBSystemCalls* c, int32_t id) { c->cancel_person(id); }
 static inline void call_scan_code(const PBSystemCalls* c, int32_t id, const char* prompt) { c->scan_code(id, prompt); }
+static inline void call_scan_codes(const PBSystemCalls* c, const char* look) { c->scan_codes(look); }
+static inline void call_ask_bluetooth(const PBSystemCalls* c, int32_t id) { c->ask_bluetooth(id); }
 static inline char* call_process_ends(const PBSystemCalls* c) { return c->process_ends(); }
 static inline void call_relaunch_after_quit(const PBSystemCalls* c) { c->relaunch_after_quit(); }
 */
 import "C"
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -42,6 +45,15 @@ func PBSetSystemCalls(c *C.PBSystemCalls) { calls.Store(c) }
 // CopySecret puts text on the clipboard as a clip marked sensitive (oskit/clip).
 func (s *System) CopySecret(text string) { clip.New().CopySecret(text) }
 
+// CopiedText is the clipboard's text (oskit/clip), another app's left unread when quietly.
+func (s *System) CopiedText(quietly bool) (string, bool) {
+	c := clip.New()
+	if quietly && c.Theirs() {
+		return "", true
+	}
+	return c.Text(), false
+}
+
 // RelaunchAfterQuit has Android start the app again once it has quit: relaunch.Self on a
 // phone, through the activity, as Chrome restarts, with no program started here.
 func RelaunchAfterQuit() { C.call_relaunch_after_quit(calls.Load()) }
@@ -67,6 +79,9 @@ func (s *System) cancelPerson(id int32) { C.call_cancel_person(calls.Load(), C.i
 // CanVerifyPerson: a phone has BiometricPrompt.
 func (s *System) CanVerifyPerson() bool { return true }
 
+// CanUseSecurityKey: not on Android (docs/passkeys.md, Limitations).
+func (s *System) CanUseSecurityKey() bool { return false }
+
 // CanScanCode: a phone has the scanner (engine/android/third_party/zxing).
 func (s *System) CanScanCode() bool { return true }
 
@@ -76,6 +91,40 @@ func (s *System) scanCode(id int32, prompt string) {
 	p := C.CString(prompt)
 	defer C.free(unsafe.Pointer(p))
 	C.call_scan_code(calls.Load(), C.int32_t(id), p)
+}
+
+// scanCodes opens the scanner for a code of any kind (ScanActivity).
+func (s *System) scanCodes(look string) {
+	l := C.CString(look)
+	defer C.free(unsafe.Pointer(l))
+	C.call_scan_codes(calls.Load(), l)
+}
+
+func (s *System) askBluetooth(id int32) { C.call_ask_bluetooth(calls.Load(), C.int32_t(id)) }
+
+// PBSystemCodeRead is the open scanner asking, on the main thread, what to say of the code
+// it read, length bytes of UTF-8: the panel as JSON, for the caller to free.
+//
+//export PBSystemCodeRead
+func PBSystemCodeRead(text *C.char, length C.int) *C.char {
+	b, _ := json.Marshal(the.readCode(C.GoStringN(text, length)))
+	return C.CString(string(b))
+}
+
+// PBSystemCodePressed is a press on the panel's button, on the main thread, with the
+// scanner closed: the code's text, and what the button does.
+//
+//export PBSystemCodePressed
+func PBSystemCodePressed(text *C.char, length C.int, action *C.char) {
+	the.codePressed(C.GoStringN(text, length), C.GoString(action))
+}
+
+// PBSystemBluetoothAnswered is the OS saying how question id about Bluetooth ended, on the
+// main thread: 0 on, 1 not allowed, 2 left off.
+//
+//export PBSystemBluetoothAnswered
+func PBSystemBluetoothAnswered(id C.int32_t, b C.int) {
+	the.bluetoothAnswered(int32(id), system.Bluetooth(b))
 }
 
 // SetDockColor does nothing: a phone has no Dock.

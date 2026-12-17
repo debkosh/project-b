@@ -32,13 +32,14 @@ reaches the person. The research behind it, with the options not taken yet, is i
 
 ## What it covers
 
-| | Mac | Android |
-|---|---|---|
-| Passkeys saved in Project B, synced ([Our own passkeys](#our-own-passkeys)) | Yes | Yes |
-| USB security key, with or without a PIN | Yes | No (needs the system's approval of the app) |
-| A phone's passkey, by QR code and Bluetooth | Yes | No |
-| Touch ID, the Mac's keychain, iCloud Keychain | No (needs an Apple team) | |
-| The phone's own passkeys | | No (needs the system's approval of the app) |
+| | Mac | Linux | Android |
+|---|---|---|---|
+| Passkeys saved in Project B, synced ([Our own passkeys](#our-own-passkeys)) | Yes | Yes | Yes |
+| USB security key, with or without a PIN | Yes | No (the Flatpak can't see one) | No |
+| A phone's passkey, by QR code and Bluetooth | Yes | No (the Flatpak has no Bluetooth) | No |
+| A passkey saved in Project B, used on a computer by its QR code ([below](#a-computers-qr-code-scanned-on-android)) | | | Yes |
+| Touch ID, the Mac's keychain, iCloud Keychain | No (needs an Apple team) | | |
+| The phone's own passkeys | | | No (needs the system's approval of the app) |
 
 ## Limitations
 
@@ -55,6 +56,12 @@ reaches the person. The research behind it, with the options not taken yet, is i
   team and Apple's browser entitlement; Project B signs with its own certificate and has no
   team, nor plans one (option C is off). A Mac signs in with a security key or a phone, and
   later with our own passkeys.
+- **On Linux, only passkeys saved in Project B.** A security key is a `/dev/hidraw` device, which
+  a Flatpak has only with all devices, the camera among them, and a phone needs the desktop's
+  Bluetooth service; our manifest asks for neither (the ways there:
+  `docs/research/webauthn.md`). A person who gives the app all devices (`flatpak override --user
+  --device=all io.github.sudiptadeb.project-b`) has security keys as on the Mac. What the card
+  says otherwise is [below](#where-no-key-or-phone-can-be-reached).
 - **Phone as key needs the app opened from Finder** (or `open`): started from a terminal,
   the terminal is the responsible app, content keeps Bluetooth off, and Use a phone isn't
   offered.
@@ -188,7 +195,7 @@ the card, Cancel still in view.
 **Bluetooth**, 12px under the code, its button on the same row; nothing when it is on. Off
 and `canTurnOn`: "Bluetooth is off." with Turn on Bluetooth, a normal text button at 13px,
 centred on the row. Off otherwise: "Turn on
-Bluetooth on this Mac." `denied`: "Project B can't use Bluetooth. Allow it in System
+Bluetooth on this Mac.", "this computer" on Linux. `denied`: "Project B can't use Bluetooth. Allow it in System
 Settings › Privacy & Security › Bluetooth." with Open System Settings, which the engine
 opens.
 
@@ -204,8 +211,24 @@ Errors:
 | `key-removed` | Your security key was unplugged | Plug it in and try again. | Yes |
 | `no-passkey-support`, `no-uv`, `no-large-blob`, `no-algorithm` | Use another key | This security key can't do what **example.com** asks. Try another key or a phone. | Yes |
 | `full` | Your security key is full | It has no room for another passkey. Remove one with the key maker's app, or use another key. | No |
-| `phone-failed` | Couldn't reach your phone | Make sure Bluetooth is on for this Mac and your phone, and try again. | Yes |
+| `phone-failed` | Couldn't reach your phone | Make sure Bluetooth is on for this Mac (on Linux, this computer) and your phone, and try again. | Yes |
 | `other` | Something went wrong | The request didn't finish. | Yes |
+| `no-key-create`, Go's own | Can't use a security key | **example.com** wants a security key or phone for this passkey. Project B can't reach either on Linux. Close, then choose another way. | No |
+| `no-key-get`, Go's own | No passkey for this site | Project B has no passkey saved for **example.com**, and can't reach a security key or phone on Linux. Close, then sign in another way. | No |
+
+### Where no key or phone can be reached
+
+The engine looks for a security key whether or not one could ever be seen, so its `key` step
+comes in the Flatpak too, and the card used to say "Plug it in and touch it" there until the
+page gave up (2026-12-17, on 0.3.15). Go asks the system (`CanUseSecurityKey`: on Linux,
+whether `/.flatpak-info` gives the app all devices), and with no phone either (`phone` false in
+the step) shows neither:
+
+- Save, the site's passkeys and the locked card stand without Use a security key or phone, as
+  on a phone.
+- A page that wants a key gets `no-key-create`, and a sign-in for a site with no passkey here
+  `no-key-get`. Close ends the request as Cancel does. The person pressed a button on the page,
+  so something answers, where a phone refuses at once.
 
 ## What Go sends a shell
 
@@ -257,7 +280,8 @@ theme, never dimmed: 200px, centred, radius 4, its quiet zone of four modules in
   (`WebAuthn.addVirtualAuthenticator`, CTAP2 over USB, with and without user verification)
   on a local test page: create, then get, through our steps; two accounts on one key to see
   the `account` step; an error (`already-registered`). The PIN step can't be driven by a
-  virtual key; it is checked by hand with a real key.
+  virtual key; it is checked by hand with a real key. In the Flatpak the virtual key needs
+  `flatpak run --device=all`, as a real one does.
 - **By hand, once**: a real security key with a PIN, and an Android phone and an iPhone by
   QR code, on webauthn.io.
 - The `webauthn` row of `core/webfeatures/registry.json` moves from `unknown` to what the Mac
@@ -539,3 +563,192 @@ public key until the person removes it there, which the Delete Dialog says.
 - Our AAGUID in the passkey provider list sites read, so they show the name Project B.
 - Passkeys in a sign-in field's list, with saved logins' fill.
 - Bringing passkeys in from other managers (FIDO's credential exchange format), his to decide.
+
+## A computer's QR code, scanned on Android
+
+**Agreed by Sudipta, 2026-12-17** ("yes", to building this design). His words that day: "donot want to go
+the google forms route.. i just want our paskeys to be usable via scan qr". So Project B on
+Android scans the passkey QR code any browser on a computer shows, checks it's him, and signs
+with a passkey kept in Project B. The research is in
+[research/webauthn.md](research/webauthn.md).
+
+His answers the same day, which the rest of this section follows:
+
+- What the scanner takes: "yes any code... like the camera apps that just show based onthe qr".
+- Its button: "we can show biggen action button becuase camera apps need to take picture we just
+  want to do stuff".
+- Passkeys made before this: "making new onces is just optional... we can mark the passkeys which
+  are device bound and which can be used for signin with your phone.. we donot need signin from
+  dektop since scanning from desktop is not possible".
+
+### What the person does
+
+1. On the computer, the site's sign-in, then the browser's "use a phone", which shows a QR code.
+2. In Project B on the phone, Scan QR code in the ⋮ menu, or Sign in on a computer in Settings'
+   Passkeys, on the phone alone. The scanner says it is a passkey sign-in, and its button is
+   Sign in on your computer.
+3. The first time, Android asks for Nearby devices. With Bluetooth off, Android's own question
+   to turn it on.
+4. The phone and the computer find each other, the sheet names the site and lists its accounts
+   here, and a press on one brings Android's fingerprint, face or screen lock.
+5. The computer is signed in.
+
+Making a passkey goes the same way: the computer's site asks for one, and the phone saves it
+in Project B.
+
+### The scanner
+
+A screen of our own over ZXing's camera view, which reads on until the person acts, where its
+ready-made screen closes at the first code. A panel at the bottom says what was read, with one
+big button that does it. Nothing happens before the press. ✕ at the top left, the torch at the
+top right. Reviewed by ux 2026-12-17, whose changes are in the rules below.
+
+| The code holds | The panel says | The button | Under it |
+|---|---|---|---|
+| Nothing read yet | Point your camera at a QR code | | |
+| A web address | The site, and the whole address under it | Open, in a new tab | Copy link |
+| A passkey request | Passkey sign-in. A computer wants one of your passkeys. | Sign in on your computer | |
+| A passkey request to make one | New passkey. A computer wants to save a passkey on this phone. | Save a passkey | |
+| A Wi-Fi network | Its name, Wi-Fi network | Join network, in Android's own question (Android 11 and later) | Copy password |
+| The same on Android 10, which has no such question | The same | Copy password and open Wi-Fi, which says "Password copied. Paste it when Android asks." An open network: Open Wi-Fi settings | |
+| A phone number | The number, Phone number | Call, which opens the dialer with it | Copy |
+| A link for another app, as a payment | Opens in, and the app's name where Android gives it, else another app; the link under it | Open app | Copy |
+| Anything else | Text, and what it says | Copy | Search |
+
+- **The panel stays on its code.** Another passing through the view doesn't swap it under the
+  thumb: that needs the first to be out of view for a second, or the panel swiped down.
+- The button is 56px high, here alone: the phone is held out, with one thumb. The small ones
+  under it have 48px to press.
+- Around the frame the camera's picture is dimmed, 55% black, so the white frame, ✕, torch and
+  status bar show over a bright screen or paper. The whole width is still read.
+- ✕ and the torch are each in a round 40px chip, 40% black, in their 48px to press.
+- The panel has a hairline at its top, as in dark it is near the camera's own colour.
+- An address takes two lines at most, cut in its middle, so the site stays.
+- Copy password marks the copy as sensitive, so Android's preview of it shows dots. The password
+  is never drawn.
+- The site in an address is drawn as the address bar draws it, so a lookalike name shows.
+  `javascript:`, `data:`, `file:` and our own pages' addresses are text, never opened.
+- A link for another app goes the way a page's does ([outside-links.md](outside-links.md)), with
+  the same limits on what it may start. Where no app takes it, the panel says "No app here opens
+  this", and Copy is the button.
+- A backup code's scan (docs/sync.md) keeps its own way: the first code goes into the field.
+
+### The sheet
+
+One bottom sheet from the scan to the end. It belongs to no tab, and stays over whichever is
+shown. Reviewed by ux 2026-12-17.
+
+| Step | Title | Words | Controls |
+|---|---|---|---|
+| Connecting | Connecting to your computer | Keep your phone near it. | A thin progress bar; Cancel |
+| Sign in | Sign in to **example.com** on your computer | | A row per account, one row too; Cancel |
+| Save | Create a passkey | Save a passkey for **example.com** in Project B? | Save, Cancel |
+| Signed | Passkey used | Finish on your computer. | Done |
+| Saved | Passkey saved | Finish on your computer. | Done |
+
+The phone never hears whether the site took the answer, so no step says "signed in".
+
+| What went wrong | Title | Words | Controls |
+|---|---|---|---|
+| The computer wasn't found in a minute, or went away | Couldn't reach your computer | Turn on Bluetooth on your computer and keep your phone near it. Then scan a new code. | Scan again, Close |
+| The relay wasn't reached | Couldn't connect | Check that your phone is online, then scan a new code. | Scan again, Close |
+| Nearby devices refused | Project B can't use Bluetooth | Your computer finds your phone over Bluetooth. Allow Nearby devices for Project B in Android's settings. | Open settings, Close |
+| The phone has no Bluetooth | This phone has no Bluetooth | Your computer needs it to find your phone. On your computer, sign in another way. | Close |
+| No passkey here for the site | No passkey for this site | Project B has no passkey saved for **example.com**. On your computer, sign in another way. | Close |
+| Saved already, no screen lock, the profile's key not here | As [the card](#the-card)'s | | Close |
+
+Cancel, Back or a swipe down ends the request, and the computer stops waiting. A locked
+profile gets Profile Lock's unlock Dialog before the accounts, as a site in the browser does.
+
+**Borrowed.** PassKeyChain: Scan QR code from its passkeys' list, one place that follows the
+request to its end, and "scan a fresh code" when it fails; not its list of technical steps.
+Keyguard: the way in from the app's main menu, a request that ends by itself, and nothing
+kept from it. Phones' camera apps: say what the code holds and act on a tap, by its kind. Android, Windows and Safari: the site and the account named before the check.
+
+### How it works
+
+The FIDO standard's hybrid transport, from the phone's side. The code holds a key and a secret
+made for this one request. The phone opens a connection to a relay, and sends a Bluetooth
+signal only a computer close by can hear and only that code's computer can read. The two then
+have an encrypted channel the relay can't read, and the computer sends the request over it.
+
+- **Chromium's own code does it**: `device/fido/cable/v2_authenticator`, the other side of what
+  the Mac uses for a phone. We write its `Platform` (`engine/browser/computer_request.{h,cc}`),
+  a make or a sign handed to Go, and the Bluetooth signal (`Passkeys.java`, `startSignal`).
+  Chromium builds that code for its tests alone, so `engine/android/BUILD.gn` builds it, with the
+  CTAP code `//device/fido` leaves out on Android (`phone_as_key`).
+- **The relay is Google's**, `cable.ua5v.com`, as on the Mac and as in Chrome. It sees the two
+  addresses and the times, not the site, the account or the passkey. It is reached through
+  the profile's own network, so a proxy and Secure DNS apply.
+- **The engine to Go**: the steps and answers of [our own passkeys](#the-authenticator-the-engine),
+  for a request with no tab: `ownMake` and `ownSign` carry the request, `made` and `signed` the
+  answer. New is the code's text going down, `answer_computer(id, code)`, and one step coming up,
+  `computerEnded`, whose `reason` is `offline` for a relay not reached and `away` for the rest.
+  The id is Go's own, below zero, as the engine opens no dialog for it. The computer hears a
+  no as a no, and "saved already" as that; a site that named no passkey hears a no where there is
+  none here, as Chromium's code would answer it nothing and leave the computer waiting.
+- **Go** (`core/app/passkeys_computer.go`, and `scan.go` for the panel's words) keeps the sheet's
+  state, as for every card, and makes and signs through `core/passkeys`, which checks the person
+  each time. A shell gets the sheet as a dialog of tab 0 with `sheet` true, whose step's `busy`
+  says something is waited for.
+- **The scanner** is `ScanActivity.java` and `ScanView.kt`, one for both phone shells. It also reads
+  a code typed with its Enter, as a hand-held scanner types one.
+- **Nothing is remembered** about the computer: each sign-in is a new scan.
+
+### Permissions
+
+| Permission | When it is asked | For |
+|---|---|---|
+| Camera | The first scan, as today | Reading the code |
+| Nearby devices (`BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT`), Android 12 and later | After the first passkey code is read | Sending the signal, and asking to turn Bluetooth on |
+| `BLUETOOTH`, `BLUETOOTH_ADMIN`, Android 10 and 11 | Never, they come with the install | The same |
+
+We never look for devices around the phone, and ask for no location.
+
+### What keeps it safe
+
+- **The computer vouches for the site.** On the phone's own pages we check that a page may ask
+  for a site's passkey. Here the computer's browser does that, as the standard has it, so the
+  sheet always names the site and no account is chosen for the person.
+- **Someone else's code.** A person sent a picture of a code by an attacker could scan it. The
+  attacker's computer must then hear the phone's Bluetooth signal, so it has to be in the same
+  room. We always send that signal and have no way round it.
+- **Only a scan starts it.** A `FIDO:/` link on a page or from another app does nothing.
+- **The check is made for each use**, in `core/passkeys`, as for any passkey here.
+
+### Passkeys already saved
+
+A passkey tells its site, when it is made, how it can be reached. Ours say "on this device"
+alone (`internal`), so at a site that asks for a passkey by its id, after an email is typed, the
+computer's browser may offer no QR code. From this change on ours also say "from a phone"
+(`hybrid`), on every platform, since they sync. A site keeps what it heard, so an older passkey
+may not work by QR code on such a site. It works in Project B as before, and by QR code on a site
+whose sign-in names no passkey. Making it again is the person's choice, and nothing asks for it.
+
+**Settings' Passkeys marks them**: an older one's row says "May not work by QR code" under its
+account, and the list, with one there, has a line below: "Passkeys made before QR sign-in may work
+only inside Project B on some sites." One that works has no mark, as soon most will. The store
+keeps which a passkey is as it is made, in a column of its own that syncs. There is no button to
+make one again: only its site can ask for a passkey. Sign in on a computer is the phone's alone: a computer has no scanner.
+
+### Limits
+
+- The computer needs Bluetooth, and both need the internet.
+- A site that also asks a passkey for a secret of its own (the `prf` extension, used to unlock
+  some encrypted vaults) gets the sign-in and not the secret. Chromium's code says a phone can
+  do it, so such a site may offer it.
+- The phone's camera app can't hand us a code: Android gives those to Google's services.
+
+### Tests
+
+- **Go and the mock** (`core/app/scan_test.go`, `shell/e2e/scan-mobile.cjs`): every step, error and
+  answer, with a mock computer (fire `computer`, `scanner`, `scanPress`, `bluetooth`).
+- **In one process, in C++** (`engine/browser/computer_request_test.cc`, the target
+  `project_b/engine:computer_request_test`): ours against Chromium's own computer side, with a
+  relay in the test, for a make, a sign, each refusal and a computer that goes away.
+- **On an emulator** (`tools/drive_android.py scans_a_code`): the ways in, each permission given and
+  refused, and the sheet, with the code typed to the scanner.
+- **By hand, on a real phone**: Bluetooth needs one. A Mac and a Linux or Windows computer, in a
+  Chromium browser, Firefox and Safari, on two sites.
+
+Later, not now (2026-12-17): security keys on Android, and Bluetooth on Linux for a phone as key.

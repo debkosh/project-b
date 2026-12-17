@@ -8,10 +8,19 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- A page's camera and microphone, asked when a page a site allows first needs them
-         (docs/media-permissions.md), and the QR scanner's, which reads a sync backup code and
-         asks when it first opens. No device is kept from the app for having no camera. -->
+         (docs/media-permissions.md), and the QR scanner's, which asks when it first opens. No
+         device is kept from the app for having no camera. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- The Bluetooth signal that tells a computer its QR code was scanned close by, and the
+         question to turn Bluetooth on (docs/passkeys.md): asked after the first such code. On
+         Android 11 and before they come with the install. The app never looks for devices. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -24,12 +33,25 @@
          reads its own lines alone, as before. -->
     <uses-permission android:name="android.permission.READ_LOGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Sites' pushes, which Google Play services brings (PushReceiver). -->
+    <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
+    <queries>
+        <package android:name="com.google.android.gms" />
+    </queries>
     <!-- Reads the app's logs (LogsProvider): only an app signed with the companion app's key, on
          Android 12 and up (docs/logging.md, "Read by a companion app"). -->
     <permission
         android:name="{{ manifest_package }}.permission.SHARE_LOGS"
         android:protectionLevel="signature|knownSigner"
         android:knownCerts="26e451d29eed939d0855891860a16745612d627d3e6be9cac71e8fbf4e02a0bc" />
+
+    <!-- The app a scanned code's link opens in, which the scanner names (Open.appName). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="*" />
+        </intent>
+    </queries>
 
     <application
         android:name="dev.projectb.browser.BrowserApplication"
@@ -80,6 +102,13 @@
             android:theme="@style/zxing_CaptureTheme"
             android:windowSoftInputMode="stateAlwaysHidden" />
 
+        <!-- The scanner for a code of any kind, our own screen over ZXing's camera view. -->
+        <activity
+            android:name="dev.projectb.browser.ScanActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Window" />
+
         <!-- ProcessPhoenix's screen (third_party/process_phoenix), in a process of its own:
              after Settings' Relaunch it ends the app's process and starts the app again. -->
         <activity
@@ -93,6 +122,17 @@
             android:name="dev.projectb.browser.DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- A site's push, from Google Play services alone. -->
+        <receiver
+            android:name="dev.projectb.browser.PushReceiver"
+            android:exported="true"
+            android:permission="com.google.android.c2dm.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+                <category android:name="{{ manifest_package }}" />
+            </intent-filter>
+        </receiver>
 
         <!-- The app's logs, for a companion app alone (LogsProvider). -->
         <provider

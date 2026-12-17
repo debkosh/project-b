@@ -25,9 +25,12 @@ agreed.
   versions and delivery; the notes are the Mac's `release-notes.md`, built into the shell, so a
   Linux build shows them with no change; no `min_version` on Linux.
 - **Flatpak is the only Linux package** (2026-11-19: "flatpak itis"). No tarball, no `.deb`.
-- **The app id is `io.github.sudiptadeb.project-b`** (2026-11-19: "yea lets go with this").
-  Flathub reads it as github.com/sudiptadeb/project-b, which makes its GitHub check possible;
-  a dash is allowed in the last part. It never changes, or users stop getting updates.
+- **The app id is `io.github.sudiptadeb.project_b`** (2026-12-17: "No one is using linux now..
+  go ahead"). The beta before it was `io.github.sudiptadeb.project-b`. The desktop's launcher portal
+  names an installed site's file after it, with a part more, and takes a dash only in the last
+  part, so under the old id no site could be installed (docs/web-apps.md). With nobody on the beta
+  it was a fresh start: the old app gets no update, and its data isn't carried over. From here
+  it never changes, or users stop getting updates.
 - **Pure Go wherever possible**: the system layer talks D-Bus through `godbus/dbus`.
 - **The shell draws the window buttons at the right; the menu strip is off by default**
   (2026-11-19, on ux's mocks: "looks good").
@@ -159,7 +162,7 @@ targets. The same calls work outside a Flatpak, which keeps headless tests simpl
 | `NotificationsAllowed`, `AskNotifications` | the portal has no ask; the user turns them off in the desktop's settings. Always allowed from our side |
 | `SetDockColor`, `OpenFullDiskAccess` | Mac only; nothing on Linux |
 | Dark mode, accent colour | Settings portal, `org.freedesktop.appearance` (`color-scheme`, `accent-color`), and its change signal |
-| Single instance (`core/instance`) | a Unix socket in `$XDG_RUNTIME_DIR/app/io.github.sudiptadeb.project-b/`, which every copy of our Flatpak shares |
+| Single instance (`core/instance`) | a Unix socket in `$XDG_RUNTIME_DIR/app/io.github.sudiptadeb.project_b/`, which every copy of our Flatpak shares |
 | Links and files from the OS | the `.desktop` file declares `http`, `https` and HTML files, and the desktop launches us with them on the command line. A copy already running gets them through `core/instance`. So on Linux this needs no OS events and isn't an exception |
 | Relaunch (`core/relaunch`) | the Flatpak portal's `Spawn`; after an update, amarit's, with the latest-version flag (see 5) |
 | Updates | see 5 |
@@ -432,7 +435,7 @@ except two gaps (`instance.Quit`, `relaunch`'s wait). Linux gets:
   `update_linux.go`: no updates yet (amarit's Flatpak source comes at step 5).
 - `core/instance`: the Mac's flock and Unix socket work on Linux as they are, so
   `instance_darwin.go` becomes `instance_unix.go`; the socket goes in
-  `$XDG_RUNTIME_DIR/app/io.github.sudiptadeb.project-b/` inside the Flatpak (3), the user's
+  `$XDG_RUNTIME_DIR/app/io.github.sudiptadeb.project_b/` inside the Flatpak (3), the user's
   temporary folder outside it.
 - Relaunch: release is moving project-b to amarit's `amarit/relaunch` (`After`,
   `WaitExited`), keeping only `core/relaunch`'s `Copies`. So Linux's wait, `pidfd_open` and
@@ -642,7 +645,7 @@ zypak, in `pb-ubuntu` (Ubuntu 24.04 arm64, GNOME on Wayland). The scripts are in
   `out/linux-x64` args plus `target_cpu="arm64"` (`build-content-shell.sh arm64`).
 - **The Flatpak**: runtime `org.freedesktop.Platform` 26.08, base `org.electronjs.Electron2.BaseApp`
   26.08 with its zypak, started as `zypak-wrapper content_shell` from `/app/bin/project-b`
-  (`io.github.sudiptadeb.project-b.yml`, `stage.sh`, `project-b.sh`). The section 5
+  (`io.github.sudiptadeb.project_b.yml`, `stage.sh`, `project-b.sh`). The section 5
   permissions are all in, and the dock shows our icon from the `.desktop` file.
 - **Wayland**, with `--ozone-platform=wayland` (see 2: content needs the pick made for it).
 - **A page loads** ([wayland-page](linux-spike/wayland-page.png)).

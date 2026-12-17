@@ -10,7 +10,8 @@
   // pointer (docs/large-screens.md). Escape is a layer of escape.js's while it is open, so the
   // back key closes it the same way, and a layer opened inside it goes first. A foot, as Copy
   // all, stays in view under the body, which alone scrolls, however long or short the body is.
-  let { label, onclose, children, foot } = $props();
+  // beside false leaves a tap beside the panel to do nothing.
+  let { label, onclose, children, foot, beside = true } = $props();
   $effect(() => pushEscape(() => onclose()));
 
   // A swipe down on the handle shows how far it has gone (docs/ux-guide.md, "Swipes and
@@ -47,7 +48,7 @@
   }
 </script>
 
-<div class="backdrop" class:easing class:lit class:leaving use:shell onclick={onclose} role="presentation"></div>
+<div class="backdrop" class:easing class:lit class:leaving use:shell onclick={() => beside && onclose()} role="presentation"></div>
 <div class="sheet" class:easing bind:this={panel} use:shell role="dialog" aria-label={label} style:transform={drop ? `translateY(${drop}px)` : undefined}>
   <div class="handle" use:swipeAway={{ ways: ['down', 'up'], follow: false, reach: (way) => (way === 'down' ? panel.offsetHeight / 3 : Infinity), progress, armed: (way, on) => (lit = on), back, close }} role="presentation"><i></i></div>
   <div class="body">{@render children()}</div>

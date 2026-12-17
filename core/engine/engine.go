@@ -380,6 +380,13 @@ type Engine interface {
 	// bluetoothSettings or retry, and its text, a PIN or an account's index. An engine
 	// with no passkey requests does nothing.
 	AnswerPasskey(id DialogID, action, text string)
+	// AnswerComputer answers the QR code a computer's browser shows for a passkey on a
+	// phone (docs/passkeys.md, A computer's QR code): code is its text, and id Go's own for
+	// what follows, below zero. The engine says what the computer asks as PasskeyStep's key,
+	// ownMake and ownSign, says computerEnded with a reason, offline or away, when it can't
+	// reach the computer or loses it, and takes AnswerPasskey's cancel, own, made, signed
+	// and ownFailed. It opens and closes no dialog for it. A phone's alone.
+	AnswerComputer(id DialogID, code string)
 	// Find searches a tab's page for text: a new search, or the next match forward or
 	// back. FindReply answers with request. StopFinding ends it, keeping the match
 	// selected.
@@ -412,6 +419,10 @@ type Engine interface {
 	// showed, as the person's click on it on the system does, which reaches the app first
 	// (core/system). A service worker's may be an earlier run's, shown from any of workspaces.
 	ClickNotification(id string, workspaces []string)
+	// CheckPushes ends the pushes of sites that may no longer notify, and connects to the push
+	// service when one of the profile's sites is still subscribed (docs/web-apps.md). The app
+	// calls it when its start is over, and after that when a site's setting changes.
+	CheckPushes()
 	// AnswerPermission answers a page's PermissionRequested, one status for each of its
 	// kinds, in their order.
 	AnswerPermission(id PermissionID, statuses []PermissionStatus)
@@ -424,6 +435,9 @@ type Engine interface {
 	// is gone with all it had. The new page starts as a new window's does. The tabs stay
 	// where the window's layout last put them.
 	SetWindowPage(w WindowID, page Page)
+	// SetWindowApp gives window w an app id of its own on Linux, by which the desktop shows it
+	// under an installed site's icon (System.LauncherWindow). It does nothing elsewhere.
+	SetWindowApp(w WindowID, app string)
 
 	// RequestWindow asks a native window to close, minimise, zoom, go in or out of full
 	// screen, or come to the front. What follows arrives as WindowClosed or
@@ -606,6 +620,9 @@ type Listener interface {
 	ManifestChanged(tab TabID, m Manifest)
 	// BadgeSet is a site setting the count on its app's icon, or clearing it.
 	BadgeSet(b Badge)
+	// SilentPushes is a site sent three pushes in a row that showed the person nothing, though
+	// it promised each would (docs/web-apps.md).
+	SilentPushes(origin string)
 	// FaviconChanged carries the page's icon as a data: URL, or "" when the page has
 	// none the engine could fetch.
 	FaviconChanged(tab TabID, dataURL string)
@@ -1177,6 +1194,7 @@ type WindowLayout struct {
 	PageColor    string       // "#rrggbb", our own pages' background, the tones' --bar: shown where a page of ours has yet to draw.
 	PageDark     string       // In its place while the window is dark.
 	FrameWidth   float64      // The band drawn around the window's edge, over both.
+	FrameBars    bool         // Android's navigation bar is the frame's colour too, as its status bar is: an installed app's page shows.
 	Theme        Theme        // Light or dark for the window's own parts, or the system's.
 }
 

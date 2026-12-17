@@ -32,12 +32,50 @@ generate_jni("jni_headers") {
     "java/dev/projectb/browser/ExitReasons.java",
     "java/dev/projectb/browser/Passkeys.java",
     "java/dev/projectb/browser/Printing.java",
+    "java/dev/projectb/browser/Pushes.java",
+  ]
+}
+
+# The phone's side of the standard's hybrid transport (docs/passkeys.md, A computer's QR
+# code), which Chromium builds for its tests alone, and the CTAP code it stands on, which
+# //device/fido leaves out of an Android build.
+source_set("phone_as_key") {
+  f = "//device/fido"
+  sources = [
+    "$f/attestation_statement_formats.cc",
+    "$f/authenticator_get_assertion_response.cc",
+    "$f/authenticator_get_info_response.cc",
+    "$f/authenticator_make_credential_response.cc",
+    "$f/authenticator_supported_options.cc",
+    "$f/cable/v2_authenticator.cc",
+    "$f/cmtg_key_response.cc",
+    "$f/ctap_get_assertion_request.cc",
+    "$f/ctap_make_credential_request.cc",
+    "$f/ctap_request_common.cc",
+    "$f/device_response_converter.cc",
+    "$f/large_blob.cc",
+    "$f/pin.cc",
+    "$f/pin_internal.cc",
+  ]
+  deps = [
+    "//base",
+    "//components/apdu",
+    "//components/cbor",
+    "//components/device_event_log",
+    "//crypto",
+    "//device/fido",
+    "//net",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+    "//third_party/boringssl",
   ]
 }
 
 source_set("browser") {
   # The shared lists (engine/sources.gni), and the APK's own.
   sources = engine_common_sources + engine_browser_sources + [
+              "../browser/computer_request.cc",
+              "../browser/computer_request.h",
               "browser_main_parts_android.cc",
               "descriptors.h",
               "downloads_android.cc",
@@ -45,6 +83,7 @@ source_set("browser") {
               "passkeys_android.cc",
               "passkeys_android.h",
               "printing_android.cc",
+              "push_android.cc",
               "window_android.cc",
             ]
   deps = [
@@ -73,16 +112,23 @@ source_set("browser") {
     "//printing",
     "//printing/mojom",
     ":jni_headers",
+    ":phone_as_key",
     "//base",
+    "//components/cbor",
+    "//crypto",
+    "//device/fido",
     "//project_b/engine/buildflags",
     "//project_b/engine/mojom",
     "//cc/slim",
     "//components/embedder_support:user_agent",
     "//components/client_hints/browser:in_memory",
     "//components/embedder_support/android:web_contents_delegate",
+    "//components/gcm_driver",
+    "//components/gcm_driver/instance_id",
     "//components/input",
     "//components/network_time",
     "//components/prefs",
+    "//components/push_messaging",
     "//components/ssl_errors",
     "//components/version_info:version_info_with_user_agent",
     "//components/url_formatter",
@@ -191,6 +237,7 @@ jinja_template("manifest") {
 android_library("oskit_java") {
   sources = [
     "//project_b/oskit/android/java/io/github/sudiptadeb/oskit/Clip.java",
+    "//project_b/oskit/android/java/io/github/sudiptadeb/oskit/Launcher.java",
     "//project_b/oskit/android/java/io/github/sudiptadeb/oskit/Media.java",
     "//project_b/oskit/android/java/io/github/sudiptadeb/oskit/NoteGroup.java",
     "//project_b/oskit/android/java/io/github/sudiptadeb/oskit/Notify.java",
@@ -221,11 +268,13 @@ action("native_shells_kotlin") {
   sources = [
     "java/dev/projectb/browser/Bars.kt",
     "java/dev/projectb/browser/Certificate.kt",
+    "java/dev/projectb/browser/ComputerSheet.kt",
     "java/dev/projectb/browser/Daily.kt",
     "java/dev/projectb/browser/Icons.kt",
     "java/dev/projectb/browser/MobileNativeShell.kt",
     "java/dev/projectb/browser/NativeShell.kt",
     "java/dev/projectb/browser/NewTab.kt",
+    "java/dev/projectb/browser/ScanView.kt",
     "java/dev/projectb/browser/Sheets.kt",
     "java/dev/projectb/browser/SwipeAway.kt",
     "java/dev/projectb/browser/Switcher.kt",
@@ -304,6 +353,8 @@ android_library("java") {
     "//components/download/network:network_java",
     "//components/embedder_support/android:content_view_java",
     "//components/embedder_support/android:web_contents_delegate_java",
+    "//components/gcm_driver/android:gcm_driver_java",
+    "//components/gcm_driver/instance_id/android:instance_id_driver_java",
 
     # The GPU process's begin-frame source below Android 13, which has no AChoreographer
     # vsync: without it the GPU process aborts at start. content_shell_java lists it too.
@@ -322,6 +373,7 @@ android_library("java") {
     "//url:url_java",
     "//ui/android:ui_java",
     "//ui/native_theme:os_settings_provider_android_bridge_java",
+    ":cloud_messaging_java",
     ":native_shells_java",
     ":oskit_java",
     ":zxing_core_java",
@@ -343,7 +395,25 @@ android_library("java") {
     "java/dev/projectb/browser/Passkeys.java",
     "java/dev/projectb/browser/Printing.java",
     "java/dev/projectb/browser/ProcessEnds.java",
+    "java/dev/projectb/browser/PushReceiver.java",
+    "java/dev/projectb/browser/Pushes.java",
+    "java/dev/projectb/browser/ScanActivity.java",
     _chromium_version_java,
+  ]
+}
+
+# Google's receiver of a push's message (PushReceiver). Chromium's own target of this file is
+# visible to its other targets alone.
+android_aar_prebuilt("cloud_messaging_java") {
+  _dir = "//third_party/android_deps"
+  _name = "com_google_android_gms_play_services_cloud_messaging"
+  aar_path = "$_dir/cipd/libs/$_name/play-services-cloud-messaging.aar"
+  info_path = "$_dir/committed/libs/$_name/$_name.info"
+  enable_bytecode_checks = false
+  deps = [
+    "$google_play_services_package:google_play_services_base_java",
+    "$google_play_services_package:google_play_services_basement_java",
+    "$google_play_services_package:google_play_services_tasks_java",
   ]
 }
 

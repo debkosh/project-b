@@ -7,6 +7,7 @@ import { letterIcon } from '@/ui/letterIcon.js';
 import { siteName } from '@/names.js';
 import { focusPage, send, state } from '@/sdk/vue.js';
 import { answerInstall } from '@/sdk/webapps.js';
+import { phone } from '@/phone.js';
 
 // Go's question before the page of a tab is installed as an app (docs/web-apps.md): the
 // design system's dialog over that page, with the app's icon, its name to keep or change, and
@@ -22,10 +23,13 @@ const where = computed(() => {
 });
 const name = ref('');
 const field = ref(null);
+const close = ref(null);
 const icon = computed(() => {
   const a = ask.value;
   return a?.drawn ? letterIcon(name.value || a.name, a.theme, state.tones.light['--accent']) : a?.icon || '';
 });
+// On a wide Android window the icon goes on the Home screen.
+const title = computed(() => (ask.value.refused ? `Couldn’t install ${ask.value.name}` : phone ? `Add ${ask.value.name} to Home screen?` : `Install ${ask.value.name}?`));
 const ready = computed(() => icon.value !== '' && name.value.trim() !== '');
 let pop = null;
 
@@ -39,7 +43,7 @@ watch(
     pop = pushEscape(() => answer(false));
     send({ t: 'focusShell' });
     await nextTick();
-    field.value?.focus();
+    (field.value ?? close.value)?.focus();
     field.value?.select();
   },
   { immediate: true },
@@ -55,8 +59,15 @@ function answer(yes) {
 
 <template>
   <div v-if="ask" v-shell class="install-app">
-    <div class="ui-dialog card" role="dialog" aria-modal="true" :aria-label="`Install ${ask.name}?`">
-      <h2 class="ui-dialog-title">Install {{ ask.name }}?</h2>
+    <div v-if="ask.refused" class="ui-dialog card" role="alertdialog" aria-modal="true" :aria-label="title">
+      <h2 class="ui-dialog-title">{{ title }}</h2>
+      <p class="refused">This desktop wouldn’t add it to your apps. You can keep using it in this tab.</p>
+      <div class="ui-dialog-buttons">
+        <button ref="close" type="button" class="text-button primary" @click="answer(false)">Close</button>
+      </div>
+    </div>
+    <div v-else class="ui-dialog card" role="dialog" aria-modal="true" :aria-label="title">
+      <h2 class="ui-dialog-title">{{ title }}</h2>
       <div class="what">
         <img v-if="icon" class="icon" :src="icon" alt="" />
         <span v-else class="icon empty"></span>
@@ -68,7 +79,7 @@ function answer(yes) {
       </div>
       <div class="ui-dialog-buttons">
         <button type="button" class="text-button" @click="answer(false)">Cancel</button>
-        <button type="button" class="text-button primary" :disabled="!ready" @click="answer(true)">Install</button>
+        <button type="button" class="text-button primary" :disabled="!ready" @click="answer(true)">{{ phone ? 'Add' : 'Install' }}</button>
       </div>
     </div>
   </div>
@@ -132,6 +143,12 @@ function answer(yes) {
 
 .where {
   overflow-wrap: anywhere;
+}
+
+.refused {
+  margin: 0;
+  font-size: calc(13rem / 16);
+  line-height: 1.5;
 }
 
 .card .ui-dialog-buttons {

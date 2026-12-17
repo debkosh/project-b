@@ -10,7 +10,7 @@
 #   spike-guest.sh stop
 # PB_HELPER=1 with run starts the children from project-b-helper (see project-b.sh).
 set -u
-app=io.github.sudiptadeb.project-b
+app=io.github.sudiptadeb.project_b
 work=$HOME/pb-flatpak
 uid=$(id -u)
 export XDG_RUNTIME_DIR=/run/user/$uid

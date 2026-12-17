@@ -27,15 +27,17 @@ import org.json.JSONObject
 // shell's: the find bar and a page's dialog. Downloads is a page of ours, in a tab.
 
 /** A text button of the design system: 48dp high, its words in the accent, or white on it. */
-fun textButton(context: Context, palette: Palette, words: String, primary: Boolean = false, color: Int? = null, run: () -> Unit) =
-    label(context, 14f, if (primary) palette.onAccent else (color ?: palette.accent), bold = true).apply {
+fun textButton(context: Context, palette: Palette, words: String, primary: Boolean = false, color: Int? = null, outlined: Boolean = false, run: () -> Unit) =
+    label(context, 14f, if (primary) palette.onAccent else (color ?: if (outlined) palette.text else palette.accent), bold = true).apply {
         text = words
         gravity = Gravity.CENTER
         setPadding(dp(16), 0, dp(16), 0)
         isClickable = true
         setOnClickListener { run() }
         background = if (primary) rounded(palette.accent, dpf(8)) else android.graphics.drawable.StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), rounded(palette.press, dpf(8)))
+            val line = if (outlined) dp(1) else 0
+            addState(intArrayOf(android.R.attr.state_pressed), rounded(palette.press, dpf(8), palette.line, line))
+            if (outlined) addState(intArrayOf(), rounded(palette.surface, dpf(8), palette.line, line))
         }
         asButton(this, words)
     }
@@ -140,6 +142,44 @@ class FindBar(context: Context, private val send: (JSONObject) -> Unit, private 
 }
 
 /**
+ * A site's passkeys here, a row each with a hairline between, a tap choosing one. With site,
+ * each has the site's letter in a tile, as in Settings' Passkeys.
+ */
+fun accountRows(context: Context, palette: Palette, accounts: org.json.JSONArray, site: String = "", choose: (Int) -> Unit): View {
+    val rows = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(Color.TRANSPARENT, dpf(8), palette.line, dp(1))
+    }
+    for (i in 0 until accounts.length()) {
+        val account = accounts.getJSONObject(i)
+        val secondary = account.optString("secondary")
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            minimumHeight = dp(56)
+            isClickable = true
+            isFocusable = true
+            contentDescription = if (secondary.isEmpty()) account.optString("title") else account.optString("title") + ", " + secondary
+            setOnClickListener { choose(i) }
+        }
+        if (site.isNotEmpty()) row.addView(label(context, 14f, palette.accent, bold = true).apply {
+            text = site.take(1).uppercase()
+            gravity = Gravity.CENTER
+            background = rounded(palette.accentSoft, dpf(6))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(row.dp(32), row.dp(32)).apply { marginEnd = row.dp(12) })
+        val names = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        names.addView(label(context, 15f, if (account.optBoolean("unnamed")) palette.muted else palette.text).apply { text = account.optString("title") })
+        if (secondary.isNotEmpty()) names.addView(label(context, 13f, palette.muted).apply { text = secondary })
+        row.addView(names, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        if (i > 0) rows.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1))
+        rows.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    }
+    return rows
+}
+
+/**
  * A page's alert, confirm, prompt, leave-page question or sign-in, in the middle of the screen
  * over the dimmed window, as a phone's dialogs are, fading in. Go words it; the page waits until
  * it is answered. The phone's back key answers no.
@@ -204,28 +244,8 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
         // A passkey request's sign-in (docs/passkeys.md): the site's passkeys here, a row
         // each, a tap choosing one.
         dialog.optJSONObject("passkey")?.optJSONArray("accounts")?.let { accounts ->
-            val rows = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                background = rounded(Color.TRANSPARENT, dpf(8), palette.line, dp(1))
-            }
-            for (i in 0 until accounts.length()) {
-                val account = accounts.getJSONObject(i)
-                val secondary = account.optString("secondary")
-                val row = LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(12), dp(8), dp(12), dp(8))
-                    minimumHeight = dp(56)
-                    isClickable = true
-                    isFocusable = true
-                    contentDescription = if (secondary.isEmpty()) account.optString("title") else account.optString("title") + ", " + secondary
-                    setOnClickListener {
-                        send(JSONObject().put("t", "answerPasskey").put("id", dialog.opt("id")).put("action", "account").put("text", i.toString()))
-                    }
-                }
-                row.addView(label(context, 15f, if (account.optBoolean("unnamed")) palette.muted else palette.text).apply { this.text = account.optString("title") })
-                if (secondary.isNotEmpty()) row.addView(label(context, 13f, palette.muted).apply { this.text = secondary })
-                rows.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            val rows = accountRows(context, palette, accounts) { i ->
+                send(JSONObject().put("t", "answerPasskey").put("id", dialog.opt("id")).put("action", "account").put("text", i.toString()))
             }
             card.addView(rows, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12); marginEnd = dp(8) })
         }

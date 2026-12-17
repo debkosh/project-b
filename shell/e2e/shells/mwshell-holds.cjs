@@ -97,15 +97,22 @@ const H = 915;
   await shot('count');
   check('and not the switcher', !(await switcher.isVisible()));
   await sheet('Tab actions').getByRole('menuitem', { name: 'New tab' }).tap();
-  check('its New tab opens one', await tabCount(2) && (await active()).url === '');
+  check('its New tab opens one, the address focused', await tabCount(2) && (await active()).url === '' && await until(inField));
   await tabsButton.click({ button: 'right' });
   await sheet('Tab actions').getByRole('menuitem', { name: 'Close this tab' }).tap();
   check('its Close this tab closes the one shown', await tabCount(1) && (await active()).url === 'https://example.com/two');
 
-  // The address field at rest: Copy link, Share, Paste and go; not the system's selection.
+  // The address field at rest: Paste and go, saying what it will open, then Copy link and
+  // Share; not the system's selection. With nothing copied, no Paste and go.
+  const lines = async (name) => (await rowsOf(name)).map((t) => t.replace(/\s*\n\s*/g, ' | ').replace(/\u00a0/g, ' ').replace(/ \|(?= ·)/, ''));
+  const rowsAre = (name, want) => until(async () => (await sheet(name).isVisible()) && JSON.stringify(await lines(name)) === JSON.stringify(want));
   await field.click({ button: 'right' });
-  check('a held address gives Copy link, Share and Paste and go', await until(() => sheet('Address actions').isVisible()) &&
-    JSON.stringify(await rowsOf('Address actions')) === '["Copy link","Share","Paste and go"]', JSON.stringify(await rowsOf('Address actions').catch(() => [])));
+  check('with nothing copied a held address gives Copy link and Share', await rowsAre('Address actions', ['Copy link', 'Share']), JSON.stringify(await lines('Address actions').catch(() => [])));
+  await page.keyboard.press('Escape');
+  await until(async () => !(await sheet('Address actions').isVisible()));
+  await fire('clipboard', 'https://www.recipes.example/soup');
+  await field.click({ button: 'right' });
+  check('with an address copied, Paste and go first, showing it', await rowsAre('Address actions', ['Paste and go | recipes.example/soup', 'Copy link', 'Share']), JSON.stringify(await lines('Address actions').catch(() => [])));
   await shot('address');
   check('and the field isn\'t being edited', !(await inField()));
   await sheet('Address actions').getByRole('menuitem', { name: 'Copy link' }).tap();
@@ -115,13 +122,72 @@ const H = 915;
   await field.click({ button: 'right' });
   await sheet('Address actions').getByRole('menuitem', { name: 'Share' }).tap();
   check('Share hands it to the system\'s share sheet', await until(async () => (await regions()).sharedText === 'https://example.com/two'), (await regions()).sharedText);
-  const edits = ((await regions()).edits || []).length;
   await field.click({ button: 'right' });
   await sheet('Address actions').getByRole('menuitem', { name: 'Paste and go' }).tap();
-  check('Paste and go pastes into the field, as the system\'s paste', await until(async () => ((await regions()).edits || []).length === edits + 1 && (await inField())));
-  // The mock's clipboard can't paste: what the system's paste would put in the field.
-  await page.keyboard.insertText('example.org/pasted');
-  check('and goes there', await until(async () => (await active()).url === 'https://example.org/pasted' && !(await inField())), (await active()).url);
+  check('Paste and go goes there in this tab', await until(async () => (await active()).url === 'https://www.recipes.example/soup' && !(await inField())) && (await regions()).tabs.length === 1, (await active()).url);
+  await fire('clipboard', 'leek and\npotato soup');
+  await field.click({ button: 'right' });
+  check('words copied say what they search', await rowsAre('Address actions', ['Paste and go | Search DuckDuckGo: leek and potato soup', 'Copy link', 'Share']), JSON.stringify(await lines('Address actions').catch(() => [])));
+  await sheet('Address actions').getByRole('menuitem', { name: 'Paste and go' }).tap();
+  check('and Paste and go searches them', await until(async () => (await active()).url === 'https://duckduckgo.com/?q=leek+and+potato+soup'), (await active()).url);
+
+  // What another app copied isn't read at the hold, which Android would tell the person of: the
+  // row says no more than Paste and go, and reads it once chosen.
+  await fire('clipboardTheirs', 'example.org/theirs');
+  await field.click({ button: 'right' });
+  check('what another app copied, Paste and go doesn\'t say', await rowsAre('Address actions', ['Paste and go', 'Copy link', 'Share']), JSON.stringify(await lines('Address actions').catch(() => [])));
+  await shot('address-theirs');
+  await sheet('Address actions').getByRole('menuitem', { name: 'Paste and go' }).tap();
+  check('and choosing it goes there', await until(async () => (await active()).url === 'https://example.org/theirs'), (await active()).url);
+
+  // On one of our pages and on Tabs, the held bar gives Paste and go in a new tab, then New tab.
+  const bar = ui.locator('.toolbar');
+  await fire('clipboard', 'example.org/pasted');
+  for (const [where, show, hold] of [
+    ['one of our pages', () => fire('menu', 'app.settings'), () => bar.getByText('Settings', { exact: true }).click({ button: 'right' })],
+    ['Tabs', () => tabsButton.tap(), () => ui.getByRole('textbox', { name: 'Search tabs or visit a site' }).click({ button: 'right' })],
+  ]) {
+    await show();
+    await until(() => (where === 'Tabs' ? switcher.isVisible() : bar.getByRole('button', { name: 'Close Settings' }).isVisible()));
+    const before = (await regions()).tabs.length;
+    await hold();
+    check(`on ${where} the held bar gives Paste and go, in a new tab, and New tab`, await rowsAre('Bar actions', ['Paste and go | example.org/pasted · in a new tab', 'New tab']), JSON.stringify(await lines('Bar actions').catch(() => [])));
+    await shot(where === 'Tabs' ? 'bar-tabs' : 'bar-settings');
+    await sheet('Bar actions').getByRole('menuitem', { name: 'Paste and go' }).tap();
+    check(`and Paste and go there opens it in a new tab, from ${where}`, await until(async () => (await regions()).tabs.length === before + 1 && (await active()).url === 'https://example.org/pasted') && !(await switcher.isVisible()), JSON.stringify(await active()));
+    await lib.closeTab((await regions()).active);
+    await tabCount(before);
+  }
+  await fire('clipboardTheirs', 'theirs.example/soup');
+  await tabsButton.tap();
+  await until(() => switcher.isVisible());
+  const beforeTheirs = (await regions()).tabs.length;
+  await ui.getByRole('textbox', { name: 'Search tabs or visit a site' }).click({ button: 'right' });
+  check('on Tabs too', await rowsAre('Bar actions', ['Paste and go', 'New tab']), JSON.stringify(await lines('Bar actions').catch(() => [])));
+  await sheet('Bar actions').getByRole('menuitem', { name: 'Paste and go' }).tap();
+  check('and there it opens in a new tab', await until(async () => (await regions()).tabs.length === beforeTheirs + 1 && (await active()).url === 'https://theirs.example/soup') && !(await switcher.isVisible()), JSON.stringify(await active()));
+  await lib.closeTab((await regions()).active);
+  await tabCount(beforeTheirs);
+  await fire('clipboard', '');
+  await tabsButton.tap();
+  await until(() => switcher.isVisible());
+  await ui.getByRole('textbox', { name: 'Search tabs or visit a site' }).click({ button: 'right' });
+  check('with nothing copied, New tab alone', await rowsAre('Bar actions', ['New tab']), JSON.stringify(await lines('Bar actions').catch(() => [])));
+  await page.keyboard.press('Escape');
+  check('and put away, it goes back to Tabs', await until(async () => (await switcher.isVisible()) && !(await sheet('Bar actions').isVisible())));
+  await ui.getByRole('textbox', { name: 'Search tabs or visit a site' }).click({ button: 'right' });
+  const beforeNew = (await regions()).tabs.length;
+  await sheet('Bar actions').getByRole('menuitem', { name: 'New tab' }).tap();
+  check('its New tab opens one, the address focused', await tabCount(beforeNew + 1) && await until(inField) && (await active()).url === '');
+  await page.keyboard.press('Escape');
+  await until(async () => !(await inField()));
+  await field.click({ button: 'right' });
+  await page.waitForTimeout(500);
+  check('on an empty tab with nothing copied a hold gives no sheet, and no edit', !(await sheet('Address actions').isVisible()) && !(await inField()));
+  await lib.closeTab((await regions()).active);
+  await tabCount(beforeNew);
+  for (const t of (await regions()).tabs.filter((t) => t.page)) await lib.closeTab(t.id);
+  await visit('example.org/pasted', 'https://example.org/pasted');
 
   // A swipe up along the bar opens the switcher. As it goes the bar rises with the finger, a
   // third as fast past 40px, where it is armed: the count is pressed; back short, it isn't,
@@ -129,7 +195,6 @@ const H = 915;
   const count = await tabsButton.boundingBox();
   // Where the field rests, for the tap after the swipes to wait for.
   const fieldHome = await field.boundingBox();
-  const bar = ui.locator('.toolbar');
   const pressed = () => tabsButton.evaluate((e) => e.classList.contains('on'));
   await page.mouse.move(count.x + count.width / 2, count.y + count.height / 2);
   await page.mouse.down();

@@ -14,6 +14,7 @@ import (
 	"projectb/engine"
 	"projectb/settings"
 	"projectb/shell"
+	"projectb/shells"
 	"projectb/sites"
 	"projectb/tabs"
 	"projectb/timeline"
@@ -37,6 +38,9 @@ type webApps struct {
 	// fetched counts them, so no two share a file.
 	fetching map[string]*installQuestion
 	fetched  int
+	// own is the address each app's page last had of its own, which closing the bar of another
+	// site goes back to.
+	own map[engine.TabID]string
 	// badges are the counts the apps' sites set on their icons, by app: -1 for a badge with
 	// no number, none for no badge. They last while Project B runs.
 	badges map[string]int64
@@ -54,6 +58,8 @@ type installQuestion struct {
 	Icon  string `json:"icon"`
 	Drawn bool   `json:"drawn"`
 	Theme string `json:"theme"`
+	// Refused says the desktop couldn't add it: the question is now a word of that, to close.
+	Refused bool `json:"refused"`
 
 	window   engine.WindowID
 	manifest engine.Manifest
@@ -61,10 +67,11 @@ type installQuestion struct {
 }
 
 func (a *App) startWebApps(e engine.Engine, dir string) {
-	w := &webApps{Manager: webapps.New(dir), a: a, e: e, manifests: map[engine.TabID]engine.Manifest{}, asking: map[engine.WindowID]*installQuestion{}, fetching: map[string]*installQuestion{}, badges: map[string]int64{}}
+	w := &webApps{Manager: webapps.New(dir), a: a, e: e, manifests: map[engine.TabID]engine.Manifest{}, asking: map[engine.WindowID]*installQuestion{}, fetching: map[string]*installQuestion{}, badges: map[string]int64{}, own: map[engine.TabID]string{}}
 	a.WebApps = w
 	a.Tabs.OnClosed(func(t tabs.Tab) {
 		delete(w.manifests, t.ID)
+		delete(w.own, t.ID)
 		w.withdraw(t.ID)
 	})
 	w.OnChanged(a.refreshMenu)
@@ -86,7 +93,7 @@ func (a *App) ManifestChanged(tab engine.TabID, m engine.Manifest) {
 
 // offer is the app the page a tab shows offers, and whether it offers one. installed is the
 // app itself once the tab's workspace has it. Where the OS has no icon for an app yet, as on
-// Linux and Android, no page offers one.
+// Linux, no page offers one.
 func (w *webApps) offer(t tabs.Tab) (m engine.Manifest, installed *webapps.App, ok bool) {
 	m, ok = w.manifests[t.ID]
 	if !ok || !webapps.Installable(m) || !w.a.System.HasLaunchers() {
@@ -115,6 +122,8 @@ func (w *webApps) label() string {
 		return "Install…"
 	case installed != nil:
 		return "Open " + installed.Name
+	case shells.OnAndroid:
+		return "Add to Home screen…"
 	}
 	return "Install " + webapps.NameOf(m) + "…"
 }
@@ -198,6 +207,9 @@ func saveDrawn(path, icon string) bool {
 // where the question asked for one.
 func (w *webApps) answer(win engine.WindowID, install bool, name, drawn string) {
 	q := w.asking[win]
+	if q != nil && q.Refused {
+		install = false
+	}
 	if q == nil || install && q.Icon == "" && !(q.Drawn && saveDrawn(q.path, drawn)) {
 		return
 	}
@@ -213,9 +225,39 @@ func (w *webApps) answer(win engine.WindowID, install bool, name, drawn string) 
 		w.a.OpenApp(app.ID)
 		return
 	}
-	app := w.Install(q.manifest, q.Workspace, name, q.path)
-	w.setLauncher(app.ID)
-	w.a.Tabs.MoveToApp(q.Tab, w.a.openAppWindow(app))
+	app := w.Make(q.manifest, q.Workspace, name, q.path)
+	w.setLauncher(app, func(became launcher.Answer) { w.installed(q, app, became) })
+}
+
+// installed goes on once the OS has said what became of an app's icon. Only with its icon is the
+// app installed, and the tab that asked, still on its page, becomes its window. One the desktop
+// refused leaves nothing, and the window that asked says so.
+func (w *webApps) installed(q *installQuestion, app webapps.App, became launcher.Answer) {
+	_, has := w.Installed(app.ManifestID, app.Workspace)
+	_, open := w.a.Tabs.Get(q.Tab)
+	onPage := open && w.manifests[q.Tab].ID == app.ManifestID
+	if became != launcher.Added || has {
+		if became == launcher.Added {
+			// Asked for twice, and added by the first.
+			w.a.System.RemoveLauncher(app.ID)
+		}
+		w.Drop(app)
+		// The tab may be in another window by now.
+		if win := w.a.Tabs.WindowOf(q.Tab); became == launcher.Refused && onPage && w.asking[win] == nil {
+			q.window, q.Refused = win, true
+			w.asking[win] = q
+			w.show(win)
+		}
+		return
+	}
+	w.Add(app)
+	switch {
+	case !onPage:
+	case shells.OnAndroid:
+		w.a.Tabs.MakeAppPage(q.Tab, app.ID)
+	default:
+		w.a.Tabs.MoveToApp(q.Tab, w.a.openAppWindow(app))
+	}
 }
 
 // BadgeSet keeps the count a site set on its app's icon: the apps of its workspace that the
@@ -228,15 +270,17 @@ func (a *App) BadgeSet(b engine.Badge) {
 	}
 }
 
-// setBadge sets an app's count and the Dock icon's, which is all the apps' together: they have
-// no icon of their own there while they run. A badge with no number shows as a dot, when no
-// other has one.
+// setBadge sets an app's count: on its own icon, where the OS does that, and on the Mac's Dock
+// icon, which has all the apps' together, as they have no icon of their own there while they run.
+// A badge with no number shows there as a dot, when no other has one, and on an app's own icon
+// not at all: no desktop has a mark for it.
 func (w *webApps) setBadge(id string, count int64) {
 	if count == 0 {
 		delete(w.badges, id)
 	} else {
 		w.badges[id] = count
 	}
+	w.a.System.SetLauncherBadge(id, max(count, 0))
 	var sum int64
 	label := ""
 	for _, n := range w.badges {
@@ -255,16 +299,26 @@ func (w *webApps) setBadge(id string, count int64) {
 
 // setLauncher gives an app its icon among the OS's own apps, or changes it: it starts Project B
 // on this profile with the app's id.
-func (w *webApps) setLauncher(id string) {
-	app, ok := w.Get(id)
-	if !ok {
-		return
-	}
+func (w *webApps) setLauncher(app webapps.App, answered func(launcher.Answer)) {
 	args := []string{"--user-data-dir=" + w.a.dir}
 	if w.a.profile != "" {
 		args = []string{"--root=" + w.a.profiles.Root(), "--profile=" + w.a.profile}
 	}
-	w.a.System.SetLauncher(launcher.Entry{ID: id, Name: app.Name, Icon: w.IconPath(id), Args: append(args, "--app="+id)})
+	w.a.System.SetLauncher(launcher.Entry{ID: app.ID, Name: app.Name, URL: app.Start, Icon: w.IconPath(app.ID), Args: append(args, "--app="+app.ID)}, answered)
+}
+
+// rename gives an app another name once its icon has it. On Linux the desktop asks about that too.
+func (w *webApps) rename(id, name string) {
+	app, ok := w.Get(id)
+	if name = strings.TrimSpace(name); !ok || name == "" || name == app.Name {
+		return
+	}
+	app.Name = name
+	w.setLauncher(app, func(became launcher.Answer) {
+		if became == launcher.Added {
+			w.SetName(id, name)
+		}
+	})
 }
 
 // withdraw takes back a question about the page a tab no longer shows.
@@ -278,7 +332,9 @@ func (w *webApps) withdraw(tab engine.TabID) {
 
 // remove takes an app away, its window with it.
 func (w *webApps) remove(id string) {
-	if win := w.a.appWindow(id); win != 0 {
+	if page := w.a.Tabs.AppPage(id); page != 0 {
+		w.a.Tabs.Close(page)
+	} else if win := w.a.appWindow(id); win != 0 {
 		w.a.Window.Request(win, engine.WindowClose)
 	}
 	w.Remove(id)
@@ -295,6 +351,16 @@ func (w *webApps) removeWorkspace(id string) {
 	}
 }
 
+// paint gives Android's status and navigation bars the colour of the site whose app the one
+// window shows.
+func (w *webApps) paint() {
+	if app, ok := w.Get(w.a.Tabs.AppIn(w.a.Tabs.Front())); ok {
+		w.a.Window.ShowApp(app.Theme)
+	} else {
+		w.a.Window.LeaveApp()
+	}
+}
+
 // inWindow is what an app's window is told of its app: its name, its site, and whether its page is
 // another site's, whose address the window's bar then shows. Nil in a browser window.
 func (w *webApps) inWindow(win engine.WindowID) any {
@@ -303,7 +369,12 @@ func (w *webApps) inWindow(win engine.WindowID) any {
 		return nil
 	}
 	t, _ := w.a.Tabs.Get(w.a.Tabs.ActiveIn(win))
-	return map[string]any{"id": app.ID, "name": app.Name, "site": hostOfURL(app.Start), "away": t.URL != "" && !app.Has(t.URL)}
+	told := map[string]any{"id": app.ID, "name": app.Name, "site": hostOfURL(app.Start), "away": t.URL != "" && !app.Has(t.URL)}
+	if t.App != "" {
+		// The one window's: its page is in no list of the shell's tabs.
+		told["tab"], told["theme"] = t, app.Theme
+	}
+	return told
 }
 
 // shellPart is what the shells and the apps' windows hear and ask of apps.
@@ -312,10 +383,22 @@ func (w *webApps) shellPart() shell.Part {
 		w.a.Shell.SendTo(win, map[string]any{"t": "webApp", "webApp": w.inWindow(win)})
 	}
 	w.a.Tabs.OnChanged(func(t tabs.Tab) {
+		if app, ok := w.Get(t.App); ok && app.Has(t.URL) {
+			w.own[t.ID] = t.URL
+		}
 		if win := w.a.Tabs.WindowOf(t.ID); w.a.Tabs.AppIn(win) != "" {
 			tell(win)
 		}
 	})
+	if shells.OnAndroid {
+		// An app's page comes and goes in the one window.
+		w.a.Tabs.OnListChanged(func() {
+			for _, win := range w.a.Tabs.Windows() {
+				tell(win)
+			}
+			w.paint()
+		})
+	}
 	w.OnChanged(func() {
 		for _, win := range w.a.Tabs.Windows() {
 			if w.a.Tabs.AppIn(win) != "" {
@@ -344,6 +427,14 @@ func (w *webApps) shellPart() shell.Part {
 				if w.a.Tabs.AppIn(win) != "" {
 					to := w.a.browserWindow(w.e, true)
 					w.a.Tabs.Move(tab, to, len(w.a.Tabs.AllIn(to)))
+				}
+			case "webAppReturn":
+				if app, ok := w.Get(w.a.Tabs.AppIn(win)); ok {
+					u := w.own[tab]
+					if u == "" {
+						u = app.Start
+					}
+					w.a.Tabs.Load(tab, u)
 				}
 			case "webAppSite":
 				// Site settings is the app's own site's, wherever its page has gone.
@@ -393,8 +484,7 @@ func (w *webApps) settingsPart() settings.Part {
 			case "openApp":
 				w.a.OpenApp(c.ID)
 			case "renameApp":
-				w.SetName(c.ID, c.Name)
-				w.setLauncher(c.ID)
+				w.rename(c.ID, c.Name)
 			case "appSite":
 				if app, ok := w.Get(c.ID); ok {
 					w.a.Settings.OpenSection(w.a.Tabs.WindowOf(tab), "sites/"+sites.Origin(app.Start))

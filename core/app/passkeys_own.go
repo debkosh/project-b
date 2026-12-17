@@ -32,6 +32,11 @@ type ownPasskey struct {
 	allow   [][]byte
 	only    bool
 	key     string
+	// noKey: ours is the only way because no security key or phone can be reached here,
+	// though the page would take one.
+	noKey bool
+	// computer: the request is a computer's, which read our QR scan (passkeys_computer.go).
+	computer bool
 	// declined: the person chose a security key or a phone, and the engine's key steps
 	// show as they are.
 	declined bool
@@ -149,8 +154,18 @@ func (k *passkeyCards) offer(id engine.DialogID, o *ownPasskey) {
 }
 
 // none is a sign-in for a site with no passkey here: a security key or a phone, where
-// there is one, and else the page hears no at once.
+// there is one; a card that says there is nothing, where neither can be reached; and else
+// the page hears no at once.
 func (k *passkeyCards) none(id engine.DialogID, o *ownPasskey) {
+	if o.noKey {
+		k.noKey(id, o.request)
+		return
+	}
+	if o.computer {
+		k.p.e.AnswerPasskey(id, "ownFailed", "none")
+		k.show(id, "none", o)
+		return
+	}
 	if o.only {
 		k.p.e.AnswerPasskey(id, "cancel", "")
 		return
@@ -165,6 +180,8 @@ func (k *passkeyCards) none(id engine.DialogID, o *ownPasskey) {
 func (k *passkeyCards) listed(id engine.DialogID, o *ownPasskey, rows []passkeys.Passkey, err error) {
 	switch {
 	case errors.Is(err, passkeys.ErrLocked) && o.only:
+		// A computer's sheet makes room for the unlock Dialog; a page's request shows none yet.
+		k.hide(id)
 		k.unlock(id, o)
 	case errors.Is(err, passkeys.ErrLocked):
 		k.show(id, "ownLocked", o)
@@ -186,6 +203,7 @@ func (k *passkeyCards) unlock(id engine.DialogID, o *ownPasskey) {
 			if errors.Is(err, passkeys.ErrLocked) {
 				if o.only {
 					k.p.e.AnswerPasskey(id, "cancel", "")
+					k.dropComputer(id, o)
 				}
 				return
 			}
@@ -209,6 +227,7 @@ func (k *passkeyCards) fail(id engine.DialogID, o *ownPasskey, err error) {
 	case errors.Is(err, passkeys.ErrCancelled), errors.Is(err, passkeys.ErrDenied), errors.Is(err, passkeys.ErrLocked):
 		// The person said no, as with Cancel: the page hears at once.
 		k.p.e.AnswerPasskey(id, "ownFailed", "denied")
+		k.dropComputer(id, o)
 		return
 	case errors.Is(err, passkeys.ErrExcluded):
 		reason = "excluded"
@@ -223,6 +242,13 @@ func (k *passkeyCards) fail(id engine.DialogID, o *ownPasskey, err error) {
 	}
 	o.failed = reason
 	k.show(id, "ownError", o)
+}
+
+// dropComputer takes a computer's sheet away: there is no page whose end would.
+func (k *passkeyCards) dropComputer(id engine.DialogID, o *ownPasskey) {
+	if o.computer {
+		k.p.drop(id)
+	}
 }
 
 // make is the engine's ownMake: the request reached ours, with who the passkey is for and
@@ -253,6 +279,9 @@ func (k *passkeyCards) make(id engine.DialogID, o *ownPasskey, carries string) {
 			answer, _ := json.Marshal(map[string]string{"credentialId": b64(made), "authData": b64(data),
 				"attestationObject": b64(passkeys.AttestationObject(data)), "publicKey": b64(public)})
 			k.p.e.AnswerPasskey(id, "made", string(answer))
+			if o.computer {
+				k.show(id, "saved", o)
+			}
 		}
 	})
 }
@@ -275,28 +304,51 @@ func (k *passkeyCards) sign(id engine.DialogID, o *ownPasskey, carries string) {
 			}
 			answer, _ := json.Marshal(map[string]string{"credentialId": b64(chosen), "authData": b64(data), "signature": b64(signature), "userHandle": b64(handle)})
 			k.p.e.AnswerPasskey(id, "signed", string(answer))
+			if o.computer {
+				k.show(id, "used", o)
+			}
 		}
 	})
 }
 
 // ownStep takes a step of the engine's that is ours to handle, and says whether it was.
 func (k *passkeyCards) ownStep(id engine.DialogID, step, carries string) bool {
+	// A late word of a computer's request that has ended.
+	if id < 0 && k.own[id] == nil {
+		return true
+	}
 	switch step {
+	case "computerEnded":
+		var c struct {
+			Reason string `json:"reason"`
+		}
+		json.Unmarshal([]byte(carries), &c)
+		k.computerEnded(id, c.Reason)
+		return true
 	case "key":
 		var c struct {
 			Request string   `json:"request"`
+			Site    string   `json:"site"`
+			Phone   bool     `json:"phone"`
 			Own     bool     `json:"own"`
 			Only    bool     `json:"only"`
 			Allow   []string `json:"allow"`
 		}
 		json.Unmarshal([]byte(carries), &c)
+		noKey := !c.Only && !c.Phone && !k.p.a.System.CanUseSecurityKey()
 		if !c.Own {
-			return false
+			if noKey {
+				k.noKey(id, c.Request)
+			}
+			return noKey
 		}
 		o := k.ownOf(id)
-		o.request, o.only, o.allow, o.key = c.Request, c.Only, unb64s(c.Allow), carries
+		o.request, o.only, o.noKey, o.allow, o.key = c.Request, c.Only || noKey, noKey, unb64s(c.Allow), carries
 		if o.declined {
 			return false
+		}
+		if o.computer {
+			k.asked(id, c.Site)
 		}
 		k.offer(id, o)
 		return true
@@ -319,6 +371,9 @@ func (k *passkeyCards) ownAnswer(id engine.DialogID, step, action, text string) 
 	o := k.own[id]
 	if o == nil {
 		return false
+	}
+	if o.computer && k.computerAnswer(id, o, step, action) {
+		return true
 	}
 	switch {
 	case step == "save" && action == "own":
@@ -412,7 +467,7 @@ func ownRows(rows []passkeys.Passkey, now time.Time) []passkeyAccount {
 // ownDialog words a card of ours for the request d.
 func ownDialog(d pageDialog, step string, o *ownPasskey) pageDialog {
 	site := d.Host
-	p := pageDialog{ID: d.ID, Tab: d.Tab, Kind: d.Kind, Host: site, Cancel: "Cancel"}
+	p := pageDialog{ID: d.ID, Tab: d.Tab, Kind: d.Kind, Host: site, Cancel: "Cancel", Sheet: d.Sheet}
 	s := &passkeyStep{Step: step}
 	p.Passkey = s
 	other := &passkeyButton{Label: "Use a security key or phone", Action: "other"}
@@ -420,12 +475,18 @@ func ownDialog(d pageDialog, step string, o *ownPasskey) pageDialog {
 		other = nil
 	}
 	s.Wide = other != nil && step != "ownError"
+	if computerDialog(&p, step, site) {
+		return p
+	}
 	switch step {
 	case "save":
 		p.Title, p.Message, p.OK = "Create a passkey", "Save a passkey for "+site+" in Project B?", "Save"
 		s.Primary, s.Other = "own", other
 	case "own":
 		p.Title = "Sign in to " + site
+		if o.computer {
+			p.Title += " on your computer"
+		}
 		s.Other = other
 		s.Accounts = ownRows(o.rows, time.Now())
 	case "ownLocked":

@@ -11,7 +11,7 @@ import * as regions from './regions.js';
 export { activeTab, controlSpace, crashPaths, focusPage, isNewTab, keyLabel, saveData, saveProfileData, send, setFrame, setPref, tabLabel, workspaceOf } from './shell.js';
 export { chooseContextItem, closeContextMenu, contextMenuPoint } from './contextmenu.js';
 export { clearDownloads, downloadAction } from './downloads.js';
-export { answerDialog, answerPasskey, dialogFor } from './dialogs.js';
+export { answerDialog, answerPasskey, dialogFor, sheetDialog } from './dialogs.js';
 export { closeFind, findNext, findText } from './find.js';
 export { goToHistory, historyRows, listHistory } from './history.js';
 export { openPin, pinTab, unpin } from './pins.js';
