@@ -92,7 +92,7 @@ func TestTheReadyNotesInstallRelaunches(t *testing.T) {
 				return nil
 			}}
 		}}
-	m := New(cfg, func(f func()) { f() }, func() {})
+	m := New(cfg, inTurn(), func() {})
 	m.CheckNow()
 	eventually(t, m, func(st State) bool { return st.Phase == Ready })
 	n, _ := shown.last()
