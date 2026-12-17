@@ -2408,8 +2408,14 @@ the item's partition list before and after the update.
   up again on a later visit. Swiped away, the app has left the screen first, so the index is saved.
 - **Seam:** Chromium's simple cache, which is every workspace's script store; not Android 10's alone
   by the code, though seen only there.
-- **Fix:** none in the app yet. To find out: whether Chrome on Android has the same window; then
-  whether to have the index saved when a worker is first stored.
+- **Fix:** none, decided 2026-12-17. Chrome has the same gap by the code: the cache and the script
+  store are Chromium's, unpatched here, and nothing found in Chrome saves the index sooner; not
+  made to happen in either. Saving it as a worker is first stored would be a Chromium patch to carry
+  through every upgrade. If it is ever seen outside a test, propose the fix upstream:
+  `SimpleIndexFile::SyncWriteToDisk` reads the directory's time as it writes, after the list of
+  entries was taken, so a file made between the two is left out and the index still looks fresh.
+  The time read before the list is taken would have the next start see a newer directory and
+  rebuild the index from the files.
 - **Missed:** the test's own force stop stood in for a person closing the app, which never ends it
   on screen. The first failure kept no app log, and a pass of the part alone was read as a rare fault.
 - **Guard:** drive_android's `leave_app` presses Home before the stop and checks that the index
