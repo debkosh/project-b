@@ -1,7 +1,8 @@
 # The spike's Flatpak: stock content_shell, copied in from out/linux-<cpu> by stage.sh.
 # flatpak-builder only copies files; it never builds Chromium.
-#   flatpak-builder --user --install --force-clean build-dir io.github.sudiptadeb.project-b.yml
-app-id: io.github.sudiptadeb.project-b
+#   flatpak-builder --user --install --force-clean build-dir io.github.sudiptadeb.project_b.yml
+# No dash in it, or the launcher portal takes no site's icon from us (docs/web-apps.md).
+app-id: io.github.sudiptadeb.project_b
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
@@ -68,11 +69,11 @@ modules:
       - mkdir -p /app/project-b
       - cp -a files/. /app/project-b/
       - install -Dm755 project-b.sh /app/bin/project-b
-      - install -Dm644 io.github.sudiptadeb.project-b.desktop /app/share/applications/io.github.sudiptadeb.project-b.desktop
-      - install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/io.github.sudiptadeb.project-b.svg
-      - install -Dm644 icon-64.png /app/share/icons/hicolor/64x64/apps/io.github.sudiptadeb.project-b.png
-      - install -Dm644 icon-128.png /app/share/icons/hicolor/128x128/apps/io.github.sudiptadeb.project-b.png
-      - install -Dm644 io.github.sudiptadeb.project-b.metainfo.xml /app/share/metainfo/io.github.sudiptadeb.project-b.metainfo.xml
+      - install -Dm644 io.github.sudiptadeb.project_b.desktop /app/share/applications/io.github.sudiptadeb.project_b.desktop
+      - install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/io.github.sudiptadeb.project_b.svg
+      - install -Dm644 icon-64.png /app/share/icons/hicolor/64x64/apps/io.github.sudiptadeb.project_b.png
+      - install -Dm644 icon-128.png /app/share/icons/hicolor/128x128/apps/io.github.sudiptadeb.project_b.png
+      - install -Dm644 io.github.sudiptadeb.project_b.metainfo.xml /app/share/metainfo/io.github.sudiptadeb.project_b.metainfo.xml
     sources:
       - type: dir
         path: stage

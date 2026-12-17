@@ -23,7 +23,7 @@ import time
 from PIL import Image, ImageChops, ImageStat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-APP_ID = "io.github.sudiptadeb.project-b"
+APP_ID = "io.github.sudiptadeb.project_b"
 REPO = "https://codeload.github.com/debkosh/project-b/tar.gz/"
 GUEST = "$HOME/pb-real-window"
 

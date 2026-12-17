@@ -10,7 +10,7 @@
 4. The app hears of it, makes it and says it's ready; Relaunch quits it, and a copy on the new
    commit starts on the same profile, with the tab.
 
-    python3 tools/linux/update_check.py <stage-arm64.tar.gz> <io.github.sudiptadeb.project-b.yml> [--click]
+    python3 tools/linux/update_check.py <stage-arm64.tar.gz> <io.github.sudiptadeb.project_b.yml> [--click]
 
 With --click the relaunch is a person's: once the update is ready, the check writes
 ~/pb-update-check-ready and waits up to 3 minutes for a click on Relaunch in the desktop's
@@ -28,7 +28,7 @@ import sys
 import tarfile
 import time
 
-APP = "io.github.sudiptadeb.project-b"
+APP = "io.github.sudiptadeb.project_b"
 HOME = os.path.expanduser("~")
 WORK = os.path.join(HOME, "pb-update-check")
 REPO = os.path.join(WORK, "repo")

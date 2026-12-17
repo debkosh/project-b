@@ -494,9 +494,9 @@ Window::Window(base::OnceClosure on_close,
   properties.bounds = kFirstBounds;
   // The shell draws the top row, the window buttons and the frame (docs/research/linux.md, 2).
   properties.remove_standard_frame = true;
-  properties.wm_class_name = "io.github.sudiptadeb.project-b";
-  properties.wm_class_class = "io.github.sudiptadeb.project-b";
-  properties.wayland_app_id = "io.github.sudiptadeb.project-b";
+  properties.wm_class_name = "io.github.sudiptadeb.project_b";
+  properties.wm_class_class = "io.github.sudiptadeb.project_b";
+  properties.wayland_app_id = "io.github.sudiptadeb.project_b";
   impl_->host = std::make_unique<Impl::Host>(std::move(properties), impl_.get());
   impl_->host->InitHost();
   // No frame of the OS's: the shell draws the top row and the buttons (2). On Wayland this
