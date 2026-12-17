@@ -32,6 +32,8 @@ type passkeyRequest struct {
 	site           string
 	allow, exclude []string
 	user           string
+	// computer: it is a computer's, from its QR code, and belongs to no page.
+	computer bool
 }
 
 // MockClientDataHash is the hash of the client data the mock asks our own passkeys to sign.
@@ -46,6 +48,25 @@ const mockLink = "FIDO:/01234567890123456789012345678901234567890123456789012345
 // between commas; user= with the name a new passkey is for; site= with the site.
 func (e *Engine) openPasskey(tab engine.TabID, value string) {
 	words := strings.Fields(value)
+	r := passkeyOf(words)
+	e.mu.Lock()
+	if e.dialogs.waiting == nil {
+		e.dialogs.waiting = map[engine.DialogID]engine.TabID{}
+	}
+	if e.dialogs.passkeys == nil {
+		e.dialogs.passkeys = map[engine.DialogID]*passkeyRequest{}
+	}
+	e.dialogs.next++
+	id := e.dialogs.next
+	e.dialogs.waiting[id] = tab
+	e.dialogs.passkeys[id] = r
+	e.mu.Unlock()
+	e.listener.DialogOpened(engine.Dialog{ID: id, Tab: tab, Kind: "passkey", Message: r.site, Origin: "https://" + r.site})
+	e.keyStep(id, r)
+}
+
+// passkeyOf reads a request as openPasskey's value has it.
+func passkeyOf(words []string) *passkeyRequest {
 	r := &passkeyRequest{request: words[0], phone: true, user: "asha", site: "example.com"}
 	for _, w := range words[1:] {
 		k, v, _ := strings.Cut(w, "=")
@@ -66,20 +87,54 @@ func (e *Engine) openPasskey(tab engine.TabID, value string) {
 			r.site = v
 		}
 	}
+	return r
+}
+
+// AnswerComputer keeps a computer's request, which waits for computerAsks, as the phone waits
+// for the computer to hear it.
+func (e *Engine) AnswerComputer(id engine.DialogID, code string) {
 	e.mu.Lock()
-	if e.dialogs.waiting == nil {
-		e.dialogs.waiting = map[engine.DialogID]engine.TabID{}
-	}
+	defer e.mu.Unlock()
 	if e.dialogs.passkeys == nil {
 		e.dialogs.passkeys = map[engine.DialogID]*passkeyRequest{}
 	}
-	e.dialogs.next++
-	id := e.dialogs.next
-	e.dialogs.waiting[id] = tab
-	e.dialogs.passkeys[id] = r
+	e.dialogs.passkeys[id] = &passkeyRequest{computer: true}
+	e.dialogs.computerCode = code
+}
+
+// ComputerCode is the code the app last answered.
+func (e *Engine) ComputerCode() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.dialogs.computerCode
+}
+
+// computer is what the computer whose code was scanned does: "offline" or "away" when it
+// can't be reached or has gone, or else what it asks, as openPasskey's value.
+func (e *Engine) computer(value string) {
+	e.mu.Lock()
+	var id engine.DialogID
+	for i, r := range e.dialogs.passkeys {
+		if r.computer {
+			id = min(id, i)
+		}
+	}
+	r := e.dialogs.passkeys[id]
+	if r == nil {
+		e.mu.Unlock()
+		return
+	}
+	if value == "offline" || value == "away" {
+		delete(e.dialogs.passkeys, id)
+		e.mu.Unlock()
+		e.listener.PasskeyStep(id, "computerEnded", `{"reason":"`+value+`"}`)
+		return
+	}
+	asks := passkeyOf(strings.Fields(value))
+	asks.own, asks.only, asks.phone, asks.computer = true, true, false, true
+	e.dialogs.passkeys[id] = asks
 	e.mu.Unlock()
-	e.listener.DialogOpened(engine.Dialog{ID: id, Tab: tab, Kind: "passkey", Message: r.site, Origin: "https://" + r.site})
-	e.keyStep(id, r)
+	e.keyStep(id, asks)
 }
 
 func (e *Engine) keyStep(id engine.DialogID, r *passkeyRequest) {
@@ -100,7 +155,7 @@ func (e *Engine) latestPasskey() (engine.DialogID, *passkeyRequest) {
 	defer e.mu.Unlock()
 	var latest engine.DialogID
 	for id := range e.dialogs.passkeys {
-		latest = max(latest, id)
+		latest = max(latest, id) // a computer's is below zero
 	}
 	return latest, e.dialogs.passkeys[latest]
 }
@@ -127,10 +182,11 @@ func (e *Engine) passkeyStep(value string) {
 func (e *Engine) endPasskey(id engine.DialogID) {
 	e.mu.Lock()
 	_, waiting := e.dialogs.passkeys[id]
+	_, page := e.dialogs.waiting[id]
 	delete(e.dialogs.passkeys, id)
 	delete(e.dialogs.waiting, id)
 	e.mu.Unlock()
-	if waiting {
+	if waiting && page {
 		e.listener.DialogClosed(id)
 	}
 }

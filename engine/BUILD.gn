@@ -10,6 +10,7 @@ if (is_linux) {
 import("//project_b/engine/flags.gni")
 import("//project_b/engine/paks.gni")
 import("//project_b/engine/sources.gni")
+import("//testing/test.gni")
 import("//third_party/inspector_protocol/inspector_protocol.gni")
 import("//tools/grit/repack.gni")
 if (project_b_extensions) {
@@ -568,4 +569,30 @@ if (is_mac) {
     ]
     libs = [ "dl" ]
   }
+}
+
+# The phone's side of a computer's passkey request against Chromium's own computer side, in
+# one process (docs/passkeys.md, Tests). Built by its name alone: it is in no app.
+test("computer_request_test") {
+  sources = [
+    "browser/computer_request.cc",
+    "browser/computer_request.h",
+    "browser/computer_request_test.cc",
+  ]
+  deps = [
+    "//base",
+    "//base/test:test_support",
+    "//components/cbor",
+    "//crypto",
+    "//device/bluetooth",
+    "//device/fido",
+    "//device/fido:cablev2_authenticator",
+    "//device/fido:cablev2_test_util",
+    "//device/fido:mocks",
+    "//device/fido:test_support",
+    "//mojo/core/embedder",
+    "//services/network:test_support",
+    "//services/network/public/mojom",
+    "//testing/gtest",
+  ]
 }

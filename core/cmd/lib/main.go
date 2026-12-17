@@ -70,6 +70,7 @@ static inline void call_exit_page_full_screen(const PBEngineCalls* c, int64_t ta
 static inline void call_click_notification(const PBEngineCalls* c, const char* id, const char* const* workspaces, size_t count) { c->click_notification(id, workspaces, count); }
 static inline void call_answer_sign_in(const PBEngineCalls* c, int64_t dialog, int ok, const char* username, const char* password) { c->answer_sign_in(dialog, ok, username, password); }
 static inline void call_answer_passkey(const PBEngineCalls* c, int64_t dialog, const char* action, const char* text) { c->answer_passkey(dialog, action, text); }
+static inline void call_answer_computer(const PBEngineCalls* c, int64_t dialog, const char* code) { c->answer_computer(dialog, code); }
 static inline void call_answer_dialog(const PBEngineCalls* c, int64_t dialog, int ok, const char* text) { c->answer_dialog(dialog, ok, text); }
 static inline void call_answer_permission(const PBEngineCalls* c, uint32_t id, const int32_t* statuses, size_t count) { c->answer_permission(id, statuses, count); }
 static inline void call_send_to_page(const PBEngineCalls* c, int64_t tab, const char* json, size_t length) { c->send_to_page(tab, json, length); }
@@ -414,6 +415,12 @@ func (e *nativeEngine) AnswerPasskey(id engine.DialogID, action, text string) {
 	defer C.free(unsafe.Pointer(a))
 	defer C.free(unsafe.Pointer(t))
 	C.call_answer_passkey(e.calls, C.int64_t(id), a, t)
+}
+
+func (e *nativeEngine) AnswerComputer(id engine.DialogID, code string) {
+	c := C.CString(code)
+	defer C.free(unsafe.Pointer(c))
+	C.call_answer_computer(e.calls, C.int64_t(id), c)
 }
 
 func (e *nativeEngine) AnswerPermission(id engine.PermissionID, statuses []engine.PermissionStatus) {
