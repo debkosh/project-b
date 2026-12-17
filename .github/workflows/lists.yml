@@ -2,8 +2,9 @@
 # them"). Every hour, tools/lists downloads each source in core/blocking/catalog.json and the
 # resources, and puts on the release tagged lists every list that changed: its whole text, a
 # patch to it from each of its last eight versions, and manifest.json, signed with the one
-# secret, LISTS_SIGNING_KEY. Uploads are paced to GitHub's limit. A file goes one run after the
-# manifest stopped naming it, and a failed run's files in the next (tools/lists/prune.sh).
+# secret, LISTS_SIGNING_KEY, with the signature beside it and in one file, manifest.signed.
+# Uploads are paced to GitHub's limit. A file goes one run after the manifest stopped naming it,
+# and a failed run's files in the next (tools/lists/prune.sh).
 #
 # The resources are put together as Brave puts its own together (brave-core-crx-packager's
 # lib/adBlockRustUtils.js), from the pinned commits below: uBlock Origin's redirect resources,
@@ -136,11 +137,11 @@ jobs:
             done
             return 1
           }
-          # The lists and patches first, then the manifest with its signature, so the manifest
-          # never names a file that isn't there yet.
-          mapfile -d '' files < <(find "$out" -type f ! -name 'manifest.json*' -print0)
+          # The lists and patches first, then the manifest with its signature, as two files and
+          # as one (manifest.signed), so the manifest never names a file that isn't there yet.
+          mapfile -d '' files < <(find "$out" -type f ! -name 'manifest.*' -print0)
           for ((i = 0; i < ${#files[@]}; i += 40)); do
             upload "${files[@]:i:40}"
             sleep 30
           done
-          upload "$out/manifest.json.sig" "$out/manifest.json"
+          upload "$out/manifest.json.sig" "$out/manifest.json" "$out/manifest.signed"
