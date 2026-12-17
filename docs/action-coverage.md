@@ -4,7 +4,7 @@ Every action a person can take, where the app offers it, and the tests that do i
 `tools/action_coverage.py` from the code; `tools/test.sh mock` fails while an action has no
 test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 
-**273 actions and messages, 264 with a test, 8 exempt with a reason, 1 with none; 29 of Go's actions done by no test of the real app.**
+**273 actions and messages, 265 with a test, 8 exempt with a reason, 0 with none; 29 of Go's actions done by no test of the real app.**
 
 ## Go's actions: the menu bar, keys and the shells' own menus
 
@@ -286,5 +286,5 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `ungroup` | arshell, mkshell, mwshell | **no** | `tmshell.cjs` |
 | `useKeymap` | page:welcome | **no** | `welcome_test.go` |
 | `useTemplate` | page:settings | **no** | `settings_messages_test.go` |
-| `webAppReturn` | mkshell | **no** | **none** |
+| `webAppReturn` | mkshell | **no** | `web-apps.cjs` |
 | `welcomeAgain` | page:settings | **no** | `welcome_test.go` |

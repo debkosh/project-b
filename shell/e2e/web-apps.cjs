@@ -228,7 +228,7 @@ async function onAndroid(browser, id, size) {
   const bar = w.ui.locator('.app-bar');
   check(say("another site has a slim bar, its host and Not secure"), (await until(() => bar.isVisible())) && (await bar.locator('.host').innerText()) === 'signin.example' && (await bar.locator('.mark').innerText()).trim() === 'Not secure');
   await shots(w.page, `${id}-android-away`);
-  await bar.getByRole('button', { name: 'Back to Recipes' }).tap();
+  await bar.getByRole('button', { name: 'Back to Recipes' }).tap(); // does: webAppReturn
   check(say("its close goes back to the app's page"), (await until(async () => (await bar.count()) === 0)) && (await until(whole)));
 
   // Project B's own icon, then the app's.
