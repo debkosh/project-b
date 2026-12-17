@@ -571,11 +571,21 @@ Android scans the passkey QR code any browser on a computer shows, checks it's h
 with a passkey kept in Project B. The research is in
 [research/webauthn.md](research/webauthn.md).
 
+His answers the same day, which the rest of this section follows:
+
+- What the scanner takes: "yes any code... like the camera apps that just show based onthe qr".
+- Its button: "we can show biggen action button becuase camera apps need to take picture we just
+  want to do stuff".
+- Passkeys made before this: "making new onces is just optional... we can mark the passkeys which
+  are device bound and which can be used for signin with your phone.. we donot need signin from
+  dektop since scanning from desktop is not possible".
+
 ### What the person does
 
 1. On the computer, the site's sign-in, then the browser's "use a phone", which shows a QR code.
 2. In Project B on the phone, Scan QR code in the ⋮ menu, or Sign in on a computer in Settings'
-   Passkeys. The scanner is the one a backup code has.
+   Passkeys, on the phone alone. The scanner says it is a passkey sign-in, and its button is
+   Sign in on your computer.
 3. The first time, Android asks for Nearby devices. With Bluetooth off, Android's own question
    to turn it on.
 4. The phone and the computer find each other, the sheet names the site and lists its accounts
@@ -584,6 +594,29 @@ with a passkey kept in Project B. The research is in
 
 Making a passkey goes the same way: the computer's site asks for one, and the phone saves it
 in Project B.
+
+### The scanner
+
+A screen of our own over ZXing's camera view, which reads on until the person acts, where its
+ready-made screen closes at the first code. A panel at the bottom says what was read, with one
+big button that does it. Nothing happens before the press. Another code in view takes the
+panel's place. ✕ at the top left, the torch at the top right.
+
+| The code holds | The panel says | The button | Under it |
+|---|---|---|---|
+| Nothing read yet | Point your camera at a QR code | | |
+| A web address | The site, and the whole address under it | Open, in a new tab | Copy link |
+| A passkey request | Passkey sign-in. A computer wants one of your passkeys. | Sign in on your computer | |
+| A passkey request to make one | New passkey. A computer wants to save a passkey on this phone. | Save a passkey | |
+| A Wi-Fi network | Its name, Wi-Fi network | Join network, in Android's own question (Android 11 and later) | Copy password |
+| A link for another app, as a payment or a phone number | Opens in another app, and the link | Open app | Copy |
+| Anything else | Text, and what it says | Copy | Search |
+
+- The site in an address is drawn as the address bar draws it, so a lookalike name shows.
+  `javascript:`, `data:`, `file:` and our own pages' addresses are text, never opened.
+- A link for another app goes the way a page's does ([Outside links](outside-links.md)), but
+  needs no second question: the panel asked it.
+- A backup code's scan (docs/sync.md) keeps its own way: the first code goes into the field.
 
 ### The sheet
 
@@ -614,7 +647,7 @@ profile gets Profile Lock's unlock Dialog before the accounts, as a site in the 
 **Borrowed.** PassKeyChain: Scan QR code from its passkeys' list, one place that follows the
 request to its end, and "scan a fresh code" when it fails; not its list of technical steps.
 Keyguard: the way in from the app's main menu, a request that ends by itself, and nothing
-kept from it. Android, Windows and Safari: the site and the account named before the check.
+kept from it. Phones' camera apps: say what the code holds and act on a tap, by its kind. Android, Windows and Safari: the site and the account named before the check.
 
 ### How it works
 
@@ -662,9 +695,14 @@ We never look for devices around the phone, and ask for no location.
 A passkey tells its site, when it is made, how it can be reached. Ours say "on this device"
 alone (`internal`), so at a site that asks for a passkey by its id, after an email is typed, the
 computer's browser may offer no QR code. From this change on ours also say "from a phone"
-(`hybrid`), on every platform, since they sync. A site keeps what it heard, so **a passkey made
-before this may have to be made again on such a site**. A site whose sign-in names no passkey
-isn't affected.
+(`hybrid`), on every platform, since they sync. A site keeps what it heard, so an older passkey
+may not work by QR code on such a site. It works in Project B as before, and by QR code on a site
+whose sign-in names no passkey. Making it again is the person's choice, and nothing asks for it.
+
+**Settings' Passkeys marks them**, in two groups: "Work by QR code too", and "For Project B":
+"Made before scanning. Some sites take these only inside Project B." The store keeps which a
+passkey is as it is made, in a column of its own that syncs. With none of one kind, its heading
+isn't there. Sign in on a computer is the phone's alone: a computer has no scanner.
 
 ### Limits
 
@@ -686,9 +724,6 @@ isn't affected.
 
 ### To decide
 
-1. **What the scanner takes.** Any code (recommended, by ux too): Scan QR code in the menu opens
-   a web link in a new tab, and a passkey's code starts this. Or passkeys alone: then the menu
-   says Sign in on a computer, since people will point a Scan QR code at anything.
-2. **This design as a whole**, with passkeys made before it possibly needing to be made again.
+Sudipta's go to build it.
 
 Later, not now (2026-12-17): security keys on Android, and Bluetooth on Linux for a phone as key.
