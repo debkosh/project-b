@@ -50,7 +50,7 @@ const here = computed(() => trail.value[trail.value.length - 1]);
 const count = (id) => bookmarksUnder(state.bookmarks, id);
 
 const text = ref('');
-// Typed, the bookmarks in every folder whose title or address has every word typed, Go's
+// Typed, the bookmarks in every folder whose title or address has what was typed, or else every word, Go's
 // bookmarkSearch, a hundred at a time as the list is scrolled; null until the first come.
 // Asked again at a change, as many as were found, so an entry edited or deleted shows so.
 const found = ref(null);
