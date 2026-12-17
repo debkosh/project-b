@@ -33,6 +33,9 @@ public final class Open {
 
     static native void opened(String url);
 
+    /** The app's own icon was tapped: Go hears it only while the app runs. */
+    static native void reopened();
+
     static native void linkOpened(long id, boolean opened);
 
     /**
@@ -184,8 +187,16 @@ public final class Open {
         sMain.post(() -> defaultBrowserAnswered(isDefaultBrowser()));
     }
 
-    /** A link another app sent, an ACTION_VIEW intent: true when it was one, handed to Go. */
+    /**
+     * A link another app sent, an ACTION_VIEW intent, or a tap on the app's own icon: true when it
+     * was one, handed to Go.
+     */
     static boolean onIntent(Intent intent) {
+        if (Intent.ACTION_MAIN.equals(intent.getAction())
+                && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            reopened();
+            return true;
+        }
         if (!Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getDataString() == null) {
             return false;
         }

@@ -53,6 +53,9 @@ func New(appID string, failed func(error)) Launchers {
 func (m *mac) Set(e Entry)      { m.jobs <- func() error { return m.set(e) } }
 func (m *mac) Remove(id string) { m.jobs <- func() error { return m.remove(id) } }
 
+// OnOpened: an entry starts the app with its Args.
+func (m *mac) OnOpened(func(string)) {}
+
 func (m *mac) bundleID(id string) string { return m.appID + ".app." + id }
 
 // find is the entry called id's app, by its identifier, as the person may have renamed it in
