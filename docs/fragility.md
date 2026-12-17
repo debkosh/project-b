@@ -247,26 +247,40 @@ The seams:
   key]". The Lists workflow had replaced the manifest at 09:38 UTC, inside the check's window.
 - **Cause:** the release's manifest and its signature are two files, and GitHub can't
   replace a release's file in one step: gh's upload deletes the old file, then uploads the
-  new. So for a second or two in each publish a new manifest stands beside the old
-  signature, or one of the two is missing. The app took that as a manifest not ours, rightly,
+  new. So in each publish a new manifest can stand beside the old signature, or one of the
+  two be missing. (We thought for a second or two; it is up to a minute, as below.) The app took that as a manifest not ours, rightly,
   and then waited for its next hourly check: a profile with lists kept them, and a new one
   had none for an hour. It was always so, but rare while GitHub ran the workflow two or
   three times a day. Since 2026-12-09 a watcher starts it each hour, and the feature session
   that made it hourly didn't think of who reads the release while it changes.
 - **Seam:** GitHub as our only server. Nothing there changes two files together, or even one
   without a moment's absence.
-- **Why a retry, not one signed file:** a single file would still be deleted before its next
-  is uploaded, so the gap would be a 404 in place of a bad signature, with the same hour's
-  wait. Only the reader can close it.
-- **Fix:** the lists-ask-again branch. core/blocking asks again after five seconds, three
+- **Why a retry, not one signed file, as we saw it then:** a single file would still be
+  deleted before its next is uploaded, so the gap would be a 404 in place of a bad signature,
+  with the same hour's wait. Wrong by half: it needs both, as below.
+- **Fix, the first:** the lists-ask-again branch. core/blocking asks again after five seconds, three
   times, for a manifest that isn't signed or is missing with its signature, before the
   hour's wait. And the workflow deletes a list's file one run after the manifest stopped
   naming it, not in the same run, so an app that took the manifest a moment before the new
   one still finds its lists.
-- **Guard:** core/blocking's TestAManifestCaughtHalfPublishedIsAskedForAgain and
-  TestAManifestThatStaysUnsignedIsLeftAfterThreeMoreAsks, on a release that serves the half
-  swapped pair, and tools/lists/prune_test.sh, which holds the workflow to keeping the files
-  of the manifest in the release. Both fail on what was there.
+- **Again, 2026-12-16:** gate-sg's run on the Android 10 emulator failed the same way, with
+  the retry in. Four asks over fifteen seconds all met a pair that didn't match, the last
+  three after both files were up.
+- **Cause, measured 2026-12-17:** GitHub goes on serving a replaced file's old copy, each file
+  for its own time. After one publish the new signature came with the old manifest for 45
+  seconds, until 57 seconds after the upload; after the next the two changed together. The
+  minute is what we saw, not something GitHub promises.
+- **Why it was missed:** the second or two was reasoned from how the upload works, and never
+  measured on GitHub. The test's release had the same guess in it, so the retry passed.
+- **Fix, the second:** the lists-one-file branch. The release also has `manifest.signed`, the
+  signature and the manifest in one file, and the app reads only that. An old copy of it is
+  still a matching pair, however long GitHub serves it. The retry stays for the moment the
+  file is missing. Apps up to 0.3.16 read the two files, and can still meet this.
+- **Guard:** core/blocking's TestAManifestMissingForAMomentIsAskedForAgain and
+  TestAManifestThatCantBeTakenIsLeftToTheNextHour, on a release that has only the one file;
+  tools/lists' tests, which check the one file against the two on every publish; and
+  tools/lists/prune_test.sh, which holds the workflow to uploading the manifest last and to
+  keeping the files of the manifest in the release.
 
 ## The saved logins' bar left behind by the keyboard, 2026-12-14
 

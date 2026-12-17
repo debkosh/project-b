@@ -261,10 +261,10 @@ How they work is in [site-features.md](site-features.md).
   own file: a GIF loses its animation and a JPEG grows. Chrome sends the original bytes, which needs
   the renderer to hand them over (Chrome's `RequestImageForContextNode`), which content lacks.
 - Sparks' editor is a plain text area, without highlighting; no sync, no enterprise lists.
-- The block lists: when a release's `manifest.json` and `manifest.json.sig` don't match, fetch
-  the pair once more before giving up ("the manifest isn't signed with the lists' key"). The
-  hourly Lists publish replaces one file, then the other, and a fetch between them fails;
-  seen on gate-sg's emu-29 run, 2026-12-16, and the same in 0.3.15.
+- The translation catalogue is fetched as two files, `catalog.json` and `catalog.json.sig`
+  (`core/translate/manager.go`), with no retry. GitHub can serve a new one with an old one for
+  up to a minute after a publish; the block lists read one signed file instead
+  ([fragility.md](fragility.md), "A new profile went an hour without block lists").
 
 ## Build, release and test tooling
 

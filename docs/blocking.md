@@ -418,11 +418,14 @@ So the package is split by list, and a list that changed sends only its change:
   each. So it uploads forty files, then waits half a minute, and tries a refused batch again
   after two minutes. A run that fails while uploading leaves files no manifest names; the
   next run deletes them before it uploads (`tools/lists/prune.sh`).
-- **Never replaced in one step.** GitHub deletes a release's file before it uploads the
-  next of that name, and the manifest and its signature are two files. So for a second or
-  two in each publish one is missing, or a new manifest stands beside the old signature.
-  The app allows for it when it fetches, below; one signed file would not, being absent for
-  the same moment ([fragility.md](fragility.md)).
+- **One file for the app.** The app reads `manifest.signed` alone. GitHub serves a replaced
+  file's old copy for up to about a minute, each file for its own time, so the manifest and
+  its signature read apart can come as a pair that doesn't match
+  ([fragility.md](fragility.md)). The two apart stay published for the apps up to 0.3.16,
+  which read them, and for `tools/lists-vs-brave.py`.
+- **Never replaced in one step.** GitHub deletes a release's file before it uploads the next
+  of that name, so a file can be missing for a moment. The app allows for it when it fetches,
+  below.
 - **Signed.** Lists carry scripts that run in every page, so the app takes only a manifest
   signed with our key, whose public half is compiled into core (Go's `crypto/ed25519`). The
   owner: "the keys can be stored in our keykosh or reuse the app sogning keys if possible".
@@ -440,10 +443,10 @@ So the package is split by list, and a list that changed sends only its change:
 - **After the shared start-up wait** ([startup.md](startup.md)): `later.Run(lists.Start)`.
   Then every hour while the app runs. So a phishing list is at most about two hours old
   while the watcher runs, and up to fifteen on GitHub's schedule alone. It
-  asks for `manifest.json` with the last ETag, so most checks are one small reply that
-  nothing changed. A manifest that isn't signed, or a 404 for it or its signature, may be
-  the release caught mid-publish: the app asks again after five seconds, three times, before
-  it waits for the next hour. On a metered connection the ad lists come at most once a day; the Safe
+  asks for `manifest.signed` with the last ETag, so most checks are one small reply that
+  nothing changed. A 404 for it may be the release caught
+  mid-publish: the app asks again after five seconds, three times, before it waits for the
+  next hour. On a metered connection the ad lists come at most once a day; the Safe
   Browsing ones still come each hour, being small patches.
 - **Only what changed, of the lists that are on:** for each, the patch from the version it
   has, else the whole file.
