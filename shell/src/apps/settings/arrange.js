@@ -200,7 +200,7 @@ const sectionList = () => [
       return on.filter((x) => x).join(', ') || 'Nowhere';
     },
   },
-  { id: 'apps', label: 'Apps', icon: 'apps', cards: ['apps'], summary: lists.apps.summary },
+  { id: 'apps', label: 'Apps', icon: 'apps', cards: ['apps'], summary: () => lists.apps.summary() || 'None yet' },
   {
     id: 'downloads',
     label: 'Downloads',
