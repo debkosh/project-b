@@ -1,9 +1,9 @@
 package blocking_test
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
-	"encoding/base64"
 	"os"
 	"path/filepath"
 	"slices"
@@ -135,24 +135,25 @@ func publishFirst(rel *blockingtest.Release) {
 func TestTheManifestIsTakenOnlySigned(t *testing.T) {
 	rel := blockingtest.New(t)
 	publishFirst(rel)
-	manifest, sig := rel.Manifest()
-	if m, err := blocking.Verify(rel.Public, manifest, sig); err != nil || m.Lists["easylist"].SHA256 != blockingtest.Sum("||ads.test^\n") {
+	signed := rel.Signed()
+	if m, err := blocking.Verify(rel.Public, signed); err != nil || m.Lists["easylist"].SHA256 != blockingtest.Sum("||ads.test^\n") {
 		t.Fatalf("signed: %v %+v", err, m)
 	}
-	damaged := slices.Clone(manifest)
-	damaged[len(damaged)/2] ^= 1
+	_, manifest, _ := bytes.Cut(signed, []byte("\n"))
+	damaged := slices.Clone(signed)
+	damaged[len(damaged)-len(manifest)/2] ^= 1
 	_, other, _ := ed25519.GenerateKey(rand.Reader)
-	otherSig := []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(other, manifest)))
-	badName := []byte(strings.Replace(string(manifest), blockingtest.File("easylist", "||ads.test^\n", ".txt"), "../easylist", 1))
-	badSig := []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(rel.Key, badName)))
-	for what, c := range map[string][2][]byte{
-		"damaged":         {damaged, sig},
-		"unsigned":        {manifest, nil},
-		"not base64":      {manifest, []byte("signed!")},
-		"another key":     {manifest, otherSig},
-		"a file's folder": {badName, badSig},
+	badName := strings.Replace(string(manifest), blockingtest.File("easylist", "||ads.test^\n", ".txt"), "../easylist", 1)
+	for what, b := range map[string][]byte{
+		"empty":           nil,
+		"damaged":         damaged,
+		"unsigned":        manifest,
+		"no signature":    append([]byte("\n"), manifest...),
+		"not base64":      append([]byte("signed!\n"), manifest...),
+		"another key":     blockingtest.Sign(other, manifest),
+		"a file's folder": blockingtest.Sign(rel.Key, []byte(badName)),
 	} {
-		if _, err := blocking.Verify(rel.Public, c[0], c[1]); err == nil {
+		if _, err := blocking.Verify(rel.Public, b); err == nil {
 			t.Errorf("%s: taken", what)
 		}
 	}
@@ -166,59 +167,56 @@ func TestTheManifestIsTakenOnlySigned(t *testing.T) {
 func manifestAsks(rel *blockingtest.Release) int {
 	n := 0
 	for _, a := range rel.Asked() {
-		if a == "manifest.json" {
+		if a == "manifest.signed" {
 			n++
 		}
 	}
 	return n
 }
 
-// The release replaces the manifest and its signature as two files, each deleted before its
-// next is uploaded, so a fetch can meet a new manifest beside the old signature, or either
-// file missing (docs/fragility.md). It asks again a moment later and takes the lists, on a
-// first start too, where it once waited for the next hour's check with none.
-func TestAManifestCaughtHalfPublishedIsAskedForAgain(t *testing.T) {
-	for what, half := range map[string]func(*blockingtest.Release){
-		"a new manifest beside the old signature": func(rel *blockingtest.Release) { rel.HalfPublished(2) },
-		"no signature": func(rel *blockingtest.Release) { rel.Missing("manifest.json.sig", 2) },
-		"no manifest":  func(rel *blockingtest.Release) { rel.Missing("manifest.json", 2) },
+// The release deletes the manifest before it uploads the next, so a fetch can find none
+// (docs/fragility.md). It asks again a moment later and takes the lists, on a first start
+// too, where it once waited for the next hour's check with none.
+func TestAManifestMissingForAMomentIsAskedForAgain(t *testing.T) {
+	rel := blockingtest.New(t)
+	publishFirst(rel)
+	rel.Missing("manifest.signed", 2)
+	r := newRig(t, t.TempDir(), rel)
+	r.m.Load(everyLists)
+	r.m.Start()
+	r.until("the lists", func() bool { return r.blocks("https://ads.test/x.js", "https://news.test/") })
+	if n := manifestAsks(rel); n != 3 {
+		t.Fatalf("the manifest was asked for %d times, not twice in the gap and once after", n)
+	}
+}
+
+// A manifest that stays missing is left to the next hour's check after three more asks, and
+// one that isn't signed at once, as no wait mends it; nothing of it is taken.
+func TestAManifestThatCantBeTakenIsLeftToTheNextHour(t *testing.T) {
+	for what, c := range map[string]struct {
+		spoil func(*blockingtest.Release)
+		asks  int
+	}{
+		"missing":    {func(rel *blockingtest.Release) { rel.Missing("manifest.signed", 1000) }, 4},
+		"not signed": {func(rel *blockingtest.Release) { rel.SetSigned(append([]byte("bad\n"), rel.Signed()...)) }, 1},
 	} {
 		t.Run(what, func(t *testing.T) {
 			rel := blockingtest.New(t)
 			publishFirst(rel)
-			rel.Put("easylist", "||ads.test^\n||second.test^\n")
-			rel.Publish()
-			half(rel)
+			c.spoil(rel)
 			r := newRig(t, t.TempDir(), rel)
 			r.m.Load(everyLists)
 			r.m.Start()
-			r.until("the lists", func() bool { return r.blocks("https://second.test/x.js", "https://news.test/") })
-			if n := manifestAsks(rel); n != 3 {
-				t.Fatalf("the manifest was asked for %d times, not twice in the gap and once after", n)
+			asks := 0
+			r.until("the fetch that gives up", func() bool { asks += manifestAsks(rel); return asks >= c.asks })
+			time.Sleep(100 * time.Millisecond)
+			if asks += manifestAsks(rel); asks != c.asks {
+				t.Fatalf("the manifest was asked for %d times, not %d", asks, c.asks)
+			}
+			if r.blocks("https://ads.test/x.js", "https://news.test/") {
+				t.Fatal("a list of a manifest not taken")
 			}
 		})
-	}
-}
-
-// A manifest that stays unsigned is no half-published one: after three more asks it is left
-// to the next hour's check, and nothing of it is taken.
-func TestAManifestThatStaysUnsignedIsLeftAfterThreeMoreAsks(t *testing.T) {
-	rel := blockingtest.New(t)
-	publishFirst(rel)
-	rel.Put("easylist", "||ads.test^\n||second.test^\n")
-	rel.Publish()
-	rel.HalfPublished(1000)
-	r := newRig(t, t.TempDir(), rel)
-	r.m.Load(everyLists)
-	r.m.Start()
-	asks := 0
-	r.until("the fetch that gives up", func() bool { asks += manifestAsks(rel); return asks >= 4 })
-	time.Sleep(100 * time.Millisecond)
-	if asks += manifestAsks(rel); asks != 4 {
-		t.Fatalf("the manifest was asked for %d times, not once and three times more", asks)
-	}
-	if r.blocks("https://second.test/x.js", "https://news.test/") || r.blocks("https://ads.test/x.js", "https://news.test/") {
-		t.Fatal("a list of an unsigned manifest was taken")
 	}
 }
 
@@ -249,7 +247,7 @@ func TestTheFirstStartUsesTheBuiltInHostsUntilTheListsCome(t *testing.T) {
 	}
 	r.until("Settings' sizes", func() bool { return r.listed(everyLists, "easylist").Size == int64(len("||ads.test^\n")) })
 	asked := rel.Asked()
-	for _, f := range []string{"manifest.json", "manifest.json.sig", blockingtest.File("easylist", "||ads.test^\n", ".txt"), blockingtest.File("resources", "[]", ".json")} {
+	for _, f := range []string{"manifest.signed", blockingtest.File("easylist", "||ads.test^\n", ".txt"), blockingtest.File("resources", "[]", ".json")} {
 		if !slices.Contains(asked, f) {
 			t.Errorf("never asked for %s: %v", f, asked)
 		}
@@ -257,7 +255,7 @@ func TestTheFirstStartUsesTheBuiltInHostsUntilTheListsCome(t *testing.T) {
 	if slices.Contains(asked, blockingtest.File("cookies", "||cookies.test^\n", ".txt")) || slices.Contains(asked, blockingtest.File("fr", "||pub.test^\n", ".txt")) {
 		t.Errorf("fetched a list that is off: %v", asked)
 	}
-	for _, f := range []string{"manifest.json", "manifest.json.sig", "texts/easylist-" + blockingtest.Sum("||ads.test^\n") + ".txt", "resources/resources-" + blockingtest.Sum("[]") + ".json"} {
+	for _, f := range []string{"manifest.signed", "texts/easylist-" + blockingtest.Sum("||ads.test^\n") + ".txt", "resources/resources-" + blockingtest.Sum("[]") + ".json"} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
 			t.Error(err)
 		}
@@ -362,7 +360,7 @@ func TestTheETagOutlivesAStart(t *testing.T) {
 	r2.m.Start()
 	var asked []string
 	r2.until("the check", func() bool { asked = append(asked, rel.Asked()...); return len(asked) > 0 })
-	if asked[0] != "manifest.json 304" || len(asked) != 1 {
+	if asked[0] != "manifest.signed 304" || len(asked) != 1 {
 		t.Fatalf("asked %v", asked)
 	}
 }
@@ -407,8 +405,7 @@ func TestABadPatchFallsBackAndADamagedFileIsThrownAway(t *testing.T) {
 		t.Fatal("a damaged text was kept")
 	}
 	// A manifest that isn't signed is refused, and the one before stays.
-	manifest, _ := rel.Manifest()
-	rel.SetManifest(manifest, []byte("bad"))
+	rel.SetSigned(append([]byte("bad\n"), rel.Signed()...))
 	r.m.Start()
 	time.Sleep(50 * time.Millisecond)
 	if !r.blocks("https://track2.test/x.js", "https://news.test/") {
