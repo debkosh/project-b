@@ -1477,6 +1477,7 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
     start: () => page.getByRole('radiogroup', { name: 'On start, open' }),
     workspaces: () => page.getByRole('region', { name: 'Workspaces', exact: true }),
     bookmarks: () => page.getByRole('region', { name: 'Bookmarks', exact: true }),
+    apps: () => page.getByRole('region', { name: 'Apps', exact: true }),
     downloads: () => page.getByRole('combobox', { name: 'Name downloads' }),
     languages: () => page.getByRole('combobox', { name: 'Translate into' }),
     privacy: () => page.locator('[data-section="sites"]'),
