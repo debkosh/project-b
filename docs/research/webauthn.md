@@ -403,7 +403,10 @@ take longer than the writing.
 
 ### Not known until tried
 
-- Whether F1 builds, and how much it adds to the APK.
+- How much F1 adds to the APK. That it builds was tried 2026-12-17, for the phone's side of a QR
+  code: `v2_authenticator.cc` and the 13 files it needs that Chromium leaves out of its Android
+  build compile and link into an arm64 Android library, with no change to Chromium. Nothing has
+  been run on a phone.
 - Whether Google's sign-in page offers a security key to Project B on Android.
 - Keys by hand: his phone with a USB-C key and an NFC key, with and without a PIN, one of them from
   the FIDO1 days. Emulators have neither; a virtual key can drive the cards there.
