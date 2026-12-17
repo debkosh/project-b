@@ -414,3 +414,36 @@ func TestAttestationObjectAndPublicKey(t *testing.T) {
 		t.Fatalf("the public key parses as %v, %v", parsed, err)
 	}
 }
+
+// A passkey made now works by a computer's QR code. One kept before the store knew that,
+// in the first step's table, opens as before and is told apart.
+func TestWhichWorkByCode(t *testing.T) {
+	dir := t.TempDir()
+	m, _, st, _ := profileIn(t, dir)
+	old, _, err := m.Make(ctx, true, "old.example", User{Handle: []byte("u1"), Name: "asha"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Wait(func(tx *store.Tx) error {
+		for _, q := range []string{`ALTER TABLE passkeys DROP COLUMN by_code`, `UPDATE schema SET step = 1 WHERE feature = 'passkeys'`} {
+			if _, err := tx.Exec(q); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	m, _, _, _ = profileIn(t, dir)
+	if _, _, err := m.Make(ctx, true, "new.example", User{Handle: []byte("u1"), Name: "asha"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	all, err := m.All(ctx, true)
+	if err != nil || len(all) != 2 || !all[0].ByCode || all[1].ByCode || !bytes.Equal(all[1].ID, old) {
+		t.Fatalf("All: %+v, %v", all, err)
+	}
+	if _, handle, err := m.Sign(ctx, true, "old.example", old, []byte("data")); err != nil || string(handle) != "u1" {
+		t.Fatalf("the old one signs: %q, %v", handle, err)
+	}
+}

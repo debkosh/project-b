@@ -356,7 +356,8 @@ final class Passkeys implements Authenticator {
         r.info = info(from);
         r.authenticatorAttachment = AuthenticatorAttachment.PLATFORM;
         r.attestationObject = decode(from, "attestationObject");
-        r.transports = new int[] {AuthenticatorTransport.INTERNAL};
+        // By a QR code too, as on the Mac (docs/passkeys.md, Passkeys already saved).
+        r.transports = new int[] {AuthenticatorTransport.HYBRID, AuthenticatorTransport.INTERNAL};
         r.publicKeyDer = decode(from, "publicKey");
         r.publicKeyAlgo = ES256;
         r.echoCredProps = mEchoCredProps;
