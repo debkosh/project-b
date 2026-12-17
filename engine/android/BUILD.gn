@@ -36,9 +36,46 @@ generate_jni("jni_headers") {
   ]
 }
 
+# The phone's side of the standard's hybrid transport (docs/passkeys.md, A computer's QR
+# code), which Chromium builds for its tests alone, and the CTAP code it stands on, which
+# //device/fido leaves out of an Android build.
+source_set("phone_as_key") {
+  f = "//device/fido"
+  sources = [
+    "$f/attestation_statement_formats.cc",
+    "$f/authenticator_get_assertion_response.cc",
+    "$f/authenticator_get_info_response.cc",
+    "$f/authenticator_make_credential_response.cc",
+    "$f/authenticator_supported_options.cc",
+    "$f/cable/v2_authenticator.cc",
+    "$f/cmtg_key_response.cc",
+    "$f/ctap_get_assertion_request.cc",
+    "$f/ctap_make_credential_request.cc",
+    "$f/ctap_request_common.cc",
+    "$f/device_response_converter.cc",
+    "$f/large_blob.cc",
+    "$f/pin.cc",
+    "$f/pin_internal.cc",
+  ]
+  deps = [
+    "//base",
+    "//components/apdu",
+    "//components/cbor",
+    "//components/device_event_log",
+    "//crypto",
+    "//device/fido",
+    "//net",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+    "//third_party/boringssl",
+  ]
+}
+
 source_set("browser") {
   # The shared lists (engine/sources.gni), and the APK's own.
   sources = engine_common_sources + engine_browser_sources + [
+              "../browser/computer_request.cc",
+              "../browser/computer_request.h",
               "browser_main_parts_android.cc",
               "descriptors.h",
               "downloads_android.cc",
@@ -75,6 +112,7 @@ source_set("browser") {
     "//printing",
     "//printing/mojom",
     ":jni_headers",
+    ":phone_as_key",
     "//base",
     "//project_b/engine/buildflags",
     "//project_b/engine/mojom",

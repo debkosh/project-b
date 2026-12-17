@@ -407,6 +407,13 @@ void CallAnswerSignIn(int64_t dialog, int ok, const char* username, const char* 
   Dialogs::Get()->AnswerSignIn(dialog, ok, username, password);
 }
 
+void CallAnswerComputer(int64_t dialog, const char* code) {
+  CheckMainThread();
+#if BUILDFLAG(IS_ANDROID)
+  AnswerComputer(g_engine->browser_context(), dialog, code);
+#endif
+}
+
 void CallAnswerPasskey(int64_t dialog, const char* action, const char* text) {
   CheckMainThread();
 #if BUILDFLAG(IS_ANDROID)
@@ -889,6 +896,7 @@ const PBEngineCalls* Engine::Calls() {
       .answer_dialog = CallAnswerDialog,
       .answer_sign_in = CallAnswerSignIn,
       .answer_passkey = CallAnswerPasskey,
+      .answer_computer = CallAnswerComputer,
       .find = CallFind,
       .stop_finding = CallStopFinding,
       .print = CallPrint,
