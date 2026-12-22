@@ -6672,6 +6672,13 @@ def shown_words(part):
     return " | ".join(n.get("text") or n.get("content-desc") for n in (view.iter("node") if view is not None else ()) if n.get("text") or n.get("content-desc"))
 
 
+# A load from a public test host that failed before any certificate came: its network's, not
+# the app's. Such a check says SKIP with why, never FAIL (roles/release.md), as drive_first_app's.
+NETWORK_FAILED = ("ERR_CONNECTION_RESET", "ERR_CONNECTION_CLOSED", "ERR_CONNECTION_TIMED_OUT", "ERR_TIMED_OUT",
+                  "ERR_NAME_NOT_RESOLVED", "ERR_CONNECTION_REFUSED", "ERR_ADDRESS_UNREACHABLE",
+                  "ERR_INTERNET_DISCONNECTED", "ERR_NETWORK_CHANGED")
+
+
 def web_server_kinds():
     """Each kind of web server in SERVER_KINDS shows as a person should see it: its page, or
     our error page with the right title, never an unexplained failure. A public page can be
@@ -6703,6 +6710,11 @@ def web_server_kinds():
             if ok:
                 break
         shot("kinds-" + re.sub(r"[^a-z0-9]+", "-", link.split("//", 1)[1].lower()).strip("-"))
+        failed = [code for code in NETWORK_FAILED if code in shown_words("shell")]
+        if not ok and failed:
+            print("SKIP %s shows %s -> its load failed before any certificate came, three times: %s"
+                  % (link, "its page" if want == "page" else "our error page: " + words, failed[0]), flush=True)
+            continue
         check("%s shows %s" % (link, "its page" if want == "page" else "our error page: " + words), ok,
               "" if ok else "after three tries; " + said)
 
