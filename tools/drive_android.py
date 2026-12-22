@@ -816,6 +816,26 @@ def type_address(text):
     adb("shell", 'for c in %s; do input text "$c"; done' % keys)
 
 
+def type_in_tabs_field(text, tries=3):
+    """Types text in the Tabs page's field, which has the keyboard, and reads it back: Android
+    10's Gboard now and then put a burst's first letter in twice, "llocalhost" (gate-ps,
+    2026-12-18), and once a last one, "/cl". A field that shows otherwise is emptied, with
+    End and as many Deletes as it holds, and typed again; a note line says so. It returns
+    what the field shows at the end."""
+    for attempt in range(tries):
+        type_text(text)
+        got = until(lambda: (lambda f: f is not None and f.get("text") == text)(tabs_page_field()), 3)
+        field = tabs_page_field()
+        now = field.get("text") if field is not None else None
+        if got:
+            return now
+        print("note  type_in_tabs_field(%r): the field showed %r; typed again" % (text, now), flush=True)
+        key(123)  # End
+        adb("shell", "input", "keyevent", *(["67"] * (len(now or "") + 2)))
+        until(lambda: (lambda f: f is not None and not f.get("text"))(tabs_page_field()), 3)
+    return now
+
+
 def type_in_bar(text):
     """Taps the address field and types, waiting for the field to have the keyboard and
     then to show what was typed."""
@@ -5990,7 +6010,7 @@ def tabs_field():
                 tap(middle(until(tabs_page_field)))
                 check(where + ": a tap on the Tabs page's field brings the keyboard up, the bar staying and + gone",
                       until(lambda: keyboard_shown() and tabs_page_field() is not None and find("shell", label="New tab") is None, 10) is True)
-                type_text("page a")
+                type_in_tabs_field("page a")
                 # Page B has the words too, the a in its localhost, so only as typed is it left out.
                 check(where + ": typing leaves the tabs that have it as typed", both is not None and
                       until(lambda: find("shell", label="Close Page A") is not None and find("shell", label=lambda l: (l or "").startswith("Close Page B")) is None, 10) is True)
@@ -6008,7 +6028,7 @@ def tabs_field():
                 tap(middle(until(tabs_page_field)))
                 until(keyboard_shown, 10)
                 served.clear()
-                type_text(BASE + "/c")
+                type_in_tabs_field(BASE + "/c")
                 visit = until(lambda: said("shell", "Visit in a new tab"), 10)
                 check(where + ": an address makes a row that visits it", visit is not None, "the shell says %s" % shown_words("shell")[:300])
                 shot("67-tabs-address-%s-%s" % (at, shell))
