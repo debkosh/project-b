@@ -879,7 +879,7 @@ const H = 915;
   await tf.to(sx, sy - 14, 4);
   await page.waitForTimeout(150);
   const tileShort = await tileLook();
-  check('a tile swiped up follows the finger over the page, not yet armed', tileShort.over && tileShort.transform === 'translateY(-6px)' && !tileShort.armed && tileShort.picture === '1', JSON.stringify(tileShort));
+  check('a tile swiped up follows the finger over the page, not yet armed', tileShort.over && tileShort.transform === 'translateY(-14px)' && !tileShort.armed && tileShort.picture === '1', JSON.stringify(tileShort));
   await tf.lift();
   check('let go short, it eases back into the strip, its tab kept', await until(async () => { const l = await tileLook(); return !l.over && l.transform === ''; }) && (await stripTabs.count()) === 3, JSON.stringify(await tileLook()));
   await shots('strip-swipe-short');
