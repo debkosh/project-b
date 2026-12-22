@@ -67,7 +67,9 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
     private val scroll = HorizontalScrollView(context)
 
     init {
-        setPadding(dp(4), 1, dp(4), 0)
+        // 4dp at the end alone, + over the toolbar's ⋮: on a 411dp phone 4dp at each end left
+        // the tiles 307dp, and six need 308, so the sixth tab scrolled them all (ux, 2026-12-22).
+        setPadding(0, 1, dp(4), 0)
         open.setOnClickListener { on.groupSheet() }
         addView(open, LayoutParams(dp(48), dp(48)))
         row.orientation = HORIZONTAL
