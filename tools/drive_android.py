@@ -6190,10 +6190,9 @@ def strip_swipe_up():
             three = until(lambda: lefts() if len(tiles()) == 3 else None, 10)
             check(shell + ": a new tab's tile goes at the end, the others where they were", three is not None and three[:2] == two, "%s then %s" % (two, three))
             shot("69-strip-3-" + shell)
-            # Each new tile at the end, none moved, while the row and the active tile's ×, which
-            # reaches 10dp past its slot, fit before +. Past that the strip scrolls to keep it in
-            # view (a 411dp phone at six tabs, by 2dp), and a tile's box is cut at the strip's
-            # left: the tiles stay 52dp apart.
+            # Each new tile at the end, none moved, while the tiles fit before +: the active
+            # one's ×, which reaches 10dp past its slot, doesn't count (ux), so six on a 411dp
+            # phone hold still. Past that the strip scrolls and the tiles stay 52dp apart.
             was = three or []
             moved = []
             for n in (4, 5, 6):
@@ -6201,11 +6200,14 @@ def strip_swipe_up():
                 until(keyboard_shown, 5)
                 keyboard_away()
                 now = until(lambda: lefts() if len(tiles()) == n else None, 10) or []
-                fits = len(now) == n and now[-1] + 58 * density() <= box(named("shell", "New tab in group"))[0]
+                fits = len(now) == n and now[-1] + 48 * density() <= box(named("shell", "New tab in group"))[0]
                 if fits and now[:len(was)] != was:
                     moved.append("%s then %s" % (was, now))
                 was = now
             check(shell + ": each new tab's tile goes at the end, none moved while they fit", not moved, "; ".join(moved))
+            if screen_size()[0] / density() >= 400:
+                check(shell + ": on a phone 400dp wide or more, opening the sixth tab leaves the first five where they were",
+                      len(was) == 6 and three is not None and was[:3] == three and not moved, str(was))
             gaps = [(b - a) / density() for a, b in zip(was[1:], was[2:])]
             check(shell + ": six tabs, 52dp apart, scrolled or not", len(was) == 6 and all(abs(g - 52) < 2 for g in gaps), str(was))
             shot("69-strip-6-" + shell)

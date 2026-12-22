@@ -900,8 +900,21 @@ const H = 915;
     await page.waitForTimeout(300);
     return (await stripTabs.count()) === 2;
   })());
+  // Up to six: on a 412px phone they fit but for the last one's ×, and the strip doesn't
+  // scroll for that, so each new tile goes at the end with the others where they were (ux).
+  const sixIds = [];
+  for (let n = 3; n <= 6; n++) {
+    const was = await tilesX();
+    await strip.getByRole('button', { name: 'New tab in group' }).tap();
+    await until(async () => (await stripTabs.count()) === n);
+    await page.waitForTimeout(150);
+    const now = await tilesX();
+    check(`opening tab ${n} leaves the ${n - 1} before it where they were`, JSON.stringify(now.slice(0, n - 1)) === JSON.stringify(was) &&
+      (await strip.locator('[role=tablist]').evaluate((e) => e.scrollLeft)) === 0, JSON.stringify({ was, now }));
+    sixIds.push((await regions()).active);
+  }
   // Three tabs again, g2 shown, for the × below.
-  await strip.getByRole('button', { name: 'New tab in group' }).tap();
+  for (const id of sixIds.slice(1)) await lib.closeTab(id);
   await until(async () => (await stripTabs.count()) === 3);
   await stripTabs.nth(0).tap();
   await until(async () => (await regions()).active === g2);
