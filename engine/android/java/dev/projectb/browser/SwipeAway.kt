@@ -26,7 +26,9 @@ import kotlin.math.sign
  * go below 0, the other way); [armed] as it crosses reach; [back] let go short, to ease its
  * own drawing back; and close at once. With reduced motion nothing follows and it is told
  * nothing as it moves: a following view closes past the slop, another acts on the lift past
- * reach. [held] is told as a press starts and ends, and whether it dragged.
+ * reach. [held] is told as a press starts and ends, and whether it dragged. A following view
+ * given [lift] rides that many dp higher while it is dragged, over the bars beside it, as the
+ * web's lifted ones do, and comes down as it settles or goes.
  *
  * The view hands it every touch: from onInterceptTouchEvent, whose answer it returns, true
  * once the drag has its way so the view takes the rest; and from onTouchEvent.
@@ -41,6 +43,7 @@ class SwipeAway(
     private val armed: (String, Boolean) -> Unit = { _, _ -> },
     private val back: (String) -> Unit = {},
     private val held: (Boolean, Boolean) -> Unit = { _, _ -> },
+    private val lift: Float = 0f,
 ) {
     private var x0 = 0f
     private var y0 = 0f
@@ -99,6 +102,7 @@ class SwipeAway(
             }
             way = won
             view.parent?.requestDisallowInterceptTouchEvent(true)
+            if (follow && !still()) view.translationZ = view.dpf(lift)
             lastAt = e.eventTime
             lastPos = pos(e)
             if (still() && follow) {
@@ -150,7 +154,8 @@ class SwipeAway(
         }
         val ms = Motion.ms(view.context)
         if (!swiped) {
-            view.animate().translationX(0f).translationY(0f).setDuration(ms).setInterpolator(Motion.ease).start()
+            view.animate().translationX(0f).translationY(0f).setDuration(ms).setInterpolator(Motion.ease)
+                .withEndAction { view.translationZ = 0f }.start()
             contents(1f, ms)
             return
         }
@@ -162,6 +167,7 @@ class SwipeAway(
             going = false
             view.translationX = 0f
             view.translationY = 0f
+            view.translationZ = 0f
             view.alpha = 1f
             contents(1f, 0)
             close(w, d)
@@ -178,7 +184,8 @@ class SwipeAway(
             back(w!!)
             return
         }
-        view.animate().translationX(0f).translationY(0f).setDuration(Motion.ms(view.context)).setInterpolator(Motion.ease).start()
+        view.animate().translationX(0f).translationY(0f).setDuration(Motion.ms(view.context)).setInterpolator(Motion.ease)
+            .withEndAction { view.translationZ = 0f }.start()
         contents(1f, Motion.ms(view.context))
     }
 
