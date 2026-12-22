@@ -98,10 +98,17 @@
     };
   }
 
-  // The active tab scrolled into view.
+  // The active tile scrolled into view, the tile alone: its × reaches 10px past its slot,
+  // and six tiles on a 411px phone fit but for that, so the strip mustn't scroll for it, or
+  // the tiles shift as the sixth tab opens (ux, 2026-12-22). A tap there is +'s, never the ×'s.
   $effect(() => {
     active;
-    strip?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const tile = strip?.querySelector('.on');
+    if (!tile) return;
+    const s = strip.getBoundingClientRect();
+    const t = tile.getBoundingClientRect();
+    if (t.left < s.left) strip.scrollLeft -= s.left - t.left;
+    else if (t.right > s.right) strip.scrollLeft += t.right - s.right;
   });
 </script>
 
