@@ -6106,6 +6106,134 @@ def tabs_field():
             use_shell("")
 
 
+def download_bar_swipe():
+    """The download bar's swipe, in both Mobile shells (ui/swipeAway.js, natively SwipeAway.kt;
+    docs/ux-guide.md, "Swipes and drags"): pressed, it stays past its 2 seconds; dragged down
+    short of half its height it follows the finger and comes back, still there; dragged
+    sideways past a third of its width it is armed, and let go there it slides off and goes;
+    dragged down past half its height, the same. A swipe puts the bar away, never the
+    download. The bar is said for 2 seconds, so each press comes at the place
+    it shows in, unseen; one missed gets a new download, five times at most."""
+    files = lambda: adb("shell", "ls", "-1", "/sdcard/Download/").splitlines()
+    d = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+    wide = screen_size()[0]
+
+    def bar():
+        """The bar, by its name, or by its words, which have the file's name: Android may leave
+        a web group's name out. One reading of the screen, as each takes a second or two. The
+        address, which can show the file's name too, has /slow/ before it."""
+        view = screen_parts().get("shell")
+        nodes = list(view.iter("node")) if view is not None else []
+        said = lambda n: "%s %s" % (n.get("text") or "", n.get("content-desc") or "")
+        bar.saw = [said(n).strip() for n in nodes if said(n).strip()]
+        named = next((n for n in nodes if n.get("content-desc") == "Download"), None)
+        return named if named is not None else next((n for n in nodes if "pb-swipe-" in said(n) and "/slow/" not in said(n)), None)
+
+    def top_edge(x, y):
+        """The bar's top line on the screen, in the column x: the first row to differ sharply
+        from the one over it, from 60dp over y, the middle of its place; the web bar's shadow
+        comes in too softly to count. From a picture, as Android's reading of a web node's
+        place stays at the first of two moves for as long as the finger rests (emu-37,
+        2026-12-22: 10dp said, 20dp drawn)."""
+        raw = adb_run(["exec-out", "screencap"], timeout=60, capture_output=True).stdout
+        width = int.from_bytes(raw[0:4], "little")
+        colour = lambda row: raw[16 + (row * width + x) * 4:16 + (row * width + x) * 4 + 3]
+        return next((row for row in range(int(y - 60 * d), int(y + 30 * d))
+                     if max(abs(a - b) for a, b in zip(colour(row), colour(row - 1))) >= 8), None)
+
+    ev = lambda kind, x, y: adb("shell", "input", "motionevent", kind, str(int(x)), str(int(y)))
+
+    def caught(shell, tag):
+        """A slow download's bar, pressed while it is said: where the finger is, and its box.
+        Pressed where it comes, its middle 56dp over Menu's (half the toolbar's 48dp, 8dp, half
+        its own 48dp), without looking first: a reading of the screen takes as long as it lasts."""
+        menu_at = middle(see("shell", label="Menu"))
+        x, y = wide // 3, int(menu_at[1] - 56 * d)
+        for attempt, after in enumerate((0.5, 0.9, 1.3, 0.3, 0.7)):
+            caught.name = "pb-swipe-%s-%s-%d.bin" % (shell, tag, attempt)
+            go(BASE + "/slow/" + caught.name)
+            asked("/slow/" + caught.name, 10)
+            time.sleep(after)
+            ev("DOWN", x, y)
+            # Past its 2 seconds: one still there is held, not on its way out. The first, with the
+            # notifications offer (Android 13 on), has 8; the second always 2.
+            time.sleep(2.5)
+            node = bar()
+            if node is not None:
+                return (x, y), box(node)
+            ev("UP", x, y)
+            print("note  %s: no bar held for %s, pressed %.1f s after it was asked for; the shell said %s" % (shell, caught.name, after, bar.saw), flush=True)
+        return None, None
+
+    for shell in ("mwshell", "mkshell"):
+        clear_data()
+        use_shell(shell)
+        try:
+            launch()
+            go(BASE + "/a")
+            at, was = caught(shell, "short")
+            check(shell + ": a slow download's bar shows, and is there under a press", was is not None)
+            if was is None:
+                continue
+            x, y = at
+            rest = top_edge(x, y)
+            ev("MOVE", x, y + 10 * d)
+            ev("MOVE", x, y + 20 * d)
+            time.sleep(0.4)
+            shot("70-download-bar-followed-" + shell)
+            edge = top_edge(x, y)
+            check(shell + ": dragged 20dp down, it follows the finger", rest is not None and edge is not None and abs((edge - rest) / d - 20) < 3,
+                  "its top line from %s to %s, 20dp being %d px" % (rest, edge, 20 * d))
+            ev("UP", x, y + 20 * d)
+            time.sleep(0.5)
+            # Let go, its 2 seconds run again, less than a reading of the screen takes: a
+            # picture says it is back, and the next drag's press comes at once and holds it.
+            back = top_edge(x, y)
+            ev("DOWN", x, y)
+            check(shell + ": let go short of half its height, it comes back, still there", rest is not None and back is not None and abs(back - rest) < 3 * d,
+                  "its top line at %s, %s before the drag" % (back, rest))
+            # Sideways past a third of its width, held for the picture, then let go.
+            far = wide / 3 + 40 * d
+            for i in range(1, 7):
+                ev("MOVE", x + far * i / 6, y + 2 * d)
+            time.sleep(0.4)
+            shot("70-download-bar-armed-" + shell)
+            node = bar()
+            check(shell + ": dragged sideways past a third of its width, it follows along", node is not None and box(node)[0] - was[0] > far * 0.7,
+                  node.get("bounds") if node is not None else "gone")
+            ev("UP", x + far, y + 2 * d)
+            # Gone only counts for one that was there.
+            check(shell + ": let go there, it slides off and goes", node is not None and until(lambda: bar() is None, 3) is not None)
+            # The bar, not the download: Downloads lists it, still running.
+            # Its item says how many are running, "Downloads · 1".
+            menu(lambda l: (l or "").startswith("Downloads"))
+            named = lambda t: (t or "").startswith(caught.name)
+            row = until(lambda: first(lambda: find("page", text=named), lambda: find("page", label=named)), 10)
+            check(shell + ": and the download goes on, in Downloads", row is not None, caught.name)
+            press("Close Downloads")
+            # Down past half its height: a new download's bar.
+            at, was = caught(shell, "down")
+            check(shell + ": a second one's, with no offer, is held past its 2 seconds by a press", was is not None)
+            if was is None:
+                continue
+            x, y = at
+            far = (was[3] - was[1]) / 2 + 30 * d
+            for i in range(1, 7):
+                ev("MOVE", x, y + far * i / 6)
+            time.sleep(0.3)
+            ev("UP", x, y + far)
+            check(shell + ": dragged down past half its height and let go, it slides off and goes", until(lambda: bar() is None, 3) is not None)
+            shot("70-download-bar-gone-" + shell)
+        except TimeoutError:
+            stopped_here("download_bar_swipe", "download-bar-" + shell)
+            raise
+        finally:
+            use_shell("")
+            adb("shell", "am", "force-stop", PACKAGE)
+            for stale in [f for f in files() if f.startswith("pb-swipe-")]:
+                delete_shared(stale)
+
+
 def card_dropped_on_another():
     """In both Mobile shells' switchers, a tab's card held and dragged onto another tab's makes
     a group of the two, by a finger as a person's goes: down, still a moment, across, up. The
@@ -6839,7 +6967,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
