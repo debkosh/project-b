@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -39,13 +40,16 @@ open class Bar(context: Context) : LinearLayout(context) {
 
 /**
  * The group strip, while the active tab is in a group, as the web shell's Strip.svelte and
- * Chromium's: an up arrow that opens the group's sheet; its tabs as the same 36dp tiles spaced
- * evenly, the active one ringed in the group's colour, so nothing moves on a switch; and + for a
- * new tab in the group. A tap on a tile goes to its tab, and on the active one does nothing; a
- * long press on any gives its card's menu. The active tile alone wears a 14dp × badge on its
- * corner, in the group's colour, a 32dp target that closes it (ux's call: the tile keeps its
- * size). More tabs than fit scroll sideways, the active one kept in view. Every other target is
- * 48dp; the strip is 48 and its hairline.
+ * Chromium's: an up arrow that opens the group's sheet; its tabs as the same 36dp tiles from the
+ * left, 4dp apart, the active one ringed in the group's colour, so nothing moves on a switch,
+ * and a new tab's tile goes at the end, so nothing moves as one opens either; and + for a new
+ * tab in the group, at the far end. A tap on a tile goes to its tab, and on the active one does
+ * nothing; a long press on any gives its card's menu. Any tile swiped up closes its tab
+ * (docs/ux-guide.md, "The phone"), the tiles after it easing into its place; the active tile
+ * also wears a 14dp × badge on its corner, in the group's colour, a 32dp target that closes it
+ * (ux's call: the tile keeps its size), for whoever doesn't know the swipe. More tabs than fit
+ * scroll sideways, the active one kept in view. Every other target is 48dp; the strip is 48 and
+ * its hairline.
  */
 @SuppressLint("ViewConstructor")
 class Strip(context: Context, private val on: Actions) : Bar(context) {
@@ -68,9 +72,6 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
         addView(open, LayoutParams(dp(48), dp(48)))
         row.orientation = HORIZONTAL
         scroll.isHorizontalScrollBarEnabled = false
-        // While they fit, the tiles spread evenly: a spacer of equal weight before each and after
-        // the last, which take nothing once the tiles fill the strip and it scrolls.
-        scroll.isFillViewport = true
         scroll.addView(row)
         addView(scroll, LayoutParams(0, dp(48), 1f))
         add.setOnClickListener { on.newTabInGroup() }
@@ -92,12 +93,13 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
         contentDescription = "Group $name"
         row.removeAllViews()
         var activeView: View? = null
-        fun spacer() = row.addView(View(context), LayoutParams(0, dp(48), 1f))
-        for (tab in members) {
+        // A tile swiped up closed its tab: those after it ease into its place, from a slot along.
+        val gone = closing?.takeIf { c -> members.none { it.getLong("id") == c.first } }?.second ?: -1
+        closing = null
+        for ((i, tab) in members.withIndex()) {
             val id = tab.getLong("id")
             val on = id == active
-            spacer()
-            val slot = FrameLayout(context)
+            val slot = Slot(context, id)
             val b = Tile(context, palette, tab, if (on) ring else null)
             asButton(b, if (on) tabLabel(tab) else "Go to ${tabLabel(tab)}")
             b.isSelected = on
@@ -113,11 +115,117 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
                 }, FrameLayout.LayoutParams(dp(32), dp(20), Gravity.TOP or Gravity.START).apply { marginStart = dp(26) })
                 activeView = slot
             }
-            row.addView(slot, if (on) LayoutParams(dp(58), dp(48)).apply { marginEnd = -dp(10) } else LayoutParams(dp(48), dp(48)))
+            // 4dp between slots; the active one's badge reaches 10dp past it, short of the next
+            // tile's picture, 6dp into its slot.
+            row.addView(slot, (if (on) LayoutParams(dp(58), dp(48)).apply { marginEnd = -dp(10) } else LayoutParams(dp(48), dp(48))).apply {
+                if (i > 0) marginStart = dp(4)
+            })
+            if (gone in 0..i && Motion.ms(context) > 0) {
+                slot.translationX = dpf(52) * (if (layoutDirection == LAYOUT_DIRECTION_RTL) -1 else 1)
+                slot.animate().translationX(0f).setDuration(Motion.ms(context)).setInterpolator(Motion.ease).start()
+            }
         }
-        spacer()
         // The active tab scrolled into view.
         activeView?.let { v -> scroll.post { scroll.requestChildRectangleOnScreen(row, android.graphics.Rect(v.left, 0, v.right, v.height), false) } }
+    }
+
+    // The tab a swipe up is closing, and its place in the strip, for show() after it to ease
+    // the tiles after it into that place.
+    private var closing: Pair<Long, Int>? = null
+
+    /**
+     * A tile's slot, which a swipe up closes (SwipeAway: its slop, its fling, sideways left to
+     * the strip's scroll). Past the slop a picture of the tile rides up with the finger in the
+     * window's overlay, over the page, as a lifted switcher card does, the slot left empty; past
+     * half the tile's height, 18dp, it is armed, at half, with a tick. Let go armed, or flung, it
+     * slides up and fades and the tab closes; short, it eases back. With reduced motion it
+     * closes on the lift past 18dp.
+     */
+    private inner class Slot(context: Context, private val id: Long) : FrameLayout(context) {
+        private var root: View? = null
+        private var ghost: android.graphics.drawable.BitmapDrawable? = null
+        private var home = android.graphics.Rect()
+        private var lifted = 0f
+        private var anim: android.animation.ValueAnimator? = null
+        private val swipe = SwipeAway(this, { listOf("up") }, { _, _ -> close() }, follow = false,
+            reach = { dpf(18) }, progress = { _, d -> follow(d) }, armed = { _, on -> ghost?.alpha = if (on) 128 else 255; root?.invalidate() },
+            back = { glide(0f, 255) { gone() } }, held = { on, moved -> if (!on && moved) cancelPendingInputEvents() })
+
+        override fun onInterceptTouchEvent(e: MotionEvent) = swipe.onIntercept(e)
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(e: MotionEvent) = swipe.onTouch(e)
+
+        private fun follow(d: Float) {
+            if (ghost == null) {
+                anim?.cancel()
+                val tile = getChildAt(0)
+                val bmp = android.graphics.Bitmap.createBitmap(tile.width, tile.height, android.graphics.Bitmap.Config.ARGB_8888)
+                tile.draw(Canvas(bmp))
+                val r = rootView
+                val ra = IntArray(2)
+                val at = IntArray(2)
+                r.getLocationOnScreen(ra)
+                tile.getLocationOnScreen(at)
+                home.set(at[0] - ra[0], at[1] - ra[1], at[0] - ra[0] + tile.width, at[1] - ra[1] + tile.height)
+                root = r
+                ghost = android.graphics.drawable.BitmapDrawable(resources, bmp).also { r.overlay.add(it) }
+                for (i in 0 until childCount) getChildAt(i).alpha = 0f
+            }
+            lifted = maxOf(0f, d)
+            place(lifted, ghost!!.alpha)
+        }
+
+        private fun place(up: Float, alpha: Int) {
+            val g = ghost ?: return
+            g.setBounds(home.left, (home.top - up).toInt(), home.right, (home.bottom - up).toInt())
+            g.alpha = alpha
+            root?.invalidate()
+        }
+
+        private fun glide(to: Float, alpha: Int, end: () -> Unit) {
+            val from = lifted
+            val fa = ghost?.alpha ?: 255
+            anim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = Motion.ms(context)
+                interpolator = Motion.ease
+                addUpdateListener {
+                    val f = it.animatedValue as Float
+                    lifted = from + (to - from) * f
+                    place(lifted, (fa + (alpha - fa) * f).toInt())
+                }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(a: android.animation.Animator) = end()
+                })
+                start()
+            }
+        }
+
+        private fun gone() {
+            ghost?.let { root?.overlay?.remove(it) }
+            ghost = null
+            root = null
+            for (i in 0 until childCount) getChildAt(i).alpha = 1f
+        }
+
+        private fun close() {
+            closing = id to row.indexOfChild(this)
+            if (ghost == null || Motion.ms(context) == 0L) {
+                gone()
+                on.closeTab(id)
+                return
+            }
+            glide(lifted + home.height() + dpf(24), 0) {
+                gone()
+                on.closeTab(id)
+            }
+        }
+
+        override fun onDetachedFromWindow() {
+            super.onDetachedFromWindow()
+            anim?.cancel()
+            gone()
+        }
     }
 
     /** A tab's tile: its favicon, 24dp, in a 36dp square, ringed 1.5dp in ring for the active one. */

@@ -2175,7 +2175,7 @@
   "id": "bar.groupStrip",
   "kind": "bar",
   "name": "Group strip",
-  "when": "The active tab is in a group: a strip over the toolbar, an up arrow that opens the group's sheet, the group's tabs as even tiles with the open one ringed in the group's colour and a small × on its corner, and + at the end.",
+  "when": "The active tab is in a group: a strip over the toolbar, an up arrow that opens the group's sheet, the group's tabs as tiles from the left with the open one ringed in the group's colour and a small × on its corner, any of them closed by a swipe up, and + at the far right.",
   "doc": "docs/groups.md#tab-groups",
   "covers": [],
   "steps": [

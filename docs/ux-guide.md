@@ -138,6 +138,12 @@ guide has the rules every feature follows.
 
 ## The phone
 
+- **A group strip's tiles start from the left** and a new tab's tile goes at the end, so
+  nothing moves as tabs open; + stays at the far right. **A tile swiped up closes its tab**,
+  any tile, as the Swipes and drags rules say; the active tile keeps its ×. 2026-12-22, his
+  words: "closing a tab from tab group need to click the small close icon... We can maybe add
+  slide up to remove.. also donot space out the tab let's then start from left so that adding
+  a new tab doesnot shift".
 - **Within the thumb's reach:** what a person taps most sits in the screen's lower two thirds;
   the top third holds what is read, not pressed.
 - **The bars hide on scroll** and the page never shows the frame colour where they were

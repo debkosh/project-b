@@ -1,20 +1,102 @@
 <script>
+  import { flip } from 'svelte/animate';
   import { paint } from '@/ui/hues.js';
+  import { motionMs } from '@/ui/motion.js';
+  import { swipeAway } from '@/ui/swipeAway.js';
   import { shell, tabLabel } from '@/sdk/svelte.svelte.js';
   import Favicon from './Favicon.svelte';
   import Icon from './Icon.svelte';
   import { groupLabel } from './groups.js';
 
   // The group strip, while the active tab is in a group, as Chromium's: an up arrow that
-  // opens the group's sheet; its tabs as the same 36px tiles spaced evenly, the active one
-  // ringed in the group's colour, so nothing moves on a switch; and + for a new tab in the
-  // group. A tap on a tile goes to its tab, on the active one it does nothing, and a hold on
-  // any gives its card's menu (oncard), as a hold on its card in the switcher does. The
-  // active tile alone wears a small × on its corner, in the group's colour, which closes it;
-  // the tile keeps its size, so still nothing moves. More tabs than fit scroll sideways, the
-  // active one kept in view.
+  // opens the group's sheet; its tabs as the same 36px tiles from the left, 4px apart, the
+  // active one ringed in the group's colour, so nothing moves on a switch, and a new tab's
+  // tile goes at the end, so nothing moves as one opens either; and + for a new tab in the
+  // group, at the far right. A tap on a tile goes to its tab, on the active one it does
+  // nothing, and a hold on any gives its card's menu (oncard), as a hold on its card in the
+  // switcher does. Any tile swiped up closes its tab (docs/ux-guide.md, "The phone"); the
+  // active tile also wears a small × on its corner, in the group's colour, which closes it,
+  // for whoever doesn't know the swipe; the tile keeps its size. More tabs than fit scroll
+  // sideways, the active one kept in view.
   let { group, tabs, active, onsheet, onpick, onclosetab, onnewtab, oncard } = $props();
   let strip;
+
+  // A tile swiped up (swipeAway: its slop, its fling, sideways left to the strip's scroll):
+  // past the slop it leaves the strip for the browser's top layer, as a lifted switcher card
+  // does, so the strip's scroll doesn't cut it off, and rides up over the page with the
+  // finger, an empty slot holding its place. Past half its height, 18px, it is armed, its
+  // picture at half. Let go armed, or flung, it slides up and fades and its tab closes, the
+  // tiles after it easing left into its place (animate:flip); short, it eases back. With
+  // reduced motion swipeAway draws nothing and closes on the lift past 18px.
+  function swipeUp(el, id) {
+    let place = null;
+    let lifted = 0;
+    const raise = () => {
+      if (place) return;
+      const r = el.getBoundingClientRect();
+      place = document.createElement('span');
+      place.className = 'place';
+      place.style.width = `${r.width}px`;
+      el.before(place);
+      Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px` });
+      el.popover = 'manual';
+      el.showPopover();
+    };
+    const lower = () => {
+      if (!place) return;
+      el.popover = null;
+      Object.assign(el.style, { left: '', top: '', transform: '', transition: '', opacity: '' });
+      el.classList.remove('armed');
+      place.remove();
+      place = null;
+    };
+    const to = (y, opacity, then) => {
+      const ms = motionMs(el);
+      el.style.transition = ms ? `transform var(--motion) var(--ease), opacity var(--motion) var(--ease)` : '';
+      el.style.transform = y ? `translateY(${y}px)` : '';
+      if (opacity !== undefined) el.style.opacity = String(opacity);
+      setTimeout(then, ms);
+    };
+    // After a drag the click that follows mustn't go to the tile's tab.
+    const eat = (c) => c.stopImmediatePropagation();
+    const action = swipeAway(el, {
+      ways: ['up'],
+      follow: false,
+      reach: () => 18,
+      held: (on, moved) => {
+        if (on || !moved) return;
+        el.addEventListener('click', eat, { capture: true, once: true });
+        setTimeout(() => el.removeEventListener('click', eat, { capture: true }), 300);
+      },
+      progress: (way, d) => {
+        raise();
+        lifted = Math.max(0, d);
+        el.style.transition = '';
+        el.style.transform = `translateY(${-lifted}px)`;
+      },
+      armed: (way, on) => el.classList.toggle('armed', on),
+      back: () => to(0, undefined, lower),
+      close: () => {
+        if (!place || !motionMs(el)) {
+          lower();
+          onclosetab(id);
+          return;
+        }
+        to(-(lifted + el.offsetHeight + 24), 0, () => {
+          // Kept out of sight until the tab's tile goes, so it doesn't flash back.
+          place?.remove();
+          place = null;
+          onclosetab(id);
+        });
+      },
+    });
+    return {
+      destroy() {
+        action.destroy();
+        lower();
+      },
+    };
+  }
 
   // The active tab scrolled into view.
   $effect(() => {
@@ -27,7 +109,7 @@
   <button class="open" aria-label="Group {groupLabel(group)}" aria-haspopup="dialog" onclick={onsheet}><Icon name="up" /></button>
   <div class="tabs" role="tablist" aria-label="Tabs in the group" bind:this={strip}>
     {#each tabs as tab (tab.id)}
-      <span class="slot" role="presentation">
+      <span class="slot" role="presentation" use:swipeUp={tab.id} animate:flip={{ duration: (d) => (strip ? motionMs(strip) : 0) }}>
       <!-- Each tile is a tab, as the shells' contract has every tab (role=tab, data-tab,
            aria-selected); the badge is its sibling, never inside it. -->
       <button
@@ -70,13 +152,15 @@
     border-top: 1px solid var(--line);
   }
 
-  /* The tiles spread evenly while they fit, an auto margin before each and after the last,
-     and scroll from the first when they don't, as auto margins are then nothing. */
+  /* The tiles from the left, 4px apart, so a new one goes at the end and nothing moves; past
+     what fits they scroll. The active tile's × reaches 10px past its slot, short of the next
+     tile's picture, 6px into its slot. */
   .tabs {
     flex: 1;
     min-width: 0;
     display: flex;
     align-items: center;
+    gap: 4px;
     height: 100%;
     overflow-x: auto;
     scrollbar-width: none;
@@ -95,16 +179,38 @@
     color: var(--icon);
   }
 
+  /* Sideways is the strip's scroll; up is the tile's own (swipeUp). */
   .slot {
     position: relative;
     flex: none;
     display: flex;
-    margin-left: auto;
+    touch-action: pan-x;
   }
 
-  .tabs::after {
-    content: '';
-    margin-left: auto;
+  /* Swiped up, the tile is a popover in the top layer, over the page: none of a popover's own
+     box, at the place it left, and its picture at half once letting go would close it. */
+  .slot:popover-open {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    background: none;
+    color: inherit;
+  }
+
+  .tabs :global(.place) {
+    flex: none;
+    height: 48px;
+  }
+
+  .tile {
+    transition: opacity 100ms;
+  }
+
+  .slot:global(.armed) .tile {
+    opacity: 0.5;
   }
 
   /* The badge: a 14px circle in the group's colour, a white × on it, half over the ring's
