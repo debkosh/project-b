@@ -6190,12 +6190,24 @@ def strip_swipe_up():
             three = until(lambda: lefts() if len(tiles()) == 3 else None, 10)
             check(shell + ": a new tab's tile goes at the end, the others where they were", three is not None and three[:2] == two, "%s then %s" % (two, three))
             shot("69-strip-3-" + shell)
-            for _ in range(3):
+            # Each new tile at the end, none moved, while the row and the active tile's ×, which
+            # reaches 10dp past its slot, fit before +. Past that the strip scrolls to keep it in
+            # view (a 411dp phone at six tabs, by 2dp), and a tile's box is cut at the strip's
+            # left: the tiles stay 52dp apart.
+            was = three or []
+            moved = []
+            for n in (4, 5, 6):
                 tap(middle(see_named("shell", "New tab in group")))
                 until(keyboard_shown, 5)
                 keyboard_away()
-            until(lambda: len(tiles()) == 6, 10)
-            check(shell + ": six tabs still start from the left, none moved", lefts()[:3] == three if three else False, str(lefts()))
+                now = until(lambda: lefts() if len(tiles()) == n else None, 10) or []
+                fits = len(now) == n and now[-1] + 58 * density() <= box(named("shell", "New tab in group"))[0]
+                if fits and now[:len(was)] != was:
+                    moved.append("%s then %s" % (was, now))
+                was = now
+            check(shell + ": each new tab's tile goes at the end, none moved while they fit", not moved, "; ".join(moved))
+            gaps = [(b - a) / density() for a, b in zip(was[1:], was[2:])]
+            check(shell + ": six tabs, 52dp apart, scrolled or not", len(was) == 6 and all(abs(g - 52) < 2 for g in gaps), str(was))
             shot("69-strip-6-" + shell)
             # Back to three: the sixth tile, which is shown, closes as the × closes it.
             for _ in range(3):
