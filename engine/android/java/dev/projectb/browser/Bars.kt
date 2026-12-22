@@ -160,6 +160,10 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
             if (ghost == null) {
                 anim?.cancel()
                 val tile = getChildAt(0)
+                // The press is a swipe now: no long press, and no pressed shade in its picture.
+                tile.cancelLongPress()
+                tile.isPressed = false
+                tile.jumpDrawablesToCurrentState()
                 val bmp = android.graphics.Bitmap.createBitmap(tile.width, tile.height, android.graphics.Bitmap.Config.ARGB_8888)
                 tile.draw(Canvas(bmp))
                 val r = rootView
