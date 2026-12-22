@@ -125,8 +125,10 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
                 slot.animate().translationX(0f).setDuration(Motion.ms(context)).setInterpolator(Motion.ease).start()
             }
         }
-        // The active tab scrolled into view.
-        activeView?.let { v -> scroll.post { scroll.requestChildRectangleOnScreen(row, android.graphics.Rect(v.left, 0, v.right, v.height), false) } }
+        // The active tile scrolled into view, the tile alone: its badge reaches 10dp past its
+        // slot, and six tiles on a 411dp phone fit but for that, so the strip mustn't scroll for
+        // it, or the tiles shift as the sixth tab opens (ux, 2026-12-22). A tap there is +'s.
+        activeView?.let { v -> scroll.post { scroll.requestChildRectangleOnScreen(row, (if (v.layoutDirection == LAYOUT_DIRECTION_RTL) android.graphics.Rect(v.right - dp(48), 0, v.right, v.height) else android.graphics.Rect(v.left, 0, v.left + dp(48), v.height)), false) } }
     }
 
     // The tab a swipe up is closing, and its place in the strip, for show() after it to ease
