@@ -4402,6 +4402,8 @@ def page_renderer_dies():
     allow_every_log(3)
     saved = until(lambda: (reports() - had) or None, 20)
     report = until(lambda: adb("shell", "cat", "/sdcard/Download/" + sorted(saved)[-1]) or None, 10) if saved else None
+    for left in saved or ():
+        delete_shared(left)
     children = (report or "").split("== Processes that crashed (crashes.log)")[-1].split("\n==")[0]
     check("a page crash's report says the renderer ended while in use, with its page's address",
           any("renderer ended while in use" in l and l.endswith(", " + url("/a")) for l in children.splitlines()),
@@ -4710,6 +4712,8 @@ def a_renderer_check_fails():
     tap(middle(in_report("Save report")))
     saved = until(lambda: (reports() - had) or None, 20)
     report = until(lambda: adb("shell", "cat", "/sdcard/Download/" + sorted(saved)[-1]) or None, 10) if saved else ""
+    for left in saved or ():
+        delete_shared(left)
     dumps = (report or "").split("== Crash dumps")[-1].split("\n==")[0] if "== Crash dumps" in (report or "") else ""
     check("its report has the crash dump, from the renderer, with Chromium's message",
           "Process: renderer" in dumps and "Check failed" in dumps, dumps.strip()[:600] or "no dump section")
@@ -5739,74 +5743,80 @@ def long_press_menu():
     tiles = lambda *names: all(named("shell", n) is not None for n in names)
     # Android's own question at the first download would cover the sheet.
     adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
-    for shell in ("mwshell", "mkshell"):
-        use_shell(shell)
-        # Through the media index, as a plain rm leaves its rows, and a download of the same name
-        # then can't be published.
-        adb("shell", "content delete --uri content://media/external/downloads --where \"_display_name LIKE 'pb-press-%'\"")
-        # The app's own list still has the first shell's downloads, so the second shell's of
-        # the same name is "pb-press-link (1).txt" (core/downloads, free): either name will do.
-        landed = lambda stem, ext: re.search(r"%s( \(\d+\))?\.%s" % (stem, ext), adb("shell", "ls", "/sdcard/Download/"))
-        try:
-            launch()
-            go(BASE + "/press")
-            see("page", text="The press file")
+    try:
+        for shell in ("mwshell", "mkshell"):
+            use_shell(shell)
+            # Through the media index, as a plain rm leaves its rows, and a download of the same name
+            # then can't be published.
+            adb("shell", "content delete --uri content://media/external/downloads --where \"_display_name LIKE 'pb-press-%'\"")
+            # The app's own list still has the first shell's downloads, so the second shell's of
+            # the same name is "pb-press-link (1).txt" (core/downloads, free): either name will do.
+            landed = lambda stem, ext: re.search(r"%s( \(\d+\))?\.%s" % (stem, ext), adb("shell", "ls", "/sdcard/Download/"))
+            try:
+                launch()
+                go(BASE + "/press")
+                see("page", text="The press file")
 
-            held("The press file")
-            check(shell + ": a long press on a link shows New tab, In group, Copy link, Download and Share as tiles, and Copy link text",
-                  until(lambda: tiles("New tab", "In group", "Copy link", "Download", "Share", "Copy link text")) is not None)
-            shot("47-long-press-link-" + shell)
-            tap(middle(see_named("shell", "Download")))
-            check(shell + ": Download puts the file in the phone's Downloads at once, from its page, as a site that serves its files only to its own pages wants",
-                  until(lambda: landed("pb-press-link", "txt") or again_if_asked(), 20) is not None, "refused: %s" % refused)
-            held("The press file")
-            tap(middle(see_named("shell", "Share")))
-            check(shell + ": Share opens Android's chooser",
-                  until(lambda: "Window{" in in_front_now() and "BrowserActivity" not in in_front_now(), 10) is not None, in_front_now())
-            key(4)
-            until(lambda: "BrowserActivity" in in_front_now(), 10)
+                held("The press file")
+                check(shell + ": a long press on a link shows New tab, In group, Copy link, Download and Share as tiles, and Copy link text",
+                      until(lambda: tiles("New tab", "In group", "Copy link", "Download", "Share", "Copy link text")) is not None)
+                shot("47-long-press-link-" + shell)
+                tap(middle(see_named("shell", "Download")))
+                check(shell + ": Download puts the file in the phone's Downloads at once, from its page, as a site that serves its files only to its own pages wants",
+                      until(lambda: landed("pb-press-link", "txt") or again_if_asked(), 20) is not None, "refused: %s" % refused)
+                held("The press file")
+                tap(middle(see_named("shell", "Share")))
+                check(shell + ": Share opens Android's chooser",
+                      until(lambda: "Window{" in in_front_now() and "BrowserActivity" not in in_front_now(), 10) is not None, in_front_now())
+                key(4)
+                until(lambda: "BrowserActivity" in in_front_now(), 10)
 
-            held("A picture")
-            check(shell + ": a long press on a picture shows New tab, Copy image, Download and Share, and Copy image address",
-                  until(lambda: tiles("New tab", "Copy image", "Download", "Share", "Copy image address")) is not None
-                  and named("shell", "In group") is None)
-            time.sleep(1)  # Its picture, once the engine has fetched it.
-            shot("48-long-press-picture-" + shell)
-            tap(middle(see_named("shell", "Copy image")))
-            until(lambda: named("shell", "Copy image") is None, 5)
-            tap(middle(see("page", text="paste here")))
-            time.sleep(1)
-            before = len(served)
-            key(279)  # Paste.
-            check(shell + ": Copy image puts the picture itself on the clipboard, which a page pastes as a PNG",
-                  until(lambda: any(re.match(r"/pasted\?type=image/png&size=[1-9]", x) for x in served[before:]), 10) is not None,
-                  str([x for x in served[before:] if x.startswith("/pasted")]))
-            key(4)  # The keyboard.
-            held("A picture")
-            tap(middle(see_named("shell", "Download")))
-            check(shell + ": the picture's Download puts it in the phone's Downloads, from its page",
-                  until(lambda: landed("pb-press-pic", "png") or again_if_asked(), 20) is not None, "refused: %s" % refused)
-            held("A picture")
-            tap(middle(see_named("shell", "Share")))
-            check(shell + ": the picture's Share opens Android's chooser",
-                  until(lambda: "Window{" in in_front_now() and "BrowserActivity" not in in_front_now(), 10) is not None, in_front_now())
-            key(4)
-            until(lambda: "BrowserActivity" in in_front_now(), 10)
+                held("A picture")
+                check(shell + ": a long press on a picture shows New tab, Copy image, Download and Share, and Copy image address",
+                      until(lambda: tiles("New tab", "Copy image", "Download", "Share", "Copy image address")) is not None
+                      and named("shell", "In group") is None)
+                time.sleep(1)  # Its picture, once the engine has fetched it.
+                shot("48-long-press-picture-" + shell)
+                tap(middle(see_named("shell", "Copy image")))
+                until(lambda: named("shell", "Copy image") is None, 5)
+                tap(middle(see("page", text="paste here")))
+                time.sleep(1)
+                before = len(served)
+                key(279)  # Paste.
+                check(shell + ": Copy image puts the picture itself on the clipboard, which a page pastes as a PNG",
+                      until(lambda: any(re.match(r"/pasted\?type=image/png&size=[1-9]", x) for x in served[before:]), 10) is not None,
+                      str([x for x in served[before:] if x.startswith("/pasted")]))
+                key(4)  # The keyboard.
+                held("A picture")
+                tap(middle(see_named("shell", "Download")))
+                check(shell + ": the picture's Download puts it in the phone's Downloads, from its page",
+                      until(lambda: landed("pb-press-pic", "png") or again_if_asked(), 20) is not None, "refused: %s" % refused)
+                held("A picture")
+                tap(middle(see_named("shell", "Share")))
+                check(shell + ": the picture's Share opens Android's chooser",
+                      until(lambda: "Window{" in in_front_now() and "BrowserActivity" not in in_front_now(), 10) is not None, in_front_now())
+                key(4)
+                until(lambda: "BrowserActivity" in in_front_now(), 10)
 
-            held("A linked picture")
-            check(shell + ": a long press on a linked picture offers the link's tiles and the picture's",
-                  until(lambda: tiles("In group", "Copy link", "Copy image", "Copy image address")) is not None)
-            time.sleep(1)
-            shot("49-long-press-linked-" + shell)
-            small = small_targets()
-            check(shell + ": every control of the sheet is 48dp or more each way", not small, ", ".join(small))
-            key(4)
-            check(shell + ": the back key closes it", until(lambda: named("shell", "Copy image") is None, 5) is not None)
-        except TimeoutError:
-            stopped_here("long_press_menu", "long_press_menu-" + shell)
-            raise
-        finally:
-            use_shell("")
+                held("A linked picture")
+                check(shell + ": a long press on a linked picture offers the link's tiles and the picture's",
+                      until(lambda: tiles("In group", "Copy link", "Copy image", "Copy image address")) is not None)
+                time.sleep(1)
+                shot("49-long-press-linked-" + shell)
+                small = small_targets()
+                check(shell + ": every control of the sheet is 48dp or more each way", not small, ", ".join(small))
+                key(4)
+                check(shell + ": the back key closes it", until(lambda: named("shell", "Copy image") is None, 5) is not None)
+            except TimeoutError:
+                stopped_here("long_press_menu", "long_press_menu-" + shell)
+                raise
+            finally:
+                use_shell("")
+    finally:
+        # Its downloads go once both shells are done: the second shell's depend on the
+        # first's being there, and a run left them for the next to find.
+        adb("shell", "content delete --uri content://media/external/file --where "
+            "\"_data LIKE '/storage/emulated/0/Download/pb-press-%'\"")
 
 
 def holds():
