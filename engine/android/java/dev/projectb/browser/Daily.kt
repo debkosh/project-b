@@ -392,8 +392,6 @@ class DownloadBar(
     // The question an offer asks, on its own line, so a long name never hides it.
     private val ask = label(context, 14f, 0)
     private val text = LinearLayout(context)
-    private var x0 = 0f
-    private var y0 = -1f
     var news: JSONObject? = null
         private set
     var onName: (JSONObject) -> Unit = {}
@@ -476,137 +474,28 @@ class DownloadBar(
         visibility = GONE
     }
 
-    // The bar takes a press on itself, so it never reaches the page under it.
-    override fun onTouchEvent(e: MotionEvent): Boolean = true
-
-    // Once a drag has its way, the bar takes the rest of the press from its buttons.
-    override fun onInterceptTouchEvent(e: MotionEvent): Boolean = axis == 1 || axis == 2
-
-    // A swipe sideways or down puts it away, as the web shells' ui/swipeAway.js: past the slop,
-    // 8dp, so a tap on a button never drags it, the bar follows the finger along the way that
-    // won, never diagonally or up. Once letting go would put it away, past a third of its width
-    // sideways or half its height down, it is armed: half its opacity at once, with a tick, and
-    // whole again if the finger comes back short. Let go armed, or on a fling, it slides off
-    // that way; short of it, it eases back. Reduced motion: a swipe past the slop puts it away
-    // at once, with no follow. axis: 0 none yet, 1 sideways, 2 down, 3 another way (left alone).
-    private var axis = 0
-    private var armed = false
-    private var velocity: android.view.VelocityTracker? = null
-
-    // The tracker takes the finger on the screen: the bar moves under it, so the bar's own
-    // coordinates would show no speed.
-    private fun track(e: MotionEvent) {
-        val onScreen = MotionEvent.obtain(e)
-        onScreen.setLocation(e.rawX, e.rawY)
-        velocity?.addMovement(onScreen)
-        onScreen.recycle()
-    }
-
-    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked != MotionEvent.ACTION_DOWN) track(e)
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                x0 = e.rawX
-                y0 = e.rawY
-                axis = 0
-                armed = false
+    // A swipe sideways or down puts it away (SwipeAway, the web shells' ui/swipeAway.js): past
+    // the slop the bar follows the finger along the way that won, riding over the toolbar; past
+    // a third of its width sideways or half its height down it is armed, its contents at half
+    // with a tick; let go armed, or flung, it slides off that way, short it eases back. With
+    // reduced motion a swipe past the slop puts it away at once. A press keeps it while held.
+    private var pressedAt = 0L
+    private val swipe = SwipeAway(this, { listOf("sideways", "down") }, { _, _ -> swiped() }, lift = 8f,
+        held = { on, moved ->
+            if (on) {
+                pressedAt = android.os.SystemClock.uptimeMillis()
                 animate().cancel()
-                velocity?.recycle()
-                velocity = android.view.VelocityTracker.obtain()
-                track(e)
-                held(true)
+            } else {
+                pressLong = moved || android.os.SystemClock.uptimeMillis() - pressedAt > 500
             }
-            MotionEvent.ACTION_MOVE -> if (y0 >= 0) {
-                val dx = e.rawX - x0
-                val dy = e.rawY - y0
-                if (axis == 0 && Math.hypot(dx.toDouble(), dy.toDouble()) >= dpf(8)) {
-                    axis = if (Math.abs(dx) >= Math.abs(dy)) 1 else if (dy > 0) 2 else 3
-                    if (axis != 3 && reducedMotion(context)) {
-                        y0 = -1f
-                        axis = 0
-                        held(false)
-                        swiped()
-                        return true
-                    }
-                }
-                if (axis == 1 || axis == 2) {
-                    // Over the toolbar while it is dragged, so how far it has gone stays in sight.
-                    translationZ = dpf(8)
-                    val d = if (axis == 1) dx else Math.max(0f, dy)
-                    if (axis == 1) translationX = d else translationY = d
-                    val now = Math.abs(d) > (if (axis == 1) width / 3f else height / 2f)
-                    if (now != armed) {
-                        armed = now
-                        fade(if (now) 0.5f else 1f)
-                        if (now) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                    }
-                }
-            }
-            MotionEvent.ACTION_UP -> {
-                pressLong = axis != 0 || e.eventTime - e.downTime > 500
-                val dx = e.rawX - x0
-                val dy = e.rawY - y0
-                val v = velocity?.let { it.computeCurrentVelocity(1); if (axis == 1) it.xVelocity else it.yVelocity } ?: 0f
-                velocity?.recycle()
-                velocity = null
-                // Half a pixel a millisecond, the way it moved, is a fling.
-                val away = y0 >= 0 && (
-                    (axis == 1 && (Math.abs(dx) > width / 3f || (Math.abs(v) > 0.5f && Math.signum(v) == Math.signum(dx)))) ||
-                        (axis == 2 && (dy > height / 2f || v > 0.5f)))
-                val way = axis
-                y0 = -1f
-                axis = 0
-                armed = false
-                held(false)
-                if (away) {
-                    super.dispatchTouchEvent(e)
-                    slideOff(way, dx)
-                    return true
-                }
-                settle()
-            }
-            MotionEvent.ACTION_CANCEL -> {
-                y0 = -1f
-                axis = 0
-                armed = false
-                velocity?.recycle()
-                velocity = null
-                held(false)
-                settle()
-            }
-        }
-        return super.dispatchTouchEvent(e)
-    }
+            held(on)
+        })
 
-    // Armed, its contents at half and its surface solid, so they never mix with what is under it.
-    private fun fade(to: Float) {
-        for (i in 0 until childCount) {
-            getChildAt(i).animate().alpha(to).setDuration(Motion.ms(context)).setInterpolator(Motion.ease).start()
-        }
-    }
+    override fun onInterceptTouchEvent(e: MotionEvent) = swipe.onIntercept(e)
 
-    private fun settle() {
-        fade(1f)
-        if (translationX != 0f || translationY != 0f || alpha != 1f) {
-            animate().translationX(0f).translationY(0f).alpha(1f).setDuration(Motion.ms(context)).setInterpolator(Motion.ease)
-                .withEndAction { translationZ = 0f }.start()
-        } else {
-            translationZ = 0f
-        }
-    }
-
-    private fun slideOff(way: Int, dx: Float) {
-        if (reducedMotion(context)) {
-            swiped()
-            return
-        }
-        val a = animate().alpha(0f).setDuration(Motion.ms(context)).setInterpolator(Motion.ease)
-        if (way == 1) a.translationX(Math.signum(dx) * (rootView.width.toFloat())) else a.translationY(height + dpf(24))
-        a.withEndAction {
-            translationZ = 0f
-            swiped()
-        }.start()
-    }
+    // The bar takes a press on itself, so it never reaches the page under it.
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent) = swipe.onTouch(e)
 
     override fun getAccessibilityClassName(): CharSequence = "android.view.ViewGroup"
 }
