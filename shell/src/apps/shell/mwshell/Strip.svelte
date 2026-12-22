@@ -153,7 +153,9 @@
     display: flex;
     align-items: center;
     height: 49px;
-    padding: 0 4px;
+    /* 4px at the end alone, + over the toolbar's ⋮: on a 411px phone 4px at each end left the
+       tiles 307px, and six need 308, so the sixth tab scrolled them all (ux, 2026-12-22). */
+    padding: 0 4px 0 0;
     box-sizing: border-box;
     background: var(--bar);
     border-top: 1px solid var(--line);
