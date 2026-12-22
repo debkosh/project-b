@@ -6147,6 +6147,89 @@ def card_dropped_on_another():
             use_shell("")
 
 
+def strip_swipe_up():
+    """The group strip in both Mobile shells (docs/ux-guide.md, "The phone"): its tiles start
+    from the left, and a new tab's goes at the end, so none moves as tabs open; any tile swiped
+    up by a finger closes its tab, short of 18dp it comes back. Pictures at two, three and six
+    tabs, and one held armed part-way up, for ux."""
+    def tiles():
+        """The strip's tiles, left to right, as (left, label): what is in the row of its + and
+        is a tap target, but its up arrow, +, and the ×."""
+        add = named("shell", "New tab in group")
+        if add is None:
+            return []
+        row = middle(add)[1]
+        out = []
+        for n in screen_parts().get("shell", ET.Element("x")).iter("node"):
+            label = n.get("content-desc") or n.get("text") or ""
+            if n.get("clickable") != "true" or not label or label.startswith(("Close ", "Group ", "New tab in group")):
+                continue
+            if abs(middle(n)[1] - row) < 10 and box(n)[2] - box(n)[0] < (box(add)[2] - box(add)[0]) * 1.5:
+                out.append((box(n)[0], label))
+        return sorted(set(out))
+    lefts = lambda: [x for x, _ in tiles()]
+    density = lambda: int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+    for shell in ("mwshell", "mkshell"):
+        # A new profile, so the paths typed reach their own pages (back_history).
+        clear_data()
+        use_shell(shell)
+        try:
+            launch()
+            go(BASE + "/a")
+            long_press(middle(see("page", label="to b")))
+            tap(middle(see_named("shell", "In group")))
+            plus = lambda: named("shell", "New tab in group")
+            until(lambda: len(tiles()) == 2 and plus() is not None)
+            shot("69-strip-2-" + shell)
+            two = lefts()
+            check(shell + ": the strip's tiles start from its left, 52dp apart", len(two) == 2 and abs((two[1] - two[0]) / density() - 52) < 2, str(tiles()))
+            tap(middle(plus()))
+            # A new tab comes with the keyboard up, which the bars step aside for.
+            until(keyboard_shown, 5)
+            keyboard_away()
+            three = until(lambda: lefts() if len(tiles()) == 3 else None, 10)
+            check(shell + ": a new tab's tile goes at the end, the others where they were", three is not None and three[:2] == two, "%s then %s" % (two, three))
+            shot("69-strip-3-" + shell)
+            for _ in range(3):
+                tap(middle(see_named("shell", "New tab in group")))
+                until(keyboard_shown, 5)
+                keyboard_away()
+            until(lambda: len(tiles()) == 6, 10)
+            check(shell + ": six tabs still start from the left, none moved", lefts()[:3] == three if three else False, str(lefts()))
+            shot("69-strip-6-" + shell)
+            # Back to three: the sixth tile, which is shown, closes as the × closes it.
+            for _ in range(3):
+                tap(middle(see("shell", label=lambda l: (l or "").startswith("Close "))))
+                time.sleep(0.5)
+            until(lambda: len(tiles()) == 3, 10)
+            before = tiles()
+            first = [n for n in screen_parts()["shell"].iter("node") if (n.get("content-desc") or "") == before[0][1]]
+            x, y = middle(first[0]) if first else (0, 0)
+            d = density()
+            # Short of 18dp: it comes back.
+            adb("shell", "input", "motionevent", "DOWN", str(x), str(y))
+            for i in range(1, 4):
+                adb("shell", "input", "motionevent", "MOVE", str(x), str(int(y - 12 * d * i / 3)))
+            adb("shell", "input", "motionevent", "UP", str(x), str(int(y - 12 * d)))
+            time.sleep(1)
+            check(shell + ": a tile swiped up short of 18dp comes back, its tab kept", len(tiles()) == 3, str(tiles()))
+            # Past it, held a moment for the picture, then let go.
+            adb("shell", "input", "motionevent", "DOWN", str(x), str(y))
+            for i in range(1, 7):
+                adb("shell", "input", "motionevent", "MOVE", str(x), str(int(y - 40 * d * i / 6)))
+            shot("69-strip-armed-" + shell)
+            adb("shell", "input", "motionevent", "UP", str(x), str(int(y - 40 * d)))
+            after = until(lambda: tiles() if len(tiles()) == 2 else None, 10)
+            check(shell + ": swiped up past it, its tab closes, the tiles after it in its place",
+                  after is not None and before[0][1] not in [t for _, t in after] and after[0][0] == before[0][0], "%s then %s" % (before, after))
+            shot("69-strip-closed-" + shell)
+        except TimeoutError:
+            stopped_here("strip_swipe_up", "strip-swipe-" + shell)
+            raise
+        finally:
+            use_shell("")
+
+
 def back_history():
     """A hold on Back in the menu lists the tab's history in both Mobile shells, the pages
     back nearest first, from the engine's own list; a row goes there in one step, as Back
@@ -6730,7 +6813,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, card_dropped_on_another, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
