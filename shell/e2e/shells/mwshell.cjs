@@ -900,21 +900,29 @@ const H = 915;
     await page.waitForTimeout(300);
     return (await stripTabs.count()) === 2;
   })());
-  // Up to six: on a 412px phone they fit but for the last one's ×, and the strip doesn't
-  // scroll for that, so each new tile goes at the end with the others where they were (ux).
-  const sixIds = [];
-  for (let n = 3; n <= 6; n++) {
-    const was = await tilesX();
-    await strip.getByRole('button', { name: 'New tab in group' }).tap();
-    await until(async () => (await stripTabs.count()) === n);
-    await page.waitForTimeout(150);
-    const now = await tilesX();
-    check(`opening tab ${n} leaves the ${n - 1} before it where they were`, JSON.stringify(now.slice(0, n - 1)) === JSON.stringify(was) &&
-      (await strip.locator('[role=tablist]').evaluate((e) => e.scrollLeft)) === 0, JSON.stringify({ was, now }));
-    sixIds.push((await regions()).active);
+  // Up to six, at 412px and at 411, a common phone's width, which 412 hid: they fit, the
+  // last one's × aside, which the strip doesn't scroll for, so each new tile goes at the end
+  // with the others where they were, each slot its whole 48px (ux).
+  const slotWidths = () => strip.locator('.slot').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+  for (const width of [412, 411]) {
+    await page.setViewportSize({ width, height: H });
+    await until(async () => (await stripTabs.count()) === 2);
+    const sixIds = [];
+    for (let n = 3; n <= 6; n++) {
+      const was = await tilesX();
+      await strip.getByRole('button', { name: 'New tab in group' }).tap();
+      await until(async () => (await stripTabs.count()) === n);
+      await page.waitForTimeout(150);
+      const now = await tilesX();
+      check(`${width}px wide, opening tab ${n} leaves the ${n - 1} before it where they were`, JSON.stringify(now.slice(0, n - 1)) === JSON.stringify(was) &&
+        (await strip.locator('[role=tablist]').evaluate((e) => e.scrollLeft)) === 0, JSON.stringify({ was, now }));
+      sixIds.push((await regions()).active);
+    }
+    check(`${width}px wide, every slot of six is its whole 48px`, (await slotWidths()).every((w) => w === 48), JSON.stringify(await slotWidths()));
+    // Two again, for the next width; at the end three, g2 shown, for the × below.
+    for (const id of sixIds.slice(width === 411 ? 1 : 0)) await lib.closeTab(id);
   }
-  // Three tabs again, g2 shown, for the × below.
-  for (const id of sixIds.slice(1)) await lib.closeTab(id);
+  await page.setViewportSize({ width: W, height: H });
   await until(async () => (await stripTabs.count()) === 3);
   await stripTabs.nth(0).tap();
   await until(async () => (await regions()).active === g2);
