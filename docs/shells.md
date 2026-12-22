@@ -1168,10 +1168,14 @@ address field, and a menu button at the far right, in our tones.
   it opens on Tabs each time.
 - **Tab groups** are Go's ([groups.md](groups.md)). While the active tab is in one, a strip
   over the bar shows the group, as Chromium's: an up arrow, which opens the group's sheet,
-  its tabs as the same 36px tiles spaced evenly, and + for a new tab in it. The active tile
+  its tabs as the same 36px tiles from the left, 4px apart, and + for a new tab in it at the
+  far right. A new tab's tile goes at the end, so nothing moves as tabs open. The active tile
   is ringed in the group's colour and wears a small × badge on its corner, which closes it;
-  nothing moves on a switch. A tap on a tile goes to its tab, and on the active one does
-  nothing; a long press on any gives its card's menu. More tabs than fit scroll sideways.
+  nothing moves on a switch. Any tile swiped up closes its tab: it rides up over the page
+  with the finger, armed past 18px with its picture at half, and the tiles after it ease into
+  its place (`ui/swipeAway.js`, natively `SwipeAway.kt`). A tap on a tile goes to its tab, and
+  on the active one does nothing; a long press on any gives its card's menu. More tabs than
+  fit scroll sideways.
   The group's sheet is one 48px line, the group's colour, its name (a tap renames it in
   place; unnamed, it reads its count, muted), + and ⋮, then its tabs: 48px rows with a muted
   ×, or the switcher's cards two across while the switcher is a grid. ⋮ gives Rename,

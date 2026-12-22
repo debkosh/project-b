@@ -748,8 +748,12 @@ const H = 915;
   }), JSON.stringify((await regions()).visible));
   await visit('example.com/group/two', 'https://example.com/group/two');
   const g2 = (await regions()).active;
+  // Tiles from the left, a new one at the end: nothing there moves as a tab opens.
+  const tilesX = () => stripTabs.evaluateAll((els) => els.map((e) => Math.round(e.querySelector('.tile').getBoundingClientRect().x)));
+  const twoAt = await tilesX();
   await strip.getByRole('button', { name: 'New tab in group' }).tap();
   check('+ in the strip opens a third tab in the group', await until(async () => (await stripTabs.count()) === 3 && (await active()).url === ''));
+  check('and its tile goes at the end, the others where they were', await until(async () => JSON.stringify((await tilesX()).slice(0, 2)) === JSON.stringify(twoAt)), JSON.stringify({ before: twoAt, after: await tilesX() }));
   await visit('example.com/group/three', 'https://example.com/group/three');
   const g3 = (await regions()).active;
   check('the strip lists the group\'s tabs in order', JSON.stringify(await stripTabs.evaluateAll((els) => els.map((e) => Number(e.dataset.tab)))) === JSON.stringify([g1, g2, g3]));
@@ -841,8 +845,9 @@ const H = 915;
   await until(async () => (await regions()).active === g2);
   const tileBoxes = () => stripTabs.evaluateAll((els) => els.map((e) => e.querySelector('.tile').getBoundingClientRect().toJSON()));
   const tilesAt = JSON.stringify(await tileBoxes());
-  check('every tile is 36px, spaced evenly', JSON.parse(tilesAt).every((b) => b.width === 36 && b.height === 36) &&
-    (() => { const b = JSON.parse(tilesAt); return Math.abs((b[1].x - b[0].x) - (b[2].x - b[1].x)) < 1; })(), tilesAt);
+  const stripLeft = await strip.locator('[role=tablist]').evaluate((e) => e.getBoundingClientRect().x);
+  check('every tile is 36px, from the strip\'s left, a 48px slot each and 4px between', JSON.parse(tilesAt).every((b) => b.width === 36 && b.height === 36) &&
+    (() => { const b = JSON.parse(tilesAt); return Math.abs(b[0].x - (stripLeft + 6)) < 1 && b.every((t, i) => i === 0 || Math.abs(t.x - b[i - 1].x - 52) < 1); })(), JSON.stringify({ stripLeft, tilesAt }));
   check('only the active one has a × on it', (await strip.getByRole('button', { name: /^Close / }).count()) === 1);
   check('a tile with no favicon shows its site\'s letter, not its title\'s', await until(async () => {
     const letters = await strip.locator('.mark').allInnerTexts();
@@ -856,6 +861,50 @@ const H = 915;
   await stripTabs.nth(1).tap();
   await page.waitForTimeout(300);
   check('a tap on the active tile does nothing, so a second tap closes nothing', (await regions()).active === g2 && (await stripTabs.count()) === 3);
+  // A tile swiped up closes its tab, any tile (docs/ux-guide.md, "The phone"): it rides up
+  // with the finger over the page, armed past 18px with its picture at half; short it comes
+  // back, armed it goes, and the tiles after it ease into its place.
+  const firstSlot = strip.locator('.slot').first();
+  const tileLook = () => firstSlot.evaluate((el) => ({
+    over: el.matches(':popover-open'),
+    transform: el.style.transform,
+    armed: el.classList.contains('armed'),
+    picture: getComputedStyle(el.querySelector('.tile')).opacity,
+    top: Math.round(el.getBoundingClientRect().y),
+  }));
+  const at0 = await stripTabs.nth(0).boundingBox();
+  const sx = at0.x + at0.width / 2;
+  const sy = at0.y + at0.height / 2;
+  let tf = await finger(page, sx, sy);
+  await tf.to(sx, sy - 14, 4);
+  await page.waitForTimeout(150);
+  const tileShort = await tileLook();
+  check('a tile swiped up follows the finger over the page, not yet armed', tileShort.over && tileShort.transform === 'translateY(-6px)' && !tileShort.armed && tileShort.picture === '1', JSON.stringify(tileShort));
+  await tf.lift();
+  check('let go short, it eases back into the strip, its tab kept', await until(async () => { const l = await tileLook(); return !l.over && l.transform === ''; }) && (await stripTabs.count()) === 3, JSON.stringify(await tileLook()));
+  await shots('strip-swipe-short');
+  const beforeX = await tilesX();
+  tf = await finger(page, sx, sy);
+  await tf.to(sx, sy - 40, 8);
+  await page.waitForTimeout(200);
+  const armedLook = await tileLook();
+  check('past 18px it is armed, its picture at half', armedLook.over && armedLook.armed && armedLook.picture === '0.5' && armedLook.top < at0.y - 20, JSON.stringify(armedLook));
+  await shots('strip-swipe-armed');
+  await tf.lift();
+  check('let go armed, its tab closes, the one shown stays', await until(async () => (await stripTabs.count()) === 2 && !(await regions()).tabs.some((t) => t.id === g1)) && (await regions()).active === g2);
+  check('and the tiles after it ease into its place', await until(async () => JSON.stringify(await tilesX()) === JSON.stringify(beforeX.slice(0, 2))), JSON.stringify({ before: beforeX, after: await tilesX() }));
+  check('a swipe sideways on the strip closes nothing', await (async () => {
+    const g = await finger(page, sx, sy);
+    await g.to(sx - 60, sy, 6);
+    await g.lift();
+    await page.waitForTimeout(300);
+    return (await stripTabs.count()) === 2;
+  })());
+  // Three tabs again, g2 shown, for the × below.
+  await strip.getByRole('button', { name: 'New tab in group' }).tap();
+  await until(async () => (await stripTabs.count()) === 3);
+  await stripTabs.nth(0).tap();
+  await until(async () => (await regions()).active === g2);
   const badge = await strip.getByRole('button', { name: /^Close / }).boundingBox();
   const tileAt = await stripTabs.nth(1).boundingBox();
   check('its × is a target 32px wide and 20 tall over the ring\'s corner, clear of the tile\'s centre',
