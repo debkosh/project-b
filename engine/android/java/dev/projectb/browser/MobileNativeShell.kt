@@ -63,6 +63,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var prefsBookmarksNewTab = true
     // Go's prefs addressSiteOnly: the pill shows only the site's name at rest, not the whole address.
     private var siteOnly = false
+    // Go's prefs suggestionsFromTop: over a bar at the foot the suggestions go from the screen's top down.
+    private var suggestionsFromTop = false
     private var snapshotted = false
     private var shown = false
     private var palette = Palette(null)
@@ -514,6 +516,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             switcherView = if (p.optString("switcherView") == "grid") "grid" else "list"
             prefsBookmarksNewTab = p.optBoolean("bookmarksNewTab", true)
             siteOnly = p.optBoolean("addressSiteOnly")
+            suggestionsFromTop = p.optBoolean("suggestionsFromTop")
         }
         if (m.has("crashLog")) crashLog = m.optString("crashLog")
         list("dialogs")?.let { dialogs = it }
@@ -1673,12 +1676,15 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     }
 
     // The suggestions, from the field outwards: over a field at the foot with the first
-    // nearest it, under one on top. Each 48dp: an icon, the title, the host under it, and ↖,
+    // nearest it, or, as suggestionsFromTop has it, from the screen's top down, covering the
+    // page to the field; under one on top. Each 48dp: an icon, the title, the host under it, and ↖,
     // which puts its address in the field to keep editing.
     private fun suggest(items: JSONArray) {
         suggestions.removeAllViews()
         val rows = (0 until items.length()).map { items.getJSONObject(it) }
-        val ordered = if (addressBarPosition == "top") rows else rows.reversed()
+        val fromTop = addressBarPosition != "top" && suggestionsFromTop
+        val ordered = if (addressBarPosition == "top" || fromTop) rows else rows.reversed()
+        suggestions.layoutParams.height = if (fromTop) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT
         for (item in ordered) {
             val url = item.optString("url")
             val title = item.optString("title")
@@ -1813,6 +1819,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // cards keeping clear of them.
     private fun showTabsRows() {
         suggestions.removeAllViews()
+        suggestions.layoutParams.height = LayoutParams.WRAP_CONTENT
         for (row in tabsRows) {
             val search = row.optString("kind") == "search"
             val title = if (search) row.optString("title") else bare(row.optString("url"))
