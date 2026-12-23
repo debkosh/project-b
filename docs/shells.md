@@ -1064,7 +1064,7 @@ address field, and a menu button at the far right, in our tones.
   `bookmarksCommandBox` is on, every bookmark as one row of tiles
   ([bookmark-folders.md](bookmark-folders.md#on-the-mobile-web-shell)). Typed, it asks Go
   for its list with `rows`, the rows that fit, and draws it without headings, the first
-  row nearest the field, an open tab's row with Switch to tab, the others with ↖; the first
+  row nearest the field, an open tab's row with Switch to tab, the others with ↙ (↖ under a bar on top), which points at the field its address goes in; the first
   row's completion shows selected in the field. Every suggest the shell sends takes its id
   from one count (`queries.js`), so the bar's and the new tab page's answers never mix.
   Until Go's answer for the latest text comes, the list on screen is an earlier text's; it

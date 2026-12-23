@@ -1711,7 +1711,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             lines.addView(label(context, 14f, palette.text).apply { text = title.ifEmpty { url } })
             if (title.isNotEmpty()) lines.addView(label(context, 12f, palette.muted).apply { text = url.replace(Regex("^https?://(www\\.)?"), "") })
             row.addView(lines, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-            val fill = IconButton(context, "fill", "Edit ${title.ifEmpty { url }}").apply {
+            val fill = IconButton(context, if (addressBarPosition == "top") "fill" else "fillDown", "Edit ${title.ifEmpty { url }}").apply {
                 ink = palette.icon; press = palette.press
                 setOnClickListener { address.setText(url); address.setSelection(url.length) }
             }
