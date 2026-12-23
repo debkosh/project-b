@@ -1551,7 +1551,7 @@
  {
   "id": "welcome.bring",
   "kind": "page",
-  "name": "Welcome: Bring your things over",
+  "name": "Welcome: Which browser do you come from?",
   "when": "Someone presses Get started on a desktop.",
   "doc": "docs/onboarding.md#the-pages",
   "covers": [],
@@ -1574,7 +1574,7 @@
   ],
   "shows": {
    "role": "heading",
-   "name": "Bring your things over"
+   "name": "Which browser do you come from?"
   },
   "in": "page"
  },

@@ -5,8 +5,10 @@ import { reactive } from 'vue';
 // Each page's state.js hands Go's messages to importMessage.
 //
 // browsers: null until Go has looked, then each {id, name, locked, profiles: [{key, name,
-//   counts: {bookmarks, folders, pages, passwords, extensions}, primaryPassword,
-//   keychains}]}; keychains are a folder-known browser's Safe Storage items to choose
+//   counts: {bookmarks, folders, pages, passwords, extensions, spaces, favorites, pinned,
+//   open}, primaryPassword, keychainAsks, keychains}]}; spaces are the names of Arc's, the
+//   last three how many it has in them all; keychainAsks says the system asks before its
+//   passwords can be read; keychains are a folder-known browser's Safe Storage items to choose
 //   its passwords' key from, when its folder doesn't say which. A locked one, Safari's
 //   until the app has Full Disk Access, has nothing counted.
 //   Extensions are counted only while they can be installed (the Extensions flag), and
@@ -58,24 +60,41 @@ export const plural = (n, one, many) => `${number(n)} ${n === 1 ? one : many}`;
 
 // The kinds of things an import brings, in the order Go brings them.
 export const kinds = [
+  { id: 'spaces', label: 'Spaces' },
   { id: 'bookmarks', label: 'Bookmarks' },
   { id: 'history', label: 'History' },
   { id: 'passwords', label: 'Passwords' },
   { id: 'extensions', label: 'Extensions' },
 ];
 
-// choicesOf is what a profile can bring over, each {id, label, note}, as Go's import
-// message names them.
-export function choicesOf(p) {
+// listed is names in a sentence: "Home, Work and Reading".
+export const listed = (names) => new Intl.ListFormat('en-GB').format(names);
+
+// choicesOf is what a profile can bring over, on platform, each {id, label, notes}, the
+// notes a line each, as Go's import message names them.
+export function choicesOf(p, platform = 'mac') {
   const c = p.counts || {};
-  const notes = { bookmarks: c.bookmarks, history: c.pages, passwords: c.passwords, extensions: c.extensions };
-  return kinds.filter((k) => notes[k.id]).map((k) => ({ ...k, note: number(notes[k.id]) }));
+  const notes = {
+    spaces: c.spaces?.length && [
+      `${listed(c.spaces)}, in ${c.spaces.length === 1 ? 'its colour' : 'their colours'}`,
+      [c.favorites && plural(c.favorites, 'Favorite', 'Favorites'), c.pinned && plural(c.pinned, 'pinned tab', 'pinned tabs'), c.open && plural(c.open, 'open tab', 'open tabs')].filter(Boolean).join(' · '),
+    ].filter(Boolean),
+    bookmarks: c.bookmarks && [plural(c.bookmarks, 'bookmark', 'bookmarks')],
+    history: c.pages && [plural(c.pages, 'page', 'pages')],
+    passwords: c.passwords && [plural(c.passwords, 'password', 'passwords') + (p.keychainAsks && platform === 'mac' ? '. macOS asks you first' : '')],
+    extensions: c.extensions && [plural(c.extensions, 'extension', 'extensions')],
+  };
+  return kinds.filter((k) => notes[k.id]).map((k) => ({ ...k, notes: notes[k.id] }));
 }
+
+// spacesBrought says whether an import on this page brought Arc's Spaces.
+export const spacesBrought = () => Object.values(imports.runs).some((r) => r.steps.spaces?.result?.spaces.length > 0);
 
 // holds is what a profile holds, in a line.
 export function holds(p) {
   const c = p.counts || {};
   const parts = [
+    c.spaces?.length && plural(c.spaces.length, 'Space', 'Spaces'),
     c.bookmarks && plural(c.bookmarks, 'bookmark', 'bookmarks'),
     c.pages && plural(c.pages, 'page', 'pages'),
     c.passwords && plural(c.passwords, 'password', 'passwords'),
@@ -92,8 +111,8 @@ export function aboutBrowser(b) {
 }
 
 // stepLines is one kind's lines while it comes and once it has, on platform: {text, note,
-// state, left}, state "doing", "done", "waiting" or "problem"; left is a line of something left out,
-// which isn't a problem and didn't come.
+// state, left, last}, state "doing", "done", "waiting" or "problem"; left is a line of something left out,
+// which isn't a problem and didn't come, and last puts it after every kind's.
 export function stepLines(kind, step, ended = false, platform = 'mac') {
   const label = kinds.find((k) => k.id === kind)?.label || kind;
   if (ended && (!step || step.state !== 'done')) return [{ text: label, note: 'Not brought over', state: 'done', left: true }];
@@ -107,7 +126,14 @@ export function stepLines(kind, step, ended = false, platform = 'mac') {
   // A step that ended with nothing to show, as one that stalled: why, alone.
   if (step.error && !r) return [{ text: kind === 'passwords' ? "Passwords didn't come" : `${label} didn't come`, note: step.error, state: 'problem' }];
   const lines = [];
-  if (kind === 'bookmarks') {
+  if (kind === 'spaces') {
+    if (r?.spaces.length) {
+      const note = [r.favorites && plural(r.favorites, 'Favorite', 'Favorites'), r.pinned && plural(r.pinned, 'pinned tab', 'pinned tabs'), r.already && `${number(r.already)} here already`];
+      lines.push({ text: `${plural(r.spaces.length, 'Space', 'Spaces')}: ${listed(r.spaces)}`, note: note.filter(Boolean).join(' · '), state: 'done' });
+    } else lines.push({ text: 'No Spaces', state: 'done' });
+    if (r?.open) lines.push({ text: plural(r.open, 'open tab', 'open tabs'), note: r.open === 1 ? 'It loads when you open it' : 'Each loads when you open it', state: 'done' });
+    if (r?.skipped) lines.push({ text: "Easels, notes and Arc's own pages can't come over", state: 'done', left: true, last: true });
+  } else if (kind === 'bookmarks') {
     if (r?.bookmarks) {
       lines.push({
         text: `${plural(r.bookmarks, 'bookmark', 'bookmarks')}${r.folders ? `, in ${plural(r.folders, 'folder', 'folders')}` : ''}`,

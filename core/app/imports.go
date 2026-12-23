@@ -140,7 +140,8 @@ func (p shownFrom) safeStorage(chosen string) browserdata.KeychainItem {
 }
 
 // shownProfile is a profile: its key, its name ("" for a browser of one), what it holds,
-// and whether its passwords are behind a primary password, Firefox's. Keychains are the
+// whether its passwords are behind a primary password, Firefox's, or a key the system asks
+// the person about, a Chromium browser's. Keychains are the
 // keychain's items, by service, for the person to choose its passwords' key from, when
 // its folder doesn't say which.
 type shownProfile struct {
@@ -148,6 +149,7 @@ type shownProfile struct {
 	Name            string             `json:"name"`
 	Counts          browserdata.Counts `json:"counts"`
 	PrimaryPassword bool               `json:"primaryPassword,omitempty"`
+	KeychainAsks    bool               `json:"keychainAsks,omitempty"`
 	Keychains       []string           `json:"keychains,omitempty"`
 }
 
@@ -224,6 +226,7 @@ func shown(b browserdata.Browser, extensions, passwords bool) (shownBrowser, []s
 				sp.Counts.Passwords = 0
 			} else if sp.Counts.Passwords > 0 {
 				sp.PrimaryPassword = p.HasPrimaryPassword()
+				sp.KeychainAsks = p.UsesKeychain()
 			}
 		}
 		s.Profiles = append(s.Profiles, sp)

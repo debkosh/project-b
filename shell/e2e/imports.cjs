@@ -56,6 +56,14 @@ const lock = () => fs.chmodSync(safari, 0);
 const unlock = () => fs.existsSync(safari) && fs.chmodSync(safari, 0o755);
 process.on('exit', unlock);
 
+// Back to the browsers from what came: past the profiles, for a browser of several.
+const another = async (frame) => {
+  await frame.getByRole('button', { name: /^(Bring another profile|Another browser)$/ }).click();
+  const back = frame.getByRole('button', { name: 'Another browser', exact: true });
+  await until(async () => (await back.isVisible()) || (await frame.getByRole('button', { name: /^From / }).first().isVisible()));
+  if (await back.isVisible()) await back.click();
+};
+
 // What the importing list says now.
 const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).innerText().catch(() => '');
 
@@ -69,34 +77,35 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   let w = await lib.openWindow(browser, { viewport: { width: 1280, height: 800 } });
   const welcome = w.page.frameLocator('iframe.our-page[data-page="welcome"]');
   await welcome.getByRole('button', { name: 'Get started' }).click();
-  check('Get started goes to Bring your things over', await until(() => welcome.getByRole('heading', { name: 'Bring your things over' }).isVisible()));
+  check('Get started asks which browser you come from', await until(() => welcome.getByRole('heading', { name: 'Which browser do you come from?' }).isVisible()));
   const rows = welcome.getByRole('button', { name: /^From / });
   const names = () => rows.evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')).join(', '));
-  check('a row for each browser found, forks among them, and one for another', await until(async () =>
-    (await names()) === 'From Chrome, From Opera, From Firefox, From Zen, From Safari, From another browser'), await names());
+  check('a row for each browser found, forks among them', await until(async () =>
+    (await names()) === 'From Chrome, From Opera, From Firefox, From Zen, From Safari'), await names());
+  check('no Continue until something is asked for: a browser, or I\'m new here', (await welcome.getByRole('button', { name: 'Continue' }).count()) === 0 && (await welcome.getByRole('button', { name: "I'm new here" }).isVisible()) && (await welcome.getByRole('button', { name: 'Another browser…' }).isVisible()));
   check('each says what it has', (await welcome.getByText('2 profiles').isVisible()) && (await welcome.getByText('Needs Full Disk Access, once').isVisible()));
   // Every browser's logo ships with us: the test home has none of the apps.
   check('each browser shows its logo', await until(async () => (await welcome.locator('img.ui-browser-icon').evaluateAll((imgs) => imgs.filter((i) => i.complete && i.naturalWidth > 0).length)) === 5));
 
   await welcome.getByRole('button', { name: 'From Chrome' }).click();
   check('a browser shows its profiles, the first picked', await until(() => welcome.getByRole('heading', { name: 'Chrome', exact: true }).isVisible()) &&
-    (await welcome.getByRole('radio', { name: /Personal/ }).isChecked()) && (await welcome.getByText('4 bookmarks · 3 pages').isVisible()));
+    (await welcome.getByRole('radio', { name: /Personal/ }).isChecked()) && (await welcome.getByText('4 bookmarks', { exact: true }).isVisible()) && (await welcome.getByText('3 pages', { exact: true }).isVisible()));
   const boxes = welcome.getByRole('group', { name: 'What to bring over from Chrome · Personal' }).getByRole('checkbox');
   check('and what to bring, all ticked but the extensions, which install things', (await boxes.count()) === 3 &&
     (await boxes.evaluateAll((b) => b.map((x) => x.checked).join())) === 'true,true,false' && (await welcome.getByRole('checkbox', { name: /Extensions/, checked: false }).count()) === 1);
   await settle(w.page);
   await w.page.screenshot({ path: path.join(lib.out, 'welcome-bring.png') });
-  await welcome.getByRole('button', { name: 'Import', exact: true }).click();
+  await welcome.getByRole('button', { name: 'Bring over', exact: true }).click();
   check('Import ticks each kind as it lands, then says what came', await until(async () => {
     const t = await said(welcome, 'Chrome · Personal');
-    return t.includes('4 bookmarks, in 5 folders') && t.includes('under From Chrome · Personal') && t.includes('3 pages of history') && (await welcome.getByRole('heading', { name: 'Imported from Chrome · Personal' }).isVisible());
+    return t.includes('4 bookmarks, in 5 folders') && t.includes('under From Chrome · Personal') && t.includes('3 pages of history') && (await welcome.getByRole('heading', { name: 'Your things are here' }).isVisible());
   }), await said(welcome, 'Chrome · Personal'));
   check('the bookmarks are in From Chrome · Personal', folders().includes('From Chrome · Personal'), JSON.stringify(folders()));
   check('nothing about the import is kept', read('imports.json') === null);
   await settle(w.page);
   await w.page.screenshot({ path: path.join(lib.out, 'welcome-brought.png') });
 
-  await welcome.getByRole('button', { name: 'Import another' }).click();
+  await another(welcome);
   await welcome.getByRole('button', { name: 'From Safari' }).click();
   check('Safari shows how to give the access', await until(() => welcome.getByRole('heading', { name: "Allow Safari's things" }).isVisible()));
   check('and opens System Settings at Full Disk Access', await until(() => lib.log.includes('imports: opening System Settings at Full Disk Access')));
@@ -104,9 +113,8 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await settle(w.page);
   await w.page.screenshot({ path: path.join(lib.out, 'welcome-allow.png') });
   unlock();
-  check('given the access, Safari shows what it holds', await until(() => welcome.getByRole('heading', { name: 'Safari', exact: true }).isVisible(), 10000) && (await welcome.getByText('4 bookmarks · 2 pages').isVisible()),
+  check('given the access, Safari shows what it holds', await until(() => welcome.getByRole('heading', { name: 'Safari', exact: true }).isVisible(), 10000) && (await welcome.getByText('4 bookmarks', { exact: true }).isVisible()) && (await welcome.getByText('2 pages', { exact: true }).isVisible()),
     lib.log.split('\n').filter((l) => l.includes('imports:')).slice(-4).join(' | '));
-  await welcome.getByRole('button', { name: 'Back' }).first().click();
   await welcome.getByRole('button', { name: 'Continue' }).click();
   check('Continue goes on to the style', await until(() => welcome.getByRole('heading', { name: 'Pick your style' }).isVisible()));
   await welcome.getByRole('button', { name: 'Skip setup' }).click();
@@ -126,12 +134,12 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   check('a folder chosen is the browser it holds, named after it', await until(() => imp.getByRole('heading', { name: 'Thorium', exact: true }).isVisible()));
   await settle(w.page);
   await w.page.screenshot({ path: path.join(lib.out, 'settings-import.png') });
-  await imp.getByRole('button', { name: 'Import', exact: true }).click();
+  await imp.getByRole('button', { name: 'Bring over', exact: true }).click();
   check('and its things come over', await until(async () => (await said(imp, 'Thorium · Me')).includes('1 bookmark')), await said(imp, 'Thorium · Me'));
-  await imp.getByRole('button', { name: 'Import another' }).click();
+  await another(imp);
   await imp.getByRole('button', { name: 'From Firefox' }).click();
   await imp.getByRole('checkbox', { name: /History/ }).uncheck();
-  await imp.getByRole('button', { name: 'Import', exact: true }).click();
+  await imp.getByRole('button', { name: 'Bring over', exact: true }).click();
   check('Firefox\'s bookmarks alone come over', await until(async () => {
     const t = await said(imp, 'Firefox · default-release');
     return t.includes('2 bookmarks') && !t.includes('history');
@@ -152,14 +160,14 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   const ex = w.settings.getByRole('region', { name: 'Import' });
   await ex.getByRole('button', { name: 'From Chrome' }).click();
   const ext = ex.getByRole('checkbox', { name: /Extensions/ });
-  check('a profile offers its 2 extensions, unticked', await until(() => ext.isVisible()) && (await ex.getByText('4 bookmarks · 3 pages · 2 extensions').isVisible()) && !(await ext.isChecked()));
+  check('a profile offers its 2 extensions, unticked', await until(() => ext.isVisible()) && (await ex.getByText('2 extensions', { exact: true }).isVisible()) && !(await ext.isChecked()));
   for (const name of [/Bookmarks/, /History/]) await ex.getByRole('checkbox', { name }).uncheck();
   await ext.check();
   // While it runs, Retry and Cancel; cancelled, what didn't come says so, with Try again.
   // The mock store holds its installs here, as a store that doesn't answer.
   const hold = (on) => fetch(`${lib.base}/mock/extensions/hold`, { method: 'POST', body: new URLSearchParams({ on: on ? '1' : '0' }) });
   await hold(true);
-  await ex.getByRole('button', { name: 'Import', exact: true }).click();
+  await ex.getByRole('button', { name: 'Bring over', exact: true }).click();
   check('a running import has Retry and Cancel', await until(() => ex.getByRole('button', { name: 'Cancel' }).isVisible()) && (await ex.getByRole('button', { name: 'Retry' }).isVisible()));
   await settle(w.page);
   await w.page.screenshot({ path: path.join(lib.out, 'settings-import-running.png') });
@@ -215,22 +223,22 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await w.settings.locator('[data-section="profile"]').click();
   await w.page.setViewportSize({ width: 1280, height: 800 });
   await pw.getByRole('button', { name: 'From Chrome' }).click();
-  check('a profile offers its passwords, ticked', await until(() => pw.getByRole('checkbox', { name: /Passwords/ }).isChecked()) && (await pw.getByText('4 bookmarks · 3 pages · 3 passwords').isVisible()));
+  check('a profile offers its passwords, ticked', await until(() => pw.getByRole('checkbox', { name: /Passwords/ }).isChecked()) && (await pw.getByText('3 passwords. macOS asks you first').isVisible()));
   for (const name of [/Bookmarks/, /History/]) await pw.getByRole('checkbox', { name }).uncheck();
-  await pw.getByRole('button', { name: 'Import', exact: true }).click();
+  await pw.getByRole('button', { name: 'Bring over', exact: true }).click();
   check('Chrome\'s passwords come over', await until(async () => (await said(pw, 'Chrome · Personal')).includes('3 passwords')), await said(pw, 'Chrome · Personal'));
-  await pw.getByRole('button', { name: 'Import another' }).click();
+  await another(pw);
   await pw.getByRole('button', { name: 'From Zen' }).click();
   const primary = pw.getByRole('textbox', { name: "Zen's primary password" }).or(pw.getByLabel("Zen's primary password"));
   check('Zen asks for its primary password', await until(() => primary.isVisible()));
   await primary.fill('letmein');
   await pw.getByRole('checkbox', { name: /Bookmarks/ }).uncheck();
   await pw.getByRole('checkbox', { name: /History/ }).uncheck();
-  await pw.getByRole('button', { name: 'Import', exact: true }).click();
+  await pw.getByRole('button', { name: 'Bring over', exact: true }).click();
   check('and with it, its password comes over', await until(async () => (await said(pw, 'Zen · Default (release)')).includes('1 password')), await said(pw, 'Zen · Default (release)'));
   await settle(w.page);
   await w.page.screenshot({ path: path.join(lib.out, 'settings-passwords.png') });
-  await pw.getByRole('button', { name: 'Import another' }).click();
+  await another(pw);
   await lib.fire('choose', path.join(home, 'Elsewhere/Numbat'));
   await pw.getByRole('button', { name: 'From another browser' }).click();
   check('a folder of a browser no one named is chosen', await until(() => pw.getByRole('heading', { name: 'Numbat', exact: true }).isVisible()));
@@ -238,11 +246,11 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   for (const name of [/Bookmarks/, /History/]) await pw.getByRole('checkbox', { name }).uncheck();
   const keys = pw.getByRole('radiogroup', { name: "Numbat's key in the keychain" });
   check('its folder names no keychain item: the keychain\'s are offered, and Import waits for one', await until(() => keys.isVisible()) &&
-    (await keys.getByRole('radio').count()) === 2 && (await pw.getByRole('button', { name: 'Import', exact: true }).isDisabled()));
+    (await keys.getByRole('radio').count()) === 2 && (await pw.getByRole('button', { name: 'Bring over', exact: true }).isDisabled()));
   await keys.getByRole('radio', { name: 'Wombat Safe Storage' }).check();
   await settle(w.page);
   await w.page.screenshot({ path: path.join(lib.out, 'settings-safe-storage.png') });
-  await pw.getByRole('button', { name: 'Import', exact: true }).click();
+  await pw.getByRole('button', { name: 'Bring over', exact: true }).click();
   // Wombat's item is another browser's: nothing comes, the step says which item it was,
   // and the person picks another.
   check('an item that is another browser\'s brings no passwords, and the step says which it was', await until(async () => (await said(pw, 'Numbat · Personal')).includes("they didn't open with Wombat Safe Storage")) &&
@@ -252,13 +260,13 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await pw.getByRole('button', { name: 'Pick another key' }).click();
   check('Pick another key goes back to the choice, which says so in place of its line, with none picked', await until(() => keys.isVisible()) &&
     (await pw.getByRole('alert').innerText()) === "The passwords didn't open with Wombat Safe Storage. Pick another and import again." &&
-    (await keys.getByRole('radio', { checked: true }).count()) === 0 && (await pw.getByRole('button', { name: 'Import', exact: true }).isDisabled()), await pw.innerText());
+    (await keys.getByRole('radio', { checked: true }).count()) === 0 && (await pw.getByRole('button', { name: 'Bring over', exact: true }).isDisabled()), await pw.innerText());
   await settle(w.page);
   await w.page.screenshot({ path: path.join(lib.out, 'settings-safe-storage-again.png') });
   await keys.getByRole('radio', { name: 'Chrome Safe Storage' }).check();
-  await pw.getByRole('button', { name: 'Import', exact: true }).click();
+  await pw.getByRole('button', { name: 'Bring over', exact: true }).click();
   check('with the right one picked, its passwords open', await until(async () => (await said(pw, 'Numbat · Personal')).includes('3 saved already')), await said(pw, 'Numbat · Personal'));
-  await pw.getByRole('button', { name: 'Import another' }).click();
+  await another(pw);
   await pw.getByLabel('Passwords file').setInputFiles({ name: 'Passwords.csv', mimeType: 'text/csv', buffer: Buffer.from('Title,URL,Username,Password,Notes,OTPAuth\nnew,https://new.example.com/,nina,n3w,,\nagain,https://example.org/,bob,hunter2,,\n') });
   check('a passwords file comes over, and says to delete it', await until(async () => (await said(pw, 'Passwords.csv')).includes('1 password') && (await pw.getByText('Delete Passwords.csv now').isVisible())), await said(pw, 'Passwords.csv'));
   await pw.getByRole('button', { name: 'Import another' }).click();
@@ -289,11 +297,11 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await one.getByRole('radio', { name: /Personal/ }).check();
   for (const name of [/Bookmarks/, /History/]) await one.getByRole('checkbox', { name }).uncheck();
   check('with one item in the keychain, none is asked for and Import is ready', (await one.getByRole('radiogroup', { name: "Numbat's key in the keychain" }).count()) === 0 &&
-    (await one.getByRole('button', { name: 'Import', exact: true }).isEnabled()));
-  await one.getByRole('button', { name: 'Import', exact: true }).click();
+    (await one.getByRole('button', { name: 'Bring over', exact: true }).isEnabled()));
+  await one.getByRole('button', { name: 'Bring over', exact: true }).click();
   // The passwords were brought in the start before, and the store is kept between starts.
   check('and its passwords open with it', await until(async () => (await said(one, 'Numbat · Personal')).includes('3 saved already')), await said(one, 'Numbat · Personal'));
-  check('with no bookmarks brought, the done page has no line about them', await until(() => one.getByRole('button', { name: 'Import another' }).isVisible()) &&
+  check('with no bookmarks brought, the done page has no line about them', await until(() => one.getByRole('button', { name: 'Bring another profile' }).isVisible()) &&
     !(await one.innerText()).includes('Bookmarks are on'), await one.innerText());
   await w.page.close();
   await lib.stop();
@@ -304,8 +312,113 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   w = await lib.openWindow(browser, { viewport: { width: 1280, height: 800 } });
   const again = w.page.frameLocator('iframe.our-page[data-page="welcome"]');
   await again.getByRole('button', { name: 'Get started' }).click();
-  check('with no other browser, the step offers another browser\'s folder', await until(async () => (await again.getByRole('button', { name: /^From / }).count()) === 1 && (await again.getByRole('button', { name: 'From another browser' }).isVisible())));
+  check('with no other browser, the step offers another browser\'s folder', await until(async () => (await again.getByRole('button', { name: /^From / }).count()) === 0 && (await again.getByRole('button', { name: 'Another browser…' }).isVisible())));
   check('and the steps are six', (await again.getByRole('list', { name: 'Steps' }).getByRole('listitem').count()) === 6);
+  await again.getByRole('button', { name: "I'm new here" }).click();
+  check("I'm new here goes on to the style", await until(() => again.getByRole('heading', { name: 'Pick your style' }).isVisible()));
+  await w.page.close();
+  await lib.stop();
+
+  // Someone who comes from Arc, on a new profile: its Spaces are listed first, ticked, and
+  // come over as workspaces with what is in them. The style is on Curve, with Curve's keys;
+  // How you work has no workspaces to start with, as theirs have come. Brought in Settings
+  // later, a second profile's come too and change neither.
+  for (const f of ['workspaces.json', 'pins.json', 'prefs.json', 'keymap.json', 'shells', 'session.json']) fs.rmSync(path.join(lib.profile, f), { recursive: true, force: true });
+  await lib.start(['-use=pbshell', `-browsers=${path.join(lib.root, 'browserdata/testdata/arc')}`]);
+  w = await lib.openWindow(browser, { viewport: { width: 1280, height: 800 } });
+  const arc = w.page.frameLocator('iframe.our-page[data-page="welcome"]');
+  await arc.getByRole('button', { name: 'Get started' }).click();
+  await until(() => arc.getByRole('button', { name: 'From Arc' }).isVisible());
+  await settle(w.page);
+  await w.page.screenshot({ path: path.join(lib.out, 'welcome-arc-which.png') });
+  await arc.getByRole('button', { name: 'From Arc' }).click();
+  const spacesBox = arc.getByRole('checkbox', { name: /^Spaces/ });
+  check('Arc offers its Spaces, ticked, by name, with what is in them', await until(() => spacesBox.isChecked()) &&
+    (await arc.getByText('Home and Work, in their colours').isVisible()) && (await arc.getByText('2 Favorites · 4 pinned tabs · 3 open tabs').isVisible()));
+  // Where the dots are in the welcome's page: from its middle and its foot. The page itself
+  // grows by the frame's band as the style goes to Curve, which shows it without one.
+  const dots = async () => {
+    const page = await w.page.locator('iframe.our-page[data-page="welcome"]').boundingBox();
+    const at = await arc.getByRole('list', { name: 'Steps' }).boundingBox();
+    return { x: at.x + at.width / 2 - page.x - page.width / 2, y: page.y + page.height - at.y };
+  };
+  const before2 = await dots();
+  await settle(w.page);
+  await w.page.screenshot({ path: path.join(lib.out, 'welcome-arc-bring.png') });
+  await arc.getByRole('button', { name: 'Bring over', exact: true }).click();
+  check('its Spaces come over, and what can\'t is said last', await until(async () => {
+    const t = await said(arc, 'Arc · Personal');
+    return t.includes('2 Spaces: Home and Work') && t.includes('2 Favorites · 4 pinned tabs') && t.includes('3 open tabs') && t.trim().endsWith("Easels, notes and Arc's own pages can't come over");
+  }), await said(arc, 'Arc · Personal'));
+  const after2 = await dots();
+  check('the dots stay where they were as Continue comes', (await arc.getByRole('button', { name: 'Continue' }).isVisible()) && Math.abs(before2.x - after2.x) < 1 && Math.abs(before2.y - after2.y) < 1, JSON.stringify([before2, after2]));
+  await settle(w.page);
+  await w.page.screenshot({ path: path.join(lib.out, 'welcome-arc-came.png') });
+  const list = () => (read('workspaces.json') || { workspaces: [] }).workspaces;
+  check('they are the profile\'s workspaces, the first in Main\'s place', list().map((x) => x.name).join() === 'Home,Work' && list()[0].id === '', JSON.stringify(list()));
+  await arc.getByRole('button', { name: 'Continue' }).click();
+  check('the style is on Curve', await until(async () => (await arc.getByRole('radio', { name: 'Curve' }).isChecked()) && read('prefs.json')?.shell === 'arshell'));
+  // Curve's keys are Curve's alone: another style has Project B's, whose Cmd+T it knows.
+  await arc.getByRole('radio', { name: 'Tabs on the side' }).click();
+  check('the standard style has Project B\'s keys', await until(() => read('prefs.json')?.shell === 'pbshell' && read('keymap.json')?.follows === 'project-b'), JSON.stringify(read('keymap.json')));
+  await arc.getByRole('radio', { name: 'Curve' }).click();
+  check('and Curve\'s come back with it', await until(() => read('prefs.json')?.shell === 'arshell' && read('keymap.json')?.follows === 'arshell'), JSON.stringify(read('keymap.json')));
+  await arc.getByRole('button', { name: 'Continue' }).click();
+  check('with Curve\'s keys, and no workspaces to start with', await until(async () => (await arc.getByRole('radio', { name: 'Curve', exact: true }).isChecked()) && read('keymap.json')?.follows === 'arshell') &&
+    (await arc.getByRole('checkbox').count()) === 0 && (await arc.getByText('Your Spaces are here, as workspaces.').isVisible()));
+  const firstKey = await arc.getByRole('list', { name: 'Keys' }).getByRole('listitem').first().innerText();
+  check('New tab is the first key, Curve\'s own for it', /New tab\s*⌘T/.test(firstKey), firstKey);
+  const drawn = arc.locator('.picture .window');
+  check('the picture is Curve, open on their first Space, a dot for each', (await drawn.locator('.space').innerText()).trim() === 'Home' && (await drawn.locator('.dots b').count()) === 2 &&
+    (await arc.getByText('All workspaces').count()) === 0);
+  const card = await arc.locator('.picture .spaces .item').allInnerTexts();
+  check('and a card names their Spaces', card.map((t) => t.trim()).join() === 'Home,Work', JSON.stringify(card));
+  await settle(w.page);
+  await w.page.screenshot({ path: path.join(lib.out, 'welcome-arc-work.png') });
+  // Firefox's keys, once picked, stay whatever the style.
+  const follows = (name) => until(() => read('keymap.json')?.follows === name);
+  const style = async (name, shell) => {
+    await arc.getByRole('radio', { name }).click();
+    return until(() => read('prefs.json')?.shell === shell);
+  };
+  await arc.getByRole('radio', { name: 'Like Firefox' }).click();
+  await follows('firefox');
+  await arc.getByRole('button', { name: 'Back' }).click();
+  await style('Tabs on the side', 'pbshell');
+  await settle(w.page);
+  const left = read('keymap.json')?.follows;
+  await style('Curve', 'arshell');
+  await settle(w.page);
+  check('Like Firefox stays through another style and back', left === 'firefox' && read('keymap.json')?.follows === 'firefox', JSON.stringify([left, read('keymap.json')]));
+  await arc.getByRole('button', { name: 'Continue' }).click();
+  await arc.getByRole('radio', { name: 'Curve', exact: true }).click();
+  await follows('arshell');
+  await arc.getByRole('button', { name: 'Continue' }).click();
+  await until(() => arc.getByRole('heading', { name: 'Protection' }).isVisible());
+  check('and going on makes no others', list().length === 2, JSON.stringify(list()));
+  await arc.getByRole('button', { name: 'Skip setup' }).click();
+  await until(async () => (await lib.regions()).shell === 'arshell');
+  await settle(w.page);
+  await w.page.screenshot({ path: path.join(lib.out, 'arc-in-curve.png') });
+  await w.page.close();
+  await lib.stop();
+  fs.writeFileSync(path.join(lib.profile, 'prefs.json'), JSON.stringify({ ...read('prefs.json'), shell: 'pbshell' }));
+  await lib.start(['-skip-welcome', `-browsers=${path.join(lib.root, 'browserdata/testdata/arc')}`]);
+  w = await lib.openWindow(browser, { viewport: { width: 1280, height: 800 } });
+  await lib.fire('menu', 'app.settings');
+  await w.settings.locator('.nav [data-parts~="import"]').click();
+  const second = w.settings.getByRole('region', { name: 'Import' });
+  await second.getByRole('button', { name: 'From Arc' }).click();
+  await second.getByRole('radio', { name: /Studio/ }).check();
+  await second.getByRole('button', { name: 'Bring over', exact: true }).click();
+  check('Settings brings another profile\'s Spaces, and leaves the shell', await until(async () => (await said(second, 'Arc · Studio')).includes('1 Space: Space 1')) && list().length === 3 && read('prefs.json').shell === 'pbshell', JSON.stringify(list()));
+  check('those of one Arc profile share sign-ins, the other\'s have their own', list()[1].storage === 'main' && !list()[2].storage, JSON.stringify(list()));
+  // Deleting one of the two that share says the other keeps the sites' data.
+  await w.settings.locator('.nav [data-parts~="workspaces"]').click();
+  await w.settings.getByRole('button', { name: /Work/ }).last().click();
+  await w.settings.getByRole('menuitem', { name: 'Delete…' }).click();
+  check('deleting one that shares names the other', await until(() => w.settings.getByText('Its cookies and site data stay, as Home uses them too.').isVisible()), await w.settings.getByRole('dialog').innerText().catch(() => ''));
+  check('coming from Arc logged no errors', w.errors.length === 0, w.errors.join(' | '));
   await w.page.close();
   await browser.close();
   await lib.done();

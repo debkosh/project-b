@@ -3,22 +3,40 @@ package app_test
 import (
 	"encoding/json"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"projectb/timeline"
 )
 
 // Arc's Spaces come over as workspaces with their names and colours: on a new profile the
 // first takes Main's place. Each has the profile's Favorites, its pinned tabs as pins, those
 // in folders too, and its open tabs, which load nothing until shown. Brought again, nothing
-// comes twice. The other profile's Spaces come only with it.
+// comes twice. The other profile's Spaces come only with it. No name of theirs is in the log
+// (docs/logging.md).
 func TestArcsSpacesComeOver(t *testing.T) {
+	_, from := timeline.Since(^uint64(0) >> 1)
+	defer func() {
+		entries, _ := timeline.Since(from)
+		told := false
+		for _, e := range entries {
+			told = told || strings.Contains(e.Text, "favorites")
+			if m := regexp.MustCompile(`\b(Home|Work|News|Trips|Lisbon|Tracker|example)\b`).FindString(e.Text); m != "" {
+				t.Errorf("the log has %s: %s", m, e.Text)
+			}
+		}
+		if !told {
+			t.Error("the log doesn't say what came")
+		}
+	}()
 	home, _ := filepath.Abs("../../browserdata/testdata/arc")
 	p := startImports(t, home)
 	p.say(`{"t":"findBrowsers"}`)
 	arc := profilesOf(browserIn(t, next(t, p.got, "browsers")["browsers"].([]any), "arc"))
 	key := arc[0]["key"].(string)
-	if c := arc[0]["counts"].(map[string]any); c["spaces"] != 2.0 || c["pinned"] != 4.0 || c["open"] != 3.0 || c["favorites"] != 2.0 {
+	if c := arc[0]["counts"].(map[string]any); len(c["spaces"].([]any)) != 2 || c["pinned"] != 4.0 || c["open"] != 3.0 || c["favorites"] != 2.0 {
 		t.Fatalf("Arc · Personal holds %v", c)
 	}
 

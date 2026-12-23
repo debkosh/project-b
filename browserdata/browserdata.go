@@ -60,12 +60,12 @@ type Counts struct {
 	Extensions int `json:"extensions,omitempty"`
 	// Passwords is how many saved passwords of a site's it has, counted without unlocking.
 	Passwords int `json:"passwords,omitempty"`
-	// Spaces is how many Spaces an Arc profile has, with its Favorites, and the pinned and
+	// Spaces is the names of the Spaces an Arc profile has, with its Favorites, and the pinned and
 	// the open tabs in them all.
-	Spaces    int `json:"spaces,omitempty"`
-	Favorites int `json:"favorites,omitempty"`
-	Pinned    int `json:"pinned,omitempty"`
-	Open      int `json:"open,omitempty"`
+	Spaces    []string `json:"spaces,omitempty"`
+	Favorites int      `json:"favorites,omitempty"`
+	Pinned    int      `json:"pinned,omitempty"`
+	Open      int      `json:"open,omitempty"`
 }
 
 // goos is the system whose folders and keys are read: this one. The tests read a Mac's
@@ -275,8 +275,9 @@ func (p Profile) Counts() (Counts, error) {
 	var lerr error
 	c.Passwords, lerr = countLogins(p)
 	s, serr := p.Sidebar()
-	c.Spaces, c.Favorites = len(s.Spaces), len(s.Favorites)
+	c.Favorites = len(s.Favorites)
 	for _, sp := range s.Spaces {
+		c.Spaces = append(c.Spaces, sp.Name)
 		c.Pinned += len(Tabs(sp.Pinned))
 		c.Open += len(Tabs(sp.Open))
 	}

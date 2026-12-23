@@ -100,7 +100,10 @@ The mocks are drawn in [screenshots/onboarding/mocks.html](screenshots/onboardin
 1. **Welcome:** the splash ([mock](screenshots/onboarding/mock-d0s.png)), then the mark, the
    name, one line, Get started and Skip setup over a window that cycles through the colours
    ([mock](screenshots/onboarding/mock-d1.png)).
-2. **Bring your things over:** the import wizard ([mock](screenshots/onboarding/mock-i1.png)):
+2. **Which browser do you come from?** Since 2026-12-23 ([moving-from-arc.md](moving-from-arc.md))
+   the step asks this: one press on a browser goes on, I'm new here goes past, and Continue
+   comes once something is asked for. As first built it was Bring your things over, the
+   import wizard ([mock](screenshots/onboarding/mock-i1.png)):
    each browser found on the Mac, forks among them, and another browser's folder to choose;
    then a browser's profiles, each with what it holds, and what to bring: bookmarks (with
    their folders), history, extensions; then each ticked as it lands. Earlier, rows with
@@ -448,12 +451,12 @@ against Chrome for Testing 155 with one password saved on a local page):
 - **The wizard** (`shell/src/ui/ImportWizard.vue`) is the welcome's Bring your things over
   and Settings' Import. Which browser: each browser Go found, with its logo and its
   profiles' count, or what its one profile holds, and Another browser, which asks for its
-  profiles folder. A browser shows its profiles, the first picked, each with what it holds,
-  and what to bring, ticked but extensions; Choose a different folder… is there too. Import
+  profiles folder. A browser shows its profiles, a button each, the first picked, and what
+  to bring, a row each with how many, ticked but extensions. Bring over
   shows each kind, waiting, coming (a spinner; extensions say how many of how many), then
-  ticked with what came; then Import another. Safari asks for Full Disk Access first, and
+  ticked with what came; then Bring another profile, or Another browser. Safari asks for Full Disk Access first, and
   shows its profile once given. The welcome's step is always there on the desktop, as a
-  folder can be chosen with no browser found; its Continue goes on at any time.
+  folder can be chosen with no browser found.
   ([welcome](../build/e2e/welcome-bring.png), [brought](../build/e2e/welcome-brought.png),
   [Settings, a folder chosen](../build/e2e/settings-import.png))
 - **Nothing is kept.** No imports.json, no "brought over today": the wizard shows what an
@@ -501,7 +504,8 @@ against Chrome for Testing 155 with one password saved on a local page):
 - **How you work** ([shot](../build/e2e/welcome-work.png)) lists Personal ("Everyday
   browsing"), Work and Reading, each with its colour, Personal and Work ticked, and Add one…
   for a name of the person's own. Beside them, the standard shell's workspace menu with the
-  ticked ones. Continue sends `setWorkspaces`: the first ticked takes Main's place, renamed
+  ticked ones; with Curve chosen, Curve instead, the first at the top of its sidebar, all of
+  them as its dots, and a card over the dots with up to four of their names. Continue sends `setWorkspaces`: the first ticked takes Main's place, renamed
   and recoloured, while Main is as a new profile has it, and the rest are made. Back and
   Continue again undo what is no longer ticked: one the step made goes, and Main gets its
   name back when none is ticked. Skip setup makes none.
