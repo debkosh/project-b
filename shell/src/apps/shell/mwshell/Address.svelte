@@ -142,8 +142,9 @@
   // Each row's icon says its kind, so a typed list has no headings.
   const kindIcons = { tab: 'tab', history: 'history', bookmark: 'star', search: 'search', address: 'globe', closed: 'closed' };
   // The list from the field outwards: under a field on top, over one at the bottom with
-  // the first row nearest it.
-  const shown = $derived(top ? items : [...items].reverse());
+  // the first row nearest it, or, as suggestionsFromTop has it, from the screen's top down.
+  const fromTop = $derived(!top && !!app.prefs.suggestionsFromTop);
+  const shown = $derived(top || fromTop ? items : [...items].reverse());
 
   $effect(() => onedit(editing));
 
@@ -410,7 +411,7 @@
   {/if}
   {#if open}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="drop" class:below={top} style:height="{room}px" use:shell onmousedown={(e) => e.preventDefault()}>
+    <div class="drop" class:below={top} class:from-top={fromTop && !onPage} style:height="{room}px" use:shell onmousedown={(e) => e.preventDefault()}>
       {#if onPage}
         {#if top}{@render page()}{/if}
         {#if marks.length}{@render bookmarks()}{/if}
@@ -644,6 +645,10 @@
     bottom: auto;
     justify-content: flex-start;
     border-top: 0;
+  }
+
+  .drop.from-top {
+    justify-content: flex-start;
   }
 
   .suggestions {

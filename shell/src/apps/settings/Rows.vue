@@ -189,6 +189,19 @@ const layouts = [
     <Segmented label="Address bar" :options="positions" :model-value="state.addressBarPosition" @update:model-value="send({ t: 'setAddressBarPosition', text: $event })" />
   </Row>
 
+  <!-- Off, the best suggestion is the nearest to the bar at the foot (docs/settings.md). -->
+  <Row v-else-if="part === 'suggestionsFromTop'" v-slot="{ named }" tag="label" label="List suggestions from the top" hint="The best match is at the top, not next to the address bar">
+    <input
+      v-bind="named"
+      type="checkbox"
+      role="switch"
+      class="switch"
+      :checked="!!state.prefs.suggestionsFromTop"
+      :aria-checked="String(!!state.prefs.suggestionsFromTop)"
+      @change="setPref('suggestionsFromTop', $event.target.checked)"
+    />
+  </Row>
+
   <!-- Every shell's address bar shows the whole address at rest; on, only the site's name
        (docs/ux-guide.md, "The address at rest"). -->
   <Row v-else-if="part === 'addressSiteOnly'" v-slot="{ named }" tag="label" label="Show only the site's name" hint="The full address shows when you edit it">
