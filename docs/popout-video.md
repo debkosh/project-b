@@ -67,7 +67,8 @@ top frame would pass all of these, so what stops one is to be settled with the r
   them (from the sleeping tabs work). A tab has been left when it is gone from that list, still
   exists, is still in that window, and isn't its active tab.
 - The active tab can be off the list, where a shell draws over the page, as for a new tab. It
-  hasn't been left.
+  hasn't been left. If the person then goes to another tab it has, though it was already off the
+  list, so the active tab changing is checked as well.
 - A tab in a split that still shows hasn't been left. Neither has any tab when the person only
   switches windows.
 - A tab moved to another window drops out of the old layout before the new one lists it. It
