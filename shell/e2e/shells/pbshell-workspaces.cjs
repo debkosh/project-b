@@ -79,7 +79,8 @@ const WORK = '0a1b2c3d';
 
   // A tab's workspace is fixed: its menu opens the same address in another workspace.
   await until(async () => (await tabs.count()) === 5);
-  await tabs.first().click({ button: 'right' });
+  const inMain = (await regions()).tabs.find((t) => !t.workspace).id;
+  await ui.locator(`.sidebar [role=tab][data-tab="${inMain}"]`).click({ button: 'right' });
   const tabMenu = ui.locator('.ui-context-menu').first();
   await tabMenu.getByRole('menuitem', { name: 'Open in Workspace' }).click();
   await ui.locator('.ui-context-menu').nth(1).getByRole('menuitem', { name: 'Work', exact: true }).click();
