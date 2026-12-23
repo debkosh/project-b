@@ -1,22 +1,27 @@
 <script setup>
 import { paint } from '@/ui/hues.js';
 import { computed, ref, watch } from 'vue';
-import { openPin, send, state, tabLabel, unpin, workspaceOf } from '@/sdk/vue.js';
+import { closePinFolder, openPin, pinIndent, send, state, tabLabel, unpin, workspaceOf } from '@/sdk/vue.js';
 import { shown } from '@/keys.js';
 import { vTabInView } from '@/ui/tabInView.js';
 import { entries, groupLabel } from './groups.js';
 import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
+import { named, naming } from './pins.js';
 import { toNewTab, view, waiting, workspaces } from './state.js';
 import SidebarBookmarks from './SidebarBookmarks.vue';
 import WorkspaceButton from './WorkspaceButton.vue';
 
-// The list, flat: the pins and a rule under them, then a group's header and its tabs,
+// The list, flat: the pins with their folders and a rule under them, then a group's header and its tabs,
 // which carry the group for their rule.
-const key = (r) => (r.pinsEnd ? 'pins-end' : r.header ? 'g' + r.header.id : r.tab ? r.tab.id : 'p' + r.pin.id);
+const key = (r) => (r.pinsEnd ? 'pins-end' : r.empty ? r.empty : r.folder ? 'p' + r.folder.id : r.header ? 'g' + r.header.id : r.tab ? r.tab.id : 'p' + r.pin.id);
 const rows = computed(() =>
-  entries(state, view.workspace).flatMap((e) => (e.group ? [{ header: e.group }, ...e.tabs.map((tab) => ({ tab, group: e.group }))] : [e])),
+  entries(state, view.workspace, true).flatMap((e) => (e.group ? [{ header: e.group }, ...e.tabs.map((tab) => ({ tab, group: e.group }))] : [e])),
 );
+const folderPath = 'M2.5 5a1.5 1.5 0 0 1 1.5-1.5h2.5l1.5 1.5h4A1.5 1.5 0 0 1 13.5 6.5V11A1.5 1.5 0 0 1 12 12.5H4A1.5 1.5 0 0 1 2.5 11Z';
+const inset = (r) => (r.depth ? { paddingLeft: `${10 + pinIndent(r.depth, 12)}px` } : null);
+const isNaming = (r) => naming.value && (r.folder || r.pin)?.id === naming.value;
+const vName = { mounted: (box) => (box.focus(), box.select()) };
 
 // The active tab is kept in view (ui/tabInView.js), also as the sidebar opens or another
 // workspace's tabs are listed: each draws the list anew.
@@ -37,10 +42,50 @@ watch(() => view.sidebar, (on) => on && opened.value++);
       <div :key="`${view.workspace} ${opened}`" v-tab-in-view class="tabs" role="tablist" aria-label="Open tabs">
         <template v-for="r in rows" :key="key(r)">
         <div v-if="r.pinsEnd" class="pins-end" role="separator"></div>
-        <!-- A pin with no tab here: muted, as a tab not loaded; a press opens its tab, and its
-             × unpins it. -->
+        <div v-else-if="r.empty" class="row empty" :style="inset(r)"><span class="icon"></span><span class="title muted">Empty</span></div>
+        <!-- A pin or a folder being named: Return or leaving the box keeps what is typed,
+             Escape the name it had. -->
+        <div v-else-if="isNaming(r)" class="row naming" :data-pin="r.pin?.id" :data-pin-folder="r.folder?.id" :style="inset(r)">
+          <span class="icon">
+            <svg v-if="r.folder" class="folder-icon" viewBox="0 0 16 16"><path :d="folderPath" /></svg>
+            <img v-else-if="(r.tab || r.pin).favicon" :src="(r.tab || r.pin).favicon" alt="" width="16" height="16" />
+          </span>
+          <input
+            v-name
+            type="text"
+            aria-label="Name"
+            maxlength="200"
+            :value="(r.folder || r.pin).title"
+            @keydown.enter="named(r.folder || r.pin, $event.target.value)"
+            @keydown.esc="naming = ''"
+            @blur="named(r.folder || r.pin, $event.target.value)"
+          />
+        </div>
+        <!-- A folder of pins: a plain icon where a group has its colour; a press opens or
+             closes it. -->
+        <button
+          v-else-if="r.folder"
+          type="button"
+          class="row"
+          :data-pin-folder="r.folder.id"
+          :style="inset(r)"
+          :aria-expanded="!r.folder.closed"
+          :title="r.folder.title"
+          @click="closePinFolder(r.folder.id, !r.folder.closed)"
+          @contextmenu="openMenu('pin', r.folder.id, $event)"
+          @keydown.shift.f10="openMenu('pin', r.folder.id, $event)"
+        >
+          <span class="icon"><svg class="folder-icon" viewBox="0 0 16 16"><path :d="folderPath" /></svg></span>
+          <span class="title">{{ r.folder.title }}</span>
+          <span class="chevron" :class="{ collapsed: r.folder.closed }" aria-hidden="true"></span>
+        </button>
+        <!-- A pin with no tab here, a place like the others; a press opens its tab, and its ×
+             unpins it. -->
         <div
           v-else-if="r.pin && !r.tab"
+          :style="inset(r)"
+          @contextmenu="openMenu('pin', r.pin.id, $event)"
+          @keydown.shift.f10="openMenu('pin', r.pin.id, $event)"
           class="row tab pin-closed"
           role="button"
           tabindex="0"
@@ -52,7 +97,7 @@ watch(() => view.sidebar, (on) => on && opened.value++);
           <span class="icon">
             <img v-if="r.pin.favicon" :src="r.pin.favicon" alt="" width="16" height="16" />
           </span>
-          <span class="title muted">{{ r.pin.title || r.pin.url }}</span>
+          <span class="title">{{ r.pin.title || r.pin.url }}</span>
           <button class="close" type="button" :aria-label="`Unpin ${r.pin.title || r.pin.url}`" title="Unpin" @click.stop="unpin(r.pin.id)">
             <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68"/></svg>
           </button>
@@ -76,9 +121,10 @@ watch(() => view.sidebar, (on) => on && opened.value++);
           v-else
           class="row tab"
           :class="[{ active: r.tab.id === state.active, grouped: r.group, pinned: r.pin }, dropClass(r.tab.id)]"
-          :style="r.group ? { '--group': paint(r.group.color) } : null"
+          :style="r.group ? { '--group': paint(r.group.color) } : inset(r)"
           role="tab"
           :data-tab="r.tab.id"
+          :data-pin="r.pin?.id"
           tabindex="0"
           :aria-selected="r.tab.id === state.active"
           @click="send({ t: 'activateTab', id: r.tab.id })"
@@ -96,7 +142,7 @@ watch(() => view.sidebar, (on) => on && opened.value++);
           <span class="icon">
             <img v-if="r.tab.favicon" :src="r.tab.favicon" alt="" width="16" height="16" />
           </span>
-          <span class="title" :class="{ muted: !r.tab.title }">{{ tabLabel(r.tab) }}</span>
+          <span class="title" :class="{ muted: !r.tab.title && !r.pin?.named }">{{ r.pin?.named ? r.pin.title : tabLabel(r.tab) }}</span>
           <span v-if="waiting(r.tab)" class="waiting" role="img" aria-label="Waiting for an answer" title="Waiting for an answer"></span>
           <span v-else-if="workspaceOf(r.tab)" class="workspace" role="img" :aria-label="`In ${workspaceOf(r.tab).name}`" :title="workspaceOf(r.tab).name" :style="{ background: paint(workspaceOf(r.tab).color) }"></span>
           <button class="close" type="button" :aria-label="`Close ${tabLabel(r.tab)}`" @click.stop="send({ t: 'closeTab', id: r.tab.id })">
@@ -208,6 +254,37 @@ watch(() => view.sidebar, (on) => on && opened.value++);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.folder-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--icon);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.row.empty {
+  cursor: default;
+}
+
+.row.empty:hover {
+  background: none;
+}
+
+.naming input {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
 }
 
 .pins-end {

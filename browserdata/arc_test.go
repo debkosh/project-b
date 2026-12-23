@@ -26,7 +26,7 @@ func TestArcSidebar(t *testing.T) {
 		Spaces: []Space{{
 			ID: "S1", Name: "Home", Emoji: "🏡", Color: "#3399ff",
 			Pinned: []Bookmark{
-				{Title: "News", URL: "https://news.example.org/"},
+				{Title: "News", URL: "https://news.example.org/", Named: true}, // the person's name for it
 				{Title: "Trips", Children: []Bookmark{
 					{Title: "Maps", URL: "https://maps.example.com/"},
 					{Title: "Lisbon", Children: []Bookmark{{Title: "Hotel", URL: "https://hotel.example.com/lisbon"}}},

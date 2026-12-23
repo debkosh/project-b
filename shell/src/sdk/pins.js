@@ -19,3 +19,82 @@ export function unpin(pin) {
 export function openPin(pin) {
   send({ t: 'openPin', pin });
 }
+
+// renamePin gives a pin or a folder a name of the person's.
+export function renamePin(pin, text) {
+  send({ t: 'renamePin', pin, text });
+}
+
+// movePin puts a pin, or a folder with what is in it, into a folder, or at the top level
+// for "": before another row there, or last for "".
+export function movePin(pin, folder, before = '') {
+  send({ t: 'movePin', pin, folder, before });
+}
+
+// newPinFolder makes a folder round a pin, in its place, or last inside another folder.
+export function newPinFolder({ pin = '', folder = '' }) {
+  send({ t: 'newPinFolder', pin, folder });
+}
+
+export function closePinFolder(pin, closed) {
+  send({ t: 'closePinFolder', pin, closed });
+}
+
+// removePinFolder removes a folder; what is in it moves out to where it was.
+export function removePinFolder(pin) {
+  send({ t: 'removePinFolder', pin });
+}
+
+// pinRows is the rows a list shows for one workspace's pins, in order: {key, pin, depth}
+// for a pin or a folder, and {key, empty, depth} under an open folder with nothing in it.
+// What is in a closed folder is left out, but for the pin isActive says the person is on,
+// which shows right under it.
+export function pinRows(pins, isActive) {
+  const at = new Map();
+  const full = new Set(pins.map((p) => p.folder));
+  const rows = [];
+  for (const pin of pins) {
+    const up = at.get(pin.folder);
+    const depth = up ? up.depth + 1 : 0;
+    const under = up?.under || (up?.closed ? up : null); // the outermost closed folder it is in
+    at.set(pin.id, { depth, under, closed: pin.closed });
+    if (under) {
+      if (!pin.isFolder && isActive(pin)) rows.push({ key: pin.id, pin, depth: under.depth + 1 });
+      continue;
+    }
+    rows.push({ key: pin.id, pin, depth });
+    if (pin.isFolder && !pin.closed && !full.has(pin.id)) rows.push({ key: pin.id + '-empty', empty: true, depth: depth + 1 });
+  }
+  return rows;
+}
+
+// pinIndent is how far in a row at depth sits, a level being step pixels: past three levels
+// they are 8, so a name keeps some room.
+export const pinIndent = (depth, step) => step * Math.min(depth, 3) + 8 * Math.max(0, depth - 3);
+
+// pinItems is what a pin's menu has of its name and folder, each {label, run} or with items
+// of its own; name(id) starts naming a row and newFolder(where) makes a folder to name.
+// pins is its workspace's.
+export function pinItems(pin, pins, name, newFolder) {
+  const path = (f) => {
+    const up = pins.find((p) => p.id === f.folder);
+    return (up ? path(up) + ' › ' : '') + f.title;
+  };
+  const folders = pins.filter((p) => p.isFolder && p.id !== pin.folder).map((f) => ({ label: path(f), run: () => movePin(pin.id, f.id) }));
+  if (pin.folder) folders.unshift({ label: 'Top Level', run: () => movePin(pin.id, '') });
+  return [
+    { label: 'Rename…', run: () => name(pin.id) },
+    { label: 'New Folder with This', run: () => newFolder({ pin: pin.id }) },
+    ...(folders.length ? [{ label: 'Move to Folder', items: folders }] : []),
+  ];
+}
+
+// pinFolderItems is a folder's menu.
+export function pinFolderItems(folder, name, newFolder) {
+  return [
+    { label: 'Rename…', run: () => name(folder.id) },
+    { label: 'New Folder Inside', run: () => newFolder({ folder: folder.id }) },
+    { separator: true },
+    { label: 'Remove Folder', run: () => removePinFolder(folder.id) },
+  ];
+}

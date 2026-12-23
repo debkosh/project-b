@@ -9,7 +9,7 @@
 //   is its id (docs/windows.md, "Pinned tabs").
 // - A split is this window's own data: tabs shown side by side, naming tabs by id.
 
-import { activeTab, saveData, saveProfileData, send, state as go } from '@/sdk/svelte.svelte.js';
+import { activeTab, closePinFolder, newPinFolder, saveData, saveProfileData, send, state as go } from '@/sdk/svelte.svelte.js';
 import { hostName } from '@/names.js';
 
 const MAX_FAVORITES = 12;
@@ -140,6 +140,26 @@ export function pins(id = spaceId()) {
 // pinnedTabs is the ids of this window's tabs open for pins.
 export function pinnedTabs() {
   return new Set(go.tabs.filter((t) => t.pin).map((t) => t.id));
+}
+
+// namePin turns a pin's or a folder's row into a box with its name; a folder just made is
+// named at once, when Go lists it (newFolder keeps the ids there were).
+export function namePin(id) {
+  ui.naming = id;
+}
+
+let before = null;
+export function newFolder(where) {
+  before = new Set(go.pins.map((p) => p.id));
+  if (where.folder) closePinFolder(where.folder, false);
+  newPinFolder(where);
+}
+
+export function nameNewFolder(list) {
+  const made = before && list.find((p) => p.isFolder && !before.has(p.id));
+  if (!made) return;
+  before = null;
+  ui.naming = made.id;
 }
 
 export const isPinned = (tab) => !!tab.pin;

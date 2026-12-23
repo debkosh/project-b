@@ -348,7 +348,7 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await arc.getByRole('button', { name: 'Bring over', exact: true }).click();
   check('its Spaces come over, and what can\'t is said last', await until(async () => {
     const t = await said(arc, 'Arc · Personal');
-    return t.includes('2 Spaces: Home and Work') && t.includes('2 Favorites · 4 pinned tabs') && t.includes('3 open tabs') && t.includes('2 items left in Arc') && t.trim().endsWith("Such as easels, notes and Arc's own pages");
+    return t.includes('2 Spaces: Home and Work') && t.includes('2 Favorites · 4 pinned tabs in 2 folders') && t.includes('3 open tabs') && t.includes('2 items left in Arc') && t.trim().endsWith("Such as easels, notes and Arc's own pages");
   }), await said(arc, 'Arc · Personal'));
   const after2 = await dots();
   check('the dots stay where they were as Continue comes', (await arc.getByRole('button', { name: 'Continue' }).isVisible()) && Math.abs(before2.x - after2.x) < 1 && Math.abs(before2.y - after2.y) < 1, JSON.stringify([before2, after2]));
@@ -400,6 +400,7 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await until(async () => (await lib.regions()).shell === 'arshell');
   await settle(w.page);
   await w.page.screenshot({ path: path.join(lib.out, 'arc-in-curve.png') });
+  check('its folders of pinned tabs are there, one in the other', JSON.stringify(await w.ui.locator('[data-pin-folder]').allInnerTexts()) === JSON.stringify(['Trips', 'Lisbon']), JSON.stringify(await w.ui.locator('[data-pin-folder]').allInnerTexts()));
   await w.page.close();
   await lib.stop();
   fs.writeFileSync(path.join(lib.profile, 'prefs.json'), JSON.stringify({ ...read('prefs.json'), shell: 'pbshell' }));

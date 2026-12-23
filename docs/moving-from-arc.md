@@ -25,7 +25,7 @@ their Favorites, pinned tabs, folders and open tabs, are here in Curve.
 | Space's emoji | nothing | no icon on a workspace |
 | Favorites, one set per Arc profile | Curve's Favorites, in each Space of that profile; ours hold 12, and any more come as pins | there, per Space |
 | Pinned tab, with the name given to it | a pin | there |
-| Folder of pinned tabs, folders inside | a folder of pins | to build: a pin is in no folder yet |
+| Folder of pinned tabs, folders inside | a folder of pins | there |
 | Open tab | a tab that loads when first shown | there, as a restored session's |
 | Split view | its tabs, one after another | |
 | Easels, Notes, Arc's own pages | not brought; the wizard says how many | |
@@ -78,8 +78,7 @@ By the owner, 2026-12-23, through the orchestrator:
 - **Spaces brought from one Arc profile share sign-ins here.** Every other workspace keeps
   its own, as decided on 2026-11-14. He knows that signing out of a site, or clearing its
   data, in one shared Space does it in the others.
-- **Pinned tabs can go in folders,** with folders inside folders, in Curve and Standard. The
-  import may go out before them: a folder's tabs then come as pins, one after another.
+- **Pinned tabs can go in folders,** with folders inside folders, in Curve and Standard.
 - **Open tabs come too,** asleep until opened (the orchestrator's call).
 
 - **The pages as drawn,** 2026-12-23: the first question, what to bring, what came, and Curve
@@ -91,10 +90,9 @@ an open tab not loaded has the sleeping look. No emoji on a Space yet.
 ## Building it
 
 1. The reader. Built.
-2. Pins in folders (`core/pins`), drawn by Curve and Standard.
+2. Pins in folders (`core/pins`), drawn by Curve and Standard. Built, but for dragging.
 3. A workspace that can use another's storage. Built ([workspaces.md](workspaces.md)).
-4. Bringing it over: `core/app/import_spaces.go`, with pins in no folder yet, the wizard's
-   Spaces row and the welcome's changes. Built.
+4. Bringing it over: `core/app/import_spaces.go`, the wizard's Spaces row and the welcome's changes. Built.
 5. `Arc Data Export.md` in Settings' From a file.
 
 Checking it on a real Arc's file, his with his yes or a volunteer's, comes before release.

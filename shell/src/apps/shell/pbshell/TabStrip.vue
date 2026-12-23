@@ -92,7 +92,7 @@ function wheel(e) {
       @dragend="dragEnd"
     >
       <img v-if="it.tab.favicon" class="icon" :src="it.tab.favicon" alt="" width="16" height="16" />
-      <span class="title">{{ tabLabel(it.tab) }}</span>
+      <span class="title">{{ it.pin?.named ? it.pin.title : tabLabel(it.tab) }}</span>
       <span v-if="waiting(it.tab)" class="waiting" role="img" aria-label="Waiting for an answer" title="Waiting for an answer"></span>
       <span v-else-if="workspaceOf(it.tab)" class="workspace" role="img" :aria-label="`In ${workspaceOf(it.tab).name}`" :title="workspaceOf(it.tab).name" :style="{ background: paint(workspaceOf(it.tab).color) }"></span>
       <button class="close" type="button" :aria-label="`Close ${tabLabel(it.tab)}`" @click.stop="send({ t: 'closeTab', id: it.tab.id })">

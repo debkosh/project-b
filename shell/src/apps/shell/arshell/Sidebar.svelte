@@ -1,7 +1,7 @@
 <script>
   import WindowButtons from '@/ui/WindowButtons.svelte';
   import { extensionsBuilt } from '@extensions';
-  import { activeTab, controlSpace, drag, openPin, send, shell, state, tabLabel, unpin } from '@/sdk/svelte.svelte.js';
+  import { activeTab, closePinFolder, controlSpace, drag, openPin, pinIndent, pinRows, renamePin, send, shell, state, tabLabel, unpin } from '@/sdk/svelte.svelte.js';
   import { siteMark } from '@/sdk/sites.js';
   import { shownAddress, shownParts } from '@/names.js';
   import AddressShown from '@/ui/AddressShown.svelte';
@@ -12,7 +12,7 @@
   import PasswordKey from './PasswordKey.svelte';
   import Nav from './Nav.svelte';
   import TabRow from './TabRow.svelte';
-  import { favoriteMenu, folderMenu, newSpace, pinMenu, spaceMenu, tabMenu } from './menus.js';
+  import { favoriteMenu, folderMenu, newSpace, pinFolderMenu, pinMenu, spaceMenu, tabMenu } from './menus.js';
   import { paint } from '@/ui/hues.js';
   import { tabInView } from '@/ui/tabInView.js';
   import * as g from './arshell.svelte.js';
@@ -39,6 +39,20 @@
   const space = $derived(g.space());
   const favorites = $derived(g.favorites());
   const pins = $derived(g.pins());
+  const rows = $derived(pinRows(pins, (p) => p.tab?.id === state.active));
+  $effect(() => g.nameNewFolder(state.pins));
+
+  // A name typed over a pin's or a folder's: Return or leaving the box keeps it, Escape the
+  // old one.
+  function named(pin, text) {
+    if (g.ui.naming !== pin.id) return;
+    g.ui.naming = null;
+    if (text.trim() && text.trim() !== pin.title) renamePin(pin.id, text);
+  }
+  function focusAll(box) {
+    box.focus();
+    box.select();
+  }
   const entries = $derived(g.listing());
   let menuButton;
 
@@ -171,11 +185,48 @@
   </div>
 
   <div class="list" use:tabInView role="tablist" aria-label="Tabs in {space.name}" aria-orientation="vertical">
-    {#each pins as p (p.id)}
-      {#if p.tab}
-        <div class="pinned"><TabRow tab={p.tab} /></div>
+    {#each rows as r (r.key)}
+      {@const p = r.pin}
+      {@const inset = pinIndent(r.depth, 20)}
+      {#if r.empty}
+        <div class="g-row empty" style:padding-left="{8 + inset}px">Empty</div>
+      {:else if g.ui.naming === p.id}
+        <div class="g-row naming" data-pin={p.isFolder ? undefined : p.id} data-pin-folder={p.isFolder ? p.id : undefined} style:padding-left="{(p.isFolder ? 4 : 8) + inset}px">
+          {#if p.isFolder}
+            <span class="chevron"><Icon name={p.closed ? 'chevronRight' : 'chevronDown'} size={14} /></span>
+            <span class="folder-icon"><Icon name="folder" /></span>
+          {:else}<Favicon tab={p.tab || p} />{/if}
+          <input
+            use:focusAll
+            type="text"
+            aria-label="Name"
+            maxlength="200"
+            value={p.title}
+            onkeydown={(e) => {
+              if (e.key === 'Enter') named(p, e.currentTarget.value);
+              else if (e.key === 'Escape') g.ui.naming = null;
+            }}
+            onblur={(e) => named(p, e.currentTarget.value)}
+          />
+        </div>
+      {:else if p.isFolder}
+        <button
+          class="g-row folder"
+          data-pin-folder={p.id}
+          style:padding-left="{4 + inset}px"
+          aria-expanded={!p.closed}
+          title={p.title}
+          onclick={() => closePinFolder(p.id, !p.closed)}
+          oncontextmenu={(e) => openMenu(e, p.title, pinFolderMenu(p))}
+        >
+          <span class="chevron"><Icon name={p.closed ? 'chevronRight' : 'chevronDown'} size={14} /></span>
+          <span class="folder-icon"><Icon name="folder" /></span>
+          <span class="label">{p.title}</span>
+        </button>
+      {:else if p.tab}
+        <div class="pinned" data-pin={p.id}><TabRow tab={p.tab} depth={r.depth} name={p.named ? p.title : ''} /></div>
       {:else}
-        <div class="g-row unloaded" role="button" tabindex="0" title={p.title || p.url} onclick={() => openPin(p.id)} onkeydown={(e) => e.key === 'Enter' && openPin(p.id)} oncontextmenu={(e) => openMenu(e, p.title || p.url, pinMenu(p))}>
+        <div class="g-row unloaded" data-pin={p.id} style:padding-left="{8 + inset}px" role="button" tabindex="0" title={p.title || p.url} onclick={() => openPin(p.id)} onkeydown={(e) => e.key === 'Enter' && openPin(p.id)} oncontextmenu={(e) => openMenu(e, p.title || p.url, pinMenu(p))}>
           <Favicon tab={p} />
           <span class="label">{p.title || p.url}</span>
           <button class="g-icon x" aria-label="Unpin {p.title || p.url}" title="Unpin" onclick={(e) => (e.stopPropagation(), unpin(p.id))}><Icon name="close" size={14} /></button>
@@ -398,8 +449,26 @@
     flex: none;
   }
 
-  .unloaded {
+  .empty {
     color: var(--g-ink-muted);
+  }
+
+  .empty:hover {
+    background: none;
+  }
+
+  .naming input {
+    flex: 1;
+    min-width: 0;
+    height: 24px;
+    margin-left: -6px;
+    padding: 0 5px;
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    outline: none;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
   }
 
   .unloaded:not(:hover, :focus-within) .x {
@@ -432,13 +501,13 @@
     background: linear-gradient(var(--g-row-hover), var(--g-row-hover)), var(--g-frame);
   }
 
-  .folder .chevron,
-  .folder .folder-icon {
+  .chevron,
+  .folder-icon {
     display: grid;
     place-items: center;
   }
 
-  .folder .chevron {
+  .chevron {
     color: var(--g-icon);
     width: 16px;
   }

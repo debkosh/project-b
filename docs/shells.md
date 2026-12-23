@@ -103,7 +103,7 @@ of it.
 | `@/sdk/sites.js` | A site's settings ([daily-driver.md](daily-driver.md#permissions)): the permission prompts, `promptFor(state, tab)`, `answerPermission(prompt, choice)`, and the words `permissionHost(prompt)` and `permissionAsk(prompt)`; `hasSite(tab)` and `openSiteSettings()`; and `siteMark(tab)`, the word the site control says before Site settings: Dangerous for a tab with a `danger`, Not secure for one whose `connection` isn't secure, `''` for neither. `@/ui/PermissionPrompt.vue` draws a prompt in the design system's look. |
 | `@/sdk/notice.js` | A tab's notice, `tab.notice`: `runNotice(tab, action)`. `@/ui/PageNotice.vue` draws one in the design system's look. |
 | `@/sdk/menu.js` | The shell's own menu, `state.menu`: `requestMenu()` as it opens, and `runMenuItem(item)` ([menus-shortcuts.md](menus-shortcuts.md#the-shells-menu)). Both adapters give them too. |
-| `@/sdk/pins.js` | What a shell sends about `state.pins`, the profile's pinned tabs, and each tab's `pin`: `pinTab(id)`, `unpin(pin)` and `openPin(pin)` ([windows.md](windows.md#pinned-tabs)). Both adapters give them too. |
+| `@/sdk/pins.js` | What a shell sends about `state.pins`, the profile's pinned tabs, and each tab's `pin`: `pinTab(id)`, `unpin(pin)`, `openPin(pin)`, `renamePin`, `movePin`, and for their folders `newPinFolder`, `closePinFolder` and `removePinFolder` ([windows.md](windows.md#pinned-tabs)); and what a list of them needs: `pinRows`, the rows to draw, `pinIndent`, and `pinItems` and `pinFolderItems`, their menus' items. Both adapters give them too. |
 | `@/sdk/extensions.js` | What a shell sends about extensions: `pressExtension(id, el)`, `pinExtension(id, on)`, `manageExtensions()`, `answerExtensionPrompt(on)`. |
 | `@/sdk/controls.js` | `controls`: the one selector for what a control is, something the user presses or types in (buttons, links with an address, fields, selects, text areas, `role="tab"` and `role="button"`, anything with a `tabindex`). The SDK finds a drag bar's controls by it, and the check reads it for rule 6. |
 | `@/sdk/vue.js` | The Vue adapter: `state`, a reactive copy that follows the SDK's; `activeTab` and `controlSpace` as computeds; `workspaceOf(tab)` and `keyLabel(action)`; `connect(handlers)`, which waits for Vue's `nextTick`; the directives `v-shell`, `v-drag` and `v-page="tab.id"`; and `send`, `saveData`, `focusPage`, `setFrame`, `tabLabel`, `isNewTab`. |
@@ -143,7 +143,7 @@ gives the page the same two.
 | `controls` | `controls`, `cornerRadius` | The native window buttons moved, or full screen |
 | `keys` | `keys`: the key each action shows, by action id | The keymap changed |
 | `workspaces` | `workspaces`: id, name and colour of each | The list changed |
-| `pins` | `pins`: the profile's pins, each `{id, workspace, url, title, favicon}`, in their order | A pin was made or removed |
+| `pins` | `pins`: the profile's pins, each `{id, workspace, url, title, favicon, folder, named, isFolder, closed}`, in their order, folders of them among them | A pin or a folder was made, named, moved, opened, closed or removed |
 | `menu` | `menu`: the menu bar's menus for this window, each item `{title, action, enabled, checked}`, `{separator}` or `{title, items}` | The shell asked, with `menu` |
 | `update` | `update`: what the updater is doing | It changed |
 | `crashLog` | `crashLog`, `crashReport` | The notice of the last run's crash was closed |
@@ -233,7 +233,10 @@ site they don't name. The snapshot also has `running` (the version), `platform`
   no other workspace has, whatever its case, and never deleting the last. A shell names
   the workspace by `workspace`, as `newTab` does, where the settings page says `id`.
 - `pins` is every pin of the profile, in every workspace, `{id, workspace, url, title,
-  favicon}`, the title and icon its tab had when pinned. Every window hears the same list;
+  favicon}`, the title and icon its tab had when pinned; `named` when the title is a name the
+  person gave it, to show in place of its tab's. A row with `isFolder` is a folder of pins, its
+  name in `title` and `closed` when shut; what is in a folder has its id in `folder` and comes
+  straight after it. Every window hears the same list;
   a pin is open in a window when one of its tabs has its id in `pin`, and has no tab after
   a restart, or once its tab closed, until `openPin`. Go has no rule that a shell draw
   them: one that draws none still lists the pinned tabs first ([windows.md](windows.md#pinned-tabs)).
@@ -263,9 +266,14 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `editWorkspace` | `workspace`, `text`, `color` | Renames and recolours a workspace together; a name refused changes neither |
 | `moveWorkspace` | `workspace`, `by`: -1 or 1 | Moves a workspace one place up or down the list |
 | `deleteWorkspace` | `workspace` | Deletes a workspace: Go takes it out of the list, closes its tabs in every window, a window whose every tab was in it staying open with none, and erases its storage. The last one is refused |
-| `pinTab` | `id` | Pins a web tab with an address: a pin of it at the end of its workspace's pins, with the tab open for it, which goes among the window's pinned tabs and out of its group. A tab of ours, or one with no address yet, isn't pinned |
+| `pinTab` | `id`, optional `folder` and `before` | Pins a web tab with an address: a pin of it at the end of its workspace's pins, with the tab open for it, which goes among the window's pinned tabs and out of its group. With `folder` or `before`, it goes there, as `movePin` has it. A tab of ours, or one with no address yet, isn't pinned |
 | `unpin` | `pin`: a pin's id | Removes the pin. A tab open for it stays, as an ordinary tab first after the pinned ones |
 | `openPin` | `pin` | Shows this window's tab for the pin, or opens one for it in its workspace and at its address, in its place among the pinned tabs |
+| `renamePin` | `pin`, `text` | Names a pin or a folder; an empty name changes nothing |
+| `movePin` | `pin`, `folder`, `before` | Moves a pin, or a folder with what is in it, into a folder, or to the top level for `""`: before that row there, or last for `""`. A folder going into itself, or anything into another workspace, is refused |
+| `newPinFolder` | `pin`, or `folder` | Makes a folder, New Folder, round that pin in its place, or last inside that folder |
+| `closePinFolder` | `pin`: a folder's id, `closed` | Closes a folder of pins, or opens it |
+| `removePinFolder` | `pin`: a folder's id | Removes the folder; what is in it moves out to where it was |
 | `createGroup` | `ids`, optional `name` and `color` | Makes a group of the tabs: the first's window and workspace, and the rest that share them |
 | `addToGroup`, `removeFromGroup` | `id`, and `group` to add to | Puts a tab in a group, or takes it out |
 | `editGroup` | `group`, and any of `name`, `color`, `collapsed` | Changes what is sent |

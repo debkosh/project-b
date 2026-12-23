@@ -1,7 +1,7 @@
 // The menus Curve's rows open, each a list of items: {label, run, action} where action is
 // the id whose key the item shows, or {separator: true}. Curve's Menu draws them.
 
-import { activeTab, openPin, pinTab, send, state, unpin } from '@/sdk/svelte.svelte.js';
+import { activeTab, openPin, pinFolderItems, pinItems, pinTab, send, state, unpin } from '@/sdk/svelte.svelte.js';
 import { next } from '@/ui/hues.js';
 import * as g from './arshell.svelte.js';
 
@@ -12,7 +12,7 @@ export function tabMenu(tab) {
   const pinned = g.isPinned(tab);
   // Go pins a web tab with an address; a pinned tab leaves its split once Go lists it so
   // (fitSplits).
-  if (pinned) items.push({ label: 'Unpin Tab', run: () => unpin(tab.pin), action: 'tab.pin' });
+  if (pinned) items.push(...pinChoices(state.pins.find((p) => p.id === tab.pin)), { label: 'Unpin Tab', run: () => unpin(tab.pin), action: 'tab.pin' });
   else if (tab.url && !tab.page) items.push({ label: 'Pin Tab', run: () => pinTab(tab.id), action: 'tab.pin' });
   if (tab.url) {
     items.push(
@@ -104,9 +104,17 @@ export function favoriteMenu(fav) {
   ];
 }
 
+// pinChoices is what a pin's menu has of its name and folder.
+function pinChoices(pin) {
+  return pin ? pinItems(pin, g.pins(pin.workspace), g.namePin, g.newFolder) : [];
+}
+
+export const pinFolderMenu = (folder) => pinFolderItems(folder, g.namePin, g.newFolder);
+
 export function pinMenu(entry) {
   return [
     { label: 'Open', run: () => openPin(entry.id) },
+    ...pinChoices(entry),
     { label: 'Copy Address', run: () => copy(entry.url) },
     sep,
     { label: 'Unpin', run: () => unpin(entry.id) },
