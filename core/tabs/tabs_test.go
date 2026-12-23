@@ -917,14 +917,21 @@ func TestAnAddressFromAnotherAppOpensAtNewTabsEnd(t *testing.T) {
 			t.Fatalf("first=%v: an extension's tab: %v", first, order(m, 1))
 		}
 	}
-	m := oneWindow(&fakeEngine{})
-	m.NewTabsFirst(1, true)
-	a, b := m.CreateIn(1, ""), m.CreateIn(1, "")
-	g := m.CreateGroup([]engine.TabID{a, b}, "", "")
-	m.Activate(a)
-	m.Open("https://x.test/")
-	if x, _ := m.Get(m.ActiveIn(1)); g == "" || x.Group != "" || order(m, 1)[0] != x.ID {
-		t.Fatalf("from a group's tab: %+v, order %v", x, order(m, 1))
+	// With a group's tab in front it joins no group, at either end; on a phone it does.
+	for _, c := range []struct {
+		first, phone bool
+		at           int
+	}{{true, false, 0}, {false, false, 2}, {false, true, 2}} {
+		m := oneWindow(&fakeEngine{})
+		m.SetPhone(func() bool { return c.phone })
+		m.NewTabsFirst(1, c.first)
+		a, b := m.CreateIn(1, m.workspaces.First()), m.CreateIn(1, m.workspaces.First())
+		g := m.CreateGroup([]engine.TabID{a, b}, "", "")
+		m.Activate(a)
+		m.Open("https://x.test/")
+		if x, _ := m.Get(m.ActiveIn(1)); g == "" || (x.Group == g) != c.phone || order(m, 1)[c.at] != x.ID {
+			t.Fatalf("%+v, from a group's tab: %+v, order %v", c, x, order(m, 1))
+		}
 	}
 }
 

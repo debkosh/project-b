@@ -81,7 +81,8 @@ front.
   for a page. A second start on the same profile hands them to the first copy, as before.
 - Quit closes every window at once, with no question.
 - A link from another app, or from a second start of the app, opens as a new tab in the
-  window used last.
+  window used last, where its New Tab opens one ([shells.md](shells.md), rule 38), and on a
+  desktop in no group, whichever tab is in front (2026-12-23).
 - Settings is a tab of the window, one per window ([below](#our-own-pages-are-tabs-decided-2026-11-14)).
 - A window a page opens (`window.open`) stays a tab, as today.
 - Ctrl+Tab stays within a window.
