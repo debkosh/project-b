@@ -10,7 +10,6 @@
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/version_info/version_info.h"
-#include "components/crx_file/crx_verifier.h"
 #include "components/update_client/update_query_params.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
@@ -23,9 +22,11 @@
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_urls.h"
 #include "extensions/common/manifest.h"
+#include "extensions/common/manifest_handlers/manifest_url_handlers.h"
 #include "extensions/common/switches.h"
 #include "net/base/net_errors.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
+#include "project_b/engine/extensions/browser/store_package.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/simple_url_loader.h"
 
@@ -63,7 +64,10 @@ void ExtensionUpdates::Check() {
   for (const auto& extension :
        extensions::ExtensionRegistry::Get(browser_context_)
            ->GenerateInstalledExtensionsSet()) {
-    if (extension->from_webstore() &&
+    // One the user picked as a file is the store's too when it names the store as where its
+    // updates come from.
+    if ((extension->from_webstore() ||
+         extensions::ManifestURL::UpdatesFromGallery(extension.get())) &&
         !extensions::Manifest::IsUnpackedLocation(extension->location()) &&
         !busy_.count(extension->id())) {
       Ask(extension->id(), extension->VersionString());
@@ -153,7 +157,8 @@ void ExtensionUpdates::OnParsed(
   busy_.erase(id);
 }
 
-// The package is held to the id, the version and the hash the store named. It is given no
+// The package is held to the id, the version and the hash the store named, and to the store's
+// signature. One that fails leaves the version installed as it is. It is given no
 // permission here: Extensions::PreAddExtension grants what needs no asking, and turns the
 // extension off when the rest is the user's to agree to.
 void ExtensionUpdates::OnDownloaded(const std::string& id,
@@ -189,7 +194,7 @@ void ExtensionUpdates::OnDownloaded(const std::string& id,
   installer->AddInstallerCallback(
       base::BindOnce(&ExtensionUpdates::OnInstalled, weak_factory_.GetWeakPtr(),
                      id, extension->path()));
-  extensions::CRXFileInfo package(file, crx_file::VerifierFormat::CRX3);
+  extensions::CRXFileInfo package(file, StoreFormat());
   package.expected_hash = hash;
   installer->InstallCrxFile(package);
 }
@@ -201,7 +206,8 @@ void ExtensionUpdates::OnInstalled(
     const std::optional<extensions::CrxInstallError>& error) {
   busy_.erase(id);
   if (error) {
-    LOG(WARNING) << "extension updates: " << id << " didn't install: "
+    LOG(WARNING) << "extension updates: " << id
+                 << " didn't install, and the version before stays: "
                  << base::UTF16ToUTF8(error->message());
     return;
   }

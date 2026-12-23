@@ -35,6 +35,23 @@ def field(number, data):
     return bytes(out) + data
 
 
+def sign(archive, key):
+    """The zip as a CRX3 signed with key, a PEM file, and the id that follows from the key."""
+    # CRX3: "Cr24", 3, the header's length, the header, the zip. The header holds the
+    # public key, the signature, and the id, which is the key's hash. See
+    # components/crx_file/crx3.proto in Chromium.
+    public_key = subprocess.check_output(
+        ["openssl", "rsa", "-in", key, "-pubout", "-outform", "DER"], stderr=subprocess.DEVNULL)
+    crx_id = hashlib.sha256(public_key).digest()[:16]
+    signed_data = field(1, crx_id)
+    to_sign = b"CRX3 SignedData\x00" + struct.pack("<I", len(signed_data)) + signed_data + archive
+    signature = subprocess.run(
+        ["openssl", "dgst", "-sha256", "-sign", key], input=to_sign, check=True,
+        stdout=subprocess.PIPE).stdout
+    header = field(2, field(1, public_key) + field(2, signature)) + field(10000, signed_data)
+    return b"Cr24" + struct.pack("<II", 3, len(header)) + header + archive, crx_id
+
+
 def main(version, more, store):
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
@@ -48,25 +65,13 @@ def main(version, more, store):
             z.writestr(zipfile.ZipInfo(name), data)
     archive = archive.getvalue()
 
-    # CRX3: "Cr24", 3, the header's length, the header, the zip. The header holds the
-    # public key, the signature, and the id, which is the key's hash. See
-    # components/crx_file/crx3.proto in Chromium.
-    public_key = subprocess.check_output(
-        ["openssl", "rsa", "-in", KEY, "-pubout", "-outform", "DER"], stderr=subprocess.DEVNULL)
-    crx_id = hashlib.sha256(public_key).digest()[:16]
-    signed_data = field(1, crx_id)
-    to_sign = b"CRX3 SignedData\x00" + struct.pack("<I", len(signed_data)) + signed_data + archive
-    signature = subprocess.run(
-        ["openssl", "dgst", "-sha256", "-sign", KEY], input=to_sign, check=True,
-        stdout=subprocess.PIPE).stdout
-    header = field(2, field(1, public_key) + field(2, signature)) + field(10000, signed_data)
-
+    package, crx_id = sign(archive, KEY)
     ext_id = "".join(chr(ord("a") + int(c, 16)) for c in crx_id.hex())
     os.makedirs(os.path.join(store, "crx"), exist_ok=True)
     os.makedirs(os.path.join(store, "icon"), exist_ok=True)
     path = os.path.join(store, "crx", "%s_%s.crx" % (ext_id, version))
     with open(path, "wb") as f:
-        f.write(b"Cr24" + struct.pack("<II", 3, len(header)) + header + archive)
+        f.write(package)
     print("packed", os.path.relpath(path, ROOT), flush=True)
     subprocess.check_call(
         [sys.executable, "-I", os.path.join(ROOT, "tools/extension_catalogue.py"), store])
