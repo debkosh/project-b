@@ -149,6 +149,11 @@ const altTap = async () => {
       await w.page.screenshot({ path: shot(`menu-bar-linux-${shell}-${scheme}`) });
     }
     await w.page.emulateMedia({ colorScheme: 'light' });
+    // The way to the first extension, as no shell shows a button for them until there is one.
+    await w.page.keyboard.press('ArrowRight');
+    check(`${shell}: Edit has Extensions, with none installed`, await until(() => w.ui.getByRole('menu', { name: 'Edit' }).getByRole('menuitem', { name: 'Extensions' }).isVisible()));
+    await w.page.keyboard.press('ArrowLeft');
+    await until(() => menu.isVisible());
     await w.page.keyboard.press('Escape');
     check(`${shell}: Esc closes it, and the kept bar stays`, await until(async () => !(await menu.isVisible()) && (await kept.isVisible())));
     check(`${shell}: no errors`, w.errors.length === 0, w.errors.join(' | '));

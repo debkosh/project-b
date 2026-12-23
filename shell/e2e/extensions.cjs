@@ -203,7 +203,7 @@ const same = (a, b) => !!a && !!b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(
   check('the switch turns it off', await until(async () => !(await enabled.isChecked())));
   await until(() => puzzle.isVisible());
   await puzzle.click();
-  check('an extension that is off keeps the button, and is not in its menu', await until(async () => (await menu.locator('.pbx-manage').count()) === 1 && (await menu.locator('.pbx-row').count()) === 0));
+  check('an extension that is off keeps the button, and is not in its menu', await until(async () => (await menu.locator('.pbx-manage').count()) === 1 && (await menu.locator('.pbx-row').count()) === 0 && (await menu.textContent()).includes('All extensions are off')));
   await puzzle.click();
   check('the puzzle piece closes its menu', await until(async () => (await menu.count()) === 0));
   await enabled.click();
