@@ -15,15 +15,16 @@ import (
 
 // Bringing Arc's Spaces over (docs/moving-from-arc.md): each becomes a workspace, with the
 // profile's Favorites, its pinned tabs as pins and its open tabs as tabs that load once
-// first shown. A pin is in no folder yet, so a folder's come one after another in its place.
+// first shown.
 
-// broughtSpaces is what Spaces brought: their workspaces' names, how many Favorites, pins
-// and open tabs, how many of those were here already, and how many items stay in
-// Arc (browserdata.Sidebar).
+// broughtSpaces is what Spaces brought: their workspaces' names, how many Favorites, pins,
+// folders of them and open tabs, how many of those were here already, and how many items
+// stay in Arc (browserdata.Sidebar).
 type broughtSpaces struct {
 	Spaces    []string `json:"spaces"`
 	Favorites int      `json:"favorites"`
 	Pinned    int      `json:"pinned"`
+	Folders   int      `json:"folders"`
 	Open      int      `json:"open"`
 	Already   int      `json:"already"`
 	Skipped   int      `json:"skipped"`
@@ -49,11 +50,11 @@ func (im *importer) addSpaces(profile string, s browserdata.Sidebar) broughtSpac
 			}
 			in = append(in, ws.ID)
 			got.Spaces = append(got.Spaces, ws.Name)
-			pinned := browserdata.Tabs(sp.Pinned)
+			pinned := sp.Pinned
 			if i == 0 {
 				pinned = append(slices.Clone(over), pinned...)
 			}
-			im.addPins(ws.ID, pinned, &got)
+			im.addPins(ws.ID, "", pinned, &got)
 			im.addOpen(ws.ID, browserdata.Tabs(sp.Open), &got)
 		}
 	})
@@ -123,21 +124,41 @@ func (im *importer) untouched() bool {
 	return true
 }
 
-// addPins pins each address the workspace has no pin of.
-func (im *importer) addPins(ws string, tabs []browserdata.Bookmark, got *broughtSpaces) {
-	here := map[string]bool{}
+// addPins pins each address the workspace has no pin of, in the folder in, "" for the top
+// level. A folder goes in the one of its name there, or in a new one.
+func (im *importer) addPins(ws, in string, rows []browserdata.Bookmark, got *broughtSpaces) {
+	here, folders := map[string]bool{}, map[string]string{}
 	for _, p := range im.a.Pins.List() {
-		if p.Workspace == ws {
+		if p.Workspace == ws && p.IsFolder && p.Folder == in {
+			folders[p.Title] = p.ID
+		} else if p.Workspace == ws {
 			here[p.URL] = true
 		}
 	}
-	for _, b := range tabs {
+	for _, b := range rows {
+		if b.Folder() {
+			id, ok := folders[b.Title]
+			if !ok {
+				f, err := im.a.Pins.AddFolder(ws, b.Title, in)
+				if err != nil {
+					timeline.Warnf("imports: a folder of pinned tabs: %v", err)
+					continue
+				}
+				id = f.ID
+				got.Folders++
+			}
+			im.addPins(ws, id, b.Children, got)
+			continue
+		}
 		if here[b.URL] {
 			got.Already++
 			continue
 		}
 		here[b.URL] = true
-		im.a.Pins.Add(ws, b.URL, b.Title, "")
+		p := im.a.Pins.Add(ws, b.URL, b.Title, "")
+		if in != "" {
+			im.a.Pins.Move(p.ID, in, "")
+		}
 		got.Pinned++
 	}
 }

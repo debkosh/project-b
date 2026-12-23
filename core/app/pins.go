@@ -10,20 +10,43 @@ import (
 )
 
 // pinShellPart gives every shell the profile's pins in its snapshot, and takes the
-// messages that pin a tab, unpin a pin and open one: pins are Go's, for every shell, which
-// may draw them or not. A shell names a pin by "pin", since "id" is a tab's number.
+// messages that pin a tab, unpin a pin and open one, name and move them, and make, name,
+// open, close and remove their folders: pins are Go's, for every shell, which may draw them
+// or not. A shell names a pin or folder by "pin", since "id" is a tab's number.
 func (a *App) pinShellPart() shell.Part {
 	return shell.Part{
 		Snapshot: func(into map[string]any) { into["pins"] = a.Pins.List() },
 		Handle: func(w engine.WindowID, t string, msg []byte) bool {
 			var c struct {
-				ID  engine.TabID `json:"id"`
-				Pin string       `json:"pin"`
+				ID     engine.TabID `json:"id"`
+				Pin    string       `json:"pin"`
+				Text   string       `json:"text"`
+				Folder string       `json:"folder"`
+				Before string       `json:"before"`
+				Closed bool         `json:"closed"`
 			}
 			json.Unmarshal(msg, &c)
+			var err error
 			switch t {
 			case "pinTab":
-				a.pinTab(c.ID)
+				if pin := a.pinTab(c.ID); pin != "" && (c.Folder != "" || c.Before != "") {
+					err = a.movePin(pin, c.Folder, c.Before)
+				}
+			case "movePin":
+				err = a.movePin(c.Pin, c.Folder, c.Before)
+			case "renamePin":
+				err = a.Pins.Rename(c.Pin, c.Text)
+			case "newPinFolder":
+				// Around a pin, or last inside a folder.
+				if p, ok := a.Pins.Get(c.Folder); ok {
+					_, err = a.Pins.AddFolder(p.Workspace, newFolderName, p.ID)
+				} else {
+					_, err = a.Pins.Wrap(c.Pin, newFolderName)
+				}
+			case "closePinFolder":
+				err = a.Pins.SetClosed(c.Pin, c.Closed)
+			case "removePinFolder":
+				err = a.Pins.RemoveFolder(c.Pin)
 			case "unpin":
 				a.unpin(c.Pin)
 			case "openPin":
@@ -31,9 +54,24 @@ func (a *App) pinShellPart() shell.Part {
 			default:
 				return false
 			}
+			if err != nil {
+				timeline.Warnf("pins: %s: %v", t, err)
+			}
 			return true
 		},
 	}
+}
+
+// newFolderName is a folder's until the person types one.
+const newFolderName = "New Folder"
+
+// movePin moves a pin or a folder of them, and the tabs open for them with it.
+func (a *App) movePin(pin, folder, before string) error {
+	if err := a.Pins.Move(pin, folder, before); err != nil {
+		return err
+	}
+	a.Tabs.ArrangePins()
+	return nil
 }
 
 // pinnable says whether a tab can be pinned: a web tab with an address, not pinned yet. A
@@ -41,15 +79,16 @@ func (a *App) pinShellPart() shell.Part {
 func pinnable(t tabs.Tab) bool { return t.Page == "" && t.Pin == "" && t.URL != "" }
 
 // pinTab pins a tab: a new pin from its address, title and icon, after its workspace's
-// others, with the tab open for it.
-func (a *App) pinTab(id engine.TabID) {
+// others, with the tab open for it. It returns the pin's id, "" for a tab it can't pin.
+func (a *App) pinTab(id engine.TabID) string {
 	t, _ := a.Tabs.Get(id)
 	if !pinnable(t) {
 		timeline.Warnf("pins: tab %d can't be pinned", id)
-		return
+		return ""
 	}
 	p := a.Pins.Add(t.Workspace, t.URL, t.Title, t.Favicon)
 	a.Tabs.Bind(id, p.ID)
+	return p.ID
 }
 
 // unpin removes a pin. The tabs open for it stay, as ordinary tabs.
@@ -64,7 +103,7 @@ func (a *App) unpin(pin string) {
 // openPin shows window w's tab for a pin, or opens one for it there.
 func (a *App) openPin(w engine.WindowID, pin string) {
 	p, ok := a.Pins.Get(pin)
-	if !ok {
+	if !ok || p.IsFolder {
 		timeline.Warnf("pins: no pin %s", pin)
 		return
 	}
