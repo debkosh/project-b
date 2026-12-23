@@ -31,7 +31,7 @@ export const sidebarWidth = () => Math.max(win.width, leastWidth());
 // created is how many workspaces there were when New Space asked Go for one.
 export const ui = $state({ bar: null, menu: null, dialog: null, toast: '', created: null, barBottom: 0 });
 
-// The tabs most recently shown, newest first, for Add to Split View.
+// The tabs most recently shown, newest first, for Add to Split.
 let recent = [];
 let saved = '';
 

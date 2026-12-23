@@ -144,7 +144,7 @@ branch `pin-folders`.
 
 **Without a drag**, a tab's menu makes and ends splits: Open in Split puts it beside the active
 page, right of it, or under it where it is too narrow, and isn't there with no room; Take Out of
-Split and Separate All undo it. Curve has Add to Split View and its keys too.
+Split and Separate All undo it. Curve has Add to Split and its keys too.
 
 ## Order of work
 

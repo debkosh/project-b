@@ -864,7 +864,7 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   check('with Curve in use, its own actions are listed last, under a Shells part, marked In use', await until(async () => {
     const arshell = page.getByRole('region', { name: 'Curve', exact: true });
     if (!(await arshell.count()) || !(await page.getByRole('region', { name: 'Shells' }).count())) return false;
-    const add = await arshell.locator('button.action', { hasText: 'Add to Split View' }).textContent();
+    const add = await arshell.locator('button.action', { hasText: 'Add to Split' }).textContent();
     const last = await page.locator('section[aria-label]').last().getAttribute('aria-label');
     return (await arshell.locator('h2').textContent()).includes('In use') && add.includes('Hidden') && last === 'Curve';
   }));

@@ -37,8 +37,8 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `arshell.space9` Space 9 | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
 | `arshell.spaceNext` Next Space | menu bar, keys (arshell), arshell | **no** | `app_test.go`, `arshell.cjs` |
 | `arshell.spacePrevious` Previous Space | menu bar, keys (arshell), arshell | **no** | `arshell.cjs` |
-| `arshell.splitAdd` Add to Split View | menu bar, keys (arshell, chrome, firefox, project-b), arshell | **no** | `settings.cjs`, `arshell.cjs` |
-| `arshell.splitRemove` Separate Split View | menu bar, keys (arshell, chrome, firefox, project-b), arshell | **no** | `arshell.cjs` |
+| `arshell.splitAdd` Add to Split | menu bar, keys (arshell, chrome, firefox, project-b), arshell | **no** | `settings.cjs`, `arshell.cjs` |
+| `arshell.splitRemove` Separate Split | menu bar, keys (arshell, chrome, firefox, project-b), arshell | **no** | `arshell.cjs` |
 | `bookmarks.show` Bookmark Manager | menu bar, keys (arshell, chrome, firefox, project-b), mwshell, pbshell, tmshell, page:welcome, ui, mkshell | yes | `pages_test.go`, `big-profile.cjs`, `font-scale.cjs`, `pages.cjs` and 3 more |
 | `bookmarks.toggle` Bookmark This Page… | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `pages_test.go`, `big-profile.cjs`, `pages.cjs` |
 | `dev.viewSource` View Source | menu bar, keys (arshell, chrome, firefox, project-b), page:welcome | yes | `app_test.go`, `drive_first_app.py` |

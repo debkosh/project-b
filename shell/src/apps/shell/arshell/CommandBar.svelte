@@ -160,7 +160,7 @@
         {/each}
       </ul>
     {/if}
-    <div class="hints"><span>↩ Go</span><span>{mac ? '⌘↩' : 'Ctrl+↩'} Split View</span><span>/ Actions</span><span>{mac ? '⎋' : 'Esc'} Close</span></div>
+    <div class="hints"><span>↩ Go</span><span>{mac ? '⌘↩' : 'Ctrl+↩'} Open in Split</span><span>/ Actions</span><span>{mac ? '⎋' : 'Esc'} Close</span></div>
   </div>
 </div>
 
