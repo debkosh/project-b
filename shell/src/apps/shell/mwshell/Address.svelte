@@ -432,7 +432,7 @@
                 {#if item.kind === 'tab'}<span class="switch-tab">Switch to tab</span>{/if}
               </button>
               {#if item.kind !== 'tab'}
-                <button class="fill" aria-label="Edit {item.kind === 'search' ? item.title : item.url}" onclick={() => fill(item.kind === 'search' ? item.title : item.url)}><Icon name="fill" /></button>
+                <button class="fill" aria-label="Edit {item.kind === 'search' ? item.title : item.url}" onclick={() => fill(item.kind === 'search' ? item.title : item.url)}><Icon name={top ? 'fill' : 'fillDown'} /></button>
               {/if}
             </li>
           {/each}
