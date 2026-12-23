@@ -12,7 +12,7 @@
 //	GET /download/<id>    its package, where the browser fetches it to install
 //	GET /crx/<file>       a package, byte for byte as it was fetched
 //	GET /icon/<id>.png    its icon
-//	GET /update?x=...     gupdate XML, as the Web Store's update endpoint answers
+//	GET /update?x=...     gupdate XML, as the Web Store's update endpoint answers a check
 //
 // See docs/extensions.md.
 package main
