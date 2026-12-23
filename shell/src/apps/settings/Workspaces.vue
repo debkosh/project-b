@@ -50,6 +50,13 @@ const list = ref(null);
 // What deleting a workspace takes, in the confirm.
 function lost(w) {
   const n = openTabs(w);
+  // Those from one Arc profile share their sites' data, which stays while one of them does.
+  const others = state.workspaces.filter((x) => w.sharesWith?.includes(x.id)).map((x) => x.name);
+  if (others.length > 0) {
+    const names = new Intl.ListFormat('en-GB').format(others);
+    const stays = `Its cookies and site data stay, as ${names} ${others.length === 1 ? 'uses' : 'use'} them too.`;
+    return n === 0 ? stays : `Its ${n} open ${n === 1 ? 'tab closes' : 'tabs close'}. ${stays}`;
+  }
   if (n === 0) return 'Its cookies and site data are erased.';
   return `Its ${n} open ${n === 1 ? 'tab closes' : 'tabs close'}, and its cookies and site data are erased.`;
 }

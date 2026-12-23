@@ -26,7 +26,7 @@ func (m *Manager) AppPage(app string) engine.TabID {
 // OpenAppPage opens the installed app called app in window w, in a workspace, at u, and shows
 // it.
 func (m *Manager) OpenAppPage(w engine.WindowID, app, workspace, u string) engine.TabID {
-	id := m.eng.CreateTab(workspace, false)
+	id := m.eng.CreateTab(m.workspaces.StorageOf(workspace), false)
 	m.tabs[id] = &Tab{ID: id, Workspace: workspace, App: app}
 	m.windowOf[id] = w
 	m.windows[w].apps = append(m.windows[w].apps, id)

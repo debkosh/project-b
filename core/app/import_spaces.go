@@ -29,7 +29,8 @@ type broughtSpaces struct {
 	Skipped   int      `json:"skipped"`
 }
 
-func (im *importer) addSpaces(s browserdata.Sidebar) broughtSpaces {
+// addSpaces adds the sidebar of the Arc profile in the folder named profile.
+func (im *importer) addSpaces(profile string, s browserdata.Sidebar) broughtSpaces {
 	got := broughtSpaces{Spaces: []string{}, Skipped: s.Skipped}
 	if len(s.Spaces) == 0 {
 		return got
@@ -42,7 +43,7 @@ func (im *importer) addSpaces(s browserdata.Sidebar) broughtSpaces {
 	in := make([]string, 0, len(s.Spaces)) // the workspaces they went in
 	im.a.Tabs.Batch(func() {
 		for i, sp := range s.Spaces {
-			ws, ok := im.spaceFor(sp, i, in)
+			ws, ok := im.spaceFor(profile, sp, i)
 			if !ok {
 				continue
 			}
@@ -61,25 +62,28 @@ func (im *importer) addSpaces(s browserdata.Sidebar) broughtSpaces {
 	return got
 }
 
-// spaceFor is the workspace the Space at i goes in: the one of its name, unless another
-// Space of this import has taken it, else a new one. In a profile with nothing in it yet
-// the first takes Main's place, as the welcome's first starter does.
-func (im *importer) spaceFor(sp browserdata.Space, i int, taken []string) (workspaces.Workspace, bool) {
+// spaceFor is the workspace the Space at i goes in: the one it came to before, else a new
+// one. It shares cookies and site data with the others from its Arc profile, as they do
+// there, and with no other workspace. In a profile with nothing in it yet the first takes
+// Main's place, as the welcome's first starter does.
+func (im *importer) spaceFor(profile string, sp browserdata.Space, i int) (workspaces.Workspace, bool) {
 	ws := im.a.Workspaces
+	from := "arc/" + profile + "/"
+	kin, has := "", false
+	for _, w := range ws.List() {
+		if w.From == from+sp.ID {
+			return w, true
+		}
+		if !has && strings.HasPrefix(w.From, from) {
+			kin, has = w.ID, true
+		}
+	}
 	base := sp.Name
 	if base == "" {
 		base = "Space " + strconv.Itoa(i+1)
 	}
-	name, n := base, 1
-	for {
-		at := slices.IndexFunc(ws.List(), func(w workspaces.Workspace) bool { return strings.EqualFold(w.Name, name) })
-		if at < 0 {
-			break
-		}
-		if w := ws.List()[at]; !slices.Contains(taken, w.ID) {
-			return w, true
-		}
-		n++
+	name := base
+	for n := 2; slices.ContainsFunc(ws.List(), func(w workspaces.Workspace) bool { return strings.EqualFold(w.Name, name) }); n++ {
 		name = base + " " + strconv.Itoa(n)
 	}
 	color := sp.Color
@@ -90,14 +94,20 @@ func (im *importer) spaceFor(sp browserdata.Space, i int, taken []string) (works
 		}
 		color = tones.Next(used)
 	}
+	var w workspaces.Workspace
 	if i == 0 && im.untouched() {
-		im.a.welcome.name("", workspaces.Workspace{Name: name, Color: color})
-		return ws.List()[0], true
+		w = workspaces.Workspace{Name: name, Color: color}
+		im.a.welcome.name("", w)
+	} else {
+		var err error
+		if w, err = ws.Create(name, color); err != nil {
+			timeline.Warnf("imports: space %q: %v", name, err)
+			return w, false
+		}
 	}
-	w, err := ws.Create(name, color)
-	if err != nil {
-		timeline.Warnf("imports: space %q: %v", name, err)
-		return w, false
+	ws.SetFrom(w.ID, from+sp.ID)
+	if has {
+		ws.Share(w.ID, kin)
 	}
 	return w, true
 }

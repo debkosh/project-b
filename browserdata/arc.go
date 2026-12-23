@@ -25,8 +25,10 @@ type Sidebar struct {
 }
 
 // Space is one Space: its name, "" for one never named, its emoji and its colour, each ""
-// when it has none, its pinned tabs with their folders, and its open tabs below them.
+// when it has none, its pinned tabs with their folders, and its open tabs below them. Its ID
+// is Arc's, which a new name leaves as it was.
 type Space struct {
+	ID     string     `json:"id"`
 	Name   string     `json:"name"`
 	Emoji  string     `json:"emoji,omitempty"`
 	Color  string     `json:"color,omitempty"` // "#rrggbb"
@@ -68,6 +70,7 @@ func (p arcProfile) dir() string {
 type arcColor struct{ Red, Green, Blue float64 }
 
 type arcSpace struct {
+	ID         string            `json:"id"`
 	Title      string            `json:"title"`
 	Containers []json.RawMessage `json:"containerIDs"`
 	Profile    arcProfile        `json:"profile"`
@@ -180,7 +183,7 @@ func arcSidebar(b []byte, dir string) (Sidebar, error) {
 			if json.Unmarshal(raw, &a) != nil || a.Profile.dir() != dir {
 				continue
 			}
-			sp := Space{Name: strings.TrimSpace(a.Title), Emoji: a.Custom.Icon.Emoji, Color: a.color()}
+			sp := Space{ID: a.ID, Name: strings.TrimSpace(a.Title), Emoji: a.Custom.Icon.Emoji, Color: a.color()}
 			for role, id := range pairs(a.Containers) {
 				switch text(role) {
 				case "pinned":

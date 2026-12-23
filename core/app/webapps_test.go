@@ -359,7 +359,14 @@ func TestAnInstalledSitesCountShowsOnTheDock(t *testing.T) {
 	r := start(t, dir)
 	defer r.stop()
 	var ws string
-	r.onMain(func() { ws = r.a.WebApps.List()[0].Workspace })
+	// The app's workspace shares another's storage, which the engine names in a badge.
+	r.onMain(func() {
+		w, _ := r.a.Workspaces.Create("Sharing", "0")
+		if err := r.a.Workspaces.Share(r.a.WebApps.List()[0].Workspace, w.ID); err != nil {
+			t.Error(err)
+		}
+		ws = w.ID
+	})
 	for _, c := range []struct {
 		b    engine.Badge
 		want string

@@ -79,8 +79,8 @@ func (a *App) siteRows() []siteRow {
 func (a *App) storageIDs() []string {
 	ids := []string{""}
 	for _, w := range a.Workspaces.List() {
-		if !slices.Contains(ids, w.ID) {
-			ids = append(ids, w.ID)
+		if s := a.Workspaces.StorageOf(w.ID); !slices.Contains(ids, s) {
+			ids = append(ids, s)
 		}
 	}
 	return ids
