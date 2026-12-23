@@ -2488,3 +2488,46 @@ func TestSuggestionsAnswerAfterTheirWindowClosed(t *testing.T) {
 	})
 	after(r)
 }
+
+// The shell says at which end of its list New Tab is ("newTabsAt"), and new tabs open there,
+// Cmd+T's, the shell's own and another app's links; a shell loading anew starts at the end
+// until it says so again.
+func TestNewTabsOpenWhereTheShellSaysNewTabIs(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	// at is where the active tab is in its window, and how many tabs that has.
+	at := func() (int, int) {
+		r.e.Settle()
+		var i, n int
+		r.onMain(func() {
+			all := r.a.Tabs.AllIn(1)
+			i, n = slices.IndexFunc(all, func(t tabs.Tab) bool { return t.ID == r.a.Tabs.ActiveID() }), len(all)
+		})
+		return i, n
+	}
+	want := func(what string, first bool) {
+		t.Helper()
+		i, n := at()
+		if place := map[bool]int{true: 0, false: n - 1}[first]; i != place {
+			t.Fatalf("%s: the new tab is %d of %d", what, i, n)
+		}
+	}
+	newTab := func(host string) { r.shell(`{"t":"newTab","text":"https://` + host + `/"}`) }
+	newTab("a.test")
+	newTab("b.test")
+	want("nothing said", false)
+	r.shell(`{"t":"newTabsAt","text":"start"}`)
+	newTab("c.test")
+	want("at the start, the shell's newTab", true)
+	r.e.Fire(1, 0, "key", "newTab")
+	want("at the start, Cmd+T", true)
+	r.e.Post(func() { r.a.Handover([]string{"https://mail.test/"}) })
+	want("at the start, another app's link", true)
+	r.shell(`{"t":"newTabsAt","text":"end"}`)
+	newTab("d.test")
+	want("at the end", false)
+	r.shell(`{"t":"newTabsAt","text":"start"}`)
+	r.shell(`{"t":"ready"}`)
+	newTab("e.test")
+	want("a shell loaded anew that hasn't said", false)
+}
