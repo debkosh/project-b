@@ -1035,7 +1035,7 @@ address field, and a menu button at the far right, in our tones.
   chooses or one stays at every size (Android has no View menu).
 - **One bar at the foot, 48px:** the address pill, which shows the host and the lock and
   becomes the field when tapped, with the suggestions over it, the closest nearest the
-  thumb; the tab count, which opens the switcher; and ⋯, the menu sheet. A swipe along
+  thumb, or from the top of the screen down with `suggestionsFromTop` ([settings.md](settings.md)); the tab count, which opens the switcher; and ⋯, the menu sheet. A swipe along
   the bar goes to the tab before or after, and a swipe up along it opens the switcher; with
   the bar on top, a drag down along it reloads the page. Each shows how far it has gone
   ([ux-guide.md](ux-guide.md), "Swipes and drags"): sideways the pill's content follows and

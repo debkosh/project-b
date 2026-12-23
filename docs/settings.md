@@ -16,7 +16,7 @@ ship sectioned settings from now on.. i ahve used them and feel sections make be
 | Profile | Profile name, Template, Import from other browsers (desktop) |
 | Sync | Sync's card ([sync.md](sync.md#the-screens)) |
 | Passwords | Passwords and Passkeys, each opening as a page of its own; named Passwords alone, as "Passwords and passkeys" took two lines in a desktop's list |
-| Appearance | Theme, Frame colour, Tab layout (desktop), Address bar (phone), Show only the site's name, Density, Shell |
+| Appearance | Theme, Frame colour, Tab layout (desktop), Address bar (phone), List suggestions from the top (phone, with the bar at the bottom), Show only the site's name, Density, Shell |
 | Start and search | On start, Search engine |
 | Workspaces | The workspaces |
 | Bookmarks | Where bookmarks show, and the bar |
@@ -33,6 +33,14 @@ address at rest, its host in full ink and the rest muted ([ux-guide.md](ux-guide
 on, it shows only the site's name, as the phone's did before. One pref, `addressSiteOnly`, off
 by default, which every shell reads; our own pages keep their titles either way. His words:
 "yes whole and an option to show only the domain".
+
+**List suggestions from the top** (2026-12-24): with a phone's address bar at the bottom, the
+suggestions go up from it, the best match nearest the thumb. On, they go from the top of the
+screen down, the best match first, as a list is read. One pref, `suggestionsFromTop`, off by
+default, which both Mobile shells read; with the bar on top it changes nothing, so its row goes.
+The page's own row and the bookmarks, before anything is typed, stay by the bar. His words: "When
+search bar at bottom the suggestions start from the bottom which i feel is subjecively wrong for
+me.. have a setting to reverse that".
 
 The order, also from 2026-11-20 ("the sequence of sections needs some love"): who you are
 first, as Chrome and Safari start with the account, with its Sync and its Passwords after it; then how the app looks, and how its
