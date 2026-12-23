@@ -189,9 +189,9 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `moveTab` | pbshell, tmshell | **no** | `app_test.go`, `lib.cjs`, `shell-contract.cjs`, `pbshell-tabs.cjs` |
 | `moveWorkspace` | page:settings | **no** | `app_test.go` |
 | `muteTab` | mkshell | **no** | `video_test.go`, `sound-mark.cjs` |
-| `navigate` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `blocking_test.go`, `contextmenu_test.go`, `dialogs_test.go` and 38 more |
+| `navigate` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `blocking_test.go`, `contextmenu_test.go`, `dialogs_test.go` and 39 more |
 | `newFolder` | page:bookmarks | **no** | `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs` |
-| `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `extensions_test.go`, `focus_test.go`, `fullscreen_test.go` and 35 more |
+| `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `extensions_test.go`, `focus_test.go`, `fullscreen_test.go` and 36 more |
 | `newTabsAt` | arshell, mnshell, pbshell | **no** | `app_test.go` |
 | `noticeAction` | mkshell | **no** | `blocking_test.go`, `https_first_test.go`, `report_page_test.go` |
 | `notificationsOffered` | mkshell, mwshell | **no** | `download_offer_test.go` |

@@ -602,6 +602,29 @@ input[type='checkbox'] {
   color: var(--icon, var(--muted));
 }
 
+/* The names behind a button that stands for several (ui/namesTip.js). */
+.names-tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 6px 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+  font-size: calc(13 * var(--capped-rem, 1rem) / 16);
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+.names-tip > div {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* An icon button's name, held on a phone (ui/holdName.js), as Android's own tooltip: the text
    colour as its ground, the surface's as its words, so it reads in light and dark. */
 .hold-name {

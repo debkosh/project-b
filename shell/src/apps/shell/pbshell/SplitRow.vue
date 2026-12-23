@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { send, state, tabLabel } from '@/sdk/vue.js';
 import { drawing, rowOf } from '@/sdk/splits.js';
+import { vNamesTip } from '@/ui/namesTip.js';
 import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
 import { waiting } from './state.js';
@@ -57,7 +58,7 @@ const activate = (t) => send({ t: 'activateTab', id: t.id });
         <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68"/></svg>
       </button>
     </div>
-    <button v-if="row.more.length" class="more" type="button" :aria-label="`${row.more.length} more in this split`" :title="row.more.map(tabLabel).join('\n')" @click="activate(row.more[0])">+{{ row.more.length }}</button>
+    <button v-if="row.more.length" class="more" type="button" :aria-label="`${row.more.length} more in this split: ${row.more.map(tabLabel).join(', ')}`" v-names-tip="row.more.map(tabLabel)" @click="activate(row.more[0])">+{{ row.more.length }}</button>
   </div>
 </template>
 

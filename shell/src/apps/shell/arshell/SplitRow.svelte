@@ -1,6 +1,7 @@
 <script>
   import { send, state, tabLabel } from '@/sdk/svelte.svelte.js';
   import { drawing, rowOf } from '@/sdk/splits.js';
+  import { namesTip } from '@/ui/namesTip.js';
   import Favicon from './Favicon.svelte';
   import Icon from './Icon.svelte';
   import { tabMenu } from './menus.js';
@@ -54,7 +55,7 @@
     </div>
   {/each}
   {#if row.more.length}
-    <button class="more" aria-label="{row.more.length} more in this split" title={row.more.map(tabLabel).join('\n')} onclick={() => activate(row.more[0])}>+{row.more.length}</button>
+    <button class="more" use:namesTip={row.more.map(tabLabel)} aria-label="{row.more.length} more in this split: {row.more.map(tabLabel).join(', ')}" onclick={() => activate(row.more[0])}>+{row.more.length}</button>
   {/if}
 </div>
 
