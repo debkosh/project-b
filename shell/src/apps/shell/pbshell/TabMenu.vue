@@ -1,6 +1,8 @@
 <script setup>
 import { paint } from '@/ui/hues.js';
 import { computed } from 'vue';
+import { soundOf, toggleMute } from '@/sdk/sound.js';
+import { soundPaths } from '@/ui/soundPaths.js';
 import ContextMenu from '@/ui/ContextMenu.vue';
 import { keyLabel, pinTab, send, state, unpin } from '@/sdk/vue.js';
 import { groupLabel } from './groups.js';
@@ -43,6 +45,7 @@ const items = computed(() => {
       ? { label: 'Unpin Tab', icon: icons.pin, key: keyLabel('tab.pin'), run: () => unpin(t.pin) }
       : { label: 'Pin Tab', icon: icons.pin, key: keyLabel('tab.pin'), disabled: !t.url || !!t.page, run: () => pinTab(t.id) },
   ];
+  if (soundOf(t)) out.push({ label: t.muted ? 'Unmute Tab' : 'Mute Tab', icon: `<path d="${soundPaths[t.muted ? 'sound' : 'muted']}"/>`, key: keyLabel('tab.mute'), run: () => toggleMute(t) });
   // A pinned tab is in no group (docs/windows.md, "Pinned tabs").
   if (!t.pin) out.push(
     {

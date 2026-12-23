@@ -1064,6 +1064,17 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
     await until(() => prefsFile().warnDangerous === true);
   };
 
+  // A video floats when its tab is left, until this is off (docs/popout-video.md): the Mac's alone.
+  if (process.platform === 'darwin') {
+    await show('floatVideo');
+    const floatVideo = page.getByRole('switch', { name: /Float videos/ });
+    check('Float videos is on by default', await floatVideo.isChecked());
+    await floatVideo.click();
+    check('off, it is saved', await until(async () => prefsFile().floatVideo === false && !(await floatVideo.isChecked())));
+    await floatVideo.click();
+    await until(() => prefsFile().floatVideo === true);
+  }
+
   // Block ads, off on every site: a site's view has no switch of its own for it.
   await show('blockAds');
   const blockAds = page.getByRole('switch', { name: /Block ads/ });

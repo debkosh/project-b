@@ -1,4 +1,5 @@
 <script setup>
+import { soundOf } from '@/sdk/sound.js';
 import { paint } from '@/ui/hues.js';
 import { shown } from '@/keys.js';
 import { computed } from 'vue';
@@ -9,6 +10,8 @@ import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag
 import { openMenu } from './menu.js';
 import { toNewTab, view, waiting, workspaces } from './state.js';
 import WorkspaceButton from './WorkspaceButton.vue';
+import SoundBadge from '@/ui/SoundBadge.vue';
+import SoundMark from '@/ui/SoundMark.vue';
 import WindowButtons from '@/ui/WindowButtons.vue';
 
 // The strip, flat: the pins and a rule after them, then a group's chip and its tabs, which
@@ -91,10 +94,11 @@ function wheel(e) {
       @drop="drop"
       @dragend="dragEnd"
     >
-      <img v-if="it.tab.favicon" class="icon" :src="it.tab.favicon" alt="" width="16" height="16" />
+      <span v-if="it.tab.favicon || soundOf(it.tab)" class="icon" :class="{ 'only-badge': !it.tab.favicon }"><img v-if="it.tab.favicon" :src="it.tab.favicon" alt="" width="16" height="16" /><SoundBadge :tab="it.tab" narrow /></span>
       <span class="title">{{ tabLabel(it.tab) }}</span>
       <span v-if="waiting(it.tab)" class="waiting" role="img" aria-label="Waiting for an answer" title="Waiting for an answer"></span>
       <span v-else-if="workspaceOf(it.tab)" class="workspace" role="img" :aria-label="`In ${workspaceOf(it.tab).name}`" :title="workspaceOf(it.tab).name" :style="{ background: paint(workspaceOf(it.tab).color) }"></span>
+      <SoundMark :tab="it.tab" />
       <button class="close" type="button" :aria-label="`Close ${tabLabel(it.tab)}`" @click.stop="send({ t: 'closeTab', id: it.tab.id })">
         <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68"/></svg>
       </button>
@@ -160,7 +164,19 @@ function wheel(e) {
   scrollbar-width: none;
 }
 
+/* With no icon, the badge's place is there only while the tab is too narrow for the mark. */
+.only-badge {
+  display: none;
+}
+
+@container tab (max-width: 78px) {
+  .icon.only-badge {
+    display: block;
+  }
+}
+
 .tab {
+  container: tab / inline-size;
   position: relative;
   display: flex;
   align-items: center;
@@ -291,6 +307,7 @@ function wheel(e) {
 }
 
 .icon {
+  position: relative;
   display: block;
   flex: none;
   width: 16px;

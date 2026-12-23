@@ -106,10 +106,15 @@ top frame would pass all of these, so what stops one is to be settled with the r
 
 ## The engine, on the Mac
 
-A spike is on this branch (`engine/browser/video_window_mac.mm`): an NSPanel, with the page's
-video surface drawn by a compositor of its own, as content's `unbounded_surface_window_mac.mm`
-draws one, and AppKit buttons. It compiles against 160; it has not been run. In the finished
-feature Go decides when a video floats, not the engine as in the spike.
+The window (`engine/browser/video_window_mac.mm`) is an NSPanel, with the page's video surface
+drawn by a compositor of its own, as content's `unbounded_surface_window_mac.mm` draws one, and
+AppKit buttons. It compiles against 160; it has not been run. It lacks the line to drag, the time
+played, the scrim and the ringed disc of the agreed look.
+
+`main_delegate.cc` turns the feature on. Go decides when a video floats (`core/app/video.go`),
+and calls `set_video_floating`; event 95 says what a tab plays; the pref is `floatVideo`, Settings'
+Float videos, shown on the Mac alone. The shells draw `ui/SoundMark` and `ui/SoundBadge`, on every
+platform (docs/shells.md, rule 39).
 
 To settle from the spike: whether the buttons are AppKit's, or a page of ours over the video.
 A page is one design for the Mac and Linux, in our own tokens, and testable in the mock, but

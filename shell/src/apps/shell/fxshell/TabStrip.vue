@@ -5,6 +5,8 @@ import AllTabs from './AllTabs.vue';
 import TabIcon from './TabIcon.vue';
 import { withKey } from './hints.js';
 import { controlSpace, send, state, tabLabel, workspaceOf } from '@/sdk/vue.js';
+import SoundBadge from '@/ui/SoundBadge.vue';
+import SoundMark from '@/ui/SoundMark.vue';
 import WindowButtons from '@/ui/WindowButtons.vue';
 import { vTabInView } from '@/ui/tabInView.js';
 
@@ -68,8 +70,9 @@ watch(() => state.tabs.length, measure, { flush: 'post' });
         @auxclick.middle="send({ t: 'closeTab', id: tab.id })"
       >
         <span v-if="workspaceOf(tab)" class="workspace" role="img" :aria-label="`In ${workspaceOf(tab).name}`" :style="{ background: paint(workspaceOf(tab).color) }"></span>
-        <TabIcon :tab="tab" />
+        <span class="icon"><TabIcon :tab="tab" /><SoundBadge :tab="tab" narrow /></span>
         <span class="title">{{ tabLabel(tab) }}</span>
+        <SoundMark :tab="tab" />
         <button class="close" type="button" :aria-label="`Close ${tabLabel(tab)}`" @click.stop="send({ t: 'closeTab', id: tab.id })">
           <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68" /></svg>
         </button>
@@ -133,7 +136,20 @@ watch(() => state.tabs.length, measure, { flush: 'post' });
   scrollbar-width: none;
 }
 
+/* A badge is on what the tab is on: the frame, or for the active one the bar. */
+.icon {
+  position: relative;
+  flex: none;
+  --badge-surface: var(--frame);
+  --badge-ink: currentColor;
+}
+
+.active .icon {
+  --badge-surface: var(--bar);
+}
+
 .tab {
+  container: tab / inline-size;
   position: relative;
   display: flex;
   align-items: center;

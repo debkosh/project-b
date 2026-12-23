@@ -11,6 +11,8 @@
   import Icon from './Icon.svelte';
   import PasswordKey from './PasswordKey.svelte';
   import Nav from './Nav.svelte';
+  import SoundMark from '@/ui/SoundMark.svelte';
+  import SoundBadge from '@/ui/SoundBadge.svelte';
   import TabRow from './TabRow.svelte';
   import { favoriteMenu, folderMenu, newSpace, pinMenu, spaceMenu, tabMenu } from './menus.js';
   import { paint } from '@/ui/hues.js';
@@ -87,8 +89,9 @@
           onkeydown={(ev) => ev.key === 'Enter' && send({ t: 'activateTab', id: t.id })}
           oncontextmenu={(ev) => openMenu(ev, tabLabel(t), tabMenu(t))}
         >
-          <Favicon tab={t} size={14} />
+          <span class="icon"><Favicon tab={t} size={14} /><SoundBadge tab={t} narrow /></span>
           <span class="label">{tabLabel(t)}</span>
+          <SoundMark tab={t} />
           <button class="g-icon x" aria-label="Close {tabLabel(t)}" onclick={(ev) => (ev.stopPropagation(), g.closeTab(t))}><Icon name="close" size={12} /></button>
         </div>
       {/each}
@@ -150,7 +153,7 @@
           onclick={() => g.openFavorite(fav)}
           oncontextmenu={(e) => openMenu(e, fav.title || fav.url, favoriteMenu(fav))}
         >
-          <Favicon tab={fav} size={20} />
+          <span class="icon"><Favicon tab={fav} size={20} />{#if open}<SoundBadge tab={open} />{/if}</span>
           {#if open}<span class="dot"></span>{/if}
         </button>
       {/each}
@@ -223,6 +226,16 @@
 <div class="edge" use:shell role="separator" aria-orientation="vertical" aria-label="Resize sidebar" onpointerdown={grab} onpointermove={move} onpointerup={release} onpointercancel={release} ondblclick={() => ((g.win.width = 240), g.save())}></div>
 
 <style>
+  .icon {
+    position: relative;
+    flex: none;
+    display: grid;
+  }
+
+  .part {
+    container: tab / inline-size;
+  }
+
   .sidebar {
     flex: none;
     display: flex;
