@@ -14,12 +14,13 @@
   import TabRow from './TabRow.svelte';
   import { favoriteMenu, folderMenu, newSpace, pinMenu, spaceMenu, tabMenu } from './menus.js';
   import { paint } from '@/ui/hues.js';
+  import { tabInView } from '@/ui/tabInView.js';
   import * as g from './arshell.svelte.js';
   import { hint } from './hint.js';
 
   // The sidebar, top to bottom: the window's buttons and the navigation, the address, the
   // Space's Favorites, its name and menu, its pinned tabs, New Tab, its tabs with the
-  // folders and splits among them, and at the foot the extensions, the Spaces, New Space
+  // folders and splits among them, the active one kept in view (ui/tabInView.js), and at the foot the extensions, the Spaces, New Space
   // and Settings. Its right edge drags to resize it.
   let { onaddress, oncopy, onnew, onclosebar } = $props();
 
@@ -168,7 +169,7 @@
     ><Icon name="more" /></button>
   </div>
 
-  <div class="list" role="tablist" aria-label="Tabs in {space.name}" aria-orientation="vertical">
+  <div class="list" use:tabInView role="tablist" aria-label="Tabs in {space.name}" aria-orientation="vertical">
     {#each pins as p (p.id)}
       {#if p.tab}
         <div class="pinned"><TabRow tab={p.tab} /></div>
