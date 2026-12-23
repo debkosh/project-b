@@ -37,12 +37,47 @@ isn't using the camera or microphone. A page with two playing videos floats none
    crossed speaker until it is unmuted. Mute Tab is in the tab's menu and the Tab menu too.
 5. **By hand:** a site's own picture-in-picture button works.
 
-## Questions for the owner
+## Decided so far
 
-1. Float by itself from the start, with one switch in Settings to turn it off? Recommended: yes.
-2. Float too when the window is minimised or another app covers it? Recommended: not at first;
-   leaving the tab is what was asked.
-3. Closing the floating video pauses it, as Chrome's does? Recommended: yes.
+By the orchestrator, 2026-12-23, as defaults the owner can change:
+
+1. A video floats by itself from the start, with one switch in Settings to turn it off.
+2. Only leaving the tab floats it, not minimising the window or another app covering it.
+3. Closing the floating video pauses it.
+
+The look (the window's buttons, where the sound mark sits) is not agreed yet: ux reviews the
+mocks, then the owner sees them.
+
+## When a video floats
+
+By reading Chromium 160 (`MediaSessionImpl`, `HTMLVideoElement`), not yet seen running:
+
+- One player on the page, with sound, in the top frame, playing; no camera or microphone in use.
+- At least 100 by 100 as laid out on the page.
+- **No rule about how long it has played.** Chrome's own layer adds audio focus, a safe address
+  and how much the person uses the site; we have none of that layer.
+- A site's own handler, when it has one, is asked instead of all this.
+
+Ours, on top: the tab is audible and not muted. An advert that plays by itself with sound in the
+top frame would pass all of these, so what stops one is to be settled with the real app.
+
+## Leaving a tab
+
+- Go already knows which tabs each window shows (`core/window`, from the shell's layout). The
+  sleeping tabs session is adding the accessor; there is to be one.
+- A tab in a split that still shows hasn't been left. Neither has any tab when the person only
+  switches windows.
+- A tab moved to another window drops out of the old layout before the new one lists it. It
+  hasn't been left either: `tabs.Manager.WindowOf` already names its new window.
+
+## Checks
+
+- A muted video, and one that starts by itself, don't float.
+- Coming back puts the video in its page, still playing, and the small window goes.
+- Back and forth between a split's tabs, in Curve and in Terminal's panes, floats nothing; nor
+  does switching windows, nor moving the tab to another window.
+- Basics 36 and `pip-video` in `core/webfeatures/registry.json` change with the build, for each
+  platform where it works.
 
 ## The engine, on the Mac
 
@@ -66,5 +101,7 @@ costs a renderer while a video floats. Measure that before choosing.
 
 ## Working with other features
 
-- **Sleeping tabs:** a tab that plays sound, or whose video floats, doesn't sleep.
+- **Sleeping tabs:** a tab that plays sound, or whose video floats, doesn't sleep. Agreed
+  2026-12-23: this work adds `audible`, `muted` and `floating` to core/tabs' Tab, with events
+  from 95 in `pb_abi.h`, and tells of `audible` turning false even when nothing else changed.
 - **Curve's polish:** the mark sits in Curve's tab row, which that work also changes.
