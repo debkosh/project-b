@@ -1,7 +1,8 @@
 # Split view and tab dragging
 
-Status, 2026-12-23: Go's model, its messages and the session are built. The engine's resize, the
-drag and the shells' UI are not.
+Status, 2026-12-23: Go's model, its messages and the session are built, and Curve and Standard
+draw splits from it (`shell/src/sdk/splits.js`). The engine's resize is written, not yet run. The
+tab lists' split rows in Standard, the handle on a page and the drag are not built.
 
 The owner, 2026-12-23: "We should be able to drag a tab into another to plit it.. in standard
 and curve both... Can since we can easily support multiple splits we should do that too".

@@ -1,6 +1,6 @@
 <script>
   import { drag, isNewTab, page, send, shell, state as go } from '@/sdk/svelte.svelte.js';
-  import { place, roomOf, shifted, shownRoot, sizeSplit } from '@/sdk/splits.js';
+  import { dragDivider, grabDivider, place, shownRoot, sizeSplit } from '@/sdk/splits.js';
   import NewTabSections from '@/ui/NewTabSections.svelte';
   import * as g from './arshell.svelte.js';
   import FindBar from './FindBar.svelte';
@@ -26,43 +26,33 @@
   const root = $derived(shownRoot(go));
   const split = $derived(g.splitOf(go.active));
 
-  // A divider being dragged: its node's sizes are the shell's until Go has them. held.root is
-  // Go's tree when it was let go, so a new one from Go, whatever it says, ends it.
+  // A divider being dragged: the sizes are the shell's until Go's new tree takes over.
   let held = $state.raw(null);
-  const drawn = $derived.by(() => {
-    if (!held || held.root !== root) return root;
-    const sized = (n) => (n.parts ? { ...n, parts: n.parts.map(sized), sizes: n === held.node ? held.sizes : n.sizes } : n);
-    return sized(root);
-  });
+  const drawn = $derived(held?.root === root ? held.drawn : root);
   const placed = $derived(place(drawn, g.gap));
   // The pages in the order of their tabs' ids, so one that moves keeps its element.
   const cards = $derived([...placed.panes].sort((a, b) => a.tab - b.tab));
   let row = $state();
+  let dragging = false;
 
-  // divider is the one drawn for what is dragged, whose node is a copy while it is held.
   function grab(e, k) {
     if (e.button !== 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const { node, i } = place(root, g.gap).dividers[k];
     const { width, height } = row.getBoundingClientRect();
-    held = { root, node, i, sizes: node.sizes, room: roomOf(root, node, width, height, g.gap), x: e.clientX, y: e.clientY, split: split.id };
+    held = grabDivider(root, k, e.clientX, e.clientY, width, height, g.gap);
+    dragging = true;
   }
 
   function move(e) {
-    if (!held || held.done) return;
-    const px = held.node.dir === 'row' ? e.clientX - held.x : e.clientY - held.y;
-    held = { ...held, sizes: shifted(held.node, held.node.sizes, held.i, px, held.room, g.gap) };
+    if (dragging) held = dragDivider(held, e.clientX, e.clientY, g.gap);
   }
 
   function release() {
-    if (!held || held.done) return;
-    if (held.root !== root || held.sizes === held.node.sizes) {
-      held = null;
-      return;
-    }
-    sizeSplit(held.split, drawn);
-    held = { ...held, done: true };
+    if (!dragging) return;
+    dragging = false;
+    if (held.root === root && held.drawn !== root) sizeSplit(split.id, held.drawn);
+    else held = null;
   }
 
   // top keeps a new tab's backdrop's top edge in the window as --top, for its sections to
