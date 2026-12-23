@@ -2259,6 +2259,8 @@ const H = 915;
   const typeOf = (sel) => dense.evaluate((el, sel) => [...new Set([...el.querySelectorAll(sel)].map((e) => { const s = getComputedStyle(e); return `${s.fontSize} ${s.fontWeight}`; }))].join(', '), sel);
   const words = 'h2, .row .name, .row .host, .row .count, .crumb, .all';
   check('the names under tiles are 12px, every other word 13px, all one weight', (await typeOf('.tile .name')) === '12px 400' && (await typeOf(words)) === '13px 400', `${await typeOf('.tile .name')}; ${await typeOf(words)}`);
+  const colours = await dense.evaluate((el) => ['.all', '.heading h2'].map((s) => getComputedStyle(el.querySelector(s)).color));
+  check('All is in the headings\' colour, --muted, not the icons\', which some frames make too pale for words', colours[0] === colours[1], colours.join('; '));
   check('each name one line', smallNames.length > 0 && smallNames.every((h) => h < 20), JSON.stringify(smallNames));
   check('the folders are squares with a folder mark', await until(async () => (await dense.locator('.tile.small .folder.small svg').count()) >= 1));
   await dense.locator('.tile.small').filter({ hasText: 'Recipes' }).tap();

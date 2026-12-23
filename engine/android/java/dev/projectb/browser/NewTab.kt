@@ -320,7 +320,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
     }
 
     // The Bookmarks heading: the folders down to the one shown, each above it a tap back to it,
-    // in the accent as All is; All opens the bookmark pages.
+    // in --muted as All is; All opens the bookmark pages.
     private fun trail(palette: Palette, bookmarks: List<JSONObject>): View {
         val h = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val path = ArrayList<Pair<String, String>>()
@@ -335,7 +335,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
         for ((i, f) in path.withIndex()) {
             if (i > 0) crumbs.addView(label(context, 13f, palette.muted).apply { text = " › " })
             val last = i == path.size - 1
-            val c: TextView = label(context, 13f, if (last) palette.text else palette.icon).apply { text = f.second }
+            val c: TextView = label(context, 13f, if (last) palette.text else palette.muted).apply { text = f.second }
             if (!last) {
                 c.isClickable = true
                 c.minHeight = dp(48)
@@ -346,7 +346,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
             crumbs.addView(c, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { if (last) weight = 0f })
         }
         h.addView(crumbs, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val all = label(context, 13f, palette.icon).apply {
+        val all = label(context, 13f, palette.muted).apply {
             text = "All"
             gravity = Gravity.CENTER
             minWidth = dp(48)
