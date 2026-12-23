@@ -1,9 +1,9 @@
 // Package tones makes every colour of our pages and shells from the one frame colour Go
 // owns, light or dark, so any frame colour looks coherent in both. Light: the bar and
-// surfaces are the frame mixed far toward white, icons a little toward black. Dark: the bar
-// and surfaces are a near-black with a trace of the frame, icons and the accent the frame
-// lifted toward white. The frame itself stays the colour the user picked, as the window
-// paints it.
+// surfaces are the frame mixed far toward white, icons a little toward black, and further for
+// a pale frame. Dark: the bar and surfaces are a near-black with a trace of the frame, icons
+// and the accent the frame lifted toward white. The frame itself stays the colour the user
+// picked, as the window paints it.
 //
 // Go sends both palettes with the frame colour (docs/native-shell.md), and each page or
 // shell picks light or dark as the theme pref and its own system say, so a web shell and a
@@ -127,16 +127,17 @@ func For(frame string, dark bool) Palette {
 			"--on-danger":   "#1f1f1f",
 		}
 	}
+	bar := mix(c, all(255), 0.87)
 	return Palette{
 		"--frame":       frame,
 		"--on-frame":    onFrame,
 		"--frame-hover": onFrameHover,
 		"--accent":      hex(accent),
 		"--on-accent":   hex(onAccent),
-		"--frame-open":  toward(all(255), 0.87),
-		"--bar":         toward(all(255), 0.87),
+		"--frame-open":  hex(bar),
+		"--bar":         hex(bar),
 		"--surface":     "#ffffff",
-		"--icon":        toward(all(0), 0.16),
+		"--icon":        hex(iconOn(bar, c)),
 		"--accent-soft": faint("0.18"),
 		"--accent-tint": faint("0.1"),
 		"--text":        "#1f1f1f",
@@ -331,6 +332,16 @@ func oklab(c [3]float64) [3]float64 {
 
 // readableHovered is what a label on the frame must reach while pointed at.
 const readableHovered = 50
+
+// iconOn is light's icons on the bar: the frame a little toward black, and for a pale frame
+// as much further as they need to stand out, WCAG's 3:1 for what isn't text.
+func iconOn(bar, frame [3]float64) [3]float64 {
+	icon := mix(frame, all(0), 0.16)
+	for t := 0.18; contrast(icon, bar) < 3; t += 0.02 {
+		icon = mix(frame, all(0), t)
+	}
+	return icon
+}
 
 // readable is the APCA lightness contrast a label must reach: Lc 60, the level we hold
 // every label to (docs/design-system.md).

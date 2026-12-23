@@ -62,7 +62,7 @@ Never write a colour literal in a component. Use these variables, which Go's ton
 | `--surface` | Cards, menus, dialogs, text buttons |
 | `--text` | Body text |
 | `--muted` | Secondary text: section headings, versions, descriptions, quiet buttons |
-| `--icon` | Icons |
+| `--icon` | Icons, 3:1 or more on the bar whatever the frame |
 | `--line` | Every hairline border and divider |
 | `--hover`, `--press` | The toolbar's own hover and press |
 | `--danger` | Errors, and a destructive answer or menu item |

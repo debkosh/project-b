@@ -12,8 +12,8 @@ import (
 
 // Every palette, light and dark, for the presets, the workspace colours and a spread of
 // custom colours: testdata/tones.json, first written from the JavaScript Go took this over
-// from (testdata/gen.mjs), its labels since picked by APCA and --on-frame and
-// --frame-hover added.
+// from (testdata/gen.mjs), its labels since picked by APCA, --on-frame and --frame-hover
+// added, and a pale frame's light icons taken to 3:1.
 func TestTheSameTonesAsTheJavaScript(t *testing.T) {
 	b, err := os.ReadFile("testdata/tones.json")
 	if err != nil {
@@ -147,6 +147,26 @@ func TestOnFrameReadsOnTheFrame(t *testing.T) {
 				t.Errorf("%s dark=%v: %s is Lc %.0f, the better is %.0f, the least %.0f", frame, dark, p["--on-frame"], lc, best, least)
 			}
 		}
+	}
+}
+
+// Icons stand out on the bar, 3:1 or more, whatever the frame, light and dark: on a white
+// frame Reload and the menu were 1.5:1 in light (ux, 2026-12-24).
+func TestIconsStandOutOnTheBar(t *testing.T) {
+	check := func(frame string) {
+		for _, dark := range []bool{false, true} {
+			p := For(frame, dark)
+			icon, _ := parse(p["--icon"])
+			bar, _ := parse(p["--bar"])
+			if c := contrast(icon, bar); c < 3 {
+				t.Errorf("%q dark=%v: %s on %s is %.2f:1", frame, dark, p["--icon"], p["--bar"], c)
+			}
+		}
+	}
+	check(Brand)
+	check(None)
+	for i := range 4096 {
+		check(fmt.Sprintf("#%02x%02x%02x", i>>8*17, i>>4&15*17, i&15*17))
 	}
 }
 
