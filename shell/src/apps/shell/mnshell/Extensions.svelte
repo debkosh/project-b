@@ -3,14 +3,19 @@
   import { shell } from '@/sdk/svelte.svelte.js';
 
   // The extensions, from extensions, the SDK's state.extensions: a button for each pinned
-  // one, then Extensions, whose menu lists them all to open, pin or unpin, and Manage
-  // extensions; and the install or removal prompt over the window. The classes and labels
-  // are what tools/drive_extensions.py finds them by (docs/shells.md).
+  // one, then Extensions, whose menu lists those that are on to open, pin or unpin, and
+  // Manage extensions; and the install or removal prompt over the window. With none
+  // installed there is only the prompt, which the first one asks with. The classes and
+  // labels are what tools/drive_extensions.py finds them by (docs/shells.md).
   let { extensions } = $props();
   // Whether the menu is open: until Escape, a choice in it, or its button again.
   let menu = $state(false);
   // The Extensions button: a popup opened from the menu opens under it.
   let opener = $state();
+  // The last one removed takes the menu with it, so the next one's button comes back shut.
+  $effect(() => {
+    if (!extensions?.installed) menu = false;
+  });
 
   function open(id) {
     menu = false;
@@ -39,7 +44,7 @@
   {#if b.icon}<img src={b.icon} alt="" width="16" height="16" />{:else}<span class="letter">{b.name.slice(0, 1).toUpperCase()}</span>{/if}
 {/snippet}
 
-{#if extensions}
+{#if extensions?.installed}
   {#each extensions.buttons.filter((b) => b.pinned) as b (b.id)}
     <button
       class="btn pbx-action"
@@ -77,28 +82,28 @@
       </div>
     {/if}
   </span>
-  {#if extensions.prompt}
-    {@const p = extensions.prompt}
-    <!-- The cover makes the whole window the shell's while it asks, so no press reaches the
-         page. -->
-    <div class="pbx-cover" use:shell>
-      <dialog class="pbx-prompt" use:modal oncancel={cancel} aria-label="{p.remove ? 'Remove' : 'Add'} {p.name}">
-        <h2>{p.remove ? 'Remove' : 'Add'} "{p.name}"?</h2>
-        {#if !p.remove}
-          <p>Version {p.version}</p>
-          {#if p.permissions?.length}
-            <ul>
-              {#each p.permissions as permission (permission)}<li>{permission}</li>{/each}
-            </ul>
-          {/if}
+{/if}
+{#if extensions?.prompt}
+  {@const p = extensions.prompt}
+  <!-- The cover makes the whole window the shell's while it asks, so no press reaches the
+       page. -->
+  <div class="pbx-cover" use:shell>
+    <dialog class="pbx-prompt" use:modal oncancel={cancel} aria-label="{p.remove ? 'Remove' : 'Add'} {p.name}">
+      <h2>{p.remove ? 'Remove' : 'Add'} "{p.name}"?</h2>
+      {#if !p.remove}
+        <p>Version {p.version}</p>
+        {#if p.permissions?.length}
+          <ul>
+            {#each p.permissions as permission (permission)}<li>{permission}</li>{/each}
+          </ul>
         {/if}
-        <div class="answers">
-          <button class="words" onclick={() => answerExtensionPrompt(false)}>Cancel</button>
-          <button class="words primary" onclick={() => answerExtensionPrompt(true)}>{p.remove ? 'Remove' : 'Add extension'}</button>
-        </div>
-      </dialog>
-    </div>
-  {/if}
+      {/if}
+      <div class="answers">
+        <button class="words" onclick={() => answerExtensionPrompt(false)}>Cancel</button>
+        <button class="words primary" onclick={() => answerExtensionPrompt(true)}>{p.remove ? 'Remove' : 'Add extension'}</button>
+      </div>
+    </dialog>
+  </div>
 {/if}
 
 <style>

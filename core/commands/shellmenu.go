@@ -117,7 +117,7 @@ func tidy(items []ShellItem) []ShellItem {
 // (Linux, Windows; ui/MenuBar.vue): every menu this platform's tree has, whatever its
 // scope, with its submenus, lists as their items, and of the shells' own actions only
 // shell's. These desktops have no app menu: its items go where their apps keep them, Quit
-// at the end of File, Settings at the end of Edit, and the rest in Help, About last.
+// at the end of File, Settings and Extensions at the end of Edit, and the rest in Help, About last.
 func (m *Manager) BarMenu(shell string) []ShellItem {
 	var out []ShellItem
 	var app []ShellItem
@@ -142,19 +142,22 @@ func (m *Manager) BarMenu(shell string) []ShellItem {
 		}
 		out[i].Items = tidy(append(append(out[i].Items, ShellItem{Separator: true}), items...))
 	}
-	var help, about []ShellItem
+	var settings, help, about []ShellItem
 	for _, it := range app {
 		switch it.Action {
 		case "":
 		case "app.quit":
 			add("File", it)
-		case "app.settings":
-			add("Edit", it)
+		case "app.settings", "app.extensions":
+			settings = append(settings, it)
 		case "app.about":
 			about = append(about, it)
 		default:
 			help = append(help, it)
 		}
+	}
+	if len(settings) > 0 {
+		add("Edit", settings...)
 	}
 	if len(help)+len(about) > 0 {
 		add("Help", append(append(help, ShellItem{Separator: true}), about...)...)

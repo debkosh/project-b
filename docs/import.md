@@ -45,7 +45,7 @@ write to another browser's files. SQLite is macOS's own library, so nothing extr
 **Mapping in.** Bookmarks go into a folder of their own at the end of the bookmarks, named
 after the source, "From Chrome", or "From Chrome · Work" when a browser has several
 profiles, keeping the browser's own folders inside. History joins as pages. Extensions, offered only
-in Settings while the Extensions flag is on, are installed again from the Chrome Web Store
+on the desktop unless the Extensions flag is off, are installed again from the Chrome Web Store
 by their ids, one at a time, with no prompt, as ticking them is the yes; one that isn't
 from that store, was loaded from a folder, or is Manifest V2 is left out, and says why.
 

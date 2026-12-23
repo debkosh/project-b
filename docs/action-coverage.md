@@ -4,7 +4,7 @@ Every action a person can take, where the app offers it, and the tests that do i
 `tools/action_coverage.py` from the code; `tools/test.sh mock` fails while an action has no
 test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 
-**276 actions and messages, 268 with a test, 8 exempt with a reason, 0 with none; 29 of Go's actions done by no test of the real app.**
+**277 actions and messages, 269 with a test, 8 exempt with a reason, 0 with none; 29 of Go's actions done by no test of the real app.**
 
 ## Go's actions: the menu bar, keys and the shells' own menus
 
@@ -13,6 +13,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `address.focus` Open Location… | menu bar, keys (arshell, chrome, firefox, project-b), arshell, page:welcome | yes | `drive_first_app.py` |
 | `app.about` About Project B | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `menu_test.go`, `barmenu_test.go`, `shellmenu_test.go`, `menu-bar.cjs` and 1 more |
 | `app.checkUpdate` Check for Updates… | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `barmenu_test.go`, `imports.cjs` |
+| `app.extensions` Extensions | menu bar, fxshell | yes | `extensions_test.go`, `barmenu_test.go`, `extensions.cjs`, `menu-bar.cjs` and 4 more |
 | `app.hide` Hide Project B | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `barmenu_test.go`, `commands_test.go` |
 | `app.hideOthers` Hide Others | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | exempt: macOS's own: AppKit hides the other apps |
 | `app.install` Install This Site… | menu bar, mwshell | **no** | `onewindow_test.go`, `webapps_test.go`, `web-apps.cjs` |
@@ -229,7 +230,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `resetAction` | page:settings | **no** | `settings_messages_test.go` |
 | `resetProfile` | page:settings | **no** | `profile_test.go` |
 | `retryUpdate` | fxshell, page:settings | **no** | `settings_messages_test.go` |
-| `run` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `desktop_site_test.go`, `scan_test.go`, `settings_prepare_test.go` and 2 more |
+| `run` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `desktop_site_test.go`, `scan_test.go`, `settings_prepare_test.go` and 3 more |
 | `save` | page:report | **no** | `downloads_test.go`, `report_page_test.go`, `crash-report.cjs`, `download-details.cjs` |
 | `saveBookmark` | mkshell | **no** | `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs`, `pbshell-bookmarks.cjs` |
 | `search` | page:history | **no** | `pages_test.go` |

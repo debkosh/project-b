@@ -18,6 +18,10 @@
           "locked": true
         },
         {
+          "action": "app.extensions",
+          "desktop": true
+        },
+        {
           "action": "app.checkUpdate",
           "scope": "app"
         },

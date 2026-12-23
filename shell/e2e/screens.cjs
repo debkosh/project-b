@@ -11,7 +11,8 @@
 // The steps are data, the same for every shell and for the native one's runner
 // (tools/drive_android.py): send (a message to Go, as a shell sends it), fire (what a page or
 // the user does, /mock/fire, in the tab shown), click, hold (a phone's long press, a right
-// click here), key, type, and wait (ms, "loaded", or a role and name to show). A step
+// click here), key, type, extension (the test extension installed), and wait (ms, "loaded", or a
+// role and name to show). A step
 // {"phone": true} keeps the entry to phone shells, {"desktop": true} to the others.
 
 const fs = require('fs');
@@ -73,6 +74,8 @@ async function step(s, entry, w, phone) {
     await page.keyboard.press(s.key);
   } else if (s.type !== undefined) {
     await page.keyboard.type(s.type);
+  } else if (s.extension) {
+    await lib.loadExtension();
   } else if (s.wait !== undefined) {
     if (typeof s.wait === 'number') await new Promise((r) => setTimeout(r, s.wait));
     else if (s.wait === 'loaded') await lib.until(async () => !(await active())?.loading, 10000);

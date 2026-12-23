@@ -159,7 +159,7 @@ page's sections ([settings.md](settings.md)) it is Run setup again once more, un
 | Safari, behind Full Disk Access: bookmarks and history, built | `browserdata` (`safari.go`, `plist.go`); the welcome's and Settings' Allow access | 4 |
 | Passwords, read, built; they come over once the passwords store is there | `browserdata` (`chromium_logins.go`, `firefox_logins.go`, `keychain_mac.go`); the store is the passwords session's (`core/passwords`, `Store.Import`) | 5 |
 | Files a person exported, built: bookmarks (HTML) now, passwords (CSV) with the store | `browserdata` (`files.go`); Settings' Import | 5 |
-| Extensions installed again by id, in Settings' Import while their flag is on, built | `browserdata` (`extensions.go`); the engine's `InstallExtensionFromStore`; the extension manager's queue | 5 |
+| Extensions installed again by id, in the welcome and Settings' Import unless their flag is off, built | `browserdata` (`extensions.go`); the engine's `InstallExtensionFromStore`; the extension manager's queue | 5 |
 
 Each slice goes out through a release of its own.
 
@@ -533,8 +533,8 @@ each (the owner chose both, 2026-11-18).
   file, or Manifest V2. `Counts.Extensions` counts those that can. Firefox's and Safari's
   have none a Chromium browser runs.
 - **Settings' Import** says "· 2 extensions" on a row while the flag is on, and its Import…
-  dialog has Extensions, unticked at first. The welcome doesn't offer them: at a first
-  start the flag is always off.
+  dialog has Extensions, unticked at first. The welcome offers them the same way since
+  extensions are on in a new profile (2026-12-23).
 - **Installing them:** Go hands each id to the extension manager, which installs one at a
   time through the engine's `InstallExtensionFromStore` and answers its prompt itself, as
   ticking Extensions was the yes. The engine fetches the package from the store's download

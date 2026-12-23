@@ -1,5 +1,5 @@
 // The check every shell passes: "What every shell does" in docs/shells.md, rule by rule, on
-// the mock engine in a real browser, with the Extensions flag on. It knows nothing of a
+// the mock engine in a real browser, with extensions on, as in a new profile. It knows nothing of a
 // shell but what the rules say: the tabs are role=tab with data-tab, the basic controls
 // are found by their role and name, pages show where the layout puts them, and Go's state
 // comes through the mock (/mock/regions, /mock/fire).
@@ -121,8 +121,6 @@ const noNoticeYet = {
   const { controls: control } = await import('../src/sdk/controls.js');
   const browser = await chromium.launch();
   const summary = [];
-  // The extensions' buttons show only while their flag is on, as the settings page saves it.
-  fs.writeFileSync(path.join(lib.profile, 'flags.json'), JSON.stringify({ extensions: 'on' }));
   // A spark that runs on the contract's pages, for the panel's Sparks switch (rule 33).
   fs.mkdirSync(path.join(lib.profile, 'sparks'), { recursive: true });
   fs.writeFileSync(path.join(lib.profile, 'sparks', '0000c0de.user.js'), '// ==UserScript==\n// @name Contract spark\n// @match https://contract.test/*\n// ==/UserScript==\n');
@@ -542,7 +540,14 @@ const noNoticeYet = {
 
         await basic('Settings', byName('Settings'), click, settingsShown);
         await closeSettings();
-        // Extensions, whose menu's Manage extensions opens the settings page.
+        // Extensions, whose menu's Manage extensions opens the settings page. A desktop's
+        // button shows only once an extension is installed; a phone's row is in its menu.
+        if (!registry.find((s) => s.id === id).phone) {
+          const button = ui.getByRole('button', { name: 'Extensions', exact: true });
+          rule(12, 'Extensions: no button while none is installed', (await button.count()) === 0);
+          await lib.loadExtension();
+          rule(12, 'Extensions: a button once one is', await until(() => button.isVisible()));
+        }
         await basic('Extensions', byName('Extensions'), async (el) => {
           await el.click();
           await byName('Manage extensions').filter({ visible: true }).first().click();

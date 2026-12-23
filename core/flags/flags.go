@@ -1,6 +1,7 @@
-// Package flags owns the flags. A flag is a named command-line switch: off until the user
-// gives it a value, applied at launch, and its code may be left out of a build. Each is
-// defined once, in registry.json. The values are saved in flags.json in the profile, and
+// Package flags owns the flags. A flag is a named command-line switch: at its default, off
+// for most, until the user gives it another value, applied at launch, and its code may be
+// left out of a build. Each is defined once, in registry.json. The values that aren't the
+// default are saved in flags.json in the profile, and
 // before Chromium starts the ones the app launched with become switches for the engine.
 // The settings page's Flags section offers Relaunch beside each flag whose saved value
 // isn't yet the one running.
@@ -41,6 +42,9 @@ type Flag struct {
 	// through rather than define; "" for one of ours.
 	Engine string `json:"engine,omitempty"`
 	Type   string `json:"type"`
+	// Default is its value until the user gives it another, "" for off. Turned off, a flag
+	// with a default is saved as "".
+	Default string `json:"default,omitempty"`
 	// Build says the flag's code can be left out of a build: WITHOUT=<id> tools/build.sh.
 	Build bool `json:"build,omitempty"`
 	// Min and Max bound a number, or each of numbers.
@@ -104,6 +108,9 @@ func (f *Flag) check() error {
 			return err
 		}
 		f.pattern = p
+	}
+	if v, ok := f.normal(f.Default); !ok || v != f.Default {
+		return fmt.Errorf("default %q", f.Default)
 	}
 	return nil
 }
@@ -171,7 +178,8 @@ func byID(id string) (Flag, bool) {
 
 // Manager holds the flags as saved and as the app launched with them.
 type Manager struct {
-	path     string
+	path string
+	// saved is the values that aren't their flag's default, "" for one turned off.
 	saved    map[string]string
 	launched map[string]string
 	onChange []func()
@@ -192,15 +200,27 @@ func New(dir string) *Manager {
 		if !ok || !f.built() {
 			continue
 		}
-		if v, ok := f.normal(v); ok && v != "" {
+		if v, ok := f.normal(v); ok && v != f.Default {
 			m.saved[id] = v
 		}
 	}
-	m.launched = make(map[string]string, len(m.saved))
-	for k, v := range m.saved {
-		m.launched[k] = v
+	m.launched = make(map[string]string, len(All))
+	for _, f := range All {
+		m.launched[f.ID] = m.value(f)
 	}
 	return m
+}
+
+// value is a flag's value for the next launch: the saved one, else its default; "" when
+// this build left its code out.
+func (m *Manager) value(f Flag) string {
+	if !f.built() {
+		return ""
+	}
+	if v, ok := m.saved[f.ID]; ok {
+		return v
+	}
+	return f.Default
 }
 
 // Switches are the command-line switches of the flags the app launched with.
@@ -246,10 +266,10 @@ func (m *Manager) Set(id, v string) {
 		return
 	}
 	v, ok = f.normal(v)
-	if !ok || v == m.saved[id] {
+	if !ok || v == m.value(f) {
 		return
 	}
-	if v == "" {
+	if v == f.Default {
 		delete(m.saved, id)
 	} else {
 		m.saved[id] = v
@@ -274,7 +294,7 @@ type FlagView struct {
 func (m *Manager) View() []FlagView {
 	v := []FlagView{}
 	for _, f := range All {
-		v = append(v, FlagView{Flag: f, Value: m.saved[f.ID], Built: f.built(), Pending: m.saved[f.ID] != m.launched[f.ID]})
+		v = append(v, FlagView{Flag: f, Value: m.value(f), Built: f.built(), Pending: m.value(f) != m.launched[f.ID]})
 	}
 	return v
 }

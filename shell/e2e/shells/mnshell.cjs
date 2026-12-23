@@ -30,8 +30,7 @@ if (!fs.existsSync(packaged)) {
 const names = ['Example Domain', 'Mail · Work', 'Project B on GitHub', 'Weather', 'News today', 'Docs: shells', 'Calendar', 'Maps', 'Music', 'Search results', 'Shopping cart', 'Bank', 'Recipes', 'Flights', 'Hotel booking', 'Wiki: browsers', 'Video', 'Photos', 'Chat', 'Notes', 'Tasks', 'Release notes', 'Issue 42', 'Pull request 7', 'Design system', 'Maps again', 'Podcasts', 'Translate', 'Forum', 'Status'];
 
 (async () => {
-  // The Extensions flag, as the settings page saves it, and a workspace for a tab to be in.
-  fs.writeFileSync(path.join(lib.profile, 'flags.json'), JSON.stringify({ extensions: 'on' }));
+  // A workspace for a tab to be in.
   fs.writeFileSync(path.join(lib.profile, 'workspaces.json'), JSON.stringify({ workspaces: [{ id: '0a1b2c3d', name: 'Work', color: '#d97706' }] }));
   await lib.start([`-use=${id}`]);
   const browser = await chromium.launch();
@@ -285,19 +284,11 @@ const names = ['Example Domain', 'Mail · Work', 'Project B on GitHub', 'Weather
   await visit('example.com/news/today', 'https://example.com/news/today');
   await name();
 
-  // The extensions: the Extensions button, its menu, the prompt an install asks with.
+  // The extensions: the prompt an install asks with, then the Extensions button and its
+  // menu, which there are once one is installed.
   const extensions = ui.getByRole('button', { name: 'Extensions', exact: true });
   const menu = ui.getByRole('group', { name: 'Extensions menu' });
-  check('the toolbar has the Extensions button', await extensions.isVisible());
-  await extensions.click();
-  check('it opens its menu, with Manage extensions', await until(() => menu.locator('.pbx-manage').isVisible()) && (await extensions.getAttribute('aria-expanded')) === 'true');
-  check('a press on the menu reaches the shell, over the page', await becomes('shell', () => hitOf(menu.locator('.pbx-manage'))));
-  await extensions.click();
-  check('its button closes it again', await until(async () => (await menu.count()) === 0));
-  await extensions.click();
-  await menu.waitFor();
-  await page.keyboard.press('Escape');
-  check('Escape closes it', await until(async () => (await menu.count()) === 0));
+  check('with none installed the toolbar has no Extensions button', (await extensions.count()) === 0);
 
   // An install from the mock store's package, begun on a settings page of the test's own,
   // asks in the shell too. That page is the settings tab's, which talks to Go while the
@@ -324,21 +315,22 @@ const names = ['Example Domain', 'Mail · Work', 'Project B on GitHub', 'Weather
   check('while it asks, a press anywhere in the window reaches the shell', await becomes('shell', () => hitAt(550, 600)));
   await shots('prompt');
   await prompt.getByRole('button', { name: 'Cancel' }).click();
-  check('Cancel answers no: the prompt goes, nothing installed', await until(async () => (await prompt.count()) === 0) && await until(async () => {
-    await extensions.click();
-    const none = (await menu.locator('.row').count()) === 0;
-    await page.keyboard.press('Escape');
-    return none;
-  }));
+  check('Cancel answers no: the prompt goes, nothing installed', await until(async () => (await prompt.count()) === 0) && (await extensions.count()) === 0);
   await install();
   await prompt.waitFor();
   await prompt.locator('.primary').click();
-  check('Add extension, its primary button, installs it', await until(async () => (await prompt.count()) === 0) && await until(async () => {
-    await extensions.click();
-    const listed = (await menu.locator('.row').count()) === 1 && (await menu.innerText()).includes(extensionName);
-    if (!listed) await page.keyboard.press('Escape');
-    return listed;
-  }));
+  check('Add extension, its primary button, installs it, and the Extensions button comes', await until(async () => (await prompt.count()) === 0) && await until(() => extensions.isVisible()));
+  await extensions.click();
+  check('it opens its menu, with Manage extensions', await until(() => menu.locator('.pbx-manage').isVisible()) && (await extensions.getAttribute('aria-expanded')) === 'true');
+  check('a press on the menu reaches the shell, over the page', await becomes('shell', () => hitOf(menu.locator('.pbx-manage'))));
+  await extensions.click();
+  check('its button closes it again', await until(async () => (await menu.count()) === 0));
+  await extensions.click();
+  await menu.waitFor();
+  await page.keyboard.press('Escape');
+  check('Escape closes it', await until(async () => (await menu.count()) === 0));
+  await extensions.click();
+  check('the menu lists it', await until(async () => (await menu.locator('.row').count()) === 1) && (await menu.innerText()).includes(extensionName));
   const action = ui.locator('.pbx-action');
   const pinned = (on) => menu.getByRole('button', { name: `${on ? 'Unpin' : 'Pin'} ${extensionName}` });
   await pinned(false).click();

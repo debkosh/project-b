@@ -18,8 +18,8 @@ const root = path.resolve(__dirname, '../..');
 const out = path.join(root, 'build/e2e');
 fs.mkdirSync(out, { recursive: true });
 // This run's own folder: the server binary, and the profile, which outlives a restart so a
-// test can see what a profile keeps. The server is built with extensions, which run only
-// while their flag is on in the profile's flags.json.
+// test can see what a profile keeps. The server is built with extensions, which run
+// unless the profile's flags.json has turned their flag off, or it runs as Android.
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'project-b-e2e-'));
 const profile = path.join(temp, 'profile');
 fs.mkdirSync(profile);
@@ -166,6 +166,11 @@ lib.closeTab = (id, { window = 1 } = {}) =>
 // it, 'focusTab' is a press in a tab's page, and every button of the mock page is a kind.
 lib.fire = (kind, value = '', { window = 1, tab = 0 } = {}) =>
   fetch(`${lib.base}/mock/fire?window=${window}`, { method: 'POST', body: new URLSearchParams({ kind, value, tab }) });
+
+// loadExtension installs the test extension from its folder, as Load unpacked does. The mock
+// engine forgets what is installed when it stops.
+lib.loadExtension = () =>
+  fetch(`${lib.base}/mock/extensions/fire`, { method: 'POST', body: new URLSearchParams({ kind: 'load', extension: '', value: path.join(root, 'tools/test-extension') }) });
 
 // watch collects a page's errors, its frames' too, into errors.
 lib.watch = (page, errors) => {

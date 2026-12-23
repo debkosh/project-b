@@ -8,11 +8,11 @@ import (
 )
 
 // Off the Mac the menu bar the shell draws has every menu, and the app menu's items where
-// Linux apps keep them: Quit ends File, Settings ends Edit, About ends Help.
+// Linux apps keep them: Quit ends File, Settings and Extensions end Edit, About ends Help.
 func TestBarMenuOffTheMac(t *testing.T) {
 	m := New(mockengine.New(), t.TempDir(), func() bool { return false })
 	m.platform = Linux
-	for _, id := range []string{"app.about", "app.settings", "app.checkUpdate", "app.quit", "app.hide", "tab.new", "edit.copy", "edit.selectAll", "window.minimize", "profile.picker", "downloads.show"} {
+	for _, id := range []string{"app.about", "app.settings", "app.extensions", "app.checkUpdate", "app.quit", "app.hide", "tab.new", "edit.copy", "edit.selectAll", "window.minimize", "profile.picker", "downloads.show"} {
 		m.Register(Action{ID: id, Title: id, Run: func() {}})
 	}
 	m.Load()
@@ -36,7 +36,7 @@ func TestBarMenuOffTheMac(t *testing.T) {
 		}
 		return bar[i].Items[len(bar[i].Items)-1].Action
 	}
-	for menu, want := range map[string]string{"File": "app.quit", "Edit": "app.settings", "Help": "app.about"} {
+	for menu, want := range map[string]string{"File": "app.quit", "Edit": "app.extensions", "Help": "app.about"} {
 		if got := last(menu); got != want {
 			t.Errorf("%s ends with %q, want %q", menu, got, want)
 		}

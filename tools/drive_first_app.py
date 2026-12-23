@@ -5179,16 +5179,16 @@ def filling_checks(shell="", extensions=False):
     a press on a login fills the username and the password into the page; a press elsewhere
     on the page takes a list away; and the page's own scripts see nothing of the form
     script, which runs in a world of its own. Then saving: a sign-in typed with a login that
-    isn't saved is offered to be saved once it has gone through. With extensions, the same
-    with the Extensions flag on, whose events once took the form script's number and its
+    isn't saved is offered to be saved once it has gone through. Extensions are turned
+    off, or with extensions, on as in a new profile, whose events once took the form script's number and its
     messages with it (docs/fragility.md, "Page scripts heard as extensions changed")."""
     profile = tempfile.mkdtemp(prefix="pb-profile-")
     if shell:
         with open(os.path.join(profile, "prefs.json"), "w") as f:
             json.dump({"shell": shell}, f)
-    if extensions:
+    if not extensions:
         with open(os.path.join(profile, "flags.json"), "w") as f:
-            json.dump({"extensions": "on"}, f)
+            json.dump({"extensions": ""}, f)
     app = App(profile)
 
     def open_tab(url):
@@ -5407,7 +5407,7 @@ def filling_checks(shell="", extensions=False):
 
 
 def filling_extensions_checks():
-    """Filling with the Extensions flag on: filling_checks in Standard."""
+    """Filling with extensions on, as in a new profile: filling_checks in Standard."""
     filling_checks(extensions=True)
 
 

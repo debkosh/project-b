@@ -1071,7 +1071,7 @@
   "id": "settings.sparks",
   "kind": "page",
   "name": "Settings: Sparks",
-  "when": "Someone opens Sparks in Settings; it is called Extensions while Flags › Extensions is on.",
+  "when": "Someone opens Extensions in Settings, whose sparks are under the extensions. It is called Sparks on a phone, and while Flags › Extensions is off.",
   "doc": "docs/site-features.md#sparks",
   "covers": [],
   "steps": [
@@ -1084,7 +1084,7 @@
    {
     "click": {
      "role": "button",
-     "name": "/^Sparks/"
+     "name": "/^(Sparks|Extensions)/"
     }
    }
   ],
@@ -1098,11 +1098,20 @@
   "id": "settings.extensions",
   "kind": "page",
   "name": "Settings: Extensions",
-  "when": "While Flags › Extensions is on, someone opens Extensions in Settings, or Manage extensions from the puzzle menu.",
+  "when": "Someone opens Extensions in Settings, by the menu's Extensions or Manage extensions in the puzzle menu.",
   "doc": "docs/extensions.md#the-ui",
   "covers": [],
-  "steps": [],
-  "todo": "needs flags.json {\"extensions\":\"on\"} before start; then send {\"t\":\"extensionsManage\"}",
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "fire": [
+     "menu",
+     "app.extensions"
+    ]
+   }
+  ],
   "shows": {
    "role": "heading",
    "name": "Installed"
@@ -3663,7 +3672,7 @@
   "id": "menu.extensions",
   "kind": "menu",
   "name": "Extensions menu",
-  "when": "With extensions on, someone clicks the puzzle-piece Extensions button in the toolbar.",
+  "when": "Someone clicks the puzzle-piece Extensions button, which the toolbar has once an extension is installed.",
   "doc": "docs/extensions.md#the-ui",
   "covers": [],
   "steps": [
@@ -3680,6 +3689,9 @@
     "wait": "loaded"
    },
    {
+    "extension": true
+   },
+   {
     "click": {
      "role": "button",
      "name": "Extensions"
@@ -3689,13 +3701,6 @@
   "shows": {
    "role": "group",
    "name": "Extensions menu"
-  },
-  "start": {
-   "files": {
-    "flags.json": {
-     "extensions": "on"
-    }
-   }
   }
  },
  {
@@ -6406,7 +6411,7 @@
    "extensionPopup:open"
   ],
   "steps": [],
-  "todo": "engine-drawn view; Extensions flag plus an installed extension needed",
+  "todo": "engine-drawn view; an installed extension needed",
   "shows": {
    "role": "",
    "name": ""
@@ -7362,7 +7367,7 @@
    {
     "click": {
      "role": "button",
-     "name": "/^Sparks/"
+     "name": "/^(Sparks|Extensions)/"
     }
    },
    {
@@ -7395,7 +7400,7 @@
    {
     "click": {
      "role": "button",
-     "name": "/^Sparks/"
+     "name": "/^(Sparks|Extensions)/"
     }
    },
    {
@@ -9406,7 +9411,7 @@
    "extensionPrompt:install"
   ],
   "steps": [],
-  "todo": "needs the Extensions flag, the mock store (tools/fetch-extensions.sh), and /mock/extensions/fire choose plus Settings › Install package…",
+  "todo": "needs the mock store (tools/fetch-extensions.sh), and /mock/extensions/fire choose plus Settings › Install package…",
   "shows": {
    "role": "dialog",
    "name": "/^Add .+/"
@@ -9422,7 +9427,7 @@
    "extensionPrompt:remove"
   ],
   "steps": [],
-  "todo": "Extensions flag and an installed extension needed",
+  "todo": "an installed extension needed",
   "shows": {
    "role": "dialog",
    "name": "/^Remove .+/"
@@ -10211,7 +10216,7 @@
    {
     "click": {
      "role": "button",
-     "name": "/^Sparks/"
+     "name": "/^(Sparks|Extensions)/"
     }
    },
    {
@@ -10256,7 +10261,7 @@
   "doc": "docs/extensions.md#the-ui",
   "covers": [],
   "steps": [],
-  "todo": "needs the Extensions flag and an extension installed (extensions.cjs, .tools/extensions store)",
+  "todo": "needs an extension installed (extensions.cjs, .tools/extensions store)",
   "shows": {
    "role": "dialog",
    "name": "/^Remove .*\\?$/"

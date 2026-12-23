@@ -36,17 +36,63 @@ type extRig struct {
 
 func startExtensions(t *testing.T, dir string) *extRig {
 	t.Helper()
-	flags.New(dir).Set(flags.Extensions, "on")
 	r := start(t, dir)
 	return &extRig{rig: r, x: r.e, m: r.a.Extensions()}
 }
 
-// With the Extensions flag off, the build's extension code doesn't run.
-func TestExtensionsWaitForTheirFlag(t *testing.T) {
-	r := start(t, t.TempDir())
+// With the Extensions flag turned off, the build's extension code doesn't run, and no menu
+// has a way to it.
+func TestExtensionsOffRunNothing(t *testing.T) {
+	dir := t.TempDir()
+	flags.New(dir).Set(flags.Extensions, "")
+	r := start(t, dir)
+	defer r.stop()
 	if r.a.Extensions() != nil {
 		t.Fatal("the extension manager started with the flag off")
 	}
+	if inBarMenu(r, "app.extensions") {
+		t.Error("the menu has Extensions with the flag off")
+	}
+}
+
+// inBarMenu says whether the menu bar a shell draws has the action.
+func inBarMenu(r *rig, action string) bool {
+	has := make(chan bool)
+	r.e.Post(func() {
+		b, _ := json.Marshal(r.a.Commands.BarMenu("pbshell"))
+		has <- strings.Contains(string(b), `"action":"`+action+`"`)
+	})
+	return <-has
+}
+
+// A new profile has extensions: the menu's Extensions opens settings at its section, the way
+// in while none is installed and the shell shows no button, which counts one turned off too.
+func TestExtensionsAreOnInANewProfile(t *testing.T) {
+	r := startExtensions(t, t.TempDir())
+	defer r.stop()
+	if r.m == nil {
+		t.Fatal("no extension manager in a new profile")
+	}
+	if !inBarMenu(r.rig, "app.extensions") {
+		t.Error("the menu has no Extensions")
+	}
+	r.on(func() { r.a.MenuChosen("app.extensions") })
+	r.until("the settings tab", func() bool { return r.a.Tabs.Active().Page == "settings" })
+
+	installed := func(want float64, buttons int) {
+		t.Helper()
+		r.waitFor(func(m map[string]any) bool {
+			x, ok := m["extensions"].(map[string]any)
+			return ok && x["installed"] == want && len(x["buttons"].([]any)) == buttons
+		})
+	}
+	dir, _ := filepath.Abs(testExtension)
+	r.on(func() { r.x.LoadUnpackedExtension(dir) })
+	installed(1, 1)
+	r.on(func() { r.m.SetEnabled(r.m.Installed()[0].ID, false) })
+	installed(1, 0)
+	r.on(func() { r.m.Remove(r.m.Installed()[0].ID) })
+	installed(0, 0)
 }
 
 // The extension manager's Chrome Web Store opens as the settings page opens any website:

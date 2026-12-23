@@ -76,7 +76,8 @@ Working today:
 Not there yet:
 
 - No Safe Browsing warnings, no popup blocker.
-- Chromium extensions are in every build but off behind a flag (Settings, Flags).
+- Extensions run on the desktop, but some of Chrome's checks on them aren't there yet
+  ([docs/extensions.md](docs/extensions.md#checks-to-discuss)).
 - Apple silicon Macs, arm64 Android (10 or newer) and arm64 Linux (a beta) only.
 - The Mac app is signed with the project's own key, not notarized by Apple.
 
@@ -260,8 +261,8 @@ that lacks what it needs says so and stops before running anything:
 A test also runs alone, as the top of its file says: `python3 tools/drive_first_app.py settings`
 runs only the menus, keys and settings page.
 
-Chrome extensions are in every build (`WITHOUT=extensions tools/build.sh` leaves them out) and run
-only with their flag on, in Settings, Flags: [docs/extensions.md](docs/extensions.md) and
+Chrome extensions are in every desktop build (`WITHOUT=extensions tools/build.sh` leaves them out)
+and on unless turned off in Settings, Flags: [docs/extensions.md](docs/extensions.md) and
 [docs/flags.md](docs/flags.md).
 
 ### The groups that need a person

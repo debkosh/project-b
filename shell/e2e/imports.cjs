@@ -6,7 +6,7 @@
 // logo; Chrome shows its profiles and what to bring; Import ticks each kind as it lands,
 // then says what came. Safari asks for the access, and once it is given shows its own.
 // Settings' Import is the same wizard: a folder chosen is a browser, one of no browser
-// says so, and with the Extensions flag on a profile's extensions install from a store
+// says so, and a profile's extensions install from a store
 // of this run's own, those no store can have left out with why.
 // Run: node shell/e2e/imports.cjs   (from the repo root, after `npm run build` in shell/)
 
@@ -82,7 +82,8 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   check('a browser shows its profiles, the first picked', await until(() => welcome.getByRole('heading', { name: 'Chrome', exact: true }).isVisible()) &&
     (await welcome.getByRole('radio', { name: /Personal/ }).isChecked()) && (await welcome.getByText('4 bookmarks · 3 pages').isVisible()));
   const boxes = welcome.getByRole('group', { name: 'What to bring over from Chrome · Personal' }).getByRole('checkbox');
-  check('and what to bring, all ticked', (await boxes.count()) === 2 && (await boxes.evaluateAll((b) => b.every((x) => x.checked))));
+  check('and what to bring, all ticked but the extensions, which install things', (await boxes.count()) === 3 &&
+    (await boxes.evaluateAll((b) => b.map((x) => x.checked).join())) === 'true,true,false' && (await welcome.getByRole('checkbox', { name: /Extensions/, checked: false }).count()) === 1);
   await settle(w.page);
   await w.page.screenshot({ path: path.join(lib.out, 'welcome-bring.png') });
   await welcome.getByRole('button', { name: 'Import', exact: true }).click();
@@ -140,10 +141,10 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await w.page.close();
   await lib.stop();
 
-  // The Extensions flag on: a profile's extensions can come too, unticked, installed by id
+  // A store to install from: a profile's extensions can come too, unticked, installed by id
   // with no prompt from a store of this run's own that has the test extension and not
   // uBlock Origin Lite, which fails; those no store can have are left out, each with why.
-  flags({ extensions: 'on' });
+  flags({});
   await lib.start(['-use=pbshell', '-skip-welcome', `-browsers=${home}`, `-store=${packStore()}`]);
   w = await lib.openWindow(browser, { viewport: { width: 1280, height: 800 } });
   await lib.fire('menu', 'app.settings');

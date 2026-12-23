@@ -7,8 +7,9 @@ import InstallPrompt from './InstallPrompt.vue';
 import PinIcon from './PinIcon.vue';
 
 // The toolbar's extensions, as Chrome has them: a button for each pinned one, then the
-// puzzle piece, whose menu lists them all. A press only tells Go where the button is. The
-// engine opens the popup under it, in a view of its own, so the shell never draws it.
+// puzzle piece, whose menu lists those that are on. With none installed there is nothing but
+// the install prompt, which the first one asks with. A press only tells Go where the button
+// is. The engine opens the popup under it, in a view of its own, so the shell never draws it.
 // extensions is what Go sends, the shell SDK's state.extensions, and what goes back is the
 // SDK's too (sdk/extensions.js).
 const props = defineProps({ extensions: Object });
@@ -40,6 +41,11 @@ function onBlur() {
   menu.value = false;
 }
 
+// The last one removed takes the menu with it, so the next one's button comes back shut.
+watch(() => props.extensions?.installed, (n) => {
+  if (!n) menu.value = false;
+});
+
 watch(menu, (on) => {
   if (on) {
     window.addEventListener('keydown', onKey);
@@ -54,7 +60,7 @@ watch(menu, (on) => {
 </script>
 
 <template>
-  <div v-if="extensions" ref="toolbar" class="pbx-toolbar">
+  <div v-if="extensions?.installed" ref="toolbar" class="pbx-toolbar">
     <button
       v-for="b in pinned"
       :key="b.id"
@@ -101,16 +107,15 @@ watch(menu, (on) => {
             <PinIcon :on="b.pinned" />
           </button>
         </div>
-        <p v-if="!extensions.buttons.length" class="pbx-empty">No extensions installed</p>
-        <div class="pbx-line"></div>
+        <div v-if="extensions.buttons.length" class="pbx-line"></div>
         <button type="button" class="pbx-item pbx-manage" @click="manage">Manage extensions</button>
       </div>
     </div>
-    <!-- An install a store's page began asks here, over the page. The cover makes the
-         whole window the shell's while it does, so no press reaches the page. -->
-    <div v-if="extensions.prompt" v-shell class="pbx-cover">
-      <InstallPrompt :prompt="extensions.prompt" :send="send" />
-    </div>
+  </div>
+  <!-- An install a store's page began asks here, over the page, the first one's too. The
+       cover makes the whole window the shell's while it does, so no press reaches the page. -->
+  <div v-if="extensions?.prompt" v-shell class="pbx-cover">
+    <InstallPrompt :prompt="extensions.prompt" :send="send" />
   </div>
 </template>
 
@@ -228,13 +233,6 @@ watch(menu, (on) => {
 
 .pbx-pinned {
   color: var(--accent);
-}
-
-.pbx-empty {
-  margin: 0;
-  padding: 8px;
-  color: var(--muted);
-  font-size: calc(13rem / 16);
 }
 
 .pbx-line {

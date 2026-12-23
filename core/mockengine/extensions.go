@@ -249,6 +249,7 @@ func (e *Engine) Call(extension, name, args string, tab engine.TabID) Answer {
 // FireExtension makes the runtime do what happens outside the app. Any goroutine.
 //
 //	choose      the next ChoosePath picks value
+//	load        the extension in the folder value is loaded unpacked, as Load unpacked does
 //	closePopup  the user clicked outside the popup
 //	blocked     extension's rules have blocked value requests in the tab window 1 shows
 func (e *Engine) FireExtension(kind, extension, value string) {
@@ -257,6 +258,8 @@ func (e *Engine) FireExtension(kind, extension, value string) {
 		e.extensions.mu.Lock()
 		e.extensions.choose = value
 		e.extensions.mu.Unlock()
+	case "load":
+		e.Post(func() { e.LoadUnpackedExtension(value) })
 	case "closePopup":
 		e.Post(e.CloseExtensionPopup)
 	case "blocked":

@@ -352,7 +352,7 @@ the Command Bar, and Option+Cmd+Left and Right go to the previous and next
 Space, so New Tab, the terminal's Split right, and Previous and Next Tab lose those keys
 there. Choosing it is the user's, in Keyboard settings; the shell doesn't choose a keymap.
 
-- **Project B** (locked): About Project B; Settings…, Cmd+, (locked); Check for Updates…;
+- **Project B** (locked): About Project B; Settings…, Cmd+, (locked); Extensions, on a desktop while extensions are on; Check for Updates…;
   Services; Hide Project B, Cmd+H; Hide Others, Option+Cmd+H; Show All; Quit Project B,
   Cmd+Q (locked).
 - **File**: New Tab, Cmd+T*; New Window, Cmd+N*; Open Location…, Cmd+L; Close Window,
