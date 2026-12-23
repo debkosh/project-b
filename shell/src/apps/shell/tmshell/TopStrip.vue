@@ -5,6 +5,7 @@ import { controlSpace, send, state, tabLabel, workspaceOf } from '@/sdk/vue.js';
 import { ExtensionsToolbar } from '@extensions';
 import Downloads from '@/ui/Downloads.vue';
 import WindowButtons from '@/ui/WindowButtons.vue';
+import { vTabInView } from '@/ui/tabInView.js';
 import { chips, shown } from './panes.js';
 
 // The title bar: one chip per window, numbered, named for its tab group or the host it
@@ -16,7 +17,7 @@ import { chips, shown } from './panes.js';
 <template>
   <div v-shell class="strip">
     <div v-drag class="space" :style="{ width: controlSpace.left }"></div>
-    <div class="chips" role="tablist" aria-label="Windows">
+    <div v-tab-in-view="'.chip'" class="chips" role="tablist" aria-label="Windows">
       <div v-for="(chip, n) in chips" :key="chip.tabs[0].id" class="chip" :class="{ shown: chip.root === shown }">
         <button class="name" type="button" :title="chip.name" @click="send({ t: 'activateTab', id: chip.current.id })">
           <span v-if="workspaceOf(chip.current)" class="workspace" role="img" :aria-label="`In ${workspaceOf(chip.current).name}`" :style="{ background: paint(workspaceOf(chip.current).color) }"></span>
@@ -83,7 +84,7 @@ import { chips, shown } from './panes.js';
   align-self: stretch;
 }
 
-/* The chips scroll sideways when they don't fit. */
+/* The chips scroll sideways when they don't fit, the active tab's kept in view. */
 .chips {
   display: flex;
   align-items: center;
