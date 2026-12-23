@@ -5,7 +5,8 @@
 
   // A menu at a point, over a cover that takes every other press and closes it: {x, y,
   // label, items}, or {anchor, ...} to open under or over an element. Up and Down move,
-  // Enter chooses, Escape closes. A press on a page goes to the page, not the cover, so the
+  // Enter chooses, Escape closes. An item with items of its own shows them in the menu's place,
+  // under a row that goes back, as Escape does then. A press on a page goes to the page, not the cover, so the
   // shell losing the keyboard closes it too.
   let { menu } = $props();
   let box = $state();
@@ -25,14 +26,18 @@
     }
     left = Math.max(8, Math.min(x, innerWidth - w - 8));
     top = Math.max(8, Math.min(y, innerHeight - h - 8));
-    box.querySelector('[role=menuitem]')?.focus();
+    box.querySelectorAll('[role=menuitem]')[menu.at ?? 0]?.focus();
   });
 
   function choose(item) {
     if (item.disabled) return;
-    // An item with items of its own shows those in the menu's place.
-    g.ui.menu = item.items ? { ...menu, label: item.label, items: item.items } : null;
-    item.run?.();
+    if (item.items) {
+      const back = { ...menu, at: items.filter((i) => !i.separator).indexOf(item) };
+      g.ui.menu = { ...menu, label: item.label, back, at: 1, items: [{ label: item.label, back: true, run: () => (g.ui.menu = back) }, ...item.items] };
+      return;
+    }
+    g.ui.menu = null;
+    item.run();
   }
 
   // Gone without a choice: the cover pressed, or Escape. A page's menu tells Go.
@@ -49,7 +54,10 @@
       e.preventDefault();
       all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus();
     } else if (e.key === 'Escape') {
-      dismiss();
+      if (menu.back) {
+        e.stopPropagation(); // the window's Escape closes the menu (App.svelte)
+        g.ui.menu = menu.back;
+      } else dismiss();
     }
   }
 </script>
@@ -63,6 +71,7 @@
     {:else}
       {@const key = item.action ? keyLabel(go, item.action) : ''}
       <button role="menuitem" class="item" disabled={item.disabled} aria-disabled={item.disabled ? 'true' : undefined} aria-haspopup={item.items ? 'menu' : undefined} onclick={() => choose(item)}>
+        {#if item.back}<Icon name="back" size={14} />{/if}
         <span>{item.label}</span>
         {#if key}<span class="key">{key}</span>{:else if item.items}<Icon name="chevronRight" size={14} />{/if}
       </button>
@@ -80,6 +89,9 @@
     position: fixed;
     min-width: 200px;
     max-width: 320px;
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    box-sizing: border-box;
     padding: 4px;
     border: 1px solid var(--line);
     border-radius: 8px;
@@ -105,8 +117,11 @@
     white-space: nowrap;
   }
 
-  .item span:first-child {
+  .item span:not(.key) {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .item:hover,
