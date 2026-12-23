@@ -419,6 +419,9 @@
           "action": "tab.pin"
         },
         {
+          "action": "tab.mute"
+        },
+        {
           "action": "tab.moveToNewWindow",
           "desktop": true
         },

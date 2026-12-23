@@ -45,9 +45,9 @@ By the orchestrator, 2026-12-23, as defaults the owner can change:
 2. Only leaving the tab floats it, not minimising the window or another app covering it.
 3. Closing the floating video pauses it.
 
-The look, by the orchestrator on 2026-12-23, matching ux's picks; the owner has the pictures and
-can change it. ux agreed the other desktop shells, a split's row and the phone's cards the same
-day.
+The look. The owner chose where the sound mark sits and how the window's buttons do, 2026-12-23,
+as the orchestrator passed on. The other shells, a split's row and the phone are ux's calls, the
+same day.
 
 - **Sound mark:** before the close button, 16px in a 24px press area; muted is the same speaker
   without its waves, one slash across it. A pinned or very narrow tab keeps its icon, with the

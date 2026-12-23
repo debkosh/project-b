@@ -1016,12 +1016,37 @@ void PageTab::ExitPictureInPicture() {
 
 void PageTab::FloatVideo() {
   // A site's own handler for this answers first, else content asks the page's one video
-  // (BrowserInitiatedAutomaticPictureInPicture).
+  // (BrowserInitiatedAutomaticPictureInPicture). Go said the tab plays, unmuted; it is asked
+  // again here, as the sound may have stopped since.
   content::MediaSession* session = content::MediaSession::GetIfExists(contents());
   if (session && contents()->IsCurrentlyAudible() && !contents()->IsAudioMuted() &&
       !contents()->HasPictureInPictureVideo()) {
     session->EnterAutoPictureInPicture();
   }
+}
+
+void PageTab::OnAudioStateChanged(bool audible) {
+  WebContentsObserverHooks::OnAudioStateChanged(audible);
+  ReportSound();
+}
+
+void PageTab::DidUpdateAudioMutingState(bool muted) {
+  WebContentsObserverHooks::DidUpdateAudioMutingState(muted);
+  ReportSound();
+}
+
+void PageTab::MediaPictureInPictureChanged(bool is_picture_in_picture) {
+  WebContentsObserverHooks::MediaPictureInPictureChanged(is_picture_in_picture);
+  ReportSound();
+}
+
+void PageTab::ReportSound() {
+  hooks::Args args;
+  args.Int(id_);
+  args.Bool(contents_->IsCurrentlyAudible());
+  args.Bool(contents_->IsAudioMuted());
+  args.Bool(contents_->HasPictureInPictureVideo());
+  hooks::Fire(PB_EVENT_TAB_SOUND, args);
 }
 
 void PageTab::ReturnVideo() {

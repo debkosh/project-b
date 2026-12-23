@@ -132,6 +132,15 @@ func (a *App) registerActions(e engine.Engine) {
 		}
 		return "Pin Tab"
 	}
+	// Mute Tab, which reads Unmute Tab on a muted one: nothing to mute on a silent tab.
+	mute := add("tab.mute", "Mute Tab", func() { a.mute(e, a.Tabs.ActiveID(), !a.Tabs.Active().Muted) })
+	mute.Enabled = func() bool { t := a.Tabs.Active(); return t.Audible || t.Muted }
+	mute.Label = func() string {
+		if a.Tabs.Active().Muted {
+			return "Unmute Tab"
+		}
+		return "Mute Tab"
+	}
 	add("tab.moveToNewWindow", "Move Tab to New Window", func() { a.NewWindowWith(a.Tabs.ActiveID()) }).Enabled = browsing
 	for i := range 8 {
 		add(fmt.Sprintf("tab.select%d", i+1), fmt.Sprintf("Tab %d", i+1), func() { a.Tabs.ActivateAt(i) })
