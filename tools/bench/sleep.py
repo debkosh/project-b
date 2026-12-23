@@ -11,7 +11,7 @@ something typed, with a live WebRTC connection, and with muted sound.
 
 The figure is the driver's "memory": each process's private memory, on a Mac its physical
 footprint, Activity Monitor's Memory column, every process counted once. macOS's own footprint
-tool is read beside it as a check. PB_BIN picks the binary.
+tool and top, whose MEM is that column too, are read beside it as a check. PB_BIN picks the binary.
 """
 
 import argparse
@@ -19,6 +19,7 @@ import collections
 import http.server
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -59,6 +60,8 @@ def memory(app):
     for r in rows:
         mine, graphics = footprints(r["pid"])
         r["mac_mib"], r["mac_graphics_mib"] = mine + graphics, graphics
+        r["top"] = subprocess.run(["top", "-l", "1", "-pid", str(r["pid"]), "-stats", "mem"],
+                                  capture_output=True, text=True).stdout.split()[-1]
     return rows
 
 
@@ -72,6 +75,12 @@ def say(name, rows):
     total = sum(kinds.values())
     print(f"{name}: {total:.0f} MiB in {len(rows)} processes; footprint tool says "
           f"{sum(r['mac_mib'] for r in rows):.0f}, {sum(r['mac_graphics_mib'] for r in rows):.0f} of it unmapped graphics")
+    worst = max(rows, key=lambda r: abs(r["bytes"] / 2**20 - r["mac_mib"]))
+    print(f"    furthest from the footprint tool: {worst['kind']} {worst['pid']}, "
+          f"{worst['bytes'] / 2**20:.1f} against {worst['mac_mib']:.1f}, top {worst['top']}")
+    one = next((r for r in rows if len(r["pages"]) == 1), None)
+    if one:
+        print(f"    one tab, {one['pid']}: {one['bytes'] / 2**20:.1f}, footprint {one['mac_mib']:.1f}, top {one['top']}")
     for k, v in kinds.most_common():
         print(f"    {k:24}{count[k]:4} {v:8.1f}")
     return total
@@ -180,6 +189,18 @@ def main():
         def sound(t):
             app.js("(() => { const c = window.c = new AudioContext(), o = c.createOscillator(), g = c.createGain();"
                    " g.gain.value = 0.01; o.connect(g).connect(c.destination); o.start(); return true })()", tab=t, tapped=True)
+
+        # One site embedded in three tabs of three other sites.
+        hosts = [int(app.cmd("opentab", "", f"http://host{i}.localhost:{port}/host")) for i in range(3)]
+        for t in hosts:
+            app.wait("document.readyState == 'complete'", tab=t)
+            app.js(f"(() => {{ const f = document.createElement('iframe'); f.src = 'http://embed.localhost:{port}/embed';"
+                   " f.onload = () => window.embedded = true; document.body.prepend(f); return true })()", tab=t)
+            app.wait("window.embedded", tab=t)
+        time.sleep(2)
+        res["embeds"] = memory(app)
+        shared = [r for r in res["embeds"] if len(r["tabs"]) > 1]
+        print(f"processes in several tabs: {[(r['tabs'], r['pages'], round(r['bytes'] / 2**20, 1)) for r in shared]}")
 
         one("idle", lambda t: None, None)
         one("typed", type_in, "typed")

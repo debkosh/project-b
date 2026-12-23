@@ -30,12 +30,15 @@ std::vector<std::string> AwakeReasons(content::WebContents* contents);
 // page loads again when the tab is next shown.
 void SleepTab(content::WebContents* contents, base::OnceCallback<void(bool)> done);
 
-// One process of ours: its private memory, and the tabs with a frame in it.
+// One process of ours: its private memory, the tabs with a frame in it, and those of them
+// whose page itself is in it. An embedded site's frames, a video's in several tabs, share a
+// process across tabs, and may share one with that site's own tab.
 struct ProcessMemory {
   base::ProcessId pid = 0;
   std::string kind;
   uint64_t bytes = 0;
   std::vector<int64_t> tabs;
+  std::vector<int64_t> pages;
 };
 
 // Reads every process's private memory: on a Mac its physical footprint, which is Activity

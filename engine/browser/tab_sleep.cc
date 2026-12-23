@@ -51,24 +51,29 @@ void OnMemory(base::OnceCallback<void(std::vector<ProcessMemory>)> done,
     return;
   }
   // Every frame counts, the ones kept for Back too: their memory is the tab's.
-  std::map<base::ProcessId, std::set<int64_t>> tabs;
+  std::map<base::ProcessId, std::set<int64_t>> tabs, pages;
   for (const auto& [id, tab] : Engine::Get()->tabs()) {
-    tab->contents()->ForEachRenderFrameHost([&tabs, id](content::RenderFrameHost* frame) {
+    tab->contents()->ForEachRenderFrameHost([&tabs, &pages, id](content::RenderFrameHost* frame) {
       const base::Process& process = frame->GetProcess()->GetProcess();
       if (process.IsValid()) {
         tabs[process.Pid()].insert(id);
+        if (frame->IsInPrimaryMainFrame()) {
+          pages[process.Pid()].insert(id);
+        }
       }
     });
   }
   for (const auto& p : dump->process_dumps()) {
     const std::set<int64_t>& in = tabs[p.pid()];
+    const std::set<int64_t>& whole = pages[p.pid()];
     std::string kind = Kind(p.process_type());
     if (p.service_name()) {
       kind += " " + *p.service_name();
     }
     out.push_back({p.pid(), std::move(kind),
                    uint64_t{p.os_dump().private_footprint_kb} * 1024,
-                   std::vector<int64_t>(in.begin(), in.end())});
+                   std::vector<int64_t>(in.begin(), in.end()),
+                   std::vector<int64_t>(whole.begin(), whole.end())});
   }
   std::move(done).Run(std::move(out));
 }

@@ -561,7 +561,8 @@ void Run(const std::string& line) {
                }, id));
     }
   } else if (cmd == "memory") {
-    // Every process: its pid, kind, private bytes, and the tabs with a frame in it.
+    // Every process: its pid, kind, private bytes, the tabs with a frame in it, and those
+    // whose page is in it.
     ReadMemory(base::BindOnce([](std::string id, std::vector<ProcessMemory> processes) {
       base::ListValue out;
       for (const ProcessMemory& p : processes) {
@@ -569,7 +570,12 @@ void Run(const std::string& line) {
         for (int64_t tab : p.tabs) {
           tabs.Append(static_cast<int>(tab));
         }
+        base::ListValue pages;
+        for (int64_t tab : p.pages) {
+          pages.Append(static_cast<int>(tab));
+        }
         out.Append(base::DictValue()
+                       .Set("pages", std::move(pages))
                        .Set("pid", static_cast<int>(p.pid))
                        .Set("kind", p.kind)
                        .Set("bytes", static_cast<double>(p.bytes))
