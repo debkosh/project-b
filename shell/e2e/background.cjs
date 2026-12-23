@@ -138,8 +138,11 @@ const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":""
     await page.screenshot({ path: shot(`${id}-moving`) });
     const running = () => pieces.evaluateAll((all) => all.some((e) => e.getAnimations().some((a) => a.playState === 'running')));
     await page.keyboard.press('x');
+    // A pause takes the next frame: where they rest is read after it.
+    const stopped = await until(async () => !(await running()), 1000);
+    await settle(page);
     const rested = await at();
-    check(named('a letter typed stops them where they are'), !(await running()) && (await until(async () => Math.abs((await at()) - rested) > 0.5, 700)) === false);
+    check(named('a letter typed stops them where they are'), stopped && (await until(async () => Math.abs((await at()) - rested) > 0.5, 700)) === false);
     await movement.uncheck();
     check(named('off again, they are gone'), await until(async () => (await pieces.count()) === 0 && saved().moving === false));
     await movement.check();
@@ -211,8 +214,32 @@ const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":""
     await send({ t: 'setPref', name: 'background', value: JSON.stringify({ ...saved(), scene: 'clouds', moving: true }) });
     const layer = ui.locator('.ui-background-moves').last();
     check(named('a new tab plays them, cut out round its cards'), await until(async () => (await layer.count()) === 1 && /evenodd/.test(await layer.evaluate((e) => e.style.clipPath))));
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const playing = () => layer.evaluate((e) => e.getAnimations({ subtree: true }).some((a) => a.playState === 'running'));
+    check(named('they are moving'), await until(playing));
+    await hide(true);
+    check(named('hidden, they stop'), await until(async () => !(await playing()), 1000));
+    await hide(false);
+    check(named('shown again, they stay at rest'), !(await until(playing, 1500)));
+    let old = (await regions()).active;
     await send({ t: 'newTab' });
+    // The one before goes first, with its own at rest.
+    await until(async () => (await regions()).active !== old);
+    check(named('the next new tab plays its own'), await until(async () => (await layer.count()) === 1 && (await playing())));
+    // Another window in use, as when one covers it.
+    await back.evaluate(() => window.dispatchEvent(new Event('blur')));
+    check(named('another window in use, they stop'), await until(async () => !(await playing()), 1000));
+    // Another tab in front takes them away; back on the new tab they play again, from there.
+    const site = (await regions()).tabs.find((t) => t.url).id;
+    old = (await regions()).active;
+    await send({ t: 'activateTab', id: site });
+    check(named('behind another tab nothing moves'), await until(async () => (await ui.locator('.ui-background-moves').count()) === 0 || !(await playing())));
+    await send({ t: 'activateTab', id: old });
+    await until(async () => (await regions()).active === old);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    old = (await regions()).active;
+    await send({ t: 'newTab' });
+    await until(async () => (await regions()).active !== old);
+    await settle(page);
     check(named('with motion reduced nothing moves'), await until(async () => (await picture()).includes('data:')) && (await until(async () => (await layer.count()) > 0, 1500)) === false);
     await page.emulateMedia({ reducedMotion: null });
     await send({ t: 'setPref', name: 'background', value: JSON.stringify({ ...saved(), scene: 'dunes', moving: false, looks: colours }) });
