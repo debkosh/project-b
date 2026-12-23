@@ -328,7 +328,7 @@ flag in one folder rebuilds our own files and links again, under a minute, becau
   Extensions, beside Settings in the menu bar and the shells' menus, which opens Settings at
   Extensions, or the Chrome Web Store's own page.
 - **Toolbar.** Once one is installed, turned off or not, a puzzle-piece button opens a menu of
-  the enabled extensions, each with a pin.
+  the enabled extensions, each with a pin, or "All extensions are off".
   A pinned extension has its own button: icon, badge, and its popup under it. Pressing an
   unpinned one in the menu opens its popup under the puzzle button. "Manage extensions" opens
   settings at Extensions.

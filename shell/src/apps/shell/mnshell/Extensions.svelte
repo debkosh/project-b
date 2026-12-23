@@ -77,6 +77,8 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5h8" /><path d="M10 3.5h4v5.5l3.5 4.5h-11L10 9z" fill={b.pinned ? 'currentColor' : 'none'} /><path d="M12 13.5v7" /></svg>
             </button>
           </div>
+        {:else}
+          <p class="off">All extensions are off</p>
         {/each}
         <button class="item pbx-manage" onclick={manage}>Manage extensions</button>
       </div>
@@ -220,6 +222,12 @@
   .pin:focus-visible {
     outline: none;
     box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  .off {
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 13px;
   }
 
   .pbx-manage {

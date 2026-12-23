@@ -107,7 +107,8 @@ watch(menu, (on) => {
             <PinIcon :on="b.pinned" />
           </button>
         </div>
-        <div v-if="extensions.buttons.length" class="pbx-line"></div>
+        <p v-if="!extensions.buttons.length" class="pbx-empty">All extensions are off</p>
+        <div class="pbx-line"></div>
         <button type="button" class="pbx-item pbx-manage" @click="manage">Manage extensions</button>
       </div>
     </div>
@@ -233,6 +234,13 @@ watch(menu, (on) => {
 
 .pbx-pinned {
   color: var(--accent);
+}
+
+.pbx-empty {
+  margin: 0;
+  padding: 8px;
+  color: var(--muted);
+  font-size: calc(13rem / 16);
 }
 
 .pbx-line {
