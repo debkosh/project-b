@@ -11,10 +11,13 @@ import { aboutBrowser, choicesOf, holds, imports, passwordsLine, startRun, stepL
 // elsewhere, is a folder the person chooses. Safari asks for Full Disk Access first.
 // Passwords come once there is a store for them, a Firefox profile's with its primary
 // password, used once. With files, as Settings has it, a file a browser exported comes
-// too: bookmarks as HTML, passwords as CSV, which the page reads and hands to Go. send is
+// too: bookmarks as HTML, passwords as CSV, which the page reads and hands to Go. First, as
+// the welcome has it, asks which browser the person comes from, with a way past it (skip).
+// It says what is asked for as it is, with bring: the browser's id and the kinds. send is
 // the page's way to Go; heading is the level of the wizard's headings.
 // platform is the one the app runs on, "mac", "linux" or "windows", to name the computer.
-const props = defineProps({ send: Function, heading: { type: String, default: 'h2' }, files: Boolean, platform: { type: String, default: 'mac' } });
+const props = defineProps({ send: Function, heading: { type: String, default: 'h2' }, files: Boolean, first: Boolean, platform: { type: String, default: 'mac' } });
+const emit = defineEmits(['skip', 'bring']);
 const computer = computed(() => (props.platform === 'mac' ? 'this Mac' : 'this computer'));
 // keyStore is where a Chromium browser keeps its passwords' key: the Mac's keychain, a
 // Linux desktop's keyring.
@@ -109,6 +112,7 @@ let lastPrimary = '';
 let lastKeychain = '';
 function bring() {
   asked.value = [...what.value];
+  emit('bring', { browser: browser.value.id, what: asked.value });
   lastPrimary = primary.value;
   lastKeychain = keychains.value.length === 1 ? keychains.value[0] : keychains.value.length ? safeStorage.value : '';
   primary.value = '';
@@ -141,12 +145,22 @@ const fileLines = computed(() => {
 });
 
 const ended = computed(() => !!run.value?.done && run.value.how !== 'done');
-const lines = computed(() => asked.value.flatMap((k) => stepLines(k, run.value?.steps[k], ended.value, props.platform).map((l) => ({ ...l, kind: k }))));
+const lines = computed(() => {
+  const all = asked.value.flatMap((k) => stepLines(k, run.value?.steps[k], ended.value, props.platform));
+  return [...all.filter((l) => !l.last), ...all.filter((l) => l.last)];
+});
 const importingTitle = computed(() => {
   if (!run.value?.done) return `Importing from ${profileTitle.value}`;
-  return { cancelled: `Cancelled importing from ${profileTitle.value}`, failed: `Couldn't finish importing from ${profileTitle.value}` }[run.value.how] || `Imported from ${profileTitle.value}`;
+  return { cancelled: `Cancelled importing from ${profileTitle.value}`, failed: `Couldn't finish importing from ${profileTitle.value}` }[run.value.how] || 'Your things are here';
 });
 
+// Another of the browser's profiles, one not brought yet if there is one.
+function anotherProfile() {
+  lastPrimary = '';
+  lastKeychain = '';
+  pick(browser.value.profiles.find((p) => !imports.runs[p.key]) || browser.value.profiles[0]);
+  view.value = 'profile';
+}
 function again() {
   lastPrimary = '';
   lastKeychain = '';
@@ -162,9 +176,9 @@ function again() {
   <div class="ui-import-wizard">
     <!-- Which browser -->
     <template v-if="view === 'browsers'">
-      <component :is="heading" ref="title" tabindex="-1">Bring your things over</component>
-      <p class="sub">From another browser on {{ computer }}. Nothing leaves it.</p>
-      <div class="list">
+      <component :is="heading" ref="title" tabindex="-1">{{ first ? 'Which browser do you come from?' : 'Bring your things over' }}</component>
+      <p class="sub">{{ first ? `We bring your things over. Nothing leaves ${computer}.` : `From another browser on ${computer}. Nothing leaves it.` }}</p>
+      <div v-if="!first || !imports.browsers || imports.browsers.length" class="list">
         <div v-if="imports.browsers === null" class="item"><span class="state">Looking for other browsers…</span></div>
         <button v-for="b in imports.browsers || []" :key="b.id" type="button" class="item" :aria-label="`From ${b.name}`" @click="open(b)">
           <BrowserIcon :browser="b.id" />
@@ -174,7 +188,7 @@ function again() {
           </span>
           <span class="go" aria-hidden="true">›</span>
         </button>
-        <button type="button" class="item" aria-label="From another browser" @click="chooseFolder">
+        <button v-if="!first" type="button" class="item" aria-label="From another browser" @click="chooseFolder">
           <BrowserIcon browser="other" />
           <span class="what">
             <span class="label">Another browser</span>
@@ -182,6 +196,10 @@ function again() {
           </span>
           <span class="go" aria-hidden="true">›</span>
         </button>
+      </div>
+      <div v-if="first" class="ways">
+        <button type="button" class="text-button quiet" @click="emit('skip')">I'm new here</button>
+        <button type="button" class="text-button quiet" @click="chooseFolder">Another browser…</button>
       </div>
       <p v-if="folderError" class="problem" role="alert">{{ folderError }}</p>
       <template v-if="files">
@@ -241,23 +259,15 @@ function again() {
     <template v-else-if="view === 'profile'">
       <component :is="heading" ref="title" tabindex="-1" class="named"><BrowserIcon :browser="browser.id" />{{ browser.name }}</component>
       <p class="sub">
-        {{ browser.profiles.length > 1 ? 'Which profile?' : holds(browser.profiles[0]) }}
-        <button type="button" class="link" @click="chooseFolder">Choose a different folder…</button>
+        {{ browser.profiles.length > 1 ? 'Which profile?' : choicesOf(browser.profiles[0]).length ? 'What to bring over' : holds(browser.profiles[0]) }}
       </p>
-      <div v-if="browser.profiles.length > 1" class="list" role="radiogroup" aria-label="Profile">
-        <label v-for="p in browser.profiles" :key="p.key" class="item">
-          <input type="radio" name="profile" :checked="key === p.key" @change="pick(p)" />
-          <span class="what">
-            <span class="label">{{ p.name || browser.name }}</span>
-            <span class="state">{{ holds(p) }}</span>
-          </span>
+      <div v-if="browser.profiles.length > 1" class="profiles" role="radiogroup" aria-label="Profile">
+        <label v-for="p in browser.profiles" :key="p.key" class="profile">
+          <input type="radio" name="profile" :checked="key === p.key" @change="pick(p)" />{{ p.name || browser.name }}
         </label>
       </div>
-      <p v-if="folderError" class="problem" role="alert">{{ folderError }}</p>
-      <template v-if="profile && choicesOf(profile).length">
-        <span class="label bring-label">Bring over</span>
-        <ImportChoices v-model="what" :profile="profile" :title="profileTitle" />
-      </template>
+      <ImportChoices v-if="profile && choicesOf(profile).length" v-model="what" :profile="profile" :title="profileTitle" :platform="platform" />
+      <p v-else-if="browser.profiles.length > 1" class="sub">Nothing to bring over</p>
       <label v-if="profile?.primaryPassword && what.includes('passwords')" class="primary">
         <span class="label">{{ browser.name }}'s primary password</span>
         <span class="state">Its passwords are behind it. It is used once, and kept nowhere.</span>
@@ -275,8 +285,8 @@ function again() {
         </div>
       </div>
       <div class="buttons">
-        <button type="button" class="text-button quiet" @click="view = 'browsers'">Back</button>
-        <button type="button" class="text-button primary" :disabled="!what.length || (keychains.length > 1 && !safeStorage)" @click="bring">Import</button>
+        <button type="button" class="text-button quiet back" @click="view = 'browsers'">Another browser</button>
+        <button type="button" class="text-button primary" :disabled="!what.length || (keychains.length > 1 && !safeStorage)" @click="bring">Bring over</button>
       </div>
     </template>
 
@@ -284,11 +294,12 @@ function again() {
     <template v-else>
       <component :is="heading" ref="title" tabindex="-1">{{ importingTitle }}</component>
       <p v-if="!run?.done" class="sub">Each is ticked as it lands.</p>
-      <p v-else-if="run.steps.bookmarks?.result?.bookmarks" class="sub">Bookmarks are on the Bookmarks page, in their own folder.</p>
+      <p v-else-if="!ended" class="sub">From {{ profileTitle }}<template v-if="run.steps.bookmarks?.result?.bookmarks">. Bookmarks are on the Bookmarks page, in their own folder.</template></p>
       <ul class="list steps" :aria-label="`From ${profileTitle}`" :aria-busy="String(!run?.done)">
         <li v-for="(l, i) in lines" :key="i" class="item" :class="[l.state, { left: l.left }]">
           <span class="mark" aria-hidden="true">
             <svg v-if="l.state === 'done' && !l.left" viewBox="0 0 16 16"><path d="M4 8.5l2.5 2.5L12 5.5" /></svg>
+            <svg v-else-if="l.left" viewBox="0 0 16 16"><path d="M4 8h8" /></svg>
           </span>
           <span class="what">
             <span class="label">{{ l.text }}</span>
@@ -296,6 +307,7 @@ function again() {
           </span>
         </li>
       </ul>
+      <p v-if="run?.done && !ended" class="sub">You will sign in to your sites again, as sign-ins don't come over.</p>
       <div v-if="!run?.done" class="buttons">
         <button type="button" class="text-button quiet" @click="retry">Retry</button>
         <button type="button" class="text-button quiet" @click="cancel">Cancel</button>
@@ -303,7 +315,8 @@ function again() {
       <div v-else class="buttons">
         <button v-if="wrong" type="button" class="text-button" @click="pickAnother">Pick another key</button>
         <button v-if="ended" type="button" class="text-button" @click="retry">Try again</button>
-        <button type="button" class="text-button" @click="again">Import another</button>
+        <button v-if="browser.profiles.length > 1" type="button" class="text-button quiet back" @click="anotherProfile">Bring another profile</button>
+        <button v-else type="button" class="text-button quiet back" @click="again">Another browser</button>
       </div>
     </template>
   </div>
@@ -343,14 +356,50 @@ function again() {
   color: var(--muted);
 }
 
-.ui-import-wizard .link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  text-decoration: underline;
+/* A browser's profiles, a button each, on as many lines as they take. */
+.ui-import-wizard .profiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ui-import-wizard .profile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 500;
   cursor: pointer;
+}
+
+.ui-import-wizard .profile:hover {
+  background: var(--accent-tint);
+}
+
+.ui-import-wizard .profile:has(input:checked) {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.ui-import-wizard .profile:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ui-import-wizard .profile input {
+  position: absolute;
+  opacity: 0;
+}
+
+/* Under the first question: past it, or a browser kept elsewhere. */
+.ui-import-wizard .ways {
+  display: flex;
+  gap: 8px;
 }
 
 .ui-import-wizard .list {
@@ -422,7 +471,6 @@ function again() {
   color: var(--danger);
 }
 
-.ui-import-wizard .bring-label,
 .ui-import-wizard .from-file {
   margin-top: 8px;
 }
@@ -477,7 +525,12 @@ function again() {
   margin-top: 8px;
 }
 
-/* Each kind: a ring while it waits, a spinner while it comes, a tick once it has. */
+.ui-import-wizard .buttons .back {
+  margin-right: auto;
+}
+
+/* Each kind: a ring while it waits, a spinner while it comes, a tick once it has, and a
+   dash for what can't come. */
 .ui-import-wizard .steps .mark {
   display: grid;
   place-items: center;
@@ -488,8 +541,7 @@ function again() {
   box-sizing: border-box;
 }
 
-.ui-import-wizard .steps .waiting .mark,
-.ui-import-wizard .steps .left .mark {
+.ui-import-wizard .steps .waiting .mark {
   border: 1.5px dashed var(--line);
 }
 
@@ -515,6 +567,10 @@ function again() {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.ui-import-wizard .steps .left .mark svg {
+  stroke: var(--muted);
 }
 
 .ui-import-wizard .steps .waiting .label,

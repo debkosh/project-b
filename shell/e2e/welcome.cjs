@@ -47,10 +47,10 @@ const bars = async (w) => (await w.ui.getByRole('tab').first().isVisible()) || (
   await w.page.screenshot({ path: path.join(lib.out, 'welcome-hello.png') });
 
   await welcome.getByRole('button', { name: 'Get started' }).click();
-  // Bring your things over, the import wizard (shell/e2e/imports.cjs), then the style.
-  await welcome.getByRole('heading', { name: 'Bring your things over' }).waitFor();
-  check('on the Mac it brings things from another browser on this Mac', await until(() => welcome.getByText('From another browser on this Mac.').isVisible()));
-  await welcome.getByRole('button', { name: 'Continue' }).click();
+  // Which browser do you come from, the import wizard (shell/e2e/imports.cjs), then the style.
+  await welcome.getByRole('heading', { name: 'Which browser do you come from?' }).waitFor();
+  check('on the Mac it brings things from another browser on this Mac', await until(() => welcome.getByText('We bring your things over. Nothing leaves this Mac.').isVisible()));
+  await welcome.getByRole('button', { name: "I'm new here" }).click();
   await welcome.getByRole('radio', { name: 'Blue' }).click();
   const rootOf = (name) => welcome.locator(':root').evaluate((el, n) => getComputedStyle(el).getPropertyValue(n).trim(), name);
   check('a colour picked is the window\'s and the page\'s at once', await until(async () => (await regions()).windowColor === '#5b7fd6' && (await rootOf('--frame')) === '#5b7fd6'));
@@ -170,9 +170,9 @@ const bars = async (w) => (await w.ui.getByRole('tab').first().isVisible()) || (
   await w.page.screenshot({ path: path.join(lib.out, 'welcome-linux-hello.png') });
   const lw = w.page.frameLocator('iframe.our-page[data-page="welcome"]');
   await lw.getByRole('button', { name: 'Get started' }).click();
-  await lw.getByRole('heading', { name: 'Bring your things over' }).waitFor();
-  check('on Linux, from another browser on this computer', await until(() => lw.getByText('From another browser on this computer.').isVisible()));
-  await lw.getByRole('button', { name: 'Continue' }).click();
+  await lw.getByRole('heading', { name: 'Which browser do you come from?' }).waitFor();
+  check('on Linux, from another browser on this computer', await until(() => lw.getByText('We bring your things over. Nothing leaves this computer.').isVisible()));
+  await lw.getByRole('button', { name: "I'm new here" }).click();
   for (const [name, shot] of [['Tabs on the side', 'side'], ['Tabs on top', 'top'], ['Curve', 'arshell']]) {
     await lw.getByRole('radio', { name }).click();
     await settle(w.page);

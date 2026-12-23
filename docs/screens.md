@@ -108,7 +108,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a phone; fire `menu downloads.show`; click the button **Search**.
 - **Welcome** `welcome.hello` ([doc](onboarding.md#the-pages)): The first start of a new profile, or Run setup again, opens the welcome.
   the shell sends `{"t": "newTab", "text": "chrome://welcome/"}`.
-- **Welcome: Bring your things over** `welcome.bring` ([doc](onboarding.md#the-pages)): Someone presses Get started on a desktop.
+- **Welcome: Which browser do you come from?** `welcome.bring` ([doc](onboarding.md#the-pages)): Someone presses Get started on a desktop.
   on a desktop; the shell sends `{"t": "newTab", "text": "chrome://welcome/"}`; click the button **Get started**.
 - **Welcome: Pick your style** `welcome.style` ([doc](onboarding.md#the-pages)): The style step: colour, layout, shell.
   on a desktop; the shell sends `{"t": "newTab", "text": "chrome://welcome/"}`; click the button **Get started**; click the button **Continue**.
