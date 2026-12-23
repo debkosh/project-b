@@ -127,6 +127,8 @@ source_set("browser") {
     "//components/gcm_driver/instance_id",
     "//components/input",
     "//components/network_time",
+    "//components/performance_manager",
+    "//services/resource_coordinator/public/cpp/memory_instrumentation:browser",
     "//components/prefs",
     "//components/push_messaging",
     "//components/ssl_errors",

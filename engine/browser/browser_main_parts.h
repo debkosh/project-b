@@ -15,6 +15,10 @@ namespace content {
 class BrowserContext;
 }
 
+namespace performance_manager {
+class PerformanceManagerLifetime;
+}
+
 namespace project_b {
 
 class BrowserContext;
@@ -56,6 +60,7 @@ class BrowserMainParts : public content::BrowserMainParts {
 #if BUILDFLAG(IS_ANDROID)
   int PreEarlyInitialization() override;
 #endif
+  int PostCreateThreads() override;
   int PreMainMessageLoopRun() override;
   void WillRunMainMessageLoop(
       std::unique_ptr<base::RunLoop>& run_loop) override;
@@ -81,6 +86,7 @@ class BrowserMainParts : public content::BrowserMainParts {
   std::unique_ptr<Extensions> extensions_;
 #endif
   std::unique_ptr<Engine> engine_;
+  std::unique_ptr<performance_manager::PerformanceManagerLifetime> performance_manager_;
   std::unique_ptr<ChildProcesses> child_processes_;
   base::RepeatingClosure quit_;
 };

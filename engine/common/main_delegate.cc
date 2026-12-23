@@ -11,6 +11,7 @@
 #include "base/path_service.h"
 #include "build/build_config.h"
 #include "components/crash/core/common/crash_key.h"
+#include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "net/http/http_network_session.h"
 #include "net/socket/client_socket_pool_manager.h"
@@ -40,7 +41,6 @@
 #include "base/files/file.h"
 #include "base/posix/global_descriptors.h"
 #include "content/public/browser/android/compositor.h"
-#include "content/public/common/content_features.h"
 #include "content/public/browser/browser_main_runner.h"
 #include "project_b/engine/android/descriptors.h"
 #endif
@@ -79,6 +79,15 @@ void DisableChromeOnlyBlinkFeatures() {
                BUILDFLAG(PB_DISABLE_BLINK_FEATURES));
   AppendToList(command_line, switches::kDisableFeatures,
                BUILDFLAG(PB_DISABLE_FEATURES));
+}
+
+// A tab can give its page's memory back and stay a tab (docs/sleeping-tabs.md). Content has
+// it on for Android; Chrome turns it on for the desktop, as this does.
+void AllowDiscard() {
+  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+  if (!command_line->HasSwitch(switches::kProcessType)) {
+    AppendToList(command_line, switches::kEnableFeatures, features::kWebContentsDiscard.name);
+  }
 }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -128,6 +137,7 @@ MainDelegate::~MainDelegate() = default;
 
 std::optional<int> MainDelegate::BasicStartupComplete() {
   DisableChromeOnlyBlinkFeatures();
+  AllowDiscard();
   TwelveConnectionsPerSite();
 #if BUILDFLAG(IS_ANDROID)
   RasterWithoutMultisampling();

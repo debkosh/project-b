@@ -31,6 +31,8 @@ engine_common_sources = [
 engine_browser_sources = [
   "$engine_dir/browser/push.cc",
   "$engine_dir/browser/push.h",
+  "$engine_dir/browser/tab_sleep.cc",
+  "$engine_dir/browser/tab_sleep.h",
   "$engine_dir/browser/badges.cc",
   "$engine_dir/browser/badges.h",
   "$engine_dir/browser/blocker.cc",

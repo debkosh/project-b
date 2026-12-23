@@ -44,6 +44,10 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
       service_manager::BinderRegistry* registry,
       blink::AssociatedInterfaceRegistry* associated_registry,
       content::RenderProcessHost* render_process_host) override;
+  // Every page and process is told to Chromium's performance manager (tab_sleep.h).
+  void OnWebContentsCreated(content::WebContents* web_contents) override;
+  void ExposeInterfacesToChild(
+      mojo::BinderMapWithContext<content::BrowserChildProcessHost*>* map) override;
   // Each frame's printing: Chromium's print manager, and its window.print().
   void RegisterAssociatedInterfaceBindersForRenderFrameHost(
       content::RenderFrameHost& render_frame_host,

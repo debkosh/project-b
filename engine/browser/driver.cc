@@ -45,6 +45,7 @@
 #include "project_b/engine/browser/hooks_gen.h"
 #include "project_b/engine/browser/page_tab.h"
 #include "project_b/engine/browser/shell_page.h"
+#include "project_b/engine/browser/tab_sleep.h"
 #include "project_b/engine/browser/window.h"
 #include "project_b/engine/buildflags/buildflags.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -542,6 +543,40 @@ void Run(const std::string& line) {
                   "{\"shell\":%d,\"page\":%d}",
                   Current()->shell->contents()->GetPrimaryMainFrame()->GetProcess()->GetProcess().Pid(),
                   Focused()->contents()->GetPrimaryMainFrame()->GetProcess()->GetProcess().Pid()));
+  } else if (cmd == "awake" || cmd == "sleeptab") {
+    // "awake <tab>" says what keeps a tab awake; "sleeptab <tab>" puts it to sleep whatever
+    // that is, and says whether content did.
+    PageTab* tab = Engine::Get()->tab(number(2));
+    if (!tab) {
+      Reply(id, "ERR no tab");
+    } else if (cmd == "awake") {
+      base::ListValue why;
+      for (const std::string& reason : AwakeReasons(tab->contents())) {
+        why.Append(reason);
+      }
+      Reply(id, base::WriteJson(why).value_or("[]"));
+    } else {
+      SleepTab(tab->contents(), base::BindOnce([](std::string id, bool slept) {
+                 Reply(id, slept ? "ok" : "refused");
+               }, id));
+    }
+  } else if (cmd == "memory") {
+    // Every process: its pid, kind, private bytes, and the tabs with a frame in it.
+    ReadMemory(base::BindOnce([](std::string id, std::vector<ProcessMemory> processes) {
+      base::ListValue out;
+      for (const ProcessMemory& p : processes) {
+        base::ListValue tabs;
+        for (int64_t tab : p.tabs) {
+          tabs.Append(static_cast<int>(tab));
+        }
+        out.Append(base::DictValue()
+                       .Set("pid", static_cast<int>(p.pid))
+                       .Set("kind", p.kind)
+                       .Set("bytes", static_cast<double>(p.bytes))
+                       .Set("tabs", std::move(tabs)));
+      }
+      Reply(id, base::WriteJson(out).value_or("[]"));
+    }, id));
   } else if (cmd == "gc") {
     const base::TimeTicks start = base::TimeTicks::Now();
     Go().force_gc();

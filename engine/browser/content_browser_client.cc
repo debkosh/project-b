@@ -7,6 +7,8 @@
 #include "build/build_config.h"
 #include "components/embedder_support/user_agent_utils.h"
 #include "components/version_info/version_info_with_user_agent.h"
+#include "components/performance_manager/embedder/binders.h"
+#include "components/performance_manager/embedder/performance_manager_registry.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
@@ -202,6 +204,22 @@ void ContentBrowserClient::ExposeInterfacesToRenderer(
     content::RenderProcessHost* render_process_host) {
   site_features::ExposeTo(associated_registry, render_process_host);
   blocker::ExposeTo(registry);
+  auto* performance = performance_manager::PerformanceManagerRegistry::GetInstance();
+  performance->CreateProcessNode(render_process_host);
+  performance->GetBinders().ExposeInterfacesToRendererProcess(registry, render_process_host);
+}
+
+void ContentBrowserClient::OnWebContentsCreated(content::WebContents* web_contents) {
+  performance_manager::PerformanceManagerRegistry::GetInstance()
+      ->MaybeCreatePageNodeForWebContents(web_contents);
+  ContentBrowserClientHooks::OnWebContentsCreated(web_contents);
+}
+
+void ContentBrowserClient::ExposeInterfacesToChild(
+    mojo::BinderMapWithContext<content::BrowserChildProcessHost*>* map) {
+  performance_manager::PerformanceManagerRegistry::GetInstance()
+      ->GetBinders()
+      .ExposeInterfacesToBrowserChildProcess(map);
 }
 
 void ContentBrowserClient::RegisterAssociatedInterfaceBindersForRenderFrameHost(
@@ -526,6 +544,9 @@ void DropReceiver(Context, mojo::PendingReceiver<Interface>) {}
 void ContentBrowserClient::RegisterBrowserInterfaceBindersForFrame(
     content::RenderFrameHost* render_frame_host,
     mojo::BinderMapWithContext<content::RenderFrameHost*>* map) {
+  performance_manager::PerformanceManagerRegistry::GetInstance()
+      ->GetBinders()
+      .ExposeInterfacesToRenderFrame(map);
   // navigator.setAppBadge, which chat and mail pages call. It has no feature to turn off.
   map->Add<blink::mojom::BadgeService>(&badges::BindForFrame);
   // The line wrap box on a view-source: page.
