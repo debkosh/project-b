@@ -66,6 +66,34 @@ async function drive(browser, shell) {
   }
   await w.page.emulateMedia({ colorScheme: 'light' });
 
+  // The folders to move to, with a long name cut: in Curve they take the menu's place, and
+  // its first row, or Escape, goes back.
+  await choose('mail', 'Rename…');
+  await box().fill('Post office opening hours, parcels and everything else');
+  await box().press('Enter');
+  await choose('Post office', 'Move to Folder');
+  await item('Trips › Lisbon').waitFor();
+  for (const scheme of ['light', 'dark']) {
+    await w.page.emulateMedia({ colorScheme: scheme });
+    await settle(w.page);
+    await w.page.screenshot({ path: path.join(lib.out, `pin-folders-${shell}-move-${scheme}.png`) });
+  }
+  await w.page.emulateMedia({ colorScheme: 'light' });
+  await w.page.keyboard.press('Escape');
+  check(say('Escape goes back to the pin\'s menu'), await until(async () => (await item('Rename…').isVisible()) && !(await item('Trips › Lisbon').isVisible())));
+  if (shell === 'arshell') {
+    await item('Move to Folder').click();
+    await item('Trips › Lisbon').waitFor();
+    await item('Move to Folder').click();
+    check(say('and so does the list\'s first row'), await until(() => item('Rename…').isVisible()));
+  }
+  await w.page.keyboard.press('Escape');
+  check(say('a second Escape closes it'), await until(async () => (await w.ui.getByRole('menu').count()) === 0));
+  await choose('Post office', 'Rename…');
+  await box().fill('mail');
+  await box().press('Enter');
+  await shows('named again', 'news Trips/ mail Lisbon/ City map');
+
   await folder('Trips').click();
   await shows('closed, a folder still shows the active tab in it', 'news Trips/ City map');
   await w.page.close();
