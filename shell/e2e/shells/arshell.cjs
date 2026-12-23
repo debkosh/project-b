@@ -178,7 +178,7 @@ const { check, fire, regions, settle, until } = lib;
 
   // Split view.
   await fire('menu', 'arshell.splitAdd');
-  check('Add to Split View shows two pages side by side', await until(async () => (await shown()).length === 2));
+  check('Add to Split shows two pages side by side', await until(async () => (await shown()).length === 2));
   let r = await regions();
   const [a, b] = r.visible.map((v) => v.rect).sort((x, y) => x.x - y.x);
   check('apart, on one line, the same height', a.x + a.w + 8 <= b.x + 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.h - b.h) <= 1, JSON.stringify(r.visible));
@@ -186,7 +186,7 @@ const { check, fire, regions, settle, until } = lib;
   await page.frameLocator(`iframe.mock-page[data-tab="${r.active}"]`).getByRole('button', { name: 'Navigate' }).waitFor();
   await shoot('split');
   await fire('menu', 'arshell.splitRemove');
-  check('Separate Split View shows one page again', await until(async () => (await shown()).length === 1));
+  check('Separate Split shows one page again', await until(async () => (await shown()).length === 1));
   await tab(t1).click();
   await at('https://mail.test');
   await page.frameLocator(`iframe.mock-page[data-tab="${t1}"]`).getByRole('button', { name: 'Navigate' }).waitFor();

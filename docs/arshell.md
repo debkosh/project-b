@@ -49,10 +49,10 @@ kept simple. Nothing of Arc's name, icons or assets is used.
   Folder; from the folder's: rename and colour, Ungroup, Close Folder.
 - **Split view** is Go's splits ([split-view.md](split-view.md)): tabs of a Space shown
   together, beside, above and below each other, 8px apart, each a card, the active one ringed
-  in the accent. One is made or added to by Add to Split View (the tab last shown), a tab's
+  in the accent. One is made or added to by Add to Split (the tab last shown), a tab's
   menu, or Cmd+Enter in the Command Bar: right of the active page, under it where it is too
   narrow. The gaps drag to resize, no page under 240 by 160. A press in a page makes it the
-  active tab, as Go does by itself. Separate Split View ends it. In the sidebar a split
+  active tab, as Go does by itself. Separate Split ends it. In the sidebar a split
   is one row with a small drawing of how it lies: two tabs keep their names, and from three
   the active one does and the rest are icons, then how many more.
 
@@ -79,7 +79,7 @@ It uses what Go already gives every shell: the workspace messages (`createWorksp
 - The snapshot's `actions`: every action that can run, `{id, title}`, for the Command Bar.
 - Curve's own actions in the registry, under View, Curve in the menu, with keys in every
   keymap where they are free: Show or Hide Sidebar Cmd+S, Copy Address Shift+Cmd+C, Space
-  1 to 9 Ctrl+1..9, Add to Split View Ctrl+Shift+=, Separate Split View Ctrl+Shift+-.
+  1 to 9 Ctrl+1..9, Add to Split Ctrl+Shift+=, Separate Split Ctrl+Shift+-.
 - **An `arshell` keymap template,** called Curve, chosen in Settings, Keyboard like any other; the keymap
   and the shell stay separate prefs. Over Project B's keys it gives Cmd+T to Open Command
   Bar, and Option+Cmd+Left and Right to the previous and next
