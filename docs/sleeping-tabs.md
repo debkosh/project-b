@@ -81,7 +81,7 @@ biggest first, then our own parts.
   | one tab's own page | that tab, whatever else embeds the site |
   | several tabs' own pages | those tabs together |
   | none, only frames one tab embeds | that tab |
-  | none, only frames several tabs embed | "Embedded in 3 tabs", a row of its own |
+  | none, only frames several tabs embed | the embedded site, a row of its own ([The look](#the-look)) |
 
 - **"Freed" is said only when known:** the processes that ended with the tab, at their last
   reading. One of three tabs sharing a process gives little back when it sleeps alone, so it
@@ -139,11 +139,16 @@ and can overrule.
   Minimal, which has no icons, shows its loading square hollow, and Terminal's pane square gets a
   dotted outline. The tab's accessible name adds "sleeping".
 - **Resting on it:** its title, its site, then "Sleeping. Freed 224 MB", or "Sleeping" alone.
-- **The task manager** is a page of ours in a tab, from the menu and Shift+Esc: the total, a line
+- **The task manager** is a page of ours in a tab, from the menu, and Shift+Esc on Linux: the total, a line
   saying what it counts, a bar of tabs against ourselves, the tabs with the biggest first and the
   sleeping ones last, then "Project B itself", folded. A row's second line says why its tab stays
   awake, or how long since it was looked at. A press goes to the tab; Sleep and close show on
   hover and on keyboard focus.
+- **Embedded content several tabs share:** "player.example, inside 3 tabs", the tabs' names muted
+  under it, cut with an ellipsis; with several sites in the process, "player.example and 2 more,
+  inside 3 tabs". The site's icon, or the plain blank-page one. Sorted by size among the tabs and
+  counted as theirs; no Sleep, no close, no hover colour, not a button. Those under 20 MB are one
+  last row, "Other embedded content", so adverts don't fill the list.
 - **It refreshes** every few seconds, only while on screen, and holds its order while the pointer
   is over the list.
 - **By hand:** Put Tab to Sleep in the tab's menu. It asks first only when something typed would
@@ -153,8 +158,10 @@ and can overrule.
 
 **The line under the total.** On a Mac: "Project B's memory, of this Mac's 16 GB. Counted as
 Activity Monitor does." The second sentence stays only if the spike shows it true, for the total
-and for one tab. On Linux, proposed: "Project B's memory, of this computer's 16 GB. Counts only
-what other apps don't share, so a system monitor may differ."
+and for one tab. On Linux: "Project B's memory, of this
+computer's 16 GB. A system monitor may show more, as it can count shared memory too.", which is
+the Mac's too if the spike shows its own untrue.
 
-**Shift+Esc** is bound to nothing of ours, and is Chrome's key for this on Windows and Linux. On
-a Mac Chrome has none, so a page there could want it.
+**Shift+Esc** on Linux only, Chrome's key for this there, once checked that GNOME and KDE leave it
+alone. A Mac has no default key, as in Chrome: the menu is the way in, and a person can set one in
+Settings.
