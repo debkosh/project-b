@@ -160,7 +160,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val plus = IconButton(context, "plus", "New tab")
     private val suggestions = LinearLayout(context)
     // Over a new tab, which has no page yet: its sites, closed tabs and bookmarks (NewTab.kt).
-    private val newTabPage = NewTab(context, NewTabActions())
+    private val newTabPage: NewTab = NewTab(context, NewTabActions())
+    private val scenery: Background = Background(newTabPage, { send(it) }, { draw() })
     // The new tab whose page was last drawn, so a new one starts at its top folder and asks afresh.
     private var newTabShown = 0L
     // Whether the switcher was open when last drawn: tabs may have closed in it.
@@ -457,6 +458,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             "openFolderAsk" -> m.optJSONObject("openFolderAsk")?.let { askOpenFolder(it) }
             "downloadNews" -> news(m)
             "siteTiles" -> SiteTiles.take(m)
+            "background" -> scenery.take(m)
+            "backgroundChoices" -> scenery.takeChoices(m)
+            // Settings' Background, over the new tab Go has just opened for it.
+            "chooseBackground" -> chooseBackground()
             "pasteTarget" -> {
                 val then = pasted
                 pasted = null
@@ -538,6 +543,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             prefsBookmarksNewTab = p.optBoolean("bookmarksNewTab", true)
             siteOnly = p.optBoolean("addressSiteOnly")
             suggestionsFromTop = p.optBoolean("suggestionsFromTop")
+            p.optJSONObject("background")?.let { scenery.choice = it }
         }
         if (m.has("crashLog")) crashLog = m.optString("crashLog")
         list("dialogs")?.let { dialogs = it }
@@ -581,6 +587,13 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         wasOnTabs = onTabs
         if (!blank) newTabShown = 0L
         newTabPage.visibility = if (blank) VISIBLE else GONE
+        scenery.dark = dark()
+        val choosing = sheet == "held" && heldName == "Background"
+        if (newTabPage.choosing != choosing) {
+            newTabPage.choosing = choosing
+            if (!choosing) scenery.tryOut(null)
+        }
+        newTabPage.scene = scenery.on
         if (blank) newTabPage.show(palette, fit, bookmarks, prefsBookmarksNewTab, downloadNote())
         // The tab left for a closed one reopened, once that one is the active tab.
         if (leaving != 0L && active != leaving) {
@@ -1306,6 +1319,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
         override fun holdLink(url: String, title: String, extra: List<HeldRow>) = this@MobileNativeShell.holdLink(url, title, extra)
         override fun holdFolder(folder: JSONObject) = this@MobileNativeShell.holdFolder(folder)
+        override fun background() = chooseBackground()
+        override fun sized() = scenery.draw()
+        override fun seen(now: Boolean) = scenery.visible(now)
         // The density, from a section's ⋯: the one choice Settings, Appearance has too.
         override fun density() = hold("Density") { s ->
             rowsSheet(s, palette, "Density", listOf("compact" to "Compact", "tiles" to "Tiles", "list" to "List").map { (value, name) ->
@@ -1439,6 +1455,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         heldFill = fill
         open("held")
     }
+
+    private fun chooseBackground() = hold("Background") { s -> BackgroundPanel(s, palette, scenery) { open("") } }
 
     // Back to where a held sheet came from: the switcher keeps the workspace it showed.
     private fun back(to: String) {

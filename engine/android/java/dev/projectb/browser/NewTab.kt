@@ -32,6 +32,28 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
         /** A held folder's own rows: Rename, Move to… and Delete. */
         fun holdFolder(folder: JSONObject)
         fun density()
+        /** The Background panel (docs/wallpapers.md). */
+        fun background()
+        /** The page has another size, or has come into view or gone. */
+        fun sized()
+        fun seen(now: Boolean)
+    }
+
+    /** Whether a scene is behind the page: what it holds sits at the foot on a card then. */
+    var scene = false
+    /** Whether the Background panel is open: the card steps aside, so the scene shows whole. */
+    var choosing = false
+        set(v) { field = v; card?.visibility = if (v) INVISIBLE else VISIBLE }
+    private var card: View? = null
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        on.sized()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        on.seen(isVisible)
     }
 
     private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -89,7 +111,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
     /** download: what Downloads' row says after its name, empty for no row. */
     fun show(palette: Palette, density: String, bookmarks: List<JSONObject>, showBookmarks: Boolean, download: String) {
         this.download = download
-        val from = listOf(palette.bar, palette.surface, palette.text, density, bookmarks, showBookmarks, download)
+        val from = listOf(scene, palette.bar, palette.surface, palette.text, density, bookmarks, showBookmarks, download)
         if (from == drawnFrom) return
         drawnFrom = from
         draw(palette, density, bookmarks, showBookmarks)
@@ -124,19 +146,29 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
         } else drawn?.invoke()
     }
 
-    private fun draw(palette: Palette, density: String, bookmarks: List<JSONObject>, showBookmarks: Boolean) {
-        drawn = { draw(palette, density, bookmarks, showBookmarks) }
+    private fun draw(given: Palette, density: String, bookmarks: List<JSONObject>, showBookmarks: Boolean) {
+        drawn = { draw(given, density, bookmarks, showBookmarks) }
+        val palette = if (scene) given.onScene() else given
         downloadEnd = null
         downloadPercent = null
-        setBackgroundColor(palette.bar)
+        if (!scene) setBackgroundColor(palette.bar)
         column.removeAllViews()
+        isFillViewport = scene
+        column.gravity = if (scene) Gravity.BOTTOM else Gravity.TOP
+        val into = if (!scene) column else LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(16), dp(12), dp(4))
+            background = rounded(Palette.alpha(palette.surface, 0.82f), dpf(16))
+            visibility = if (choosing) INVISIBLE else VISIBLE
+        }
+        card = if (scene) into else null
         val few = if (density == "tiles") 4 else 5
         val perRow = if (density == "tiles") 4 else 5
 
         // Frequently visited, by each site's name.
         val siteRows = (0 until sites.length()).map { sites.getJSONObject(it) }.take(few)
         if (siteRows.isNotEmpty()) {
-            column.addView(heading(palette, "Frequently visited", dots = true))
+            into.addView(heading(palette, "Frequently visited", dots = true))
             val names = siteNames(siteRows.map { hostOf(it.optString("url")).ifEmpty { it.optString("detail") } })
             val items = siteRows.mapIndexed { i, row ->
                 Item(names[i], row.optString("url"), folder = null, onClick = {
@@ -148,7 +180,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
                     }))
                 })
             }
-            column.addView(section(palette, density, perRow, items, "Frequently visited"))
+            into.addView(section(palette, density, perRow, items, "Frequently visited"))
         }
 
         // Recently closed, folded to one row; each address once, the latest first.
@@ -178,7 +210,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
                     box.addView(r)
                 }
             }
-            column.addView(box, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(20) })
+            into.addView(box, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(20) })
         }
 
         // Downloads, one row of the same kind, while the list has anything: the latest file, or
@@ -205,7 +237,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
                 visibility = if (percent.isEmpty()) GONE else VISIBLE
             }.also { row.addView(it, row.indexOfChild(end) + 1, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)) }
             box.addView(row)
-            column.addView(box, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(20) })
+            into.addView(box, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(20) })
         }
 
         // Bookmarks: the folder in place, its path in the heading, All at its end.
@@ -214,7 +246,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
             val entries = bookmarks.filter { it.optString("parent") == here }
                 .sortedBy { if (it.optString("kind") == "folder") 0 else 1 }
             if (entries.isNotEmpty() || here.isNotEmpty()) {
-                column.addView(trail(palette, bookmarks))
+                into.addView(trail(palette, bookmarks))
                 val items = entries.take(10).map { e ->
                     val folder = e.optString("kind") == "folder"
                     Item(e.optString("title").ifEmpty { e.optString("url") }, e.optString("url"),
@@ -224,10 +256,23 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
                             else on.send(JSONObject().put("t", "navigate").put("text", e.optString("url")))
                         }, onHold = { if (folder) on.holdFolder(e) else on.holdLink(e.optString("url"), e.optString("title"), emptyList()) })
                 }
-                if (items.isEmpty()) column.addView(label(context, 13f, palette.muted).apply { text = "This folder is empty."; setPadding(dp(4), dp(8), 0, 0) })
-                else column.addView(section(palette, density, perRow, items, "Bookmarks"))
+                if (items.isEmpty()) into.addView(label(context, 13f, palette.muted).apply { text = "This folder is empty."; setPadding(dp(4), dp(8), 0, 0) })
+                else into.addView(section(palette, density, perRow, items, "Bookmarks"))
             }
         }
+
+        // The Background panel's way in, at the end.
+        val way = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            isClickable = true
+            setOnClickListener { on.background() }
+        }
+        way.addView(IconView(context, "image", palette.icon, 18f), LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(6) })
+        way.addView(label(context, 13f, palette.icon).apply { text = "Background" })
+        asButton(way, "Background")
+        into.addView(way, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
+        if (scene) column.addView(into, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
 
     // A tile's or a row's: its name, its address, or a folder's count, and what a tap and a hold do.

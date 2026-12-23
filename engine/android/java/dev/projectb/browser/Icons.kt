@@ -40,6 +40,10 @@ object Icons {
         "paste" to "M9 5.5H6V20h12V5.5h-3M9 4h6v3.5H9z",
         "edit" to "M5 19l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L9 18zM13.5 7.5l3 3",
         "tab" to "M4 6h16v13H4zM4 10h16",
+        // The Background panel's, the web panel's 16-unit ones at 1.5x (ui/backgroundPanel.js).
+        "none" to "M16.5 7.5 7.5 16.5",
+        "undo" to "M9 5.25 4.5 9.75l4.5 4.5M4.5 9.75h9.75a5.25 5.25 0 0 1 0 10.5H10.5",
+        "shuffle" to "M3 6.75h3.75l9 10.5H21M3 17.25h3.75l2.4 -2.85M13.35 9.6l2.4 -2.85H21M18 3.75l3 3 -3 3M18 14.25l3 3 -3 3",
         "image" to "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01",
         "download" to "M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14",
         // A site reaching the local network or this device: the web shells' 16-unit glyph at 1.5x.
