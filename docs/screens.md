@@ -6,12 +6,16 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**350 screens, 69 not yet brought up by the runner.**
+**352 screens, 69 not yet brought up by the runner.**
 
 ## Pages
 
 - **New tab page** `page.newtab` ([doc](daily-driver.md#a-new-tab)): A tab has no page yet, such as the first tab of a new window or one opened with New tab.
   on a phone.
+- **New tab: over a scene** `newtab.background` ([doc](wallpapers.md#what-a-person-gets)): A background is chosen: the scene fills the new tab page, and what the page holds sits lower, on a soft card.
+  the shell sends `{"t": "setPref", "name": "background", "value": "{\"scene\":\"ranges\",\"looks\":{}}"}`; the shell sends `{"t": "newTab"}`.
+- **Background** `newtab.background.panel` ([doc](wallpapers.md#the-panel)): The new tab page's Background is pressed: the scenes, a colour for each part, ready-made colours, and whether the sun and moon follow the time.
+  the shell sends `{"t": "setPref", "name": "background", "value": "{\"scene\":\"ranges\",\"looks\":{}}"}`; the shell sends `{"t": "newTab"}`; click the button **Background**.
 - **New tab: Frequently visited** `newtab.frequent` ([doc](daily-driver.md#a-new-tab)): A new tab opens after some sites have been visited, so they show as tiles at the top.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/one"}`; wait for the page to load; the shell sends `{"t": "newTab"}`.
 - **New tab: Tiles** `newtab.density.tiles` ([doc](design-system.md#on-a-phone)): Density set to Tiles: the new tab page's sites and bookmarks as large tiles, four to a row.

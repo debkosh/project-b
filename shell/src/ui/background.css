@@ -1,0 +1,402 @@
+/* The new tab over a scene, its Background button, and the panel (docs/wallpapers.md). */
+
+/* What the page holds starts lower, so the sky stays in view, and sits on a card light or dark
+   enough to read on whatever is under it. !important: each shell's own rule for its new tab is
+   as specific, and which comes last differs between them. */
+[data-scene] {
+  background-position: center;
+  background-size: cover;
+}
+
+[data-scene]:not(.new-tab) {
+  /* And under Curve's command bar, while it is open (arshell/Panes.svelte). */
+  padding-top: max(48px, 36vh, calc(var(--bar-bottom, 0px) - var(--top, 0px) + 24px)) !important;
+}
+
+/* Room to scroll what it holds clear of the button. */
+[data-background]:not(.new-tab) {
+  padding-bottom: 64px;
+}
+
+[data-background] {
+  --scene-card: color-mix(in srgb, var(--surface) 82%, transparent);
+}
+
+[data-scene]:not(.new-tab) .ui-new-tab,
+[data-scene] .new-tab-bookmarks,
+[data-scene] > .lines {
+  box-sizing: content-box;
+  max-width: calc(92% - 48px);
+  padding: 14px 24px 16px;
+  border-radius: 12px;
+  background: var(--scene-card);
+}
+
+[data-scene] .ui-new-tab-fold {
+  background: none;
+}
+
+[data-scene] .box {
+  width: min(566px, 92%);
+  box-shadow: var(--shadow-float);
+}
+
+[data-scene] .box:focus-within {
+  box-shadow: var(--focus-ring), var(--shadow-float);
+}
+
+/* A phone's: at the foot, near the thumb. */
+.new-tab[data-scene] {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 12px;
+}
+
+.new-tab[data-scene] > .content {
+  margin-top: auto;
+  padding: 16px 12px 4px;
+  border-radius: 16px;
+  background: var(--scene-card);
+}
+
+.new-tab[data-choosing] > .content {
+  visibility: hidden;
+}
+
+/* Beside the panel the page is narrower. */
+[data-choosing]:not(.new-tab) {
+  padding-right: min(288px, 50%) !important;
+}
+
+/* Over the page, which scrolls under it. */
+.ui-background {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ui-background-open {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: calc(13rem / 16);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.ui-background-open:hover {
+  background: var(--surface);
+}
+
+.ui-background-open svg,
+.ui-background-panel svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The panel: one text size under its title. */
+.ui-background-panel {
+  --gap: 16px;
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(288px, 100%);
+  box-sizing: border-box;
+  padding: 12px 16px 16px;
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+  font-size: calc(13rem / 16);
+  font-weight: 400;
+  line-height: 1.4;
+  pointer-events: auto;
+}
+
+.ui-background-panel [hidden] {
+  display: none !important;
+}
+
+.ui-background-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.ui-background-head h2 {
+  margin: 0;
+  font-size: calc(14rem / 16);
+  font-weight: 600;
+}
+
+.ui-background-panel button:not(.icon-button) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ui-background-panel button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.ui-background-scenes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-bottom: var(--gap);
+}
+
+.ui-background-panel .ui-background-scenes button {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  border-radius: 6px;
+  background-size: cover;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+}
+
+.ui-background-panel .ui-background-scenes [aria-pressed='true'],
+.ui-background-panel .ui-background-sets [aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ui-background-parts {
+  display: flex;
+  margin-bottom: 8px;
+}
+
+.ui-background-panel .ui-background-parts button {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+.ui-background-panel .ui-background-parts [aria-pressed='true'] {
+  color: var(--text);
+}
+
+.ui-background-parts .dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.ui-background-parts [aria-pressed='true'] .dot {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ui-background-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--gap);
+}
+
+.ui-background-hue {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  touch-action: pan-y;
+}
+
+.ui-background-hue::-webkit-slider-runnable-track {
+  height: 24px;
+  border-radius: 12px;
+  background: var(--track);
+}
+
+.ui-background-hue::-webkit-slider-thumb {
+  width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  margin-top: -4px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: var(--thumb);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  appearance: none;
+}
+
+.ui-background-hue:focus-visible {
+  outline: none;
+}
+
+.ui-background-hue:focus-visible::-webkit-slider-thumb {
+  box-shadow: var(--focus-ring);
+}
+
+.ui-background-sets {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.ui-background-panel .ui-background-sets button {
+  display: flex;
+  height: 28px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.ui-background-sets button span {
+  flex: 1;
+  height: 100%;
+}
+
+.ui-background-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 40px;
+}
+
+.ui-background-row input[type='range'] {
+  flex: 1;
+  /* Both start at one place, past the longer name, Moon phase. */
+  max-width: calc(100% - 6rem);
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  background: none;
+  appearance: none;
+}
+
+/* Filled up to the handle's middle. */
+.ui-background-row input[type='range']::-webkit-slider-runnable-track {
+  --to: calc(10px + (100% - 20px) * var(--at));
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent-fill) var(--to), var(--line) var(--to));
+}
+
+/* The hairline shows a pale fill, amber's, on a white panel. */
+.ui-background-row input[type='range']::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  margin-top: -8px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--accent-fill);
+  background-clip: padding-box;
+  appearance: none;
+}
+
+.ui-background-row input[type='range']:focus-visible {
+  outline: none;
+}
+
+.ui-background-row input[type='range']:focus-visible::-webkit-slider-thumb {
+  box-shadow: var(--focus-ring);
+}
+
+/* A finger's sizes. */
+.touch .ui-background-hue,
+dialog.ui-background-panel .ui-background-hue {
+  height: 48px;
+}
+
+.touch .ui-background-row,
+dialog.ui-background-panel .ui-background-row {
+  min-height: 48px;
+}
+
+.touch .ui-background-open {
+  min-height: 44px;
+}
+
+/* A phone's sheet. */
+dialog.ui-background-panel {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 72vh;
+  margin: 0;
+  padding: 8px 16px 16px;
+  border: 0;
+  border-radius: 16px 16px 0 0;
+  font-size: calc(14rem / 16);
+  overscroll-behavior: contain;
+}
+
+dialog.ui-background-panel::backdrop {
+  background: none;
+}
+
+dialog.ui-background-panel .ui-background-head h2 {
+  font-size: calc(15rem / 16);
+}
+
+dialog.ui-background-panel .icon-button {
+  width: 48px;
+  height: 48px;
+  margin-right: -14px;
+}
+
+dialog.ui-background-panel .ui-background-scenes {
+  display: flex;
+  margin: 0 -16px 8px;
+  padding: 4px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+dialog.ui-background-panel .ui-background-scenes button {
+  flex: none;
+  width: 88px;
+  border-radius: 8px;
+}
+
+dialog.ui-background-panel .ui-background-parts button {
+  min-height: 60px;
+}
+
+dialog.ui-background-panel .ui-background-parts .dot {
+  width: 32px;
+  height: 32px;
+}
+
+dialog.ui-background-panel .ui-background-line {
+  margin-bottom: 8px;
+}
+
+dialog.ui-background-panel .ui-background-sets button {
+  height: 34px;
+}

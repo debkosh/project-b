@@ -1,0 +1,45 @@
+// The picture behind the new tab (docs/wallpapers.md): Go draws it and sends it as an image to
+// whoever asked. ui/background.js shows it, and ui/backgroundPanel.js chooses it.
+
+import { send } from './channel.js';
+
+let last = 0;
+const asked = new Map();
+
+function ask(t, request) {
+  return new Promise((take) => {
+    asked.set(++last, take);
+    send({ t, id: last, ...request });
+  });
+}
+
+// askPicture asks for the picture, w × h in device pixels, for dark or light; choice is one to
+// try before it is kept, and show 'sun', 'moon' or 'phase' has that one up whatever the time.
+// The answer's src is its address, '' for none.
+export const askPicture = (request) => ask('background', request);
+
+// askChoices asks what the panel offers: scenes, each {id, name, sky, thumb, parts}, a part
+// {label, own, shown}; and sets, each {colours, strong, shown}. w × h is a thumbnail's size.
+export const askChoices = (request) => ask('backgroundChoices', request);
+
+export function takeBackground(m) {
+  asked.get(m.id)?.(m);
+  asked.delete(m.id);
+}
+
+// Settings asks for the panel as it opens a new tab, which may not be drawn yet: the ask waits
+// for the new tab that takes it.
+let wanted = false;
+let open = null;
+export function wantPanel() {
+  wanted = true;
+  open?.();
+}
+export function onWantPanel(fn) {
+  open = fn;
+}
+export function takeWant() {
+  const was = wanted;
+  wanted = false;
+  return was;
+}

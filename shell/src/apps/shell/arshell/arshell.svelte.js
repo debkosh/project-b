@@ -30,7 +30,7 @@ export const sidebarWidth = () => Math.max(win.width, leastWidth());
 
 // What is open over the window: the Command Bar, a menu, a dialog, and a short notice.
 // created is how many workspaces there were when New Space asked Go for one.
-export const ui = $state({ bar: null, menu: null, dialog: null, toast: '', created: null, barBottom: 0 });
+export const ui = $state({ bar: null, menu: null, dialog: null, toast: '', created: null, barBottom: 0, choosing: 0 });
 
 // The tabs most recently shown, newest first, for Add to Split.
 let recent = [];

@@ -181,6 +181,11 @@ const layouts = [
     />
   </Row>
 
+  <!-- The picture behind the new tab: its panel opens over a new one, where it shows. -->
+  <Row v-else-if="part === 'background'" label="Background" hint="The picture behind the new tab">
+    <button type="button" class="text-button" @click="send({ t: 'chooseBackground' })">Choose…</button>
+  </Row>
+
   <Row v-else-if="part === 'tabLayout'" label="Tab layout">
     <Segmented label="Tab layout" :options="layouts" :model-value="state.tabLayout" @update:model-value="send({ t: 'setTabLayout', text: $event })" />
   </Row>

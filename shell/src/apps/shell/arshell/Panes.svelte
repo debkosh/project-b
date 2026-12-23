@@ -1,4 +1,5 @@
 <script>
+  import { background } from '@/ui/background.js';
   import { drag, isNewTab, page, send, shell, state as go } from '@/sdk/svelte.svelte.js';
   import { dragDivider, grabDivider, place, shownRoot, sizeSplit } from '@/sdk/splits.js';
   import NewTabSections from '@/ui/NewTabSections.svelte';
@@ -56,6 +57,13 @@
     else held = null;
   }
 
+  // The Background panel takes the command bar's place, and the bar stays away from its tab
+  // while it is open (App.svelte).
+  function choosing(id, on) {
+    g.ui.choosing = on ? id : 0;
+    if (on) g.ui.bar = null;
+  }
+
   // top keeps a new tab's backdrop's top edge in the window as --top, for its sections to
   // start under the command bar.
   function top(node) {
@@ -86,7 +94,7 @@
         {#if tabOf(id)?.notice}
           <PageNotice tab={tabOf(id)} />
         {:else if isNewTab(tabOf(id))}
-          <div class="blank" use:shell use:top style:--bar-bottom="{g.ui.barBottom}px" role="presentation" onpointerdown={() => id !== go.active && send({ t: 'activateTab', id })}><NewTabSections tab={id} /></div>
+          <div class="blank" use:shell use:background={{ onopen: (on) => choosing(id, on) }} use:top style:--bar-bottom="{g.ui.barBottom}px" role="presentation" onpointerdown={() => id !== go.active && send({ t: 'activateTab', id })}><NewTabSections tab={id} /></div>
         {/if}
         <PageDialog tab={id} />
         <InstallApp tab={id} />

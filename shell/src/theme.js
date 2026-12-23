@@ -12,12 +12,15 @@ const media = window.matchMedia('(prefers-color-scheme: dark)');
 // What was last painted, so the page follows the system when it changes.
 let painted = { tones: null, theme: 'system' };
 
+// isDark says whether theme, 'light', 'dark' or 'system', is dark now.
+export const isDark = (theme) => theme === 'dark' || (theme !== 'light' && media.matches);
+
 // paintTheme puts tones' light or dark palette on the root, as theme says: 'light',
 // 'dark', or 'system', as the system is. Nothing is painted before Go sends the tones.
 export function paintTheme(tones, theme) {
   painted = { tones, theme };
   if (!tones) return;
-  const dark = theme === 'dark' || (theme !== 'light' && media.matches);
+  const dark = isDark(theme);
   const root = document.documentElement;
   for (const [name, value] of Object.entries(dark ? tones.dark : tones.light)) {
     root.style.setProperty(name, value);
@@ -36,3 +39,5 @@ export function paintTheme(tones, theme) {
 }
 
 media.addEventListener('change', () => paintTheme(painted.tones, painted.theme));
+// onSystemTheme calls fn when the system turns light or dark.
+export const onSystemTheme = (fn) => media.addEventListener('change', fn);

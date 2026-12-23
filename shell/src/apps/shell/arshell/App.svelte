@@ -115,7 +115,7 @@
       if (g.ui.bar?.mode === 'address') g.ui.bar = null;
       return;
     }
-    if (activeTab(go).url === '') openBar('address');
+    if (activeTab(go).url === '') g.ui.choosing !== go.active && openBar('address');
     else if (g.ui.bar?.mode === 'address') closeBar();
     else if (made && !g.ui.bar) focusPage();
   }
