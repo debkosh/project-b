@@ -23,6 +23,7 @@ session (tools/check_full_screen.py, tools/check_clipboard.py). This needs no di
     python3 tools/drive_first_app.py copies     # only two profiles' copies, the Profiles menu and the Dock
     python3 tools/drive_first_app.py picker     # only the picker
     python3 tools/drive_first_app.py workspaces # only workspaces: their storage, New Tab in Workspace, and deleting one
+    python3 tools/drive_first_app.py sharing    # only workspaces that share cookies and site storage
     python3 tools/drive_first_app.py sitedata   # only Settings' Sites and Clear browsing data on the engine's storage
     python3 tools/drive_first_app.py quiterase  # only Clear cookies when the app quits, but the sites kept
     python3 tools/drive_first_app.py shells     # only every shell: starting on it, and switching to it live
@@ -3271,6 +3272,56 @@ def erased(app, workspace, times=1):
         time.sleep(0.1)
 
 
+def workspace_sharing_checks():
+    """Workspaces that share cookies and site storage, as the Spaces brought from one Arc
+    profile do (docs/moving-from-arc.md): Home, the profile's own storage, and Work, which
+    uses it. What a page in Work sets, one in Home sees and one in Studio, with its own,
+    doesn't; a tab a page in Work opens is in Work; a restart keeps it so. Deleting Home
+    leaves Work signed in, and deleting Work, the last to use it, erases it. Its tabs open by
+    the shell's newTab, as a person's do: the driver's opentab names the engine's storage."""
+    work, studio = "0a1b2c3d", "4e5f6a7b"
+    profile = tempfile.mkdtemp(prefix="pb-profile-")
+    with open(os.path.join(profile, "workspaces.json"), "w") as f:
+        json.dump({"version": 2, "workspaces": [{"id": "", "name": "Home", "color": "#3399ff"}, {"id": work, "name": "Work", "color": "#ff6600", "storage": "main"},
+                                                {"id": studio, "name": "Studio", "color": "#4f9e9e"}]}, f)
+
+    def new_in(app, workspace):
+        before = {t["id"] for t in tabs_of(app)["tabs"]}
+        msg = json.dumps({"t": "newTab", "workspace": workspace, "text": STORE})
+        app.js(f"chrome.send('shell', [{json.dumps(msg)}]), 1")
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            made = [t for t in tabs_of(app)["tabs"] if t["id"] not in before]
+            if made:
+                app.wait("document.readyState==='complete'&&location.pathname==='/store'", tab=made[0]["id"])
+                return made[0]
+            time.sleep(0.05)
+        raise TimeoutError(f"no tab opened in workspace {workspace!r}")
+
+    app = App(profile)
+    in_work, in_home, in_studio = new_in(app, work), new_in(app, ""), new_in(app, studio)
+    check("each tab is in the workspace it was opened in, sharing or not",
+          [t.get("workspace", "") for t in (in_work, in_home, in_studio)] == [work, "", studio], (in_work, in_home, in_studio))
+    app.js("document.cookie='w=work; max-age=3600';localStorage.setItem('w','work')", tab=in_work["id"])
+    check("what a page in Work sets, Home sees, as they share", stored(app, in_home["id"]) == ["w=work", "work"], stored(app, in_home["id"]))
+    check("and Studio, with storage of its own, doesn't", stored(app, in_studio["id"]) == ["", None], stored(app, in_studio["id"]))
+    opened = opened_by(app, in_work["id"], f"window.open({json.dumps(STORE)})")
+    tab = next(t for t in tabs_of(app)["tabs"] if t["id"] == opened)
+    check("a tab a page in Work opens is in Work, not Home", tab.get("workspace") == work and stored(app, opened) == ["w=work", "work"], tab)
+    app.close()
+
+    app = App(profile)
+    check("a restart keeps them sharing", stored(app, new_in(app, "")["id"]) == ["w=work", "work"] and stored(app, new_in(app, studio)["id"]) == ["", None])
+    in_work = new_in(app, work)
+    delete_workspace(app, "")
+    check("deleting Home leaves Work its tab and its sign-ins",
+          in_work["id"] in [t["id"] for t in tabs_of(app)["tabs"]] and stored(app, new_in(app, work)["id"]) == ["w=work", "work"], tabs_of(app))
+    delete_workspace(app, work)
+    erased(app, "")
+    check("deleting Work, the last to use it, erases it", stored(app, open_in(app, "", STORE)) == ["", None])
+    app.close()
+
+
 def workspace_delete_checks():
     """Deleting a workspace in settings closes its tabs and then erases its storage: a tab
     opened in its partition again finds no cookie and no local storage, and the other
@@ -5423,12 +5474,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, tab_strip_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, tab_strip_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)
