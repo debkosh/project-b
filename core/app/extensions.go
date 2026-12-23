@@ -10,6 +10,7 @@ import (
 	"projectb/extensions"
 	"projectb/extensions/chromeapi"
 	"projectb/flags"
+	"projectb/later"
 	"projectb/links"
 	"projectb/settings"
 	"projectb/shell"
@@ -48,7 +49,7 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 	// The shell draws the buttons; they differ by tab, so they go again when the active
 	// tab changes.
 	buttons := func() map[string]any {
-		return map[string]any{"installed": len(m.Installed()), "buttons": m.Buttons(), "popup": m.OpenPopup(), "prompt": m.Prompt()}
+		return map[string]any{"installed": len(m.Installed()), "buttons": m.Buttons(), "asking": m.Asking(), "popup": m.OpenPopup(), "prompt": m.Prompt()}
 	}
 	sendButtons := func() { a.Shell.Send(map[string]any{"t": "extensions", "extensions": buttons()}) }
 	m.OnChanged(sendButtons)
@@ -58,6 +59,7 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 	m.OnChanged(func() { a.Settings.Send(map[string]any{"t": "extensions", "extensions": m.View()}) })
 	a.imports.store = importStore{m}
 	a.Settings.AddPart(extensionsSettingsPart(a, m))
+	later.Run(func() { m.StartUpdates(e.Post) })
 }
 
 // extensionDownloads starts an extension's download (chrome.downloads.download) in the
@@ -110,10 +112,14 @@ func extensionsShellPart(a *App, m *extensions.Manager, buttons func() map[strin
 				m.Click(w, c.ID, c.Rect)
 			case "extensionAnswerPrompt":
 				m.AnswerPrompt(c.On)
+			case "extensionDismissPrompt":
+				m.DismissPrompt()
 			case "extensionClosePopup":
 				m.ClosePopup()
 			case "extensionPin":
 				m.Pin(c.ID, c.On)
+			case "extensionAllow":
+				m.SetEnabled(c.ID, true)
 			case "extensionsManage":
 				a.Settings.OpenSection(w, "extensions")
 			default:
