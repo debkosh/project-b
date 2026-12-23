@@ -34,13 +34,14 @@ function rectOf(el) {
 const shown = (r) => r.w > 0 && r.h > 0;
 
 // The parts of a drag bar that stay the shell's: each control in it that shows, and
-// anything in it marked shell, such as a list that floats out of it.
+// anything in it marked shell, such as a list that floats out of it. One that clips what it
+// holds, as a strip of tabs that scrolls, stands for its controls: those scrolled out of it
+// would claim places where they don't show.
 function claimedIn(bar) {
-  const found = [...bar.querySelectorAll(controls)].filter((el) => el.checkVisibility({ visibilityProperty: true }));
-  for (const el of marked) {
-    if (el !== bar && bar.contains(el)) found.push(el);
-  }
-  return found.map(rectOf);
+  const held = [...marked].filter((el) => el !== bar && bar.contains(el));
+  const clips = held.filter((el) => getComputedStyle(el).overflowX !== 'visible');
+  const found = [...bar.querySelectorAll(controls)].filter((el) => el.checkVisibility({ visibilityProperty: true }) && !clips.some((c) => c.contains(el)));
+  return [...found, ...held].map(rectOf);
 }
 
 function schedule() {
