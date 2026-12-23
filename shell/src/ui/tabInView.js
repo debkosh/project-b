@@ -48,10 +48,13 @@ export function tabInView(list, of = '[data-tab]') {
     // The view is inside the list's border, such as the line before Minimal's first tab.
     const box = list.getBoundingClientRect();
     const left = box.left + list.clientLeft;
+    // What stays at the top over the rows after it, as Curve's New Tab does, covers them there.
+    const over = list.querySelector('[data-over-tabs]');
+    const under = over && over.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING ? over.offsetHeight : 0;
     const top = box.top + list.clientTop;
     return {
       x: list.scrollWidth > list.clientWidth ? into(r.left, r.right, left, left + list.clientWidth) : 0,
-      y: list.scrollHeight > list.clientHeight ? into(r.top, r.bottom, top, top + list.clientHeight) : 0,
+      y: list.scrollHeight > list.clientHeight ? into(r.top, r.bottom, top + under, top + list.clientHeight) : 0,
     };
   }
 

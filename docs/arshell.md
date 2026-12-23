@@ -11,7 +11,7 @@ kept simple. Nothing of Arc's name, icons or assets is used.
   it. Radii are 4, 6 and 8. Light, dark or the system's, from the one theme pref.
 - **The sidebar, top to bottom:** the window's buttons, Hide Sidebar, Back, Forward,
   Reload; the address (a button that opens the Command Bar on it) and Copy Address; the
-  Space's Favorites; the Space's name and its menu; its pinned tabs; New Tab; its tabs,
+  Space's Favorites; the Space's name and its menu; its pinned tabs; New Tab, which stays at the top of the list as it scrolls; its tabs,
   with folders and splits among them; at the foot the extensions, a dot per Space, New
   Space and Settings.
 - **The Command Bar** finds open tabs in every Space, actions by name (a leading `/` lists

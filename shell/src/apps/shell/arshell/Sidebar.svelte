@@ -19,7 +19,8 @@
   import { hint } from './hint.js';
 
   // The sidebar, top to bottom: the window's buttons and the navigation, the address, the
-  // Space's Favorites, its name and menu, its pinned tabs, New Tab, its tabs with the
+  // Space's Favorites, its name and menu, its pinned tabs, New Tab, which stays at the
+  // top of the list as the tabs under it scroll, its tabs with the
   // folders and splits among them, the active one kept in view (ui/tabInView.js), and at the foot the extensions, the Spaces, New Space
   // and Settings. Its right edge drags to resize it.
   let { onaddress, oncopy, onnew, onclosebar } = $props();
@@ -182,7 +183,7 @@
       {/if}
     {/each}
     {#if pins.length}<div class="divider" role="separator"></div>{/if}
-    <button class="g-row new" title={hint('New Tab', 'tab.new')} onclick={onnew}><Icon name="plus" /><span class="label">New Tab</span></button>
+    <button class="g-row new" data-over-tabs title={hint('New Tab', 'tab.new')} onclick={onnew}><Icon name="plus" /><span class="label">New Tab</span></button>
     {#each entries as e (e.key)}
       {@render entry(e, 0)}
     {/each}
@@ -415,8 +416,18 @@
     background: var(--g-line);
   }
 
+  /* At the top of the list once the pinned tabs over it have scrolled away, the tabs under
+     it going behind: solid, its hover drawn over the frame. */
   .new {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     color: var(--g-ink-muted);
+    background: var(--g-frame);
+  }
+
+  .list > .new:hover {
+    background: linear-gradient(var(--g-row-hover), var(--g-row-hover)), var(--g-frame);
   }
 
   .folder .chevron,

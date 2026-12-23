@@ -623,7 +623,9 @@ it there; a phone shell may be left out of a rule for a desktop feature.
     of the list or of a tab in it, keeps the active tab in view if it was in view. Nothing
     else scrolls the list, so a tab that opens or closes elsewhere leaves it where someone
     scrolled it. `@/ui/tabInView.js` does all of it, as a Svelte action or a Vue directive on
-    the element that scrolls. A phone's switcher and strip have their own ways.
+    the element that scrolls; what stays at the top of the list over its tabs, as Curve's New
+    Tab does, is marked `data-over-tabs`, and a tab stops under it. A phone's switcher and
+    strip have their own ways.
 38. **On a desktop, a new tab opens at the end of the list nearest New Tab** (the owner,
     2026-12-23: "The new tab button location should dictate where the tab goes"): first, right
     after the pinned tabs, where New Tab is over the tabs, and last where it is after them. The
