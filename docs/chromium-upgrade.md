@@ -149,7 +149,8 @@ above it don't change.
    (`tools/remote/toolchain.sh`).
 3. `web_features_bump.py`, then `pak_check.py`: exit 1 stops it; a person decides.
 4. Builds (`tools/build.sh`), then `gen_hooks.py`. Generated files that differ in more than
-   their version line mean content's API moved: it stops and shows what changed. A compile
+   their version line, a method's line number in its header, or our own uses mean content's API
+   moved: it stops and shows what changed. A compile
    error stops it with build.sh's known-failure hints. Otherwise it builds again with the new
    hooks.
 5. Fetches the test tools for the version, ChromeDriver and the mock store's extensions
@@ -275,3 +276,21 @@ wait judges progress by the container's `out/<dir>/siso_localexec` (`docker exec
 
 Results on 160.0.8195.19: Mac `tools/test.sh app` 747 ok, 0 FAIL; Android 17 482 checks,
 0 failed; Linux headless 610 ok, 0 FAIL.
+
+### The third run: 160.0.8195.19 to 160.0.8195.60, 2026-12-24
+
+The first within a major, for its security fixes, on all three platforms at once. .60 was
+Android's Stable and .45 the Mac's, both out on 2026-12-16; one version everywhere, so the newer.
+
+- The Mac's fetch took 4 minutes and the container's 4. The grit patch applied, and the web
+  features and the paks had nothing new. The first Mac build took 32 minutes, with no adapter
+  work.
+- The script still stopped at the hooks: `content-hooks.md` gives each method's line in its
+  header, and patches above them had moved those lines. It ignored the version alone; now it
+  ignores the line numbers and our own uses too (`hooks_moved` in the script). A method renamed
+  or gone still stops it, tried with one of each.
+- ChromeDriver had no .60 for the Mac, so `fetch-test-tools.sh` took 160.0.8195.19, the newest
+  in Chrome for Testing's list. .45's file was there, but not yet in the list.
+- The fetch and the source checks ran as a job of their own before the builds, as other
+  sessions' mocks were running: a mock's paks check reads this tree, so it waits for one to be
+  past that.
