@@ -172,7 +172,7 @@ func arcSidebar(b []byte, dir string) (Sidebar, error) {
 		for owner, id := range pairs(c.TopApps) {
 			var p arcProfile
 			if json.Unmarshal(owner, &p) == nil && p.dir() == dir {
-				s.Favorites = append(s.Favorites, r.tabs(text(id))...)
+				s.Favorites = append(s.Favorites, Tabs(r.rows(text(id)))...)
 			}
 		}
 		for _, raw := range pairs(c.Spaces) {
@@ -240,20 +240,16 @@ func (r *arcReader) rows(id string) []Bookmark {
 	return out
 }
 
-// tabs are the tabs under id, in no folder.
-func (r *arcReader) tabs(id string) []Bookmark {
+// Tabs are the tabs in rows and in their folders, in order, in no folder.
+func Tabs(rows []Bookmark) []Bookmark {
 	var out []Bookmark
-	var walk func([]Bookmark)
-	walk = func(bs []Bookmark) {
-		for _, b := range bs {
-			if b.Folder() {
-				walk(b.Children)
-			} else {
-				out = append(out, b)
-			}
+	for _, b := range rows {
+		if b.Folder() {
+			out = append(out, Tabs(b.Children)...)
+		} else {
+			out = append(out, b)
 		}
 	}
-	walk(r.rows(id))
 	return out
 }
 

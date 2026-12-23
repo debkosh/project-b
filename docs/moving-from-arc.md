@@ -1,6 +1,6 @@
 # Moving from Arc
 
-A proposal, 2026-12-23, not agreed yet. The owner asked for it that day. Arc for Mac and
+Agreed 2026-12-23, being built. The owner asked for it that day. Arc for Mac and
 Windows was switched off on 22 December 2026, so people are choosing their next browser now.
 
 **In one line:** the welcome asks which browser you come from; say Arc, and your Spaces, with
@@ -23,13 +23,13 @@ their Favorites, pinned tabs, folders and open tabs, are here in Curve.
 |---|---|---|
 | Space: name, colour | a workspace, which Curve calls a Space | there |
 | Space's emoji | nothing | no icon on a workspace |
-| Favorites, one set per Arc profile | Curve's Favorites, in each Space of that profile; both hold 12 | there, per Space |
+| Favorites, one set per Arc profile | Curve's Favorites, in each Space of that profile; ours hold 12, and any more come as pins | there, per Space |
 | Pinned tab, with the name given to it | a pin | there |
-| Folder of pinned tabs, folders inside | a folder of pins | **missing**: a pin is in no folder |
+| Folder of pinned tabs, folders inside | a folder of pins | to build: a pin is in no folder yet |
 | Open tab | a tab that loads when first shown | there, as a restored session's |
 | Split view | its tabs, one after another | |
-| Easels, Notes, Boosts, archived tabs | not brought; the wizard says how many rows were left out | |
-| Spaces of one Arc profile share sign-ins | each workspace has its own | **differs**, question 1 |
+| Easels, Notes, Boosts, archived tabs | not brought; the wizard says some Arc pages stay in Arc | |
+| Spaces of one Arc profile share sign-ins | each workspace has its own | to build: shared for these |
 
 Cookies don't come over, so everyone signs in again once.
 
@@ -52,25 +52,27 @@ A Space goes into the workspace of its name, if there is one. A pin or Favorite 
 is there already isn't added again, nor is an open tab. On a new profile the first Space takes
 Main's place, as the first starter workspace does.
 
-## Questions for the owner
+## Decided
 
-1. **Should Spaces that shared sign-ins in Arc share them here?** In Arc, five Spaces on one
-   profile mean one Google sign-in. Here it would be five, as "a tab in one workspace shares
-   no cookies" with another was decided on 2026-11-14. Recommended: yes for Spaces brought
-   from one Arc profile; workspaces made here stay apart. From reading the code it looks like
-   mostly Go's work, a workspace naming the storage it uses; not proved.
-2. **Folders of pinned tabs, with folders inside?** Recommended: yes, in Curve and Standard.
-   Without them a pinned folder comes over as a flat list, and Arc people live in theirs.
-3. **Bring the open tabs too?** Recommended: yes, ticked, asleep until pressed.
+By the owner, 2026-12-23, through the orchestrator:
 
-Decided without asking unless he objects: no emoji yet, Favorites copied to each Space.
+- **Spaces brought from one Arc profile share sign-ins here.** Every other workspace keeps
+  its own, as decided on 2026-11-14. He knows that signing out of a site, or clearing its
+  data, in one shared Space does it in the others.
+- **Pinned tabs can go in folders,** with folders inside folders, in Curve and Standard. The
+  import may go out before them: a folder's tabs then come as pins, one after another.
+- **Open tabs come too,** asleep until opened (the orchestrator's call).
+
+By ux, 2026-12-23: a pin is a place, so it keeps its full ink whether or not it is open; only
+an open tab not loaded has the sleeping look. No emoji on a Space yet.
 
 ## Building it
 
 1. The reader. Built.
 2. Pins in folders (`core/pins`), drawn by Curve and Standard.
-3. A workspace that can use another's storage, if question 1 is yes.
-4. Bringing it over (`core/app/imports.go`), the wizard's Spaces row, the welcome's changes.
+3. A workspace that can use another's storage.
+4. Bringing it over: `core/app/import_spaces.go`, built, with pins in no folder. Then the
+   wizard's Spaces row and the welcome's changes.
 5. `Arc Data Export.md` in Settings' From a file.
 
 Checking it on a real Arc's file, his with his yes or a volunteer's, comes before release.

@@ -48,6 +48,10 @@ func TestArcSidebar(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		c, err := p.Counts()
+		if want := []Counts{{Spaces: 2, Favorites: 2, Pinned: 4, Open: 3}, {Spaces: 1, Favorites: 1, Pinned: 1, Open: 1}}[i]; err != nil || c != want {
+			t.Errorf("%s holds %+v, %v; want %+v", p.Name, c, err, want)
+		}
 		if !reflect.DeepEqual(got, want[i]) {
 			t.Errorf("%s:\n got %+v\nwant %+v", p.Name, got, want[i])
 		}

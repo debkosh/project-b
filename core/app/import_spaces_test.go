@@ -1,0 +1,91 @@
+package app_test
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+// Arc's Spaces come over as workspaces with their names and colours: on a new profile the
+// first takes Main's place. Each has the profile's Favorites, its pinned tabs as pins, those
+// in folders too, and its open tabs, which load nothing until shown. Brought again, nothing
+// comes twice. The other profile's Spaces come only with it.
+func TestArcsSpacesComeOver(t *testing.T) {
+	home, _ := filepath.Abs("../../browserdata/testdata/arc")
+	p := startImports(t, home)
+	p.say(`{"t":"findBrowsers"}`)
+	arc := profilesOf(browserIn(t, next(t, p.got, "browsers")["browsers"].([]any), "arc"))
+	key := arc[0]["key"].(string)
+	if c := arc[0]["counts"].(map[string]any); c["spaces"] != 2.0 || c["pinned"] != 4.0 || c["open"] != 3.0 || c["favorites"] != 2.0 {
+		t.Fatalf("Arc · Personal holds %v", c)
+	}
+
+	type state struct {
+		spaces, pins, open []string
+		loaded             int
+		favorites          map[string][]struct{ URL, Title string }
+	}
+	now := func() (s state) {
+		p.r.e.Settle()
+		p.r.e.Post(func() {
+			names := map[string]string{}
+			for _, w := range p.r.a.Workspaces.List() {
+				names[w.ID] = w.Name
+				s.spaces = append(s.spaces, w.Name+" "+w.Color)
+			}
+			for _, x := range p.r.a.Pins.List() {
+				s.pins = append(s.pins, names[x.Workspace]+": "+x.Title+" "+x.URL)
+			}
+			for _, x := range p.r.a.Tabs.All() {
+				if x.Page == "" && x.URL != "" {
+					s.open = append(s.open, names[x.Workspace]+": "+x.Title)
+					if x.Loading {
+						s.loaded++
+					}
+				}
+			}
+			var data struct {
+				Favorites map[string][]struct{ URL, Title string }
+			}
+			json.Unmarshal(p.r.a.ShellData.Get("arshell"), &data)
+			s.favorites = map[string][]struct{ URL, Title string }{}
+			for id, f := range data.Favorites {
+				s.favorites[names[id]] = f
+			}
+		})
+		p.r.e.Settle()
+		return s
+	}
+
+	if got := string(p.bring(key, "spaces")["spaces"]); got != `{"spaces":["Home","Work"],"favorites":2,"pinned":4,"open":3,"already":0,"skipped":2}` {
+		t.Fatalf("brought %s", got)
+	}
+	s := now()
+	if !slices.Equal(s.spaces, []string{"Home #3399ff", "Work #ff6600"}) {
+		t.Errorf("the workspaces are %q", s.spaces)
+	}
+	if !slices.Equal(s.pins, []string{"Home: News https://news.example.org/", "Home: Maps https://maps.example.com/", "Home: Hotel https://hotel.example.com/lisbon", "Work: Tracker https://tracker.example.com/"}) {
+		t.Errorf("the pins are %q", s.pins)
+	}
+	if !slices.Equal(s.open, []string{"Home: Left", "Home: Right", "Home: Recipe"}) || s.loaded != 0 {
+		t.Errorf("open: %q, %d loading", s.open, s.loaded)
+	}
+	for _, name := range []string{"Home", "Work"} {
+		if f := s.favorites[name]; len(f) != 2 || f[0].Title != "Mail" || f[1].URL != "https://calendar.example.com/" {
+			t.Errorf("%s's Favorites are %v", name, f)
+		}
+	}
+
+	if got := string(p.bring(key, "spaces")["spaces"]); got != `{"spaces":["Home","Work"],"favorites":2,"pinned":0,"open":0,"already":7,"skipped":2}` {
+		t.Fatalf("again: %s", got)
+	}
+	if again := now(); len(again.spaces) != 2 || len(again.pins) != 4 || len(again.open) != 3 || len(again.favorites["Home"]) != 2 {
+		t.Errorf("again: %+v", again)
+	}
+
+	p.bring(arc[1]["key"].(string), "spaces")
+	if s := now(); len(s.spaces) != 3 || s.spaces[2][:8] != "Space 1 " || len(s.favorites["Space 1"]) != 1 {
+		t.Errorf("with Studio: %q, %v", s.spaces, s.favorites)
+	}
+}
