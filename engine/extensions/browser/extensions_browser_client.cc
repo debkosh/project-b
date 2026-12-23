@@ -1,4 +1,5 @@
 #include "project_b/engine/extensions/browser/extensions_browser_client.h"
+#include "project_b/engine/extensions/browser/store_package.h"
 
 #include <utility>
 
@@ -621,7 +622,8 @@ ExtensionsBrowserClient::CreateImageDecoder() {
 }
 
 // The user said yes on the store's page, which the approval records, so this installer
-// asks nothing. The package is checked as any other is: a plain CRX3.
+// asks nothing. CrxInstaller holds a package to the store's signature unless it is told
+// that installs from elsewhere are allowed.
 scoped_refptr<extensions::CrxInstaller>
 ExtensionsBrowserClient::CreateCrxInstallerFromDownloadItem(
     content::BrowserContext* context,
@@ -630,10 +632,18 @@ ExtensionsBrowserClient::CreateCrxInstallerFromDownloadItem(
       extensions::CrxInstaller::Create(
           context, nullptr,
           extensions::WebstoreInstaller::GetAssociatedApproval(download));
-  installer->set_off_store_install_allow_reason(
-      extensions::CrxInstaller::OffStoreInstallAllowedBecausePref);
+  if (!IsStoreSignatureRequired()) {
+    installer->set_off_store_install_allow_reason(
+        extensions::CrxInstaller::OffStoreInstallAllowedBecausePref);
+  }
   installer->set_install_immediately(true);
   installer->set_delete_source(true);
+  installer->AddInstallerCallback(base::BindOnce(
+      [](const std::string& id,
+         const std::optional<extensions::CrxInstallError>& error) {
+        Extensions::Get()->OnStorePageInstalled(id, error);
+      },
+      installer->expected_id()));
   return installer;
 }
 
