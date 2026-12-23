@@ -9,7 +9,7 @@ require (
 	golang.org/x/net v0.62.0
 )
 
-require github.com/debkosh/gulal v0.3.1
+require github.com/debkosh/gulal v0.9.0
 
 require github.com/debkosh/project-b/oskit v0.0.0
 
