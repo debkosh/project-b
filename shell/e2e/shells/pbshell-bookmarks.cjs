@@ -71,9 +71,12 @@ fs.writeFileSync(path.join(lib.profile, 'bookmarks.json'), JSON.stringify({ vers
   check('in Compact the new tab shows the top folder as small squares, folders first', await until(async () => JSON.stringify(await smallNames()) === JSON.stringify(['Reading', 'Recipes', 'Travel', 'Bank', 'Shop'])), JSON.stringify(await smallNames()));
   const shapes = await small.locator('.ui-new-tab-mark').evaluateAll((ms) => ms.map((m) => `${m.getBoundingClientRect().width}x${m.getBoundingClientRect().height}${m.classList.contains('folder') ? ' folder' : ''}`));
   check('every one a 30px square, a folder\'s with a folder mark', JSON.stringify(shapes) === JSON.stringify(['30x30 folder', '30x30 folder', '30x30 folder', '30x30', '30x30']), JSON.stringify(shapes));
+  const type = () => ui.locator('.ui-new-tab').evaluate((el) => [...new Set([...el.querySelectorAll('h2, button, .ui-new-tab-name, .count')].map((e) => { const s = getComputedStyle(e); return `${s.fontSize} ${s.fontWeight}`; }))].join(', '));
+  check('the sections\' words are one size and one weight', (await type()) === '12px 400', await type());
   await small.nth(1).click();
   check('a folder opens in place, its folders first, its path in the heading', await until(async () => JSON.stringify(await smallNames()) === JSON.stringify(['Weeknight', 'Pasta with tomatoes', 'Lentil soup', 'Curry'])) &&
     (await marksSection.getByRole('heading').innerText()).replace(/\s+/g, ' ').startsWith('Bookmarks › Recipes'), await marksSection.getByRole('heading').innerText().catch(() => ''));
+  check('the open folder\'s heading is the same size and weight', (await type()) === '12px 400', await type());
   check('with Open all in a group in its heading', await marksSection.getByRole('button', { name: 'Open all in a group' }).isVisible());
   await settle(page);
   await page.screenshot({ path: path.join(lib.out, 'standard-bookmarks-newtab-compact.png') });
