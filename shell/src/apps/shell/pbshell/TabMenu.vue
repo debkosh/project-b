@@ -9,6 +9,8 @@ import { groupLabel } from './groups.js';
 import { closeMenu, menu } from './menu.js';
 import { choices, folderChoices } from './pins.js';
 import { view } from './state.js';
+import { roomBeside, splitWithActive } from './splits.js';
+import { endSplit, splitOf, unsplitTab } from '@/sdk/splits.js';
 
 // A tab's own menu, a pin's with no tab here, or a folder's of pins, by a right-click on it
 // or Shift+F10: the design system's context menu (docs/design-system.md, Context menus).
@@ -23,6 +25,7 @@ const icons = {
   group: '<rect x="2" y="4" width="8" height="8" rx="1.5"/><path d="M12 5v6M14 6.5v3"/>',
   workspace: '<circle cx="8" cy="8" r="5.5"/>',
   window: '<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M2.5 6h11"/>',
+  split: '<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M8 3v10"/>',
   pin: '<path d="M6 2.5h4M7 2.5v4L4.5 9h7L9 6.5v-4M8 9v4.5"/>',
   close: '<path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>',
 };
@@ -47,7 +50,20 @@ const items = computed(() => {
   const elsewhere = (state.workspaces || []).filter((w) => w.id !== t.workspace);
   // The other tabs this window lists: the workspace shown's, or all.
   const others = state.tabs.filter((x) => x.id !== t.id && (view.workspace === null || x.workspace === view.workspace));
+  // Taking a tab out of its split, or splitting the active page with it, for whom a drag is
+  // no way to (docs/split-view.md).
+  const split = state.platform === 'android' ? null : splitOf(state, t.id);
+  const side = split ? '' : roomBeside(t);
   const out = [
+    ...(split
+      ? [
+          { label: 'Take Out of Split', icon: icons.split, run: () => unsplitTab(t.id) },
+          { label: 'Separate All', run: () => endSplit(split.id) },
+          { separator: true },
+        ]
+      : side
+        ? [{ label: 'Open in Split', icon: icons.split, run: () => splitWithActive(t, side) }, { separator: true }]
+        : []),
     { label: 'Duplicate Tab', icon: icons.duplicate, key: keyLabel('tab.duplicate'), run: onTab(t, { t: 'run', text: 'tab.duplicate' }) },
     ...(own && inSidebar ? choices(own) : []),
     // Go pins a web tab with an address: not a tab of ours, nor one with nothing in it yet.

@@ -5,6 +5,8 @@ import { closePinFolder, openPin, pinIndent, pinsIn, send, state, tabLabel, unpi
 import { shown } from '@/keys.js';
 import { vTabInView } from '@/ui/tabInView.js';
 import { entries, groupLabel, hiddenTabs } from './groups.js';
+import { joined } from './splits.js';
+import SplitRow from './SplitRow.vue';
 import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
 import { named, naming } from './pins.js';
@@ -15,10 +17,10 @@ import SoundMark from '@/ui/SoundMark.vue';
 import WorkspaceButton from './WorkspaceButton.vue';
 
 // The list, flat: the pins with their folders and a rule under them, then a group's header and its tabs,
-// which carry the group for their rule.
-const key = (r) => (r.pinsEnd ? 'pins-end' : r.empty ? r.empty : r.folder ? 'p' + r.folder.id : r.header ? 'g' + r.header.id : r.tab ? r.tab.id : 'p' + r.pin.id);
+// which carry the group for their rule; a split's tabs are one row.
+const key = (r) => (r.pinsEnd ? 'pins-end' : r.empty ? r.empty : r.folder ? 'p' + r.folder.id : r.header ? 'g' + r.header.id : r.split ? r.split.id : r.tab ? r.tab.id : 'p' + r.pin.id);
 const rows = computed(() =>
-  entries(state, view.workspace, true).flatMap((e) => (e.group ? [{ header: e.group }, ...e.tabs.map((tab) => ({ tab, group: e.group }))] : [e])),
+  joined(entries(state, view.workspace, true).flatMap((e) => (e.group ? [{ header: e.group }, ...e.tabs.map((tab) => ({ tab, group: e.group }))] : [e]))),
 );
 const folderPath = 'M2.5 5a1.5 1.5 0 0 1 1.5-1.5h2.5l1.5 1.5h4A1.5 1.5 0 0 1 13.5 6.5V11A1.5 1.5 0 0 1 12 12.5H4A1.5 1.5 0 0 1 2.5 11Z';
 const inset = (r) => (r.depth ? { paddingLeft: `${10 + pinIndent(r.depth, 12)}px` } : null);
@@ -132,6 +134,16 @@ watch(() => view.sidebar, (on) => on && opened.value++);
           </button>
           <SoundMark v-if="r.header.collapsed" :hidden="hiddenTabs(state, r.header)" />
         </div>
+        <SplitRow
+          v-else-if="r.split"
+          class="split-row"
+          :class="{ grouped: r.group }"
+          :style="r.group ? { '--group': paint(r.group.color) } : null"
+          :split="r.split"
+          :tabs="r.tabs"
+          along="y"
+          :icons="r.group ? 3 : 4"
+        />
         <div
           v-else
           class="row tab"
@@ -370,11 +382,17 @@ watch(() => view.sidebar, (on) => on && opened.value++);
 }
 
 /* A grouped tab sits in from the edge, on a rule in its group's colour. */
+.split-row {
+  flex: none;
+}
+
+.split-row.grouped,
 .tab.grouped {
   position: relative;
   margin-left: 12px;
 }
 
+.split-row.grouped::before,
 .tab.grouped::before {
   content: '';
   position: absolute;

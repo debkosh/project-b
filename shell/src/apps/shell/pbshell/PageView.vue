@@ -11,11 +11,11 @@ import PageNotice from '@/ui/PageNotice.vue';
 import CommandBox from './CommandBox.vue';
 import NewTabSections from '@/ui/NewTabSections.vue';
 import { activeTab, isNewTab, send, state } from '@/sdk/vue.js';
+import { gap } from './splits.js';
 import { dragDivider, grabDivider, place, shownRoot, sizeSplit, splitOf } from '@/sdk/splits.js';
 
 // What the window shows: the active tab's page, or its split's (docs/split-view.md), gap
 // pixels apart, the frame between them. A divider dragged is drawn here until Go has it.
-const gap = 4;
 const root = computed(() => shownRoot(state));
 const held = shallowRef(null);
 const drawn = computed(() => (held.value?.root === root.value ? held.value.drawn : root.value));

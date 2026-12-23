@@ -1,0 +1,110 @@
+// The standard shell's splits (docs/split-view.md), on the mock engine: Open in Split in a
+// tab's menu; pages beside, above and below each other, 4px apart, a divider that drags; one
+// row a split in the sidebar and in the strip on top, names for two and icons from three, and
+// how many more past what fits; Take Out of Split and Separate All. Light and dark, both
+// layouts, shot for the eye.
+// Run: node shell/e2e/shells/pbshell-splits.cjs   (from the repo root, after `npm run build`
+// in shell/)
+
+const path = require('path');
+const { chromium } = require('playwright');
+const lib = require('../lib.cjs');
+const { check, fire, settle, until } = lib;
+
+const send = (m) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify(m) });
+const sites = ['docs', 'mail', 'news', 'maps', 'music', 'photos', 'notes'].map((s) => `https://${s}.example.com/`);
+const near = (a, b) => Math.abs(a - b) <= 1;
+
+(async () => {
+  await lib.start(['-use=pbshell']);
+  const browser = await chromium.launch();
+  const w = await lib.openWindow(browser, { viewport: { width: 1200, height: 800 } });
+  const { page, ui } = w;
+  page.setDefaultTimeout(5000);
+  for (const [i, u] of sites.entries()) {
+    await send(i ? { t: 'newTab', text: u } : { t: 'navigate', text: u });
+    await until(async () => (await lib.regions()).tabs.length === i + 1);
+  }
+  const all = ui.locator('.sidebar [role=tab]');
+  await until(async () => (await all.count()) === sites.length, 10000);
+  const ids = await w.shell().evaluate(() => [...document.querySelectorAll('.sidebar [role=tab]')].map((e) => +e.dataset.tab));
+  const row = (id) => ui.locator(`.sidebar [role=tab][data-tab="${id}"]`);
+  const menu = ui.locator('.ui-context-menu').first();
+  const item = (name) => menu.getByRole('menuitem', { name, exact: true });
+  const split = ui.locator('.sidebar [data-split]');
+  // Where each page shown is, by its tab.
+  const pages = async () => Object.fromEntries((await lib.regions()).visible.map((v) => [v.tab, v.rect]));
+  const [a, b, c, d, e, f] = ids;
+
+  await row(a).click();
+  await until(async () => (await lib.regions()).active === a);
+  await row(a).click({ button: 'right' });
+  check("the active tab's own menu offers no split", (await item('Duplicate Tab').count()) === 1 && (await item('Open in Split').count()) === 0);
+  await page.keyboard.press('Escape');
+  await row(b).click({ button: 'right' });
+  await item('Open in Split').click();
+  check('Open in Split shows both pages, the new one to the right, 4px apart', await until(async () => {
+    const p = await pages();
+    return p[a] && p[b] && near(p[a].x + p[a].w + 4, p[b].x) && near(p[a].y, p[b].y) && near(p[a].h, p[b].h);
+  }), JSON.stringify(await pages()));
+  check('they are one row in the sidebar, both named', (await split.count()) === 1 && (await split.locator('.name').count()) === 2);
+  check('and the tab dropped in is the active one', (await lib.regions()).active === b);
+
+  await send({ t: 'splitTab', id: c, with: b, side: 'bottom' });
+  check('a third goes under it, as wide', await until(async () => {
+    const p = await pages();
+    return p[c] && near(p[b].x, p[c].x) && near(p[b].w, p[c].w) && near(p[b].y + p[b].h + 4, p[c].y) && near(p[a].h, p[b].h + p[c].h + 4);
+  }), JSON.stringify(await pages()));
+  check('from three, only the active page keeps its name', await until(async () => (await split.locator('.name').count()) === 1 && (await row(c).locator('.name').count()) === 1));
+
+  // The divider between the left page and the right two, 100px to the left.
+  const was = await pages();
+  const x = was[a].x + was[a].w + 2;
+  const y = was[a].y + 60;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 50, y, { steps: 5 });
+  await page.mouse.move(x - 100, y, { steps: 5 });
+  await page.mouse.up();
+  const moved = () => pages().then((p) => near(p[a].w, was[a].w - 100) && near(p[b].x, was[b].x - 100) && near(p[c].x, was[c].x - 100));
+  check('a divider drags, both sides following', await until(moved), JSON.stringify([was, await pages()]));
+  await settle(page);
+  check('and stays once Go has the sizes', await moved());
+
+  for (const id of [d, e, f]) await send({ t: 'splitTab', id, with: a, side: 'top' });
+  check('six pages: four places for icons, the last saying how many more', await until(async () => (await split.locator('[role=tab]').count()) === 4 && (await split.locator('.more').textContent()) === '+2'));
+  const room = await split.evaluate((s) => [s.scrollWidth <= s.clientWidth, s.getBoundingClientRect().right <= s.parentElement.getBoundingClientRect().right + 1]);
+  check('and the row holds them', room.every(Boolean), JSON.stringify(room));
+
+  await row(f).click({ button: 'right' });
+  await item('Take Out of Split').click();
+  check('Take Out of Split leaves the tab in the list, out of the row', await until(async () => (await split.locator(`[data-tab="${f}"]`).count()) === 0 && (await row(f).count()) === 1));
+  await send({ t: 'unsplitTab', id: e });
+  await send({ t: 'unsplitTab', id: d });
+  await row(a).click();
+  check('back to three', await until(async () => Object.keys(await pages()).length === 3));
+  await send({ t: 'createGroup', ids: [a] });
+  await settle(page);
+  await send({ t: 'splitTab', id: f, with: e, side: 'right' });
+  await until(async () => (await split.count()) === 2);
+
+  for (const side of ['side', 'top']) {
+    if (side === 'top') {
+      await fire('menu', 'view.tabsTop');
+      check('on top, each split is one item of the strip', await until(async () => (await ui.locator('.strip [data-split]').count()) === 2));
+    }
+    for (const scheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await settle(page);
+      await page.screenshot({ path: path.join(lib.out, `standard-splits-${side}-${scheme}.png`) });
+    }
+  }
+
+  await ui.locator(`.strip [data-tab="${f}"]`).click({ button: 'right' });
+  await item('Separate All').click();
+  check('Separate All leaves each tab alone', await until(async () => (await ui.locator('.strip [data-split]').count()) === 1 && (await ui.locator(`.strip [data-tab="${e}"]`).count()) === 1));
+
+  check('no errors in the pages', w.errors.length === 0, w.errors.join(' | '));
+  await browser.close();
+  await lib.done();
+})();

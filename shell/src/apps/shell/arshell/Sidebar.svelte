@@ -11,8 +11,9 @@
   import Icon from './Icon.svelte';
   import PasswordKey from './PasswordKey.svelte';
   import Nav from './Nav.svelte';
-  import SoundMark from '@/ui/SoundMark.svelte';
   import SoundBadge from '@/ui/SoundBadge.svelte';
+  import SoundMark from '@/ui/SoundMark.svelte';
+  import SplitRow from './SplitRow.svelte';
   import TabRow from './TabRow.svelte';
   import { favoriteMenu, folderMenu, newSpace, pinFolderMenu, pinMenu, spaceMenu, tabMenu } from './menus.js';
   import { paint } from '@/ui/hues.js';
@@ -99,28 +100,7 @@
   {#if e.kind === 'tab'}
     <TabRow tab={e.tab} {depth} />
   {:else if e.kind === 'split'}
-    <div class="split" style:margin-left="{depth * 20}px" class:active={e.tabs.some((t) => t.id === state.active)}>
-      <span class="split-icon" title="Split View"><Icon name="split" size={14} /></span>
-      {#each e.tabs as t (t.id)}
-        <div
-          class="part"
-          class:on={t.id === state.active}
-          role="tab"
-          tabindex="0"
-          data-tab={t.id}
-          aria-selected={t.id === state.active}
-          title={tabLabel(t)}
-          onclick={() => send({ t: 'activateTab', id: t.id })}
-          onkeydown={(ev) => ev.key === 'Enter' && send({ t: 'activateTab', id: t.id })}
-          oncontextmenu={(ev) => openMenu(ev, tabLabel(t), tabMenu(t))}
-        >
-          <span class="icon"><Favicon tab={t} size={14} /><SoundBadge tab={t} narrow /></span>
-          <span class="label">{tabLabel(t)}</span>
-          <SoundMark tab={t} />
-          <button class="g-icon x" aria-label="Close {tabLabel(t)}" onclick={(ev) => (ev.stopPropagation(), g.closeTab(t))}><Icon name="close" size={12} /></button>
-        </div>
-      {/each}
-    </div>
+    <SplitRow split={e.split} tabs={e.tabs} {depth} />
   {:else}
     {@const group = e.group}
     <div class="folded">
@@ -298,21 +278,6 @@
     position: relative;
     flex: none;
     display: grid;
-  }
-
-  .part {
-    container: tab / inline-size;
-  }
-
-  /* A part of a split's row under 96px has the badge for the button. */
-  @container tab (width < 88px) {
-    .part :global(.sound-mark) {
-      display: none;
-    }
-
-    .part :global(.sound-badge.narrow) {
-      display: grid;
-    }
   }
 
   .sidebar {
@@ -581,67 +546,6 @@
   .chevron {
     color: var(--g-icon);
     width: 16px;
-  }
-
-  /* A split: one row, a part for each of its tabs. */
-  .split {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    height: 32px;
-    padding: 0 4px 0 8px;
-    border-radius: 8px;
-  }
-
-  .split.active {
-    background: var(--g-row-active);
-    color: var(--g-active-ink);
-  }
-
-  .split-icon {
-    display: grid;
-    place-items: center;
-    color: var(--g-icon);
-  }
-
-  .part {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 28px;
-    padding: 0 2px 0 6px;
-    border-radius: 6px;
-    white-space: nowrap;
-  }
-
-  .part + .part {
-    box-shadow: -1px 0 0 var(--g-line);
-  }
-
-  .part:hover {
-    background: var(--g-row-hover);
-  }
-
-  .part.on {
-    font-weight: 600;
-  }
-
-  .part .label {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .part:not(:hover) .x {
-    display: none;
-  }
-
-  .part .x {
-    width: 20px;
-    height: 20px;
   }
 
   .notice {
