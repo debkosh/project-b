@@ -424,6 +424,8 @@ source_set("browser") {
       "extensions/browser/management_delegate.h",
       "extensions/browser/popup.cc",
       "extensions/browser/popup.h",
+      "extensions/browser/store_package.cc",
+      "extensions/browser/store_package.h",
       "extensions/browser/web_contents_observer.cc",
       "extensions/browser/web_contents_observer.h",
     ]

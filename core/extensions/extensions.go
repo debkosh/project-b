@@ -55,7 +55,10 @@ type Manager struct {
 
 	prompt *engine.InstallPrompt
 	// over is the tab in front when prompt came: the page that asked, or Settings.
-	over     engine.TabID
+	over engine.TabID
+	// accepted is the last install said yes to, which refused names when it then fails.
+	accepted engine.InstallPrompt
+	refused  *Refused
 	failure  string
 	choosing engine.PathKind
 	// popup is the extension whose popup is open, or "".
@@ -82,6 +85,14 @@ const UpdateEvery = 5 * time.Hour
 func (m *Manager) StartUpdates(post func(func())) {
 	m.eng.CheckExtensionUpdates()
 	m.updates = time.AfterFunc(UpdateEvery, func() { post(func() { m.StartUpdates(post) }) })
+}
+
+// Refused is an extension a store's page began to install that wasn't: the shell says so
+// until the person has read it.
+type Refused struct {
+	Name string `json:"name"`
+	Icon string `json:"icon"`
+	Why  string `json:"why"`
 }
 
 // storeInstall is an extension an import asked for, and what to call when it ends.
@@ -286,6 +297,9 @@ func (m *Manager) AnswerPrompt(accept bool) {
 		return
 	}
 	p := m.prompt
+	if accept && !p.Update && !p.Remove {
+		m.accepted = *p
+	}
 	if p.Update && !accept {
 		if m.saved.KeptOff == nil {
 			m.saved.KeptOff = map[string][]string{}
@@ -327,6 +341,15 @@ func (m *Manager) DismissError() {
 	m.changed()
 }
 
+// Refused is the store page's install that failed, or nil.
+func (m *Manager) Refused() *Refused { return m.refused }
+
+// DismissRefused forgets it, once the person has read it.
+func (m *Manager) DismissRefused() {
+	m.refused = nil
+	m.changed()
+}
+
 // HandleInstallDone keeps the reason when an install or a load failed. An import's
 // install tells the import instead, and the next one starts.
 func (m *Manager) HandleInstallDone(r engine.InstallResult) {
@@ -337,6 +360,14 @@ func (m *Manager) HandleInstallDone(r engine.InstallResult) {
 			m.eng.InstallExtensionFromStore(m.queue[0].id)
 		}
 		done(r)
+		return
+	}
+	if r.Path == "" {
+		m.refused = &Refused{Name: r.Extension, Why: r.Error}
+		if m.accepted.Extension == r.Extension {
+			m.refused.Name, m.refused.Icon = m.accepted.Name, m.accepted.Icon
+		}
+		m.changed()
 		return
 	}
 	m.failure = r.Error

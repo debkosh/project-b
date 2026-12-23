@@ -1,8 +1,8 @@
 // An extension whose update asks for more, in each desktop shell on the mock engine: the
 // Extensions button calls the person to it with a dot and its name, the menu has it, and the
-// question lists only what is new. Escape leaves it waiting; Keep off quiets the button and
-// keeps the menu's row; Allow turns it on. Settings' row asks the same,
-// in the shell's one question over the window.
+// question lists only what is new. An install that failed says why. Escape leaves it waiting;
+// Keep off quiets the button and keeps the menu's row; Allow turns it on. Settings' row asks the
+// same, in the shell's one question over the window.
 //
 // Run: node shell/e2e/extension-updates.cjs   (from the repo root, after `npm run build` in shell/)
 // SHELLS="arshell mnshell" runs those alone. Pictures go to $SHOTS or build/e2e.
@@ -21,7 +21,7 @@ const store = path.join(lib.profile, 'store');
 // A version of the test extension put into this test's own store, asking for more besides.
 const release = (...version) =>
   execFileSync('python3', [path.join(lib.root, 'tools/pack-test-extension.py'), ...version, '--store', store]);
-const fire = (kind) => fetch(`${lib.base}/mock/extensions/fire`, { method: 'POST', body: new URLSearchParams({ kind, extension: id, value: '' }) });
+const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { method: 'POST', body: new URLSearchParams({ kind, extension: id, value }) });
 
 (async () => {
   const browser = await chromium.launch();
@@ -89,6 +89,14 @@ const fire = (kind) => fetch(`${lib.base}/mock/extensions/fire`, { method: 'POST
     await button.click();
     is('Allow turns it on', await until(async () => (await row.count()) === 0 && (await w.ui.locator('.pbx-menu').getByRole('button', { name, exact: true }).isEnabled())));
     await button.click();
+
+    // A store page's install that failed is told over the page, by the name its question had.
+    await fire('refuse', "It couldn't be verified as coming from the store.");
+    is('an install that failed says why', (await until(() => dialog.isVisible())) && (await dialog.innerText()).includes(`Couldn't add "${name}"`) &&
+      (await dialog.innerText()).includes("It couldn't be verified as coming from the store."), await dialog.innerText());
+    await pictures('refused');
+    await dialog.getByRole('button', { name: 'OK' }).click();
+    is('until OK', await until(async () => (await dialog.count()) === 0));
 
     if (shell === 'pbshell') {
       release('1.3', 'nativeMessaging', 'clipboardRead');

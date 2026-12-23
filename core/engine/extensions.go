@@ -52,7 +52,8 @@ type InstallPrompt struct {
 	Update      bool     `json:"update"`
 }
 
-// InstallResult is how an install or a load ended. A person who declines the prompt gets
+// InstallResult is how an install or a load ended. An install a store's page began is told
+// of only when it fails, with no Path and its extension's id. A person who declines the prompt gets
 // Cancelled; anything else that stops it is in Error.
 type InstallResult struct {
 	Path      string // The package or folder it was asked with.

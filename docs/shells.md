@@ -244,10 +244,11 @@ site they don't name. The snapshot also has `running` (the version), `platform`
   order they were made, `tabs` its tabs' ids in the group's own order
   ([groups.md](groups.md)).
 - `suggestions` has the `id` the shell asked with and `items`, each `{url, title}`.
-- `extensions` is `{installed, buttons, asking, popup, prompt}`. `installed` is how many there are,
+- `extensions` is `{installed, buttons, asking, popup, prompt, refused}`. `installed` is how many there are,
   those turned off too; `buttons` has those that are on;
   `asking` has those off until the person allows what an update asks for, `{id, name, icon,
-  answered}`, `answered` once they have said no to it. A button is `{id, name, title, icon, badge,
+  answered}`, `answered` once they have said no to it. `refused` is an install a store's page
+  began that failed, `{name, icon, why}`, until the person has read it. A button is `{id, name, title, icon, badge,
   badgeColor, badgeTextColor, enabled, pinned}`, in the order the menu lists them; `popup`
   is the id of the extension whose popup is open, or `""`; `prompt` is an install or a
   removal waiting for an answer, `{id, name, version, icon, permissions, remove}`, or
@@ -329,6 +330,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `extensionClosePopup` | | Closes the extension popup that is open |
 | `extensionAnswerPrompt` | `on` | Answers the install, removal or update prompt |
 | `extensionDismissPrompt` | | Closes the prompt with no answer, as Escape does: an update's question still waits |
+| `extensionDismissRefused` | | The person has read why an install failed (`refused`) |
 | `extensionAllow` | `extension` | Asks the person, with a prompt, whether to allow what the update of one in `asking` asks for |
 | `permissionAnswer` | `id`, `choice`: `allow`, `once`, `block` or `dismiss` | Answers a permission prompt; `once` only where the prompt says `once` |
 | `passwordPick` | `offer`, `login` | Fills a login of the offer showing into the page: its username and its password, into the fields Go found. Nothing asks the device to check the person |

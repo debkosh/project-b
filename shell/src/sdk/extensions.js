@@ -43,3 +43,6 @@ export function takeKeyboard(answer) {
   answer?.blur();
   answer?.focus({ focusVisible: true });
 }
+
+// dismissRefused closes the word on an install a store's page began that failed.
+export const dismissRefused = () => send({ t: 'extensionDismissRefused' });
