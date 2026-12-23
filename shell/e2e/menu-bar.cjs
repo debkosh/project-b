@@ -68,12 +68,13 @@ const altTap = async () => {
     await w.page.screenshot({ path: shot(`menu-bar-linux-open-${scheme}`) });
   }
   await w.page.emulateMedia({ colorScheme: 'light' });
-  // The Mac's app menu's items, where Linux apps keep them: Quit ends File, Settings ends
-  // Edit, About ends Help.
+  // The Mac's app menu's items, where Linux apps keep them: Quit ends File, Settings and
+  // Extensions end Edit, About ends Help.
+  const lastItems = async (name, n) => (await w.ui.getByRole('menu', { name }).getByRole('menuitem').allTextContents()).slice(-n).map((t) => t.replace(/\s+/g, ' ').trim());
   const lastItem = async (name) => (await w.ui.getByRole('menu', { name }).getByRole('menuitem').last().textContent()).replace(/\s+/g, ' ').trim();
   check('File ends with Quit, on Ctrl+Shift+Q', /^Quit Project B ?Ctrl\+Shift\+Q$/.test(await lastItem(titles[0])), await lastItem(titles[0]));
   await w.page.keyboard.press('ArrowRight');
-  check('Edit ends with Settings, on Ctrl+,', await until(async () => /^Settings… ?Ctrl\+,$/.test(await lastItem('Edit').catch(() => ''))), await lastItem('Edit').catch((e) => String(e)));
+  check('Edit ends with Settings, on Ctrl+, and Extensions', await until(async () => /^Settings… ?Ctrl\+,\|Extensions$/.test((await lastItems('Edit', 2)).join('|'))), await lastItems('Edit', 2));
   // → a menu at a time, each open before the next press, as a person's eyes would.
   for (let i = titles.indexOf('Edit') + 1; i <= titles.indexOf('Help'); i++) {
     await w.page.keyboard.press('ArrowRight');
