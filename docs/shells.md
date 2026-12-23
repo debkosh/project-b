@@ -218,7 +218,7 @@ sites' lists name, with Go back first and Open anyway ([blocking.md](blocking.md
 `phishing` and `list` the title of the list that named it, while its page is that site's,
 refused or opened anyway (as Not secure stays after a certificate is passed); absent for a
 site they don't name. The snapshot also has `running` (the version), `platform`
-(`mac`, as the keymap names it) and `data`, and `extensions` only while their flag is on.
+(`mac`, as the keymap names it) and `data`, and `extensions` unless their flag is off.
 
 - `controls` is `{x, y, w, h}`, where the native window buttons are, zero size when there
   are none; `cornerRadius` is the radius the OS rounds the corners with, 0 in full screen.
@@ -241,7 +241,8 @@ site they don't name. The snapshot also has `running` (the version), `platform`
   order they were made, `tabs` its tabs' ids in the group's own order
   ([groups.md](groups.md)).
 - `suggestions` has the `id` the shell asked with and `items`, each `{url, title}`.
-- `extensions` is `{buttons, popup, prompt}`. A button is `{id, name, title, icon, badge,
+- `extensions` is `{installed, buttons, popup, prompt}`. `installed` is how many there are,
+  those turned off too; `buttons` has those that are on. A button is `{id, name, title, icon, badge,
   badgeColor, badgeTextColor, enabled, pinned}`, in the order the menu lists them; `popup`
   is the id of the extension whose popup is open, or `""`; `prompt` is an install or a
   removal waiting for an answer, `{id, name, version, icon, permissions, remove}`, or
@@ -651,11 +652,14 @@ one of the shell's controls opens; a menu item's name may end with its key.
 - **Address**: a text box or a combo box, where an address and Enter take the active tab
   there, while a web tab is active: for one of ours, rule 19.
 - **Settings**.
-- **Extensions**, while their flag is on, whose menu has **Manage extensions**.
+- **Extensions**, whose menu has **Manage extensions**: on a desktop once an extension is
+  installed, turned off or not, and on a phone in its menu while their flag is on.
 
 **The extensions.** Every shell shows the extensions' buttons and the install prompt, from
-`state.extensions`: the Vue shells with `ExtensionsToolbar`, `mnshell` with its
-own. What a shell draws carries the hooks the real app's extensions tests
+`state.extensions`: the Vue shells with `ExtensionsToolbar`, `mnshell` and `arshell` with
+their own. With none installed (`installed` is 0) a desktop shell shows nothing of them but the
+prompt, which the first one asks with; the way in is then Extensions in the menu bar's menus,
+beside Settings (`app.extensions`), and Settings itself. What a shell draws carries the hooks the real app's extensions tests
 (`tools/drive_extensions.py`) find it by:
 
 - the Extensions button, `aria-label="Extensions"`;
@@ -789,7 +793,7 @@ doesn't, or a control that isn't outlined red, shows at a glance. As in the real
 flag is read at launch, from the profile's `flags.json`.
 
 **The check.** `node shell/e2e/shell-contract.cjs <id>` runs "What every shell does"
-against one shell, in a real browser on the mock engine, with the Extensions flag on; with
+against one shell, in a real browser on the mock engine, with extensions on, as in a new profile; with
 no id it runs every shell in the registry. It ends with one line per rule, `ok` or `FAIL`.
 
 **The shell's own tests.** `shell/e2e/shells/<id>.cjs`, for what only this shell does: its

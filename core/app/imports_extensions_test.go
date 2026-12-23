@@ -12,12 +12,11 @@ import (
 
 	"projectb/app"
 	"projectb/engine"
-	"projectb/flags"
 	"projectb/profiles"
 	"projectb/update"
 )
 
-// With the Extensions flag on, Chrome · Personal's extensions come over too: those its
+// Chrome · Personal's extensions come over too: those its
 // person installed from the Chrome Web Store are installed again by id, with no prompt,
 // one at a time; the rest are left out, each with why. The mock store has the test
 // extension and not uBlock Origin Lite, which fails. Brought over again, the test
@@ -25,7 +24,6 @@ import (
 func TestExtensionsComeOverFromTheStore(t *testing.T) {
 	home, _ := filepath.Abs("../../browserdata/testdata/home")
 	dir := t.TempDir()
-	flags.New(dir).Set(flags.Extensions, "on")
 	r := startWith(t, app.Config{ProfileDir: dir, Profiles: profiles.New(t.TempDir()), Made: true, BrowserHome: home, Update: update.Config{StateDir: filepath.Join(dir, "updates")}})
 	store := t.TempDir()
 	os.MkdirAll(filepath.Join(store, "crx"), 0o755)
@@ -82,7 +80,6 @@ func TestExtensionsComeOverFromTheStore(t *testing.T) {
 func TestAnImportCanBeCancelledRetriedAndStalls(t *testing.T) {
 	home, _ := filepath.Abs("../../browserdata/testdata/home")
 	dir := t.TempDir()
-	flags.New(dir).Set(flags.Extensions, "on")
 	r := startWith(t, app.Config{ProfileDir: dir, Profiles: profiles.New(t.TempDir()), Made: true, BrowserHome: home, Update: update.Config{StateDir: filepath.Join(dir, "updates")}})
 	store := t.TempDir()
 	os.MkdirAll(filepath.Join(store, "crx"), 0o755)

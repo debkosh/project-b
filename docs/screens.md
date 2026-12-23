@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**349 screens, 70 not yet brought up by the runner.**
+**349 screens, 69 not yet brought up by the runner.**
 
 ## Pages
 
@@ -72,10 +72,10 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   fire `siteData shop.test 1 120000`; the shell sends `{"t": "openSiteSettings"}`.
 - **A site's settings** `settings.site` ([doc](site-features.md#the-site-panel)): Someone opens Site settings from the site panel, or a site in Sites.
   the shell sends `{"t": "navigate", "text": "https://meet.test/room"}`; wait for the page to load; fire `siteData meet.test 2 3000000`; the shell sends `{"t": "setSiteSetting", "origin": "https://meet.test", "kind": "camera", "value": "allow"}`; the shell sends `{"t": "openSiteSettings"}`.
-- **Settings: Sparks** `settings.sparks` ([doc](site-features.md#sparks)): Someone opens Sparks in Settings; it is called Extensions while Flags › Extensions is on.
-  fire `menu app.settings`; click the button **/^Sparks/**.
-- **Settings: Extensions** `settings.extensions` ([doc](extensions.md#the-ui)): While Flags › Extensions is on, someone opens Extensions in Settings, or Manage extensions from the puzzle menu.
-  Not brought up yet: needs flags.json {"extensions":"on"} before start; then send {"t":"extensionsManage"}
+- **Settings: Sparks** `settings.sparks` ([doc](site-features.md#sparks)): Someone opens Extensions in Settings, whose sparks are under the extensions. It is called Sparks on a phone, and while Flags › Extensions is off.
+  fire `menu app.settings`; click the button **/^(Sparks|Extensions)/**.
+- **Settings: Extensions** `settings.extensions` ([doc](extensions.md#the-ui)): Someone opens Extensions in Settings, by the menu's Extensions or Manage extensions in the puzzle menu.
+  on a desktop; fire `menu app.extensions`.
 - **Settings: Keyboard** `settings.keyboard` ([doc](menus-shortcuts.md#the-settings-page)): Someone opens Keyboard on a desktop: Keys template and every shortcut.
   on a desktop; fire `menu app.settings`; click the button **/^Keyboard/**.
 - **Settings: About Project B** `settings.about` ([doc](settings.md#about)): Someone opens About: version, updates, channel, release notes, Run setup again.
@@ -236,8 +236,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; hold the tab **/./**; click the menuitem **/^Add Tab to Group/**; click the menuitem **New Group**; wait for the button **1 tab**; hold the button **1 tab**.
 - **Workspace switcher** `menu.workspaces` ([doc](workspaces.md)): With two or more workspaces, someone clicks the workspace button at the foot of the sidebar or in the tab strip (Standard).
   on a desktop; the shell sends `{"t": "createWorkspace", "text": "Work", "color": "#d03434"}`; wait for the button **/^Workspace: /**; click the button **/^Workspace: /**.
-- **Extensions menu** `menu.extensions` ([doc](extensions.md#the-ui)): With extensions on, someone clicks the puzzle-piece Extensions button in the toolbar.
-  with `flags.json` in the profile; on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Extensions**.
+- **Extensions menu** `menu.extensions` ([doc](extensions.md#the-ui)): Someone clicks the puzzle-piece Extensions button, which the toolbar has once an extension is installed.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; the test extension is installed; click the button **Extensions**.
 - **Curve Space menu** `menu.space.curve` ([doc](arshell.md#the-model)): In Curve, someone clicks the … beside the Space's name at the top of the sidebar.
   on a desktop; click the button **Space menu**.
 - **Curve folder menu** `menu.folder.curve` ([doc](groups.md#what-the-shells-hear-and-say)): In Curve, someone right-clicks a tab folder in the sidebar.
@@ -405,7 +405,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Bookmarked panel** `bookmark.panel` ([doc](daily-driver.md#history-and-bookmarks)): The star, or Bookmark in the menu, bookmarks the page and opens a panel (a sheet on a phone) to change its name or folder.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu bookmarks.toggle`.
 - **Extension popup** `extensions.popup` ([doc](extensions.md#the-ui)): The person presses an extension's button; the engine draws its popup.
-  Not brought up yet: engine-drawn view; Extensions flag plus an installed extension needed
+  Not brought up yet: engine-drawn view; an installed extension needed
 - **Address: this page's row** `address.thispage` ([doc](daily-driver.md#what-the-address-field-suggests-and-when)): A tap on the address while a page shows, before anything is typed: the page's own row with Copy, Share and Edit.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/docs"}`; wait for the page to load; click the textbox **Address**.
 - **Address: bookmarks row** `address.bookmarks` ([doc](bookmark-folders.md#on-the-mobile-web-shell)): A tap on the address of a page, while Bookmarks › In the address bar is on and there are bookmarks, shows them as one row of tiles beside the page's row.
@@ -470,9 +470,9 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Secure DNS with a provider** `settings.privacy.secureDns` ([doc](secure-dns.md#what-a-person-sees)): Someone turns Secure DNS on and the provider row appears.
   fire `menu app.settings`; click the button **/^Privacy and sites/**; click the radio **Automatic**.
 - **New spark editor** `settings.sparks.new` ([doc](site-features.md#sparks)): Someone presses New in Sparks.
-  fire `menu app.settings`; click the button **/^Sparks/**; click the button **New**.
+  fire `menu app.settings`; click the button **/^(Sparks|Extensions)/**; click the button **New**.
 - **View spark (built in)** `settings.sparks.view` ([doc](site-features.md#the-built-in-sparks)): Someone picks View source on a built-in spark.
-  fire `menu app.settings`; click the button **/^Sparks/**; click the button **Actions for Video downloader**; click the menuitem **View source**.
+  fire `menu app.settings`; click the button **/^(Sparks|Extensions)/**; click the button **Actions for Video downloader**; click the menuitem **View source**.
 - **A shortcut's editor** `settings.keyboard.editor` ([doc](menus-shortcuts.md#the-settings-page)): Someone clicks an action in the shortcuts list.
   on a desktop; fire `menu app.settings`; click the button **/^Keyboard/**; click the button **/^New Tab/**.
 - **About, update downloading / ready** `settings.about.update` ([doc](updates.md#states-and-how-each-ends)): An update is downloading or ready to apply at the next start.
@@ -589,9 +589,9 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Print panel** `print.panel` ([doc](daily-driver.md#printing)): A page calls window.print(); the engine's print panel opens.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `print`.
 - **Add extension** `extensions.install` ([doc](extensions.md#the-ui)): An extension install, from the store or a package, waits for the person's yes.
-  Not brought up yet: needs the Extensions flag, the mock store (tools/fetch-extensions.sh), and /mock/extensions/fire choose plus Settings › Install package…
+  Not brought up yet: needs the mock store (tools/fetch-extensions.sh), and /mock/extensions/fire choose plus Settings › Install package…
 - **Remove extension** `extensions.remove` ([doc](extensions.md#the-ui)): An extension asks to remove itself, or a removal waits for an answer in the shell.
-  Not brought up yet: Extensions flag and an installed extension needed
+  Not brought up yet: an installed extension needed
 - **Close group?** `dialog.closeGroup` ([doc](groups.md#tab-groups)): Closing a group of more than one tab (Close group… in its sheet's ⋮, its card's ×, a swipe, or Close group when held) asks first: Close N tabs?
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**; wait for the group **/^Group /**; click the button **/^Group /**; click the button **Group options**; click the menuitem **Close group…**.
 - **Delete folder?** `dialog.deleteFolder` ([doc](shells.md#the-mobile-shell)): Delete in a held folder's sheet asks first while the folder holds anything: Delete <folder> and all it holds?
@@ -647,11 +647,11 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Remove all for <site>?** `settings.site.removeAll` ([doc](settings.md#privacy)): Someone presses Remove all for this site… on a site's page.
   the shell sends `{"t": "navigate", "text": "https://meet.test/room"}`; wait for the page to load; the shell sends `{"t": "setSiteSetting", "origin": "https://meet.test", "kind": "camera", "value": "allow"}`; the shell sends `{"t": "openSiteSettings"}`; click the button **Remove all for this site…**.
 - **Export sparks** `settings.sparks.export` ([doc](site-features.md#sparks)): Someone picks Export… from Sparks' ⋯ menu.
-  fire `menu app.settings`; click the button **/^Sparks/**; click the button **More for sparks**; click the menuitem **Export…**.
+  fire `menu app.settings`; click the button **/^(Sparks|Extensions)/**; click the button **More for sparks**; click the menuitem **Export…**.
 - **Importing sparks / You already have this spark** `settings.sparks.import` ([doc](site-features.md#sparks)): Someone imports sparks from a .js or .zip file, possibly with clashes.
   Not brought up yet: needs files set on the hidden <input type=file> 'Sparks to import'
 - **Remove <extension>?** `settings.extensions.remove` ([doc](extensions.md#the-ui)): Someone picks Remove on an installed extension.
-  Not brought up yet: needs the Extensions flag and an extension installed (extensions.cjs, .tools/extensions store)
+  Not brought up yet: needs an extension installed (extensions.cjs, .tools/extensions store)
 - **Discard changed shortcuts?** `settings.keyboard.discard` ([doc](menus-shortcuts.md#the-settings-page)): Someone picks another Keys template after changing a shortcut.
   on a desktop; fire `menu app.settings`; click the button **/^Keyboard/**; click the button **/^New Tab/**; click the button **Add key**; press Meta+Shift+KeyK; wait 300 ms; click the radio **Chrome**.
 - **Move “…” to** `bookmarks.move` ([doc](bookmark-folders.md#what-the-person-sees)): Someone picks Move to… on an entry.

@@ -37,9 +37,8 @@ if (!fs.readFileSync(path.join(root, 'shell/dist/shell/pbshell/pbshell.js'), 'ut
 
 fs.mkdirSync(out, { recursive: true });
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'project-b-extensions-'));
-// The Extensions flag, as the settings page saves it.
-const setFlag = (on) => fs.writeFileSync(path.join(profile, 'flags.json'), JSON.stringify(on ? { extensions: 'on' } : {}));
-setFlag(true);
+// The Extensions flag turned off, as the settings page saves it. A new profile has it on.
+const flagOff = () => fs.writeFileSync(path.join(profile, 'flags.json'), JSON.stringify({ extensions: '' }));
 const bin = path.join(out, 'dev-extensions');
 execFileSync('go', ['build', '-tags', 'sqlite_fts5,extensions', '-o', bin, './cmd/dev'], { cwd: path.join(root, 'core'), stdio: 'inherit' });
 
@@ -129,11 +128,16 @@ const same = (a, b) => !!a && !!b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(
     await p.getByRole('heading', { name: 'Settings' }).waitFor();
     return p;
   };
-  await openSettings();
+  // With none installed the toolbar has no button for them: the menu's Extensions, beside
+  // Settings, is the way in.
+  const puzzle = ui.getByRole('button', { name: 'Extensions', exact: true });
+  const menu = ui.getByRole('group', { name: 'Extensions menu' });
+  check('in a new profile, with none installed, the toolbar has no Extensions button', (await puzzle.count()) === 0 && (await ui.locator('.pbx-toolbar').count()) === 0);
+  await ui.getByRole('button', { name: 'Menu', exact: true }).click();
+  await ui.getByRole('menuitem', { name: 'Extensions', exact: true }).click(); // does: app.extensions
   await until(async () => (await settingsTab()) !== 0);
   let page = await open();
-
-  await page.getByRole('button', { name: 'Extensions' }).click();
+  check("the menu's Extensions opens settings at its section", await until(async () => (await page.title()) === 'Settings › Extensions'), await page.title());
   let installed = page.getByRole('region', { name: 'Installed' });
   const storeRow = page.getByRole('region', { name: 'Store' });
   check('settings shows the Extensions section', await installed.getByText('No extensions installed').isVisible() && await storeRow.getByText('Chrome Web Store').isVisible());
@@ -197,10 +201,9 @@ const same = (a, b) => !!a && !!b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(
   const enabled = rows.first().getByRole('switch');
   await enabled.click();
   check('the switch turns it off', await until(async () => !(await enabled.isChecked())));
-  const puzzle = ui.getByRole('button', { name: 'Extensions', exact: true });
-  const menu = ui.getByRole('group', { name: 'Extensions menu' });
+  await until(() => puzzle.isVisible());
   await puzzle.click();
-  check('an extension that is off is not in the menu', await until(async () => (await menu.textContent()).includes('No extensions installed')));
+  check('an extension that is off keeps the button, and is not in its menu', await until(async () => (await menu.locator('.pbx-manage').count()) === 1 && (await menu.locator('.pbx-row').count()) === 0));
   await puzzle.click();
   check('the puzzle piece closes its menu', await until(async () => (await menu.count()) === 0));
   await enabled.click();
@@ -275,15 +278,24 @@ const same = (a, b) => !!a && !!b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(
   await page.getByRole('menuitem', { name: 'Remove…' }).click();
   await page.getByRole('dialog', { name: `Remove ${name}?` }).getByRole('button', { name: 'Remove', exact: true }).click();
   check('Remove takes it away', await until(async () => await page.getByRole('region', { name: 'Installed' }).getByText('No extensions installed').isVisible()));
+  check('and the toolbar has no Extensions button again', await until(async () => (await puzzle.count()) === 0));
+  // The last one going while the menu is open takes the menu too.
+  await fire('load', '', unpacked);
   await puzzle.click();
-  check('and from the menu', await until(async () => (await menu.textContent()).includes('No extensions installed')));
+  await until(async () => (await menu.locator('.pbx-row').count()) === 1);
+  await page.getByRole('button', { name: `Actions for ${name}` }).click();
+  await page.getByRole('menuitem', { name: 'Remove…' }).click();
+  await page.getByRole('dialog', { name: `Remove ${name}?` }).getByRole('button', { name: 'Remove', exact: true }).click();
+  await until(async () => (await puzzle.count()) === 0);
+  await fire('load', '', unpacked);
+  check('the last one removed with the menu open, the next one comes with the menu shut', await until(() => puzzle.isVisible()) && (await menu.count()) === 0);
 
-  // With the flag off, the build's extensions don't start. The server's restart cuts the
+  // With the flag turned off, the build's extensions don't start. The server's restart cuts the
   // pages' event streams, which is no error of theirs.
   const before = errors.length;
   await page.close();
   await stopServers();
-  setFlag(false);
+  flagOff();
   await startServers();
   await shell.goto(base + '/');
   await fetch(`${base}/shell/send`, { method: 'POST', body: JSON.stringify({ t: 'navigate', text: 'https://example.com/' }) });
@@ -297,7 +309,17 @@ const same = (a, b) => !!a && !!b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(
   check('and settings no Extensions section, Sparks in its place', await until(async () => (await page.locator('.nav [data-section="extensions"]').textContent()).trim() === 'Sparks'));
   await page.locator('.nav [data-section="flags"]').click();
   await until(() => page.getByRole('switch', { name: /Extensions/ }).isVisible());
-  check('but the flag is there to turn on', await page.getByRole('switch', { name: /Extensions/ }).isEnabled());
+  const flag = page.getByRole('switch', { name: /Extensions/ });
+  const saved = () => fs.readFileSync(path.join(profile, 'flags.json'), 'utf8').replace(/\s/g, '');
+  check('but the flag is there to turn on', (await flag.isEnabled()) && !(await flag.isChecked()));
+  await flag.click();
+  check('turned on it is the default again, so nothing is saved', await until(() => saved() === '{}') && (await flag.isChecked()), saved());
+  await flag.click();
+  check('and turned off, off is what is saved', await until(() => saved() === '{"extensions":""}') && !(await flag.isChecked()), saved());
+  await page.close();
+  await closeSettings();
+  await ui.getByRole('button', { name: 'Menu', exact: true }).click();
+  check('and the menu has no Extensions', await until(() => ui.getByRole('menuitem', { name: /^Settings…/ }).isVisible()) && (await ui.getByRole('menuitem', { name: 'Extensions', exact: true }).count()) === 0);
 
   check('no errors in the pages', errors.length === 0, errors.join(' | '));
   await browser.close();

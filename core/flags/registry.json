@@ -5,6 +5,7 @@
     "description": "Run extensions from the Chrome Web Store",
     "switch": "pb-extensions",
     "type": "boolean",
+    "default": "on",
     "build": true
   },
   {

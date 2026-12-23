@@ -6,6 +6,7 @@ import (
 
 	"projectb/commands"
 	"projectb/engine"
+	"projectb/flags"
 	"projectb/prefs"
 	"projectb/relaunch"
 	"projectb/shells"
@@ -21,6 +22,9 @@ func (a *App) registerActions(e engine.Engine) {
 	}
 	a.actions = append(a.actions, copyActions(e, a.quit, func(r engine.WindowRequest) { a.Window.Request(a.Tabs.Front(), r) })...)
 	add("app.settings", "Settings…", func() { a.Settings.Open(a.Tabs.Front()) })
+	// Settings at its Extensions section, the way to the first one: the shells' Extensions
+	// button shows only once there is one. In no menu while extensions are off or not built.
+	add("app.extensions", "Extensions", func() { a.Settings.OpenSection(a.Tabs.Front(), "extensions") }).Absent = func() bool { return !a.Flags.IsOn(flags.Extensions) }
 	// The menu bar with its first menu open, F10 off the Mac; Alt alone shows it too.
 	add("app.menuBar", "Open the Menu Bar", func() { a.Shell.MenuBar(a.Tabs.Front(), true) })
 	add("app.checkUpdate", "Check for Updates…", func() {

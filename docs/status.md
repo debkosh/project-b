@@ -27,7 +27,7 @@ doesn't yet is in [daily-use.md](daily-use.md); what is decided but not built is
 - [vm-testing.md](vm-testing.md): a macOS VM with real clicks and keys, and what it found.
 - [android.md](android.md): the same shell and managers on Android's content layer, built in a Linux VM on this Mac.
 - [research/platforms.md](research/platforms.md): Linux, Windows, Android large screens, ChromeOS and iOS: what each takes, how we would test it on this Mac, and an order. Research, not decided.
-- [extensions.md](extensions.md): Chrome extensions, in every build and run only with their flag on: the layers, the mock store, the build flag, and the checks left out on purpose.
+- [extensions.md](extensions.md): Chrome extensions, in every desktop build and on by default: the layers, the mock store, the build flag, and the checks left out on purpose.
 - [flags.md](flags.md): every flag in one file, `core/flags/registry.json`: the six types, build flags and `WITHOUT`, and how a flag reaches the engine.
 - [ux-comparison.md](ux-comparison.md): Standard and Mobile against Chrome, Safari, Arc, Firefox, Edge and Brave on 0.2.74, area by area with screenshots, and a ranked list of what to do.
 - [web-apps.md](web-apps.md): installing a site as an app: its window, its icon on each system, its push and count, and Settings, Apps. On the Mac, Android and Linux.
@@ -52,8 +52,8 @@ each group needs.
     tools/fetch-extensions.sh && tools/pack-test-extension.py    # the mock store's folder, once (drive_extensions packs ours again each run)
     tools/test.sh mock app                                       # the extension checks are in both groups
 
-Every build has them; they run only with the Extensions flag on (Settings, Flags), which is
-off by default. [extensions.md](extensions.md) and [flags.md](flags.md) have the rest.
+Every desktop build has them, on unless the Extensions flag is turned off (Settings, Flags).
+[extensions.md](extensions.md) and [flags.md](flags.md) have the rest.
 
 ## Shipping a build to try
 

@@ -82,9 +82,9 @@ export const state = {
   crashLog: '',
   // macOS's report of that crash, or the folder it keeps its reports in; '' off the Mac.
   crashReport: '',
-  // The extensions' buttons, null while the Extensions flag is off: buttons, each {id, name,
-  // title, icon, badge, badgeColor, badgeTextColor, enabled, pinned}, in the order the
-  // menu lists them; popup, the id of the extension whose popup is open, or ''; and prompt,
+  // The extensions' buttons, null while the Extensions flag is off: installed, how many there
+  // are, those turned off too; buttons, of those that are on, each {id, name, title, icon,
+  // badge, badgeColor, badgeTextColor, enabled, pinned}, in the order the menu lists them; popup, the id of the extension whose popup is open, or ''; and prompt,
   // an install or a removal waiting for the user's answer, {id, name, version, icon,
   // permissions, remove}, or null.
   extensions: null,

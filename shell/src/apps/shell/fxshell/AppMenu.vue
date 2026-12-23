@@ -1,12 +1,12 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { closesOutside } from './dismiss.js';
 import { keyOf } from './hints.js';
-import { send } from '@/sdk/vue.js';
+import { send, state } from '@/sdk/vue.js';
 
 // The menu button's panel: commands, each an action Go has, run as its menu item would
 // run it, with the key that action shows.
-const groups = [
+const groups = computed(() => [
   [
     { action: 'tab.new', label: 'New Tab' },
     { action: 'window.new', label: 'New Window' },
@@ -17,8 +17,8 @@ const groups = [
     { action: 'view.zoomReset', label: 'Actual Size' },
     { action: 'view.fullScreen', label: 'Full Screen' },
   ],
-  [{ action: 'app.settings', label: 'Settings' }],
-];
+  [{ action: 'app.settings', label: 'Settings' }, ...(state.extensions ? [{ action: 'app.extensions', label: 'Extensions' }] : [])],
+]);
 
 const root = ref(null);
 const open = ref(false);

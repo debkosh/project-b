@@ -26,6 +26,8 @@ func TestTheRegistry(t *testing.T) {
 		`[{"id":"a","name":"A","switch":"a","type":"boolean"}]`,
 		`[{"id":"a","name":"A","description":"d","switch":"a","type":"boolean","defualt":"on"}]`,
 		`[{"id":"a","name":"A","description":"d","type":"boolean"}]`,
+		`[{"id":"a","name":"A","description":"d","switch":"a","type":"boolean","default":"off"}]`,
+		`[{"id":"a","name":"A","description":"d","switch":"a","type":"number","max":5,"default":"6"}]`,
 	} {
 		if _, err := Parse([]byte(bad)); err == nil {
 			t.Errorf("accepted %s", bad)
@@ -84,7 +86,7 @@ func pending(m *Manager, id string) bool {
 }
 
 func TestAChangeWaitsForTheNextLaunch(t *testing.T) {
-	dir := t.TempDir()
+	dir := turnedOff(t)
 	m := New(dir)
 	if len(m.Switches()) != 0 || pending(m, RemoteDebugging) {
 		t.Fatalf("a new profile has flags: %v", m.Switches())
@@ -111,6 +113,14 @@ func TestAChangeWaitsForTheNextLaunch(t *testing.T) {
 	}
 }
 
+// turnedOff is a new profile's folder with the Extensions flag, on by default, turned off,
+// so the switches are the test's alone.
+func turnedOff(t *testing.T) string {
+	dir := t.TempDir()
+	New(dir).Set(Extensions, "")
+	return dir
+}
+
 func TestValuesThatCantBeUsedAreDropped(t *testing.T) {
 	dir := t.TempDir()
 	m := New(dir)
@@ -121,16 +131,57 @@ func TestValuesThatCantBeUsedAreDropped(t *testing.T) {
 	if len(m.saved) != 0 {
 		t.Fatalf("saved %v", m.saved)
 	}
-	os.WriteFile(filepath.Join(dir, "flags.json"), []byte(`{"remoteDebugging":"22","features":"A","nope":"on"}`), 0o600)
+	os.WriteFile(filepath.Join(dir, "flags.json"), []byte(`{"extensions":"","remoteDebugging":"22","features":"A","nope":"on"}`), 0o600)
 	if got := New(dir).Switches(); !slices.Equal(got, []string{"--enable-features=A"}) {
 		t.Fatalf("switches %v", got)
+	}
+}
+
+// Extensions are on until turned off: a new profile launches with them, one that turned them
+// off keeps them off, and turned on again it is as new. A profile from when they were off by
+// default, with nothing saved or "on", has them on.
+func TestAFlagOnByDefaultCanBeTurnedOff(t *testing.T) {
+	if !builds[Extensions] {
+		if m := New(t.TempDir()); m.IsOn(Extensions) || len(m.Switches()) != 0 {
+			t.Fatalf("on in a build without them: %v", m.Switches())
+		}
+		return
+	}
+	on := func(m *Manager) bool {
+		return m.IsOn(Extensions) && slices.Contains(m.Switches(), "--pb-extensions") && !pending(m, Extensions)
+	}
+	dir := t.TempDir()
+	m := New(dir)
+	if !on(m) {
+		t.Fatalf("off in a new profile: %v", m.Switches())
+	}
+	m.Set(Extensions, "")
+	if !m.IsOn(Extensions) || !pending(m, Extensions) {
+		t.Fatal("turned off, it waits for a relaunch")
+	}
+	m = New(dir)
+	if m.IsOn(Extensions) || len(m.Switches()) != 0 || pending(m, Extensions) {
+		t.Fatalf("on after it was turned off: %v", m.Switches())
+	}
+	// The command line still turns it on for one launch.
+	m.Given(map[string]string{"pb-extensions": ""})
+	if !m.IsOn(Extensions) {
+		t.Fatal("off with its switch given")
+	}
+	m = New(dir)
+	m.Set(Extensions, "on")
+	if len(m.saved) != 0 || !on(New(dir)) {
+		t.Fatalf("turned on again: saved %v", m.saved)
+	}
+	os.WriteFile(filepath.Join(dir, "flags.json"), []byte(`{"extensions":"on"}`), 0o600)
+	if !on(New(dir)) {
+		t.Fatal("off in a profile that had turned them on")
 	}
 }
 
 func TestBuildFlagsNeedTheBuild(t *testing.T) {
 	dir := t.TempDir()
 	m := New(dir)
-	m.Set(Extensions, "on")
 	var view FlagView
 	for _, f := range m.View() {
 		if f.ID == Extensions {
