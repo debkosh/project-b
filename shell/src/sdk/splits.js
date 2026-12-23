@@ -57,6 +57,29 @@ export function place(root, gap) {
   return { panes, dividers };
 }
 
+// drawing is a split as a small picture, width by height with gap between its panes: each
+// pane {tab, x, y, w, h}, for a tab list's row to show how the split lies.
+export function drawing(root, width, height, gap) {
+  const out = [];
+  const lay = (node, x, y, w, h) => {
+    if (!node.parts) {
+      out.push({ tab: node.tab, x, y, w, h });
+      return;
+    }
+    const across = node.dir === 'row';
+    const free = (across ? w : h) - gap * (node.parts.length - 1);
+    let at = across ? x : y;
+    node.parts.forEach((part, i) => {
+      const size = free * node.sizes[i];
+      if (across) lay(part, at, y, size, h);
+      else lay(part, x, at, w, size);
+      at += size + gap;
+    });
+  };
+  lay(root, 0, 0, width, height);
+  return out;
+}
+
 // least is the least room a node can have along dir with every pane its smallest size.
 function least(node, dir, gap) {
   if (!node.parts) return smallest[dir];
