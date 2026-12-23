@@ -9,8 +9,12 @@ import { computed } from 'vue';
 // a choice's small one is the same picture as the large one. The window's buttons are the
 // platform's: the Mac's lights at the left, or on Linux and Windows a small copy of
 // ui/WindowButtons.vue at the right end of the top row. New Tab shows the keymap's key for
-// it, as the platform writes it, newTab, and none when it has none.
-const props = defineProps({ layout: String, top: Boolean, platform: { type: String, default: 'mac' }, newTab: String });
+// it, as the platform writes it, newTab, and none when it has none. Curve's Spaces are
+// spaces, {name, color}, the first the one open, or two made up; the dots are the first
+// seven's, as many as fit.
+const props = defineProps({ layout: String, top: Boolean, platform: { type: String, default: 'mac' }, newTab: String, spaces: { type: Array, default: () => [] } });
+const dots = computed(() => (props.spaces.length ? props.spaces.slice(0, 7) : [{ name: 'Home', color: '#2e9d5b' }, { name: 'Work', color: '#3470d0' }]));
+const open = computed(() => (props.spaces.length ? 0 : 1));
 const mac = computed(() => props.platform === 'mac');
 const tabs = ['Morning news', 'Project notes', 'Lentil soup', 'Inbox'];
 const rows = [
@@ -59,10 +63,10 @@ const rows = [
         <div v-if="layout === 'arshell'" class="rail arshell-rail">
           <span v-if="mac" class="lights"><i></i><i></i><i></i></span>
           <span class="pill">mail.example.com</span>
-          <span class="space"><b class="d2"></b>Work</span>
+          <span class="space"><b class="d1" :style="{ background: dots[open].color }"></b><span>{{ dots[open].name }}</span></span>
           <span class="vtab new">+ New Tab</span>
           <span class="vtab on"><b class="fav">M</b>Inbox</span>
-          <span class="dots"><b class="d1"></b><b class="d2 on"></b></span>
+          <span class="dots"><b v-for="(s, i) in dots" :key="i" class="d1" :class="{ on: i === open }" :style="{ background: s.color }"></b></span>
         </div>
         <div class="page">
           <template v-if="layout === 'arshell'"><span v-if="!mac" class="window-buttons"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg><svg viewBox="0 0 16 16"><rect x="3.75" y="3.75" width="8.5" height="8.5" rx="1"/></svg><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></span></template>
@@ -280,6 +284,11 @@ const rows = [
   gap: calc(var(--u) * 4);
   font-weight: 600;
   padding: calc(var(--u) * 3) calc(var(--u) * 4);
+}
+
+.space span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .arshell-rail .vtab.on {

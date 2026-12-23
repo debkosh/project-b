@@ -50,13 +50,13 @@ def import_check():
     choices = settings(app, "[...document.querySelectorAll('.ui-import-choice')].map(l=>l.textContent.trim()+(l.querySelector('input').checked?' [x]':' [ ]'))")
     d.check("Chrome · Personal offers its bookmarks and history", any("Bookmarks" in c for c in choices) and any("History" in c for c in choices), choices)
     # Whatever else is ticked, passwords and extensions among them, is unticked.
-    # A choice's text is its name and its count together, "Passwords4".
+    # A choice's text is its name and its count together, "Passwords4 passwords".
     for name in ("Passwords", "Extensions"):
         if any(c.startswith(name) and c.endswith("[x]") for c in choices):
             settings_click_found(app, box % repr(name))
-    settings_click_found(app, "[...document.querySelectorAll('.ui-import-wizard button')].find(b=>b.textContent.trim()==='Import')")
+    settings_click_found(app, "[...document.querySelectorAll('.ui-import-wizard button')].find(b=>b.textContent.trim()==='Bring over')")
     brought = "document.querySelector('[aria-label=\"From Chrome · Personal\"]')?.innerText||''"
-    settings_wait(app, f"/Import another/.test(document.querySelector('.ui-import-wizard')?.innerText||'')", 60)
+    settings_wait(app, f"/Bring another profile/.test(document.querySelector('.ui-import-wizard')?.innerText||'')", 60)
     text = settings(app, brought) or settings(app, "document.querySelector('.ui-import-wizard').innerText")
     d.check("its bookmarks and its history came over", "4 bookmarks" in text and "3 pages" in text, text)
     app.cmd("capture", os.path.join(d.OUT, "linux-import.png"))

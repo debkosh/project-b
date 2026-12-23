@@ -7,6 +7,7 @@ import Segmented from '@/ui/Segmented.vue';
 import Swatches from '@/ui/Swatches.vue';
 import { framePresets } from '@/ui/colours.js';
 import { paint, swatches } from '@/ui/hues.js';
+import { imports, spacesBrought } from '@/ui/imports.js';
 import { useTints } from '@/ui/useTints.js';
 import { shown } from '@/keys.js';
 import Preview from './Preview.vue';
@@ -30,10 +31,20 @@ const steps = computed(() =>
 const step = ref('hello');
 const at = computed(() => steps.value.indexOf(step.value));
 const go = (by) => {
-  if (step.value === 'work' && by > 0) send({ t: 'setWorkspaces', workspaces: starters.filter((w) => w.on).map((w) => ({ name: w.name, color: starterColor(w) })) });
+  if (step.value === 'work' && by > 0 && !spacesBrought()) send({ t: 'setWorkspaces', workspaces: starters.filter((w) => w.on).map((w) => ({ name: w.name, color: starterColor(w) })) });
   step.value = steps.value[Math.min(steps.value.length - 1, Math.max(0, at.value + by))];
 };
 const finish = () => send({ t: 'done' });
+
+// The browser question is answered by a browser or I'm new here, so Continue comes once
+// something has been asked for. Arc's Spaces go to Curve, the shell most like it, with its
+// keys: the style and How you work start there and can change both.
+const ahead = computed(() => step.value !== 'bring' || Object.keys(imports.runs).length > 0);
+function bringing({ what }) {
+  if (!what.includes('spaces')) return;
+  setPref('shell', 'arshell');
+  send({ t: 'useKeymap', value: 'arshell' });
+}
 
 // The splash plays once, when the welcome has its window to itself; less motion skips it.
 const splash = ref(false);
@@ -58,6 +69,10 @@ function chooseLayout(id) {
   if (!l) return;
   if (l.tabLayout) setPref('tabLayout', l.tabLayout);
   setPref('shell', l.shell);
+  // Curve's keys run Curve's own actions, Cmd+T its command bar, which no other shell has:
+  // they go as it does, and come back with it for someone who brought Arc's Spaces.
+  if (l.shell !== 'arshell' && state.keymap === 'arshell') send({ t: 'useKeymap', value: 'project-b' });
+  if (l.shell === 'arshell' && state.keymap === 'project-b' && spacesBrought()) send({ t: 'useKeymap', value: 'arshell' });
 }
 
 // How you work: the workspaces to start with, Personal and Work ticked, and any the person
@@ -71,6 +86,8 @@ const starters = reactive([
 ]);
 const tints = useTints();
 const starterColor = (w) => (tints.value, swatches()[starters.indexOf(w) % 7]?.color || '');
+// The picture's workspaces: those brought from Arc, else those ticked.
+const shownWorkspaces = computed(() => (spacesBrought() ? state.workspaces : starters.filter((w) => w.on).map((w) => ({ name: w.name, color: starterColor(w) }))));
 const adding = ref('');
 function addStarter() {
   const name = adding.value.trim();
@@ -78,10 +95,11 @@ function addStarter() {
   starters.push({ name, note: '', on: true });
   adding.value = '';
 }
-const keymaps = [
+const keymaps = computed(() => [
   { value: 'project-b', label: 'Project B' },
+  ...(state.prefs.shell === 'arshell' || state.keymap === 'arshell' ? [{ value: 'arshell', label: state.layouts.find((l) => l.shell === 'arshell')?.name }] : []),
   { value: 'firefox', label: 'Like Firefox' },
-];
+]);
 const cheats = [
   ['tab.new', 'New tab'],
   ['address.focus', 'Address'],
@@ -92,13 +110,18 @@ const cheats = [
   ['bookmarks.show', 'Bookmarks'],
   ['dev.viewSource', 'Page source'],
 ];
+// The chosen keymap's keys. In Curve's, on a Mac, the key for a new tab opens its command bar.
+const chosenKeys = computed(() => {
+  const keys = state.keymaps[state.keymap] || {};
+  return { ...keys, 'tab.new': keys['tab.new'] || keys['arshell.commandBar'] };
+});
 // New Tab's key in the picture of the browser, as this platform writes it.
 const newTabKey = computed(() => {
-  const k = (state.keymaps[state.keymap] || {})['tab.new'];
+  const k = chosenKeys.value['tab.new'];
   return k ? shown(k, state.platform) : '';
 });
 const cheatSheet = computed(() => {
-  const keys = state.keymaps[state.keymap] || {};
+  const keys = chosenKeys.value;
   return cheats.filter(([id]) => keys[id]).map(([id, label]) => ({ id, label, keys: shown(keys[id], state.platform) }));
 });
 
@@ -147,7 +170,7 @@ onMounted(() => heading.value?.focus());
 
       <!-- Bring your things over: the import wizard, Settings' Import's too. -->
       <section v-else-if="step === 'bring'" class="bring">
-        <ImportWizard :send="send" heading="h1" :platform="state.platform" />
+        <ImportWizard :send="send" heading="h1" first :platform="state.platform" @skip="go(1)" @bring="bringing" />
       </section>
 
       <!-- Style: the picture beside the choices, each taken at once. -->
@@ -192,20 +215,26 @@ onMounted(() => heading.value?.focus());
       </section>
 
       <!-- Protection: what keeps the web in check, and the search engine. -->
-      <!-- How you work: the workspaces to start with, as the switcher shows them, and the keys. -->
+      <!-- How you work: the workspaces to start with, as the switcher shows them, or Curve's sidebar, and the keys. -->
       <section v-else-if="step === 'work'" class="work" aria-labelledby="work">
         <h1 id="work" ref="heading" tabindex="-1">How you work</h1>
-        <p class="sub">Workspaces keep sets of tabs apart, each with its own sign-ins. Start with these, or add your own.</p>
+        <p v-if="spacesBrought()" class="sub">Your Spaces are here, as workspaces.</p>
+        <p v-else class="sub">Workspaces keep sets of tabs apart, each with its own sign-ins. Start with these, or add your own.</p>
         <div class="split">
           <div class="picture switcher" aria-hidden="true">
-            <Preview :platform="state.platform" :new-tab="newTabKey" layout="side" />
-            <div class="menu">
+            <Preview :platform="state.platform" :new-tab="newTabKey" :layout="layout === 'arshell' ? 'arshell' : 'side'" :spaces="shownWorkspaces.map((w) => ({ name: w.name, color: paint(w.color) }))" />
+            <div v-if="layout !== 'arshell'" class="menu">
               <span class="item"><i class="tick">✓</i>All workspaces</span>
-              <span v-for="w in starters.filter((x) => x.on)" :key="w.name" class="item"><i class="dot" :style="{ background: paint(starterColor(w)) }"></i>{{ w.name }}</span>
+              <span v-for="w in shownWorkspaces" :key="w.name" class="item"><i class="dot" :style="{ background: paint(w.color) }"></i>{{ w.name }}</span>
+            </div>
+            <!-- Curve has no such menu: a card over its dots says which each is. -->
+            <div v-else-if="shownWorkspaces.length" class="menu spaces">
+              <span v-for="w in shownWorkspaces.slice(0, 4)" :key="w.name" class="item"><i class="dot" :style="{ background: paint(w.color) }"></i><span class="name">{{ w.name }}</span></span>
+              <span v-if="shownWorkspaces.length > 4" class="item more">+{{ shownWorkspaces.length - 4 }} more</span>
             </div>
           </div>
           <div class="choices">
-            <div class="choice">
+            <div v-if="!spacesBrought()" class="choice">
               <span class="label" id="workspaces-label">Workspaces</span>
               <div class="card" role="group" aria-labelledby="workspaces-label">
                 <label v-for="w in starters" :key="w.name" class="row starter">
@@ -334,7 +363,7 @@ onMounted(() => heading.value?.focus());
       </ol>
       <div class="ahead">
         <button type="button" class="text-button quiet" @click="finish">Skip setup</button>
-        <button type="button" class="text-button primary" @click="go(1)">Continue</button>
+        <button v-if="ahead" type="button" class="text-button primary" @click="go(1)">Continue</button>
       </div>
     </footer>
   </div>
@@ -705,6 +734,25 @@ h1 {
   border-radius: 6px;
 }
 
+.switcher .spaces {
+  font-size: calc(13rem / 16);
+}
+
+.switcher .spaces .dot {
+  width: 8px;
+  height: 8px;
+}
+
+.switcher .spaces .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switcher .more {
+  color: var(--muted);
+}
+
 .switcher .tick {
   width: 10px;
   font-style: normal;
@@ -774,10 +822,13 @@ h1 {
   color: var(--muted);
 }
 
+/* The dots stay in the middle whatever is beside them. */
 .nav {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
+  justify-items: start;
+  min-height: 32px;
   width: 100%;
   max-width: 880px;
   margin: 24px auto 0;
@@ -804,6 +855,7 @@ h1 {
 }
 
 .ahead {
+  justify-self: end;
   display: flex;
   gap: 8px;
 }

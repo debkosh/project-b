@@ -434,7 +434,7 @@ def import_checks():
     check("Chrome · Personal offers its 2 extensions, unticked", settings(app, f"(()=>{{const l={box % repr('Extensions')};return l.textContent.includes('2')&&!l.querySelector('input').checked}})()"))
     for name in ("Bookmarks", "History", "Extensions"):
         settings_click_found(app, box % repr(name))
-    settings_click_found(app, "[...document.querySelectorAll('.ui-import-wizard button')].find(b=>b.textContent.trim()==='Import')")
+    settings_click_found(app, "[...document.querySelectorAll('.ui-import-wizard button')].find(b=>b.textContent.trim()==='Bring over')")
     brought = "document.querySelector('[aria-label=\"From Chrome · Personal\"]')?.innerText||''"
     settings_wait(app, f"({brought}).includes('installed')", 90)
     text = settings(app, brought)
@@ -444,7 +444,8 @@ def import_checks():
     app.cmd("capture", os.path.join(drive_first_app.OUT, "extensions-import.png"))
     # Another browser: a folder chosen, as the driver answers the system's panel, is the
     # browser it holds.
-    settings_click_found(app, "[...document.querySelectorAll('.ui-import-wizard button')].find(b=>b.textContent.trim()==='Import another')")
+    for name in ("Bring another profile", "Another browser"):
+        settings_click_found(app, "[...document.querySelectorAll('.ui-import-wizard button')].find(b=>b.textContent.trim()===%s)" % repr(name))
     app.cmd("choose", os.path.join(home, "Elsewhere/Thorium/User Data"))
     settings_click(app, '[aria-label="From another browser"]')
     settings_wait(app, "[...document.querySelectorAll('.ui-import-wizard h2')].some(h=>h.textContent.includes('Thorium'))", 20)
