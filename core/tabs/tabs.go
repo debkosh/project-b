@@ -786,8 +786,9 @@ func (m *Manager) ActivateNext(reverse bool) {
 	}
 }
 
-// Close closes a tab. Closing the active one activates its right neighbour, or the
-// left one at the end. Closing a window's last tab fires OnEmpty, for the window to close.
+// Close closes a tab. Closing the active one activates its right neighbour in its
+// workspace, or the left one at the end (neighbour). Closing a window's last tab fires
+// OnEmpty, for the window to close.
 func (m *Manager) Close(id engine.TabID) { m.close(id, false) }
 
 // CloseToRecent closes a tab as Close does, but when it was the active one, the tab used
@@ -832,6 +833,7 @@ func (m *Manager) close(id engine.TabID, recent bool) {
 	if u, ok := m.waiting[id]; ok {
 		was.URL = u
 	}
+	next := m.neighbour(id)
 	m.leaveGroup(id)
 	i := m.detach(id)
 	t := *m.tabs[id]
@@ -845,7 +847,7 @@ func (m *Manager) close(id engine.TabID, recent bool) {
 	for _, f := range m.onClosedAt {
 		f(was, w, i)
 	}
-	m.left(w, id, i, recent)
+	m.left(w, id, next, recent)
 }
 
 func (m *Manager) closed(t Tab) {
@@ -873,6 +875,7 @@ func (m *Manager) Move(id engine.TabID, w engine.WindowID, index int) {
 			return
 		}
 	}
+	next := m.neighbour(id)
 	if from != w {
 		m.leaveGroup(id)
 		if held := m.windows[w].held[t.Page]; t.Page != "" && held != 0 {
@@ -891,7 +894,7 @@ func (m *Manager) Move(id engine.TabID, w engine.WindowID, index int) {
 	for _, f := range m.onMoved {
 		f(id, from, i, w)
 	}
-	m.left(from, id, i, false)
+	m.left(from, id, next, false)
 }
 
 // twinIn is window w's tab of the same one of our pages as tab t, or open for the same pin,
@@ -919,10 +922,42 @@ func (m *Manager) detach(id engine.TabID) int {
 	return i
 }
 
-// left is what window w does once a tab at position i has left it, closed or moved: with
-// no tabs it fires OnEmpty, for the window to close; if the tab was active, its right
-// neighbour, or the left one at the end, is, or with recent the tab used before it.
-func (m *Manager) left(w engine.WindowID, id engine.TabID, i int, recent bool) {
+// neighbour is the tab that takes over when tab id leaves its window, in the order people see:
+// a group's tabs together, in the group's own order, where its first is. It is the next one in
+// id's workspace, else the one before; with none left there, the same in any workspace,
+// and never one of with, which leave too. 0 when no other tab stays.
+func (m *Manager) neighbour(id engine.TabID, with ...engine.TabID) engine.TabID {
+	win := m.windows[m.windowOf[id]]
+	var seen []engine.TabID
+	for _, t := range win.order {
+		if slices.Contains(seen, t) {
+			continue
+		}
+		if g, _ := m.group(m.tabs[t].Group); g != nil {
+			seen = append(seen, g.Tabs...)
+		} else {
+			seen = append(seen, t)
+		}
+	}
+	i := slices.Index(seen, id)
+	after, before := seen[i+1:], slices.Clone(seen[:i])
+	slices.Reverse(before)
+	stay := slices.DeleteFunc(slices.Concat(after, before), func(t engine.TabID) bool { return slices.Contains(with, t) })
+	for _, t := range stay {
+		if m.HomeOf(t) == m.HomeOf(id) {
+			return t
+		}
+	}
+	if len(stay) > 0 {
+		return stay[0]
+	}
+	return 0
+}
+
+// left is what window w does once a tab has left it, closed or moved: with no tabs it fires
+// OnEmpty, for the window to close; if the tab was active, next is, its neighbour, or with
+// recent the tab used before it.
+func (m *Manager) left(w engine.WindowID, id, next engine.TabID, recent bool) {
 	win := m.windows[w]
 	if len(win.order) == 0 {
 		win.active = 0
@@ -934,7 +969,6 @@ func (m *Manager) left(w engine.WindowID, id engine.TabID, i int, recent bool) {
 	}
 	if id == win.active {
 		win.active = 0
-		next := win.order[min(i, len(win.order)-1)]
 		if recent && len(win.recent) > 0 {
 			next = win.recent[0]
 		}
