@@ -18,7 +18,7 @@ This is the design as built. The research behind it is in
 The store is a website. Started like that, the store is the Chrome Web Store: visit
 `chromewebstore.google.com` and press "Add to Chrome". To make the mock store the store:
 
-    build/pb/project_b --apps-gallery-url=http://127.0.0.1:8766 \
+    build/pb/project_b --pb-unsigned-store --apps-gallery-url=http://127.0.0.1:8766 \
         --apps-gallery-download-url=http://127.0.0.1:8766/download/%s
 
 and visit `http://127.0.0.1:8766/`.
@@ -409,8 +409,9 @@ often as Chrome (`StartUpdates` in `core/extensions`). The engine does the rest
 3. `CrxInstaller` puts it in the old one's place, with no client, so nothing is granted by it.
    One the user turned off stays off. The old version's folder is deleted.
 
-Extensions from a package file or a folder aren't updated, and an address a manifest names in
-`update_url` is never asked. A check that fails is logged and made again at the next one.
+An extension from a package file is updated too if its manifest names the store as where its
+updates come from. Others from files, and folders, aren't, and any other address a manifest names
+in `update_url` is never asked. A check that fails is logged and made again at the next one.
 
 **A version that asks for more is off until the user allows it**, as in Chrome. What the user
 granted is kept by `//extensions`; `PreAddExtension` holds each extension added against it.
@@ -425,25 +426,47 @@ permissions"; in Settings the row says "Off: its update asks for more permission
 the question, with only what is new. Allow turns it on. Keep off takes the dot away until a
 version asks for something else, and leaves the rows. Escape answers nothing.
 
+## The store's signature
+
+A Web Store package has two signatures: its developer's, whose key gives the id, and the
+store's own. Every package from the store must have both, since 2026-12-23: extensions update
+with nobody looking. Chromium's verifier checks them over the whole file and has the store's
+key built in (`CRX3_WITH_PUBLISHER_PROOF`; `engine/extensions/browser/store_package.cc`).
+
+| How it comes | Held to |
+|---|---|
+| The store's page, Import by id, an update | Both signatures, and the id asked for |
+| A package file the user picks | Its own signature. Its updates come from the store, if its manifest names the store's address, and need both |
+| An unpacked folder | Nothing: it has no signature |
+
+A first install that fails says "It couldn't be verified as coming from the store.", over the
+page for the store's page, under the title Couldn't add "Name" (`refused` in the shell's
+message; ux, 2026-12-23). A file that isn't a whole package says "The file from the store is
+damaged.", and any other failure is Chromium's own sentence. An update that
+fails leaves the version installed as it is. Both write Chromium's reason in the log.
+
+`--pb-unsigned-store` skips the store's signature and nothing else, for tests: our test
+extension can't have one. The published Mac app, an official build, ignores it. The published
+Linux app is the build the tests run, so there it works, with a warning in the log. As in Chrome, `--apps-gallery-url` also lets a page's install carry the
+store's test key.
+
 ## Checks to discuss
 
 Every check below was left out on purpose, to be discussed and then built or dropped.
 
 **At the store and before install**
 
-- A package from the mock store is not checked against anything the store said: no hash, no
-  size. The fetch script that fills the mock store checks neither a hash nor that a file is a CRX.
+- A first install is not checked against a hash or a size the store said; an update is, against
+  the hash. The fetch script that fills the mock store checks neither a hash nor that a file is a CRX.
 - Any origin named with `--apps-gallery-url` is a store, over plain http too.
 - The supervised-user question (a child needing a parent's yes) is always answered no.
 
 **In the installer**
 
-- The package is verified as a plain `CRX3`: its own signature and the id that follows from its
-  key. Google's publisher proof, which a Web Store package also carries, is not required.
 - No blocklist: `GetBlocklist` answers nothing, so Chrome's malware list is never consulted.
 - No management policy: nothing can forbid an extension, a permission or a host.
-- No off-store rule: any CRX3 from any file installs. A package downloaded for a store's page
-  is held to the same plain `CRX3`, not to the publisher proof Chrome demands of its store.
+- No off-store rule: any CRX3 from any file installs, held to its own signature alone
+  ([The store's signature](#the-stores-signature)).
 - The install verifier, which in Chrome checks that an installed extension came from the store,
   exists and is never started.
 

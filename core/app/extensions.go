@@ -49,7 +49,7 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 	// The shell draws the buttons; they differ by tab, so they go again when the active
 	// tab changes.
 	buttons := func() map[string]any {
-		return map[string]any{"installed": len(m.Installed()), "buttons": m.Buttons(), "asking": m.Asking(), "popup": m.OpenPopup(), "prompt": m.Prompt()}
+		return map[string]any{"installed": len(m.Installed()), "buttons": m.Buttons(), "asking": m.Asking(), "popup": m.OpenPopup(), "prompt": m.Prompt(), "refused": m.Refused()}
 	}
 	sendButtons := func() { a.Shell.Send(map[string]any{"t": "extensions", "extensions": buttons()}) }
 	m.OnChanged(sendButtons)
@@ -118,6 +118,8 @@ func extensionsShellPart(a *App, m *extensions.Manager, buttons func() map[strin
 				m.ClosePopup()
 			case "extensionPin":
 				m.Pin(c.ID, c.On)
+			case "extensionDismissRefused":
+				m.DismissRefused()
 			case "extensionAllow":
 				m.SetEnabled(c.ID, true)
 			case "extensionsManage":
