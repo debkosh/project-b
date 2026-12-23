@@ -232,6 +232,8 @@ type Manager struct {
 	onLeaving     []func(engine.TabID)
 	// groupSeq numbers the groups, for their ids.
 	groupSeq int
+	// splitSeq numbers the splits, for theirs.
+	splitSeq int
 	// certificates is each tab's certificate error, until it navigates again; passed is
 	// the hosts whose certificate errors the person chose to pass, until the app quits, each
 	// to the reason it had, for the site panel's words.
@@ -324,6 +326,8 @@ type window struct {
 	at     int
 	// groups are its tab groups, in the order they were made.
 	groups []*Group
+	// splits are its splits, in the order they were made (splits.go).
+	splits []*Split
 	// held is its tab of each of our pages made ahead (PreparePage), by page.
 	held map[string]engine.TabID
 	// app is the installed app whose window it is, "" for a browser window (appwindow.go).
@@ -781,11 +785,16 @@ func (m *Manager) Activate(id engine.TabID) {
 	if win.cycle == nil && m.tabs[id].App == "" {
 		win.touch(id)
 	}
+	m.wake(id)
+	m.listChanged()
+}
+
+// wake loads a tab that came back with the session and has yet to be shown.
+func (m *Manager) wake(id engine.TabID) {
 	if u, ok := m.waiting[id]; ok {
 		delete(m.waiting, id)
 		m.loadURL(id, u)
 	}
-	m.listChanged()
 }
 
 // touch makes a tab the most recent.
@@ -860,7 +869,8 @@ func (m *Manager) ActivateNext(reverse bool) {
 	}
 }
 
-// Close closes a tab. Closing the active one activates its right neighbour in its
+// Close closes a tab. Closing the active one activates the tab whose pane takes its room in
+// its split (splits.go); with no split, its right neighbour in its
 // workspace, or the left one at the end (neighbour); but closing a new tab, from New Tab, a
 // link or another app, goes back to the tab used before it, unless another was active since.
 // Closing a window's last tab fires OnEmpty, for the window to close.
@@ -924,6 +934,9 @@ func (m *Manager) close(id engine.TabID, recent bool) {
 	if m.windows[w].newTab == id && !m.onPhone() {
 		recent = true
 	}
+	if heir := m.leaveSplit(id); heir != 0 {
+		next, recent = heir, false // The split stays shown.
+	}
 	recent = recent || m.forward[id]
 	m.leaveGroup(id)
 	i := m.detach(id)
@@ -969,6 +982,9 @@ func (m *Manager) Move(id engine.TabID, w engine.WindowID, index int) {
 	}
 	next := m.neighbour(id)
 	if from != w {
+		if heir := m.leaveSplit(id); heir != 0 {
+			next = heir
+		}
 		m.leaveGroup(id)
 		if held := m.windows[w].held[t.Page]; t.Page != "" && held != 0 {
 			delete(m.windows[w].held, t.Page)
@@ -1893,6 +1909,7 @@ func (m *Manager) changed(t *Tab) {
 }
 
 func (m *Manager) listChanged() {
+	m.fitSplits()
 	if m.batching {
 		m.listed = true
 		return

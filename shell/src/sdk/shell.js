@@ -34,6 +34,9 @@ export const state = {
   // This window's tab groups, each {id, name, color, collapsed, tabs}, in the order made;
   // a tab's group is its id (docs/groups.md).
   groups: [],
+  // This window's splits, tabs whose pages show together, each {id, root}, in the order
+  // made; a node of root is {tab} or {dir, parts, sizes} (docs/split-view.md).
+  splits: [],
   // Where the standard shell puts the tabs: 'vertical' (a sidebar) or 'horizontal' (a
   // strip on top).
   tabLayout: 'vertical',

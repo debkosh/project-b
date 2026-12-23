@@ -60,7 +60,8 @@ func (m *Manager) fits(id engine.TabID, w engine.WindowID, workspace string) boo
 func groupable(t *Tab) bool { return t.Page == "" && t.Pin == "" }
 
 // CreateGroup makes a group of the tabs ids: the first's window and workspace, and those
-// of the rest that share them, each leaving any group it was in. An empty color takes
+// of the rest that share them, each leaving any group it was in. A tab in a split brings
+// the split's other tabs, here and as it joins or leaves a group. An empty color takes
 // the one tones.Next picks from the window's other groups'. Returns the group's id, or ""
 // when the first can be in no group.
 func (m *Manager) CreateGroup(ids []engine.TabID, name, color string) string {
@@ -87,7 +88,11 @@ func (m *Manager) newGroup(ids []engine.TabID, name, color string) string {
 	}
 	m.groupSeq++
 	g := &Group{ID: "g" + strconv.Itoa(m.groupSeq), Name: name, Color: color}
+	var all []engine.TabID
 	for _, t := range ids {
+		all = append(all, m.together(t)...)
+	}
+	for _, t := range all {
 		if m.fits(t, w, workspace) && !slices.Contains(g.Tabs, t) {
 			m.leaveGroup(t)
 			g.Tabs = append(g.Tabs, t)
@@ -101,7 +106,11 @@ func (m *Manager) newGroup(ids []engine.TabID, name, color string) string {
 // AddToGroup puts tab id at the end of a group, out of any other, when it is in the
 // group's window and workspace.
 func (m *Manager) AddToGroup(id engine.TabID, group string) {
-	if m.join(id, group, 0) {
+	joined := false
+	for _, t := range m.together(id) {
+		joined = m.join(t, group, 0) || joined
+	}
+	if joined {
 		m.listChanged()
 	}
 }
@@ -129,7 +138,9 @@ func (m *Manager) join(id engine.TabID, group string, after engine.TabID) bool {
 // RemoveFromGroup takes tab id out of its group.
 func (m *Manager) RemoveFromGroup(id engine.TabID) {
 	if t := m.tabs[id]; t != nil && t.Group != "" {
-		m.leaveGroup(id)
+		for _, x := range m.together(id) {
+			m.leaveGroup(x)
+		}
 		m.listChanged()
 	}
 }
@@ -263,7 +274,9 @@ func (m *Manager) createWith(with engine.TabID, u string, foreground, first, ask
 // clamped to the window, and to after its pinned tabs: those stay in their pins' order, so
 // a pinned tab stays where it is. Its group follows where it lands, as dragging a tab does
 // in Chrome: between two tabs of one group it joins that group; out of its own group's
-// run, with neither neighbour in it, it leaves. The active tab stays as it was.
+// run, with neither neighbour in it, it leaves. A tab of a split moved among the split's own
+// stays, as their order is how they lie on screen; moved anywhere else it leaves the split.
+// The active tab stays as it was.
 func (m *Manager) Reorder(id engine.TabID, index int) {
 	w := m.windowOf[id]
 	win := m.windows[w]
@@ -275,29 +288,45 @@ func (m *Manager) Reorder(id engine.TabID, index int) {
 	if index == from {
 		return
 	}
+	if m.splitOf(id) != nil {
+		if slices.Contains(m.together(id), win.order[index]) {
+			return
+		}
+		m.leaveSplit(id)
+	}
 	win.order = slices.Insert(slices.Delete(win.order, from, from+1), index, id)
+	m.settleGroup(win, []engine.TabID{id}, index)
+	m.listChanged()
+}
+
+// settleGroup puts ids, tabs just moved together to index at in win's order, in the group
+// they landed inside, or out of their own when they landed away from it.
+func (m *Manager) settleGroup(win *window, ids []engine.TabID, at int) {
 	var left, right string
-	if index > 0 {
-		left = m.tabs[win.order[index-1]].Group
+	if at > 0 {
+		left = m.tabs[win.order[at-1]].Group
 	}
-	if index < len(win.order)-1 {
-		right = m.tabs[win.order[index+1]].Group
+	if end := at + len(ids); end < len(win.order) {
+		right = m.tabs[win.order[end]].Group
 	}
-	own := m.tabs[id].Group
+	own := m.tabs[ids[0]].Group
 	switch {
 	case left != "" && left == right && left != own:
-		m.join(id, left, 0)
+		for _, id := range ids {
+			m.join(id, left, 0)
+		}
 	case own != "" && left != own && right != own:
-		m.leaveGroup(id)
+		for _, id := range ids {
+			m.leaveGroup(id)
+		}
 	}
-	if g, _ := m.group(m.tabs[id].Group); g != nil {
+	if g, _ := m.group(m.tabs[ids[0]].Group); g != nil {
 		// A group's tabs keep the window's order, so a shell drawing the group sees the
 		// move.
 		slices.SortFunc(g.Tabs, func(a, b engine.TabID) int {
 			return slices.Index(win.order, a) - slices.Index(win.order, b)
 		})
 	}
-	m.listChanged()
 }
 
 // MoveGroup moves a group's tabs together to just before tab before, or to the window's

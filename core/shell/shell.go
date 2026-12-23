@@ -40,7 +40,15 @@ type command struct {
 	Name      *string        `json:"name"`
 	Color     *string        `json:"color"`
 	Collapsed *bool          `json:"collapsed"`
-	On        bool           `json:"on"`
+	// The splits' (tabs/splits.go): SplitWith is the tab newTab opens its tab beside in a
+	// split, With the tab splitTab puts one beside, and Side the side of it for both; Split a
+	// split's id; and Root the tree sizeSplit takes the sizes of.
+	SplitWith engine.TabID `json:"splitWith"`
+	With      engine.TabID `json:"with"`
+	Side      tabs.Side    `json:"side"`
+	Split     string       `json:"split"`
+	Root      *tabs.Node   `json:"root"`
+	On        bool         `json:"on"`
 	// Action is the action chosen on a tab's notice.
 	Action string `json:"action"`
 	// Background opens newTab's tab behind the active one, as a link opened in a new
@@ -222,6 +230,7 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 			"tabs":               all,
 			"active":             m.tabs.ActiveIn(w),
 			"groups":             m.tabs.GroupsIn(w),
+			"splits":             m.tabs.SplitsIn(w),
 			"windowColor":        m.window.Color(),
 			"tones":              tones.Of(m.window.Color()),
 			"controls":           m.window.Controls(w),
@@ -291,6 +300,8 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 			}
 			m.typed(c, func() {
 				switch {
+				case c.SplitWith != 0:
+					m.tabs.CreateSplit(c.SplitWith, c.Side, u, !c.Background)
 				case c.GroupWith != 0:
 					m.tabs.NewTabWith(c.GroupWith, u, !c.Background)
 				case c.Workspace == nil:
@@ -362,6 +373,17 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 		m.tabs.MoveGroup(c.Group, engine.TabID(c.ID))
 	case "ungroup":
 		m.tabs.Ungroup(c.Group)
+	case "splitTab":
+		m.tabs.SplitTab(engine.TabID(c.ID), c.With, c.Side)
+	case "sizeSplit":
+		m.tabs.SizeSplit(c.Split, c.Root)
+	case "unsplitTab":
+		m.tabs.Unsplit(engine.TabID(c.ID))
+	case "endSplit":
+		m.tabs.EndSplit(c.Split)
+	// A split's tabs, together, before a tab.
+	case "moveSplit":
+		m.tabs.MoveSplit(c.Split, engine.TabID(c.ID))
 	// A shell is privileged: it may set any of Go's prefs, by name, as the settings page
 	// does, through the same setters and so with the same checks.
 	case "setPref":
@@ -487,7 +509,7 @@ func (m *Manager) TabsChanged() {
 			list[i].Favicon = ""
 		}
 		m.listed[w] = listed
-		m.send(w, map[string]any{"t": "tabs", "tabs": list, "active": m.tabs.ActiveIn(w), "groups": m.tabs.GroupsIn(w)})
+		m.send(w, map[string]any{"t": "tabs", "tabs": list, "active": m.tabs.ActiveIn(w), "groups": m.tabs.GroupsIn(w), "splits": m.tabs.SplitsIn(w)})
 		for _, t := range arrived {
 			m.send(w, map[string]any{"t": "tab", "tab": t})
 		}

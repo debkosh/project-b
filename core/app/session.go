@@ -95,6 +95,11 @@ func (a *App) openSessionWindow(e engine.Engine, w engine.WindowID, sw session.W
 			a.Tabs.EditGroup(id, nil, nil, &collapsed)
 		}
 	}
+	for _, n := range sw.Splits {
+		if root := splitOf(n, ids); root != nil {
+			a.Tabs.RestoreSplit(w, root)
+		}
+	}
 	a.Tabs.Activate(ids[min(max(sw.Active, 0), len(ids)-1)])
 }
 
@@ -290,6 +295,7 @@ func (a *App) saveSession() {
 func (a *App) sessionWindow(w engine.WindowID) session.Window {
 	sw := session.Window{Bounds: a.Window.Bounds(w), Tabs: []session.Tab{}}
 	active := a.Tabs.ActiveIn(w)
+	at := map[engine.TabID]int{}
 	for _, t := range a.Tabs.AllIn(w) {
 		// Our own pages, such as settings, aren't kept.
 		if t.Page != "" {
@@ -298,12 +304,60 @@ func (a *App) sessionWindow(w engine.WindowID) session.Window {
 		if t.ID == active {
 			sw.Active = len(sw.Tabs)
 		}
+		at[t.ID] = len(sw.Tabs)
 		sw.Tabs = append(sw.Tabs, sessionTab(t))
 	}
 	for _, g := range a.Tabs.GroupsIn(w) {
 		sw.Groups = append(sw.Groups, session.Group{ID: g.ID, Name: g.Name, Color: g.Color, Collapsed: g.Collapsed})
 	}
+	for _, s := range a.Tabs.SplitsIn(w) {
+		if n := sessionNode(s.Root, at); n != nil {
+			sw.Splits = append(sw.Splits, n)
+		}
+	}
 	return sw
+}
+
+// sessionNode is a split's tree as the session keeps it, its tabs by their index, at; nil
+// for one with a tab that isn't kept, one of our pages.
+func sessionNode(n *tabs.Node, at map[engine.TabID]int) *session.Node {
+	i, kept := at[n.Tab]
+	if len(n.Parts) == 0 && !kept {
+		return nil
+	}
+	out := &session.Node{Tab: i, Dir: string(n.Dir), Sizes: n.Sizes}
+	for _, p := range n.Parts {
+		q := sessionNode(p, at)
+		if q == nil {
+			return nil
+		}
+		out.Parts = append(out.Parts, q)
+	}
+	return out
+}
+
+// splitOf is a kept split's tree with its tabs by the ids they have now, or nil for one that
+// makes no sense, as a file changed by hand can hold.
+func splitOf(n *session.Node, ids []engine.TabID) *tabs.Node {
+	if len(n.Parts) == 0 {
+		if n.Tab < 0 || n.Tab >= len(ids) {
+			return nil
+		}
+		return &tabs.Node{Tab: ids[n.Tab]}
+	}
+	dir := tabs.Dir(n.Dir)
+	if len(n.Parts) < 2 || len(n.Sizes) != len(n.Parts) || dir != tabs.Row && dir != tabs.Column {
+		return nil
+	}
+	out := &tabs.Node{Dir: dir, Sizes: n.Sizes}
+	for i, p := range n.Parts {
+		q := splitOf(p, ids)
+		if q == nil || !(n.Sizes[i] > 0) {
+			return nil
+		}
+		out.Parts = append(out.Parts, q)
+	}
+	return out
 }
 
 func sessionTab(t tabs.Tab) session.Tab {
