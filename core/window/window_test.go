@@ -359,3 +359,41 @@ func TestReportsAboutAClosedWindowGo(t *testing.T) {
 		t.Fatalf("layouts %d after %d, controls %v, radius %v, windows %v", len(e.layouts), sent, m.Controls(1), m.CornerRadius(1), m.Windows())
 	}
 }
+
+// Another manager reads which tabs' pages are on screen, whichever is active, and hears
+// when that changes: not when they only move, and with none once the window closes.
+func TestTheTabsAWindowShows(t *testing.T) {
+	m := one(&recorder{})
+	type change struct {
+		w        engine.WindowID
+		was, now []engine.TabID
+	}
+	var got []change
+	m.OnShowing(func(w engine.WindowID, was, now []engine.TabID) { got = append(got, change{w, was, now}) })
+	if s := m.Showing(1); len(s) != 0 {
+		t.Fatalf("before its shell reports, it shows %v", s)
+	}
+
+	pane := func(tab engine.TabID, x float64) engine.VisibleTab {
+		return engine.VisibleTab{Tab: tab, Rect: engine.Rect{X: x, W: 400, H: 600}}
+	}
+	m.HandleShellLayout(1, ShellLayout{Tabs: []engine.VisibleTab{pane(3, 0), pane(5, 400)}})
+	m.HandleShellLayout(1, ShellLayout{Tabs: []engine.VisibleTab{pane(3, 0), pane(5, 500)}})
+	if s := m.Showing(1); !reflect.DeepEqual(s, []engine.TabID{3, 5}) {
+		t.Fatalf("a split shows %v", s)
+	}
+	m.HandleShellCrashed(1) // The pages stay where they were.
+	m.HandleShellLayout(1, ShellLayout{Tabs: []engine.VisibleTab{pane(5, 0)}})
+	m.Close(1)
+	want := []change{
+		{1, []engine.TabID{}, []engine.TabID{3, 5}},
+		{1, []engine.TabID{3, 5}, []engine.TabID{5}},
+		{1, []engine.TabID{5}, nil},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("heard %v, want %v", got, want)
+	}
+	if s := m.Showing(1); len(s) != 0 {
+		t.Fatalf("closed, it shows %v", s)
+	}
+}
