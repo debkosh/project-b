@@ -13,10 +13,13 @@ You are a dev on the team, building one feature or area. Keep the area in your s
 - **Hand over to release:** the branch, its tip, what changed in the engine or the ABI, and what
   you tested and didn't. Rebase when release asks.
 - **A branch that changes the phone shell** (the Mobile shells, the field, the new tab page,
-  anything a phone draws) runs `tools/test.sh android` in full on both emulators, emu-37 and
-  emu-29, before handover, with slots from the tester, and says so in the handover; release
-  refuses it otherwise. Android 10's keyboard and Android 17's differ: keyboard-bars broke
-  0.2.109 and the first letter typed twice broke a Dev build, each passing on one Android.
+  anything a phone draws) runs every `tools/drive_android.py` part its change touches, on one
+  emulator, before handover, with a slot from the tester, and names them in the handover. That
+  is more than the part written for it: grep the driver first for each control the change
+  moves, hides or renames, and each action it changes, and run the parts that find, press or do
+  them. A change to typing runs on emu-29: Android 10's keyboard and Android 17's differ, and
+  the first letter typed twice broke a Dev build that had passed on a newer Android. The full
+  run on both emulators is release's gate (the rule of 2026-12-07).
 - **A change a person would notice says so in its commit**, in a `Notes:` line of the message,
   in their words: "Notes: Google sign-in works again". It becomes a line of the Dev build's
   notes, which he reads in About; a commit with none is left out (docs/release-channels.md).
