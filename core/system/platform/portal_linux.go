@@ -3,6 +3,9 @@
 package platform
 
 import (
+	"context"
+	"time"
+
 	"github.com/godbus/dbus/v5"
 
 	"projectb/timeline"
@@ -14,6 +17,7 @@ const (
 	portalName = "org.freedesktop.portal.Desktop"
 	portalPath = dbus.ObjectPath("/org/freedesktop/portal/desktop")
 	settings   = "org.freedesktop.portal.Settings"
+	power      = "org.freedesktop.portal.PowerProfileMonitor"
 )
 
 // The appearance's colour scheme, as the Settings portal gives it: 0 is no preference, 1
@@ -108,4 +112,21 @@ func unwrap(v dbus.Variant) any {
 		}
 		value = inner.Value()
 	}
+}
+
+// SavingPower: the desktop's power saver, as the PowerProfileMonitor portal gives it. A desktop
+// that doesn't say isn't saving.
+func (s *System) SavingPower() bool {
+	conn, err := dbus.SessionBus()
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	var v dbus.Variant
+	if err := conn.Object(portalName, portalPath).CallWithContext(ctx, "org.freedesktop.DBus.Properties.Get", 0, power, "power-saver-enabled").Store(&v); err != nil {
+		return false
+	}
+	on, _ := unwrap(v).(bool)
+	return on
 }

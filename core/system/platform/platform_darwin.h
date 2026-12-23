@@ -17,5 +17,7 @@ void pb_system_cancel_person(int32_t id);
 void pb_system_dock_progress(double fraction);
 // rgb is 0xRRGGBB, or -1 for no dot.
 void pb_system_set_dock_color(int32_t rgb);
+// Whether Low Power Mode is on, from any thread, answered at once.
+int32_t pb_system_saving_power(void);
 
 #endif  // PROJECT_B_CORE_SYSTEM_PLATFORM_PLATFORM_DARWIN_H_

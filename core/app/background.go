@@ -20,7 +20,7 @@ func (a *App) backgroundShellPart(e engine.Engine) shell.Part {
 	return shell.Part{
 		Snapshot: func(map[string]any) {},
 		Handle: func(w engine.WindowID, t string, msg []byte) bool {
-			if t != "background" && t != "backgroundChoices" {
+			if t != "background" && t != "backgroundChoices" && t != "backgroundMoves" {
 				return false
 			}
 			c := struct {
@@ -30,6 +30,7 @@ func (a *App) backgroundShellPart(e engine.Engine) shell.Part {
 				Dark   bool               `json:"dark"`
 				Show   string             `json:"show"`
 				Round  int                `json:"round"`
+				From   float64            `json:"from"`
 				Choice *background.Choice `json:"choice"`
 			}{}
 			if err := json.Unmarshal(msg, &c); err != nil {
@@ -45,9 +46,18 @@ func (a *App) backgroundShellPart(e engine.Engine) shell.Part {
 			go func() {
 				answer := map[string]any{"t": t, "id": c.ID}
 				var err error
-				if t == "background" {
-					answer["src"], err = drawer.Picture(background.Ask{Choice: choice, W: c.W, H: c.H, Dark: c.Dark, Show: c.Show}, now)
-				} else {
+				ask := background.Ask{Choice: choice, W: c.W, H: c.H, Dark: c.Dark, Show: c.Show}
+				switch t {
+				case "background":
+					answer["src"], err = drawer.Picture(ask, now)
+				case "backgroundMoves":
+					answer["seconds"] = background.PlaySeconds
+					if a.System.SavingPower() {
+						ask.Choice.Moving = false
+					}
+					answer["moves"], err = background.Moves(ask, c.From, now)
+				default:
+					answer["saving"] = a.System.SavingPower()
 					answer["scenes"], answer["sets"], err = background.Choices(choice, c.Dark, c.Round, c.W, c.H)
 				}
 				if err != nil {

@@ -55,6 +55,9 @@ func (s *System) cancelPerson(id int32) { C.pb_system_cancel_person(C.int32_t(id
 // CanVerifyPerson: the Mac has its sheet.
 func (s *System) CanVerifyPerson() bool { return true }
 
+// SavingPower: the Mac's Low Power Mode.
+func (s *System) SavingPower() bool { return C.pb_system_saving_power() != 0 }
+
 // CanUseSecurityKey: any app on the Mac can.
 func (s *System) CanUseSecurityKey() bool { return true }
 

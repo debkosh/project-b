@@ -46,6 +46,11 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
         set(v) { field = v; card?.visibility = if (v) INVISIBLE else VISIBLE }
     private var card: View? = null
 
+    /** Where what holds words is, in this view: what moves over the scene keeps clear of it. */
+    fun cardAt(): android.graphics.Rect? = card?.takeIf { it.visibility == VISIBLE && it.width > 0 }?.let { c ->
+        android.graphics.Rect(0, 0, c.width, c.height).also { offsetDescendantRectToMyCoords(c, it) }
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         on.sized()

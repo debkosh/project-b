@@ -18,9 +18,14 @@ function ask(t, request) {
 // The answer's src is its address, '' for none.
 export const askPicture = (request) => ask('background', request);
 
-// askChoices asks what the panel offers: scenes, each {id, name, sky, thumb, parts}, a part
-// {label, own, shown}; and sets, each {colours, strong, shown}. w × h is a thumbnail's size.
+// askChoices asks what the panel offers: scenes, each {id, name, sky, moves, thumb, parts}, a
+// part {label, own, shown}; and sets, each {colours, strong, shown}. w × h is a thumbnail's size.
 export const askChoices = (request) => ask('backgroundChoices', request);
+
+// askMoves asks for what moves over that picture, from is how many seconds the scene has moved
+// before. The answer is seconds, how long it plays, and moves, each {src, wide, high, stay,
+// frames} (core/background/moves.go), none while Movement is off.
+export const askMoves = (request) => ask('backgroundMoves', request);
 
 export function takeBackground(m) {
   asked.get(m.id)?.(m);

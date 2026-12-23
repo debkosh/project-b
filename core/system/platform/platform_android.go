@@ -11,6 +11,7 @@ static inline void call_scan_code(const PBSystemCalls* c, int32_t id, const char
 static inline void call_scan_codes(const PBSystemCalls* c, const char* look) { c->scan_codes(look); }
 static inline void call_ask_bluetooth(const PBSystemCalls* c, int32_t id) { c->ask_bluetooth(id); }
 static inline char* call_process_ends(const PBSystemCalls* c) { return c->process_ends(); }
+static inline int32_t call_saving_power(const PBSystemCalls* c) { return c->saving_power(); }
 static inline void call_relaunch_after_quit(const PBSystemCalls* c) { c->relaunch_after_quit(); }
 */
 import "C"
@@ -78,6 +79,9 @@ func (s *System) cancelPerson(id int32) { C.call_cancel_person(calls.Load(), C.i
 
 // CanVerifyPerson: a phone has BiometricPrompt.
 func (s *System) CanVerifyPerson() bool { return true }
+
+// SavingPower: Android's Battery Saver.
+func (s *System) SavingPower() bool { return C.call_saving_power(calls.Load()) != 0 }
 
 // CanUseSecurityKey: not on Android (docs/passkeys.md, Limitations).
 func (s *System) CanUseSecurityKey() bool { return false }

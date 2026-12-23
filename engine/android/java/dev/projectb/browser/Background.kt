@@ -1,5 +1,9 @@
 package dev.projectb.browser
 
+import android.animation.Keyframe
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -12,6 +16,7 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
@@ -21,8 +26,10 @@ import android.util.Base64
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -46,7 +53,7 @@ import kotlin.math.sin
  * or the size changes and every five minutes while the page shows. Hidden, nothing runs.
  * turned is called when a scene comes or goes, as the page lays itself out differently.
  */
-class Background(private val page: View, private val send: (JSONObject) -> Unit, private val turned: () -> Unit) {
+class Background(private val page: ViewGroup, private val card: () -> Rect?, private val send: (JSONObject) -> Unit, private val turned: () -> Unit) {
     /** The person's choice, Go's pref background. */
     var choice = JSONObject()
         set(v) { if (v.toString() != field.toString()) { field = v; draw() } }
@@ -73,7 +80,7 @@ class Background(private val page: View, private val send: (JSONObject) -> Unit,
     fun visible(now: Boolean) {
         visible = now
         page.removeCallbacks(later)
-        if (now) draw()
+        if (now) draw() else moves?.rest()
     }
 
     fun tryOut(next: JSONObject?, show: String = "", draft: Boolean = false) {
@@ -89,6 +96,7 @@ class Background(private val page: View, private val send: (JSONObject) -> Unit,
         page.removeCallbacks(later)
         if (!on) {
             shown = ""
+            still()
             return
         }
         if (busy) { again = true; return }
@@ -97,6 +105,8 @@ class Background(private val page: View, private val send: (JSONObject) -> Unit,
         val h = (page.height * scale).roundToInt()
         if (!visible || w == 0 || h == 0) return
         busy = true
+        ask = JSONObject().put("w", w).put("h", h).put("dark", dark).put("show", show).put("choice", JSONObject((tried ?: choice).toString()))
+        if (ask.toString() != moved) still()
         send(JSONObject().put("t", "background").put("id", ++asked).put("w", w).put("h", h)
             .put("dark", dark).put("show", show).put("choice", tried ?: choice))
     }
@@ -121,8 +131,45 @@ class Background(private val page: View, private val send: (JSONObject) -> Unit,
         if (again) {
             again = false
             draw()
-        } else if (visible && on) page.postDelayed(later, 5 * 60 * 1000L)
+            return
+        }
+        move()
+        if (visible && on) page.postDelayed(later, 5 * 60 * 1000L)
     }
+
+    // What moves over the picture (Moves), and what it was asked for with: it plays once for each.
+    private var moves: Moves? = null
+    private var ask = JSONObject()
+    private var moved = ""
+    private var movesAsked = 0
+
+    private fun still() {
+        moves?.stop()
+        moves = null
+        moved = ""
+    }
+
+    private fun move() {
+        val key = ask.toString()
+        if (!on || !visible || key == moved) return
+        still()
+        moved = key
+        val c = ask.getJSONObject("choice")
+        // Animators are off where the system is asked to remove animations.
+        if (!c.optBoolean("moving") || draft || !ValueAnimator.areAnimatorsEnabled()) return
+        send(JSONObject(key).put("t", "backgroundMoves").put("id", ++movesAsked).put("from", Moves.times[c.optString("scene")] ?: 0.0))
+    }
+
+    /** Go's answer to that. */
+    fun takeMoves(m: JSONObject) {
+        val list = m.optJSONArray("moves") ?: return
+        if (m.optInt("id") != movesAsked || moved.isEmpty() || !visible || list.length() == 0) return
+        moves?.stop()
+        moves = Moves(page, card(), ask.getJSONObject("choice").optString("scene"), list, m.optDouble("seconds", 12.0))
+    }
+
+    /** A letter typed in the address: they rest. */
+    fun typed() { moves?.rest() }
 
     /** What the panel offers for a choice, its thumbnails w × h pixels. */
     fun choices(choice: JSONObject, round: Int, w: Int, h: Int, then: (JSONObject) -> Unit) {
@@ -147,6 +194,84 @@ class Background(private val page: View, private val send: (JSONObject) -> Unit,
             val bytes = Base64.decode(src.substring(src.indexOf(',') + 1), Base64.DEFAULT)
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
         } catch (e: IllegalArgumentException) { null }
+    }
+}
+
+/**
+ * What moves over the scene, as the web shells' ui/backgroundMoves.js: small see-through pictures
+ * from Go, each a view of the page's overlay that slides, turns and fades for a few seconds, then
+ * rests. Nothing else is drawn again, and they keep clear of the card. The next new tab goes on
+ * from where they were.
+ */
+private class Moves(private val page: ViewGroup, card: Rect?, private val scene: String, list: JSONArray, private val seconds: Double) {
+    private class Piece(val view: View, val stay: Boolean, val run: ObjectAnimator)
+
+    private val layer = object : FrameLayout(page.context) {
+        override fun dispatchDraw(canvas: Canvas) {
+            if (card != null) canvas.clipOutRect(card)
+            super.dispatchDraw(canvas)
+        }
+    }
+    private val from = times[scene] ?: 0.0
+    private var over = false
+    private val pieces: List<Piece>
+
+    init {
+        pieces = (0 until list.length()).mapNotNull { i ->
+            val m = list.getJSONObject(i)
+            val picture = Background.decode(m.optString("src")) ?: return@mapNotNull null
+            val v = ImageView(page.context).apply { setImageBitmap(picture); scaleType = ImageView.ScaleType.FIT_XY }
+            layer.addView(v, FrameLayout.LayoutParams(m.getDouble("wide").roundToInt().coerceAtLeast(1), m.getDouble("high").roundToInt().coerceAtLeast(1)))
+            val frames = m.getJSONArray("frames")
+            val holders = listOf(View.TRANSLATION_X, View.TRANSLATION_Y, View.ROTATION, View.SCALE_Y, View.ALPHA).mapIndexed { k, property ->
+                val keys = (0 until frames.length()).map { f ->
+                    val a = frames.getJSONArray(f)
+                    Keyframe.ofFloat(a.getDouble(0).toFloat(), a.getDouble(k + 1).toFloat())
+                }
+                PropertyValuesHolder.ofKeyframe(property, *keys.toTypedArray())
+            }
+            Piece(v, m.optBoolean("stay"), ObjectAnimator.ofPropertyValuesHolder(v, *holders.toTypedArray()).apply {
+                duration = (seconds * 1000).toLong()
+                interpolator = LinearInterpolator()
+            })
+        }
+        // An overlay lays nothing out itself.
+        layer.measure(View.MeasureSpec.makeMeasureSpec(page.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(page.height, View.MeasureSpec.EXACTLY))
+        layer.layout(0, 0, page.width, page.height)
+        page.overlay.add(layer)
+        // They lie on the still picture, not on what scrolls over it.
+        page.setOnScrollChangeListener { _, _, _, _, _ -> stop() }
+        for (p in pieces) p.run.start()
+    }
+
+    /** Stops them where they are: those that may stay do, the others fade. */
+    fun rest() {
+        if (over) return
+        over = true
+        val t = (pieces.firstOrNull()?.run?.currentPlayTime ?: 0L) / 1000.0
+        times[scene] = from + own(min(t, seconds))
+        for (p in pieces) {
+            p.run.pause()
+            if (!p.stay) p.view.animate().alpha(0f).setDuration(400)
+        }
+    }
+
+    fun stop() {
+        rest()
+        page.setOnScrollChangeListener(null)
+        for (p in pieces) {
+            p.view.animate().cancel()
+            p.run.cancel()
+        }
+        page.overlay.remove(layer)
+    }
+
+    // Over the last two seconds of a play the scene's own time slows to a stop, as sature's does.
+    private fun own(t: Double) = t - max(0.0, t - (seconds - 2)).pow(2) / 4
+
+    companion object {
+        /** How long each scene has moved, by its id, so far. */
+        val times = HashMap<String, Double>()
     }
 }
 
@@ -249,6 +374,7 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
     private val time = seek(95) { choice.put("hour", it / 4.0); show = ""; back.tryOut(choice, show, true); words() }
     private val moon = seek(99) { choice.put("phase", it / 100.0); show = "phase"; back.tryOut(choice, show, true); words() }
     private val followRow: View
+    private val moving = Switch(context)
     private val timeRow = labelled("Time", time)
     private val moonRow = labelled("Moon phase", moon)
     private var centred = false
@@ -281,27 +407,35 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
         }, square(48))
         c.addView(setsRow, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        follow.thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(palette.accentFill, palette.muted))
-        follow.trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(palette.accentSoft, palette.line))
-        follow.text = "Sun and moon follow the time"
-        follow.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f)
-        follow.setTextColor(palette.text)
-        follow.minHeight = follow.dp(48)
-        follow.setPadding(follow.dp(16), 0, follow.dp(16), 0)
-        follow.setOnCheckedChangeListener { _, on -> if (!filling) hold(!on) }
+        toggle(follow, "Sun and moon follow the time") { hold(!it) }
         followRow = follow
         c.addView(followRow, LinearLayout.LayoutParams(MATCH, WRAP))
         c.addView(timeRow, LinearLayout.LayoutParams(MATCH, WRAP))
         c.addView(moonRow, LinearLayout.LayoutParams(MATCH, WRAP))
+        // Where the system removes animations nothing moves, and the row says why.
+        moving.isEnabled = ValueAnimator.areAnimatorsEnabled()
+        toggle(moving, "Movement") { choice.put("moving", it); keep() }
+        c.addView(moving, LinearLayout.LayoutParams(MATCH, WRAP))
 
         sheet.content.addView(ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(c) }, LinearLayout.LayoutParams(MATCH, WRAP))
         // The page shows whole behind it, not dimmed.
         sheet.setBackgroundColor(Color.TRANSPARENT)
-        for (v in listOf(parts, hueRow, setsRow, followRow, timeRow, moonRow)) v.visibility = View.GONE
+        for (v in listOf(parts, hueRow, setsRow, followRow, timeRow, moonRow, moving)) v.visibility = View.GONE
         offer()
     }
 
     private fun row() = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    private fun toggle(s: Switch, name: String, turned: (Boolean) -> Unit) {
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        s.thumbTintList = android.content.res.ColorStateList(states, intArrayOf(palette.accentFill, palette.muted))
+        s.trackTintList = android.content.res.ColorStateList(states, intArrayOf(palette.accentSoft, palette.line))
+        s.text = name
+        s.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f)
+        s.setTextColor(palette.text)
+        s.minHeight = s.dp(48)
+        s.setPadding(s.dp(16), 0, s.dp(16), 0)
+        s.setOnCheckedChangeListener { _, on -> if (!filling) turned(on) }
+    }
     private fun square(size: Int) = LinearLayout.LayoutParams(sheet.dp(size), sheet.dp(size))
 
     private fun labelled(name: String, bar: SeekBar): View = row().apply {
@@ -346,6 +480,8 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
         back.choices(choice, round, sheet.dp(88), sheet.dp(66)) { m ->
             scenes = m.optJSONArray("scenes").objects()
             sets = m.optJSONArray("sets").objects()
+            // Battery Saver turns animators off too, so it is asked first.
+            moving.text = if (m.optBoolean("saving")) "Movement, resting to save battery" else if (moving.isEnabled) "Movement" else "Movement, off as your system removes animations"
             fill()
         }
     }
@@ -456,6 +592,8 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
         val sky = s?.optBoolean("sky") == true
         followRow.visibility = if (sky) View.VISIBLE else View.GONE
         for (v in listOf(timeRow, moonRow)) v.visibility = if (sky && choice.optBoolean("held")) View.VISIBLE else View.GONE
+        moving.visibility = if (s?.optBoolean("moves") == true) View.VISIBLE else View.GONE
+        moving.isChecked = moving.isEnabled && choice.optBoolean("moving")
         if (s != null) fillScene(s)
         filling = false
     }
