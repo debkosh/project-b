@@ -45,8 +45,16 @@ By the orchestrator, 2026-12-23, as defaults the owner can change:
 2. Only leaving the tab floats it, not minimising the window or another app covering it.
 3. Closing the floating video pauses it.
 
-The look (the window's buttons, where the sound mark sits) is not agreed yet: ux reviews the
-mocks, then the owner sees them.
+The look is not agreed yet: ux reviewed the mocks on 2026-12-23 and the owner sees them next.
+ux's picks:
+
+- **Sound mark:** before the close button, 16px in a 24px press area; muted is the same speaker
+  without its waves, one slash across it. A pinned or very narrow tab keeps its icon, with the
+  speaker as a 12px badge on it, which is no button: the tab's menu mutes it.
+- **The window:** play or pause in the middle, on a disc with a thin white ring so it shows over
+  a dark video; close top left, Back to Tab top right, mute bottom right, a line to drag along
+  the bottom, none for a live stream. Every button has a tip, the same words as its accessible
+  name.
 
 ## When a video floats
 
