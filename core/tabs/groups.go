@@ -189,8 +189,15 @@ func (m *Manager) Ungroup(group string) {
 
 // CloseGroup closes a group's tabs.
 func (m *Manager) CloseGroup(group string) {
-	if g, _ := m.group(group); g != nil {
-		for _, id := range slices.Clone(g.Tabs) {
+	if g, win := m.group(group); g != nil {
+		tabs := slices.Clone(g.Tabs)
+		// What is after the group takes over at once, not each of its tabs in turn.
+		if slices.Contains(tabs, win.active) {
+			if next := m.neighbour(tabs[len(tabs)-1], tabs...); next != 0 {
+				m.Activate(next)
+			}
+		}
+		for _, id := range tabs {
 			m.Close(id)
 		}
 	}

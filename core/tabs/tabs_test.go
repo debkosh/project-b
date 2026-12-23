@@ -956,3 +956,65 @@ func TestALinkThatStartsTheAppGoesToNewTabsEndOnceTheShellSays(t *testing.T) {
 		}
 	}
 }
+
+// Closing the active tab stays in its workspace while that has another tab in the window,
+// whatever lies between them in the list; with none left there, one in another window or not,
+// the next tab in any takes over.
+func TestClosingATabStaysInItsWorkspace(t *testing.T) {
+	m := withPins()
+	page := func(w engine.WindowID, workspace string) engine.TabID {
+		return m.Add(w, workspace, "https://p.test/", true)
+	}
+	pin := page(1, "")
+	m.Bind(pin, "p1")
+	w1, a, w2, b, w3 := page(1, work), page(1, ""), page(1, work), page(1, ""), page(1, work)
+	page(2, "")
+	for _, c := range []struct {
+		what        string
+		close, want engine.TabID
+	}{
+		{"the pinned tab", pin, a},
+		{"its right one is past another workspace's", a, b},
+		{"the last in the list", w3, w2},
+		{"the workspace's last tab here, with one in window 2", b, w2},
+		{"and one from the end", w2, w1},
+	} {
+		// Gone to from another tab, as one just opened goes back to the tab before it.
+		m.Activate(w1)
+		m.Activate(c.close)
+		m.Close(c.close)
+		if m.ActiveIn(1) != c.want {
+			t.Fatalf("%s: closed %d, active %d, want %d", c.what, c.close, m.ActiveIn(1), c.want)
+		}
+	}
+}
+
+// Next is what people see: in a folder its own order, wherever its tabs are in the window's,
+// then what is after the folder. Closing a whole folder goes to what is after it too.
+func TestClosingATabFollowsTheOrderAFolderShows(t *testing.T) {
+	m := withPins()
+	page := func(workspace string) engine.TabID { return m.Add(1, workspace, "https://p.test/", true) }
+	a, b, w, c, d, e := page(""), page(""), page(work), page(""), page(""), page("")
+	g := m.CreateGroup([]engine.TabID{a, b}, "", "")
+	// Added by hand, d is in the folder and still far down the window's list: a b d | c e.
+	m.AddToGroup(d, g)
+	closing := func(what string, id, want engine.TabID) {
+		t.Helper()
+		m.Activate(w)
+		m.Activate(id)
+		m.Close(id)
+		if m.ActiveIn(1) != want {
+			t.Fatalf("%s: active %d, want %d", what, m.ActiveIn(1), want)
+		}
+	}
+	closing("inside the folder", b, d)
+	closing("the folder's last", d, c)
+	b = page("")
+	m.AddToGroup(b, g)
+	m.Activate(e)
+	m.Activate(a)
+	m.CloseGroup(g)
+	if m.ActiveIn(1) != c || len(m.AllIn(1)) != 3 {
+		t.Fatalf("the whole folder: active %d of %v, want %d", m.ActiveIn(1), order(m, 1), c)
+	}
+}
