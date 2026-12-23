@@ -6,7 +6,8 @@ tools/pack-test-extension.py fill, starts the app with that store as its store, 
 installs our test extension and uBlock Origin Lite from the store's page, as the Chrome
 Web Store's page installs, in a new profile, which has extensions on. Then it loads the test extension unpacked, pins and unpins,
 opens the popup, and starts the app again. Settings' Import brings a test home's Chrome
-extensions over from the same store, by id. With the Extensions flag turned off, nothing of extensions
+extensions over from the same store, by id. Newer
+versions come by themselves, and one that asks for more waits for a yes. With the Extensions flag turned off, nothing of extensions
 runs, and the Flags section's switch and Relaunch turn it on. Last, in an app started as it ships, it
 installs uBlock Origin Lite from the real chromewebstore.google.com. It needs the network,
 for that and for the ad host uBlock Origin Lite is seen blocking. Run it from the repo root:
@@ -191,9 +192,9 @@ def answer_prompt(app, yes=True):
     return text
 
 
-def install_from_store(app, extension):
+def install_from_store(app, extension, store=None):
     """Installs from the mock store's page, as a person does: its button, then yes."""
-    visit(app, STORE + "/")
+    visit(app, (store or STORE) + "/")
     item = f"li[data-id={extension}]"
     app.wait(f"!!document.querySelector({json.dumps(item)})", 20, page=True)
     drive_first_app.page_click(app, item + " button")
@@ -552,6 +553,86 @@ def internal_checks():
     app.close()
 
 
+def update_checks():
+    """An extension from the store is brought up to date soon after a start, with its pin and
+    what it stored kept, and the old version's folder gone. A version that asks for more is off
+    until the person allows it, over a start too. From a store of this part's own, so the
+    shared one keeps its 1.0."""
+    folder = tempfile.mkdtemp(prefix="pb-store-")
+
+    def release(*version):
+        subprocess.check_call([sys.executable, os.path.join(ROOT, "tools/pack-test-extension.py"), *version, "--store", folder], stdout=subprocess.DEVNULL)
+
+    release("1.0")
+    store, address = start_store(folder)
+    try:
+        ours = [f"--apps-gallery-url={address}", f"--apps-gallery-download-url={address}/download/%s"]
+        profile = new_profile()
+        versions = lambda: sorted(os.listdir(os.path.join(profile, "chromium", "Extensions", TEST_ID)))
+        version = "document.querySelector('.pbx-extension .secondary')?.textContent||''"
+
+        app = App(profile, ours)
+        install_from_store(app, TEST_ID, address)
+        pin(app, TEST_NAME, True)
+        before = pages_seen(app)
+        app.close()
+
+        release("1.1")
+        app = App(profile, ours)
+        open_extension_settings(app)
+        settings_wait(app, f"({version}).startsWith('1.1')", 60)
+        check("soon after a start the store's newer version is installed", True)
+        close_settings(app)
+        check("it is on, its pin kept", app.js("document.querySelectorAll('.pbx-action').length") == 1)
+        after = pages_seen(app)
+        check("and what it stored", after > before, (before, after))
+        deadline = time.time() + 10
+        while len(versions()) > 1 and time.time() < deadline:
+            time.sleep(0.2)
+        check("the old version's folder is gone", len(versions()) == 1 and versions()[0].startswith("1.1"), versions())
+        app.close()
+
+        release("1.2", "nativeMessaging")
+        app = App(profile, ours)
+        waiting = "[aria-label='Extensions, 1 is waiting for you']"
+        app.wait(f"!!document.querySelector({json.dumps(waiting)})", 60)
+        check("a version that asks for more calls the person to the Extensions button", True)
+        check("and is off, its button gone", app.js("document.querySelectorAll('.pbx-action').length") == 0)
+        app.close()
+
+        app = App(profile, ours)
+        app.wait(f"!!document.querySelector({json.dumps(waiting)})", 10)
+        check("a start later it still waits", True)
+
+        # Settings has the keyboard when its switch asks, and the question takes it.
+        click(app, waiting)
+        app.wait("!!document.querySelector('.pbx-menu')")
+        menu_click(app, ".pbx-manage")
+        settings_wait(app, "!!document.querySelector('.pbx-extension input[role=switch]')", 30)
+        settings_click(app, ".pbx-extension input[role=switch]")
+        app.wait("!!document.querySelector('.pbx-prompt')")
+        check("asked from Settings, the question is there once", settings(app, "document.querySelectorAll('dialog').length") == 0)
+        app.wait("document.hasFocus()&&document.activeElement.textContent.trim()==='Keep off'&&document.activeElement.matches(':focus-visible')")
+        app.cmd("key", "escape")
+        app.wait("!document.querySelector('.pbx-prompt')")
+        settings_wait(app, "document.hasFocus()", 5)
+        check("Escape closes it alone, and Settings has the keyboard back", settings(app, "!document.querySelector('.pbx-extension input[role=switch]').checked"))
+        close_settings(app)
+
+        click(app, waiting)
+        app.wait("!!document.querySelector('.pbx-asking')")
+        menu_click(app, ".pbx-asking")
+        said = answer_prompt(app)
+        check("the question has only what is new", "nativeMessaging" in said and "storage" not in said and "all_urls" not in said, said)
+        app.wait("document.querySelectorAll('.pbx-action').length===1", 20)
+        check("allowed, it is on again", app.js(HAS_BUTTON))
+        last = pages_seen(app)
+        check("and runs, with what it stored", last > after, (after, last))
+        app.close()
+    finally:
+        store.terminate()
+
+
 def flag_off_checks():
     """The same build with the Extensions flag turned off: the code is there and none of it runs."""
     profile = new_profile(extensions=False)
@@ -721,6 +802,21 @@ def click_store_button(app, kind):
     app.cmd("click", px + x, py + y)
 
 
+def start_store(folder):
+    """Starts the mock store on a folder, and returns it and its address. It listens on a port
+    of its own and says where once it does. On a fixed port, a second run at once, in this
+    checkout or another, found the first's store there and used it, until the first ended and
+    took its store with it."""
+    # Built first, so the process started is the store itself and stops when told to.
+    store_bin = os.path.join(ROOT, "build/e2e/extstore")
+    subprocess.check_call(["go", "build", "-o", store_bin, "./cmd/extstore"], cwd=os.path.join(ROOT, "core"))
+    store = subprocess.Popen([store_bin, "-dir", folder, "-addr", "127.0.0.1:0"], stdout=subprocess.PIPE, text=True)
+    listening = store.stdout.readline()
+    if " at http://" not in listening:
+        sys.exit("the mock store didn't start")
+    return store, listening.split(" at ")[1].strip().rstrip("/")
+
+
 if __name__ == "__main__":
     os.makedirs(drive_first_app.OUT, exist_ok=True)
     if not os.path.exists(os.path.join(STORE_DIR, "catalogue.json")):
@@ -732,23 +828,13 @@ if __name__ == "__main__":
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Pages)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     PAGE = f"http://127.0.0.1:{server.server_port}/"
-    # Built first, so the process started is the store itself and stops when told to.
-    store_bin = os.path.join(ROOT, "build/e2e/extstore")
-    subprocess.check_call(["go", "build", "-o", store_bin, "./cmd/extstore"], cwd=os.path.join(ROOT, "core"))
-    # The store listens on a port of its own and says where once it does. On a fixed port, a
-    # second run at once, in this checkout or another, found the first's store there and used
-    # it, until the first ended and took its store with it.
-    store = subprocess.Popen([store_bin, "-dir", STORE_DIR, "-addr", "127.0.0.1:0"], stdout=subprocess.PIPE, text=True)
-    listening = store.stdout.readline()
-    if " at http://" not in listening:
-        sys.exit("the mock store didn't start")
-    STORE = listening.split(" at ")[1].strip().rstrip("/")
+    store, STORE = start_store(STORE_DIR)
     # What makes the mock store the browser's store: its page gets the store's API, and
     # packages are fetched from it.
     MOCK_STORE = [f"--apps-gallery-url={STORE}", f"--apps-gallery-download-url={STORE}/download/%s"]
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, internal_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, workspace_checks, internal_checks, update_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         run_parts([p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])])
     finally:
         store.terminate()
