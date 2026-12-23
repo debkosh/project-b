@@ -6,8 +6,8 @@ kept simple. Nothing of Arc's name, icons or assets is used.
 
 ## What it is
 
-- **One sidebar on the left, the page a card in the frame.** The frame is one flat tone of
-  the Space's colour (`tokens.js`), the page inset 8px with 8px corners, a hairline round
+- **One sidebar on the left, the page a card in the frame.** The frame is one flat, soft
+  tint of the Space's colour (`tokens.js`), the page inset 8px with 8px corners, a hairline round
   it. Radii are 4, 6 and 8. Light, dark or the system's, from the one theme pref.
 - **The sidebar, top to bottom:** the window's buttons, Hide Sidebar, Back, Forward,
   Reload; the address (a button that opens the Command Bar on it) and Copy Address; the
