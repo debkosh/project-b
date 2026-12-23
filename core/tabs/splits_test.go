@@ -120,6 +120,13 @@ func TestClosingAPaneGivesItsRoomToTheOneBeside(t *testing.T) {
 	m.Activate(4)
 	m.Close(5)
 	expect(t, m, "one out of sight", "", "2 4", 4)
+	// A close that goes back to the tab used before still keeps to the split.
+	m, _ = five(t)
+	m.SplitTab(2, 1, Right)
+	m.Activate(4)
+	m.Activate(2)
+	m.CloseToRecent(2)
+	expect(t, m, "to the recent one: 1, not 4", "", "1 3 4 5", 1)
 	// One taken out of three, its room to the one before it.
 	m, _ = five(t)
 	m.SplitTab(2, 1, Right)
@@ -128,6 +135,23 @@ func TestClosingAPaneGivesItsRoomToTheOneBeside(t *testing.T) {
 	expect(t, m, "taken out", "(1:0.75 3:0.25)", "1 3 2 4 5", 3)
 	m.Unsplit(1)
 	expect(t, m, "the first, to after it", "", "3 1 2 4 5", 3)
+}
+
+// Closed from behind, a page of a split that asks whether to leave brings its split forward;
+// once it goes, the tab the person was in shows again, in the split or out of it.
+func TestAPageOfASplitThatAsksGoesBackToWhereThePersonWas(t *testing.T) {
+	for _, was := range []engine.TabID{5, 1} {
+		m, e := five(t)
+		m.SplitTab(2, 1, Right)
+		m.SplitTab(3, 2, Bottom)
+		m.Activate(was)
+		e.unload = []engine.TabID{2}
+		m.AskToClose(2, false)
+		m.ShowAsking(2)
+		expect(t, m, "asked", "(1:0.5 [2:0.5 3:0.5]:0.5)", "1 2 3 4 5", 2)
+		m.HandleCloseRequested(2)
+		expect(t, m, "gone", "(1:0.5 3:0.5)", "1 3 4 5", was)
+	}
 }
 
 func TestNoTabLandsInsideASplit(t *testing.T) {
