@@ -34,12 +34,22 @@ type Closed struct {
 const ClosedLimit = 25
 
 // Window is one window: where it was on screen, its tabs in order, the index of the active
-// one, and its tab groups.
+// one, its tab groups and its splits.
 type Window struct {
 	Bounds engine.Rect `json:"bounds"`
 	Tabs   []Tab       `json:"tabs"`
 	Active int         `json:"active"`
 	Groups []Group     `json:"groups,omitempty"`
+	Splits []*Node     `json:"splits,omitempty"`
+}
+
+// Node is part of a split: a pane, showing the window's tab at index Tab, or a row or a
+// column of Parts with their shares of the room, as tabs.Node is with ids.
+type Node struct {
+	Tab   int       `json:"tab"`
+	Dir   string    `json:"dir,omitempty"`
+	Parts []*Node   `json:"parts,omitempty"`
+	Sizes []float64 `json:"sizes,omitempty"`
 }
 
 // Tab is one tab: its address, title and workspace, and its group's id, "" for none.

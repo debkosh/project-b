@@ -1,6 +1,7 @@
 # Split view and tab dragging
 
-Status: a proposal, 2026-12-23. Nothing here is built. The look is being drawn separately.
+Status, 2026-12-23: Go's model, its messages and the session are built. The engine's resize, the
+drag and the shells' UI are not.
 
 The owner, 2026-12-23: "We should be able to drag a tab into another to plit it.. in standard
 and curve both... Can since we can easily support multiple splits we should do that too".
@@ -44,14 +45,17 @@ belongs to Chrome's tab strip, which this app doesn't have.
   each other in the window's order, in the order they lie on screen, so Cmd+1 to 9 and the
   next and previous tab keys follow what is seen.
 - A pinned tab is in no split. Pinning a tab takes it out.
-- A split moves as one: in the order, into a group, to another workspace or window. Dragging
-  one tab out of it leaves the rest.
+- One of our pages, such as Settings, can be in a split that is in no group.
+- A tab dropped into a split comes to the split's place in the order.
+- A split moves as one in the order (`moveSplit`) and into or out of a group. One tab moved
+  out of it leaves the rest.
+- Go puts a split's tabs back together after every change of the list, so a new tab, or one a
+  link opens, never lands between them: it comes after.
 - Closing a tab gives its room to the pane beside it, which becomes active if it was.
 - The active tab says which split shows. A window can have any number of splits.
 
-**Messages** (names to settle): `splitTab {id, with, side}`, `side` being left, right, top or
-bottom; `newTab` with `splitWith` and `side`; `sizeSplit {split, root}` once a divider is let
-go; `unsplitTab {id}`; `endSplit {split}`.
+**Messages:** `splitTab`, `newTab` with `splitWith`, `sizeSplit`, `unsplitTab`, `endSplit` and
+`moveSplit`, in [shells.md](shells.md). A kept split loads all its tabs as it first shows.
 
 **What stays the shell's:** gaps, title bars, the drop marks, and whether there is room. Go
 doesn't know the panes' pixels, so the smallest pane (240 by 160, as Terminal has it) and the
@@ -59,7 +63,7 @@ drop areas' geometry are one shared file in `shell/src/sdk`. That size replaces 
 of four.
 
 **Terminal** can move onto this later and drop most of `panes.js`. That changes the owner's
-decision of 2026-11-14 that its splits are tab groups, so it waits for his word.
+decision of 2026-11-14 that its splits are tab groups, so it stays as it is (the orchestrator, 2026-12-23).
 
 ## What the engine needs
 
@@ -91,21 +95,33 @@ the version is pinned. A spike checks it under our pages' strict content policy.
 - `@atlaskit/pragmatic-drag-and-drop`: well kept, but on the browser's own drag and drop.
 - `sortablejs`, `svelte-dnd-action`: sorting lists; no drop onto the sides of a page.
 
+**The flow** is the owner's, 2026-12-23: "We need to support drag into the page only... They
+drap hover over a tab and that makes that tab active then they drop inside the page where we
+should overlay boxes where the splita would drop". So the list makes no splits. Resting on a tab
+for 600 ms makes it active; over a page, boxes show where the split would land, each pane having
+its own. Cancelled, or with a drop that does nothing, the tab active before is active again.
+
+He agreed the pictures the same day ("Yes a is good"): one row a split in the list, with a small
+drawing of how it lies. The left and right boxes are 30% of a pane's width, above and below share
+the middle; a side is offered only where both halves keep 240 by 160. The active page has the
+accent ring, no title bars.
+
 **What a drop does**
 
 | Let go on | Does | Standard | Curve |
 |---|---|---|---|
 | A page's left, right, top or bottom | Splits that pane that way | new | new |
-| The middle of a tab's row | Splits with that tab, side by side | new | new |
 | Between two rows | Reorders | has it | new |
 | A folder or group | Joins it | by its neighbours only | new |
-| A Space | Moves there | not planned | new, see below |
+| A Space, or a page in another workspace | Opens again there, see below | new | new |
 | Outside the window | A window of its own | has it | new |
 
 **Moving a tab between Spaces is not only a drag.** A workspace has its own cookies and storage
 and the engine fixes it when a tab is made. So the address has to open in a new tab there and
 the old one close: signed out if that Space isn't signed in, and with its history and anything
-typed lost.
+typed lost. The drop is allowed and the tab in hand says "Reopen in Work" (the orchestrator and
+ux, 2026-12-23; the owner may overrule it). It asks first only if something typed would be lost,
+and the old tab goes to Recently Closed, which keeps its address and title but not its history.
 
 Workspaces that share their storage, as those brought from one Arc profile do, are the exception:
 the tab moves as it is, with no reload. Go decides when the drop arrives (`Workspaces.StorageOf`),
@@ -127,7 +143,7 @@ branch `pin-folders`.
 
 ## Order of work
 
-1. Go's model, its messages, the session, the mock and tests. No look needed.
+1. Go's model, its messages, the session and tests. Done.
 2. The engine's live resize on Mac and Linux, and the drag spike.
 3. Curve moves to Go's splits, with nothing new to see.
 4. Once the look is agreed: splits in Standard, then dragging in both.

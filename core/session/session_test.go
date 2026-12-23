@@ -19,7 +19,8 @@ func TestKeepsTheSessionAcrossManagersAndWritesOnlyChanges(t *testing.T) {
 	}
 	s := Session{Windows: []Window{{Bounds: engine.Rect{X: 10, Y: 20, W: 800, H: 600}, Active: 1,
 		Tabs:   []Tab{{URL: "https://a.test/", Title: "A", Workspace: ""}, {URL: "https://b.test/", Workspace: "w1", Group: "g1"}},
-		Groups: []Group{{ID: "g1", Name: "Work", Color: "#3470d0"}}}}}
+		Groups: []Group{{ID: "g1", Name: "Work", Color: "#3470d0"}},
+		Splits: []*Node{{Dir: "row", Parts: []*Node{{Tab: 0}, {Tab: 1}}, Sizes: []float64{0.25, 0.75}}}}}}
 	m.Save(s)
 	m.Close()
 	path := filepath.Join(dir, "session.json")

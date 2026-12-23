@@ -2033,6 +2033,48 @@ func TestGroupsThroughTheShell(t *testing.T) {
 	})
 }
 
+// A split is Go's (docs/split-view.md): a shell makes, sizes and ends one, every shell hears
+// of it with the tabs, and it comes back after a restart.
+func TestSplitsThroughTheShellAndARestart(t *testing.T) {
+	dir := t.TempDir()
+	r := start(t, dir)
+	r.visit("https://a.test/")
+	root := func(m map[string]any) map[string]any {
+		s, _ := m["splits"].([]any)
+		if len(s) != 1 {
+			return nil
+		}
+		return s[0].(map[string]any)["root"].(map[string]any)
+	}
+	lies := func(m map[string]any, dir string, first float64) bool {
+		n := root(m)
+		return n != nil && n["dir"] == dir && n["sizes"].([]any)[0].(float64) == first
+	}
+	r.shell(`{"t":"newTab","splitWith":1,"side":"right","text":"https://b.test/"}`)
+	m := r.waitFor(func(m map[string]any) bool { return m["t"] == "tabs" && lies(m, "row", 0.5) })
+	parts := root(m)["parts"].([]any)
+	two := parts[1].(map[string]any)["tab"].(float64)
+	if parts[0].(map[string]any)["tab"].(float64) != 1 || m["active"].(float64) != two {
+		t.Fatalf("the split is %v, the active tab %v", parts, m["active"])
+	}
+	r.shell(fmt.Sprintf(`{"t":"splitTab","id":%v,"with":1,"side":"top"}`, two))
+	m = r.waitFor(func(m map[string]any) bool { return m["t"] == "tabs" && lies(m, "column", 0.5) })
+	id := m["splits"].([]any)[0].(map[string]any)["id"].(string)
+	r.shell(fmt.Sprintf(`{"t":"sizeSplit","split":%q,"root":{"dir":"column","parts":[{"tab":%v},{"tab":1}],"sizes":[0.25,0.75]}}`, id, two))
+	r.waitFor(func(m map[string]any) bool { return m["t"] == "tabs" && lies(m, "column", 0.25) })
+	r.stop()
+
+	r = start(t, dir)
+	defer r.stop()
+	m = r.waitFor(func(m map[string]any) bool { return m["t"] == "snapshot" && lies(m, "column", 0.25) })
+	id = m["splits"].([]any)[0].(map[string]any)["id"].(string)
+	r.shell(fmt.Sprintf(`{"t":"endSplit","split":%q}`, id))
+	r.waitFor(func(m map[string]any) bool {
+		s, _ := m["splits"].([]any)
+		return m["t"] == "tabs" && s != nil && len(s) == 0 && len(m["tabs"].([]any)) == 2
+	})
+}
+
 // What a shell saves for the profile reaches every window's shell, and comes back in the
 // snapshot after a restart.
 func TestProfileDataOutlivesARestart(t *testing.T) {

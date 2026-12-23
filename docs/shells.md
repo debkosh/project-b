@@ -8,10 +8,12 @@ the real app; "What the real app adds" lists the little the mock can't show.
 
 - The shell is only the representation of Go's data and the surface the user acts on.
 - There are several shells to choose from. The choice is per profile and switches live.
-- A shell may keep data only it understands, such as how it splits a window into panes.
+- A shell may keep data only it understands, such as how wide its sidebar is.
   It is kept per window. Changing shell loses it, and the next shell starts from Go's
   data alone.
-- A concept moves into Go only when every shell is expected to have it.
+- A concept moves into Go only when every shell is expected to have it. Splits moved on
+  2026-12-23, as the owner asked for them in Standard and Curve both
+  ([split-view.md](split-view.md)); Terminal's panes stay its own, as he decided on 2026-11-14.
 - Building a shell is friendly to its developer: it is written and tested on the mock
   engine, with no Chromium build.
 - **A shell is held to the messages on channel `shell` and to the rules in "What every
@@ -247,6 +249,10 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 - `groups` is each of the window's tab groups, `{id, name, color, collapsed, tabs}`, in the
   order they were made, `tabs` its tabs' ids in the group's own order
   ([groups.md](groups.md)).
+- `splits` is each of the window's splits, tabs whose pages show together, `{id, root}`, in
+  the order they were made. A node of `root` is a pane, `{tab}`, or `{dir, parts, sizes}`:
+  `dir` `row` or `column`, and each part's share of the room, adding up to 1. The active tab
+  says which split shows ([split-view.md](split-view.md)). It comes with `tabs` and `groups`.
 - `suggestions` has the `id` the shell asked with and `items`, each `{url, title}`.
 - `extensions` is `{installed, buttons, asking, popup, prompt, refused}`. `installed` is how many there are,
   those turned off too; `buttons` has those that are on;
@@ -265,7 +271,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `ready` | | Asks for the snapshot. Nothing reaches a shell before it |
 | `shown` | | The snapshot is drawn and the layout sent |
 | `layout` | `shell`, `controls`, `drag`, `tabs`, `viewW`, `viewH`, `frame` | The regions, the pages shown, and the band. Below. The SDK sends it |
-| `newTab` | `workspace`, optional: a workspace's id; or `groupWith`, a tab's id; optional `text`, `typed` and `background` | Opens a tab in this window and makes it active, in the workspace named, or without one in the active tab's, or the first in the list when the window has no tab. With `groupWith`, in that tab's workspace and group, starting a group of the two when it has none. With `text`, the tab goes there, an address or a search, and for one of our pages' addresses, such as `chrome://settings`, the window's tab of that page shows instead; with `background`, it opens behind the active tab, as a link opened in a new tab does; with `typed`, as `navigate` has it |
+| `newTab` | `workspace`, optional: a workspace's id; or `groupWith`, a tab's id; or `splitWith`, a tab's id, and `side`, as `splitTab` has it; optional `text`, `typed` and `background` | Opens a tab in this window and makes it active, in the workspace named, or without one in the active tab's, or the first in the list when the window has no tab. With `groupWith`, in that tab's workspace and group, starting a group of the two when it has none. With `text`, the tab goes there, an address or a search, and for one of our pages' addresses, such as `chrome://settings`, the window's tab of that page shows instead; with `background`, it opens behind the active tab, as a link opened in a new tab does; with `typed`, as `navigate` has it |
 | `newTabsAt` | `text`: `start` or `end` | Says which end of its list of tabs the shell has New Tab at, so where a new tab opens in this window (rule 38). A shell that doesn't say has it at the end; one says it each time it loads |
 | `createWorkspace` | `text`, `color` | Makes a workspace with that name and `#rrggbb` colour, at the end of the list |
 | `renameWorkspace` | `workspace`, `text` | Renames a workspace, by its id |
@@ -290,6 +296,10 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `answerLeaving` | `id`, `leave` | The answer to `state.leaving`: `leave` does what was asked, and without it nothing changes |
 | `moveGroup` | `group`, `id` | Moves a group's tabs together to just before tab `id`, or to the window's end for 0; a tab of another group stands for that whole group, so none is split |
 | `moveTab` | `id`, `index`, optional `window` | Moves a tab to `index` in its window's order, the place it has after the move, clamped; the active tab stays. Between two tabs of a group it joins the group, and out of its group's run it leaves it ([groups.md](groups.md)). With `window`, another window's id, it moves into that window at `index`, which it leaves if it was its last tab; an unknown window changes nothing. The standard shell's dragging sends it; a tab let go outside the window goes to a window of its own, by the Move Tab to New Window action. With pins: an unpinned tab stops after the pinned ones, and a pinned tab stays where it is, as pins keep their order; a pinned tab moved into a window that has a tab for its pin shows that tab instead ([windows.md](windows.md#pinned-tabs)) |
+| `splitTab` | `id`, `with`, `side`: `left`, `right`, `top` or `bottom` | Puts tab `id` in a pane at that side of tab `with`'s, in its split or a new one, out of any other, and makes it active. Nothing for a pinned tab, two workspaces, or a tab of ours beside a grouped one ([split-view.md](split-view.md)) |
+| `sizeSplit` | `split`, `root` | Gives a split the sizes in `root`, its own tree, once a divider is let go. A tree of other panes changes nothing |
+| `unsplitTab`, `endSplit` | `id`; or `split` | Takes a tab out of its split; or ends the split, its tabs staying |
+| `moveSplit` | `split`, `id` | Moves a split's tabs together to just before tab `id`, or to the window's end for 0, joining the group they land inside |
 | `closeTab` | `id`, optional `then` | Closes a tab. With no `id`, or 0, it is Close Tab: the active tab. Closing a window's last tab closes the window. With `then: "recent"` it closes the tab given or the active one, and when that was active the tab used just before it takes its place rather than its neighbour, as a new tab's does (rule 38) (Go keeps each window's tabs in the order they were last used) |
 | `activateTab` | `id` | Makes a tab the active one |
 | `navigate` | `text`; optional `typed` | Takes the active tab to an address or a search. One of our pages' addresses shows the window's tab of that page instead, and one of our tabs takes any other address to a new tab beside it. `typed`, sent by an address field for what was typed and entered, makes an address a typed one once it loads, which suggestions list first ([store.md](store.md#history)); a bookmark or a tile sends none |
