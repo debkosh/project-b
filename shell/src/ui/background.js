@@ -9,6 +9,7 @@ import { onChange, state } from '@/sdk/shell.js';
 import { askPicture, onWantPanel, takeWant } from '@/sdk/background.js';
 import { isDark, onSystemTheme } from '@/theme.js';
 import { openPanel } from './backgroundPanel.js';
+import { play, wantsStill } from './backgroundMoves.js';
 import './background.css';
 
 const step = 5 * 60 * 1000;
@@ -29,6 +30,19 @@ function make(el, { sheet = false, onopen = () => {} }) {
 
   const choice = () => trying?.choice || state.prefs.background;
 
+  // What moves over the picture, and what it was asked for with: it plays once for each.
+  let moving = { key: '', stop: null };
+  function still(key = '') {
+    moving.stop?.();
+    moving = { key, stop: null };
+  }
+  function move(ask) {
+    const key = JSON.stringify(ask);
+    if (key === moving.key) return;
+    still(key);
+    if (ask.choice.moving && !trying?.draft && !wantsStill()) moving.stop = play(el, page.host, ask);
+  }
+
   function wanted() {
     const r = el.getBoundingClientRect();
     // A draft follows a drag: half the size draws four times as fast.
@@ -46,11 +60,15 @@ function make(el, { sheet = false, onopen = () => {} }) {
     if (gone) return;
     const on = !!choice()?.scene;
     el.toggleAttribute('data-scene', on);
-    if (!on) return show('');
+    if (!on) {
+      still();
+      return show('');
+    }
     if (busy) return void (again = true);
     const ask = wanted();
     if (document.hidden || !ask.w || !ask.h) return;
     const key = JSON.stringify(ask);
+    if (key !== moving.key) still();
     if (!src && kept.key === key) show(kept.src);
     busy = true;
     const answer = await askPicture(ask);
@@ -65,6 +83,7 @@ function make(el, { sheet = false, onopen = () => {} }) {
     if (choice()?.scene && answer.src) {
       if (answer.src !== src) show(answer.src);
       if (!trying) kept = { key, src };
+      if (!again) move(ask);
     }
     if (again) {
       again = false;
@@ -117,6 +136,7 @@ function make(el, { sheet = false, onopen = () => {} }) {
   page.destroy = () => {
     page.close?.();
     gone = true;
+    still();
     clearTimeout(timer);
     clearTimeout(settle);
     sizes.disconnect();

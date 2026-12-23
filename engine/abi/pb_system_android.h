@@ -37,6 +37,8 @@ typedef struct PBSystemCalls {
   // Has Android start the app again once it has quit, as Settings' Relaunch asks: the
   // activity's end, after Go has stopped, hands it to ProcessPhoenix (BrowserActivity.java).
   void (*relaunch_after_quit)(void);
+  // Whether Android's Battery Saver is on, from any thread, answered at once.
+  int32_t (*saving_power)(void);
 } PBSystemCalls;
 
 #endif  // PROJECT_B_ENGINE_ABI_PB_SYSTEM_ANDROID_H_

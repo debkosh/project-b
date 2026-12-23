@@ -5155,12 +5155,17 @@ def find_in_page():
     check("the back key closes the bar", until(lambda: find("shell", text="1/1") is None and find("shell", label="Menu") is not None) is not None)
 
 
-def pixel_at(x, y):
-    """The screen's colour at device pixel x, y, as (r, g, b)."""
+def pixels_at(xs, y):
+    """The screen's colours at device pixels xs along y, from one reading, each as (r, g, b)."""
     raw = adb_run(["exec-out", "screencap"], timeout=60, capture_output=True).stdout
     width = int.from_bytes(raw[0:4], "little")
-    at = 16 + (y * width + x) * 4
-    return tuple(raw[at:at + 3])
+    at = lambda x: 16 + (y * width + x) * 4
+    return [tuple(raw[at(x):at(x) + 3]) for x in xs]
+
+
+def pixel_at(x, y):
+    """The screen's colour at device pixel x, y, as (r, g, b)."""
+    return pixels_at([x], y)[0]
 
 
 def page_paints():
@@ -8705,11 +8710,28 @@ def strip_swipe_up():
             use_shell("")
 
 
+def scroll_scenes_to(name):
+    """The scene of that name in the Background panel, its row of scenes dragged along to it."""
+    size = [int(v) for v in adb("shell", "wm", "size").split()[-1].split("x")]
+    for step in range(12):
+        node = named("shell", name)
+        if node is not None and box(node)[0] >= 0 and box(node)[2] <= size[0]:
+            return still(lambda: named("shell", name))
+        seen = next((n for n in (named("shell", s) for s in ("Plain", "Ranges", "Forest", "Dunes", "Aura", "Shapes", "Lake", "Peak", "Islands", "Backwaters")) if n is not None), None)
+        if seen is None:
+            break
+        y = middle(seen)[1]
+        a, b = (size[0] * 4 // 5, size[0] // 5) if name != "Plain" else (size[0] // 5, size[0] * 4 // 5)
+        adb("shell", "input", "swipe", str(a), str(y), str(b), str(y), "400")
+        time.sleep(0.6)
+    raise TimeoutError("the scenes never came to " + name)
+
+
 def new_tab_background():
     """The new tab's background (docs/wallpapers.md), in both Mobile shells: its Background row
     opens the panel, a scene pressed fills the page behind it and stays with the panel closed,
-    Sky's slider gives it another colour, which its undo takes back, and Plain has the page as
-    it was. The sky's colour is read from the screen's own pixels, high on the page."""
+    Sky's slider gives it another colour, which its undo takes back, Movement has Clouds' clouds
+    drift, and Plain has the page as it was. The sky's colour is read from the screen's own pixels, high on the page."""
     size = adb("shell", "wm", "size").split()[-1].split("x")
     sky = lambda: pixel_at(int(size[0]) // 2, int(size[1]) // 6)
     far = lambda a, b: sum(abs(x - y) for x, y in zip(a[:3], b[:3]))
@@ -8749,6 +8771,23 @@ def new_tab_background():
             edge = max(far(row(y), row(y + 6)) for y in range(int(size[1]) * 3 // 10, int(size[1]) * 3 // 4))
             check(shell + ": the whole scene shows, its ranges and not only its sky", edge > 40, "the sharpest edge is %d" % edge)
             tap(middle(still(lambda: named("shell", "Background"))))
+            still(lambda: named("shell", "Ranges"))
+            check(shell + ": a scene where nothing moves has no Movement", named("shell", "Movement") is None)
+            clouds = scroll_scenes_to("Clouds")
+            tap(middle(clouds))
+            switch = still(lambda: named("shell", "Movement"))
+            check(shell + ": Clouds has a Movement switch", switch is not None)
+            time.sleep(1)
+            low = lambda: pixels_at(range(0, int(size[0]), int(size[0]) // 24), int(size[1]) * 55 // 100)
+            off = low()
+            time.sleep(3)
+            check(shell + ": off, the clouds stay still", low() == off)
+            tap(middle(switch))
+            check(shell + ": on, they drift", until(lambda: sum(far(p, q) > 6 for p, q in zip(low(), off)) >= 2, 10) is not None)
+            shot("77-background-moving-" + shell)
+            tap(middle(still(lambda: named("shell", "Movement"))))
+            check(shell + ": off again, the picture is as it was", until(lambda: all(far(p, q) <= 3 for p, q in zip(low(), off)), 10) is not None)
+            scroll_scenes_to("Plain")
             tap(middle(still(lambda: named("shell", "Plain"))))
             check(shell + ": Plain has the page as it was", until(lambda: far(sky(), plain) <= 3, 10) is not None, "%s, %s before" % (sky(), plain))
             key(4)

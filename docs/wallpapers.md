@@ -9,7 +9,9 @@ premade ones are ahowing only two colors when the actuall colors are more". On t
 now, the same day: "Yes good... Go with sature".
 
 The scenes are [dlauncher](https://github.com/debkosh/dlauncher)'s, his own and MIT: Ranges,
-Hills, Forest, Meadow, Dunes, Sea, Aura, Contours and Shapes. They, their format and their
+Hills, Forest, Meadow, Dunes, Sea, Aura, Contours and Shapes. Eight more are drawn from photos and
+a print of Hokusai's, by eye, none traced: Lake, Peak, Clouds, Islands, Buttes, Backwaters, Aurora
+and Birches. They, their format and their
 drawing in Go are a library of their own, [sature](https://github.com/debkosh/sature), whose
 tests hold it to dlauncher's own pictures. A new scene goes there.
 
@@ -49,6 +51,28 @@ side on a computer, a sheet from the foot on a phone. Every change shows on the 
 While the Sun or the Moon is the part picked, the page shows it whatever the time. A sun or moon
 keeps the scene's pale tone until its colour is changed; then it shows in that colour, bright.
 
+## Movement
+
+Sudipta, 2026-12-23: "Can we expand the scenes libraries take inspiration and show some images which
+we simlipy and draw also think of other simple rlemnts which can move like cloud or birds or
+something", and on the eight scenes and their movement: "Awesome... I implement these and add option
+to switch movement on or off".
+
+- **A Movement switch** in the panel, for a scene where something can move. Off until it is turned on.
+- **What moves:** clouds, mist, birds, boats, leaves, snow, fireflies, stars and the northern lights,
+  one or two kinds in a scene (ux, the same day).
+- **For 12 seconds on a new tab, then rest,** slowing to a stop. The first letter typed, a scroll,
+  leaving the tab or using another window ends it sooner. Clouds, mist and boats rest where they are; anything that would look
+  wrong frozen fades first. The next new tab goes on from there.
+- **Never behind words:** the pieces are cut out round the cards.
+- **Where the system asks for less motion,** or is saving its battery (`System.SavingPower`), nothing
+  moves, and the switch says so. Switched off, nothing is asked for and no timer runs.
+
+The picture stays still and is never drawn again for them. Go sends each piece once, as a small
+see-through picture with its way (`backgroundMoves`), and the shell slides, turns and fades it: CSS
+transforms and opacity in `ui/backgroundMoves.js`, view properties in `Background.kt`. What it costs
+a battery hasn't been measured.
+
 ## How it works
 
 Go draws the picture (`core/background`, on sature) and the shell shows it as an image, so there
@@ -67,7 +91,7 @@ is one renderer for the web shells and the native one.
   full picture, and the choice kept, when it is let go.
 
 The choice is the pref `background`: `scene`, `""` for Plain; `looks`, each scene's `colours`,
-`""` for the scene's own, and `strong`; and `held` with `hour` and `phase`.
+`""` for the scene's own, and `strong`; `held` with `hour` and `phase`; and `moving`.
 
 ## Speed
 

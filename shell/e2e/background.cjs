@@ -1,6 +1,6 @@
 // The picture behind the new tab and the panel that chooses it (docs/wallpapers.md), in every
 // web shell on the mock engine: Plain until a scene is chosen; the scenes, a part's colour on
-// the slider, Reset, the ready-made sets, and the sun and moon held; kept across tabs and a
+// the slider, Reset, the ready-made sets, the sun and moon held, and Movement; kept across tabs and a
 // restart; and Settings' Background. It leaves screenshots in build/e2e/background-*.png.
 // Run: node shell/e2e/background.cjs   (from the repo root, after `npm run build` in shell/)
 
@@ -53,7 +53,7 @@ const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":""
     const spot = await open.boundingBox();
     await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
     check(named('the button opens the panel, Plain chosen'), await until(() => panel.getByRole('button', { name: 'Plain', pressed: true }).isVisible()));
-    check(named('ten scenes, Plain first'), (await panel.getByRole('group', { name: 'Scenes' }).getByRole('button').count()) === 10);
+    check(named('eighteen scenes, Plain first'), (await panel.getByRole('group', { name: 'Scenes' }).getByRole('button').count()) === 18);
     check(named('with Plain there are no colours'), !(await panel.getByRole('slider').first().isVisible()));
     await press('Dunes');
     check(named('a scene shows behind the page at once'), await until(async () => (await picture()).includes('data:image/jpeg')));
@@ -121,6 +121,33 @@ const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":""
     await settle(page);
     await page.screenshot({ path: shot(`${id}-panel`) });
 
+    // Movement: off at first, only where something can move, and nothing drawn again for it.
+    const movement = panel.getByRole('switch', { name: 'Movement' });
+    check(named('a scene where nothing moves has no Movement'), !(await movement.isVisible()));
+    await press('Clouds');
+    check(named('Clouds has it, off'), await until(() => movement.isVisible()) && !(await movement.isChecked()));
+    const pieces = back.locator('.ui-background-moves > div');
+    check(named('off, nothing lies over the picture'), (await pieces.count()) === 0);
+    const at = () => pieces.first().evaluate((e) => e.getBoundingClientRect().left);
+    await movement.check();
+    check(named('on, it is kept, and its clouds are there'), await until(async () => saved().moving === true && (await pieces.count()) === 2));
+    const drawn = await whole();
+    const first = await at();
+    check(named('they move'), await until(async () => (await at()) > first + 1, 5000));
+    check(named('and the picture under them is the same one'), (await whole()) === drawn);
+    await page.screenshot({ path: shot(`${id}-moving`) });
+    const running = () => pieces.evaluateAll((all) => all.some((e) => e.getAnimations().some((a) => a.playState === 'running')));
+    await page.keyboard.press('x');
+    const rested = await at();
+    check(named('a letter typed stops them where they are'), !(await running()) && (await until(async () => Math.abs((await at()) - rested) > 0.5, 700)) === false);
+    await movement.uncheck();
+    check(named('off again, they are gone'), await until(async () => (await pieces.count()) === 0 && saved().moving === false));
+    await movement.check();
+    await until(async () => (await pieces.count()) === 2);
+    check(named('on again, they go on from where they were'), Math.abs((await at()) - rested) < 40, `${rested} to ${await at()}`);
+    await press('Dunes');
+    check(named('another scene takes them away'), await until(async () => (await pieces.count()) === 0));
+
     if (phone) await send({ t: 'backKey' });
     else await page.keyboard.press('Escape');
     if (phone && !(await until(async () => !(await panel.isVisible()), 1000))) await page.keyboard.press('Escape');
@@ -151,6 +178,7 @@ const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":""
     await page.screenshot({ path: shot(`${id}-dark`) });
     await send({ t: 'setPref', name: 'theme', value: 'light' });
 
+    const colours = saved().looks;
     // It asks again as the sky moves, and never while hidden. The clock is the test's own.
     let asks = 0;
     const count = (r) => (asks += /"t":"background"/.test(r.postData() || '') ? 1 : 0);
@@ -177,6 +205,17 @@ const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":""
     page.off('request', count);
 
     // The next new tab opens with the picture; Settings' Background opens the panel on one.
+    await until(async () => (await whole()) === light);
+    // Over a new tab the pieces keep clear of the cards; where the system asks for less motion
+    // there are none.
+    await send({ t: 'setPref', name: 'background', value: JSON.stringify({ ...saved(), scene: 'clouds', moving: true }) });
+    const layer = ui.locator('.ui-background-moves').last();
+    check(named('a new tab plays them, cut out round its cards'), await until(async () => (await layer.count()) === 1 && /evenodd/.test(await layer.evaluate((e) => e.style.clipPath))));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await send({ t: 'newTab' });
+    check(named('with motion reduced nothing moves'), await until(async () => (await picture()).includes('data:')) && (await until(async () => (await layer.count()) > 0, 1500)) === false);
+    await page.emulateMedia({ reducedMotion: null });
+    await send({ t: 'setPref', name: 'background', value: JSON.stringify({ ...saved(), scene: 'dunes', moving: false, looks: colours }) });
     await until(async () => (await whole()) === light);
     await send({ t: 'newTab' });
     check(named('the next new tab has it'), await until(async () => (await ui.locator('[data-background]').last().evaluate((e) => e.style.backgroundImage)) === light));

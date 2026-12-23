@@ -27,6 +27,8 @@ type Choice struct {
 	Held  bool    `json:"held"`
 	Hour  float64 `json:"hour"`
 	Phase float64 `json:"phase"`
+	// Moving has what can move in a scene do so for a while on each new tab.
+	Moving bool `json:"moving"`
 }
 
 // Look is a scene's colours, "#rrggbb" for each of its parts, "" for the scene's own.
@@ -43,7 +45,7 @@ var hex = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 // Clean is the choice with only what can be drawn: known scenes, a colour or "" for each part,
 // and an hour and phase in their ranges.
 func (c Choice) Clean() Choice {
-	out := Choice{Scene: c.Scene, Looks: map[string]Look{}, Held: c.Held, Hour: within(c.Hour, 24), Phase: within(c.Phase, 1)}
+	out := Choice{Scene: c.Scene, Looks: map[string]Look{}, Held: c.Held, Hour: within(c.Hour, 24), Phase: within(c.Phase, 1), Moving: c.Moving}
 	if sature.Named(c.Scene) == nil {
 		out.Scene = ""
 	}
@@ -180,11 +182,12 @@ type Part struct {
 	Shown string `json:"shown"`
 }
 
-// Scene is a scene to choose: Sky says it has a sun and moon.
+// Scene is a scene to choose: Sky says it has a sun and moon, Moves that something in it can move.
 type Scene struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Sky   bool   `json:"sky"`
+	Moves bool   `json:"moves"`
 	Thumb string `json:"thumb"`
 	Parts []Part `json:"parts"`
 }
@@ -213,7 +216,7 @@ func Choices(c Choice, dark bool, round, w, h int) ([]Scene, []Set, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		one := Scene{ID: s.ID, Name: s.Name, Sky: s.HasSky(), Thumb: thumb}
+		one := Scene{ID: s.ID, Name: s.Name, Sky: s.HasSky(), Moves: s.Moves(), Thumb: thumb}
 		for i, shown := range s.Swatches(look, dark) {
 			one.Parts = append(one.Parts, Part{Label: s.Colours[i].Label, Own: s.Colours[i].Value, Shown: shown})
 		}

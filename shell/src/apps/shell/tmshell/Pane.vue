@@ -84,8 +84,8 @@ function hint(name, action) {
       <div v-page="id" class="page"></div>
       <!-- A new tab loads nothing, so no page shows here: the new tab's sections as lines of
            text, on the surface. A press on it makes its pane active, as a press in a page
-           does. -->
-      <div v-if="isNewTab(tab)" v-shell v-background class="blank" @pointerdown="press"><NewTabLines :tab="id" /></div>
+           does. One for each tab, as the pane stays for the next: its scene moves anew. -->
+      <div v-if="isNewTab(tab)" :key="id" v-shell v-background class="blank" @pointerdown="press"><NewTabLines :tab="id" /></div>
       <!-- Go's notice over a page with nothing to show, on any pane; it fills the page. -->
       <PageNotice v-if="tab.notice" v-shell :tab="tab" />
       <template v-if="active">

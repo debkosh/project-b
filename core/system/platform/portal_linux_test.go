@@ -146,3 +146,30 @@ func TestNoPortal(t *testing.T) {
 		t.Fatal("a bus with no portal answered")
 	}
 }
+
+// powerPortal has the desktop's properties, of which the power saver is one.
+type powerPortal struct{ on bool }
+
+func (p *powerPortal) Get(iface, name string) (dbus.Variant, *dbus.Error) {
+	if iface != power || name != "power-saver-enabled" {
+		return dbus.Variant{}, dbus.NewError("org.freedesktop.DBus.Error.UnknownProperty", nil)
+	}
+	return dbus.MakeVariant(p.on), nil
+}
+
+func TestSavingPower(t *testing.T) {
+	needBus(t)
+	const properties = "org.freedesktop.DBus.Properties"
+	if New().SavingPower() {
+		t.Error("a desktop that doesn't say is saving power")
+	}
+	for _, on := range []bool{true, false} {
+		if err := desktop.Export(&powerPortal{on}, portalPath, properties); err != nil {
+			t.Fatal(err)
+		}
+		if New().SavingPower() != on {
+			t.Errorf("the power saver on: %v, and SavingPower says otherwise", on)
+		}
+	}
+	desktop.Export(nil, portalPath, properties)
+}
