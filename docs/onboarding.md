@@ -601,8 +601,8 @@ reads; what to do with what it finds is the app's.
   Chromium's files; Firefox has its own; Safari's need Full Disk Access, and a profile's
   `Locked` says so instead of failing.
 - **What it reads,** in plain types of its own: the bookmark tree with folders, history visits
-  with their times, open and pinned tabs (Arc's Spaces as groups),
-  extension ids, and saved logins.
+  with their times, extension ids, saved logins, and Arc's sidebar
+  ([moving-from-arc.md](moving-from-arc.md)). Other browsers' open tabs aren't read.
 - **Logins:** Chromium's are sealed with the Keychain's "<Browser> Safe Storage" key, which
   macOS asks the user about once per browser; Firefox's with `key4.db`, opened with Go's own
   crypto. Safari keeps its passwords in iCloud Keychain, which no other app can read, so
