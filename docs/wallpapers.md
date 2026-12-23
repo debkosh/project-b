@@ -20,6 +20,9 @@ tests hold it to dlauncher's own pictures. A new scene goes there.
 - Light or dark follows the app.
 - Over a scene, what the page holds starts lower, so the sky stays in view, and sits on a card of
   the surface at 82%. On a phone it sits at the foot, near the thumb.
+  The card's quieter words come 70% of the way to the text's colour: as they are, they fell to 2.6
+  to 1 over a bright sunset in dark. A test in `core/background` holds all its words to 4.5 to 1
+  over every scene and frame colour.
 - The sun and moon where the time puts them, the moon in its real phase, or held still.
 
 The sun and moon follow dlauncher's simple rule, from the clock alone, asking for no location:
@@ -53,6 +56,7 @@ is one renderer for the web shells and the native one.
   in no snapshot and in no message sent for anything else. The engine and its ABI don't change.
 - **In the web shells** `ui/background.js` is on the element that fills the new tab, and
   `ui/backgroundPanel.js` is the one panel for all of them.
+- **In the native Mobile shell** both are Android views, in `Background.kt`.
 - **When it is drawn.** When the choice, the scheme or the size changes, and every five minutes
   while a new tab shows. Hidden, nothing runs. Go keeps the last three pictures, and a shell its
   last one, so the next new tab opens with it.
@@ -80,5 +84,7 @@ smaller.
 ## Later
 
 - The scene behind the whole app, blurred under a layer, with both his to set: "Yes go woth c and
-  we can give option to blur how much and overlay how opaque" (2026-12-23). On a branch of its own.
+  we can give option to blur how much and overlay how opaque" (2026-12-23). On a branch of its own. The picture behind the bars leaves out the sun, moon and
+  stars; it is drawn at full size at little or no blur, where half size would look soft, and at
+  half once the blur hides it.
 - A picture of the person's own.
