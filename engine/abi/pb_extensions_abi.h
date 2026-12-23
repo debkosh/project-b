@@ -61,6 +61,8 @@ typedef struct PBExtensionCalls {
   // installed as install's is, with the same prompt. The install's end is reported with
   // the id as its path.
   void (*install_from_store)(const char* id);
+  // Brings the extensions that came from the store up to date.
+  void (*check_updates)(void);
 } PBExtensionCalls;
 
 #endif  // PROJECT_B_ENGINE_ABI_PB_EXTENSIONS_ABI_H_

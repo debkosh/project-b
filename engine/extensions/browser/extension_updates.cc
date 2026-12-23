@@ -1,0 +1,217 @@
+#include "project_b/engine/extensions/browser/extension_updates.h"
+
+#include <utility>
+
+#include "base/command_line.h"
+#include "base/files/file_util.h"
+#include "base/functional/bind.h"
+#include "base/logging.h"
+#include "base/strings/escape.h"
+#include "base/strings/strcat.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/version_info/version_info.h"
+#include "components/crx_file/crx_verifier.h"
+#include "components/update_client/update_query_params.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/storage_partition.h"
+#include "extensions/browser/crx_file_info.h"
+#include "extensions/browser/crx_installer.h"
+#include "extensions/browser/extension_file_task_runner.h"
+#include "extensions/browser/extension_registry.h"
+#include "extensions/browser/install/crx_install_error.h"
+#include "extensions/browser/updater/safe_manifest_parser.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/extension_urls.h"
+#include "extensions/common/manifest.h"
+#include "extensions/common/switches.h"
+#include "net/base/net_errors.h"
+#include "net/traffic_annotation/network_traffic_annotation.h"
+#include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/cpp/simple_url_loader.h"
+
+namespace project_b {
+
+namespace {
+
+// Where the store says which version of an extension it has: the Chrome Web Store's update
+// address, or /update of the store --apps-gallery-url names.
+GURL UpdateURL(const std::string& id, const std::string& version) {
+  const base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+  const GURL base =
+      command_line->HasSwitch(extensions::switches::kAppsGalleryURL)
+          ? GURL(command_line->GetSwitchValueASCII(
+                     extensions::switches::kAppsGalleryURL))
+                .Resolve("/update")
+          : extension_urls::GetWebstoreUpdateUrl();
+  return GURL(base::StrCat(
+      {base.spec(), "?response=updatecheck&",
+       update_client::UpdateQueryParams::Get(
+           update_client::UpdateQueryParams::CRX),
+       "&x=",
+       base::EscapeQueryParamValue(
+           base::StrCat({"id=", id, "&v=", version, "&uc"}), true)}));
+}
+
+}  // namespace
+
+ExtensionUpdates::ExtensionUpdates(content::BrowserContext* browser_context)
+    : browser_context_(browser_context) {}
+
+ExtensionUpdates::~ExtensionUpdates() = default;
+
+void ExtensionUpdates::Check() {
+  for (const auto& extension :
+       extensions::ExtensionRegistry::Get(browser_context_)
+           ->GenerateInstalledExtensionsSet()) {
+    if (extension->from_webstore() &&
+        !extensions::Manifest::IsUnpackedLocation(extension->location()) &&
+        !busy_.count(extension->id())) {
+      Ask(extension->id(), extension->VersionString());
+    }
+  }
+}
+
+std::unique_ptr<network::SimpleURLLoader> ExtensionUpdates::Load(
+    const GURL& url) {
+  net::NetworkTrafficAnnotationTag annotation =
+      net::DefineNetworkTrafficAnnotation("project_b_extension_update", R"(
+        semantics {
+          sender: "Project B extension updates"
+          description: "Asks the store for a newer version of an installed extension, and fetches it."
+          trigger: "Soon after a start, then every few hours, while an extension from the store is installed."
+          data: "The extension's id and version, and the browser's version."
+          destination: GOOGLE_OWNED_SERVICE
+        }
+        policy {
+          cookies_allowed: NO
+          setting: "Settings, Flags, Extensions turns extensions off."
+        })");
+  auto request = std::make_unique<network::ResourceRequest>();
+  request->url = url;
+  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+  return network::SimpleURLLoader::Create(std::move(request), annotation);
+}
+
+void ExtensionUpdates::Ask(const std::string& id, const std::string& version) {
+  auto& loader = busy_[id] = Load(UpdateURL(id, version));
+  loader->DownloadToString(
+      browser_context_->GetDefaultStoragePartition()
+          ->GetURLLoaderFactoryForBrowserProcess()
+          .get(),
+      base::BindOnce(&ExtensionUpdates::OnAnswer, weak_factory_.GetWeakPtr(),
+                     id),
+      64 * 1024);
+}
+
+void ExtensionUpdates::OnAnswer(const std::string& id,
+                                std::optional<std::string> xml) {
+  if (!xml) {
+    LOG(WARNING) << "extension updates: the store didn't answer for " << id
+                 << ": " << net::ErrorToShortString(busy_[id]->NetError());
+    busy_.erase(id);
+    return;
+  }
+  busy_[id].reset();
+  extensions::ParseUpdateManifest(
+      *xml, base::BindOnce(&ExtensionUpdates::OnParsed,
+                           weak_factory_.GetWeakPtr(), id));
+}
+
+void ExtensionUpdates::OnParsed(
+    const std::string& id,
+    std::unique_ptr<extensions::UpdateManifestResults> results,
+    const std::optional<extensions::ManifestParseFailure>& failure) {
+  const extensions::Extension* extension =
+      extensions::ExtensionRegistry::Get(browser_context_)
+          ->GetInstalledExtension(id);
+  if (results && extension) {
+    for (const extensions::UpdateManifestResult& result :
+         results->update_list) {
+      const base::Version version(result.version);
+      const base::Version needs(result.browser_min_version);
+      if (result.extension_id != id || result.parse_error ||
+          !result.crx_url.is_valid() || !version.IsValid() ||
+          version <= extension->version() ||
+          (needs.IsValid() && needs > version_info::GetVersion())) {
+        continue;
+      }
+      auto& loader = busy_[id] = Load(result.crx_url);
+      loader->DownloadToTempFile(
+          browser_context_->GetDefaultStoragePartition()
+              ->GetURLLoaderFactoryForBrowserProcess()
+              .get(),
+          base::BindOnce(&ExtensionUpdates::OnDownloaded,
+                         weak_factory_.GetWeakPtr(), id, version,
+                         result.package_hash));
+      return;
+    }
+  }
+  if (failure) {
+    LOG(WARNING) << "extension updates: the store's answer for " << id
+                 << " can't be read: " << failure->error_detail;
+  }
+  busy_.erase(id);
+}
+
+// The package is held to the id, the version and the hash the store named. It is given no
+// permission here: Extensions::PreAddExtension grants what needs no asking, and turns the
+// extension off when the rest is the user's to agree to.
+void ExtensionUpdates::OnDownloaded(const std::string& id,
+                                    const base::Version& version,
+                                    const std::string& hash,
+                                    base::FilePath file) {
+  const extensions::Extension* extension =
+      extensions::ExtensionRegistry::Get(browser_context_)
+          ->GetInstalledExtension(id);
+  if (file.empty() || !extension) {
+    if (file.empty()) {
+      LOG(WARNING) << "extension updates: " << id << " " << version
+                   << " didn't download: "
+                   << net::ErrorToShortString(busy_[id]->NetError());
+    } else {
+      extensions::GetExtensionFileTaskRunner()->PostTask(
+          FROM_HERE, base::GetDeleteFileCallback(file));
+    }
+    busy_.erase(id);
+    return;
+  }
+  busy_[id].reset();
+  scoped_refptr<extensions::CrxInstaller> installer =
+      extensions::CrxInstaller::CreateSilent(browser_context_);
+  installer->set_is_update(true);
+  installer->set_expected_id(id);
+  installer->set_expected_version(version, /*fail_install_if_unexpected=*/true);
+  installer->set_install_source(extension->location());
+  installer->InitializeCreationFlagsForUpdate(extension,
+                                              extensions::Extension::NO_FLAGS);
+  installer->set_delete_source(true);
+  installer->set_install_immediately(true);
+  installer->AddInstallerCallback(
+      base::BindOnce(&ExtensionUpdates::OnInstalled, weak_factory_.GetWeakPtr(),
+                     id, extension->path()));
+  extensions::CRXFileInfo package(file, crx_file::VerifierFormat::CRX3);
+  package.expected_hash = hash;
+  installer->InstallCrxFile(package);
+}
+
+// The version before is no longer in use, so its folder goes.
+void ExtensionUpdates::OnInstalled(
+    const std::string& id,
+    const base::FilePath& old_path,
+    const std::optional<extensions::CrxInstallError>& error) {
+  busy_.erase(id);
+  if (error) {
+    LOG(WARNING) << "extension updates: " << id << " didn't install: "
+                 << base::UTF16ToUTF8(error->message());
+    return;
+  }
+  const extensions::Extension* extension =
+      extensions::ExtensionRegistry::Get(browser_context_)
+          ->GetInstalledExtension(id);
+  if (extension && extension->path() != old_path) {
+    extensions::GetExtensionFileTaskRunner()->PostTask(
+        FROM_HERE, base::GetDeletePathRecursivelyCallback(old_path));
+  }
+}
+
+}  // namespace project_b

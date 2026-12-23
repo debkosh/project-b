@@ -32,6 +32,10 @@ type extensionRuntime struct {
 	nextID   int64
 	// prompts are the installs waiting for an answer.
 	prompts map[int64]install
+	// fromStore are the extensions whose package came from the store, by id, and agreed
+	// what the user agreed to of each package.
+	fromStore map[string]bool
+	agreed    map[string][]string
 
 	// Written on the main thread, read by a test's goroutines.
 	mu     sync.Mutex
@@ -51,8 +55,11 @@ type extensionRuntime struct {
 }
 
 type install struct {
-	path string
-	ext  engine.Extension
+	path  string
+	ext   engine.Extension
+	store bool
+	// allow marks the question an update's new permissions ask, for an extension installed.
+	allow bool
 }
 
 // Event is one event the app fired in an extension.
@@ -78,6 +85,8 @@ type Answer struct {
 func (e *Engine) SetExtensionsListener(l engine.ExtensionsListener) {
 	e.extensions.listener = l
 	e.extensions.prompts = map[int64]install{}
+	e.extensions.fromStore = map[string]bool{}
+	e.extensions.agreed = map[string][]string{}
 }
 
 // InstallExtension reads the package and asks before adding it, as the real engine does.
@@ -106,29 +115,71 @@ func (e *Engine) InstallExtensionFromStore(id string) {
 		e.extensions.held = append(e.extensions.held, id)
 		return
 	}
-	files, _ := filepath.Glob(filepath.Join(e.extensions.store, "crx", id+"_*.crx"))
-	if e.extensions.store == "" || len(files) == 0 {
+	file := e.newest(id)
+	if file == "" {
 		e.extensions.listener.ExtensionInstallDone(engine.InstallResult{Path: id, Error: "the store answered 404"})
 		return
 	}
-	slices.Sort(files)
-	e.installPackage(files[len(files)-1], id)
+	e.installPackage(file, id)
 }
 
-// installPackage installs the package file, its end reported with asked as its path.
-func (e *Engine) installPackage(file, asked string) {
+// newest is the store's newest package of the extension, or "".
+func (e *Engine) newest(id string) string {
+	files, _ := filepath.Glob(filepath.Join(e.extensions.store, "crx", id+"_*.crx"))
+	if e.extensions.store == "" || len(files) == 0 {
+		return ""
+	}
+	slices.Sort(files)
+	return files[len(files)-1]
+}
+
+// CheckExtensionUpdates installs the store's newest package of each extension that came from
+// it, as the real engine does: one that was off stays off, and one that asks for more than
+// was agreed to is turned off. Unlike the real engine it asks about every new permission,
+// one Chrome has no warning for too.
+func (e *Engine) CheckExtensionUpdates() {
+	for _, had := range slices.Clone(e.extensions.list) {
+		file := e.newest(had.ID)
+		if !e.extensions.fromStore[had.ID] || file == "" {
+			continue
+		}
+		ext, err := readPackage(file)
+		if err != nil || ext.Version == had.Version {
+			continue
+		}
+		for _, p := range asked(ext) {
+			if !slices.Contains(e.extensions.agreed[ext.ID], p) {
+				ext.Asks = append(ext.Asks, p)
+			}
+		}
+		ext.Enabled = had.Enabled && len(ext.Asks) == 0
+		e.add(ext)
+	}
+}
+
+// asked is everything a manifest asks for, its scripts' sites too.
+func asked(ext engine.Extension) []string {
+	return append(slices.Clone(ext.Permissions), ext.Sites...)
+}
+
+// ask asks the app a question about ext.
+func (e *Engine) ask(in install, permissions []string) {
+	e.extensions.nextID++
+	e.extensions.prompts[e.extensions.nextID] = in
+	e.extensions.listener.ExtensionInstallPrompt(engine.InstallPrompt{
+		ID: e.extensions.nextID, Extension: in.ext.ID, Name: in.ext.Name, Version: in.ext.Version, Icon: in.ext.Icon,
+		Permissions: permissions, Update: in.allow,
+	})
+}
+
+// installPackage installs the package file, its end reported with path as its path.
+func (e *Engine) installPackage(file, path string) {
 	ext, err := readPackage(file)
 	if err != nil {
-		e.extensions.listener.ExtensionInstallDone(engine.InstallResult{Path: asked, Error: err.Error()})
+		e.extensions.listener.ExtensionInstallDone(engine.InstallResult{Path: path, Error: err.Error()})
 		return
 	}
-	path := asked
-	e.extensions.nextID++
-	e.extensions.prompts[e.extensions.nextID] = install{path, ext}
-	e.extensions.listener.ExtensionInstallPrompt(engine.InstallPrompt{
-		ID: e.extensions.nextID, Extension: ext.ID, Name: ext.Name, Version: ext.Version, Icon: ext.Icon,
-		Permissions: append(slices.Clone(ext.Permissions), ext.Sites...),
-	})
+	e.ask(install{path: path, ext: ext, store: path == ext.ID}, asked(ext))
 }
 
 func (e *Engine) AnswerInstallPrompt(prompt int64, accept bool) {
@@ -137,10 +188,22 @@ func (e *Engine) AnswerInstallPrompt(prompt int64, accept bool) {
 		return
 	}
 	delete(e.extensions.prompts, prompt)
+	if in.allow {
+		if accept {
+			e.extensions.agreed[in.ext.ID] = asked(in.ext)
+			in.ext.Asks, in.ext.Enabled = nil, true
+			e.add(in.ext)
+		} else {
+			e.extensions.listener.ExtensionsChanged()
+		}
+		return
+	}
 	if !accept {
 		e.extensions.listener.ExtensionInstallDone(engine.InstallResult{Path: in.path, Cancelled: true})
 		return
 	}
+	e.extensions.agreed[in.ext.ID] = asked(in.ext)
+	e.extensions.fromStore[in.ext.ID] = in.store
 	e.add(in.ext)
 	e.extensions.listener.ExtensionInstallDone(engine.InstallResult{Path: in.path, Extension: in.ext.ID})
 }
@@ -170,6 +233,10 @@ func (e *Engine) UninstallExtension(id string) {
 func (e *Engine) SetExtensionEnabled(id string, on bool) {
 	for i := range e.extensions.list {
 		if e.extensions.list[i].ID == id {
+			if ext := e.extensions.list[i]; on && len(ext.Asks) > 0 {
+				e.ask(install{ext: ext, allow: true}, ext.Asks)
+				return
+			}
 			e.extensions.list[i].Enabled = on
 		}
 	}
@@ -250,6 +317,8 @@ func (e *Engine) Call(extension, name, args string, tab engine.TabID) Answer {
 //
 //	choose      the next ChoosePath picks value
 //	load        the extension in the folder value is loaded unpacked, as Load unpacked does
+//	install     extension's page in the store asks to install it
+//	update      the time to check for updates has come
 //	closePopup  the user clicked outside the popup
 //	blocked     extension's rules have blocked value requests in the tab window 1 shows
 func (e *Engine) FireExtension(kind, extension, value string) {
@@ -260,6 +329,10 @@ func (e *Engine) FireExtension(kind, extension, value string) {
 		e.extensions.mu.Unlock()
 	case "load":
 		e.Post(func() { e.LoadUnpackedExtension(value) })
+	case "install":
+		e.Post(func() { e.InstallExtensionFromStore(extension) })
+	case "update":
+		e.Post(e.CheckExtensionUpdates)
 	case "closePopup":
 		e.Post(e.CloseExtensionPopup)
 	case "blocked":
