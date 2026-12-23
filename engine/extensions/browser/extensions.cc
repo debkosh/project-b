@@ -63,6 +63,7 @@
 #include "extensions/browser/permissions_manager.h"
 #include "extensions/browser/shared_module_service.h"
 #include "extensions/browser/uninstall_reason.h"
+#include "extensions/browser/unloaded_extension_reason.h"
 #include "extensions/browser/unpacked_installer.h"
 #include "extensions/common/api/commands/commands_handler.h"
 #include "extensions/common/api/extension_action/action_info.h"
@@ -74,6 +75,7 @@
 #include "extensions/common/manifest_handlers/description_info.h"
 #include "extensions/common/manifest_handlers/icons_handler.h"
 #include "extensions/common/manifest_handlers/options_page_info.h"
+#include "extensions/common/permissions/permission_set.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/switches.h"
 #include "extensions/common/url_pattern_set.h"
@@ -85,8 +87,10 @@
 #include "project_b/engine/browser/page_tab.h"
 #include "project_b/engine/browser/choose_path.h"
 #include "project_b/engine/extensions/browser/extension_system.h"
+#include "project_b/engine/extensions/browser/extension_updates.h"
 #include "project_b/engine/extensions/browser/extensions_browser_client.h"
 #include "project_b/engine/extensions/browser/popup.h"
+#include "project_b/engine/extensions/common/new_permissions.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/simple_url_loader.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
@@ -318,6 +322,7 @@ Extensions::Extensions(content::BrowserContext* browser_context)
              browser_context->GetPath().Append("Extensions"),
              browser_context->GetPath().Append("UnpackedExtensions"));
   extensions::ExtensionRegistry::Get(browser_context)->AddObserver(this);
+  updates_ = std::make_unique<ExtensionUpdates>(browser_context);
   LoadInstalled();
   static_cast<ExtensionSystem*>(system)->SetReady();
 }
@@ -325,6 +330,7 @@ Extensions::Extensions(content::BrowserContext* browser_context)
 Extensions::~Extensions() {
   // First, a question nobody answered: what asked it holds on to the install tracker.
   prompts_.clear();
+  updates_.reset();
   popup_.reset();
   extensions::ExtensionRegistry::Get(browser_context_)->RemoveObserver(this);
   protocol_handlers_->Shutdown();
@@ -349,7 +355,6 @@ Extensions* Extensions::Get() {
 // changed.
 void Extensions::LoadInstalled() {
   auto* prefs = extensions::ExtensionPrefs::Get(browser_context_);
-  auto* registrar = extensions::ExtensionRegistrar::Get(browser_context_);
   for (const auto& record : prefs->GetInstalledExtensionsInfo()) {
     const int flags = prefs->GetCreationFlags(record.extension_id);
     if (extensions::Manifest::IsUnpackedLocation(record.extension_location)) {
@@ -361,8 +366,7 @@ void Extensions::LoadInstalled() {
               [](base::WeakPtr<Extensions> self,
                  scoped_refptr<extensions::Extension> extension) {
                 if (self && extension) {
-                  extensions::ExtensionRegistrar::Get(self->browser_context_)
-                      ->AddExtension(extension);
+                  self->Add(extension);
                 }
               },
               weak_factory_.GetWeakPtr()));
@@ -379,7 +383,17 @@ void Extensions::LoadInstalled() {
                  << " did not load: " << error;
       continue;
     }
-    registrar->AddExtension(extension);
+    Add(extension);
+  }
+}
+
+// One that is turned off is never loaded, so OnExtensionLoaded doesn't read its icons.
+void Extensions::Add(scoped_refptr<const extensions::Extension> extension) {
+  extensions::ExtensionRegistrar::Get(browser_context_)->AddExtension(extension);
+  if (extensions::ExtensionRegistry::Get(browser_context_)
+          ->disabled_extensions()
+          .Contains(extension->id())) {
+    ReadIcons(extension.get());
   }
 }
 
@@ -613,6 +627,39 @@ void Extensions::AskToRemove(const extensions::Extension* extension,
   OnPromptIconRead(prompt, std::move(details), Icons{icons_[extension->id()].icon, {}});
 }
 
+// The same prompt, marked as an update, with only what is new in it.
+void Extensions::AskToAllow(const extensions::Extension* extension,
+                            base::OnceCallback<void(bool)> done) {
+  const int64_t prompt = next_prompt_++;
+  prompts_[prompt] = std::move(done);
+
+  base::DictValue details;
+  details.Set("id", extension->id());
+  details.Set("name", extension->name());
+  details.Set("version", extension->VersionString());
+  details.Set("update", true);
+  base::ListValue permissions;
+  for (std::string& permission : NotGranted(extension)) {
+    permissions.Append(std::move(permission));
+  }
+  details.Set("permissions", std::move(permissions));
+  OnPromptIconRead(prompt, std::move(details), Icons{icons_[extension->id()].icon, {}});
+}
+
+std::vector<std::string> Extensions::NotGranted(
+    const extensions::Extension* extension) {
+  auto* prefs = extensions::ExtensionPrefs::Get(browser_context_);
+  return NewPermissions(
+      *extensions::PermissionSet::CreateUnion(
+          *prefs->GetGrantedPermissions(extension->id()),
+          *prefs->GetRuntimeGrantedPermissions(extension->id())),
+      extension->permissions_data()->active_permissions());
+}
+
+void Extensions::CheckUpdates() {
+  updates_->Check();
+}
+
 void Extensions::Uninstall(const std::string& id) {
   std::u16string error;
   extensions::ExtensionRegistrar::Get(browser_context_)
@@ -622,7 +669,30 @@ void Extensions::Uninstall(const std::string& id) {
 
 void Extensions::SetEnabled(const std::string& id, bool on) {
   auto* registrar = extensions::ExtensionRegistrar::Get(browser_context_);
-  if (on) {
+  const extensions::Extension* extension =
+      extensions::ExtensionRegistry::Get(browser_context_)
+          ->GetInstalledExtension(id);
+  if (on && extension &&
+      extensions::ExtensionPrefs::Get(browser_context_)
+          ->DidExtensionEscalatePermissions(id)) {
+    AskToAllow(extension,
+               base::BindOnce(
+                   [](base::WeakPtr<Extensions> self,
+                      scoped_refptr<const extensions::Extension> extension,
+                      bool accept) {
+                     if (!self) {
+                       return;
+                     }
+                     if (accept) {
+                       extensions::ExtensionRegistrar::Get(
+                           self->browser_context_)
+                           ->GrantPermissionsAndEnableExtension(*extension);
+                     } else {
+                       self->Changed();
+                     }
+                   },
+                   weak_factory_.GetWeakPtr(), base::WrapRefCounted(extension)));
+  } else if (on) {
     registrar->EnableExtension(id);
   } else {
     registrar->DisableExtension(
@@ -665,6 +735,16 @@ std::string Extensions::List() {
     }
     e.Set("optionsPage",
           extensions::OptionsPageInfo::GetOptionsPage(extension.get()).spec());
+    base::ListValue asks;
+    if (extensions::ExtensionPrefs::Get(browser_context_)
+            ->HasDisableReason(
+                extension->id(),
+                extensions::disable_reason::DISABLE_PERMISSIONS_INCREASE)) {
+      for (std::string& permission : NotGranted(extension.get())) {
+        asks.Append(std::move(permission));
+      }
+    }
+    e.Set("asks", std::move(asks));
     base::ListValue commands;
     if (const ui::CommandMap* named =
             extensions::CommandsInfo::GetNamedCommands(extension.get())) {
@@ -786,11 +866,15 @@ void Extensions::OnExtensionLoaded(content::BrowserContext* browser_context,
   ReadIcons(extension);
 }
 
+// A newer version takes the old one's place in the same step. Between the two it isn't
+// installed, and Go, told then, would forget its pin.
 void Extensions::OnExtensionUnloaded(
     content::BrowserContext* browser_context,
     const extensions::Extension* extension,
     extensions::UnloadedExtensionReason reason) {
-  Changed();
+  if (reason != extensions::UnloadedExtensionReason::UPDATE) {
+    Changed();
+  }
 }
 
 void Extensions::OnExtensionUninstalled(
@@ -801,8 +885,36 @@ void Extensions::OnExtensionUninstalled(
   Changed();
 }
 
+// Each extension added, at a start or by an install, has what it asks for held against what
+// the user granted, as Chrome does (ChromeExtensionRegistrarDelegate). More than that turns
+// it off until they agree; what needs no asking is granted here.
 void Extensions::PreAddExtension(const extensions::Extension* extension,
-                                 const extensions::Extension* old_extension) {}
+                                 const extensions::Extension* old_extension) {
+  extensions::PermissionsUpdater updater(browser_context_);
+  updater.InitializePermissions(extension);
+  if (extensions::Manifest::IsUnpackedLocation(extension->location())) {
+    return;
+  }
+  auto* prefs = extensions::ExtensionPrefs::Get(browser_context_);
+  if (!NotGranted(extension).empty()) {
+    prefs->AddDisableReason(
+        extension->id(),
+        extensions::disable_reason::DISABLE_PERMISSIONS_INCREASE);
+    return;
+  }
+  updater.GrantActivePermissions(extension);
+  prefs->RemoveDisableReason(
+      extension->id(),
+      extensions::disable_reason::DISABLE_PERMISSIONS_INCREASE);
+}
+
+// One that was turned off stays off when a newer version comes.
+base::flat_set<int> Extensions::GetDisableReasonsOnInstalled(
+    const extensions::Extension* extension,
+    int install_flags) {
+  return extensions::ExtensionRegistrar::Get(browser_context_)
+      ->GetDisableReasonsOnInstalled(extension);
+}
 
 void Extensions::OnAddNewOrUpdatedExtension(
     const extensions::Extension* extension) {}
@@ -886,6 +998,12 @@ void Extensions::OnExtensionInstalled(const extensions::Extension* extension,
       ->AddNewOrUpdatedExtension(extension, install_flags, page_ordinal,
                                  std::string(),
                                  std::move(ruleset_install_prefs));
+  // One that is off isn't loaded, so nothing else says its version changed.
+  if (extensions::ExtensionRegistry::Get(browser_context_)
+          ->disabled_extensions()
+          .Contains(extension->id())) {
+    ReadIcons(extension);
+  }
 }
 
 const PBExtensionCalls* Extensions::Calls() {
@@ -917,6 +1035,7 @@ const PBExtensionCalls* Extensions::Calls() {
       },
       .install_from_store =
           [](const char* id) { Get()->InstallFromStore(id); },
+      .check_updates = []() { Get()->CheckUpdates(); },
   };
   return &calls;
 }

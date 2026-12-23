@@ -57,6 +57,7 @@ decision, the buttons' state and the shell UI.
 | Go asks | What it does |
 |---|---|
 | `InstallExtension(path)` | Installs a package file. The engine asks first, with `ExtensionInstallPrompt`, and Go answers with `AnswerInstallPrompt`. `ExtensionInstallDone` says how it ended |
+| `CheckExtensionUpdates()` | Brings the extensions from the store up to date, with no prompt ([Updates](#updates)) |
 | `InstallExtensionFromStore(id)` | Fetches the store's package of an extension by its id and installs it as `InstallExtension` does, with the same prompt. `ExtensionInstallDone` has the id as its path. Import uses it (below) |
 | `LoadUnpackedExtension(dir)` | Loads an extension from its folder, with no prompt |
 | `UninstallExtension`, `SetExtensionEnabled`, `Extensions()` | Remove, turn on or off, list |
@@ -289,7 +290,7 @@ the folder `tools/fetch-extensions.sh` fills, `.tools/extensions/`, which git ig
   fetches it to install.
 - `GET /crx/<id>_<version>.crx`: the package, byte for byte as fetched.
 - `GET /icon/<id>.png`.
-- `GET /update?x=id%3D<id>%26v%3D<version>%26uc`: gupdate XML in the Web Store's shape. Nothing reads it yet.
+- `GET /update?x=id%3D<id>%26v%3D<version>%26uc`: gupdate XML in the Web Store's shape, which the update check reads.
 
 It serves uBlock Origin Lite, Bitwarden, Okta, 1Password, Grammarly and Fonts Ninja, fetched from the Web
 Store's public update endpoint, and one of ours: `tools/test-extension/`, a small Manifest V3
@@ -353,8 +354,8 @@ flag in one folder rebuilds our own files and links again, under a minute, becau
   permissions, site access). "Load unpacked" and "Install package…" open Chromium's own file dialog.
   Store: a link that opens the Chrome Web Store in a tab.
 - **The install prompt** is one dialog, and the shell alone draws it, over the window, whoever
-  asked: a store's page, or a package picked in Settings. It has the keyboard while it is up, and
-  the page gets it back; closing that page answers no. A store page's Remove asks with the same
+  asked: a store's page, a package picked in Settings, or an update that wants more. It has the
+  keyboard while it is up, and the page gets it back; closing that page closes it, as Escape does. A store page's Remove asks with the same
   dialog, as "Remove?".
 
 ## Tests
@@ -366,6 +367,8 @@ The extension checks are part of two of the existing groups, unless `WITHOUT=ext
   `action` APIs, on the mock engine's fake runtime), then `shell/e2e/extensions.cjs`, 42 checks: the same
   through the real UI in a browser. Its last check builds the shell without the flag and finds
   no extension UI in it.
+- `shell/e2e/extension-updates.cjs`, in the mock group too: an update that asks for more, in
+  every desktop shell and Settings.
 - `tools/test.sh app`: `tools/drive_extensions.py`, 56 checks on the real app
   (`PB_BIN`, or `build/pb/project_b`), in new profiles, and
   one with the Extensions flag turned off, where no button shows, the store's page has no store API, and the Flags
@@ -398,6 +401,37 @@ the popup the app asked for.
 The existing app checks (`tools/drive_first_app.py`, 131) pass on a build with the flag and on
 one without.
 
+## Updates
+
+An extension from the store is kept up to date with no prompt. Go says when: ten seconds after
+a start, with the other background jobs ([startup.md](startup.md)), then every five hours, as
+often as Chrome (`StartUpdates` in `core/extensions`). The engine does the rest
+(`engine/extensions/browser/extension_updates.cc`), each extension on its own:
+
+1. It asks the store for the version it has, at the Web Store's update address, or at
+   `/update` of the store `--apps-gallery-url` names. The store is told the extension's id and
+   version and the browser's version, with no cookies.
+2. A newer version that this Chromium can run is downloaded, and held to the id, the version
+   and the hash the store gave.
+3. `CrxInstaller` puts it in the old one's place, with no client, so nothing is granted by it.
+   One the user turned off stays off. The old version's folder is deleted.
+
+Extensions from a package file or a folder aren't updated, and an address a manifest names in
+`update_url` is never asked. A check that fails is logged and made again at the next one.
+
+**A version that asks for more is off until the user allows it**, as in Chrome. What the user
+granted is kept by `//extensions`; `PreAddExtension` holds each extension added against it.
+`NewPermissions` (`engine/extensions/common/new_permissions.cc`) lists what is new: permissions,
+but for those Chrome gives without a warning, and sites no granted pattern covers. Chrome's own
+comparison is of its warning sentences, which we don't have. Ours is stricter in one way: a
+permission that isn't on the short list of quiet ones asks, `proxy` among them.
+
+How the user sees it (ux, 2026-12-23): nothing pops up. A dot on the Extensions button, whose
+name becomes "Extensions, 1 is waiting for you", and a row in its menu, "Asks for more
+permissions"; in Settings the row says "Off: its update asks for more permissions". Each opens
+the question, with only what is new. Allow turns it on. Keep off takes the dot away until a
+version asks for something else, and leaves the rows. Escape answers nothing.
+
 ## Checks to discuss
 
 Every check below was left out on purpose, to be discussed and then built or dropped.
@@ -419,8 +453,6 @@ Every check below was left out on purpose, to be discussed and then built or dro
   is held to the same plain `CRX3`, not to the publisher proof Chrome demands of its store.
 - The install verifier, which in Chrome checks that an installed extension came from the store,
   exists and is never started.
-- An update that asks for more permissions installs like any other. Chrome disables such an
-  update until the user agrees.
 
 **While running**
 
@@ -441,9 +473,6 @@ Every check below was left out on purpose, to be discussed and then built or dro
 - **Extension commands have no keys.** `commands.getAll` lists them without shortcuts, and
   nothing fires `commands.onCommand`. They belong in the keymap, with the menus work.
 - **`action.openPopup`, `tabs.move`, zoom, groups** and the other functions not in the table above answer "not available".
-- **Updates.** The store answers `/update`, and the installer accepts a newer package, but
-  nothing checks on a timer. Chromium's own updater stays off: it would follow each manifest's
-  `update_url` to Google.
 - **Extension pages in tabs** (an options page, `chrome-extension://…` typed in the bar) load,
   but the URL gate treats them as any page.
 - **Bitwarden, Okta, 1Password and Grammarly** are in the store and install, and were not

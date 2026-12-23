@@ -7,6 +7,7 @@
 #include "extensions/browser/api/management/management_api.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_registrar.h"
+#include "extensions/browser/extension_registry.h"
 #include "extensions/browser/uninstall_reason.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
@@ -35,22 +36,29 @@ extensions::LaunchType ManagementDelegate::GetLaunchType(
   return extensions::LaunchType::kRegular;
 }
 
-// Chrome asks the user here before it turns on an extension that wants more than it
-// was granted. Nothing here withholds a grant, so the answer is yes.
+// An extension turning on another whose update wants more than the user agreed to: the user
+// is asked, as when they turn it on themselves.
 std::unique_ptr<extensions::InstallPromptDelegate>
 ManagementDelegate::SetEnabledFunctionDelegate(
     content::WebContents* web_contents,
     content::BrowserContext* browser_context,
     const extensions::Extension* extension,
     base::OnceCallback<void(bool)> callback) const {
-  std::move(callback).Run(true);
+  Extensions::Get()->AskToAllow(extension, std::move(callback));
   return nullptr;
 }
 
+// Asked above by now, where there was something to ask.
 void ManagementDelegate::EnableExtension(
     content::BrowserContext* context,
     const extensions::ExtensionId& extension_id) const {
-  extensions::ExtensionRegistrar::Get(context)->EnableExtension(extension_id);
+  if (const extensions::Extension* extension =
+          extensions::ExtensionRegistry::Get(context)
+              ->disabled_extensions()
+              .GetByID(extension_id)) {
+    extensions::ExtensionRegistrar::Get(context)
+        ->GrantPermissionsAndEnableExtension(*extension);
+  }
 }
 
 void ManagementDelegate::DisableExtension(

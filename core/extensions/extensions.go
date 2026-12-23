@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"projectb/engine"
 	"projectb/timeline"
@@ -18,6 +19,8 @@ import (
 // saved is what this package keeps in the profile, in extensions.json.
 type saved struct {
 	Pinned []string `json:"pinned"`
+	// KeptOff is what the person said no to of an extension's update, by its id.
+	KeptOff map[string][]string `json:"keptOff,omitempty"`
 }
 
 // Button is one extension's toolbar button as a tab shows it.
@@ -65,6 +68,20 @@ type Manager struct {
 	// queue is the extensions an import installs from the store, one at a time, the
 	// first being installed; each ends with done.
 	queue []storeInstall
+
+	// updates is the wait for the next check for newer versions.
+	updates *time.Timer
+}
+
+// UpdateEvery is how often the store is asked for newer versions, as often as Chrome asks.
+const UpdateEvery = 5 * time.Hour
+
+// StartUpdates asks the engine to bring what came from the store up to date, now and then
+// every UpdateEvery; app.Start asks for it through later.Run, after the start-up wait. post
+// runs a function on the main thread.
+func (m *Manager) StartUpdates(post func(func())) {
+	m.eng.CheckExtensionUpdates()
+	m.updates = time.AfterFunc(UpdateEvery, func() { post(func() { m.StartUpdates(post) }) })
 }
 
 // storeInstall is an extension an import asked for, and what to call when it ends.
@@ -140,6 +157,12 @@ func (m *Manager) HandleChanged() {
 		m.saved.Pinned = kept
 		m.save()
 	}
+	for id := range m.saved.KeptOff {
+		if e, _ := m.Get(id); len(e.Asks) == 0 {
+			delete(m.saved.KeptOff, id)
+			m.save()
+		}
+	}
 	for id := range m.actions {
 		if !has(id) {
 			delete(m.actions, id)
@@ -148,10 +171,33 @@ func (m *Manager) HandleChanged() {
 	m.changed()
 }
 
+// Waiting is an extension that is off until the person allows what its update asks for.
+type Waiting struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Icon string `json:"icon"`
+	// Answered says the person has said no to all of it, so nothing calls them to it again.
+	Answered bool `json:"answered"`
+}
+
+// Asking returns the extensions whose update waits for the person's answer.
+func (m *Manager) Asking() []Waiting {
+	out := []Waiting{}
+	for _, e := range m.list {
+		if len(e.Asks) > 0 {
+			out = append(out, Waiting{e.ID, e.Name, e.Icon, !slices.ContainsFunc(e.Asks, func(p string) bool {
+				return !slices.Contains(m.saved.KeptOff[e.ID], p)
+			})})
+		}
+	}
+	return out
+}
+
 // Remove uninstalls an extension.
 func (m *Manager) Remove(id string) { m.eng.UninstallExtension(id) }
 
-// SetEnabled turns an extension on or off.
+// SetEnabled turns an extension on or off. Turning on one whose update asks for more than the
+// person agreed to asks them first, through HandlePrompt.
 func (m *Manager) SetEnabled(id string, on bool) { m.eng.SetExtensionEnabled(id, on) }
 
 // Pinned says whether an extension's button is on the toolbar.
@@ -239,16 +285,36 @@ func (m *Manager) AnswerPrompt(accept bool) {
 	if m.prompt == nil {
 		return
 	}
+	p := m.prompt
+	if p.Update && !accept {
+		if m.saved.KeptOff == nil {
+			m.saved.KeptOff = map[string][]string{}
+		}
+		m.saved.KeptOff[p.Extension] = p.Permissions
+		m.save()
+	}
+	m.closePrompt(accept)
+}
+
+// DismissPrompt closes the question with no answer, as Escape does. The engine takes it as a
+// no; an update's question still waits for the person.
+func (m *Manager) DismissPrompt() {
+	if m.prompt != nil {
+		m.closePrompt(false)
+	}
+}
+
+func (m *Manager) closePrompt(accept bool) {
 	id := m.prompt.ID
 	m.prompt = nil
 	m.eng.AnswerInstallPrompt(id, accept)
 	m.changed()
 }
 
-// HandleTabClosed answers no to the question asked over a tab that closed.
+// HandleTabClosed closes the question asked over a tab that closed, as Escape does.
 func (m *Manager) HandleTabClosed(id engine.TabID) {
 	if m.prompt != nil && m.over == id {
-		m.AnswerPrompt(false)
+		m.DismissPrompt()
 	}
 }
 
