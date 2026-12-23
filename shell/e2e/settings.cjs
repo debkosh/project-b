@@ -623,7 +623,9 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   const made = workspacesFile()[1].id;
   await fetch(`${base}/mock/fire`, { method: 'POST', body: new URLSearchParams({ kind: 'menu', value: 'workspaces:' + made }) });
   const dots = ui.locator('[role=tab] .workspace');
-  const dot = dots.nth(1);
+  const inWork = () => regions().then((r) => r.tabs.find((t) => t.workspace === made)?.id);
+  await until(inWork);
+  const dot = ui.locator(`[role=tab][data-tab="${await inWork()}"] .workspace`);
   check('a tab opened in it shows its dot in the shell at once', await until(async () => (await dots.count()) === 2 && (await dot.getAttribute('aria-label')) === 'In Work' &&
     (await dot.evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(194, 65, 12)'));
   check('and the settings tab, which is in no workspace, has none', (await ui.locator(`[role=tab][data-tab="${(await regions()).settings}"] .workspace`).count()) === 0);
