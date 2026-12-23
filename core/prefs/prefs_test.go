@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"projectb/background"
 	"reflect"
 	"strings"
 	"testing"
@@ -71,7 +72,7 @@ func TestApplySetsWhatTheValuesHoldThroughTheSetters(t *testing.T) {
 		t.Fatalf("heard %v", heard)
 	}
 	m.Close()
-	if got := New(dir).All(); !reflect.DeepEqual(got, Prefs{TabLayout: TabsHorizontal, FrameColor: "#5b7fd6", Theme: ThemeDark, Shell: "pbshell", PhoneShell: "mwshell", AddressBarPosition: AddressBottom, Density: DensityCompact, SwitcherView: SwitcherList, SearchEngine: "duckduckgo", Start: StartContinue, BookmarksNewTab: true, BookmarksCommandBox: true, BlockAds: true, FloatVideo: true, SleepAfter: 120, WarnDangerous: true, BlockLists: map[string]bool{}, KeepCookies: []string{}, SecureDNS: "off", DNSProvider: "cloudflare", WarnHTTP: true, NameDownloads: NamesAuto, TranslateOffer: true, TranslateRead: []string{}, TranslateAlways: []string{}, TranslateNever: []string{}}) {
+	if got := New(dir).All(); !reflect.DeepEqual(got, Prefs{TabLayout: TabsHorizontal, FrameColor: "#5b7fd6", Theme: ThemeDark, Shell: "pbshell", PhoneShell: "mwshell", AddressBarPosition: AddressBottom, Density: DensityCompact, SwitcherView: SwitcherList, SearchEngine: "duckduckgo", Start: StartContinue, BookmarksNewTab: true, BookmarksCommandBox: true, BlockAds: true, FloatVideo: true, SleepAfter: 120, WarnDangerous: true, BlockLists: map[string]bool{}, KeepCookies: []string{}, SecureDNS: "off", DNSProvider: "cloudflare", WarnHTTP: true, NameDownloads: NamesAuto, TranslateOffer: true, TranslateRead: []string{}, TranslateAlways: []string{}, TranslateNever: []string{}, Background: background.Default()}) {
 		t.Fatalf("saved %+v", got)
 	}
 }

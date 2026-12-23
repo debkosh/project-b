@@ -9,12 +9,14 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"projectb/background"
 	"projectb/search"
 	"projectb/securedns"
 	"projectb/shells"
 	"projectb/sleep"
 	"projectb/timeline"
 	"projectb/tones"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -168,6 +170,8 @@ type Prefs struct {
 	TranslateRead   []string `json:"translateRead"`
 	TranslateAlways []string `json:"translateAlways"`
 	TranslateNever  []string `json:"translateNever"`
+	// Background is the picture behind the new tab. docs/wallpapers.md.
+	Background background.Choice `json:"background"`
 }
 
 // Defaults are the settings before the user changes any.
@@ -175,7 +179,8 @@ func Defaults() Prefs {
 	return Prefs{TabLayout: TabsVertical, FrameColor: tones.Brand, Theme: ThemeSystem, Shell: shells.Default(), PhoneShell: shells.DefaultPhone(), AddressBarPosition: AddressBottom, Density: DensityCompact, SwitcherView: SwitcherList, SearchEngine: search.Default, Start: StartContinue,
 		BookmarksNewTab: true, BookmarksCommandBox: true, BlockAds: true, FloatVideo: true, SleepAfter: int(sleep.Default / time.Minute), WarnDangerous: true, BlockLists: map[string]bool{}, KeepCookies: []string{},
 		SecureDNS: securedns.Off, DNSProvider: securedns.Default, WarnHTTP: true, NameDownloads: NamesAuto,
-		TranslateOffer: true, TranslateRead: []string{}, TranslateAlways: []string{}, TranslateNever: []string{}}
+		TranslateOffer: true, TranslateRead: []string{}, TranslateAlways: []string{}, TranslateNever: []string{},
+		Background: background.Default()}
 }
 
 // How downloads are named: NameDownloads' values, as core/downloads has them.
@@ -286,6 +291,7 @@ func New(dir string) *Manager {
 			if !isFolder(s.DownloadFolder) {
 				s.DownloadFolder = ""
 			}
+			s.Background = s.Background.Clean()
 			m.prefs = s
 		}
 	}
@@ -633,6 +639,20 @@ func (m *Manager) SetShowMenuBar(on bool) { m.setSwitch(&m.prefs.ShowMenuBar, on
 // SetAskWhereToSave turns on or off asking where each download goes.
 func (m *Manager) SetAskWhereToSave(on bool) { m.setSwitch(&m.prefs.AskWhereToSave, on) }
 
+// Background is the picture behind the new tab.
+func (m *Manager) Background() background.Choice { return m.prefs.Background }
+
+// SetBackground sets the picture behind the new tab, keeping of the choice what can be drawn.
+func (m *Manager) SetBackground(c background.Choice) {
+	c = c.Clean()
+	if reflect.DeepEqual(c, m.prefs.Background) {
+		return
+	}
+	m.prefs.Background = c
+	m.save()
+	m.changed()
+}
+
 // SetNameDownloads sets how downloads are named. Anything but the three ways is ignored.
 func (m *Manager) SetNameDownloads(how string) {
 	if !isNaming(how) || how == m.prefs.NameDownloads {
@@ -833,6 +853,11 @@ func (m *Manager) Set(name, value string) bool {
 		}
 	case "nameDownloads":
 		m.SetNameDownloads(value)
+	case "background":
+		var c background.Choice
+		if json.Unmarshal([]byte(value), &c) == nil {
+			m.SetBackground(c)
+		}
 	case "showMenuBar":
 		if value == "true" || value == "false" {
 			m.SetShowMenuBar(value == "true")
@@ -905,6 +930,7 @@ func (m *Manager) Apply(values json.RawMessage) error {
 	m.SetTranslateOffer(p.TranslateOffer)
 	m.SetTranslateInto(p.TranslateInto)
 	m.SetTranslateLanguages(p.TranslateRead, p.TranslateAlways, p.TranslateNever)
+	m.SetBackground(p.Background)
 	return nil
 }
 

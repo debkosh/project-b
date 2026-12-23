@@ -10,6 +10,7 @@ import { channel, send } from './channel.js';
 import { frame, measureNow, reportLayout } from './regions.js';
 import { asksFolders, folderMessage } from './folders.js';
 import { hostName } from '@/names.js';
+import { takeBackground, wantPanel } from './background.js';
 
 export { send };
 export { setFrame } from './regions.js';
@@ -397,6 +398,15 @@ export function connect(handlers = {}, drawn = (fn) => fn()) {
         case 'sitePasswordEditing':
         case 'sitePasswordSaved':
           change({ sitePasswordAnswer: m });
+          break;
+        // The picture behind the new tab, and what its panel offers, to whoever asked.
+        case 'background':
+        case 'backgroundChoices':
+          takeBackground(m);
+          break;
+        // Settings' Background: the new tab it opened opens its panel.
+        case 'chooseBackground':
+          wantPanel();
           break;
         case 'bookmarkFolders':
         case 'bookmarkFolder':

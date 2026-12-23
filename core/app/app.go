@@ -447,6 +447,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.thumbs = newPageThumbs(a, e)
 	a.Shell.AddPart(a.thumbs.shellPart())
 	a.Shell.AddPart(a.bookmarksShellPart(e))
+	a.Shell.AddPart(a.backgroundShellPart(e))
 	a.Shell.AddPart(a.menus.shellPart())
 	a.Shell.AddPart(a.WebApps.shellPart())
 	// Every action a shell can run by name, for a shell that lists them, as Curve's
@@ -471,6 +472,7 @@ func Start(e engine.Engine, cfg Config) *App {
 		a.Tabs.OnDateSettings(a.System.OpenDateSettings)
 	}
 	a.Settings.AddPart(a.startSettingsPart())
+	a.Settings.AddPart(a.backgroundSettingsPart())
 	a.welcome = newWelcome(a, e, cfg.ProfileDir)
 	a.Shell.AddPart(a.welcome.shellPart())
 	a.Settings.AddPart(settings.Part{

@@ -175,6 +175,9 @@ gives the page the same two.
 | `extensions` | `extensions`: the buttons, the open popup and the prompt | While the Extensions flag is on: an extension changed, or the active tab did |
 | `profileData` | `profileData`: what this shell saved for the profile | A shell in any window of the profile saved it |
 | `prefs` | `prefs`: every one of Go's prefs by its name in the file (`frameColor`, `theme`, `tabLayout`, `shell`, `addressBarPosition`); the snapshot carries it too | Any pref changed, after the message of its own (`windowColor`, `theme`, ...) |
+| `background` | `id`, the ask's; `src`: the picture as a `data:` address, `""` for Plain | The answer to `background`, to the shell that asked |
+| `backgroundChoices` | `id`; `scenes`: each `{id, name, sky, thumb, parts}`, a part `{label, own, shown}`; `sets`: each `{colours, strong, shown}` | The answer to `backgroundChoices` |
+| `chooseBackground` | | Settings asks for the Background panel over the new tab it has just opened |
 | `permissionPrompts` | `permissionPrompts`: every prompt open in the profile, `{id, tab, origin, kinds, once}` | A site asked to use its camera, microphone or notifications, or a prompt was answered or dropped |
 | `passwordOffer` | `passwordOffer`: the saved logins offered at a field of a tab's page the person pressed, `{id, tab, box, site, framed, insecure, field, logins: [{id, username, savedFor}], at, generate, generating}`, or null; the snapshot carries it too. `generate` is Generate password offered, at a field for a new password; `generating`, the list showing what was generated in its place, `at` then a kind's place. `box` is the field in the tab's page; `at` the login the keys or the pointer are at, -1 for none. It holds no password ([password-autofill.md](password-autofill.md)) | A sign-in's field was pressed, the keys moved in the list, or the offer went: filled, dismissed, a press elsewhere, the tab going on |
 | `passwordGenerated` | `offer`, `length`, `min`, `max`, `kinds`: `[{kind, tag, password}]`, a password of each kind the field's rules allow, `kind` one of `letters`, `symbols`, `easy`, `digits`: to the window of the offer's tab alone, never in a snapshot. Each replaces the one before; a shell lets it go once the offer stops `generating` ([password-autofill.md](password-autofill.md)) | The shell asked, or Enter on Generate password in the page's field |
@@ -331,6 +334,8 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `profileData` | `data`: any JSON | Replaces what this shell keeps for the whole profile, on disk |
 | `relaunch`, `dismissCrash` | | The update bubble's and the crash notice's buttons |
 | `setPref` | `name`: a pref's name in `prefs`; `value` | Sets one of Go's prefs through its own setter, so with the same checks as the settings page's writes: a value it refuses, or a name that isn't a pref, changes nothing. Every window hears it |
+| `background` | `id`, `w`, `h`, `dark`; optional `show`, `choice` | Asks for the picture behind the new tab, `w` × `h` device pixels ([wallpapers.md](wallpapers.md)). `choice` is one to try before it is kept, in the pref's form; `show`, `sun`, `moon` or `phase`, has that one up whatever the time |
+| `backgroundChoices` | `id`, `w`, `h`, `dark`, `round`; optional `choice` | Asks what the panel offers, its thumbnails `w` × `h`, its sets the `round`th six |
 | `setTabLayout` | `text`: `vertical` or `horizontal` | Sets the tab position pref, which only the standard shell reads |
 | `setAddressBarPosition` | `text`: `bottom` or `top` | Sets the address bar position pref, which only the Mobile shell reads |
 | `contextMenuChoose` | `id`, `item` | Runs action `item` of right-click menu `id`; Go closes the menu |

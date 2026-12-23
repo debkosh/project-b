@@ -4,6 +4,7 @@ import { asksFolders, chooseSuggestion, send, state, suggest, wholeTree } from '
 import SuggestionList from './SuggestionList.vue';
 import NewTabBookmarks from './NewTabBookmarks.vue';
 import NewTabSections from '@/ui/NewTabSections.vue';
+import { vBackground } from '@/ui/background.js';
 import { densityOf } from '@/ui/newTab.js';
 import BookmarkFinder from './BookmarkFinder.vue';
 import { finderFolders, finderResults, openGroup, openHere } from './bookmarks.js';
@@ -169,7 +170,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-shell class="command-box">
+  <div v-shell v-background class="command-box">
     <div class="box">
       <span v-if="marks" class="chip">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m8 2.5 1.7 3.5 3.8.5-2.8 2.6.7 3.8L8 11.1l-3.4 1.8.7-3.8-2.8-2.6 3.8-.5z" /></svg>

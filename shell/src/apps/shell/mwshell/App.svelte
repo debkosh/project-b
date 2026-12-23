@@ -204,6 +204,8 @@
     if (wasOnTabs && !onTabs) untrack(() => newTabPage?.refresh());
     wasOnTabs = onTabs;
   });
+  // Whether its Background panel is open, which the back key closes.
+  let choosing = $state(false);
   const finding = $derived(!!go.find && go.find.tab === go.active);
   // While the phone's soft keyboard is up the bars under the page step aside, so a dialog
   // or a field in the page has the room down to the keyboard; they stay while the shell's
@@ -212,7 +214,7 @@
   // A bar at the page's foot under a finger dragging it: the page's area over the bars.
   let lifted = $state(false);
   const aside = $derived(keyboard && !editing && !typing && !finding);
-  $effect(() => send({ t: 'backCloses', on: !!sheet || !!go.leaving || !!openAsk || editing || asking || finding || !!permission || !!install }));
+  $effect(() => send({ t: 'backCloses', on: !!sheet || !!go.leaving || !!openAsk || editing || asking || finding || !!permission || !!install || choosing }));
 
   // The phone's back key: of what has a layer (escape.js), as a sheet, the page's dialog and Go's
   // question have, the one on top closes, a question answered no; else the site's question, the find
@@ -712,7 +714,7 @@
       {#if !full && tab.notice}
         <PageNotice {tab} oncertificate={() => ((certFrom = ''), (sheet = 'certificate'))} />
       {:else if !full && !app && !tab.url && !tab.loading}
-        {#key tab.id}<NewTab bind:this={newTabPage} onopenall={openAll} onreopen={reopen} onholdlink={holdLink} onholdfolder={holdFolder} {bookmarkRows} ondensity={chooseDensity} />{/key}
+        {#key tab.id}<NewTab bind:this={newTabPage} onopenall={openAll} onreopen={reopen} onholdlink={holdLink} onholdfolder={holdFolder} {bookmarkRows} ondensity={chooseDensity} onbackground={(on) => (choosing = on)} />{/key}
       {/if}
       <!-- A download as it happens, over the foot of the page; never over a sheet, nor over
            the Downloads page, which shows it already. -->
