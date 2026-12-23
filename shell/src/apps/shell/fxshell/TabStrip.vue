@@ -6,39 +6,23 @@ import TabIcon from './TabIcon.vue';
 import { withKey } from './hints.js';
 import { controlSpace, send, state, tabLabel, workspaceOf } from '@/sdk/vue.js';
 import WindowButtons from '@/ui/WindowButtons.vue';
+import { vTabInView } from '@/ui/tabInView.js';
 
 // The top row is the title bar: the native window buttons' space, the tabs, New Tab right
 // after the last one, then empty space that drags the window, and the list of all tabs.
 // The tabs share their row between a minimum and a maximum width each. Once they no
 // longer fit at the minimum the row scrolls sideways, with arrows at its ends, New Tab
-// stays at its end, and the active tab is always scrolled into view.
+// stays at its end, and the active tab is kept in view (ui/tabInView.js).
 const scroller = ref(null);
 const overflows = ref(false);
 const atStart = ref(true);
 const atEnd = ref(true);
-const tabEls = new Map();
 
 function measure() {
   const s = scroller.value;
   overflows.value = s.scrollWidth - s.clientWidth > 1;
   atStart.value = s.scrollLeft <= 0;
   atEnd.value = s.scrollLeft + s.clientWidth >= s.scrollWidth - 1;
-}
-
-function reveal() {
-  const s = scroller.value;
-  const el = tabEls.get(state.active);
-  // A window with no tab has none to bring into view.
-  if (!el) return;
-  const left = el.offsetLeft;
-  const right = left + el.offsetWidth;
-  if (left < s.scrollLeft) s.scrollLeft = left;
-  else if (right > s.scrollLeft + s.clientWidth) s.scrollLeft = right - s.clientWidth;
-}
-
-function update() {
-  measure();
-  reveal();
 }
 
 // An arrow moves the row by half of what it shows.
@@ -55,10 +39,10 @@ function onWheel(e) {
   }
 }
 
-const observer = new ResizeObserver(update);
+const observer = new ResizeObserver(measure);
 onMounted(() => observer.observe(scroller.value));
 onBeforeUnmount(() => observer.disconnect());
-watch(() => [state.active, state.tabs.length], update, { flush: 'post' });
+watch(() => state.tabs.length, measure, { flush: 'post' });
 </script>
 
 <template>
@@ -67,11 +51,10 @@ watch(() => [state.active, state.tabs.length], update, { flush: 'post' });
     <button v-if="overflows" class="icon-button arrow" type="button" aria-label="Scroll tabs left" :disabled="atStart" @click="scrollBy(-1)">
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2 3.5 6l4 4" /></svg>
     </button>
-    <div ref="scroller" class="tabs" role="tablist" aria-label="Open tabs" @scroll="measure" @wheel="onWheel">
+    <div ref="scroller" v-tab-in-view class="tabs" role="tablist" aria-label="Open tabs" @scroll="measure" @wheel="onWheel">
       <div
         v-for="tab in state.tabs"
         :key="tab.id"
-        :ref="(el) => (el ? tabEls.set(tab.id, el) : tabEls.delete(tab.id))"
         class="tab"
         :class="{ active: tab.id === state.active }"
         role="tab"
