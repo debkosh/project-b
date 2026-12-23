@@ -35,6 +35,21 @@ const near = (a, b) => Math.abs(a - b) <= 1;
   // Where each page shown is, by its tab.
   const pages = async () => Object.fromEntries((await lib.regions()).visible.map((v) => [v.tab, v.rect]));
   const [a, b, c, d, e, f] = ids;
+  // The window gives the shell the pointer on the first move into its part, so a hover there
+  // begins with the next, as a person's many moves do; Playwright's hover is one.
+  const hover = async (locator) => {
+    const at = await locator.boundingBox();
+    await page.mouse.move(at.x + at.width / 2 - 1, at.y + at.height / 2);
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  };
+  const shoot = async (name) => {
+    for (const scheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await settle(page);
+      await page.screenshot({ path: path.join(lib.out, `standard-splits-${name}-${scheme}.png`) });
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+  };
 
   await row(a).click();
   await until(async () => (await lib.regions()).active === a);
@@ -42,6 +57,8 @@ const near = (a, b) => Math.abs(a - b) <= 1;
   check("the active tab's own menu offers no split", (await item('Duplicate Tab').count()) === 1 && (await item('Open in Split').count()) === 0);
   await page.keyboard.press('Escape');
   await row(b).click({ button: 'right' });
+  await item('Open in Split').waitFor();
+  await shoot('menu-out');
   await item('Open in Split').click();
   check('Open in Split shows both pages, the new one to the right, 4px apart', await until(async () => {
     const p = await pages();
@@ -75,8 +92,23 @@ const near = (a, b) => Math.abs(a - b) <= 1;
   check('six pages: four places for icons, the last saying how many more', await until(async () => (await split.locator('[role=tab]').count()) === 4 && (await split.locator('.more').textContent()) === '+2'));
   const room = await split.evaluate((s) => [s.scrollWidth <= s.clientWidth, s.getBoundingClientRect().right <= s.parentElement.getBoundingClientRect().right + 1]);
   check('and the row holds them', room.every(Boolean), JSON.stringify(room));
+  const tip = ui.locator('.names-tip');
+  const more = split.locator('.more');
+  const hidden = (await more.getAttribute('aria-label')).split(': ')[1].split(', ');
+  await hover(more);
+  check('pointing at how many more lists their names', await until(async () => (await tip.locator('div').allTextContents()).join() === hidden.join()) && hidden.length === 2, `${await tip.locator('div').allTextContents()} for ${hidden}`);
+  await shoot('more');
+  await page.mouse.move(900, 500);
+  check('and leaving takes the list away', await until(async () => (await tip.count()) === 0));
+  // A Tab first, so the browser takes the focus for the keyboard's.
+  await split.locator('[role=tab]').first().press('Tab');
+  await more.focus();
+  check('the keyboard on it lists them too', await until(async () => (await tip.count()) === 1));
+  await more.evaluate((x) => x.blur());
 
   await row(f).click({ button: 'right' });
+  await item('Take Out of Split').waitFor();
+  await shoot('menu-in');
   await item('Take Out of Split').click();
   check('Take Out of Split leaves the tab in the list, out of the row', await until(async () => (await split.locator(`[data-tab="${f}"]`).count()) === 0 && (await row(f).count()) === 1));
   await send({ t: 'unsplitTab', id: e });
@@ -88,21 +120,23 @@ const near = (a, b) => Math.abs(a - b) <= 1;
   await send({ t: 'splitTab', id: f, with: e, side: 'right' });
   await until(async () => (await split.count()) === 2);
 
-  for (const side of ['side', 'top']) {
-    if (side === 'top') {
-      await fire('menu', 'view.tabsTop');
-      check('on top, each split is one item of the strip', await until(async () => (await ui.locator('.strip [data-split]').count()) === 2));
-    }
-    for (const scheme of ['light', 'dark']) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await settle(page);
-      await page.screenshot({ path: path.join(lib.out, `standard-splits-${side}-${scheme}.png`) });
-    }
-  }
+  await shoot('side');
+  await fire('menu', 'view.tabsTop');
+  check('on top, each split is one item of the strip', await until(async () => (await ui.locator('.strip [data-split]').count()) === 2));
+  await shoot('top');
 
   await ui.locator(`.strip [data-tab="${f}"]`).click({ button: 'right' });
   await item('Separate All').click();
   check('Separate All leaves each tab alone', await until(async () => (await ui.locator('.strip [data-split]').count()) === 1 && (await ui.locator(`.strip [data-tab="${e}"]`).count()) === 1));
+
+  // Many tabs on top: they narrow and scroll, a split never past its icons.
+  for (let i = 0; i < 14; i++) await send({ t: 'newTab', text: `https://more${i}.example.com/`, background: true });
+  await until(async () => (await ui.locator('.strip [role=tab]').count()) === ids.length + 14);
+  await ui.locator(`.strip [data-tab="${a}"]`).click();
+  await settle(page);
+  const whole = await ui.locator('.strip [data-split]').evaluate((s) => [s.scrollWidth, s.clientWidth]);
+  check('with many tabs a split still holds its parts', whole[0] <= whole[1], whole.join());
+  await shoot('top-many');
 
   check('no errors in the pages', w.errors.length === 0, w.errors.join(' | '));
   await browser.close();
