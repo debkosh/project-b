@@ -44,7 +44,7 @@ func (a *App) openScanned(link string) {
 		a.OpenAppLink(a.Tabs.Front(), link)
 		return
 	}
-	a.openOutsideOr(link, a.Tabs.Open, func() { a.dialogs.passkeys.tell("noApp") })
+	a.openOutsideOr(link, func(web string) { a.Tabs.Open(web) }, func() { a.dialogs.passkeys.tell("noApp") })
 }
 
 // scanPanel words the panel of a code that holds text.
