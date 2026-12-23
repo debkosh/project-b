@@ -52,7 +52,9 @@ kept simple. Nothing of Arc's name, icons or assets is used.
   in the accent. One is made or added to by Add to Split View (the tab last shown), a tab's
   menu, or Cmd+Enter in the Command Bar: right of the active page, under it where it is too
   narrow. The gaps drag to resize, no page under 240 by 160. A press in a page makes it the
-  active tab, as Go does by itself. Separate Split View ends it.
+  active tab, as Go does by itself. Separate Split View ends it. In the sidebar a split
+  is one row with a small drawing of how it lies: two tabs keep their names, and from three
+  the active one does and the rest are icons, then how many more.
 
 ## Where its data lives
 

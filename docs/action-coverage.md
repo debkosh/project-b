@@ -4,7 +4,7 @@ Every action a person can take, where the app offers it, and the tests that do i
 `tools/action_coverage.py` from the code; `tools/test.sh mock` fails while an action has no
 test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 
-**280 actions and messages, 272 with a test, 8 exempt with a reason, 0 with none; 29 of Go's actions done by no test of the real app.**
+**283 actions and messages, 275 with a test, 8 exempt with a reason, 0 with none; 29 of Go's actions done by no test of the real app.**
 
 ## Go's actions: the menu bar, keys and the shells' own menus
 
@@ -13,12 +13,12 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `address.focus` Open Location… | menu bar, keys (arshell, chrome, firefox, project-b), arshell, page:welcome | yes | `arshell.cjs`, `drive_first_app.py` |
 | `app.about` About Project B | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `menu_test.go`, `barmenu_test.go`, `shellmenu_test.go`, `menu-bar.cjs` and 1 more |
 | `app.checkUpdate` Check for Updates… | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `barmenu_test.go`, `imports.cjs` |
-| `app.extensions` Extensions | menu bar, fxshell | yes | `extensions_test.go`, `barmenu_test.go`, `extension-updates.cjs`, `extensions.cjs` and 7 more |
+| `app.extensions` Extensions | menu bar, fxshell | yes | `extensions_test.go`, `barmenu_test.go`, `extension-marked.cjs`, `extension-updates.cjs` and 8 more |
 | `app.hide` Hide Project B | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `barmenu_test.go`, `commands_test.go` |
 | `app.hideOthers` Hide Others | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | exempt: macOS's own: AppKit hides the other apps |
 | `app.install` Install This Site… | menu bar, mwshell | **no** | `onewindow_test.go`, `webapps_test.go`, `web-apps.cjs` |
 | `app.menuBar` Open the Menu Bar |  | **no** | `commands_test.go`, `menu-bar.cjs` |
-| `app.quit` Quit Project B | menu bar | **no** | `menu_test.go`, `barmenu_test.go`, `commands_test.go`, `shellmenu_test.go` and 2 more |
+| `app.quit` Quit Project B | menu bar | **no** | `leaving_test.go`, `menu_test.go`, `barmenu_test.go`, `commands_test.go` and 3 more |
 | `app.settings` Settings… | menu bar, arshell, fxshell, mnshell, mwshell, pbshell, tmshell, mkshell | yes | `app_test.go`, `appwindow_test.go`, `menu_test.go`, `no_window_test.go` and 25 more |
 | `app.showAll` Show All | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | exempt: macOS's own: AppKit shows the hidden apps |
 | `arshell.commandBar` Open Command Bar | menu bar, keys (arshell), arshell, page:welcome | yes | `app_test.go`, `settings.cjs`, `arshell.cjs`, `drive_first_app.py` |
@@ -67,7 +67,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `profile.picker` Profiles… | menu bar | yes | `barmenu_test.go`, `drive_first_app.py`, `check.py` |
 | `scan.code` Scan QR code | menu bar, mwshell, mkshell | yes | `scan_test.go`, `scan-mobile.cjs`, `sync.cjs`, `drive_android.py` |
 | `tab.close` Close Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, pbshell | yes | `app_test.go`, `commands_test.go`, `shellmenu_test.go`, `settings.cjs` and 6 more |
-| `tab.duplicate` Duplicate Tab | menu bar, keys (arshell, chrome, firefox, project-b), pbshell | yes | `app_test.go`, `settings_messages_test.go`, `suggest_test.go`, `pbshell-groups.cjs` and 1 more |
+| `tab.duplicate` Duplicate Tab | menu bar, keys (arshell, chrome, firefox, project-b), pbshell | yes | `app_test.go`, `settings_messages_test.go`, `suggest_test.go`, `pbshell-groups.cjs` and 2 more |
 | `tab.moveToNewWindow` Move Tab to New Window | menu bar, keys (arshell, chrome, firefox, project-b), pbshell | yes | `app_test.go`, `video_test.go`, `drive_first_app.py` |
 | `tab.mute` Mute Tab | menu bar, arshell, pbshell | yes | `video_test.go`, `pbshell-strip-pins.cjs`, `drive_android.py` |
 | `tab.new` New Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, fxshell, mnshell, pbshell, tmshell, page:welcome | yes | `app_test.go`, `appwindow_test.go`, `menu_test.go`, `no_window_test.go` and 23 more |
@@ -99,12 +99,12 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `tmshell.zoom` Zoom pane | menu bar, keys (arshell, chrome, firefox, project-b), tmshell | **no** | `tmshell.cjs` |
 | `view.fullScreen` Full Screen | menu bar, keys (arshell, chrome, firefox, project-b), fxshell | yes | `app_test.go`, `commands_test.go`, `arshell.cjs`, `fxshell.cjs` and 2 more |
 | `view.tabsSide` Tabs on Side | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `shellmenu_test.go`, `imports.cjs`, `shell-contract.cjs`, `mnshell.cjs` and 4 more |
-| `view.tabsTop` Tabs on Top | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `suggest_test.go`, `imports.cjs`, `shell-contract.cjs`, `mnshell.cjs` and 8 more |
+| `view.tabsTop` Tabs on Top | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `suggest_test.go`, `imports.cjs`, `shell-contract.cjs`, `mnshell.cjs` and 9 more |
 | `view.zoomIn` Zoom In | menu bar, keys (arshell, chrome, firefox, project-b), fxshell | yes | `fxshell.cjs`, `drive_first_app.py` |
 | `view.zoomOut` Zoom Out | menu bar, keys (arshell, chrome, firefox, project-b), fxshell | yes | `fxshell.cjs`, `drive_first_app.py` |
 | `view.zoomReset` Actual Size | menu bar, keys (arshell, chrome, firefox, project-b), fxshell | yes | `fxshell.cjs`, `drive_first_app.py` |
 | `window.bringAllToFront` Bring All to Front | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | exempt: macOS's own: AppKit orders the app's windows |
-| `window.close` Close Window | menu bar, keys (arshell, chrome, firefox, project-b), ui | yes | `check_web_apps.py`, `drive_first_app.py` |
+| `window.close` Close Window | menu bar, keys (arshell, chrome, firefox, project-b), ui | yes | `leaving_test.go`, `check_web_apps.py`, `drive_first_app.py` |
 | `window.minimize` Minimize | menu bar, keys (arshell, chrome, firefox, project-b), ui | **no** | `menu_test.go`, `barmenu_test.go` |
 | `window.new` New Window | menu bar, keys (arshell, chrome, firefox, project-b), fxshell | yes | `app_test.go`, `appwindow_test.go`, `shellmenu_test.go`, `fxshell.cjs` and 1 more |
 | `window.zoom` Zoom | menu bar, keys (arshell, chrome, firefox, project-b), ui | **no** | `tmshell.cjs` |
@@ -113,15 +113,17 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 
 | Action | Offered in | Real app | Tests |
 |---|---|---|---|
-| `activateTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `shared_storage_test.go`, `thumbs_test.go`, `video_test.go`, `settings.cjs` and 9 more |
+| `activateTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `leaving_test.go`, `shared_storage_test.go`, `thumbs_test.go`, `video_test.go` and 11 more |
 | `addKey` | page:settings | **no** | `app_test.go`, `settings_messages_test.go` |
 | `addToGroup` | arshell, mkshell, mwshell, pbshell | yes | `drive_first_app.py` |
 | `allowNotifications` | mkshell, mwshell | **no** | `download_offer_test.go` |
 | `answerDialog` | mkshell | **no** | `dialogs_test.go`, `passkeys_own_test.go`, `passkeys_test.go`, `scan_test.go` |
+| `answerLeaving` | mkshell | **no** | `leaving_test.go` |
 | `answerPasskey` | mkshell | **no** | `passkeys_test.go`, `passkey-settings.cjs`, `scan-mobile.cjs` |
 | `appSite` | page:settings | **no** | `webapps_test.go` |
 | `askNotifications` | page:welcome | yes | `drive_android.py` |
-| `back` | arshell, mkshell | **no** | `fullscreen_test.go` |
+| `askWorkspace` | page:settings | **no** | `leaving_test.go` |
+| `back` | arshell, mkshell | **no** | `fullscreen_test.go`, `suggest_test.go` |
 | `backCloses` | mkshell, mwshell | **no** | exempt: not a person's action: the Mobile shell tells the engine whether the back key closes something of its own |
 | `bookmark` | mkshell | **no** | `bookmark_folders_test.go`, `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs` and 2 more |
 | `cancelImport` | ui | **no** | `imports_extensions_test.go` |
@@ -139,8 +141,9 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `clearSiteData` | page:settings | **no** | `site_data_settings_test.go` |
 | `close` | page:downloads, page:report | **no** | `pages_test.go`, `download-details.cjs`, `shell-contract.cjs`, `mwshell.cjs` |
 | `closeCloses` | arshell | **no** | `app_test.go` |
-| `closeGroup` | arshell, mkshell, mwshell | **no** | `app_test.go` |
+| `closeGroup` | arshell, mkshell, mwshell | **no** | `app_test.go`, `leaving_test.go` |
 | `closeTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `fullscreen_test.go`, `onewindow_test.go`, `pins_test.go` and 8 more |
+| `closeTabs` | pbshell | **no** | `leaving_test.go`, `shell-contract.cjs` |
 | `contextMenuChoose` | mkshell | **no** | `contextmenu_test.go` |
 | `contextMenuClose` | mkshell | **no** | `contextmenu_test.go` |
 | `copy` | page:report | **no** | `report_page_test.go`, `crash-report.cjs` |
@@ -148,7 +151,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `copyText` | arshell, mkshell, mwshell | **no** | `suggest_test.go`, `arshell.cjs` |
 | `crashDetails` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell | **no** | `downloads_test.go`, `crash-report.cjs`, `download-details.cjs` |
 | `create` | page:picker | **no** | `picker_test.go` |
-| `createGroup` | arshell, mkshell, pbshell | yes | `shell-contract.cjs`, `arshell-tabs.cjs`, `pbshell-drag.cjs`, `pbshell-tabs.cjs` and 2 more |
+| `createGroup` | arshell, mkshell, pbshell | yes | `closed-sound.cjs`, `shell-contract.cjs`, `arshell-tabs.cjs`, `pbshell-drag.cjs` and 4 more |
 | `createWorkspace` | arshell, page:settings | yes | `app_test.go`, `lifecycle_test.go`, `pins_test.go`, `suggest_test.go` and 1 more |
 | `delete` | page:history | **no** | `pages_test.go` |
 | `deleteDownload` | page:downloads | **no** | `pages_test.go` |
@@ -159,14 +162,14 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `downloadAction` | mkshell, page:downloads | **no** | `downloads_test.go`, `pages_test.go` |
 | `downloadAgain` | mkshell | **no** | `download_again_test.go` |
 | `editBookmark` | page:bookmarks | **no** | `pages_test.go` |
-| `editGroup` | arshell, mkshell, mwshell, pbshell | **no** | `app_test.go`, `tmshell.cjs` |
+| `editGroup` | arshell, mkshell, mwshell, pbshell | **no** | `app_test.go`, `closed-sound.cjs`, `tmshell.cjs` |
 | `editWorkspace` | arshell, mkshell, mwshell, page:settings | **no** | `app_test.go` |
 | `findBrowsers` | page:settings, page:welcome, ui | **no** | `import_spaces_test.go`, `imports_extensions_test.go`, `imports_test.go` |
 | `findClose` | mkshell | **no** | `find_test.go` |
 | `findNext` | mkshell | **no** | `find_test.go` |
 | `findText` | mkshell | **no** | `find_test.go` |
 | `focusShell` | app, arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | **no** | exempt: not a person's action: a shell asks for the keyboard back when its bar or panel opens |
-| `focusTab` | mkshell | **no** | `app_test.go`, `first-app.cjs`, `shell-contract.cjs`, `arshell.cjs` and 3 more |
+| `focusTab` | mkshell | **no** | `app_test.go`, `leaving_test.go`, `first-app.cjs`, `shell-contract.cjs` and 4 more |
 | `forgetClosed` | mkshell, mwshell | **no** | `mwshell-holds.cjs` |
 | `forgetPage` | mkshell, mwshell | **no** | `mwshell-holds.cjs` |
 | `forgetSite` | mkshell, mwshell | **no** | `suggest_test.go` |
@@ -176,7 +179,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `import` | ui | **no** | `import_spaces_test.go`, `imports_extensions_test.go`, `imports_test.go` |
 | `importFile` | ui | **no** | `import_spaces_test.go`, `imports_test.go` |
 | `keepCookies` | page:settings | **no** | `quit_erasure_test.go` |
-| `layout` | mkshell, page:picker | **no** | `app_test.go`, `video_test.go`, `first-app.cjs` |
+| `layout` | mkshell, page:picker | **no** | `app_test.go`, `focus_test.go`, `video_test.go`, `first-app.cjs` |
 | `listHistory` | mkshell | **no** | `history_test.go`, `mwshell-holds.cjs`, `pbshell.cjs` |
 | `makeDefault` | page:settings, page:welcome | yes | `default_browser_settings_test.go`, `drive_android.py` |
 | `menuOpened` | mkshell, mwshell | **no** | `settings_prepare_test.go` |
@@ -186,9 +189,9 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `moveTab` | pbshell, tmshell | **no** | `app_test.go`, `lib.cjs`, `shell-contract.cjs`, `pbshell-tabs.cjs` |
 | `moveWorkspace` | page:settings | **no** | `app_test.go` |
 | `muteTab` | mkshell | **no** | `video_test.go`, `sound-mark.cjs` |
-| `navigate` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `blocking_test.go`, `contextmenu_test.go`, `dialogs_test.go` and 35 more |
+| `navigate` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `blocking_test.go`, `contextmenu_test.go`, `dialogs_test.go` and 38 more |
 | `newFolder` | page:bookmarks | **no** | `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs` |
-| `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `focus_test.go`, `fullscreen_test.go`, `pins_test.go` and 30 more |
+| `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `extensions_test.go`, `focus_test.go`, `fullscreen_test.go` and 35 more |
 | `newTabsAt` | arshell, mnshell, pbshell | **no** | `app_test.go` |
 | `noticeAction` | mkshell | **no** | `blocking_test.go`, `https_first_test.go`, `report_page_test.go` |
 | `notificationsOffered` | mkshell, mwshell | **no** | `download_offer_test.go` |
@@ -233,7 +236,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `resetAction` | page:settings | **no** | `settings_messages_test.go` |
 | `resetProfile` | page:settings | **no** | `profile_test.go` |
 | `retryUpdate` | fxshell, page:settings | **no** | `settings_messages_test.go` |
-| `run` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `desktop_site_test.go`, `scan_test.go`, `settings_prepare_test.go` and 3 more |
+| `run` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `desktop_site_test.go`, `leaving_test.go`, `scan_test.go` and 4 more |
 | `save` | page:report | **no** | `downloads_test.go`, `report_page_test.go`, `crash-report.cjs`, `download-details.cjs` |
 | `saveBookmark` | mkshell | **no** | `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs`, `pbshell-bookmarks.cjs` |
 | `search` | page:history | **no** | `pages_test.go` |
@@ -247,7 +250,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `setHidden` | page:settings | **no** | `settings_messages_test.go` |
 | `setOneShell` | page:settings | **no** | `app_test.go` |
 | `setPhoneShell` | page:settings | **no** | `app_test.go` |
-| `setPref` | mkshell, mwshell, page:settings, page:welcome | yes | `app_test.go`, `blocking_test.go`, `bookmark_settings_test.go`, `default_browser_settings_test.go` and 14 more |
+| `setPref` | mkshell, mwshell, page:settings, page:welcome | yes | `app_test.go`, `blocking_test.go`, `bookmark_settings_test.go`, `default_browser_settings_test.go` and 15 more |
 | `setProfileName` | page:settings | **no** | `profile_test.go` |
 | `setReserve` | page:settings | **no** | `settings_messages_test.go` |
 | `setSearchEngine` | page:settings, page:welcome | **no** | `settings_messages_test.go` |

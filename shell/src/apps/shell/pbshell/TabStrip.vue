@@ -6,6 +6,8 @@ import { computed } from 'vue';
 import { controlSpace as controls, openPin, send, state, tabLabel, workspaceOf } from '@/sdk/vue.js';
 import { vTabInView } from '@/ui/tabInView.js';
 import { entries, groupLabel, hiddenTabs } from './groups.js';
+import { joined } from './splits.js';
+import SplitRow from './SplitRow.vue';
 import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
 import { toNewTab, view, waiting, workspaces } from './state.js';
@@ -16,10 +18,10 @@ import SoundMark from '@/ui/SoundMark.vue';
 import WindowButtons from '@/ui/WindowButtons.vue';
 
 // The strip, flat: the pins and a rule after them, then a group's chip and its tabs, which
-// carry the group for their rule.
-const key = (it) => (it.pinsEnd ? 'pins-end' : it.chip ? 'g' + it.chip.id : it.tab ? it.tab.id : 'p' + it.pin.id);
+// carry the group for their rule; a split's tabs are one item.
+const key = (it) => (it.pinsEnd ? 'pins-end' : it.chip ? 'g' + it.chip.id : it.split ? it.split.id : it.tab ? it.tab.id : 'p' + it.pin.id);
 const items = computed(() =>
-  entries(state, view.workspace).flatMap((e) => (e.group ? [{ chip: e.group }, ...e.tabs.map((tab) => ({ tab, group: e.group }))] : [e])),
+  joined(entries(state, view.workspace).flatMap((e) => (e.group ? [{ chip: e.group }, ...e.tabs.map((tab) => ({ tab, group: e.group }))] : [e]))),
 );
 
 // The strip is the title bar when the tabs are on top: it sits on the bar, leaves the
@@ -80,6 +82,16 @@ function wheel(e) {
       </button>
       <SoundMark v-if="it.chip.collapsed" :hidden="hiddenTabs(state, it.chip)" />
     </span>
+    <SplitRow
+      v-else-if="it.split"
+      class="split-item"
+      :class="{ grouped: it.group }"
+      :style="{ '--group': it.group && paint(it.group.color), width: `${it.tabs.length === 2 ? 248 : 148 + 26 * Math.min(4, it.tabs.length - 1)}px` }"
+      :split="it.split"
+      :tabs="it.tabs"
+      along="x"
+      :icons="4"
+    />
     <div
       v-else
       class="tab"
@@ -234,7 +246,18 @@ function wheel(e) {
   margin: 0;
 }
 
-.tab + .tab {
+/* Narrowing as the tabs do, down to its icons. */
+.tabs .split-item {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: min-content;
+  height: 30px;
+}
+
+.tab + .tab,
+.tab + .split-item,
+.split-item + .tab,
+.split-item + .split-item {
   margin-left: 2px;
 }
 
@@ -321,6 +344,7 @@ function wheel(e) {
 }
 
 /* A grouped tab has a rule in its group's colour along its foot. */
+.split-item.grouped::after,
 .tab.grouped::after {
   content: '';
   position: absolute;
@@ -447,7 +471,8 @@ function wheel(e) {
   .tabs {
     height: 46px;
   }
-  .tab {
+  .tab,
+  .tabs .split-item {
     height: 40px;
   }
   .close {

@@ -27,10 +27,10 @@ export function tabMenu(tab) {
     const split = g.splitOf(tab.id);
     const active = activeTab(state);
     if (split) {
-      items.push({ label: 'Take Out of Split View', run: () => g.takeOut(tab.id) });
-      items.push({ label: 'Separate Split View', run: () => g.separate(tab.id), action: 'arshell.splitRemove' });
+      items.push({ label: 'Take Out of Split', run: () => g.takeOut(tab.id) });
+      items.push({ label: 'Separate All', run: () => g.separate(tab.id), action: 'arshell.splitRemove' });
     } else if (active.id && tab.id !== active.id && !g.isPinned(active)) {
-      items.push({ label: 'Open in Split View', run: () => g.addToSplit(tab) });
+      items.push({ label: 'Open in Split', run: () => g.addToSplit(tab) });
     }
     items.push(sep);
     items.push({ label: 'New Tab in Folder', run: () => send({ t: 'newTab', groupWith: tab.id }) });

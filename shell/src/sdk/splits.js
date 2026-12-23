@@ -57,6 +57,22 @@ export function place(root, gap) {
   return { panes, dividers };
 }
 
+// rowOf is a split's row in a list of tabs, from its tabs in order: parts, {tab, named}, and
+// more, the tabs there is no room for; named is the one that keeps its name when they can't
+// all, as only two do: the active one, else the first. The others are icons, icons of them
+// at most, counting the place that says how many more.
+export function rowOf(tabs, active, icons) {
+  const named = (tabs.find((t) => t.id === active) || tabs[0])?.id;
+  if (tabs.length <= 2) return { named, parts: tabs.map((tab) => ({ tab, named: true })), more: [] };
+  const rest = tabs.filter((t) => t.id !== named);
+  const kept = rest.length > icons ? rest.slice(0, Math.max(0, icons - 1)) : rest;
+  return {
+    named,
+    parts: tabs.filter((t) => t.id === named || kept.includes(t)).map((tab) => ({ tab, named: tab.id === named })),
+    more: rest.filter((t) => !kept.includes(t)),
+  };
+}
+
 // drawing is a split as a small picture, width by height with gap between its panes: each
 // pane {tab, x, y, w, h}, for a tab list's row to show how the split lies.
 export function drawing(root, width, height, gap) {
