@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"reflect"
 	"time"
 
 	"projectb/background"
@@ -40,6 +41,7 @@ func (a *App) backgroundShellPart(e engine.Engine) shell.Part {
 				choice = c.Choice.Clean()
 			}
 			now := time.Now()
+			tried := !reflect.DeepEqual(choice, a.Prefs.Background())
 			go func() {
 				answer := map[string]any{"t": t, "id": c.ID}
 				var err error
@@ -50,6 +52,9 @@ func (a *App) backgroundShellPart(e engine.Engine) shell.Part {
 				}
 				if err != nil {
 					timeline.Warnf("%v", err)
+				}
+				if t == "background" && !tried {
+					timeline.Infof("background: %s, %d × %d in %d ms", choice.Scene, c.W, c.H, time.Since(now).Milliseconds())
 				}
 				e.Post(func() { a.Shell.SendTo(w, answer) })
 			}()
