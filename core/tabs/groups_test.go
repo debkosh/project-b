@@ -252,3 +252,36 @@ func TestANewTabInAGroupIsFirstWhereNewTabIs(t *testing.T) {
 		t.Fatalf("group %v, want the new tab last again", got)
 	}
 }
+
+// Several links opened from one tab of a group follow it in the order they were opened.
+func TestLinksFromAGroupsTabKeepTheirOrder(t *testing.T) {
+	m := oneWindow(&fakeEngine{})
+	a, b := m.Create(1), m.Create(1)
+	m.CreateGroup([]engine.TabID{a, b}, "", "")
+	x := m.OpenFrom(a, "https://x.test/", m.HomeOf(a), false)
+	y := m.OpenFrom(a, "https://y.test/", m.HomeOf(a), false)
+	if got := groupTabs(m, 1); !slices.Equal(got[0], []engine.TabID{a, x, y, b}) || !slices.Equal(order(m, 1), got[0]) {
+		t.Fatalf("group %v, order %v", got, order(m, 1))
+	}
+}
+
+// A link of a group's tab sent to another workspace can't join the group: it goes after the
+// whole group, not between its tabs.
+func TestALinkIntoAWorkspaceGoesAfterTheWholeGroup(t *testing.T) {
+	m := oneWindow(&fakeEngine{})
+	a, b, c := m.Create(1), m.Create(1), m.Create(1)
+	m.CreateGroup([]engine.TabID{a, b}, "", "")
+	home := m.HomeOf(a)
+	other := work
+	if home == work {
+		other = ""
+	}
+	x := m.OpenIntoWorkspace(a, "https://x.test/", other)
+	y := m.OpenIntoWorkspace(a, "https://y.test/", other)
+	if got := order(m, 1); !slices.Equal(got, []engine.TabID{a, b, x, y, c}) {
+		t.Fatalf("order %v", got)
+	}
+	if got := groupTabs(m, 1); !slices.Equal(got[0], []engine.TabID{a, b}) {
+		t.Fatalf("group %v", got)
+	}
+}
