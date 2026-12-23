@@ -19,6 +19,7 @@
 #include "content/public/browser/web_contents.h"
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/browser/hooks.h"
+#include "project_b/engine/browser/resize_pages.h"
 #include "project_b/engine/browser/timeline.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/aura/client/default_capture_client.h"
@@ -311,23 +312,36 @@ struct Window::Impl {
     return AreaAt(p) == Area::kDrag ? HTCAPTION : HTNOWHERE;
   }
 
-  // The holders cover the window. Each page keeps its four margins, as the Mac's do through
-  // autoresizing, so a page follows a resize in the same frame, before the shell has said
+  // The holders cover the window. The pages it shows keep their margins, as the Mac's do
+  // (ResizePages), and a hidden one as if it were alone, so a page follows a resize in the same frame, before the shell has said
   // anything; the shell's next layout then places it.
   void Relayout(const gfx::Size& before) {
     const gfx::Size now = root()->bounds().size();
     if (!before.IsEmpty() && before != now) {
       const int dw = now.width() - before.width();
       const int dh = now.height() - before.height();
+      const auto resize = [dw, dh](const std::vector<aura::Window*>& together) {
+        std::vector<gfx::RectF> rects;
+        for (aura::Window* page : together) {
+          rects.emplace_back(page->bounds());
+        }
+        size_t i = 0;
+        for (const gfx::RectF& r : ResizePages(rects, dw, dh)) {
+          together[i++]->SetBounds(gfx::ToRoundedRect(r));
+        }
+      };
+      std::vector<aura::Window*> showing;
       for (aura::Window* page : pages->children()) {
         if (page == page_background) {
           continue;
         }
-        gfx::Rect r = page->bounds();
-        r.set_width(std::max(0, r.width() + dw));
-        r.set_height(std::max(0, r.height() + dh));
-        page->SetBounds(r);
+        if (page->TargetVisibility()) {
+          showing.push_back(page);
+        } else {
+          resize({page});
+        }
       }
+      resize(showing);
     }
     const gfx::Rect all(now);
     content->SetBounds(all);

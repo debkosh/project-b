@@ -17,6 +17,7 @@
 #include "components/input/native_web_keyboard_event.h"
 #include "content/public/browser/web_contents.h"
 #include "project_b/engine/abi/pb_abi.h"
+#include "project_b/engine/browser/resize_pages.h"
 #include "project_b/engine/browser/timeline.h"
 #include "project_b/engine/browser/video_window.h"
 #include "third_party/skia/include/core/SkRegion.h"
@@ -328,6 +329,41 @@ NSColor* Hex(uint32_t rgb) {
   NSView* target = _over;
   _over = nil;
   return target ? [target performDragOperation:sender] : NO;
+}
+
+@end
+
+// Holds the pages, and moves them itself as the window is resized (ResizePages): AppKit's
+// autoresizing knows one page's margins, and would grow each page of a split by the whole
+// change, over its neighbour. A hidden page grows as if alone, so it is near its size once
+// shown.
+@interface PBPagesView : NSView
+@end
+
+@implementation PBPagesView
+
+- (void)resizeSubviewsWithOldSize:(NSSize)old {
+  const NSSize size = self.bounds.size;
+  NSMutableArray<NSView*>* shown = [NSMutableArray array];
+  for (NSView* page in self.subviews) {
+    if (page.hidden) {
+      [self resize:@[ page ] by:NSMakeSize(size.width - old.width, size.height - old.height)];
+    } else {
+      [shown addObject:page];
+    }
+  }
+  [self resize:shown by:NSMakeSize(size.width - old.width, size.height - old.height)];
+}
+
+- (void)resize:(NSArray<NSView*>*)pages by:(NSSize)by {
+  std::vector<gfx::RectF> rects;
+  for (NSView* page in pages) {
+    rects.emplace_back(page.frame);
+  }
+  size_t i = 0;
+  for (const gfx::RectF& r : project_b::ResizePages(rects, by.width, by.height)) {
+    pages[i++].frame = gfx::ToRoundedRect(r).ToCGRect();
+  }
 }
 
 @end
@@ -726,10 +762,10 @@ Window::Window(base::RepeatingClosure on_close_asked,
     impl->PaintFrame();
   };
 
-  // The holder covers the window, and each page in it keeps its margins, so a page
+  // The holder covers the window, and the pages in it keep their margins, so a page
   // follows a window resize in the same frame, before the shell has had a chance to say
   // anything.
-  impl_->container.pages = [[NSView alloc] initWithFrame:impl_->container.bounds];
+  impl_->container.pages = [[PBPagesView alloc] initWithFrame:impl_->container.bounds];
   impl_->container.pages.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   // Unseen until ShowPages. Transparent rather than hidden: content takes a page in a
   // hidden view as hidden, and it would only begin to draw once shown.
@@ -811,9 +847,8 @@ void Window::SetShellView(gfx::NativeView view) {
 }
 
 // A page's view joins the holder the first time the window shows it, and moves here
-// from another window's holder by the same addSubview:. Each keeps its four margins
-// through autoresizing, which is right for pages that each touch the window's edges;
-// pages split side by side would need their inner edges to be the flexible ones.
+// from another window's holder by the same addSubview:. The holder moves them as the window
+// is resized (PBPagesView).
 void Window::SetPages(const std::vector<Page>& pages) {
   NSView* holder = impl_->container.pages;
   const CGFloat height = holder.bounds.size.height;
@@ -822,7 +857,7 @@ void Window::SetPages(const std::vector<Page>& pages) {
   for (const Page& p : pages) {
     NSView* page = p.contents->GetNativeView().GetNativeNSView();
     if (page.superview != holder) {
-      page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+      page.autoresizingMask = NSViewNotSizable;
       [holder addSubview:page];
       impl_->PaintUnder(page);
     }
