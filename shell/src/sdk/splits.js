@@ -15,8 +15,13 @@ export const tabsOf = (node) => (node.parts ? node.parts.flatMap(tabsOf) : [node
 export const splitOf = (state, id) => (state.splits || []).find((s) => tabsOf(s.root).includes(id));
 
 // shownRoot is what the window shows: the active tab's split, or the active tab alone, as a
-// node; null with no tab.
-export const shownRoot = (state) => splitOf(state, state.active)?.root || (state.active ? { tab: state.active } : null);
+// node; null with no tab. A page in full screen is alone, and so is every page on Android,
+// whose engine shows one.
+export function shownRoot(state) {
+  if (!state.active) return null;
+  const alone = state.platform === 'android' || state.pageFullScreen === state.active;
+  return (!alone && splitOf(state, state.active)?.root) || { tab: state.active };
+}
 
 // A length is {of, px}: a share of the room the split has, and pixels beside it, so a pane
 // follows the window in CSS alone.
@@ -53,15 +58,30 @@ export function place(root, gap) {
 }
 
 // least is the least room a node can have along dir with every pane its smallest size.
-export function least(node, dir, gap) {
+function least(node, dir, gap) {
   if (!node.parts) return smallest[dir];
   const each = node.parts.map((p) => least(p, dir, gap));
   return node.dir === dir ? each.reduce((a, b) => a + b, 0) + gap * (each.length - 1) : Math.max(...each);
 }
 
+// A divider being dragged, the k'th place gave for root, pressed at x, y with the split width
+// by height pixels: grabDivider starts it and dragDivider follows the pointer, each giving
+// the hold, whose drawn is root with the sizes so far.
+export function grabDivider(root, k, x, y, width, height, gap) {
+  const { node, i } = place(root, gap).dividers[k];
+  return { root, node, i, x, y, room: roomOf(root, node, width, height, gap), drawn: root };
+}
+
+export function dragDivider(hold, x, y, gap) {
+  const { root, node, i, room } = hold;
+  const sizes = shifted(node, node.sizes, i, node.dir === 'row' ? x - hold.x : y - hold.y, room, gap);
+  const sized = (n) => (n === node ? { ...n, sizes } : n.parts ? { ...n, parts: n.parts.map(sized) } : n);
+  return { ...hold, drawn: sized(root) };
+}
+
 // roomOf is the pixels node, somewhere in root, has along its own dir for its parts, out of
 // the split's width and height.
-export function roomOf(root, node, width, height, gap) {
+function roomOf(root, node, width, height, gap) {
   const find = (n, w, h) => {
     if (!n.parts) return 0;
     const across = n.dir === 'row';
@@ -79,7 +99,7 @@ export function roomOf(root, node, width, height, gap) {
 
 // shifted is the sizes of node with its divider after part i moved by px from where sizes has
 // it, out of room pixels, both sides keeping the least they need, or what they have if less.
-export function shifted(node, sizes, i, px, room, gap) {
+function shifted(node, sizes, i, px, room, gap) {
   const [a, b] = [sizes[i], sizes[i + 1]];
   const [la, lb] = [least(node.parts[i], node.dir, gap) / room, least(node.parts[i + 1], node.dir, gap) / room];
   const by = Math.min(Math.max(px / room, Math.min(0, la - a)), Math.max(0, b - lb));
