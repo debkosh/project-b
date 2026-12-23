@@ -1,27 +1,28 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue';
-import { answerExtensionPrompt as answer, takeKeyboard } from '@/sdk/extensions.js';
+import { answerExtensionPrompt as answer, dismissExtensionPrompt, takeKeyboard } from '@/sdk/extensions.js';
 import ExtensionIcon from './ExtensionIcon.vue';
 
 // The engine asking whether to install an extension, or with prompt.remove whether to
-// remove one a store's page asked to remove, as a modal dialog. The shell shows it over the
-// window, whoever asked: a store's page, or Settings where a package is picked. It has the
+// remove one a store's page asked to remove, or with prompt.update whether to allow what an
+// update asks for beyond what the user agreed to, as a modal dialog. The shell shows it over
+// the window, whoever asked: a store's page, or Settings where a package is picked. It has the
 // keyboard while it is up, and Go takes it away once it is answered.
 // focusPage, the shell's, gives it back to the page.
 const props = defineProps({ prompt: Object, focusPage: Function });
 
 const dialog = ref(null);
 
-// Escape answers Cancel, and only that: it is taken before the shell sees it.
+// Escape closes the question with no answer, and only that: it is taken before the shell sees it.
 function onKey(e) {
   if (e.key !== 'Escape') return;
   e.preventDefault();
-  answer(false);
+  dismissExtensionPrompt();
 }
 
 onMounted(() => {
   dialog.value.showModal();
-  takeKeyboard();
+  takeKeyboard(dialog.value.querySelector('.pbx-prompt-buttons button'));
   window.addEventListener('keydown', onKey, true);
 });
 onUnmounted(() => {
@@ -40,6 +41,20 @@ onUnmounted(() => {
     <div class="pbx-prompt-buttons">
       <button type="button" class="text-button" @click="answer(false)">Cancel</button>
       <button type="button" class="text-button danger" @click="answer(true)">Remove</button>
+    </div>
+  </dialog>
+  <dialog v-else-if="prompt.update" ref="dialog" class="pbx-prompt" :aria-label="`${prompt.name} asks for more`">
+    <div class="pbx-prompt-head">
+      <ExtensionIcon :src="prompt.icon" :name="prompt.name" :size="32" />
+      <h2 class="pbx-prompt-title">"{{ prompt.name }}" asks for more</h2>
+    </div>
+    <p class="pbx-prompt-label">Version {{ prompt.version }} also wants:</p>
+    <ul class="pbx-prompt-list">
+      <li v-for="p in prompt.permissions" :key="p">{{ p }}</li>
+    </ul>
+    <div class="pbx-prompt-buttons">
+      <button type="button" class="text-button" @click="answer(false)">Keep off</button>
+      <button type="button" class="text-button primary" @click="answer(true)">Allow</button>
     </div>
   </dialog>
   <dialog v-else ref="dialog" class="pbx-prompt" :aria-label="`Add ${prompt.name}`">
@@ -90,6 +105,7 @@ onUnmounted(() => {
 
 .pbx-prompt-title {
   margin: 0;
+  text-wrap: balance;
   color: var(--text);
   font-size: calc(15rem / 16);
   font-weight: 600;

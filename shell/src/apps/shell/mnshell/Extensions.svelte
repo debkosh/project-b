@@ -1,5 +1,5 @@
 <script>
-  import { answerExtensionPrompt, manageExtensions, pinExtension, pressExtension, takeKeyboard } from '@/sdk/extensions.js';
+  import { allowExtension, answerExtensionPrompt, dismissExtensionPrompt, manageExtensions, pinExtension, pressExtension, takeKeyboard } from '@/sdk/extensions.js';
   import { focusPage, shell } from '@/sdk/svelte.svelte.js';
 
   // The extensions, from extensions, the SDK's state.extensions: a button for each pinned
@@ -8,6 +8,10 @@
   // installed there is only the prompt, which the first one asks with. The classes and
   // labels are what tools/drive_extensions.py finds them by (docs/shells.md).
   let { extensions } = $props();
+  // The updates whose question the person hasn't answered, which the button's dot and name
+  // tell. One they said no to keeps its row in the menu, and calls for nothing.
+  let waiting = $derived((extensions?.asking || []).filter((a) => !a.answered).length);
+  let name = $derived(waiting ? `Extensions, ${waiting} ${waiting === 1 ? 'is' : 'are'} waiting for you` : 'Extensions');
   // Whether the menu is open: until Escape, a choice in it, or its button again.
   let menu = $state(false);
   // The Extensions button: a popup opened from the menu opens under it.
@@ -22,6 +26,12 @@
     pressExtension(id, opener);
   }
 
+  // The question an update's new permissions ask, over the window.
+  function allow(id) {
+    menu = false;
+    allowExtension(id);
+  }
+
   function manage() {
     menu = false;
     manageExtensions();
@@ -30,14 +40,14 @@
   // A question has the keyboard while it is up; the page gets it back.
   function modal(dialog) {
     dialog.showModal();
-    takeKeyboard();
+    takeKeyboard(dialog.querySelector('.answers button'));
     return { destroy: focusPage };
   }
 
-  // Escape answers the prompt No, and Go takes it away.
+  // Escape closes the prompt with no answer, and Go takes it away.
   function cancel(e) {
     e.preventDefault();
-    answerExtensionPrompt(false);
+    dismissExtensionPrompt();
   }
 </script>
 
@@ -65,8 +75,9 @@
     </button>
   {/each}
   <span class="anchor">
-    <button bind:this={opener} class="btn" class:pbx-open={menu} aria-label="Extensions" title="Extensions" aria-expanded={menu} onclick={() => (menu = !menu)}>
+    <button bind:this={opener} class="btn" class:pbx-open={menu} aria-label={name} title={name} aria-expanded={menu} onclick={() => (menu = !menu)}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5Z" /></svg>
+      {#if waiting}<span class="dot"></span>{/if}
     </button>
     {#if menu}
       <div class="pbx-menu" use:shell role="group" aria-label="Extensions menu">
@@ -80,9 +91,17 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5h8" /><path d="M10 3.5h4v5.5l3.5 4.5h-11L10 9z" fill={b.pinned ? 'currentColor' : 'none'} /><path d="M12 13.5v7" /></svg>
             </button>
           </div>
-        {:else}
-          <p class="off">All extensions are off</p>
         {/each}
+        {#each extensions.asking as a (a.id)}
+          <button class="item asking" onclick={() => allow(a.id)}>
+            {@render icon(a)}
+            <span class="lines">
+              <span class="name">{a.name}</span>
+              <span class="asks">Asks for more permissions</span>
+            </span>
+          </button>
+        {/each}
+        {#if !extensions.buttons.length && !extensions.asking.length}<p class="off">All extensions are off</p>{/if}
         <button class="item pbx-manage" onclick={manage}>Manage extensions</button>
       </div>
     {/if}
@@ -93,10 +112,10 @@
   <!-- The cover makes the whole window the shell's while it asks, so no press reaches the
        page. -->
   <div class="pbx-cover" use:shell>
-    <dialog class="pbx-prompt" use:modal oncancel={cancel} aria-label="{p.remove ? 'Remove' : 'Add'} {p.name}">
-      <h2>{p.remove ? 'Remove' : 'Add'} "{p.name}"?</h2>
+    <dialog class="pbx-prompt" use:modal oncancel={cancel} aria-label={p.update ? `${p.name} asks for more` : `${p.remove ? 'Remove' : 'Add'} ${p.name}`}>
+      <h2>{#if p.update}"{p.name}" asks for more{:else}{p.remove ? 'Remove' : 'Add'} "{p.name}"?{/if}</h2>
       {#if !p.remove}
-        <p>Version {p.version}</p>
+        <p>Version {p.version}{p.update ? ' also wants:' : ''}</p>
         {#if p.permissions?.length}
           <ul>
             {#each p.permissions as permission (permission)}<li>{permission}</li>{/each}
@@ -104,8 +123,8 @@
         {/if}
       {/if}
       <div class="answers">
-        <button class="words" onclick={() => answerExtensionPrompt(false)}>Cancel</button>
-        <button class="words primary" onclick={() => answerExtensionPrompt(true)}>{p.remove ? 'Remove' : 'Add extension'}</button>
+        <button class="words" onclick={() => answerExtensionPrompt(false)}>{p.update ? 'Keep off' : 'Cancel'}</button>
+        <button class="words primary" onclick={() => answerExtensionPrompt(true)}>{p.update ? 'Allow' : p.remove ? 'Remove' : 'Add extension'}</button>
       </div>
     </dialog>
   </div>
@@ -193,6 +212,35 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+
+  /* One whose update waits for an answer: its name over why. */
+  .asking {
+    width: 100%;
+    height: 44px;
+  }
+
+  .lines {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+  }
+
+  .asks {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  /* On Extensions while an update waits for an answer. */
+  .dot {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    pointer-events: none;
   }
 
   .pin {

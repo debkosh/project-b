@@ -150,7 +150,7 @@ func (r *extRig) events(name string) []mockengine.Event {
 
 // pack writes the test extension as a package the mock runtime reads: a CRX3 with the
 // id in its header and no signature, which only the real engine checks.
-func pack(t *testing.T, file, version string) {
+func pack(t *testing.T, file, version string, more ...string) {
 	t.Helper()
 	var archive bytes.Buffer
 	z := zip.NewWriter(&archive)
@@ -162,6 +162,9 @@ func pack(t *testing.T, file, version string) {
 		data, _ := os.ReadFile(filepath.Join(testExtension, entry.Name()))
 		if entry.Name() == "manifest.json" {
 			data = bytes.Replace(data, []byte(`"version": "1.0"`), []byte(`"version": "`+version+`"`), 1)
+			for _, p := range more {
+				data = bytes.Replace(data, []byte(`"permissions": [`), []byte(`"permissions": ["`+p+`", `), 1)
+			}
 		}
 		w, _ := z.Create(entry.Name())
 		w.Write(data)
@@ -816,5 +819,95 @@ func TestAnExtensionDownloads(t *testing.T) {
 	before := len(rows())
 	if got := r.x.Call(testExtensionID, "downloads.search", `[{}]`, 0).Error; got != "downloads.search is not available in Project B" || len(rows()) != before {
 		t.Errorf("downloads.search: %q", got)
+	}
+}
+
+// An extension from the store is brought up to date at a check, with no prompt and its pin
+// kept. A version that asks for more is off until the person allows it: turning it on asks,
+// with only what is new, and no leaves it off. The one after that asks for nothing new.
+func TestExtensionsFromTheStoreAreKeptUpToDate(t *testing.T) {
+	r := startExtensions(t, t.TempDir())
+	store := t.TempDir()
+	os.MkdirAll(filepath.Join(store, "crx"), 0o755)
+	release := func(version string, more ...string) {
+		pack(t, filepath.Join(store, "crx", testExtensionID+"_"+version+".crx"), version, more...)
+	}
+	release("1.0")
+	r.on(func() {
+		r.e.SetExtensionStore(store)
+		r.m.InstallFromStore(testExtensionID, func(engine.InstallResult) {})
+	})
+	now := func() engine.Extension {
+		var e engine.Extension
+		r.on(func() { e, _ = r.m.Get(testExtensionID) })
+		return e
+	}
+	r.until("the install", func() bool { return len(r.m.Installed()) == 1 })
+	r.on(func() { r.m.Pin(testExtensionID, true) })
+
+	release("1.1")
+	r.on(r.e.CheckExtensionUpdates)
+	if e := now(); e.Version != "1.1" || !e.Enabled || len(e.Asks) != 0 {
+		t.Fatalf("after 1.1: %s, on %v, asks %q", e.Version, e.Enabled, e.Asks)
+	}
+
+	release("1.2", "nativeMessaging")
+	r.on(r.e.CheckExtensionUpdates)
+	if e := now(); e.Version != "1.2" || e.Enabled || len(e.Asks) != 1 || e.Asks[0] != "nativeMessaging" {
+		t.Fatalf("after 1.2: %s, on %v, asks %q", e.Version, e.Enabled, e.Asks)
+	}
+	answered := func(want bool) {
+		t.Helper()
+		var w []extensions.Waiting
+		r.on(func() { w = r.m.Asking() })
+		if len(w) != 1 || w[0].Answered != want {
+			t.Fatalf("waiting %+v; want one, answered %v", w, want)
+		}
+	}
+	// Escape answers nothing; Keep off does, until a version asks for something else.
+	answered(false)
+	r.on(func() { r.m.SetEnabled(testExtensionID, true) })
+	r.on(r.m.DismissPrompt)
+	answered(false)
+	// Nor does closing the page it was asked over.
+	r.on(func() {
+		r.a.Tabs.Open("https://a.example/")
+		r.m.SetEnabled(testExtensionID, true)
+	})
+	r.on(func() { r.a.Tabs.Close(r.a.Tabs.ActiveID()) })
+	r.until("the question to go", func() bool { return r.m.Prompt() == nil })
+	answered(false)
+	for _, yes := range []bool{false, true} {
+		var p *engine.InstallPrompt
+		r.on(func() { r.m.SetEnabled(testExtensionID, true) })
+		r.on(func() { p = r.m.Prompt() })
+		if p == nil || !p.Update || len(p.Permissions) != 1 || p.Permissions[0] != "nativeMessaging" {
+			t.Fatalf("turning it on asked %+v", p)
+		}
+		r.on(func() { r.m.AnswerPrompt(yes) })
+		if e := now(); e.Enabled != yes || (len(e.Asks) == 0) != yes {
+			t.Fatalf("answered %v: on %v, asks %q", yes, e.Enabled, e.Asks)
+		}
+		if !yes {
+			answered(true)
+			release("1.3", "nativeMessaging", "clipboardRead")
+			r.on(r.e.CheckExtensionUpdates)
+			answered(false)
+			release("1.4", "nativeMessaging")
+			r.on(r.e.CheckExtensionUpdates)
+			answered(true)
+		}
+	}
+
+	r.on(func() { r.m.SetEnabled(testExtensionID, false) })
+	release("1.5", "nativeMessaging")
+	r.on(r.e.CheckExtensionUpdates)
+	if e := now(); e.Version != "1.5" || e.Enabled || len(e.Asks) != 0 {
+		t.Fatalf("after 1.5, turned off by the person: %s, on %v, asks %q", e.Version, e.Enabled, e.Asks)
+	}
+	var pinned bool
+	r.on(func() { pinned = r.m.Pinned(testExtensionID) })
+	if !pinned {
+		t.Fatal("the updates lost its pin")
 	}
 }

@@ -9,6 +9,7 @@ package main
 
 static inline void ext_install(const PBEngineCalls* c, const char* path) { c->extensions()->install(path); }
 static inline void ext_install_from_store(const PBEngineCalls* c, const char* id) { c->extensions()->install_from_store(id); }
+static inline void ext_check_updates(const PBEngineCalls* c) { c->extensions()->check_updates(); }
 static inline void ext_answer_install_prompt(const PBEngineCalls* c, int64_t prompt, int accept) { c->extensions()->answer_install_prompt(prompt, accept); }
 static inline void ext_load_unpacked(const PBEngineCalls* c, const char* dir) { c->extensions()->load_unpacked(dir); }
 static inline void ext_uninstall(const PBEngineCalls* c, const char* id) { c->extensions()->uninstall(id); }
@@ -54,6 +55,8 @@ func (e *nativeEngine) InstallExtensionFromStore(id string) {
 	defer free()
 	C.ext_install_from_store(e.calls, c)
 }
+
+func (e *nativeEngine) CheckExtensionUpdates() { C.ext_check_updates(e.calls) }
 
 func (e *nativeEngine) AnswerInstallPrompt(prompt int64, accept bool) {
 	on := C.int(0)

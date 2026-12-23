@@ -37,6 +37,12 @@ function items(e) {
   ];
 }
 
+// One whose update asks for more stays off until the question is answered: the switch says so.
+function turn(e, box) {
+  send({ t: 'extensionSetEnabled', extension: e.id, on: box.checked });
+  if (e.asks?.length) box.checked = false;
+}
+
 // The extension being asked about before it is removed, with its data.
 const removing = ref(null);
 const list = ref(null);
@@ -86,7 +92,8 @@ function remove() {
             <ExtensionIcon :src="e.icon" :name="e.name" :size="24" />
             <span class="label">
               <span class="pbx-name" :title="e.name">{{ e.name }}</span>
-              <span class="secondary pbx-line" :title="e.description">{{ e.version }}<template v-if="e.description"> · {{ e.description }}</template></span>
+              <span v-if="e.asks?.length" class="secondary pbx-line">Off: its update asks for more permissions</span>
+              <span v-else class="secondary pbx-line" :title="e.description">{{ e.version }}<template v-if="e.description"> · {{ e.description }}</template></span>
             </span>
             <input
               type="checkbox"
@@ -95,7 +102,7 @@ function remove() {
               :aria-label="`${e.name} on`"
               :checked="e.enabled"
               :aria-checked="String(e.enabled)"
-              @change="send({ t: 'extensionSetEnabled', extension: e.id, on: $event.target.checked })"
+              @change="turn(e, $event.target)"
             />
             <RowMenu :ref="(m) => (menus[e.id] = m)" :label="`Actions for ${e.name}`" :items="items(e)" />
           </div>

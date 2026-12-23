@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { manageExtensions, pinExtension, pressExtension } from '@/sdk/extensions.js';
+import { allowExtension, manageExtensions, pinExtension, pressExtension } from '@/sdk/extensions.js';
 import ExtensionIcon from './ExtensionIcon.vue';
 import InstallPrompt from './InstallPrompt.vue';
 import PinIcon from './PinIcon.vue';
@@ -14,6 +14,15 @@ import PinIcon from './PinIcon.vue';
 // focusPage is the shell's too, given as this is in the settings page's build as well.
 const props = defineProps({ extensions: Object, focusPage: Function });
 const pinned = computed(() => props.extensions.buttons.filter((b) => b.pinned));
+// The updates whose question the person hasn't answered. One they said no to keeps its row in
+// the menu, and calls for nothing.
+const waiting = computed(() => props.extensions.asking.filter((a) => !a.answered).length);
+// What the puzzle piece is called: with how many updates wait for an answer, which its dot
+// shows.
+const name = computed(() => {
+  const n = waiting.value;
+  return n ? `Extensions, ${n} ${n === 1 ? 'is' : 'are'} waiting for you` : 'Extensions';
+});
 const toolbar = ref(null);
 const puzzle = ref(null);
 const menu = ref(false);
@@ -22,6 +31,12 @@ const menu = ref(false);
 function openFromMenu(id) {
   menu.value = false;
   pressExtension(id, puzzle.value);
+}
+
+// The question an update's new permissions ask, over the window.
+function allow(id) {
+  menu.value = false;
+  allowExtension(id);
 }
 
 function manage() {
@@ -83,12 +98,13 @@ watch(menu, (on) => {
         class="icon-button"
         :class="{ 'pbx-open': menu }"
         type="button"
-        aria-label="Extensions"
-        title="Extensions"
+        :aria-label="name"
+        :title="name"
         :aria-expanded="menu"
         @click="menu = !menu"
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5Z"/></svg>
+        <span v-if="waiting" class="pbx-dot"></span>
       </button>
       <div v-if="menu" v-shell class="pbx-menu" role="group" aria-label="Extensions menu">
         <div v-for="b in extensions.buttons" :key="b.id" class="pbx-row">
@@ -107,7 +123,14 @@ watch(menu, (on) => {
             <PinIcon :on="b.pinned" />
           </button>
         </div>
-        <p v-if="!extensions.buttons.length" class="pbx-empty">All extensions are off</p>
+        <button v-for="a in extensions.asking" :key="a.id" type="button" class="pbx-item pbx-asking" @click="allow(a.id)">
+          <ExtensionIcon :src="a.icon" :name="a.name" />
+          <span class="pbx-lines">
+            <span class="pbx-name">{{ a.name }}</span>
+            <span class="pbx-asks">Asks for more permissions</span>
+          </span>
+        </button>
+        <p v-if="!extensions.buttons.length && !extensions.asking.length" class="pbx-empty">All extensions are off</p>
         <div class="pbx-line"></div>
         <button type="button" class="pbx-item pbx-manage" @click="manage">Manage extensions</button>
       </div>
@@ -230,6 +253,35 @@ watch(menu, (on) => {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* One whose update waits for an answer: its name over why. */
+.pbx-asking {
+  width: 100%;
+  height: 44px;
+}
+
+.pbx-lines {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.pbx-asks {
+  color: var(--muted);
+  font-size: calc(12rem / 16);
+}
+
+/* On the puzzle piece while an update waits for an answer. */
+.pbx-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
 }
 
 .pbx-pinned {

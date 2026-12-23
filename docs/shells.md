@@ -104,7 +104,7 @@ of it.
 | `@/sdk/notice.js` | A tab's notice, `tab.notice`: `runNotice(tab, action)`. `@/ui/PageNotice.vue` draws one in the design system's look. |
 | `@/sdk/menu.js` | The shell's own menu, `state.menu`: `requestMenu()` as it opens, and `runMenuItem(item)` ([menus-shortcuts.md](menus-shortcuts.md#the-shells-menu)). Both adapters give them too. |
 | `@/sdk/pins.js` | What a shell sends about `state.pins`, the profile's pinned tabs, and each tab's `pin`: `pinTab(id)`, `unpin(pin)`, `openPin(pin)`, `renamePin`, `movePin`, and for their folders `newPinFolder`, `closePinFolder` and `removePinFolder` ([windows.md](windows.md#pinned-tabs)); and what a list of them needs: `pinRows`, the rows to draw, `pinIndent`, and `pinItems` and `pinFolderItems`, their menus' items. Both adapters give them too. |
-| `@/sdk/extensions.js` | What a shell sends about extensions: `pressExtension(id, el)`, `pinExtension(id, on)`, `manageExtensions()`, `answerExtensionPrompt(on)`, and `takeKeyboard()` for a question while it is up, after which the shell calls `focusPage()`. |
+| `@/sdk/extensions.js` | What a shell sends about extensions: `pressExtension(id, el)`, `pinExtension(id, on)`, `manageExtensions()`, `answerExtensionPrompt(on)`, and `takeKeyboard(answer)` for a question while it is up, `answer` being the button that has it and shows its ring, after which the shell calls `focusPage()`. |
 | `@/sdk/controls.js` | `controls`: the one selector for what a control is, something the user presses or types in (buttons, links with an address, fields, selects, text areas, `role="tab"` and `role="button"`, anything with a `tabindex`). The SDK finds a drag bar's controls by it, and the check reads it for rule 6. |
 | `@/sdk/vue.js` | The Vue adapter: `state`, a reactive copy that follows the SDK's; `activeTab` and `controlSpace` as computeds; `workspaceOf(tab)` and `keyLabel(action)`; `connect(handlers)`, which waits for Vue's `nextTick`; the directives `v-shell`, `v-drag` and `v-page="tab.id"`; and `send`, `saveData`, `focusPage`, `setFrame`, `tabLabel`, `isNewTab`. |
 | `@/sdk/svelte.svelte.js` | The Svelte 5 adapter: `state`, a `$state` copy that follows the SDK's; `connect(handlers)`, which waits for Svelte's `tick`; the actions `use:shell`, `use:drag` and `use:page={tab.id}`; and the SDK's helpers, given that `state`. |
@@ -244,8 +244,10 @@ site they don't name. The snapshot also has `running` (the version), `platform`
   order they were made, `tabs` its tabs' ids in the group's own order
   ([groups.md](groups.md)).
 - `suggestions` has the `id` the shell asked with and `items`, each `{url, title}`.
-- `extensions` is `{installed, buttons, popup, prompt}`. `installed` is how many there are,
-  those turned off too; `buttons` has those that are on. A button is `{id, name, title, icon, badge,
+- `extensions` is `{installed, buttons, asking, popup, prompt}`. `installed` is how many there are,
+  those turned off too; `buttons` has those that are on;
+  `asking` has those off until the person allows what an update asks for, `{id, name, icon,
+  answered}`, `answered` once they have said no to it. A button is `{id, name, title, icon, badge,
   badgeColor, badgeTextColor, enabled, pinned}`, in the order the menu lists them; `popup`
   is the id of the extension whose popup is open, or `""`; `prompt` is an install or a
   removal waiting for an answer, `{id, name, version, icon, permissions, remove}`, or
@@ -325,7 +327,9 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `extensionPin` | `extension`, `on` | Puts the extension's button on the toolbar, or takes it off |
 | `extensionsManage` | | Opens settings at its Extensions section |
 | `extensionClosePopup` | | Closes the extension popup that is open |
-| `extensionAnswerPrompt` | `on` | Answers the install or removal prompt |
+| `extensionAnswerPrompt` | `on` | Answers the install, removal or update prompt |
+| `extensionDismissPrompt` | | Closes the prompt with no answer, as Escape does: an update's question still waits |
+| `extensionAllow` | `extension` | Asks the person, with a prompt, whether to allow what the update of one in `asking` asks for |
 | `permissionAnswer` | `id`, `choice`: `allow`, `once`, `block` or `dismiss` | Answers a permission prompt; `once` only where the prompt says `once` |
 | `passwordPick` | `offer`, `login` | Fills a login of the offer showing into the page: its username and its password, into the fields Go found. Nothing asks the device to check the person |
 | `passwordAt` | `offer`, `at` | The pointer is over a login of the offer's list: it is the current one, which Enter in the page's field fills |

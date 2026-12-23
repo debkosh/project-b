@@ -27,9 +27,19 @@ export function answerExtensionPrompt(on) {
   send({ t: 'extensionAnswerPrompt', on });
 }
 
+// Asks the person whether to allow what an extension's update asks for, one in asking.
+export const allowExtension = (id) => send({ t: 'extensionAllow', extension: id });
+
+// dismissExtensionPrompt closes the prompt with no answer, as Escape does.
+export const dismissExtensionPrompt = () => send({ t: 'extensionDismissPrompt' });
+
 // takeKeyboard gives the shell the keyboard for a question about an extension. The page had
 // it, and gets it back by the shell's own focusPage once the question is gone: importing that
 // here would bring shell.js, which reports a layout, into the settings page (channel.js).
-export function takeKeyboard() {
+// answer, the safe one of a question's, is the button that has it, and shows that it has: a
+// question opened with the mouse has no ring else, nor does a button showModal focused already.
+export function takeKeyboard(answer) {
   send({ t: 'focusShell' });
+  answer?.blur();
+  answer?.focus({ focusVisible: true });
 }

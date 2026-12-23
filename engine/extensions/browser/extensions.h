@@ -5,6 +5,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
@@ -43,6 +44,7 @@ class SimpleURLLoader;
 namespace project_b {
 
 class ExtensionPopup;
+class ExtensionUpdates;
 class ExtensionsBrowserClient;
 
 // Every tab is in the one window, which Chrome's API knows by this id.
@@ -74,7 +76,9 @@ class Extensions : public extensions::ExtensionRegistryObserver,
   void AnswerInstallPrompt(int64_t prompt, bool accept);
   void LoadUnpacked(const base::FilePath& dir);
   void Uninstall(const std::string& id);
+  // Turning on one whose update wants more than the user agreed to asks first.
   void SetEnabled(const std::string& id, bool on);
+  void CheckUpdates();
   std::string List();
   void DispatchEvent(const std::string& id,
                      const std::string& event,
@@ -120,6 +124,9 @@ class Extensions : public extensions::ExtensionRegistryObserver,
   // with the answer.
   void AskToRemove(const extensions::Extension* extension,
                    base::OnceCallback<void(bool)> done);
+  // What an extension's update wants beyond what the user agreed to, asked the same way.
+  void AskToAllow(const extensions::Extension* extension,
+                  base::OnceCallback<void(bool)> done);
   // A prompt for an install that begins somewhere other than Install: a store's page.
   std::unique_ptr<extensions::ExtensionInstallPromptClient>
   CreateInstallPrompt();
@@ -132,6 +139,9 @@ class Extensions : public extensions::ExtensionRegistryObserver,
   };
 
   void LoadInstalled();
+  void Add(scoped_refptr<const extensions::Extension> extension);
+  // What an extension asks for that it wasn't granted, as NewPermissions lists it.
+  std::vector<std::string> NotGranted(const extensions::Extension* extension);
   void OnStoreDownloaded(const std::string& id, base::FilePath file);
   void OnPackageInstalled(
       const base::FilePath& path,
@@ -188,6 +198,9 @@ class Extensions : public extensions::ExtensionRegistryObserver,
   bool CanDisableExtension(const extensions::Extension* extension) override;
   void GrantActivePermissions(const extensions::Extension* extension) override;
   void UpdateExternalExtensionAlert() override;
+  base::flat_set<int> GetDisableReasonsOnInstalled(
+      const extensions::Extension* extension,
+      int install_flags) override;
   void OnExtensionInstalled(const extensions::Extension* extension,
                             const syncer::StringOrdinal& page_ordinal,
                             int install_flags,
@@ -207,6 +220,7 @@ class Extensions : public extensions::ExtensionRegistryObserver,
   std::map<int64_t, base::OnceCallback<void(bool)>> prompts_;
   int64_t next_prompt_ = 1;
   std::unique_ptr<ExtensionPopup> popup_;
+  std::unique_ptr<ExtensionUpdates> updates_;
   // The store installs fetching their package, by extension id.
   std::map<std::string, std::unique_ptr<network::SimpleURLLoader>> downloads_;
   base::WeakPtrFactory<Extensions> weak_factory_{this};

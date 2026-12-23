@@ -12,6 +12,9 @@ type Extension struct {
 	// Unpacked says it was loaded from a folder, which Path names.
 	Unpacked bool   `json:"unpacked"`
 	Path     string `json:"path"`
+	// Asks is what an update asks for that the user hasn't agreed to, as the manifest names
+	// it. While there is any the extension is off; turning it on asks with an InstallPrompt.
+	Asks []string `json:"asks"`
 	// Icon is a data: URL, or "" when the package has none.
 	Icon string `json:"icon"`
 	// Permissions and Hosts are the names and host patterns its manifest asks for.
@@ -36,7 +39,8 @@ type ExtensionCommand struct {
 }
 
 // InstallPrompt is the engine asking whether to install a package it has unpacked, or,
-// with Remove, whether to remove an extension a store's page asked to remove.
+// with Remove, whether to remove an extension a store's page asked to remove, or, with
+// Update, whether to allow what an extension's update asks for, which Permissions lists.
 type InstallPrompt struct {
 	ID          int64    `json:"-"`
 	Extension   string   `json:"id"`
@@ -45,6 +49,7 @@ type InstallPrompt struct {
 	Icon        string   `json:"icon"`
 	Permissions []string `json:"permissions"` // Names, and the host patterns of every site it reaches.
 	Remove      bool     `json:"remove"`
+	Update      bool     `json:"update"`
 }
 
 // InstallResult is how an install or a load ended. A person who declines the prompt gets
@@ -86,6 +91,10 @@ type Extensions interface {
 	// fetches its package from the store and installs it as InstallExtension does, with
 	// the same prompt. ExtensionInstallDone has the id as its Path.
 	InstallExtensionFromStore(id string)
+	// CheckExtensionUpdates brings the extensions that came from the store up to date, in
+	// its own time and with no prompt. One whose newer version asks for more than the user
+	// agreed to is installed turned off, with what it asks for in Asks.
+	CheckExtensionUpdates()
 	AnswerInstallPrompt(prompt int64, accept bool)
 	// LoadUnpackedExtension loads an extension from its folder, with no prompt.
 	LoadUnpackedExtension(dir string)

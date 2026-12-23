@@ -59,6 +59,7 @@ func Stop()
 |---|---|---|
 | Updates | `a.Update.Start()` at the end of `app.Start`: amarit's first round has no wait (`FirstCheck` is zero), so it fetches the manifest, or `linux.json` and the portal, at once | `later.Run(a.Update.Start)`. On Linux, `flatpak.New` (the portal's UpdateMonitor) moves from `update.New` into `Start` with it |
 | Sync | `sync.New` loaded at once, on sync's goroutine | `later.Run(a.Sync.Wanted)`: at a start sync only reads whether it is on, and its first load, which asks the OS for the device key, comes with `Wanted` |
+| Extension updates | Not there until 2026-12-23 | `m.StartUpdates`, while extensions are on: the engine asks the store about each extension that came from it, then again every five hours ([extensions.md](extensions.md#updates)) |
 
 amarit doesn't change: its `FirstCheck` stays zero, and project-b chooses when to call
 `Start`.

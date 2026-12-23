@@ -17,6 +17,7 @@
 #include "extensions/common/webstore_override.h"
 #include "project_b/engine/extension_api_features.h"
 #include "project_b/engine/extension_permission_features.h"
+#include "project_b/engine/extensions/common/new_permissions.h"
 #include "project_b/engine/generated_schemas.h"
 
 namespace project_b {
@@ -87,13 +88,11 @@ extensions::PermissionMessages ExtensionsClient::NoMessages::GetPermissionMessag
   return {};
 }
 
-// An update that asks for more is installed like any other. docs/extensions.md lists
-// this among the checks to discuss.
 bool ExtensionsClient::NoMessages::IsPrivilegeIncrease(
     const extensions::PermissionSet& granted_permissions,
     const extensions::PermissionSet& requested_permissions,
     extensions::Manifest::Type extension_type) const {
-  return false;
+  return !NewPermissions(granted_permissions, requested_permissions).empty();
 }
 
 extensions::PermissionIDSet ExtensionsClient::NoMessages::GetAllPermissionIDs(

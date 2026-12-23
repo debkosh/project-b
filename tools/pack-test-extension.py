@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Packs tools/test-extension/ as a CRX3 into the mock store's folder.
 
-    tools/pack-test-extension.py [version]      # 1.0 unless named
+    tools/pack-test-extension.py [version [permission ...]] [--store DIR]    # 1.0 unless named
 
 The version replaces the manifest's, so packing 1.0 and later 1.1 gives the store an
-update to offer. The package is signed with tools/test-extension.pem, a key that exists
+update to offer; the permissions named are asked for beside the manifest's. DIR is another
+folder than .tools/extensions, for a store of a test's own. The package is signed with tools/test-extension.pem, a key that exists
 only so the extension keeps one id. Then the store's catalogue is written again.
 """
+import argparse
 import hashlib
 import io
 import json
@@ -33,7 +35,7 @@ def field(number, data):
     return bytes(out) + data
 
 
-def main(version):
+def main(version, more, store):
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
         for name in sorted(os.listdir(SOURCE)):
@@ -41,6 +43,7 @@ def main(version):
             if name == "manifest.json":
                 manifest = json.loads(data)
                 manifest["version"] = version
+                manifest["permissions"] += more
                 data = json.dumps(manifest, indent=2).encode()
             z.writestr(zipfile.ZipInfo(name), data)
     archive = archive.getvalue()
@@ -59,15 +62,20 @@ def main(version):
     header = field(2, field(1, public_key) + field(2, signature)) + field(10000, signed_data)
 
     ext_id = "".join(chr(ord("a") + int(c, 16)) for c in crx_id.hex())
-    os.makedirs(os.path.join(STORE, "crx"), exist_ok=True)
-    os.makedirs(os.path.join(STORE, "icon"), exist_ok=True)
-    path = os.path.join(STORE, "crx", "%s_%s.crx" % (ext_id, version))
+    os.makedirs(os.path.join(store, "crx"), exist_ok=True)
+    os.makedirs(os.path.join(store, "icon"), exist_ok=True)
+    path = os.path.join(store, "crx", "%s_%s.crx" % (ext_id, version))
     with open(path, "wb") as f:
         f.write(b"Cr24" + struct.pack("<II", 3, len(header)) + header + archive)
     print("packed", os.path.relpath(path, ROOT), flush=True)
     subprocess.check_call(
-        [sys.executable, "-I", os.path.join(ROOT, "tools/extension_catalogue.py"), STORE])
+        [sys.executable, "-I", os.path.join(ROOT, "tools/extension_catalogue.py"), store])
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "1.0")
+    p = argparse.ArgumentParser()
+    p.add_argument("version", nargs="?", default="1.0")
+    p.add_argument("permissions", nargs="*")
+    p.add_argument("--store", default=STORE)
+    a = p.parse_args()
+    main(a.version, a.permissions, a.store)
