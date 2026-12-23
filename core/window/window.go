@@ -39,6 +39,7 @@ type Manager struct {
 	onChanged []func(engine.WindowID, engine.Rect, float64)
 	onColor   []func(string)
 	onEvent   []func(Event)
+	onShowing []func(w engine.WindowID, was, now []engine.TabID)
 	// front says which window is in front, which the tabs manager keeps.
 	front func() engine.WindowID
 }
@@ -84,9 +85,11 @@ func (m *Manager) open(id, near engine.WindowID, page engine.Page, own bool) {
 
 // Close forgets a window that closed.
 func (m *Manager) Close(id engine.WindowID) {
+	was := m.Showing(id)
 	delete(m.windows, id)
 	timeline.Infof("window %d: closed", id)
 	m.event(Event{Kind: Closed, Window: id})
+	m.showingMaybeChanged(id, was)
 }
 
 // Windows returns the open windows, in the order they were opened.
@@ -159,8 +162,44 @@ func (m *Manager) HandleShellLayout(id engine.WindowID, l ShellLayout) {
 	if w == nil {
 		return
 	}
+	was := m.Showing(id)
 	w.shell = l
 	m.update(id)
+	m.showingMaybeChanged(id, was)
+}
+
+// Showing is the tabs whose pages are on screen in a window, as its shell last reported
+// them, a split's or a terminal's panes each among them, whichever shell it is. The active
+// tab isn't in it while its shell draws something in its page's place, a new tab for one.
+// It is what the layout says: a minimised window keeps its tabs.
+func (m *Manager) Showing(id engine.WindowID) []engine.TabID {
+	w := m.windows[id]
+	if w == nil {
+		return nil
+	}
+	ids := make([]engine.TabID, 0, len(w.shell.Tabs))
+	for _, v := range w.shell.Tabs {
+		ids = append(ids, v.Tab)
+	}
+	return ids
+}
+
+// OnShowing subscribes to the tabs a window shows changing, with the ones it showed before
+// and those it shows now, after the engine was told; pages that only moved are no change,
+// and a window that closes shows none. A tab moved to another window leaves the one before
+// the other shows it: tabs.Manager.WindowOf already gives the new window then.
+func (m *Manager) OnShowing(f func(w engine.WindowID, was, now []engine.TabID)) {
+	m.onShowing = append(m.onShowing, f)
+}
+
+func (m *Manager) showingMaybeChanged(id engine.WindowID, was []engine.TabID) {
+	now := m.Showing(id)
+	if slices.Equal(was, now) {
+		return
+	}
+	for _, f := range m.onShowing {
+		f(id, was, now)
+	}
 }
 
 // HandleShellCrashed drops what the dead shell claimed, so the pages take every press
