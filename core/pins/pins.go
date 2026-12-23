@@ -6,6 +6,9 @@
 // the app starts and written when it changes: each pin's id, which Go makes and never
 // changes, its workspace, address, title and icon, in the order pinned, a new pin after
 // the others of its workspace. Which tab is open for a pin is the tabs' (tabs.Tab.Pin).
+//
+// Pins go in folders, and folders in folders. A folder is a row of the same list, with no
+// address, and what is in it comes straight after it, so the list is the order they show in.
 package pins
 
 import (
@@ -16,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"projectb/timeline"
 )
@@ -28,6 +32,13 @@ type Pin struct {
 	Title     string `json:"title"`
 	// Favicon is a data: URL, or "" when the page had none.
 	Favicon string `json:"favicon"`
+	// Folder is the id of the folder it is in, "" at the top level.
+	Folder string `json:"folder,omitempty"`
+	// Named says the person gave it its title, which then stands in place of its tab's.
+	Named bool `json:"named,omitempty"`
+	// IsFolder says it is a folder, its name in Title, and Closed that what is in it is hidden.
+	IsFolder bool `json:"isFolder,omitempty"`
+	Closed   bool `json:"closed,omitempty"`
 }
 
 // Manager owns the list.
@@ -66,28 +77,160 @@ func (m *Manager) Index(id string) int {
 	return slices.IndexFunc(m.list, func(p Pin) bool { return p.ID == id })
 }
 
-// OnChanged subscribes to a pin being made or removed.
+// OnChanged subscribes to a pin or folder being made, changed, moved or removed.
 func (m *Manager) OnChanged(f func()) { m.onChanged = append(m.onChanged, f) }
 
 // Add makes a pin of an address in a workspace, after that workspace's other pins, with an
 // id Go makes: eight hex digits.
 func (m *Manager) Add(workspace, url, title, favicon string) Pin {
 	p := Pin{ID: m.newID(), Workspace: workspace, URL: url, Title: title, Favicon: favicon}
+	m.list = slices.Insert(m.list, m.last(workspace), p)
+	m.changed()
+	return p
+}
+
+// last is where a new row at the end of a workspace's top level goes.
+func (m *Manager) last(workspace string) int {
 	at := len(m.list)
 	for i, q := range m.list {
 		if q.Workspace == workspace {
 			at = i + 1
 		}
 	}
-	m.list = slices.Insert(m.list, at, p)
-	m.changed()
-	return p
+	return at
 }
 
-// Remove takes a pin out of the list.
-func (m *Manager) Remove(id string) error {
+// end is where the row at i ends: after all that is in it, for a folder.
+func (m *Manager) end(i int) int {
+	in := map[string]bool{m.list[i].ID: true}
+	for i++; i < len(m.list) && in[m.list[i].Folder]; i++ {
+		in[m.list[i].ID] = true
+	}
+	return i
+}
+
+// folder is where the folder id is in the list.
+func (m *Manager) folder(id string) (int, error) {
+	if i := m.Index(id); i >= 0 && m.list[i].IsFolder {
+		return i, nil
+	}
+	return -1, errors.New("no folder " + id)
+}
+
+// AddFolder makes an open folder in a workspace, last in the folder in, or at the top level
+// for "".
+func (m *Manager) AddFolder(workspace, name, in string) (Pin, error) {
+	at := m.last(workspace)
+	if in != "" {
+		i, err := m.folder(in)
+		if err != nil {
+			return Pin{}, err
+		}
+		if m.list[i].Workspace != workspace {
+			return Pin{}, errors.New("folder " + in + " is in another workspace")
+		}
+		at = m.end(i)
+	}
+	f := Pin{ID: m.newID(), Workspace: workspace, Title: name, Folder: in, IsFolder: true}
+	m.list = slices.Insert(m.list, at, f)
+	m.changed()
+	return f, nil
+}
+
+// Wrap makes an open folder in a row's place, with the row in it.
+func (m *Manager) Wrap(id, name string) (Pin, error) {
 	i := m.Index(id)
 	if i < 0 {
+		return Pin{}, errors.New("no pin " + id)
+	}
+	f := Pin{ID: m.newID(), Workspace: m.list[i].Workspace, Title: name, Folder: m.list[i].Folder, IsFolder: true}
+	m.list[i].Folder = f.ID
+	m.list = slices.Insert(m.list, i, f)
+	m.changed()
+	return f, nil
+}
+
+// Rename gives a pin or a folder a name of the person's.
+func (m *Manager) Rename(id, name string) error {
+	i := m.Index(id)
+	name = strings.TrimSpace(name)
+	if i < 0 || name == "" {
+		return errors.New("no pin " + id + ", or no name")
+	}
+	m.list[i].Title, m.list[i].Named = name, !m.list[i].IsFolder
+	m.changed()
+	return nil
+}
+
+// SetClosed closes a folder or opens it.
+func (m *Manager) SetClosed(id string, closed bool) error {
+	i, err := m.folder(id)
+	if err != nil {
+		return err
+	}
+	if m.list[i].Closed != closed {
+		m.list[i].Closed = closed
+		m.changed()
+	}
+	return nil
+}
+
+// Move puts a pin, or a folder with all that is in it, into the folder in, or at the top
+// level for "": before the row before, or last for "". It stays in its workspace, and a
+// folder can't go into itself.
+func (m *Manager) Move(id, in, before string) error {
+	i := m.Index(id)
+	if i < 0 {
+		return errors.New("no pin " + id)
+	}
+	if before == id {
+		return errors.New("a row can't go before itself")
+	}
+	row := slices.Clone(m.list[i:m.end(i)])
+	rest := &Manager{list: slices.Delete(slices.Clone(m.list), i, i+len(row))}
+	at := rest.last(row[0].Workspace)
+	if in != "" {
+		f, err := rest.folder(in) // one inside the row isn't in the rest
+		if err != nil {
+			return err
+		}
+		if rest.list[f].Workspace != row[0].Workspace {
+			return errors.New("folder " + in + " is in another workspace")
+		}
+		at = rest.end(f)
+	}
+	if before != "" {
+		if at = rest.Index(before); at < 0 || rest.list[at].Folder != in || rest.list[at].Workspace != row[0].Workspace {
+			return errors.New("row " + before + " isn't in folder " + in)
+		}
+	}
+	row[0].Folder = in
+	m.list = slices.Insert(rest.list, at, row...)
+	m.changed()
+	return nil
+}
+
+// RemoveFolder takes a folder out of the list; what is in it moves out to where it was.
+func (m *Manager) RemoveFolder(id string) error {
+	i, err := m.folder(id)
+	if err != nil {
+		return err
+	}
+	out := m.list[i].Folder
+	m.list = slices.Delete(m.list, i, i+1)
+	for j := range m.list {
+		if m.list[j].Folder == id {
+			m.list[j].Folder = out
+		}
+	}
+	m.changed()
+	return nil
+}
+
+// Remove takes a pin out of the list. A folder goes by RemoveFolder.
+func (m *Manager) Remove(id string) error {
+	i := m.Index(id)
+	if i < 0 || m.list[i].IsFolder {
 		return errors.New("no pin " + id)
 	}
 	m.list = slices.Delete(m.list, i, i+1)

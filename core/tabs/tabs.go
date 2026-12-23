@@ -1308,6 +1308,14 @@ func (m *Manager) arrange(w engine.WindowID) {
 	slices.SortStableFunc(m.windows[w].order, func(a, b engine.TabID) int { return cmp.Compare(rank(a), rank(b)) })
 }
 
+// ArrangePins puts every window's pinned tabs in their pins' order again, once it changed.
+func (m *Manager) ArrangePins() {
+	for w := range m.windows {
+		m.arrange(w)
+	}
+	m.listChanged()
+}
+
 // pinnedIn is how many of window w's tabs are pinned: the first that many in its order.
 func (m *Manager) pinnedIn(w engine.WindowID) int {
 	n := 0

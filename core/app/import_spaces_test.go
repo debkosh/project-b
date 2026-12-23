@@ -49,13 +49,18 @@ func TestArcsSpacesComeOver(t *testing.T) {
 	now := func() (s state) {
 		p.r.e.Settle()
 		p.r.e.Post(func() {
-			names := map[string]string{}
+			names, in := map[string]string{}, map[string]string{}
 			for _, w := range p.r.a.Workspaces.List() {
 				names[w.ID] = w.Name
 				s.spaces = append(s.spaces, w.Name+" "+w.Color)
 			}
 			for _, x := range p.r.a.Pins.List() {
-				s.pins = append(s.pins, names[x.Workspace]+": "+x.Title+" "+x.URL)
+				at := names[x.Workspace]
+				if x.Folder != "" {
+					at = in[x.Folder]
+				}
+				in[x.ID] = at + "/" + x.Title
+				s.pins = append(s.pins, at+": "+x.Title+" "+x.URL)
 			}
 			for _, x := range p.r.a.Tabs.All() {
 				if x.Page == "" && x.URL != "" {
@@ -78,14 +83,14 @@ func TestArcsSpacesComeOver(t *testing.T) {
 		return s
 	}
 
-	if got := string(p.bring(key, "spaces")["spaces"]); got != `{"spaces":["Home","Work"],"favorites":2,"pinned":4,"open":3,"already":0,"skipped":2}` {
+	if got := string(p.bring(key, "spaces")["spaces"]); got != `{"spaces":["Home","Work"],"favorites":2,"pinned":4,"folders":2,"open":3,"already":0,"skipped":2}` {
 		t.Fatalf("brought %s", got)
 	}
 	s := now()
 	if !slices.Equal(s.spaces, []string{"Home #3399ff", "Work #ff6600"}) {
 		t.Errorf("the workspaces are %q", s.spaces)
 	}
-	if !slices.Equal(s.pins, []string{"Home: News https://news.example.org/", "Home: Maps https://maps.example.com/", "Home: Hotel https://hotel.example.com/lisbon", "Work: Tracker https://tracker.example.com/"}) {
+	if !slices.Equal(s.pins, []string{"Home: News https://news.example.org/", "Home: Trips ", "Home/Trips: Maps https://maps.example.com/", "Home/Trips: Lisbon ", "Home/Trips/Lisbon: Hotel https://hotel.example.com/lisbon", "Work: Tracker https://tracker.example.com/"}) {
 		t.Errorf("the pins are %q", s.pins)
 	}
 	if !slices.Equal(s.open, []string{"Home: Left", "Home: Right", "Home: Recipe"}) || s.loaded != 0 {
@@ -97,10 +102,10 @@ func TestArcsSpacesComeOver(t *testing.T) {
 		}
 	}
 
-	if got := string(p.bring(key, "spaces")["spaces"]); got != `{"spaces":["Home","Work"],"favorites":2,"pinned":0,"open":0,"already":7,"skipped":2}` {
+	if got := string(p.bring(key, "spaces")["spaces"]); got != `{"spaces":["Home","Work"],"favorites":2,"pinned":0,"folders":0,"open":0,"already":7,"skipped":2}` {
 		t.Fatalf("again: %s", got)
 	}
-	if again := now(); len(again.spaces) != 2 || len(again.pins) != 4 || len(again.open) != 3 || len(again.favorites["Home"]) != 2 {
+	if again := now(); len(again.spaces) != 2 || len(again.pins) != 6 || len(again.open) != 3 || len(again.favorites["Home"]) != 2 {
 		t.Errorf("again: %+v", again)
 	}
 
@@ -189,7 +194,7 @@ func TestADamagedArcBringsNothing(t *testing.T) {
 	if c["leftOut"] != 2.0 || c["pinned"] != 4.0 || c["spacesUnread"] != nil {
 		t.Errorf("with an unknown kind it holds %v", c)
 	}
-	if got := string(p.bring(key, "spaces")["spaces"]); got != `{"spaces":["Home","Work"],"favorites":2,"pinned":4,"open":3,"already":0,"skipped":2}` {
+	if got := string(p.bring(key, "spaces")["spaces"]); got != `{"spaces":["Home","Work"],"favorites":2,"pinned":4,"folders":2,"open":3,"already":0,"skipped":2}` {
 		t.Errorf("with an unknown kind it brought %s", got)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -62,4 +63,80 @@ func TestRemovingPins(t *testing.T) {
 	if l := New(dir).List(); !slices.Equal(l, []Pin{a}) || changes != 2 {
 		t.Fatalf("left %+v after %d changes; c was %+v", l, changes, c)
 	}
+}
+
+// tree is the list as it shows: each row's title, after two spaces for each folder it is in.
+func tree(m *Manager) string {
+	depth, out := map[string]int{}, ""
+	for _, p := range m.List() {
+		if p.Folder != "" {
+			depth[p.ID] = depth[p.Folder] + 1
+		}
+		out += strings.Repeat("  ", depth[p.ID]) + p.Title + "\n"
+	}
+	return out
+}
+
+// Pins go in folders and folders in folders, what is in one straight after it. A row moves
+// before another or last, a folder with all in it, but not into itself or another
+// workspace; a refused move changes nothing. Removing a folder leaves what was in it there.
+func TestFoldersOfPins(t *testing.T) {
+	dir := t.TempDir()
+	m := New(dir)
+	a, b, c := m.Add("", "https://a.test/", "a", ""), m.Add("", "https://b.test/", "b", ""), m.Add("", "https://c.test/", "c", "")
+	w := m.Add("0a1b2c3d", "https://w.test/", "w", "")
+	is := func(want string) {
+		t.Helper()
+		if got := tree(m); got != want || got != tree(New(dir)) {
+			t.Fatalf("the list is\n%swant\n%s", got, want)
+		}
+	}
+	do := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	trips, err := m.Wrap(b.ID, "trips")
+	do(err)
+	is("a\ntrips\n  b\nc\nw\n")
+	lisbon, err := m.AddFolder("", "lisbon", trips.ID)
+	do(err)
+	do(m.Move(c.ID, lisbon.ID, ""))
+	do(m.Move(a.ID, trips.ID, b.ID))
+	is("trips\n  a\n  b\n  lisbon\n    c\nw\n")
+	do(m.Move(lisbon.ID, "", trips.ID))
+	is("lisbon\n  c\ntrips\n  a\n  b\nw\n")
+	do(m.Move(trips.ID, lisbon.ID, c.ID))
+	is("lisbon\n  trips\n    a\n    b\n  c\nw\n")
+	for what, err := range map[string]error{
+		"into itself":                  m.Move(lisbon.ID, lisbon.ID, ""),
+		"into a folder in it":          m.Move(lisbon.ID, trips.ID, ""),
+		"into a pin":                   m.Move(a.ID, c.ID, ""),
+		"before itself":                m.Move(a.ID, trips.ID, a.ID),
+		"before a row elsewhere":       m.Move(c.ID, "", a.ID),
+		"into another workspace's":     m.Move(w.ID, lisbon.ID, ""),
+		"before another workspace's":   m.Move(a.ID, "", w.ID),
+		"unpinning a folder":           m.Remove(trips.ID),
+		"removing a pin as a folder":   m.RemoveFolder(a.ID),
+		"closing a pin":                m.SetClosed(a.ID, true),
+		"naming a folder with nothing": m.Rename(trips.ID, " "),
+	} {
+		if err == nil {
+			t.Errorf("%s was done", what)
+		}
+	}
+	is("lisbon\n  trips\n    a\n    b\n  c\nw\n")
+	do(m.SetClosed(trips.ID, true))
+	do(m.Rename(a.ID, " A "))
+	if p, _ := New(dir).Get(a.ID); p.Title != "A" || !p.Named {
+		t.Errorf("renamed: %+v", p)
+	}
+	if p, _ := New(dir).Get(trips.ID); !p.Closed {
+		t.Errorf("closed: %+v", p)
+	}
+	do(m.RemoveFolder(lisbon.ID))
+	is("trips\n  A\n  b\nc\nw\n")
+	do(m.RemoveFolder(trips.ID))
+	is("A\nb\nc\nw\n")
 }
