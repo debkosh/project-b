@@ -63,8 +63,11 @@ top frame would pass all of these, so what stops one is to be settled with the r
 
 ## Leaving a tab
 
-- Go already knows which tabs each window shows (`core/window`, from the shell's layout). The
-  sleeping tabs session is adding the accessor; there is to be one.
+- `window.Manager.OnShowing` tells Go when the tabs a window shows change, and `Showing` lists
+  them (from the sleeping tabs work). A tab has been left when it is gone from that list, still
+  exists, is still in that window, and isn't its active tab.
+- The active tab can be off the list, where a shell draws over the page, as for a new tab. It
+  hasn't been left.
 - A tab in a split that still shows hasn't been left. Neither has any tab when the person only
   switches windows.
 - A tab moved to another window drops out of the old layout before the new one lists it. It
@@ -75,7 +78,8 @@ top frame would pass all of these, so what stops one is to be settled with the r
 - A muted video, and one that starts by itself, don't float.
 - Coming back puts the video in its page, still playing, and the small window goes.
 - Back and forth between a split's tabs, in Curve and in Terminal's panes, floats nothing; nor
-  does switching windows, nor moving the tab to another window.
+  does switching windows, moving the tab to another window, minimising, or a shell drawing over
+  the active tab's page.
 - Basics 36 and `pip-video` in `core/webfeatures/registry.json` change with the build, for each
   platform where it works.
 
