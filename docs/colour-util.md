@@ -174,8 +174,8 @@ gulal's Go package, which gives the same output.
   takes `bar`; one in an open folder's card, a list or a sheet takes `surface`.
 - **Small tiles:** a site's tile under 32px (the bar's, the sidebar's and the finder's at
   16px, Mobile's at 20px and 24px) is made in an environment of its own with `text: 75`.
-- **gulal 0.2.0** (`@debkosh/gulal`) is installed from its release tarball,
-  `shell/vendor/debkosh-gulal-0.3.0.tgz`, until it is on npm.
+- **gulal 0.9.0** (`@debkosh/gulal`) is installed from its release tarball,
+  `shell/vendor/debkosh-gulal-0.9.0.tgz`, until it is on npm.
 
 Standard, every frame colour, light and dark:
 
