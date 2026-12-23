@@ -632,14 +632,13 @@ it there; a phone shell may be left out of a rule for a desktop feature.
     shell says which with `newTabsAt`, and again as its layout changes; Go opens a new tab there
     however it is asked for, by the button, a key, the menu, a command bar or a workspace's own
     New Tab, and a new tab in a group goes at the same end of the group. A link from another
-    app is a new tab too, and leaves the group of the tab in front where it opens first; one
-    that starts the app goes there once the shell has said. A tab opened from a link in a page
-    goes right after the tab it came from, several in the order they were opened, and from a
-    pinned tab first after the pinned ones. A restored one, a reopened one, a copy, a folder's
-    bookmarks and an extension's go where they always do. Closing a tab that New Tab, a link or
-    another app made goes back to the tab used before it, unless another was active since; any
-    other gives way to its neighbour (the owner, 2026-12-23). Go does both, for every shell but
-    a phone's.
+    app is a new tab too, in no group; one that starts the app goes there once the shell has
+    said. A tab opened from a link in a page goes right after the tab it came from, several in
+    the order they were opened, and from a pinned tab first after the pinned ones. A restored
+    one, a reopened one, a copy, a folder's bookmarks and an extension's go where they always
+    do. Closing a tab that New Tab, a link or another app made goes back to the tab used before
+    it, unless another was active since; any other gives way to its neighbour (the owner,
+    2026-12-23). Go does both, for every shell but a phone's.
 
 **The names a shell gives its basic controls.** Each is a button, or a menu item in a menu
 one of the shell's controls opens; a menu item's name may end with its key.

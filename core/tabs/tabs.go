@@ -1171,7 +1171,8 @@ func (m *Manager) Duplicate() {
 
 // Open opens URLs no page here led to, as another app's links, in new tabs of the window in
 // front, and shows the last. They open at New Tab's end, as any new tab does (NewTabsFirst),
-// in the order given; one that is a page of ours goes to its tab where it is.
+// in the order given, and in no group, which the tab in front may be in (a phone keeps them in
+// it); one that is a page of ours goes to its tab where it is.
 func (m *Manager) Open(urls ...string) {
 	m.Batch(func() {
 		var opened []engine.TabID
@@ -1180,6 +1181,9 @@ func (m *Manager) Open(urls ...string) {
 			id := m.OpenIn(u, true)
 			if m.PageOf(u) == "" && m.tabs[id] != nil {
 				opened, w = append(opened, id), m.windowOf[id]
+				if !m.onPhone() {
+					m.leaveGroup(id)
+				}
 				if win := m.windows[w]; win.active == id && len(win.order) > 1 {
 					win.newTab = id
 				}
