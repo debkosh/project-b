@@ -47,11 +47,12 @@ kept simple. Nothing of Arc's name, icons or assets is used.
   group's first tab is; a press folds it, and a folded folder still shows its active tab.
   From a tab's menu: Add to New Folder, New Tab in Folder, Move to a folder, Remove from
   Folder; from the folder's: rename and colour, Ungroup, Close Folder.
-- **Split view** shows up to four tabs of a Space side by side, 8px apart, each a card,
-  the active one ringed in the accent. It is one row in the sidebar, a part per tab. Made
-  by Add to Split View (the tab last shown beside the active one), a tab's menu, or
-  Cmd+Enter in the Command Bar; the gaps drag to resize, no pane under 240px. A press in a
-  page makes it the active tab, as Go does by itself. Separate Split View ends it.
+- **Split view** is Go's splits ([split-view.md](split-view.md)): tabs of a Space shown
+  together, beside, above and below each other, 8px apart, each a card, the active one ringed
+  in the accent. One is made or added to by Add to Split View (the tab last shown), a tab's
+  menu, or Cmd+Enter in the Command Bar: right of the active page, under it where it is too
+  narrow. The gaps drag to resize, no page under 240 by 160. A press in a page makes it the
+  active tab, as Go does by itself. Separate Split View ends it.
 
 ## Where its data lives
 
@@ -63,7 +64,7 @@ kept simple. Nothing of Arc's name, icons or assets is used.
   per shell, no Curve concept in Go. It names addresses, never tab ids, which last only as
   long as a tab.
 - **For the window (`saveData`, in memory):** the sidebar's width and whether it shows, the
-  tab each Space showed last, and the splits.
+  tab each Space showed last.
 - **Go's:** the pins, and which tab is open for each. Curve kept its pins in its own data
   before they were Go's; those are not carried over.
 
@@ -87,4 +88,4 @@ It uses what Go already gives every shell: the workspace messages (`createWorksp
 Archive, auto-archive, Clear, Peek, the little window, a gradient or grain, 12px radii,
 pinned tabs that reset to their address, the media card, and dragging (between Spaces,
 onto folders, to reorder or to split: parked in `todo.md`). The sidebar hidden is a slim
-bar on top, not a sidebar that slides in on hover. Splits are side by side only.
+bar on top, not a sidebar that slides in on hover.

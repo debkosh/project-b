@@ -7,17 +7,20 @@
 //   outlive a restart, and every window shows the same.
 // - Pinned tabs are Go's pins, a Space's its workspace's; a pin's tab is the one whose pin
 //   is its id (docs/windows.md, "Pinned tabs").
-// - A split is this window's own data: tabs shown side by side, naming tabs by id.
+// - Splits are Go's (docs/split-view.md): each {id, root}, laid out by @/sdk/splits.js.
 
 import { activeTab, closePinFolder, focusPage, newPinFolder, saveData, saveProfileData, send, state as go } from '@/sdk/svelte.svelte.js';
+import * as splits from '@/sdk/splits.js';
 import { hostName } from '@/names.js';
 
 const MAX_FAVORITES = 12;
-const MAX_SPLIT = 4;
+
+// The frame between two pages of a split.
+export const gap = 8;
 
 // What only this window keeps (saveData): the sidebar's width and whether it shows, the tab
-// each Space last showed, and the splits.
-export const win = $state({ width: 240, hidden: false, last: {}, splits: [] });
+// each Space last showed.
+export const win = $state({ width: 240, hidden: false, last: {} });
 
 // The least the sidebar can be for its top row to fit: past the Mac's window buttons, or with
 // our own at its end, off the Mac. One saved narrower is drawn at the least and stays saved.
@@ -30,10 +33,6 @@ export const ui = $state({ bar: null, menu: null, dialog: null, toast: '', creat
 
 // The tabs most recently shown, newest first, for Add to Split View.
 let recent = [];
-// What the next new tab is for: joining a split beside a tab.
-let pending = null;
-// Every tab id seen, so a new one is known as new.
-let known = new Set();
 let saved = '';
 
 // --- Spaces ---------------------------------------------------------------------------
@@ -176,33 +175,28 @@ export function closeTab(tab) {
 
 // --- Splits -----------------------------------------------------------------------------
 
-export function splitOf(id) {
-  return win.splits.find((s) => s.tabs.includes(id));
-}
+export const splitOf = (id) => splits.splitOf(go, id);
 
 // shown is the tabs whose pages show: the active tab's split, or the active tab alone.
 export function shown() {
-  return splitOf(go.active)?.tabs || (go.active ? [go.active] : []);
+  const root = splits.shownRoot(go);
+  return root ? splits.tabsOf(root) : [];
+}
+
+// roomBeside is the side of the active page where a new one fits, '' with a notice for none.
+function roomBeside() {
+  const page = document.querySelector(`.card[data-page="${go.active}"]`)?.getBoundingClientRect();
+  const side = page ? splits.sideFor(page.width, page.height, gap) : 'right';
+  if (!side) toast('No room for another page');
+  return side;
 }
 
 // addToSplit puts tab beside the active tab, in its split or a new one of the two.
 export function addToSplit(tab) {
   const active = activeTab(go);
   if (!active.id || tab.id === active.id || spaceOf(tab) !== spaceOf(active) || isPinned(tab) || isPinned(active)) return;
-  for (const s of win.splits) s.tabs = s.tabs.filter((t) => t !== tab.id);
-  const split = splitOf(active.id);
-  if (split) {
-    if (split.tabs.length >= MAX_SPLIT) {
-      toast(`A split holds ${MAX_SPLIT}`);
-      return;
-    }
-    split.tabs.push(tab.id);
-    split.sizes = split.tabs.map(() => 1 / split.tabs.length);
-  } else {
-    win.splits.push({ tabs: [active.id, tab.id], sizes: [0.5, 0.5] });
-  }
-  fitSplits();
-  save();
+  const side = roomBeside();
+  if (side) splits.splitTab(tab.id, active.id, side);
 }
 
 // splitWithRecent puts the tab most recently shown in this Space, not in the split, beside
@@ -217,44 +211,25 @@ export function splitWithRecent() {
 
 // openInSplit opens an address in a new tab beside the active one.
 export function openInSplit(text) {
-  pending = { split: go.active };
-  send({ t: 'newTab', workspace: spaceId(), text });
+  const side = roomBeside();
+  if (side) send({ t: 'newTab', splitWith: go.active, side, text });
 }
 
-// separate ends the active tab's split: its tabs stay, each alone.
+// separate ends a tab's split, the active one's unless it says which: its tabs stay, each
+// alone.
 export function separate(id = go.active) {
-  win.splits = win.splits.filter((s) => !s.tabs.includes(id));
-  save();
+  const split = splitOf(id);
+  if (split) splits.endSplit(split.id);
 }
 
 // takeOut takes one tab out of its split.
-export function takeOut(id) {
-  const s = splitOf(id);
-  if (!s) return;
-  s.tabs = s.tabs.filter((t) => t !== id);
-  fitSplits();
-  save();
-}
-
-// fitSplits keeps the splits to Go's tabs: a tab gone or pinned, as a pinned tab shows
-// alone, leaves its split, a split of one ends, and the shares are made to add up again.
-function fitSplits() {
-  const live = new Set(go.tabs.filter((t) => !t.pin).map((t) => t.id));
-  for (const s of win.splits) {
-    const kept = s.tabs.map((t, i) => [t, s.sizes?.[i] || 0]).filter(([t]) => live.has(t));
-    const total = kept.reduce((a, [, size]) => a + size, 0) || 1;
-    s.tabs = kept.map(([t]) => t);
-    s.sizes = kept.map(([, size]) => (size > 0 ? size / total : 1 / kept.length));
-  }
-  win.splits = win.splits.filter((s) => s.tabs.length > 1);
-}
+export const takeOut = splits.unsplitTab;
 
 // --- Following Go -----------------------------------------------------------------------
 
 // load takes this window's own data, none for a new window, and fits it to Go's tabs.
 export function load(data) {
-  Object.assign(win, { width: 240, hidden: false, last: {}, splits: [] }, data || {});
-  known = new Set(go.tabs.map((t) => t.id));
+  Object.assign(win, { width: 240, hidden: false, last: {} }, data || {});
   saved = JSON.stringify(data || null);
   follow();
 }
@@ -262,23 +237,6 @@ export function load(data) {
 // follow fits what this window keeps to Go's tabs, after each change of them.
 export function follow() {
   const live = new Set(go.tabs.map((t) => t.id));
-  const fresh = go.tabs.filter((t) => !known.has(t.id));
-  known = live;
-  if (pending && fresh.length) {
-    const tab = fresh[fresh.length - 1];
-    // The new tab is active now, so it goes beside the tab the split was asked from.
-    const beside = pending.split;
-    if (beside && live.has(beside)) {
-      const split = splitOf(beside);
-      if (!split) win.splits.push({ tabs: [beside, tab.id], sizes: [0.5, 0.5] });
-      else if (split.tabs.length < MAX_SPLIT) {
-        split.tabs.push(tab.id);
-        split.sizes = split.tabs.map(() => 1 / split.tabs.length);
-      }
-    }
-    pending = null;
-  }
-  fitSplits();
   if (go.active) {
     win.last[spaceId()] = go.active;
     recent = [go.active, ...recent.filter((r) => r !== go.active && live.has(r))];
@@ -333,7 +291,7 @@ export function listing() {
     if (!s) return { kind: 'tab', key: 't' + t.id, tab: t };
     if (splitsDone.has(s)) return null;
     splitsDone.add(s);
-    return { kind: 'split', key: 's' + s.tabs[0], split: s, tabs: s.tabs.map((id) => byId.get(id)).filter(Boolean) };
+    return { kind: 'split', key: s.id, split: s, tabs: splits.tabsOf(s.root).map((id) => byId.get(id)).filter(Boolean) };
   };
   const out = [];
   for (const t of tabs) {

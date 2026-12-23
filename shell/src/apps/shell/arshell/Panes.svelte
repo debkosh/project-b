@@ -1,5 +1,6 @@
 <script>
   import { drag, isNewTab, page, send, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { place, roomOf, shifted, shownRoot, sizeSplit } from '@/sdk/splits.js';
   import NewTabSections from '@/ui/NewTabSections.svelte';
   import * as g from './arshell.svelte.js';
   import FindBar from './FindBar.svelte';
@@ -9,8 +10,8 @@
   import PageNotice from './PageNotice.svelte';
   import Prompt from './Prompt.svelte';
 
-  // The pages: the active tab as a card inset in the frame, or the tabs of its split side
-  // by side, 8px apart, the active one ringed in the accent; a press in a pane's page makes
+  // The pages: the active tab as a card inset in the frame, or the tabs of its split where
+  // @/sdk/splits.js places them, 8px apart, the active one ringed in the accent; a press in a pane's page makes
   // it the active one, as Go does by itself. The frame round them is
   // painted in strips, so nothing is painted where a page shows; four corner pieces round
   // each card. The band over the cards drags the window. hidden: the sidebar is hidden,
@@ -21,36 +22,47 @@
 
   const radius = $derived(Math.max(go.cornerRadius - 8, 8));
 
-  const ids = $derived(g.shown());
   const tabOf = (id) => go.tabs.find((t) => t.id === id);
+  const root = $derived(shownRoot(go));
   const split = $derived(g.splitOf(go.active));
-  const sizes = $derived(split ? split.sizes : [1]);
 
-  // No pane narrower than this while a divider is dragged.
-  const narrowest = 240;
+  // A divider being dragged: its node's sizes are the shell's until Go has them. held.root is
+  // Go's tree when it was let go, so a new one from Go, whatever it says, ends it.
+  let held = $state.raw(null);
+  const drawn = $derived.by(() => {
+    if (!held || held.root !== root) return root;
+    const sized = (n) => (n.parts ? { ...n, parts: n.parts.map(sized), sizes: n === held.node ? held.sizes : n.sizes } : n);
+    return sized(root);
+  });
+  const placed = $derived(place(drawn, g.gap));
+  // The pages in the order of their tabs' ids, so one that moves keeps its element.
+  const cards = $derived([...placed.panes].sort((a, b) => a.tab - b.tab));
   let row = $state();
-  let resizing = null;
 
-  function grab(e, i) {
+  // divider is the one drawn for what is dragged, whose node is a copy while it is held.
+  function grab(e, k) {
+    if (e.button !== 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const room = row.getBoundingClientRect().width - (ids.length - 1) * 8;
-    resizing = { i, room, from: e.clientX, a: split.sizes[i], b: split.sizes[i + 1] };
+    const { node, i } = place(root, g.gap).dividers[k];
+    const { width, height } = row.getBoundingClientRect();
+    held = { root, node, i, sizes: node.sizes, room: roomOf(root, node, width, height, g.gap), x: e.clientX, y: e.clientY, split: split.id };
   }
 
   function move(e) {
-    if (!resizing) return;
-    const { i, room, from, a, b } = resizing;
-    const least = narrowest / room;
-    const d = Math.min(Math.max((e.clientX - from) / room, least - a), b - least);
-    split.sizes[i] = a + d;
-    split.sizes[i + 1] = b - d;
+    if (!held || held.done) return;
+    const px = held.node.dir === 'row' ? e.clientX - held.x : e.clientY - held.y;
+    held = { ...held, sizes: shifted(held.node, held.node.sizes, held.i, px, held.room, g.gap) };
   }
 
   function release() {
-    if (!resizing) return;
-    resizing = null;
-    g.save();
+    if (!held || held.done) return;
+    if (held.root !== root || held.sizes === held.node.sizes) {
+      held = null;
+      return;
+    }
+    sizeSplit(held.split, drawn);
+    held = { ...held, done: true };
   }
 
   // top keeps a new tab's backdrop's top edge in the window as --top, for its sections to
@@ -66,13 +78,14 @@
 
 <section class="panes" class:full={hidden} style:--card-radius="{radius}px">
   <div class="band top" use:drag></div>
-  <div class="row" bind:this={row}>
+  <div class="middle">
     {#if hidden}<div class="band side"></div>{/if}
-    {#each ids as id, i (id)}
-      {#if i > 0}
-        <div class="band gap" use:shell role="separator" aria-orientation="vertical" aria-label="Resize" onpointerdown={(e) => grab(e, i - 1)} onpointermove={move} onpointerup={release} onpointercancel={release}></div>
-      {/if}
-      <div class="card" style:flex="{sizes[i] ?? 1} 1 0" class:focused={ids.length > 1 && id === go.active}>
+    <div class="room" bind:this={row}>
+    {#each placed.dividers as d, k (k)}
+      <div class="gap {d.dir}" style:left={d.style.left} style:top={d.style.top} style:width={d.style.width} style:height={d.style.height} use:shell role="separator" aria-orientation={d.dir === 'row' ? 'vertical' : 'horizontal'} aria-label="Resize" onpointerdown={(e) => grab(e, k)} onpointermove={move} onpointerup={release} onpointercancel={release}></div>
+    {/each}
+    {#each cards as { tab: id, style } (id)}
+      <div class="card" data-page={id} style:left={style.left} style:top={style.top} style:width={style.width} style:height={style.height} class:focused={cards.length > 1 && id === go.active}>
         <main use:page={id}></main>
         <!-- Go's notice over a page that has nothing to show. A new tab loads nothing, so no
              page shows here: the new tab's sections, on the surface, 24px under the command
@@ -93,6 +106,7 @@
         <span class="ring"></span>
       </div>
     {/each}
+    </div>
     <div class="band side"></div>
   </div>
   <div class="band bottom"></div>
@@ -118,24 +132,37 @@
     height: 8px;
   }
 
-  .band.side,
-  .band.gap {
+  .band.side {
     width: 8px;
   }
 
-  .band.gap {
-    cursor: col-resize;
-  }
-
-  .row {
+  .middle {
     flex: 1;
     min-height: 0;
     display: flex;
   }
 
-  .card {
+  .room {
     position: relative;
+    flex: 1;
     min-width: 0;
+  }
+
+  .gap {
+    position: absolute;
+    background: var(--g-frame);
+  }
+
+  .gap.row {
+    cursor: col-resize;
+  }
+
+  .gap.column {
+    cursor: row-resize;
+  }
+
+  .card {
+    position: absolute;
     display: flex;
   }
 
