@@ -150,8 +150,8 @@ func TestOnFrameReadsOnTheFrame(t *testing.T) {
 	}
 }
 
-// Pointed at, a label on the frame stays at Lc 50 or more, whatever the frame. Sky and None
-// take 8% of the label's colour and every other frame 16%: the label's where it has the room,
+// Pointed at, a label on the frame stays at Lc 50 or more, whatever the frame. Sky, None
+// and a frame too near the dark bar take 8% of the label's colour and every other frame 16%: the label's where it has the room,
 // as every preset has, else white or black, away from the label.
 func TestTheFramesHoverLeavesItsLabelReadable(t *testing.T) {
 	b, err := os.ReadFile("testdata/tones.json")
@@ -181,7 +181,7 @@ func TestTheFramesHoverLeavesItsLabelReadable(t *testing.T) {
 				t.Fatalf("%q dark=%v: --frame-hover %s: %v", frame, dark, p["--frame-hover"], err)
 			}
 			share := 0.16
-			if frame == None || frame == Brand {
+			if frame == None || frame == Brand || p["--frame-open"] != p["--bar"] {
 				share = 0.08
 			}
 			rest, over := lightness(on, f), lightness(on, mix(f, wash, a))
@@ -198,6 +198,63 @@ func TestTheFramesHoverLeavesItsLabelReadable(t *testing.T) {
 	}
 	if away == 0 {
 		t.Error("no frame's hover went away from its label: #cc9999's should")
+	}
+}
+
+// Fox's open tab stands out from the strip more than a pointed-at one, for every colour, light
+// and dark, and its name reads. In Sky's dark and on dark picked frames it was the bar, nearer
+// the frame than the hover, so the tab under the pointer looked like the open one (ux,
+// 2026-12-23). In light the open tab may be the nearer only where it is lighter than the strip
+// and the pointed-at one darker, so the two can't be taken for each other; on #ffffff nothing
+// is lighter, and its shadow alone shows it.
+func TestTheOpenTabStandsOutMoreThanAPointedAtOne(t *testing.T) {
+	b, err := os.ReadFile("testdata/tones.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var frames map[string]Both
+	if err := json.Unmarshal(b, &frames); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range append(presets(t), None, Brand) {
+		frames[f] = Both{}
+	}
+	for r := 0; r < 256; r += 17 {
+		for g := 0; g < 256; g += 17 {
+			for b := 0; b < 256; b += 17 {
+				frames[fmt.Sprintf("#%02x%02x%02x", r, g, b)] = Both{}
+			}
+		}
+	}
+	lifted := 0
+	for frame := range frames {
+		for _, dark := range []bool{false, true} {
+			p := For(frame, dark)
+			strip, _ := parse(p["--frame"])
+			open, ok := parse(p["--frame-open"])
+			text, _ := parse(p["--text"])
+			if !ok {
+				t.Fatalf("%q dark=%v: --frame-open is %q", frame, dark, p["--frame-open"])
+			}
+			pointed := washed(strip, p["--frame-hover"])
+			more := apart(strip, open) > apart(strip, pointed)
+			opposite := !dark && luminance(open) > luminance(strip) && luminance(pointed) < luminance(strip)
+			if !more && !opposite && (dark || p["--frame"] != "#ffffff") {
+				t.Errorf("%q dark=%v: on %s the open tab %s is %.3f away, the pointed-at %s %.3f", frame, dark, p["--frame"], p["--frame-open"], apart(strip, open), hex(pointed), apart(strip, pointed))
+			}
+			if c, lc := contrast(text, open), lightness(text, open); c < 4.5 || lc < readable {
+				t.Errorf("%q dark=%v: %s on the open tab %s is %.2f:1, Lc %.1f", frame, dark, p["--text"], p["--frame-open"], c, lc)
+			}
+			if p["--frame-open"] != p["--bar"] {
+				lifted++
+				if !dark {
+					t.Errorf("%q light: the open tab is %s, not the bar's %s", frame, p["--frame-open"], p["--bar"])
+				}
+			}
+		}
+	}
+	if lifted < 2 {
+		t.Error("no dark frame's open tab was lifted off the bar")
 	}
 }
 
