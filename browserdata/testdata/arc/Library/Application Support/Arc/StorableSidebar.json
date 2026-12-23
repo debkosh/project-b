@@ -1,0 +1,577 @@
+{
+ "version": 1,
+ "sidebar": {
+  "containers": [
+   {
+    "littleBrowser": {
+     "_0": "L1"
+    }
+   },
+   {
+    "items": [
+     "l1"
+    ],
+    "spaces": [],
+    "topAppsContainerIDs": []
+   },
+   {
+    "global": {}
+   },
+   {
+    "items": [
+     "f1",
+     {
+      "id": "f1",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "tab": {
+        "savedURL": "https://mail.example.com/",
+        "savedTitle": "Mail",
+        "timeLastActiveAt": 780000000
+       }
+      }
+     },
+     "f2",
+     {
+      "id": "f2",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "tab": {
+        "savedURL": "https://calendar.example.com/",
+        "savedTitle": "Calendar",
+        "timeLastActiveAt": 780000000
+       }
+      }
+     },
+     "top-default",
+     {
+      "id": "top-default",
+      "title": null,
+      "childrenIds": [
+       "f1",
+       "f2"
+      ],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "itemContainer": {
+        "containerType": {}
+       }
+      }
+     },
+     "f3",
+     {
+      "id": "f3",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "tab": {
+        "savedURL": "https://chat.example.net/",
+        "savedTitle": "Chat",
+        "timeLastActiveAt": 780000000
+       }
+      }
+     },
+     "top-other",
+     {
+      "id": "top-other",
+      "title": null,
+      "childrenIds": [
+       "f3"
+      ],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "itemContainer": {
+        "containerType": {}
+       }
+      }
+     },
+     "p1",
+     {
+      "id": "p1",
+      "title": "News",
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "tab": {
+        "savedURL": "https://news.example.org/",
+        "savedTitle": "The Example News - Front page",
+        "timeLastActiveAt": 780000000
+       }
+      }
+     },
+     "p2",
+     {
+      "id": "p2",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "tab": {
+        "savedURL": "https://maps.example.com/",
+        "savedTitle": "Maps",
+        "timeLastActiveAt": 780000000
+       }
+      }
+     },
+     "p3",
+     {
+      "id": "p3",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "tab": {
+        "savedURL": "https://hotel.example.com/lisbon",
+        "savedTitle": "Hotel",
+        "timeLastActiveAt": 780000000
+       }
+      }
+     },
+     "d2",
+     {
+      "id": "d2",
+      "title": "Lisbon",
+      "childrenIds": [
+       "p3"
+      ],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "list": {}
+      }
+     },
+     "d1",
+     {
+      "id": "d1",
+      "title": "Trips",
+      "childrenIds": [
+       "p2",
+       "d2"
+      ],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "list": {}
+      }
+     },
+     "d3",
+     {
+      "id": "d3",
+      "title": "Empty",
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "list": {}
+      }
+     },
+     "e1",
+     {
+      "id": "e1",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "easel": {
+        "title": "Moodboard"
+       }
+      }
+     },
+     "home-pinned",
+     {
+      "id": "home-pinned",
+      "title": null,
+      "childrenIds": [
+       "p1",
+       "d1",
+       "d3",
+       "e1"
+      ],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "itemContainer": {
+        "containerType": {}
+       }
+      }
+     },
+     "o1",
+     {
+      "id": "o1",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "tab": {
+        "savedURL": "https://example.com/left",
+        "savedTitle": "Left",
+        "timeLastActiveAt": 780000000
+       }
+      }
+     },
+     "o2",
+     {
+      "id": "o2",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "tab": {
+        "savedURL": "https://example.com/right",
+        "savedTitle": "Right",
+        "timeLastActiveAt": 780000000
+       }
+      }
+     },
+     "s1",
+     {
+      "id": "s1",
+      "title": null,
+      "childrenIds": [
+       "o1",
+       "o2"
+      ],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "splitView": {
+        "layoutOrientation": "horizontal"
+       }
+      }
+     },
+     "o3",
+     {
+      "id": "o3",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "tab": {
+        "savedURL": "arc://settings",
+        "savedTitle": "Settings",
+        "timeLastActiveAt": 780000000
+       }
+      }
+     },
+     "o4",
+     {
+      "id": "o4",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "tab": {
+        "savedURL": "https://example.com/recipe",
+        "savedTitle": "Recipe",
+        "timeLastActiveAt": 780000000
+       }
+      }
+     },
+     "home-open",
+     {
+      "id": "home-open",
+      "title": null,
+      "childrenIds": [
+       "s1",
+       "o3",
+       "o4"
+      ],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "itemContainer": {
+        "containerType": {}
+       }
+      }
+     },
+     "p4",
+     {
+      "id": "p4",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "tab": {
+        "savedURL": "https://tracker.example.com/",
+        "savedTitle": "Tracker",
+        "timeLastActiveAt": 780000000
+       }
+      }
+     },
+     "work-pinned",
+     {
+      "id": "work-pinned",
+      "title": null,
+      "childrenIds": [
+       "p4"
+      ],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "itemContainer": {
+        "containerType": {}
+       }
+      }
+     },
+     "work-open",
+     {
+      "id": "work-open",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "itemContainer": {
+        "containerType": {}
+       }
+      }
+     },
+     "p5",
+     {
+      "id": "p5",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "tab": {
+        "savedURL": "https://studio.example.net/",
+        "savedTitle": "Studio",
+        "timeLastActiveAt": 780000000
+       }
+      }
+     },
+     "other-pinned",
+     {
+      "id": "other-pinned",
+      "title": null,
+      "childrenIds": [
+       "p5"
+      ],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "itemContainer": {
+        "containerType": {}
+       }
+      }
+     },
+     "o5",
+     {
+      "id": "o5",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "tab": {
+        "savedURL": "https://example.net/draft",
+        "savedTitle": "Draft",
+        "timeLastActiveAt": 780000000
+       }
+      }
+     },
+     "other-open",
+     {
+      "id": "other-open",
+      "title": null,
+      "childrenIds": [
+       "o5"
+      ],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "itemContainer": {
+        "containerType": {}
+       }
+      }
+     },
+     "l1",
+     {
+      "id": "l1",
+      "title": null,
+      "childrenIds": [],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "tab": {
+        "savedURL": "https://example.com/little",
+        "savedTitle": "Little",
+        "timeLastActiveAt": 780000000
+       }
+      }
+     },
+     "little",
+     {
+      "id": "little",
+      "title": null,
+      "childrenIds": [
+       "l1"
+      ],
+      "createdAt": 780000000,
+      "isUnread": false,
+      "data": {
+       "itemContainer": {
+        "containerType": {}
+       }
+      }
+     }
+    ],
+    "spaces": [
+     "S1",
+     {
+      "id": "S1",
+      "title": "Home",
+      "containerIDs": [
+       "pinned",
+       "home-pinned",
+       "unpinned",
+       "home-open"
+      ],
+      "profile": {
+       "default": true
+      },
+      "customInfo": {
+       "iconType": {
+        "emoji_v2": "🏡",
+        "emoji": 127969
+       },
+       "windowTheme": {
+        "background": {
+         "single": {
+          "_0": {
+           "style": {
+            "color": {
+             "_0": {
+              "blendedSingleColor": {
+               "_0": {
+                "color": {
+                 "red": 0.2,
+                 "green": 0.6,
+                 "blue": 1.02,
+                 "alpha": 1,
+                 "colorSpace": "extendedSRGB"
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "S2",
+     {
+      "id": "S2",
+      "title": "Work",
+      "containerIDs": [
+       "unpinned",
+       "work-open",
+       "pinned",
+       "work-pinned"
+      ],
+      "profile": {
+       "default": true
+      },
+      "customInfo": {
+       "iconType": {
+        "icon": "briefcase"
+       },
+       "windowTheme": {
+        "background": {
+         "single": {
+          "_0": {
+           "style": {
+            "color": {
+             "_0": {
+              "blendedGradient": {
+               "_0": {
+                "baseColors": [
+                 {
+                  "red": 1,
+                  "green": 0.4,
+                  "blue": 0,
+                  "alpha": 1,
+                  "colorSpace": "extendedSRGB"
+                 },
+                 {
+                  "red": 0,
+                  "green": 0,
+                  "blue": 0,
+                  "alpha": 1,
+                  "colorSpace": "extendedSRGB"
+                 }
+                ]
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "S3",
+     {
+      "id": "S3",
+      "title": null,
+      "containerIDs": [
+       "pinned",
+       "other-pinned",
+       "unpinned",
+       "other-open"
+      ],
+      "profile": {
+       "custom": {
+        "_0": {
+         "directoryBasename": "Profile 1",
+         "machineID": "made-up"
+        }
+       }
+      },
+      "customInfo": {}
+     }
+    ],
+    "topAppsContainerIDs": [
+     {
+      "default": true
+     },
+     "top-default",
+     {
+      "custom": {
+       "_0": {
+        "directoryBasename": "Profile 1",
+        "machineID": "made-up"
+       }
+      }
+     },
+     "top-other"
+    ]
+   }
+  ]
+ }
+}
