@@ -1,7 +1,6 @@
 # Sleeping tabs and the task manager
 
-A draft, 2026-12-23. Nothing here is agreed or built yet; the UI waits for ux's design and the
-owner's word.
+A draft, 2026-12-23. Nothing is built yet; the UI waits for ux's design and the owner's word.
 
 His words, 2026-12-23: "i want us to close the gaps in ... sleeping tabs with a clean task
 manager to show how much meory we are using".
@@ -39,8 +38,8 @@ it had, as Chromium restores a page.
 | is connected to a USB, serial, HID or Bluetooth device | content |
 | is an installed app's window, or one of our own pages | Go |
 
-Chrome's list is the same but for WebRTC and "Leave site?", which are ours. Chrome also keeps
-awake a site allowed to send notifications, and a pinned tab: both are questions below.
+Chrome's list is the same but for WebRTC and "Leave site?", which are ours. As in Chrome, a pinned tab and one of a site allowed to send
+notifications stay awake too ([Decided](#decided)).
 
 ### When
 
@@ -93,16 +92,27 @@ use, and for which tabs?", and does one thing, "sleep this tab", saying whether 
 content may refuse. Go owns the clock, the rules and the setting. `chrome.tabs.discard` and a
 tab's `discarded` become true to extensions.
 
-**The spike, before any UI:** discard a tab on the Mac, and see what memory returns, that back
-and scroll survive, and that the form and WebRTC signals arrive.
+**The spike, before any UI,** on the Mac: a slept tab's process really ends and its memory comes
+back, measured with 20 tabs before and after; the back list and the scroll position survive the
+reload; a half-filled form keeps its tab awake; and the WebRTC signal arrives.
+
+## Decided
+
+The orchestrator's calls, 2026-12-23, as defaults the owner can overrule; they are not his words:
+
+- A tab sleeps after 2 hours unused. A setting changes it, with Never among its choices.
+- Pinned tabs stay awake.
+- A site allowed to send notifications stays awake: a chat asleep can't tell you of a message
+  unless it uses push.
+- The desktop first, the phone after. Android already ends hidden pages when it needs their
+  memory.
+- The task manager marks a tab kept awake and says why (pinned, notifications, playing, a call,
+  something typed), so what that costs can be seen, and it can be put to sleep by hand anyway.
+- The total counts each process once, ours among them: the browser, the interface, graphics and
+  network.
 
 ## Open questions
 
-1. How long before a tab sleeps? Proposed: 2 hours, with a choice of 30 minutes, 1, 2, 4 or
-   12 hours, and Never.
-2. Do pinned tabs stay awake? Proposed: yes.
-3. Does a site allowed to send notifications stay awake? Proposed: yes; a chat asleep can't
-   tell you of a message unless it uses push.
-4. Desktop first, and the phone after? Proposed: yes. Android already ends hidden pages when
-   it needs their memory.
-5. The look: a sleeping tab in each shell, and the task manager. ux draws the options.
+1. The look: a sleeping tab in each shell, and the task manager. ux draws the options.
+2. Putting a tab to sleep by hand can lose something typed or end a call. Proposed: ask first
+   for those two, and only those.
