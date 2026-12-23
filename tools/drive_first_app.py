@@ -3107,7 +3107,10 @@ def action_checks():
     while not (tab(first) or {}).get("group") and time.time() < deadline:
         time.sleep(0.1)
     group = (tab(first) or {}).get("group")
-    other = next(i for i in order if i != first)
+    # One the group can take: of its workspace, neither pinned nor one of our pages. A new
+    # tab opens first in the list, so the first other one there may be another workspace's.
+    fits = lambda t: t and t["workspace"] == tab(first)["workspace"] and not t.get("pin") and not t.get("page")
+    other = next(i for i in order if i != first and fits(tab(i)))
     send({"t": "addToGroup", "id": other, "group": group})
     deadline = time.time() + 5
     while (tab(other) or {}).get("group") != group and time.time() < deadline:
