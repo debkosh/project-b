@@ -1,7 +1,7 @@
 # Sleeping tabs and the task manager
 
 A draft, 2026-12-23. Nothing in the app yet; a spike of the engine's part waits for its build. The
-look is ux's, which the owner has been shown and can still change.
+owner has chosen the look.
 
 His words, 2026-12-23: "i want us to close the gaps in ... sleeping tabs with a clean task
 manager to show how much meory we are using".
@@ -131,8 +131,12 @@ The orchestrator's calls, 2026-12-23, as defaults the owner can overrule; they a
 
 ## The look
 
-ux's design, 2026-12-23, which the orchestrator chose to build to; the owner has the pictures
-and can overrule.
+ux's design. The owner chose, 2026-12-23, from its pictures: a sleeping tab's icon goes grey (A),
+and the task manager has the total first (A). His word came through the orchestrator. The row for
+embedded content and Linux's line under the total came after, and are ux's calls, not his.
+
+![Three looks for a sleeping tab](screenshots/sleeping-tabs/tab-looks.png)
+![Two layouts for the task manager](screenshots/sleeping-tabs/task-manager-layouts.png)
 
 - **A sleeping tab:** its icon goes grey, at 45% in light and 65% in dark, and its title keeps its
   ink. A restored tab not loaded yet looks the same. A pinned tab keeps its full icon always.
