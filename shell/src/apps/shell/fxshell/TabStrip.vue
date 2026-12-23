@@ -91,8 +91,7 @@ watch(() => state.tabs.length, measure, { flush: 'post' });
 
 <style scoped>
 /* On the frame colour, inside the frame's top and side bands. Inactive tabs and the
-   row's buttons take the colour that reads on the accent, which the frame is in light
-   and near in dark. */
+   row's buttons take the colour that reads on the frame. */
 .strip {
   position: relative;
   z-index: 2;
@@ -103,7 +102,7 @@ watch(() => state.tabs.length, measure, { flush: 'post' });
   padding: var(--top-band, var(--frame-width)) var(--frame-width) 0;
   box-sizing: border-box;
   background: var(--frame);
-  color: var(--on-accent);
+  color: var(--on-frame);
 }
 
 /* On the frame's colour, as the strip's other buttons are. */
@@ -150,7 +149,7 @@ watch(() => state.tabs.length, measure, { flush: 'post' });
 }
 
 .tab:hover:not(.active) {
-  background: color-mix(in srgb, var(--on-accent) 16%, transparent);
+  background: var(--frame-hover);
 }
 
 .tab.active {
@@ -224,8 +223,9 @@ watch(() => state.tabs.length, measure, { flush: 'post' });
   color: inherit;
 }
 
-.strip > .icon-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--on-accent) 16%, transparent);
+.strip > .icon-button:hover:not(:disabled),
+.strip :deep(.window-buttons .icon-button:hover:not(.close)) {
+  background: var(--frame-hover);
 }
 
 .arrow {

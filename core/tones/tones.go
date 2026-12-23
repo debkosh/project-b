@@ -96,9 +96,12 @@ func For(frame string, dark bool) Palette {
 		base = mix(c, all(255), 0.2)
 	}
 	accent, onAccent := labelled(base)
+	onFrame, onFrameHover := hex(inkOn(c)), frameHover(c, inkOn(c))
 	if dark {
 		return Palette{
 			"--frame":       frame,
+			"--on-frame":    onFrame,
+			"--frame-hover": onFrameHover,
 			"--accent":      hex(accent),
 			"--on-accent":   hex(onAccent),
 			"--bar":         toward([3]float64{27, 28, 30}, 0.88),
@@ -117,6 +120,8 @@ func For(frame string, dark bool) Palette {
 	}
 	return Palette{
 		"--frame":       frame,
+		"--on-frame":    onFrame,
+		"--frame-hover": onFrameHover,
 		"--accent":      hex(accent),
 		"--on-accent":   hex(onAccent),
 		"--bar":         toward(all(255), 0.87),
@@ -138,7 +143,11 @@ func For(frame string, dark bool) Palette {
 // in dark the light text's, as a grey accent would not read.
 func none(dark bool) Palette {
 	p := For(Frame(None, dark), dark)
-	p["--frame"] = Frame(None, dark)
+	f, _ := parse(Frame(None, dark))
+	text, _ := parse(p["--text"])
+	p["--frame"], p["--on-frame"] = hex(f), p["--text"]
+	// Half a picked frame's: on a grey, 16% outdoes the active tab (ux, 2026-12-23).
+	p["--frame-hover"] = fmt.Sprintf("rgba(%d, %d, %d, 0.08)", int(text[0]), int(text[1]), int(text[2]))
 	if dark {
 		p["--accent"], p["--on-accent"] = "#e7eaf2", "#1f1f1f"
 		p["--accent-soft"], p["--accent-tint"] = "rgba(231, 234, 242, 0.16)", "rgba(231, 234, 242, 0.08)"
@@ -160,6 +169,8 @@ func brand(dark bool) Palette {
 	if dark {
 		return Palette{
 			"--frame":       brandDark,
+			"--on-frame":    "#fafafa",
+			"--frame-hover": "rgba(250, 250, 250, 0.08)",
 			"--accent":      "#38bdf8",
 			"--on-accent":   "#0f1419",
 			"--bar":         "#141414",
@@ -178,6 +189,8 @@ func brand(dark bool) Palette {
 	}
 	return Palette{
 		"--frame":       brandLight,
+		"--on-frame":    "#0f1419",
+		"--frame-hover": "rgba(15, 20, 25, 0.08)",
 		"--accent":      "#0369a1",
 		"--on-accent":   "#ffffff",
 		"--bar":         "#f6f8fa",
@@ -234,17 +247,22 @@ var (
 	ink   = [3]float64{31, 31, 31}
 )
 
-// labelled is the accent and what goes on it, a primary button's words or a badge's count:
-// white or the ink, whichever gulal picks for the accent by APCA (docs/design-system.md).
-// WCAG 2's ratio picks the ink on mid tones such as a teal or a mid blue, where white reads
-// better to the eye. The label must reach readable, Lc 60. A few colours sit where neither
+// inkOn is what reads on bg: white or the ink, whichever gulal picks by APCA
+// (docs/design-system.md). WCAG 2's ratio picks the ink on mid tones such as a teal or a mid
+// blue, where white reads better to the eye.
+func inkOn(bg [3]float64) [3]float64 {
+	if inks.Swatch(hex(bg), gulal.SwatchOptions{Inks: []string{hex(white), hex(ink)}}).Ink == hex(white) {
+		return white
+	}
+	return ink
+}
+
+// labelled is the accent and what goes on it, a primary button's words or a badge's count,
+// by inkOn. The label must reach readable, Lc 60. A few colours sit where neither
 // does: those move away from the label, in small steps, until it reads. The rest keep the
 // accent they had.
 func labelled(base [3]float64) (accent, onAccent [3]float64) {
-	onAccent = ink
-	if inks.Swatch(hex(base), gulal.SwatchOptions{Inks: []string{hex(white), hex(ink)}}).Ink == hex(white) {
-		onAccent = white
-	}
+	onAccent = inkOn(base)
 	away := all(255)
 	if onAccent == white {
 		away = all(0)
@@ -255,6 +273,24 @@ func labelled(base [3]float64) (accent, onAccent [3]float64) {
 	}
 	return accent, onAccent
 }
+
+// frameHover is the wash under what is pointed at on a picked frame: 16% of its label's
+// colour. Where that would take the label under Lc 50, as it brings the frame nearer the
+// label, it goes as far the other way: white under the ink, black under white
+// (docs/design-system.md).
+func frameHover(frame, label [3]float64) string {
+	wash := label
+	if lightness(label, mix(frame, label, 0.16)) < readableHovered {
+		wash = all(255)
+		if label == white {
+			wash = all(0)
+		}
+	}
+	return fmt.Sprintf("rgba(%d, %d, %d, 0.16)", int(wash[0]), int(wash[1]), int(wash[2]))
+}
+
+// readableHovered is what a label on the frame must reach while pointed at.
+const readableHovered = 50
 
 // readable is the APCA lightness contrast a label must reach: Lc 60, the level we hold
 // every label to (docs/design-system.md).

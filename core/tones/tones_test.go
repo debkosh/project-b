@@ -2,14 +2,18 @@ package tones
 
 import (
 	"encoding/json"
+	"fmt"
+	"math"
 	"os"
 	"reflect"
+	"regexp"
 	"testing"
 )
 
 // Every palette, light and dark, for the presets, the workspace colours and a spread of
 // custom colours: testdata/tones.json, first written from the JavaScript Go took this over
-// from (testdata/gen.mjs), its labels since picked by APCA.
+// from (testdata/gen.mjs), its labels since picked by APCA and --on-frame and
+// --frame-hover added.
 func TestTheSameTonesAsTheJavaScript(t *testing.T) {
 	b, err := os.ReadFile("testdata/tones.json")
 	if err != nil {
@@ -107,4 +111,110 @@ func TestSkyIsTheFamilysTokensAndItsTextPassesAA(t *testing.T) {
 			t.Errorf("%s on %s is %.2f:1", p["--on-accent"], p["--accent"], c)
 		}
 	}
+}
+
+// What sits on the frame itself, as Fox's tabs do, reads there. The greys of Sky and None are
+// not their accents, so --on-accent, which Fox used, all but vanished on them; and a picked
+// frame is not lifted in dark as its accent is. A picked frame stays as it is, so there it is
+// the better of white and the ink by APCA: every preset at Lc 60 or more, as any label, and
+// any other colour at 50 (docs/design-system.md; ux, 2026-12-23).
+func TestOnFrameReadsOnTheFrame(t *testing.T) {
+	for _, frame := range []string{Brand, None} {
+		for _, dark := range []bool{false, true} {
+			p := For(frame, dark)
+			on, _ := parse(p["--on-frame"])
+			f, _ := parse(p["--frame"])
+			if c := contrast(on, f); c < 4.5 || p["--on-frame"] != p["--text"] {
+				t.Errorf("%q dark=%v: %s on %s is %.2f:1, the text %s", frame, dark, p["--on-frame"], p["--frame"], c, p["--text"])
+			}
+		}
+	}
+	// A teal an older profile keeps and the lowest of the colours in testdata, then the presets,
+	// from the list Settings offers, so a new one is held to a label's Lc 60 too.
+	least := map[string]float64{"#0faaaa": 50, "#a5a5a5": 50, "#cc9999": 50}
+	for _, p := range presets(t) {
+		if p != Brand {
+			least[p] = readable
+		}
+	}
+	for frame, least := range least {
+		for _, dark := range []bool{false, true} {
+			p := For(frame, dark)
+			on, _ := parse(p["--on-frame"])
+			f, _ := parse(p["--frame"])
+			best := math.Max(lightness(white, f), lightness(ink, f))
+			if lc := lightness(on, f); lc < best || lc < least {
+				t.Errorf("%s dark=%v: %s is Lc %.0f, the better is %.0f, the least %.0f", frame, dark, p["--on-frame"], lc, best, least)
+			}
+		}
+	}
+}
+
+// Pointed at, a label on the frame stays at Lc 50 or more, whatever the frame. Sky and None
+// take 8% of the label's colour and every other frame 16%: the label's where it has the room,
+// as every preset has, else white or black, away from the label.
+func TestTheFramesHoverLeavesItsLabelReadable(t *testing.T) {
+	b, err := os.ReadFile("testdata/tones.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var frames map[string]Both
+	if err := json.Unmarshal(b, &frames); err != nil {
+		t.Fatal(err)
+	}
+	near := map[string]bool{None: true, Brand: true}
+	for _, p := range presets(t) {
+		near[p] = true
+	}
+	for f := range near {
+		frames[f] = Both{}
+	}
+	away := 0
+	for frame := range frames {
+		for _, dark := range []bool{false, true} {
+			p := For(frame, dark)
+			on, _ := parse(p["--on-frame"])
+			f, _ := parse(p["--frame"])
+			var wash [3]float64
+			var a float64
+			if _, err := fmt.Sscanf(p["--frame-hover"], "rgba(%f, %f, %f, %f)", &wash[0], &wash[1], &wash[2], &a); err != nil {
+				t.Fatalf("%q dark=%v: --frame-hover %s: %v", frame, dark, p["--frame-hover"], err)
+			}
+			share := 0.16
+			if frame == None || frame == Brand {
+				share = 0.08
+			}
+			rest, over := lightness(on, f), lightness(on, mix(f, wash, a))
+			if over < 50 || a != share {
+				t.Errorf("%q dark=%v: %s under %s is Lc %.1f", frame, dark, p["--frame-hover"], p["--on-frame"], over)
+			}
+			if wash != on {
+				away++
+				if near[frame] || over <= rest || lightness(on, mix(f, on, a)) >= 50 {
+					t.Errorf("%q dark=%v: %s goes away from %s, Lc %.1f from %.1f", frame, dark, p["--frame-hover"], p["--on-frame"], over, rest)
+				}
+			}
+		}
+	}
+	if away == 0 {
+		t.Error("no frame's hover went away from its label: #cc9999's should")
+	}
+}
+
+// presets are the frame colours Settings offers but None, from its own list, so a new one is
+// held to what they are.
+func presets(t *testing.T) []string {
+	t.Helper()
+	js, err := os.ReadFile("../../shell/src/ui/colours.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, m := range regexp.MustCompile(`color: '(#[0-9a-f]{6})'`).FindAllSubmatch(js, -1) {
+		out = append(out, string(m[1]))
+	}
+	if len(out) < 5 {
+		t.Fatalf("only %d presets in colours.js", len(out))
+	}
+	return out
 }

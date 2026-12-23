@@ -118,6 +118,24 @@ const { check, fire, out, regions, settle, until } = lib;
   await tabs.nth(1).click();
   check('and back', await until(async () => (await field.inputValue()) === second.url), await field.inputValue());
 
+  // What sits on the frame reads on it, in the default colours, light and dark: an inactive
+  // tab's name and the strip's own buttons, 4.5:1 or more as painted.
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await settle(page);
+    const low = () => w.shell().evaluate(() => {
+      const luminance = (c) => c.match(/[\d.]+/g).slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const frame = luminance(getComputedStyle(document.querySelector('.strip')).backgroundColor);
+      const on = { tab: '.tab:not(.active) .title', 'New Tab': '.new-tab', 'all tabs': '.all .icon-button' };
+      return Object.entries(on).map(([name, at]) => {
+        const l = luminance(getComputedStyle(document.querySelector(at)).color);
+        return [name, Math.round(((Math.max(l, frame) + 0.05) / (Math.min(l, frame) + 0.05)) * 100) / 100];
+      });
+    });
+    check(`${scheme}: an inactive tab, New Tab and the all-tabs button read on the frame`, await until(async () => (await low()).every(([, c]) => c >= 4.5)), JSON.stringify(await low()));
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+
   // The close control: always on the active tab, on hover on the others.
   const closeOf = (i) => tabs.nth(i).locator('.close');
   const shown = (loc) => loc.evaluate((el) => el.checkVisibility({ visibilityProperty: true }));
