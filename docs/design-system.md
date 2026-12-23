@@ -68,6 +68,7 @@ Never write a colour literal in a component. Use these variables, which Go's ton
 | `--hover`, `--press` | The toolbar's own hover and press |
 | `--danger` | Errors, and a destructive answer or menu item |
 | `--on-danger` | Text on `--danger`: a Delete button's words |
+| `--scene-card`, `--scene-muted`, `--scene-icon` | The card a new tab sits on over a background, and its `--muted` and `--icon` there ([wallpapers.md](wallpapers.md)) |
 
 **One set of greys for every accent.** Sudipta, 2026-12-24: "choosing an accent look like
 getting a overlay of that color scross everything. The teal one looks clean though.. something is

@@ -158,7 +158,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
         val into = if (!scene) column else LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(16), dp(12), dp(4))
-            background = rounded(Palette.alpha(palette.surface, 0.82f), dpf(16))
+            background = rounded(palette["--scene-card"], dpf(16))
             visibility = if (choosing) INVISIBLE else VISIBLE
         }
         card = if (scene) into else null
@@ -269,7 +269,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
             setOnClickListener { on.background() }
         }
         way.addView(IconView(context, "image", palette.icon, 18f), LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(6) })
-        way.addView(label(context, 13f, palette.icon).apply { text = "Background" })
+        way.addView(label(context, 13f, palette.muted).apply { text = "Background" })
         asButton(way, "Background")
         into.addView(way, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
         if (scene) column.addView(into, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
