@@ -2,16 +2,19 @@
 import { paint } from '@/ui/hues.js';
 import { computed } from 'vue';
 import ContextMenu from '@/ui/ContextMenu.vue';
-import { keyLabel, pinTab, send, state, unpin } from '@/sdk/vue.js';
+import { keyLabel, openPin, pinTab, send, state, unpin } from '@/sdk/vue.js';
 import { groupLabel } from './groups.js';
 import { closeMenu, menu } from './menu.js';
+import { choices, folderChoices } from './pins.js';
 import { view } from './state.js';
 
-// A tab's own menu, by a right-click on it or Shift+F10: the design system's context menu
-// (docs/design-system.md, Context menus). What it does is Go's: actions that act on the
-// active tab run once the tab is made active.
+// A tab's own menu, a pin's with no tab here, or a folder's of pins, by a right-click on it
+// or Shift+F10: the design system's context menu (docs/design-system.md, Context menus).
+// What it does is Go's: actions that act on the active tab run once the tab is made active.
 
 const tab = computed(() => (menu.kind === 'tab' ? state.tabs.find((t) => t.id === menu.id) || null : null));
+
+const pin = computed(() => (menu.kind === 'pin' ? state.pins.find((p) => p.id === menu.id) || null : null));
 
 const icons = {
   duplicate: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5A1 1 0 0 0 9.5 2.5h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/>',
@@ -29,8 +32,12 @@ const onTab = (t, msg) => () => {
 };
 
 const items = computed(() => {
+  const p = pin.value;
+  if (p?.isFolder) return folderChoices(p);
+  if (p) return [{ label: 'Open', run: () => openPin(p.id) }, ...choices(p), { separator: true }, { label: 'Unpin', icon: icons.pin, run: () => unpin(p.id) }];
   const t = tab.value;
   if (!t) return [];
+  const own = t.pin && state.pins.find((x) => x.id === t.pin);
   // The groups a tab can join: its window's, in its workspace, but its own.
   const groups = (state.groups || []).filter((g) => g.id !== t.group && state.tabs.find((x) => x.id === g.tabs[0])?.workspace === t.workspace);
   const elsewhere = (state.workspaces || []).filter((w) => w.id !== t.workspace);
@@ -38,6 +45,8 @@ const items = computed(() => {
   const others = state.tabs.filter((x) => x.id !== t.id && (view.workspace === null || x.workspace === view.workspace));
   const out = [
     { label: 'Duplicate Tab', icon: icons.duplicate, key: keyLabel('tab.duplicate'), run: onTab(t, { t: 'run', text: 'tab.duplicate' }) },
+    // A pinned tab's name and folder are the sidebar's: the strip draws no folders.
+    ...(own && state.prefs.tabLayout !== 'horizontal' ? choices(own) : []),
     // Go pins a web tab with an address: not a tab of ours, nor one with nothing in it yet.
     t.pin
       ? { label: 'Unpin Tab', icon: icons.pin, key: keyLabel('tab.pin'), run: () => unpin(t.pin) }
@@ -73,13 +82,13 @@ const items = computed(() => {
   return out;
 });
 
-const label = computed(() => (tab.value ? `Tab ${tab.value.title || tab.value.url || 'New Tab'}` : 'Tab'));
+const label = computed(() => (pin.value ? pin.value.title || pin.value.url : tab.value ? `Tab ${tab.value.title || tab.value.url || 'New Tab'}` : 'Tab'));
 </script>
 
 <template>
   <ContextMenu
-    v-if="tab"
-    :key="tab.id"
+    v-if="tab || pin"
+    :key="menu.kind + menu.id"
     v-shell
     :items="items"
     :x="menu.x"

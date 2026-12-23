@@ -38,6 +38,8 @@ type Bookmark struct {
 	URL      string     `json:"url,omitempty"`
 	Added    time.Time  `json:"added,omitzero"`
 	Children []Bookmark `json:"children,omitempty"`
+	// Named says the title is a name the person gave a pinned tab, not its page's.
+	Named bool `json:"named,omitempty"`
 }
 
 // Folder says whether b is a folder.
