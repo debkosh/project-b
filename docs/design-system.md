@@ -53,6 +53,7 @@ Never write a colour literal in a component. Use these variables, which Go's ton
 | `--frame` | The window frame and the empty strips of the shell. The colour the user picked |
 | `--on-frame` | Text or an icon on `--frame` itself: Fox's inactive tabs and its strip's buttons |
 | `--frame-hover` | Hover on what sits on `--frame` itself, as those do |
+| `--frame-open` | Fox's open tab, on `--frame`: `--bar`, but lighter on a frame near it in dark |
 | `--accent` | Primary buttons, a switch that is on, a pinned item, focus rings |
 | `--on-accent` | Text or an icon on `--accent`: a primary button's words, an extension's badge |
 | `--accent-soft` | Pressed or selected: the current settings section, an open popup's button |
@@ -91,6 +92,14 @@ goes as far the other way, white under the ink and black under white, which adds
 Every preset has the room; Amber's label is at 50.6 then. Sky and None take 8% of `--text`: on
 their greys 16% outdid the active tab. Fox painted `--on-accent` there until 2026-12-23: 1.15:1
 on Sky's light frame, 1.07:1 on its dark.
+
+**The open tab stands out from the strip more than the one pointed at** (ux, 2026-12-23).
+`--frame-open` is `--bar`, but in dark a frame near the bar left the open tab the fainter of the
+two: Sky's, and any dark colour a person picks, such as `#333333`. Wherever the bar is no further
+from the frame than the 16% hover, by distance in OKLab, the hover is 8% of the label's colour and
+the open tab 16%. Light stays as it is: there the open tab goes lighter than the strip, with a
+shadow, and the hover darker. `core/tones`'s test holds this for every colour, and the open tab's
+name to 4.5:1 and Lc 60. `#ffffff` alone is let off in light, as nothing is lighter.
 
 **A colour made up for an item** (a site's letter tile, a bookmark folder's mark, anything
 coloured from a seed or its text) comes from [gulal](https://github.com/debkosh/gulal), through `shell/src/ui/tint.js`,
@@ -143,6 +152,7 @@ accent. Its swatch shows the sky, and its frame the grey, as None's shows a grey
 | `--frame` | `#eceff4` surface-2 | `#0a0a0a` bg |
 | `--on-frame` | `#0f1419` fg-1 | `#fafafa` fg-1 |
 | `--frame-hover` | 8% of fg-1 | 8% of fg-1 |
+| `--frame-open` | `#f6f8fa` surface-1 | `#303030`, 16% of fg-1: surface-1 stood out less than the hover |
 | `--bar` | `#f6f8fa` surface-1 | `#141414` surface-1 |
 | `--surface` | `#ffffff` bg | `#1f1f1f` surface-2 |
 | `--text` | `#0f1419` fg-1 | `#fafafa` fg-1 |

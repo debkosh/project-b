@@ -153,7 +153,7 @@ watch(() => state.tabs.length, measure, { flush: 'post' });
 }
 
 .tab.active {
-  background: var(--bar);
+  background: var(--frame-open);
   color: var(--text);
   box-shadow: var(--shadow-float);
 }
