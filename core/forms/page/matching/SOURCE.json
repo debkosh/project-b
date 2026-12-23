@@ -1,24 +1,24 @@
 {
   "source": "https://github.com/duckduckgo/duckduckgo-autofill",
   "license": "Apache-2.0",
-  "commit": "323ae2a1668c6bb74f1a23b9bf9f4893adc94e1b",
-  "date": "2026-12-12",
+  "commit": "32e926277a1dd1df3bc4aa3656ee113d511682a1",
+  "date": "2026-12-23",
   "built": "core/forms/page/matching.gen.js",
-  "bytes": 58925,
-  "sha256": "a915128b19798b368b0119255388689046483cfb4bc5f615f990cd3cff45038f",
+  "bytes": 60097,
+  "sha256": "c09ccc382a9ba8b87a850884be5a68af42e2a371eb9427dcece411698a0262de",
   "scores": {
-    "password fields": 595,
-    "password fields found": 581,
+    "password fields": 597,
+    "password fields found": 583,
     "password fields not found, hidden in the page": 13,
     "new and current passwords confused": 2,
-    "username fields": 426,
-    "username fields found": 362,
+    "username fields": 428,
+    "username fields found": 364,
     "username fields not found, hidden in the page": 4,
     "one-time code fields": 8,
     "one-time code fields found": 2,
     "other fields": 1183,
     "other fields wrongly given a role": 4,
-    "pages": 563,
+    "pages": 565,
     "pages that didn't load": 0
   }
 }
