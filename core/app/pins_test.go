@@ -144,3 +144,53 @@ func TestDeletingAWorkspaceDeletesItsPins(t *testing.T) {
 		t.Fatalf("the profile keeps %+v", l)
 	}
 }
+
+// A shell puts pins in folders: a new folder goes round a pin, or inside a folder, a move
+// takes the pin's tab with it in the window's order, a tab can be pinned straight into a
+// folder, and a folder isn't a pin to open. Go refuses a folder dropped into itself.
+func TestAShellPutsPinsInFolders(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.visit("https://a.test/")
+	r.shell(`{"t":"pinTab","id":1}`)
+	a := r.waitFor(isPins(1))["pins"].([]any)[0].(map[string]any)["id"].(string)
+	r.shell(`{"t":"newPinFolder","pin":"` + a + `"}`)
+	l := r.waitFor(isPins(2))["pins"].([]any)
+	folder := l[0].(map[string]any)
+	f := folder["id"].(string)
+	if folder["title"] != "New Folder" || folder["isFolder"] != true || l[1].(map[string]any)["folder"] != f {
+		t.Fatalf("a folder round a pin: %v", l)
+	}
+	r.shell(`{"t":"renamePin","pin":"` + f + `","text":"Trips"}`)
+	r.shell(`{"t":"newPinFolder","folder":"` + f + `"}`)
+	r.waitFor(isPins(3))
+
+	r.shell(`{"t":"newTab","text":"https://b.test/"}`)
+	r.waitForTab(func(t map[string]any) bool { return t["url"] == "https://b.test/" && t["loading"] == false })
+	b := r.activeID()
+	r.shell(fmt.Sprintf(`{"t":"pinTab","id":%d,"folder":"%s","before":"%s"}`, b, f, a))
+	r.waitFor(isPins(4))
+	r.e.Settle()
+	if now := r.tabsNow(1); len(now) != 2 || now[0].ID != b || now[1].Pin != a {
+		t.Fatalf("pinned before a, the tabs are %+v", now)
+	}
+	r.shell(`{"t":"movePin","pin":"` + a + `","folder":"","before":"` + f + `"}`)
+	r.e.Settle()
+	if now := r.tabsNow(1); now[0].Pin != a || now[1].ID != b {
+		t.Fatalf("a moved out before the folder, the tabs are %+v", now)
+	}
+	r.shell(`{"t":"movePin","pin":"` + f + `","folder":"` + f + `"}`)
+	r.shell(`{"t":"openPin","pin":"` + f + `"}`)
+	r.shell(`{"t":"closePinFolder","pin":"` + f + `","closed":true}`)
+	r.e.Settle()
+	var list []pins.Pin
+	r.e.Post(func() { list = r.a.Pins.List() })
+	r.e.Settle()
+	if len(list) != 4 || list[1].Title != "Trips" || !list[1].Closed || len(r.tabsNow(1)) != 2 {
+		t.Fatalf("the pins are %+v", list)
+	}
+	r.shell(`{"t":"removePinFolder","pin":"` + f + `"}`)
+	if l := r.waitFor(isPins(3))["pins"].([]any); l[1].(map[string]any)["folder"] != nil {
+		t.Fatalf("what was in the folder: %v", l)
+	}
+}
