@@ -23,14 +23,22 @@ function contrast(a, b) {
 // The near-black dark mode is made on, as Go's tones'.
 const base = [27, 28, 30];
 
+// How far the frame goes from the Space's colour, to white in light and to base in dark: a
+// tint, so the page is what stands out. A frame with no colour of its own, Sky's or None's
+// grey, is pale already and goes less far. Go sends those as two greys, one for light and one
+// for dark, where a colour is the same in both.
+const tint = { light: 0.78, dark: 0.8 };
+const greyTint = { light: 0.38, dark: 0.5 };
+
 // arshellTones is every colour of the window for a Space of colour color, light or dark: the
 // shared tones, from both, Go's {light, dark} for that colour, and Curve's own, as CSS
 // variables.
 export function arshellTones(color, both, dark) {
   const c = rgbOf(color || '#4f9e9e');
+  const toward = both && both.light['--frame'] !== both.dark['--frame'] ? greyTint : tint;
   const shared = (dark ? both?.dark : both?.light) || {};
   if (dark) {
-    const frame = mix(c, base, 0.5);
+    const frame = mix(c, base, toward.dark);
     return {
       ...shared,
       '--g-frame': hex(frame),
@@ -49,7 +57,7 @@ export function arshellTones(color, both, dark) {
   }
   // Light: the frame is the colour lifted toward white, the ink a deep tone of it. Where a
   // light colour leaves the ink short of WCAG's 4.5 on the frame, the ink goes darker.
-  const frame = mix(c, 255, 0.38);
+  const frame = mix(c, 255, toward.light);
   let ink = mix(c, [20, 22, 26], 0.82);
   for (let t = 0.05; contrast(ink, frame) < 4.5 && t <= 1; t += 0.05) ink = mix(ink, 0, t);
   return {
