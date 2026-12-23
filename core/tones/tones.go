@@ -98,13 +98,22 @@ func For(frame string, dark bool) Palette {
 	accent, onAccent := labelled(base)
 	onFrame, onFrameHover := hex(inkOn(c)), frameHover(c, inkOn(c))
 	if dark {
+		bar := mix(c, [3]float64{27, 28, 30}, 0.88)
+		open := bar
+		// A dark frame lies near the dark bar, so the pointed-at tab would look more open than
+		// the open one: there they are Sky's, 8% and 16% of the label's colour (ux).
+		if label := inkOn(c); apart(c, bar) <= apart(c, washed(c, onFrameHover)) {
+			onFrameHover = fmt.Sprintf("rgba(%d, %d, %d, 0.08)", int(label[0]), int(label[1]), int(label[2]))
+			open = mix(c, label, 0.16)
+		}
 		return Palette{
 			"--frame":       frame,
 			"--on-frame":    onFrame,
 			"--frame-hover": onFrameHover,
 			"--accent":      hex(accent),
 			"--on-accent":   hex(onAccent),
-			"--bar":         toward([3]float64{27, 28, 30}, 0.88),
+			"--frame-open":  hex(open),
+			"--bar":         hex(bar),
 			"--surface":     toward([3]float64{40, 42, 45}, 0.9),
 			"--icon":        toward(all(255), 0.55),
 			"--accent-soft": faint("0.34"),
@@ -124,6 +133,7 @@ func For(frame string, dark bool) Palette {
 		"--frame-hover": onFrameHover,
 		"--accent":      hex(accent),
 		"--on-accent":   hex(onAccent),
+		"--frame-open":  toward(all(255), 0.87),
 		"--bar":         toward(all(255), 0.87),
 		"--surface":     "#ffffff",
 		"--icon":        toward(all(0), 0.16),
@@ -173,6 +183,9 @@ func brand(dark bool) Palette {
 			"--frame-hover": "rgba(250, 250, 250, 0.08)",
 			"--accent":      "#38bdf8",
 			"--on-accent":   "#0f1419",
+			// The open tab on the frame: 16% of the text over it, twice the hover. The bar is
+			// so near the frame that a pointed-at tab outdid it (ux, 2026-12-23).
+			"--frame-open":  "#303030",
 			"--bar":         "#141414",
 			"--surface":     "#1f1f1f",
 			"--icon":        "#bfbfbf",
@@ -193,6 +206,7 @@ func brand(dark bool) Palette {
 		"--frame-hover": "rgba(15, 20, 25, 0.08)",
 		"--accent":      "#0369a1",
 		"--on-accent":   "#ffffff",
+		"--frame-open":  "#f6f8fa",
 		"--bar":         "#f6f8fa",
 		"--surface":     "#ffffff",
 		"--icon":        "#4a5567",
@@ -289,6 +303,32 @@ func frameHover(frame, label [3]float64) string {
 	return fmt.Sprintf("rgba(%d, %d, %d, 0.16)", int(wash[0]), int(wash[1]), int(wash[2]))
 }
 
+// washed is what a wash, "rgba(r, g, b, a)", makes of the colour under it.
+func washed(under [3]float64, wash string) [3]float64 {
+	var c [3]float64
+	var a float64
+	fmt.Sscanf(wash, "rgba(%f, %f, %f, %f)", &c[0], &c[1], &c[2], &a)
+	return mix(under, c, a)
+}
+
+// apart is how far two colours are from each other to the eye: their distance in OKLab.
+func apart(a, b [3]float64) float64 {
+	p, q := oklab(a), oklab(b)
+	return math.Hypot(p[0]-q[0], math.Hypot(p[1]-q[1], p[2]-q[2]))
+}
+
+func oklab(c [3]float64) [3]float64 {
+	v := linear(c)
+	l := math.Cbrt(0.4122214708*v[0] + 0.5363325363*v[1] + 0.0514459929*v[2])
+	m := math.Cbrt(0.2119034982*v[0] + 0.6806995451*v[1] + 0.1073969566*v[2])
+	s := math.Cbrt(0.0883024619*v[0] + 0.2817188376*v[1] + 0.6299787005*v[2])
+	return [3]float64{
+		0.2104542553*l + 0.7936177850*m - 0.0040720468*s,
+		1.9779984951*l - 2.4285922050*m + 0.4505937099*s,
+		0.0259040371*l + 0.7827717662*m - 0.8086757660*s,
+	}
+}
+
 // readableHovered is what a label on the frame must reach while pointed at.
 const readableHovered = 50
 
@@ -312,6 +352,12 @@ func contrast(a, b [3]float64) float64 {
 }
 
 func luminance(c [3]float64) float64 {
+	l := linear(c)
+	return 0.2126*l[0] + 0.7152*l[1] + 0.0722*l[2]
+}
+
+// linear is a colour's red, green and blue as amounts of light, each 0 to 1.
+func linear(c [3]float64) [3]float64 {
 	var l [3]float64
 	for i, v := range c {
 		s := v / 255
@@ -321,5 +367,5 @@ func luminance(c [3]float64) float64 {
 			l[i] = math.Pow((s+0.055)/1.055, 2.4)
 		}
 	}
-	return 0.2126*l[0] + 0.7152*l[1] + 0.0722*l[2]
+	return l
 }
