@@ -87,6 +87,18 @@ if [ "${1:-}" = check ]; then
   exit 0
 fi
 
+# hooks_moved: a diff of the generated files, empty when content's hooks are the same. Three things
+# in them change without a hook changing: the version; the line a method has in its header, which
+# any patch above it shifts and which stopped 160.0.8195.60 (2026-12-24); and our own uses, a row's
+# "used by" and the count that ends a row, as they are ours, not content's.
+hooks_moved() {
+  local f plain='s/Chromium [0-9]+(\.[0-9]+){3}/Chromium/; s/(\.h):[0-9]+/\1/g; s/ · used by .*\|$/ |/; s/\| (\*\*)?[0-9]+(\*\*)? \|$/|/'
+  # shellcheck disable=SC2086
+  for f in $(git diff --name-only -- $GENERATED); do
+    diff -u -L "$f, before" -L "$f, now" <(git show "HEAD:$f" | sed -E "$plain") <(sed -E "$plain" "$f")
+  done
+}
+
 # A step after the yes runs under the build lock (tools/build.sh): every checkout here builds
 # on this one tree, and a build mid-checkout would mix two versions.
 if [ "${1:-}" = --locked ]; then
@@ -163,8 +175,7 @@ if [ "${1:-}" = --locked ]; then
     [ "$first" = ok ] || stop "build: tools/build.sh failed, and gen_hooks.py couldn't read content without it; $LOGS/build-first.log"
     stop "hooks: tools/gen_hooks.py failed; $LOGS/gen-hooks.log"
   }
-  # shellcheck disable=SC2086
-  moved=$(git diff --stat -I 'Chromium [0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' -- $GENERATED)
+  moved=$(hooks_moved)
   if [ -n "$moved" ]; then
     echo "$moved"
     # What the hand-written adapter no longer compiles against, by file, when the build failed.
@@ -172,7 +183,7 @@ if [ "${1:-}" = --locked ]; then
       grep -o '\.\./\.\./project_b/[^:]*:[0-9]*:[0-9]*: error: .*' | grep -v '_gen\.' | sort -u | head -40
     stop "hooks: content's API moved: the generated hooks changed beyond their version line${first:+ (the first build: $first)}. See git diff -- $GENERATED and the errors above; the adapter needs a person (docs/content-hooks.md, \"When Chromium is upgraded\")"
   fi
-  say "only the version line changed"
+  say "no hook changed, only the version, header line numbers or our own uses"
   # Hooks the same and the build still failing: the hand-written adapter is what moved.
   build again || stop "build: tools/build.sh failed after gen_hooks.py, above; $LOGS/build-again.log"
   exit 0
