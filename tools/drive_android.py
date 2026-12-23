@@ -1760,6 +1760,53 @@ def back_key_chain():
     check("back on the last tab, with no history, closes it, and so the app", until(lambda: not in_front()) is not None)
 
 
+def closing_stays_in_a_workspace():
+    """Closing the tab shown goes to another of its workspace while there is one, whatever lies
+    between them in the window's list, and to another workspace's only after its last. The list
+    here is a in Main, b in Work, c in Main: closing a went to b."""
+    kept = profile_json("workspaces.json")
+    work_listed("Main")
+    card = lambda name: find("shell", label="Close " + name) is not None
+
+    def in_workspace(name, path):
+        """Opens a page in a new tab of a workspace, from the Tabs page: its chip, then the field."""
+        press("Tabs")
+        tap(middle(see_named("shell", name)))
+        tap(middle(until(tabs_page_field, 10)))
+        until(keyboard_shown, 10)
+        type_in_tabs_field(BASE + path)
+        tap(middle(until(lambda: said("shell", "Visit in a new tab"), 10)))
+        asked(path)
+
+    def close_card(name):
+        # The switcher stays open after a close.
+        if not card(name):
+            press("Tabs")
+        tap(middle(see("shell", label="Close " + name)))
+        until(lambda: find("shell", label="Close " + name) is None, 10)
+
+    try:
+        launch()
+        go(BASE + "/a")
+        asked("/a")
+        served.clear()
+        in_workspace("Work", "/b")
+        served.clear()
+        in_workspace("Main", "/c")
+        press("Tabs")
+        until(lambda: card("Page A") and card("Page C"), 10)
+        check("the switcher shows Main's two tabs, not Work's", card("Page A") and card("Page C") and not card("Page B \U0001F642"))
+        tap(middle(see("shell", text="Page A")))
+        until(lambda: find("page", label="to b"), 10)
+        close_card("Page A")
+        check("closing the tab shown stays in its workspace, on its other tab", until(lambda: card("Page C"), 10) and not card("Page B \U0001F642"))
+        shot("closing-in-a-workspace")
+        close_card("Page C")
+        check("closing the workspace's last goes to the other workspace's tab", until(lambda: card("Page B \U0001F642"), 10) is True)
+    finally:
+        workspaces_back(kept)
+
+
 def leave():
     """Closing a tab whose page has unsaved work asks first, as Chrome does: its card's close
     in the tab switcher shows "Leave site?", Cancel keeps the tab, and Leave closes it. The
@@ -6966,7 +7013,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
