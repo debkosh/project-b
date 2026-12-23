@@ -5,6 +5,7 @@
   import Icon from './Icon.svelte';
   import Mark from './Mark.svelte';
   import { folderTile, siteHost, tints } from '@/ui/tint.js';
+  import { background, chooseBackground } from '@/ui/background.js';
   import { nextQuery } from './queries.js';
   import { siteNames as namesOf } from '@/ui/siteNames.js';
 
@@ -32,7 +33,7 @@
   // Under it, while the Downloads list has anything, one row of the same kind: Downloads,
   // with the latest file's name, or a running one's with how far it has got, a tap opening
   // the Downloads page.
-  let { onopenall, onreopen, onholdlink, onholdfolder, bookmarkRows, ondensity } = $props();
+  let { onopenall, onreopen, onholdlink, onholdfolder, bookmarkRows, ondensity, onbackground } = $props();
   const density = $derived(['tiles', 'list'].includes(go.prefs.density) ? go.prefs.density : 'compact');
   // Compact's tiles: a row of five; the sites one row, the bookmarks two.
   const fewSites = $derived(density === 'compact' ? 5 : density === 'tiles' ? 4 : 5);
@@ -192,7 +193,8 @@
   </div>
 {/snippet}
 
-<div class="new-tab" use:shell role="region" aria-label="New tab" data-density={density}>
+<div class="new-tab" use:shell use:background={{ sheet: true, onopen: onbackground }} role="region" aria-label="New tab" data-density={density}>
+  <div class="content">
   {#if sites.items.length}
     {@render heading('Frequently visited')}
     {#if density === 'list'}
@@ -306,6 +308,11 @@
     {/if}
     {#if !hereEntries.length && hasFolder(go.bookmarks, here)}<p class="empty">This folder is empty.</p>{/if}
   {/if}
+  <!-- The picture behind the page (docs/wallpapers.md). -->
+  <div class="rows">
+    <button class="row link" onclick={chooseBackground}><Icon name="image" /><span class="name">Background</span></button>
+  </div>
+  </div>
 </div>
 
 <style>

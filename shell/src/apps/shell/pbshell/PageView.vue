@@ -10,6 +10,7 @@ import UpdateNotice from './UpdateNotice.vue';
 import PageNotice from '@/ui/PageNotice.vue';
 import CommandBox from './CommandBox.vue';
 import NewTabSections from '@/ui/NewTabSections.vue';
+import { vBackground } from '@/ui/background.js';
 import { activeTab, isNewTab, send, state } from '@/sdk/vue.js';
 import { gap } from './splits.js';
 import { vSplitHandle } from '@/ui/splitHandle.js';
@@ -76,7 +77,7 @@ const blank = (p) => p.tab !== state.active && isNewTab(p.page);
       ></div>
       <div v-for="p in panes" :key="p.tab" class="pane" :data-page="p.tab" :style="p.style">
         <CommandBox v-if="box(p)" />
-        <div v-else-if="blank(p)" v-shell class="blank" @pointerdown="send({ t: 'activateTab', id: p.tab })"><NewTabSections :tab="p.tab" /></div>
+        <div v-else-if="blank(p)" v-shell v-background class="blank" @pointerdown="send({ t: 'activateTab', id: p.tab })"><NewTabSections :tab="p.tab" /></div>
         <div v-else v-page="p.tab" class="page-view"></div>
         <PageNotice v-if="p.page.notice" v-shell :tab="p.page" />
         <span v-if="panes.length > 1 && p.tab === state.active" class="ring"></span>

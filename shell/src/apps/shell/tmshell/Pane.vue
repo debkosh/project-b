@@ -1,6 +1,7 @@
 <script setup>
 import { hostName } from '@/names.js';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { vBackground } from '@/ui/background.js';
 import { isNewTab, keyLabel, send, state, tabLabel } from '@/sdk/vue.js';
 import { close, shown, smallest, split, zoom, zoomed } from './panes.js';
 import FindBar from '@/ui/FindBar.vue';
@@ -84,7 +85,7 @@ function hint(name, action) {
       <!-- A new tab loads nothing, so no page shows here: the new tab's sections as lines of
            text, on the surface. A press on it makes its pane active, as a press in a page
            does. -->
-      <div v-if="isNewTab(tab)" v-shell class="blank" @pointerdown="press"><NewTabLines :tab="id" /></div>
+      <div v-if="isNewTab(tab)" v-shell v-background class="blank" @pointerdown="press"><NewTabLines :tab="id" /></div>
       <!-- Go's notice over a page with nothing to show, on any pane; it fills the page. -->
       <PageNotice v-if="tab.notice" v-shell :tab="tab" />
       <template v-if="active">

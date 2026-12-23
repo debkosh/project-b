@@ -16,7 +16,7 @@ ship sectioned settings from now on.. i ahve used them and feel sections make be
 | Profile | Profile name, Template, Import from other browsers (desktop) |
 | Sync | Sync's card ([sync.md](sync.md#the-screens)) |
 | Passwords | Passwords and Passkeys, each opening as a page of its own; named Passwords alone, as "Passwords and passkeys" took two lines in a desktop's list |
-| Appearance | Theme, Accent colour, Tab layout (desktop), Address bar (phone), List suggestions from the top (phone, with the bar at the bottom), Show only the site's name, Density, Shell |
+| Appearance | Theme, Accent colour, Background ([wallpapers.md](wallpapers.md)), Tab layout (desktop), Address bar (phone), List suggestions from the top (phone, with the bar at the bottom), Show only the site's name, Density, Shell |
 | Start and search | On start, Search engine |
 | Workspaces | The workspaces |
 | Bookmarks | Where bookmarks show, and the bar |

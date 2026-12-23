@@ -17,6 +17,64 @@
   }
  },
  {
+  "id": "newtab.background",
+  "kind": "page",
+  "name": "New tab: over a scene",
+  "when": "A background is chosen: the scene fills the new tab page, and what the page holds sits lower, on a soft card.",
+  "doc": "docs/wallpapers.md#what-a-person-gets",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "setPref",
+     "name": "background",
+     "value": "{\"scene\":\"ranges\",\"looks\":{}}"
+    }
+   },
+   {
+    "send": {
+     "t": "newTab"
+    }
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "Background"
+  }
+ },
+ {
+  "id": "newtab.background.panel",
+  "kind": "page",
+  "name": "Background",
+  "when": "The new tab page's Background is pressed: the scenes, a colour for each part, ready-made colours, and whether the sun and moon follow the time.",
+  "doc": "docs/wallpapers.md#the-panel",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "setPref",
+     "name": "background",
+     "value": "{\"scene\":\"ranges\",\"looks\":{}}"
+    }
+   },
+   {
+    "send": {
+     "t": "newTab"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Background"
+    }
+   }
+  ],
+  "shows": {
+   "role": "slider",
+   "name": "Sky colour"
+  }
+ },
+ {
   "id": "newtab.frequent",
   "kind": "page",
   "name": "New tab: Frequently visited",

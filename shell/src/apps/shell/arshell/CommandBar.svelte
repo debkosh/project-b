@@ -12,6 +12,17 @@
   // as do Shift+Tab and Tab; Escape or a press outside closes.
   let { close } = $props();
   const bar = g.ui.bar;
+  // Over a new tab with a scene behind it, the picture isn't greyed.
+  const clear = $derived(bar.mode === 'address' && !bar.text && !!go.prefs.background?.scene);
+
+  // A press outside closes the bar. On a new tab's Background button it does that button's work
+  // too: the bar opens with every new tab, so it would always take a second press.
+  function outside(e) {
+    if (e.target !== e.currentTarget) return;
+    const button = document.elementsFromPoint(e.clientX, e.clientY).find((n) => n.matches('.ui-background-open'));
+    close();
+    button?.click();
+  }
   let input;
   // The bar's bottom edge in the window, as it grows and shrinks with its results: a new
   // tab's sections start under it (Panes.svelte).
@@ -128,7 +139,7 @@
 <!-- Over the pages only: the sidebar stays in reach, and a press there closes the bar, or a
      click where the press may lift a tab. So does the bar that stands for it, as high as
      TopBar.svelte has it. -->
-<div class="scrim" use:shell role="presentation" style:left={g.win.hidden ? 0 : g.sidebarWidth() + 4 + 'px'} style:top={g.win.hidden ? (mac ? '48px' : '36px') : 0} onpointerdown={(e) => e.target === e.currentTarget && close()}>
+<div class="scrim" class:clear use:shell role="presentation" style:left={g.win.hidden ? 0 : g.sidebarWidth() + 4 + 'px'} style:top={g.win.hidden ? (mac ? '48px' : '36px') : 0} onpointerdown={outside}>
   <div class="bar" role="dialog" aria-label="Command Bar" use:edge>
     <div class="input">
       <Icon name="search" size={18} />
@@ -173,6 +184,10 @@
     position: fixed;
     inset: 0;
     background: var(--g-scrim);
+  }
+
+  .scrim.clear {
+    background: none;
   }
 
   /* Out of sight while a tab is dragged, for the boxes over the page alone. Not closed, and

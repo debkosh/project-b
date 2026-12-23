@@ -198,6 +198,7 @@ mock() {
     run "a warning's Details: Open anyway behind it, in place, after its half second, in every shell" node shell/e2e/notice-details.cjs
     run "translating a page on the desktop: the 文A button, its panel, the page menu, the site row and Settings' Languages (docs/translate.md)" node shell/e2e/translate.cjs
     run "translating a page on a phone: the card, the menu sheet and the site sheet (docs/translate.md)" node shell/e2e/translate-mobile.cjs
+    run "a picture behind the new tab and its panel, in every shell (docs/wallpapers.md)" node shell/e2e/background.cjs
     run "a site's certificate on the desktop: the site panel's Certificate row and view, a failed one's notice, a wrong clock and a wrong host (docs/cert-error-page.md)" node shell/e2e/certificate.cjs
     run "a site's certificate on a phone: the site sheet's row, the certificate's sheet and the notices (docs/cert-error-page.md)" node shell/e2e/certificate-mobile.cjs
     run "View certificate in Curve: the certificate that failed over its notice (docs/cert-error-page.md)" node shell/e2e/certificate-shells.cjs arshell

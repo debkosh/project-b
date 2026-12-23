@@ -182,7 +182,7 @@ const sectionList = () => [
     id: 'appearance',
     label: 'Appearance',
     icon: 'appearance',
-    cards: [['theme', 'accentColour', 'tabLayout', 'addressBar', 'suggestionsFromTop', 'addressSiteOnly', 'density', 'shell', 'menuBar', 'floatVideo']],
+    cards: [['theme', 'accentColour', 'background', 'tabLayout', 'addressBar', 'suggestionsFromTop', 'addressSiteOnly', 'density', 'shell', 'menuBar', 'floatVideo']],
     summary: () => [named(themeNames, state.theme), colourName(state.windowColor)].join(' · '),
   },
   {

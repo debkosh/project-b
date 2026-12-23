@@ -13,6 +13,7 @@ import PageDialog from '@/ui/PageDialog.vue';
 import PageMenu from '@/ui/PageMenu.vue';
 import PageNotice from '@/ui/PageNotice.vue';
 import PasswordOffer from '@/ui/PasswordOffer.vue';
+import { vBackground } from '@/ui/background.js';
 import { activeTab, isNewTab, send, setFrame, state } from '@/sdk/vue.js';
 
 // The tabs on top, the navigation bar under them, any notice under that, then the page,
@@ -40,7 +41,7 @@ watchEffect(() => setFrame(pageFull.value ? 0 : 4));
       <div v-page="state.active" class="page">
         <!-- A new tab loads nothing, so no page shows here: the new tab's sections, on the
              surface (docs/design-system.md, "No shell opens a new tab on a blank page"). -->
-        <div v-if="isNewTab(activeTab)" v-shell class="new-tab-backdrop"><NewTabSections :key="state.active" /></div>
+        <div v-if="isNewTab(activeTab)" :key="state.active" v-shell v-background class="new-tab-backdrop"><NewTabSections /></div>
         <PageNotice v-if="activeTab.notice" v-shell :tab="activeTab" />
         <FindBar />
         <PageDialog />

@@ -2,6 +2,7 @@
   import MenuBar from '@/ui/MenuBar.svelte';
   import PasswordOffer from '@/ui/PasswordOffer.svelte';
   import NewTabSections from '@/ui/NewTabSections.svelte';
+  import { background } from '@/ui/background.js';
   import { newTabSuggestions } from '@/ui/newTab.js';
   import { untrack } from 'svelte';
   import { activeTab, connect, focusPage, isNewTab, page, send, setFrame, shell, state as go } from '@/sdk/svelte.svelte.js';
@@ -97,7 +98,7 @@
         {#if isNewTab(activeTab(go))}
           <!-- A new tab loads nothing, so no page shows here: the new tab's sections, on the
                surface (docs/design-system.md, "No shell opens a new tab on a blank page"). -->
-          {#key go.active}<div class="blank" use:shell><NewTabSections /></div>{/key}
+          {#key go.active}<div class="blank" use:shell use:background><NewTabSections /></div>{/key}
         {/if}
         {#if activeTab(go).notice}
           <Notice tab={activeTab(go)} />

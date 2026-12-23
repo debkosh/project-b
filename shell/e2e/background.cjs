@@ -1,0 +1,149 @@
+// The picture behind the new tab and the panel that chooses it (docs/wallpapers.md), in every
+// web shell on the mock engine: Plain until a scene is chosen; the scenes, a part's colour on
+// the slider, Reset, the ready-made sets, and the sun and moon held; kept across tabs and a
+// restart; and Settings' Background. It leaves screenshots in build/e2e/background-*.png.
+// Run: node shell/e2e/background.cjs   (from the repo root, after `npm run build` in shell/)
+
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+const lib = require('./lib.cjs');
+const { check, fire, regions, settle, until } = lib;
+
+const shot = (name) => path.join(lib.out, `background-${name}.png`);
+const saved = () => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(lib.profile, 'prefs.json'), 'utf8')).background || {};
+  } catch {
+    return {};
+  }
+};
+const send = (m) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify(m) });
+const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":"","looks":{}}' });
+
+(async () => {
+  const browser = await chromium.launch();
+  for (const id of ['pbshell', 'fxshell', 'arshell', 'mnshell', 'tmshell', 'mwshell']) {
+    if (process.env.ONLY && process.env.ONLY !== id) continue;
+    const phone = id === 'mwshell';
+    fs.rmSync(path.join(lib.profile, 'prefs.json'), { force: true });
+    await lib.start([`-use=${id}`]);
+    let w = await lib.openWindow(browser, phone ? { viewport: { width: 412, height: 915 }, hasTouch: true } : {});
+    const { page, ui } = w;
+    page.setDefaultTimeout(5000);
+    const named = (what) => `${id}: ${what}`;
+    await until(async () => (await regions()).shell === id, 10000);
+    // Something to list, so the sections show.
+    for (const site of ['one', 'two', 'three']) await send({ t: 'newTab', text: `https://${site}.test/` });
+    await until(async () => (await regions()).tabs.length >= 4);
+    await send({ t: 'newTab' });
+    const back = ui.locator('[data-background]').last();
+    const picture = () => back.evaluate((e) => e.style.backgroundImage.slice(0, 40));
+    const whole = () => back.evaluate((e) => e.style.backgroundImage);
+    const open = ui.getByRole('button', { name: 'Background', exact: true });
+    const panel = phone ? ui.getByRole('dialog', { name: 'Background' }) : ui.getByRole('region', { name: 'Background' });
+    const press = (name) => panel.getByRole('button', { name, exact: true }).click();
+    await until(() => open.isVisible());
+    check(named('a new tab is plain, with a Background button'), (await picture()) === '' && (await back.getAttribute('data-scene')) === null);
+
+    await open.click();
+    check(named('the button opens the panel, Plain chosen'), await until(() => panel.getByRole('button', { name: 'Plain', pressed: true }).isVisible()));
+    check(named('ten scenes, Plain first'), (await panel.getByRole('group', { name: 'Scenes' }).getByRole('button').count()) === 10);
+    check(named('with Plain there are no colours'), !(await panel.getByRole('slider').first().isVisible()));
+    await press('Dunes');
+    check(named('a scene shows behind the page at once'), await until(async () => (await picture()).includes('data:image/jpeg')));
+    check(named('and is kept'), await until(() => saved().scene === 'dunes'));
+    const hue = panel.getByRole('slider', { name: 'Sky colour' });
+    check(named('its parts: sky, dunes, sun and moon'), await until(async () => (await panel.getByRole('group', { name: 'Parts' }).innerText()).replace(/\s+/g, ' ') === 'Sky Dunes Sun Moon'));
+
+    // The slider: a drag shows as it goes and is kept when let go; keys step it.
+    const own = await whole();
+    await hue.scrollIntoViewIfNeeded();
+    const r = await hue.boundingBox();
+    await page.mouse.move(r.x + r.width * 0.2, r.y + r.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(r.x + r.width * 0.6, r.y + r.height / 2, { steps: 6 });
+    check(named('the page follows the slider'), await until(async () => (await whole()) !== own));
+    check(named('nothing is kept while it is dragged'), !saved().looks?.dunes);
+    await page.mouse.up();
+    check(named('let go, the sky is kept, and only the sky'), await until(() => {
+      const c = saved().looks?.dunes?.colours;
+      return !!c && /^#/.test(c[0]) && !c[1] && !c[2] && !c[3];
+    }), JSON.stringify(saved()));
+    const before = Number(await hue.inputValue());
+    await hue.focus();
+    await page.keyboard.press('ArrowRight');
+    check(named('an arrow turns it 5 degrees'), Math.abs(Number(await hue.inputValue()) - before - 5) <= 1, `${before} to ${await hue.inputValue()}`);
+    check(named('its value is a colour word'), /^[A-Z][a-z]+$/.test(await hue.getAttribute('aria-valuetext')));
+    await until(() => panel.getByRole('button', { name: 'Reset Sky' }).isEnabled());
+    await press('Reset Sky');
+    check(named("Reset gives the scene's own sky back"), await until(() => !saved().looks?.dunes) && await until(async () => (await whole()) === own));
+
+    // A part's colour shows whatever the time: the sun by night, the moon by day.
+    await press('Sun');
+    await settle(page);
+    await press('Moon');
+    check(named('Moon picks the slider for the moon'), await panel.getByRole('slider', { name: 'Moon colour' }).isVisible());
+
+    const sets = panel.getByRole('group', { name: 'Ready-made colours' }).getByRole('button');
+    check(named('six ready-made sets'), (await sets.count()) === 6);
+    const names = await sets.evaluateAll((all) => all.map((b) => b.title));
+    await sets.nth(3).click();
+    check(named('a set colours every part'), await until(() => saved().looks?.dunes?.colours.every((c) => c) && saved().looks.dunes.strong));
+    check(named('and shows as chosen'), await until(async () => (await sets.nth(3).getAttribute('aria-pressed')) === 'true'));
+    await press('Shuffle');
+    check(named('Shuffle brings six others'), await until(async () => String(await sets.evaluateAll((all) => all.map((b) => b.title))) !== String(names)));
+
+    // Another scene, and back: each keeps its own colours.
+    await press('Aura');
+    check(named('a scene with no sky has no sun and moon switch'), await until(async () => !(await panel.getByRole('switch').isVisible())));
+    await press('Dunes');
+    check(named('back on Dunes, its colours are as they were'), await until(() => saved().scene === 'dunes' && !!saved().looks?.dunes?.strong));
+
+    const follow = panel.getByRole('switch', { name: 'Sun and moon follow the time' });
+    await until(() => follow.isVisible());
+    await follow.uncheck();
+    const time = panel.getByRole('slider', { name: 'Time' });
+    check(named('held, the time and the moon have sliders'), await until(async () => (await time.isVisible()) && (await panel.getByRole('slider', { name: 'Moon', exact: true }).isVisible())));
+    await time.fill('21');
+    check(named('the time is kept'), await until(() => saved().held && saved().hour === 21));
+    await panel.getByRole('slider', { name: 'Moon', exact: true }).fill('0.25');
+    check(named('and the moon, by its name'), await until(async () => saved().phase === 0.25 && (await panel.getByRole('slider', { name: 'Moon', exact: true }).getAttribute('aria-valuetext')) === 'First quarter'));
+    await settle(page);
+    await page.screenshot({ path: shot(`${id}-panel`) });
+
+    if (phone) await send({ t: 'backKey' });
+    else await page.keyboard.press('Escape');
+    if (phone && !(await until(async () => !(await panel.isVisible()), 1000))) await page.keyboard.press('Escape');
+    check(named('Escape closes the panel'), await until(async () => !(await panel.isVisible())));
+    await until(async () => (await picture()).includes('data:'));
+    await settle(page);
+    await page.screenshot({ path: shot(`${id}-light`) });
+    await send({ t: 'setPref', name: 'theme', value: 'dark' });
+    const light = await whole();
+    check(named('the picture follows the theme'), await until(async () => (await whole()) !== light));
+    await settle(page);
+    await page.screenshot({ path: shot(`${id}-dark`) });
+    await send({ t: 'setPref', name: 'theme', value: 'light' });
+
+    // The next new tab opens with the picture; Settings' Background opens the panel on one.
+    await until(async () => (await whole()) === light);
+    await send({ t: 'newTab' });
+    check(named('the next new tab has it'), await until(async () => (await ui.locator('[data-background]').last().evaluate((e) => e.style.backgroundImage)) === light));
+    await fire('menu', 'app.settings');
+    const row = w.settings.getByRole('button', { name: 'Choose…' });
+    if (phone) await w.settings.getByRole('button', { name: /^Appearance/ }).click();
+    else await w.settings.getByRole('button', { name: 'Appearance' }).first().click();
+    await row.click();
+    check(named("Settings' Background opens the panel on a new tab"), await until(() => panel.isVisible()));
+    await until(() => panel.getByRole('button', { name: 'Plain' }).isVisible());
+    await press('Plain');
+    check(named('Plain takes the picture away, and forgets no colours'), await until(async () => (await ui.locator('[data-background]').last().getAttribute('data-scene')) === null && saved().scene === '' && !!saved().looks?.dunes));
+    check(named('no errors'), w.errors.length === 0, w.errors.join('\n'));
+    await plain();
+    await page.close();
+    await lib.stop();
+  }
+  await browser.close();
+  lib.done();
+})();
