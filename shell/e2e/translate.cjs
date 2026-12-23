@@ -57,6 +57,9 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   const panel = ui.getByRole('dialog', { name: 'Translate', exact: true });
   const choose = ui.getByRole('dialog', { name: 'Translate this page' });
 
+  // The sizes and weights of the panel's words under its title, each once.
+  const type = () => panel.evaluate((el) => [...new Set([...el.querySelectorAll('p, label, select, .text-button')].map((e) => { const s = getComputedStyle(e); return `${s.fontSize} ${s.fontWeight}`; }))].join(', '));
+
   // Offered: the button alone.
   await go('https://news.example.jp/weather');
   const jp = await ready('https://news.example.jp', 'ja');
@@ -83,6 +86,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
     return buttons.every((b) => b.left + frame.x >= box.x && b.right + frame.x <= box.x + box.width + 0.5);
   };
   check('its buttons, Never translate Japanese the longest, sit inside the panel', await inside());
+  check('under its title the words are one size and one weight', (await type()) === '13px 400', await type());
   await shot('panel');
   await dark('panel');
   await panel.getByRole('button', { name: 'More translate choices' }).click();
@@ -102,6 +106,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   check('the panel says Translated from Japanese, with From and Into side by side, and Show original', await until(async () => (await panel.getByRole('heading').innerText()) === 'Translated from Japanese') &&
     (await panel.getByRole('combobox', { name: 'From' }).inputValue()) === 'ja' && (await panel.getByRole('combobox', { name: 'Into' }).inputValue()) === 'en' &&
     (await panel.getByRole('button', { name: 'Show original' }).isVisible()));
+  check('they are one size and one weight there too', (await type()) === '13px 400', await type());
   await shot('translated-panel');
   await dark('translated-panel');
   await panel.getByRole('button', { name: 'Show original' }).click(); // does: translateOriginal

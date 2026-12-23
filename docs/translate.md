@@ -238,9 +238,10 @@ site panel and Settings, light and dark) settle these details:
   filled and Not now beside it. **Phone:** one line, "Failed: couldn't download Spanish",
   with Try again and ×. A page that couldn't be translated reads "Failed: couldn't
   translate the page".
-- **Both languages as two choosers side by side,** From and Into, in the translated panel
-  and in Translate…. The translated panel's one action is Show original, outlined, on the
-  right; Translate… has Cancel and Translate.
+- **Both languages as two choosers side by side,** From and Into, an arrow between them in
+  place of the words, which a screen reader hears, in the translated panel and in Translate….
+  The translated panel's one action is Show original, outlined, on the right; Translate… has
+  Cancel and Translate.
 - **Settings › Languages** opens with "Pages are translated on this device: their words never
   leave it." (true: only a language's model is downloaded). Always and never translate are
   groups of their own; a site never translated sits in the Never translate group with "Site"
