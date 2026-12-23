@@ -36,6 +36,8 @@ const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":""
     // Something to list, so the sections show.
     for (const site of ['one', 'two', 'three']) await send({ t: 'newTab', text: `https://${site}.test/` });
     await until(async () => (await regions()).tabs.length >= 4);
+    // A new tab asks for the sites visited most once, as it opens: the visits must be in by then.
+    await page.waitForTimeout(1000);
     await send({ t: 'newTab' });
     const back = ui.locator('[data-background]').last();
     const picture = () => back.evaluate((e) => e.style.backgroundImage.slice(0, 40));
@@ -46,7 +48,9 @@ const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":""
     await until(() => open.isVisible());
     check(named('a new tab is plain, with a Background button'), (await picture()) === '' && (await back.getAttribute('data-scene')) === null);
 
-    await open.click();
+    // A real press: Curve's command bar is open over a new tab, and lets this one through.
+    const spot = await open.boundingBox();
+    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
     check(named('the button opens the panel, Plain chosen'), await until(() => panel.getByRole('button', { name: 'Plain', pressed: true }).isVisible()));
     check(named('ten scenes, Plain first'), (await panel.getByRole('group', { name: 'Scenes' }).getByRole('button').count()) === 10);
     check(named('with Plain there are no colours'), !(await panel.getByRole('slider').first().isVisible()));
@@ -104,11 +108,11 @@ const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":""
     await until(() => follow.isVisible());
     await follow.uncheck();
     const time = panel.getByRole('slider', { name: 'Time' });
-    check(named('held, the time and the moon have sliders'), await until(async () => (await time.isVisible()) && (await panel.getByRole('slider', { name: 'Moon', exact: true }).isVisible())));
+    check(named('held, the time and the moon have sliders'), await until(async () => (await time.isVisible()) && (await panel.getByRole('slider', { name: 'Moon phase' }).isVisible())));
     await time.fill('21');
     check(named('the time is kept'), await until(() => saved().held && saved().hour === 21));
-    await panel.getByRole('slider', { name: 'Moon', exact: true }).fill('0.25');
-    check(named('and the moon, by its name'), await until(async () => saved().phase === 0.25 && (await panel.getByRole('slider', { name: 'Moon', exact: true }).getAttribute('aria-valuetext')) === 'First quarter'));
+    await panel.getByRole('slider', { name: 'Moon phase' }).fill('0.25');
+    check(named('and the moon, by its name'), await until(async () => saved().phase === 0.25 && (await panel.getByRole('slider', { name: 'Moon phase' }).getAttribute('aria-valuetext')) === 'First quarter'));
     await settle(page);
     await page.screenshot({ path: shot(`${id}-panel`) });
 
@@ -126,16 +130,59 @@ const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":""
     await page.screenshot({ path: shot(`${id}-dark`) });
     await send({ t: 'setPref', name: 'theme', value: 'light' });
 
+    // It asks again as the sky moves, and never while hidden. The clock is the test's own.
+    let asks = 0;
+    const count = (r) => (asks += /"t":"background"/.test(r.postData() || '') ? 1 : 0);
+    page.on('request', count);
+    const hide = (hidden) => back.evaluate((e, now) => {
+      Object.defineProperty(document, 'hidden', { value: now, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    await page.clock.install();
+    // From quiet: the theme's own asks, just before, are not to be counted.
+    await until(async () => (await whole()) === light);
+    await settle(page);
+    asks = 0;
+    await hide(false);
+    await until(() => asks === 1);
+    await settle(page);
+    await page.clock.runFor(6 * 60000);
+    check(named('shown, it is asked for again within five minutes'), await until(() => asks === 2), `${asks} asks`);
+    await hide(true);
+    await page.clock.runFor(30 * 60000);
+    check(named('hidden, it is not asked for in half an hour'), asks === 2, `${asks} asks`);
+    await hide(false);
+    check(named('shown again, it is asked for at once'), await until(() => asks === 3), `${asks} asks`);
+    page.off('request', count);
+
     // The next new tab opens with the picture; Settings' Background opens the panel on one.
     await until(async () => (await whole()) === light);
     await send({ t: 'newTab' });
     check(named('the next new tab has it'), await until(async () => (await ui.locator('[data-background]').last().evaluate((e) => e.style.backgroundImage)) === light));
+    check(named('and what it lists, on the card'), await until(() => ui.getByText(/^frequently visited$/i).last().isVisible()));
+    if (id === 'pbshell') {
+      // A split's other page, empty, has it too.
+      const [a, b] = (await regions()).tabs.filter((t) => !t.url).map((t) => t.id).slice(-2);
+      await send({ t: 'splitTab', id: a, with: b, side: 'left' });
+      check(named('both empty pages of a split have it'), await until(async () => (await ui.locator('.pane [data-background]').evaluateAll((all) => all.filter((e) => e.style.backgroundImage.includes('data:')).length)) === 2));
+      await settle(page);
+      await page.screenshot({ path: shot(`${id}-split`) });
+      await send({ t: 'unsplitTab', id: a });
+      await until(async () => (await ui.locator('[data-background]').count()) === 1);
+    }
+    if (id === 'arshell') {
+      const scrim = ui.locator('.scrim');
+      check(named('the command bar over it leaves the picture its own colours'), await until(async () => (await scrim.evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgba(0, 0, 0, 0)'));
+      const gap = async () => (await ui.locator('[data-background] .ui-new-tab').last().boundingBox()).y - (await scrim.locator('.bar').evaluate((e) => e.getBoundingClientRect().bottom));
+      check(named("and the page's card starts under the bar"), await until(async () => (await gap()) >= 0), String(await gap()));
+    }
     await fire('menu', 'app.settings');
     const row = w.settings.getByRole('button', { name: 'Choose…' });
     if (phone) await w.settings.getByRole('button', { name: /^Appearance/ }).click();
     else await w.settings.getByRole('button', { name: 'Appearance' }).first().click();
     await row.click();
     check(named("Settings' Background opens the panel on a new tab"), await until(() => panel.isVisible()));
+    if (id === 'arshell') check(named('with no command bar over it'), await until(async () => (await ui.locator('.scrim').count()) === 0));
     await until(() => panel.getByRole('button', { name: 'Plain' }).isVisible());
     await press('Plain');
     check(named('Plain takes the picture away, and forgets no colours'), await until(async () => (await ui.locator('[data-background]').last().getAttribute('data-scene')) === null && saved().scene === '' && !!saved().looks?.dunes));
