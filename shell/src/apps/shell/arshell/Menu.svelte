@@ -1,6 +1,7 @@
 <script>
   import { keyLabel, shell, state as go } from '@/sdk/svelte.svelte.js';
   import * as g from './arshell.svelte.js';
+  import Icon from './Icon.svelte';
 
   // A menu at a point, over a cover that takes every other press and closes it: {x, y,
   // label, items}, or {anchor, ...} to open under or over an element. Up and Down move,
@@ -29,8 +30,9 @@
 
   function choose(item) {
     if (item.disabled) return;
-    g.ui.menu = null;
-    item.run();
+    // An item with items of its own shows those in the menu's place.
+    g.ui.menu = item.items ? { ...menu, label: item.label, items: item.items } : null;
+    item.run?.();
   }
 
   // Gone without a choice: the cover pressed, or Escape. A page's menu tells Go.
@@ -60,9 +62,9 @@
       <div class="sep" role="separator"></div>
     {:else}
       {@const key = item.action ? keyLabel(go, item.action) : ''}
-      <button role="menuitem" class="item" disabled={item.disabled} aria-disabled={item.disabled ? 'true' : undefined} onclick={() => choose(item)}>
+      <button role="menuitem" class="item" disabled={item.disabled} aria-disabled={item.disabled ? 'true' : undefined} aria-haspopup={item.items ? 'menu' : undefined} onclick={() => choose(item)}>
         <span>{item.label}</span>
-        {#if key}<span class="key">{key}</span>{/if}
+        {#if key}<span class="key">{key}</span>{:else if item.items}<Icon name="chevronRight" size={14} />{/if}
       </button>
     {/if}
   {/each}

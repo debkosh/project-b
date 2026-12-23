@@ -244,6 +244,14 @@ and built in its simplest form; what goes further is listed at the end.
   it, in the pin's workspace and at its address, in its place among the pinned tabs.
 - **Closing a pinned tab** closes the tab and keeps the pin, which then shows with no tab,
   as after a restart. Only Unpin removes a pin.
+- **Pins go in folders,** and folders in folders, since 2026-12-23. A folder is a row of the
+  same list with no address, what is in it straight after it, so the list is the order shown.
+  `movePin` moves a pin or a whole folder, and `newPinFolder`, `renamePin`, `closePinFolder`
+  and `removePinFolder` do the rest ([shells.md](shells.md#the-messages)). Curve and the
+  standard shell's sidebar draw them: a press opens or closes one, kept across restarts; a
+  closed one still shows the active tab in it; an empty one stays, saying Empty; removing one
+  leaves what was in it in its place. The strip on top lists the pins alone, in the same order.
+- **A pin can be given a name,** which then stands in place of its tab's title.
 - **Deleting a workspace** deletes its pins, as it closes its tabs.
 - **Moving tabs:** a pinned tab moved into another window stays bound there, among its
   pinned tabs; if that window already has a tab for the pin, the move shows that tab
@@ -253,13 +261,12 @@ and built in its simplest form; what goes further is listed at the end.
   ([shells.md](shells.md#the-messages)). No contract rule holds a shell to drawing them:
   Curve draws them ([arshell.md](arshell.md)). The standard shell lists them first, in the
   sidebar or the strip, with a rule after them: a pin with its tab here as that tab, one
-  without muted, a press opening its tab and its × unpinning it. Its tab menu has Pin Tab,
+  without as a place like it (muted in the strip), a press opening its tab and its × unpinning it. Its tab menu has Pin Tab,
   off on a tab of ours or one with nothing in it, and Unpin Tab on a pinned tab, which
   offers no group.
 
 Later steps, not built:
-- Reordering pins, by `moveTab` on a pinned tab or a drag in a shell's list of them; pins
-  stay in the order they were pinned.
+- Dragging pins and folders in a shell's list; Go has the move (`movePin`).
 - A pin that follows its tab: its title and icon are its tab's when it was pinned, and a
   pinned tab that goes elsewhere stays bound, the pin keeping its address.
 - Extensions see `pinned: false` on every tab; `chrome.tabs` could report and set it from

@@ -294,7 +294,7 @@ func (r *arcReader) children(parent arcItem) []Bookmark {
 			if title == "" {
 				title = t.Title
 			}
-			out = append(out, Bookmark{Title: title, URL: url})
+			out = append(out, Bookmark{Title: title, URL: url, Named: it.Title != ""})
 		case isFolder:
 			if in := r.children(it); len(in) > 0 {
 				out = append(out, Bookmark{Title: it.Title, Children: in})
