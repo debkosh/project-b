@@ -1,5 +1,5 @@
 <script>
-  import { allowExtension, answerExtensionPrompt, dismissExtensionPrompt, manageExtensions, pinExtension, pressExtension, takeKeyboard } from '@/sdk/extensions.js';
+  import { allowExtension, answerExtensionPrompt, dismissExtensionPrompt, dismissRefused, manageExtensions, pinExtension, pressExtension, takeKeyboard } from '@/sdk/extensions.js';
   import { focusPage, shell } from '@/sdk/svelte.svelte.js';
   import Icon from './Icon.svelte';
 
@@ -126,6 +126,17 @@
       <div class="answers">
         <button class="text-button" onclick={() => answerExtensionPrompt(false)}>{p.update ? 'Keep off' : 'Cancel'}</button>
         <button class="text-button primary" onclick={() => answerExtensionPrompt(true)}>{p.update ? 'Allow' : p.remove ? 'Remove' : 'Add extension'}</button>
+      </div>
+    </dialog>
+  </div>
+{:else if extensions?.refused}
+  {@const r = extensions.refused}
+  <div class="pbx-cover" use:shell>
+    <dialog class="pbx-prompt" use:modal oncancel={(e) => { e.preventDefault(); dismissRefused(); }} aria-label={`Couldn't add ${r.name}`}>
+      <h2>Couldn't add "{r.name}"</h2>
+      <p>{r.why}</p>
+      <div class="answers">
+        <button class="text-button primary" onclick={dismissRefused}>OK</button>
       </div>
     </dialog>
   </div>
