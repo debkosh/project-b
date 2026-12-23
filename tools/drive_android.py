@@ -8730,8 +8730,8 @@ def scroll_scenes_to(name):
 def new_tab_background():
     """The new tab's background (docs/wallpapers.md), in both Mobile shells: its Background row
     opens the panel, a scene pressed fills the page behind it and stays with the panel closed,
-    Sky's slider gives it another colour, which its undo takes back, Movement has Clouds' clouds
-    drift, and Plain has the page as it was. The sky's colour is read from the screen's own pixels, high on the page."""
+    Sky's slider gives it another colour, which its undo takes back, Movement has Peak's clouds
+    drift, but not in Battery Saver or with animations removed, and Plain has the page as it was. The sky's colour is read from the screen's own pixels, high on the page."""
     size = adb("shell", "wm", "size").split()[-1].split("x")
     sky = lambda: pixel_at(int(size[0]) // 2, int(size[1]) // 6)
     far = lambda a, b: sum(abs(x - y) for x, y in zip(a[:3], b[:3]))
@@ -8773,12 +8773,11 @@ def new_tab_background():
             tap(middle(still(lambda: named("shell", "Background"))))
             still(lambda: named("shell", "Ranges"))
             check(shell + ": a scene where nothing moves has no Movement", named("shell", "Movement") is None)
-            clouds = scroll_scenes_to("Clouds")
-            tap(middle(clouds))
+            tap(middle(scroll_scenes_to("Peak")))  # its clouds are high, clear of the panel and the card
             switch = still(lambda: named("shell", "Movement"))
-            check(shell + ": Clouds has a Movement switch", switch is not None)
+            check(shell + ": Peak has a Movement switch", switch is not None)
             time.sleep(1)
-            low = lambda: pixels_at(range(0, int(size[0]), int(size[0]) // 24), int(size[1]) * 55 // 100)
+            low = lambda: pixels_at(range(0, int(size[0]), int(size[0]) // 24), int(size[1]) * 34 // 100)
             off = low()
             time.sleep(3)
             check(shell + ": off, the clouds stay still", low() == off)
@@ -8787,6 +8786,40 @@ def new_tab_background():
             shot("77-background-moving-" + shell)
             tap(middle(still(lambda: named("shell", "Movement"))))
             check(shell + ": off again, the picture is as it was", until(lambda: all(far(p, q) <= 3 for p, q in zip(low(), off)), 10) is not None)
+            # On again, a new tab plays it; not in Battery Saver, nor with animations removed.
+            tap(middle(still(lambda: named("shell", "Movement"))))
+            key(4)
+            until(lambda: named("shell", "Movement") is None)
+
+            def moves():
+                """Whether a new tab's picture changes over 4 seconds, once it has come."""
+                new_tab()
+                still(lambda: named("shell", "Background"))
+                time.sleep(1.5)
+                first = low()
+                time.sleep(4)
+                return sum(far(p, q) > 6 for p, q in zip(low(), first)) >= 2
+
+            check(shell + ": a new tab has them drift", moves())
+            scale = adb("shell", "settings", "get", "global", "animator_duration_scale").strip()
+            try:
+                adb("shell", "dumpsys", "battery", "unplug")
+                adb("shell", "cmd", "power", "set-mode", "1")
+                saving = until(lambda: adb("shell", "settings", "get", "global", "low_power").strip() == "1", 5)
+                check(shell + ": in Battery Saver they stay still", saving is not None and not moves(), "Battery Saver on: %s" % (saving is not None))
+                adb("shell", "cmd", "power", "set-mode", "0")
+                adb("shell", "dumpsys", "battery", "reset")
+                adb("shell", "settings", "put", "global", "animator_duration_scale", "0")
+                time.sleep(1)
+                check(shell + ": with animations removed they stay still", not moves())
+            finally:
+                adb("shell", "cmd", "power", "set-mode", "0")
+                adb("shell", "dumpsys", "battery", "reset")
+                if scale in ("", "null"):
+                    adb("shell", "settings", "delete", "global", "animator_duration_scale")
+                else:
+                    adb("shell", "settings", "put", "global", "animator_duration_scale", scale)
+            tap(middle(still(lambda: named("shell", "Background"))))
             scroll_scenes_to("Plain")
             tap(middle(still(lambda: named("shell", "Plain"))))
             check(shell + ": Plain has the page as it was", until(lambda: far(sky(), plain) <= 3, 10) is not None, "%s, %s before" % (sky(), plain))
