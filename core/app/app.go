@@ -645,9 +645,7 @@ func (a *App) openFirst(e engine.Engine, cfg Config, first engine.WindowID, inst
 	}
 	switch {
 	case len(urls) > 0:
-		for _, u := range urls {
-			a.Tabs.OpenIn(u, true)
-		}
+		a.Tabs.Open(urls...)
 	case !restored && !welcomed && !forApp:
 		a.Tabs.Create(first)
 	}
@@ -926,13 +924,15 @@ func (a *App) Handover(urls []string) {
 		}
 	}
 	a.Window.Request(w, engine.WindowFront)
+	var pages []string
 	for _, u := range urls {
 		if isAppLink(u) {
 			a.OpenAppLink(w, u)
-			continue
+		} else {
+			pages = append(pages, u)
 		}
-		a.Tabs.FromApp(func() { a.Tabs.Open(u) })
 	}
+	a.Tabs.FromApp(func() { a.Tabs.Open(pages...) })
 }
 
 // reopened is Project B opened from the Dock or Finder while it runs. The Mac brings its

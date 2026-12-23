@@ -891,3 +891,68 @@ func TestANewTabOpensFirstWithMainAlone(t *testing.T) {
 		t.Fatalf("order %v, active %d", got, m.ActiveIn(1))
 	}
 }
+
+// An address another app hands over has no page it came from: it opens at New Tab's end, out
+// of the group of the tab in front, several in the order given with the last one shown. An
+// extension's (OpenIn) goes last.
+func TestAnAddressFromAnotherAppOpensAtNewTabsEnd(t *testing.T) {
+	for _, first := range []bool{false, true} {
+		m := withPins()
+		pin, a, b := m.Create(1), m.CreateIn(1, ""), m.CreateIn(1, "")
+		m.Bind(pin, "p1")
+		m.NewTabsFirst(1, first)
+		m.Open("https://x.test/")
+		x := m.ActiveIn(1)
+		m.Open("https://y.test/", "https://z.test/")
+		z := m.ActiveIn(1)
+		y := z - 1
+		want := []engine.TabID{pin, a, b, x, y, z}
+		if first {
+			want = []engine.TabID{pin, y, z, x, a, b}
+		}
+		if got := order(m, 1); !slices.Equal(got, want) {
+			t.Fatalf("first=%v: %v, want %v", first, got, want)
+		}
+		if ext := m.OpenIn("https://ext.test/", false); order(m, 1)[6] != ext {
+			t.Fatalf("first=%v: an extension's tab: %v", first, order(m, 1))
+		}
+	}
+	m := oneWindow(&fakeEngine{})
+	m.NewTabsFirst(1, true)
+	a, b := m.CreateIn(1, ""), m.CreateIn(1, "")
+	g := m.CreateGroup([]engine.TabID{a, b}, "", "")
+	m.Activate(a)
+	m.Open("https://x.test/")
+	if x, _ := m.Get(m.ActiveIn(1)); g == "" || x.Group != "" || order(m, 1)[0] != x.ID {
+		t.Fatalf("from a group's tab: %+v, order %v", x, order(m, 1))
+	}
+}
+
+// A link that starts the app opens before its shell has said where New Tab is: it goes there
+// once the shell has, and stays put when the shell, or another later, says otherwise.
+func TestALinkThatStartsTheAppGoesToNewTabsEndOnceTheShellSays(t *testing.T) {
+	start := func() (*Manager, engine.TabID, engine.TabID, []engine.TabID) {
+		m := oneWindow(&fakeEngine{})
+		a, b := m.Add(1, "", "https://a.test/", true), m.Add(1, "", "https://b.test/", true)
+		m.Open("https://x.test/", "https://y.test/")
+		y := m.ActiveIn(1)
+		m.NewTabsFirst(1, false) // the shell loaded
+		return m, a, b, []engine.TabID{y - 1, y}
+	}
+	m, a, b, xy := start()
+	m.NewTabsFirst(1, true)
+	if got := order(m, 1); !slices.Equal(got, []engine.TabID{xy[0], xy[1], a, b}) {
+		t.Fatalf("New Tab on top: %v", got)
+	}
+	// Said at the end, or not at all by a shell another follows: nothing moves later.
+	for _, more := range []int{1, 2} {
+		m, a, b, xy = start()
+		for range more {
+			m.NewTabsFirst(1, false)
+		}
+		m.NewTabsFirst(1, true)
+		if got := order(m, 1); !slices.Equal(got, []engine.TabID{a, b, xy[0], xy[1]}) {
+			t.Fatalf("New Tab at the end, then moved: %v", got)
+		}
+	}
+}

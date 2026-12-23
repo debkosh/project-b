@@ -291,6 +291,10 @@ type window struct {
 	// newFirst has a new tab open first in the list, not last: its shell's New Tab is at that
 	// end (NewTabsFirst).
 	newFirst bool
+	// told: its shell has loaded. early are the tabs Open made before it had, as at a start
+	// with a link: they go to New Tab's end once the shell has said which it is.
+	told  bool
+	early []engine.TabID
 }
 
 // New returns a manager with no windows, on the profile's workspaces and pins.
@@ -407,11 +411,38 @@ func (m *Manager) front() *window { return m.windows[m.Front()] }
 
 // NewTabsFirst says at which end of window w's list its shell has New Tab, where a new tab
 // opens however it is asked for: first, right after the pinned tabs, or last. A tab a page
-// opens, a restored one, one reopened, a copy and a folder's bookmarks go where they always do.
+// opens, a restored one, one reopened, a copy, a folder's bookmarks and an extension's go where
+// they always do.
 func (m *Manager) NewTabsFirst(w engine.WindowID, first bool) {
 	if win := m.windows[w]; win != nil {
 		win.newFirst = first
+		if first {
+			m.placeNew(w, win.early)
+		}
+		// The first word is of the shell loading (core/shell, "ready"), its own comes after.
+		if first || win.told {
+			win.early = nil
+		}
+		win.told = true
 	}
+}
+
+// placeNew has the tabs ids of window w first in its list, after the pinned tabs, in the
+// order given, each in no group, as a new tab is.
+func (m *Manager) placeNew(w engine.WindowID, ids []engine.TabID) {
+	ids = slices.DeleteFunc(slices.Clone(ids), func(id engine.TabID) bool {
+		return m.windowOf[id] != w || m.tabs[id].Pin != ""
+	})
+	if len(ids) == 0 {
+		return
+	}
+	for _, id := range ids {
+		m.leaveGroup(id)
+	}
+	win := m.windows[w]
+	win.order = slices.DeleteFunc(win.order, func(id engine.TabID) bool { return slices.Contains(ids, id) })
+	win.order = slices.Insert(win.order, m.pinnedIn(w), ids...)
+	m.listChanged()
 }
 
 // Create is New Tab: it opens a new tab at New Tab's end of window w, loading nothing, in the
@@ -1077,8 +1108,29 @@ func (m *Manager) Duplicate() {
 	m.Activate(id)
 }
 
-// Open opens a URL in a new last tab of the window in front and shows it.
-func (m *Manager) Open(u string) { m.OpenIn(u, true) }
+// Open opens URLs no page here led to, as another app's links, in new tabs of the window in
+// front, and shows the last. They open at New Tab's end, as any new tab does (NewTabsFirst),
+// in the order given; one that is a page of ours goes to its tab where it is.
+func (m *Manager) Open(urls ...string) {
+	m.Batch(func() {
+		var opened []engine.TabID
+		var w engine.WindowID
+		for _, u := range urls {
+			id := m.OpenIn(u, true)
+			if m.PageOf(u) == "" && m.tabs[id] != nil {
+				opened, w = append(opened, id), m.windowOf[id]
+			}
+		}
+		win := m.windows[w]
+		switch {
+		case win == nil:
+		case !win.told:
+			win.early = append(win.early, opened...)
+		case win.newFirst:
+			m.placeNew(w, opened)
+		}
+	})
+}
 
 // OpenIn opens a URL in a new last tab of the window in front, in the first workspace,
 // shown or behind the active one.
