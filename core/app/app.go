@@ -339,6 +339,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	})
 	a.Downloads.Load()
 	a.Tabs = tabs.New(e, a.Workspaces, a.Pins)
+	a.Tabs.SetPhone(func() bool { return a.shells != nil && shells.Phone(a.shells.InUse()) })
 	a.Tabs.SetBrowserWindow(func(front bool) engine.WindowID { return a.browserWindow(e, front) })
 	a.startWebApps(e, cfg.ProfileDir)
 	a.Prefs = prefs.New(cfg.ProfileDir)

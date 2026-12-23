@@ -1856,7 +1856,7 @@ def browsing_checks():
     # Keys.
     app.cmd("key", "cmd+w")
     app.wait(f"{ROWS}===4", 10)
-    check("Cmd+W closes the active tab and its left neighbour takes over at the end", app.js(VALUE) == "https://example.com/?blank", app.js(VALUE))
+    check("Cmd+W closes a tab a page opened and goes back to the tab it came from", app.js(VALUE) == "https://example.com/?blank", app.js(VALUE))
     # Cmd+W twice at once: the second comes before the shell has drawn what the first did,
     # while the next tab's page isn't in the window yet. The shell holds the keyboard
     # meanwhile, so Go hears it, and the tab left gets it once shown

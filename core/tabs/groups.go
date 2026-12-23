@@ -209,26 +209,27 @@ func (m *Manager) CloseGroup(group string) {
 // workspace, and beside a pinned tab, a new tab in its workspace. Returns 0 when with is no
 // tab.
 func (m *Manager) CreateWith(with engine.TabID, u string, foreground bool) engine.TabID {
-	return m.createWith(with, u, foreground, false)
+	return m.createWith(with, u, foreground, false, false)
 }
 
 // NewTabWith is CreateWith for a tab a person asks for as a new one in the group: first in
 // it where New Tab is at the list's start (NewTabsFirst). The group stays where it is.
 func (m *Manager) NewTabWith(with engine.TabID, u string, foreground bool) engine.TabID {
 	win := m.windows[m.windowOf[with]]
-	return m.createWith(with, u, foreground, win != nil && win.newFirst)
+	return m.createWith(with, u, foreground, win != nil && win.newFirst, true)
 }
 
-func (m *Manager) createWith(with engine.TabID, u string, foreground, first bool) engine.TabID {
+func (m *Manager) createWith(with engine.TabID, u string, foreground, first, asked bool) engine.TabID {
 	t := m.tabs[with]
 	if t == nil {
 		return 0
 	}
 	w := m.windowOf[with]
 	if t.Page != "" {
-		return m.addAt(w, m.HomeOf(with), u, foreground, first)
+		return m.addAt(w, m.HomeOf(with), u, foreground, first, asked)
 	}
 	id := m.create(w, t.Workspace, u == "")
+	m.tabs[id].unseen = asked
 	if t.Group == "" {
 		m.newGroup([]engine.TabID{with, id}, "", "")
 	} else {
