@@ -2255,6 +2255,10 @@ const H = 915;
   check('Compact: the sites are 30px squares, five to a row at most', await until(async () => (await smallMarks.count()) > 0 && (await smallMarks.count()) <= 5) &&
     Math.round((await smallMarks.first().boundingBox()).width) === 30, String(await smallMarks.count()));
   const smallNames = await dense.locator('.tile.small .name').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  // The words' sizes and weights, those under tiles apart: 12px, so five fit a row.
+  const typeOf = (sel) => dense.evaluate((el, sel) => [...new Set([...el.querySelectorAll(sel)].map((e) => { const s = getComputedStyle(e); return `${s.fontSize} ${s.fontWeight}`; }))].join(', '), sel);
+  const words = 'h2, .row .name, .row .host, .row .count, .crumb, .all';
+  check('the names under tiles are 12px, every other word 13px, all one weight', (await typeOf('.tile .name')) === '12px 400' && (await typeOf(words)) === '13px 400', `${await typeOf('.tile .name')}; ${await typeOf(words)}`);
   check('each name one line', smallNames.length > 0 && smallNames.every((h) => h < 20), JSON.stringify(smallNames));
   check('the folders are squares with a folder mark', await until(async () => (await dense.locator('.tile.small .folder.small svg').count()) >= 1));
   await dense.locator('.tile.small').filter({ hasText: 'Recipes' }).tap();
@@ -2272,6 +2276,7 @@ const H = 915;
       const hs = await dense.locator('.row.line').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
       return hs.length > 0 && hs.every((h) => h === 48);
     }));
+  check('its rows 13px, one weight', (await typeOf(words)) === '13px 400', await typeOf(words));
   await tabsButton.tap();
   await until(() => switcher.isVisible());
   check('and the switcher a list, one 48px row a tab', await until(async () => Math.round((await cards.first().boundingBox()).height) === 48));
