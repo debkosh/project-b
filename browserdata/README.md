@@ -70,6 +70,11 @@ for _, b := range browserdata.Find(home) {        // the browsers with a profile
   (another store's, or a file's), `SkipManifestV2`. A name its manifest takes from its
   messages (`__MSG_name__`) is looked up in its default locale. `Counts` counts those that
   can come.
+- **Arc's sidebar:** `p.Sidebar()` is an Arc profile's Favorites and its Spaces, each with its
+  name, emoji, colour, pinned tabs in their folders, and open tabs. Arc keeps them in
+  `StorableSidebar.json`, beside `User Data`, one file for all its profiles, in a format it
+  never documented: this reads what other importers agree on, and has not met a real Arc's
+  file. Easels, Notes and Arc's own pages are left out and counted (`Skipped`).
 - History is web pages alone (http and https), not hidden, visited at least once.
 - Firefox's tags, separators and saved searches (`place:`) aren't bookmarks.
 - SQLite needs macOS or Linux; elsewhere (Android, the browser demo) they return
@@ -85,4 +90,5 @@ go run ./cmd/browserdata -home testdata/home      # the test home, below
 
 Tests: `go test ./...`, against `testdata/home`, a home folder with a Chrome of two
 profiles, a Firefox of one and a Safari in the browsers' own formats, which `testdata/make.sh` makes
-(it needs `sqlite3` and `python3`).
+(it needs `sqlite3` and `python3`). `testdata/arc` is a home with a made-up Arc,
+which `testdata/arc.py` makes.
