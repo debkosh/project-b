@@ -6162,6 +6162,79 @@ def tabs_field():
             use_shell("")
 
 
+def status_bar_height():
+    """How far down the status bar reaches, a camera cutout's part with it, in device pixels, as
+    Android's window list has it: its insets from Android 11 on, the stable frame on 10."""
+    said_so = adb("shell", "dumpsys", "window", "displays")
+    found = re.search(r"(?:statusBars|ITYPE_STATUS_BAR)[^\n]*?frame=\[0, ?0\]\[\d+, ?(\d+)\]", said_so) or re.search(r"mStable=\[0,(\d+)\]", said_so)
+    if found is None:
+        raise RuntimeError("Android's window list names no status bar")
+    return int(found.group(1))
+
+
+def suggestions_from_top():
+    """Settings, Appearance, List suggestions from the top, in both Mobile shells with the bar at
+    the foot: the same suggestions the other way up, the first right under the status bar, clear
+    of it and of a camera cutout, the last over the bar, and a page's arrow still works."""
+    density = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+
+    def arrows():
+        """Each suggestion's arrow, from the top down: its name and its box."""
+        view = screen_parts().get("shell")
+        nodes = [n for n in (view.iter("node") if view is not None else ()) if (n.get("content-desc") or n.get("text") or "").startswith("Edit ")]
+        return sorted(((n.get("content-desc") or n.get("text"), box(n)) for n in nodes), key=lambda r: r[1][1])
+
+    def settled():
+        """The arrows once two readings agree, as the list fills while Go looks things up."""
+        now = arrows()
+        time.sleep(0.5)
+        return now if len(now) >= 2 and now == arrows() else None
+
+    for shell in ("mwshell", "mkshell"):
+        clear_data()
+        use_shell(shell)
+        try:
+            launch()
+            for page in ("/a", "/c", "/b"):
+                go(BASE + page)
+                asked(page)
+            seen = {}
+            for on in (False, True):
+                adb("shell", "am", "force-stop", PACKAGE)
+                prefs = profile_json("prefs.json")
+                prefs.update(addressBarPosition="bottom", suggestionsFromTop=on)
+                profile_file("prefs.json", prefs)
+                launch()
+                type_in_bar("page")
+                seen[on] = until(settled, 15) or []
+                shot("70-suggestions-%s-%s" % ("from-top" if on else "from-bar", shell))
+            names = {on: [name for name, _ in rows] for on, rows in seen.items()}
+            check(shell + ": from the top, the same suggestions are the other way up", len(names[True]) >= 2 and names[True] == names[False][::-1], names)
+            field, clear = see("shell", kind=FIELD), status_bar_height()
+            if not seen[True]:
+                raise TimeoutError("never showed in the shell: a suggestion's arrow")
+            top, last = seen[True][0][1], seen[True][-1][1]
+            check(shell + ": the first is right under the status bar, clear of it", clear > 0 and clear <= top[1] <= clear + 12 * density, (clear, top))
+            check(shell + ": and the last is over the bar", last[3] <= box(field)[1], (last, box(field)))
+            # A page's, the search's holding only what was typed.
+            page = next((b for name, b in seen[True] if "Page " in name or "localhost" in name), None)
+            if page is not None:
+                tap(((page[0] + page[2]) // 2, (page[1] + page[3]) // 2))
+            check(shell + ": a page's arrow puts its address in the field, still editing",
+                  page is not None and until(lambda: find("shell", kind=FIELD, focused="true", text=lambda t: "localhost" in (t or "")), 10) is not None,
+                  (names[True], (lambda f: f.get("text") if f is not None else None)(find("shell", kind=FIELD))))
+        except TimeoutError:
+            stopped_here("suggestions_from_top", "suggestions_from_top-" + shell)
+            raise
+        finally:
+            adb("shell", "am", "force-stop", PACKAGE)
+            prefs = profile_json("prefs.json")
+            prefs.pop("addressBarPosition", None)
+            prefs.pop("suggestionsFromTop", None)
+            profile_file("prefs.json", prefs)
+            use_shell("")
+
+
 def download_bar_swipe():
     """The download bar's swipe, in both Mobile shells (ui/swipeAway.js, natively SwipeAway.kt;
     docs/ux-guide.md, "Swipes and drags"): pressed, it stays past its 2 seconds; dragged down
@@ -7023,7 +7096,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, suggestions_from_top, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
