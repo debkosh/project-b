@@ -313,13 +313,16 @@
     box-sizing: border-box;
     background: var(--bar);
     color: var(--text);
+    font-size: calc(13rem / 16);
   }
 
+  /* The text is 13px at one weight, but for the names under tiles, 12px so five fit a row,
+     and an open folder's title. */
   h2 {
     margin: 0 0 12px 4px;
     color: var(--muted);
-    font-size: calc(13rem / 16);
-    font-weight: 600;
+    font-size: inherit;
+    font-weight: 400;
   }
 
   .tiles {
@@ -442,8 +445,7 @@
     border: 0;
     background: none;
     color: var(--text);
-    font-size: calc(14rem / 16);
-    font-weight: 600;
+    font-size: calc(13rem / 16);
   }
 
   .card .tiles {
@@ -482,7 +484,7 @@
     background: none;
     color: var(--text);
     text-align: left;
-    font-size: calc(14rem / 16);
+    font-size: calc(13rem / 16);
   }
 
   .row:first-child {
@@ -496,7 +498,6 @@
     white-space: nowrap;
     text-overflow: ellipsis;
     color: var(--muted);
-    font-size: calc(12rem / 16);
   }
 
   .row .name {
@@ -533,7 +534,6 @@
 
   .row.link {
     color: var(--icon);
-    font-weight: 500;
   }
 
   .row.link .name {
@@ -597,7 +597,6 @@
     background: none;
     color: var(--icon);
     font: inherit;
-    font-weight: 600;
   }
 
   .crumb {

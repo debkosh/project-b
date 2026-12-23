@@ -200,7 +200,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
             end.gravity = Gravity.END
             end.layoutParams = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8) }
             downloadEnd = end
-            downloadPercent = label(context, 12f, palette.muted).apply {
+            downloadPercent = label(context, 13f, palette.muted).apply {
                 text = percent
                 visibility = if (percent.isEmpty()) GONE else VISIBLE
             }.also { row.addView(it, row.indexOfChild(end) + 1, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)) }
@@ -224,7 +224,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
                             else on.send(JSONObject().put("t", "navigate").put("text", e.optString("url")))
                         }, onHold = { if (folder) on.holdFolder(e) else on.holdLink(e.optString("url"), e.optString("title"), emptyList()) })
                 }
-                if (items.isEmpty()) column.addView(label(context, 14f, palette.muted).apply { text = "This folder is empty."; setPadding(dp(4), dp(8), 0, 0) })
+                if (items.isEmpty()) column.addView(label(context, 13f, palette.muted).apply { text = "This folder is empty."; setPadding(dp(4), dp(8), 0, 0) })
                 else column.addView(section(palette, density, perRow, items, "Bookmarks"))
             }
         }
@@ -299,8 +299,8 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
         }
         if (folder) r.addView(IconView(context, "folder", palette.icon, 18f), LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(10) })
         else if (site != null) r.addView(FaviconView(context, palette, 24f).apply { set(site) }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(10) })
-        r.addView(label(context, 14f, palette.text).apply { text = name }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        if (end.isNotEmpty()) r.addView(label(context, 12f, palette.muted).apply { text = end; maxWidth = dp(170) },
+        r.addView(label(context, 13f, palette.text).apply { text = name }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        if (end.isNotEmpty()) r.addView(label(context, 13f, palette.muted).apply { text = end; maxWidth = dp(170) },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
         if (chevron) r.addView(IconView(context, "chevron", palette.muted, 16f), LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginStart = dp(4) })
         asButton(r, name)
@@ -311,7 +311,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
     // A section's heading, with its ⋯, which chooses the density.
     private fun heading(palette: Palette, title: String, dots: Boolean): View {
         val h = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        h.addView(label(context, 13f, palette.muted, bold = true).apply { text = title; setPadding(dp(4), 0, 0, 0) }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        h.addView(label(context, 13f, palette.muted).apply { text = title; setPadding(dp(4), 0, 0, 0) }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         if (dots) h.addView(IconButton(context, "dots", "Density").apply {
             ink = palette.icon; press = palette.press; iconSize = 18f
             setOnClickListener { on.density() }
@@ -335,7 +335,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
         for ((i, f) in path.withIndex()) {
             if (i > 0) crumbs.addView(label(context, 13f, palette.muted).apply { text = " › " })
             val last = i == path.size - 1
-            val c: TextView = label(context, 13f, if (last) palette.text else palette.icon, bold = true).apply { text = f.second }
+            val c: TextView = label(context, 13f, if (last) palette.text else palette.icon).apply { text = f.second }
             if (!last) {
                 c.isClickable = true
                 c.minHeight = dp(48)
@@ -346,7 +346,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
             crumbs.addView(c, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { if (last) weight = 0f })
         }
         h.addView(crumbs, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val all = label(context, 14f, palette.icon, bold = true).apply {
+        val all = label(context, 13f, palette.icon).apply {
             text = "All"
             gravity = Gravity.CENTER
             minWidth = dp(48)
