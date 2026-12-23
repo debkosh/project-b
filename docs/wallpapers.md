@@ -58,7 +58,8 @@ we simlipy and draw also think of other simple rlemnts which can move like cloud
 something", and on the eight scenes and their movement: "Awesome... I implement these and add option
 to switch movement on or off".
 
-- **A Movement switch** in the panel, for a scene where something can move. Off until it is turned on.
+- **A Movement switch** in the panel, for a scene where something can move. Off until it is
+  turned on: "Just default off is fine" (Sudipta, 2026-12-24).
 - **What moves:** clouds, mist, birds, boats, leaves, snow, fireflies, stars and the northern lights,
   one or two kinds in a scene (ux, the same day).
 - **For 12 seconds on a new tab, then rest,** slowing to a stop. The first letter typed, a scroll,
@@ -70,8 +71,10 @@ to switch movement on or off".
 
 The picture stays still and is never drawn again for them. Go sends each piece once, as a small
 see-through picture with its way (`backgroundMoves`), and the shell slides, turns and fades it: CSS
-transforms and opacity in `ui/backgroundMoves.js`, view properties in `Background.kt`. What it costs
-a battery hasn't been measured.
+transforms and opacity in `ui/backgroundMoves.js`, view properties in `Background.kt`. In
+the Mac app, on 2026-12-25, all its processes together took 0.7% of one core with Plain, the same
+with Clouds still, 6.7% while Clouds moved, and 0.7% again at rest (two readings of 10 seconds
+each, one window). What it costs a battery hasn't been measured.
 
 ## How it works
 
