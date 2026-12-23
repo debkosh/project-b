@@ -290,3 +290,35 @@ func TestAKeptSplitLoadsAsItShows(t *testing.T) {
 		t.Fatalf("splits %s", got)
 	}
 }
+
+// Links opened from a page of a split go after the split, in the order they were opened, in a
+// group and out of one.
+func TestLinksFromASplitGoAfterItInOrder(t *testing.T) {
+	for _, grouped := range []bool{false, true} {
+		m, _ := five(t)
+		m.SplitTab(2, 1, Right)
+		if grouped {
+			m.CreateGroup([]engine.TabID{1}, "", "")
+		}
+		m.Activate(1)
+		m.HandleTabOpened(1, 6, "https://a.test/", m.tabs[1].Workspace, false, true)
+		m.HandleTabOpened(1, 7, "https://b.test/", m.tabs[1].Workspace, false, true)
+		expect(t, m, "links", "(1:0.5 2:0.5)", "1 2 6 7 3 4 5", 1)
+		if g, _ := m.group(m.tabs[1].Group); grouped && (g == nil || len(g.Tabs) != 4 || g.Tabs[2] != 6 || g.Tabs[3] != 7) {
+			t.Fatalf("the group is %v", g)
+		}
+	}
+}
+
+// Closing a tab just opened in a split shows the split still, not the tab used before.
+func TestClosingANewPaneKeepsTheSplitShown(t *testing.T) {
+	m, _ := five(t)
+	m.SplitTab(2, 1, Right)
+	m.Activate(4)
+	id := m.CreateSplit(2, Right, "", true)
+	if m.windows[1].newTab != id {
+		t.Fatal("it isn't a new tab, so this shows nothing")
+	}
+	m.Close(id)
+	expect(t, m, "closed", "(1:0.5 2:0.5)", "1 2 3 4 5", 2)
+}

@@ -1547,21 +1547,27 @@ func (m *Manager) opened(opener, from, id engine.TabID, u, workspace string, for
 	m.shown(id, foreground)
 }
 
-// after is the tab in list a link's tab from tab from goes after: from itself, or the last of
-// those right after it that came from it, or from one of them, so several opened from one page
+// after is the tab in list a link's tab from tab from goes after: from itself, or the last tab
+// of its split, or the last of those right after it that came from it, or from one of them, so several opened from one page
 // stay in the order they were opened. On a phone it is from.
 func (m *Manager) after(list []engine.TabID, from engine.TabID) engine.TabID {
-	last := from
 	if m.onPhone() {
-		return last
+		return from
 	}
-	for _, id := range list[slices.Index(list, from)+1:] {
+	last := m.lastBeside(from)
+	for _, id := range list[slices.Index(list, last)+1:] {
 		if !m.cameFrom(id, from) {
 			break
 		}
 		last = id
 	}
 	return last
+}
+
+// lastBeside is the last tab of tab id's split, or id alone.
+func (m *Manager) lastBeside(id engine.TabID) engine.TabID {
+	ids := m.together(id)
+	return ids[len(ids)-1]
 }
 
 // cameFrom says tab id was opened from tab from, or from one that was.
@@ -1574,13 +1580,13 @@ func (m *Manager) cameFrom(id, from engine.TabID) bool {
 	return false
 }
 
-// placeAfter moves tab id, which add just put last in its window, to after tab from and those
-// already opened from it, never between two tabs of one group; from a pinned tab, first after
+// placeAfter moves tab id, which add just put last in its window, to after tab from, or its
+// split, and those already opened from it, never between two tabs of one group; from a pinned tab, first after
 // the pinned ones and after those.
 func (m *Manager) placeAfter(id, from engine.TabID) {
 	win := m.windows[m.windowOf[id]]
 	rest := win.order[:len(win.order)-1]
-	at := slices.Index(rest, from) + 1
+	at := slices.Index(rest, m.lastBeside(from)) + 1
 	if at == 0 {
 		return
 	}

@@ -298,7 +298,12 @@ func (m *Manager) CreateSplit(with engine.TabID, side Side, u string, foreground
 	if m.tabs[with] == nil {
 		return 0
 	}
-	id := m.create(m.windowOf[with], m.HomeOf(with), u == "")
+	w := m.windowOf[with]
+	if win := m.windows[w]; win != nil && !m.splittable(with) {
+		return m.addAt(w, m.HomeOf(with), u, foreground, win.newFirst, true)
+	}
+	id := m.create(w, m.HomeOf(with), u == "")
+	m.tabs[id].unseen = true
 	m.putBeside(id, with, side)
 	m.shown(id, foreground)
 	if u != "" {
