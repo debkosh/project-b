@@ -46,13 +46,23 @@ By the orchestrator, 2026-12-23, as defaults the owner can change:
 3. Closing the floating video pauses it.
 
 The look, by the orchestrator on 2026-12-23, matching ux's picks; the owner has the pictures and
-can change it. The other desktop shells, a split's row and the phone's tab cards are drawn and
-with ux.
-
+can change it. ux agreed the other desktop shells, a split's row and the phone's cards the same
+day.
 
 - **Sound mark:** before the close button, 16px in a 24px press area; muted is the same speaker
   without its waves, one slash across it. A pinned or very narrow tab keeps its icon, with the
   speaker as a 12px badge on it, which is no button: the tab's menu mutes it.
+- **A split's row:** a named page has the mark after its name, and a press mutes that page alone.
+  Where its part of the row is under 96px wide, in any shell, it has the badge instead, as a page
+  shown as an icon has. The badge hangs over the icon's corner; with five pages or more it stays
+  inside the icon's 16px, clear of the next one.
+- **Firefox-like:** as Standard; on an inactive tab the mark's ink is `--on-frame`.
+- **Minimal:** 12px in a 20px press area.
+- **Terminal:** 12px. In the title bar it follows the square of the pane that plays; in the pane's
+  own bar it comes before the split buttons, so they don't move when sound starts.
+- **Phone:** a round button at the bottom right of the card's picture, 32px in a 48px press area,
+  named "Mute" or "Unmute" and the tab's title. In the list it takes the address's place; in the
+  group's strip and on a group's card it is a badge. The card's menu has Mute Tab too.
 - **The window:** play or pause in the middle, on a disc with a thin white ring so it shows over
   a dark video; close top left, Back to Tab top right, mute bottom right, a line to drag along
   the bottom, none for a live stream. Every button has a tip, the same words as its accessible
