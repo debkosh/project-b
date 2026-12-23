@@ -89,6 +89,7 @@
 #include "project_b/engine/extensions/browser/extension_updates.h"
 #include "project_b/engine/extensions/browser/extensions_browser_client.h"
 #include "project_b/engine/extensions/browser/popup.h"
+#include "project_b/engine/extensions/browser/store_package.h"
 #include "project_b/engine/extensions/common/new_permissions.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/simple_url_loader.h"
@@ -317,6 +318,11 @@ Extensions::Extensions(content::BrowserContext* browser_context)
              browser_context->GetPath().Append("Extensions"),
              browser_context->GetPath().Append("UnpackedExtensions"));
   extensions::ExtensionRegistry::Get(browser_context)->AddObserver(this);
+  if (!IsStoreSignatureRequired()) {
+    LOG(WARNING) << "extensions: --" << kUnsignedStoreSwitch
+                 << " is on: the store's signature is not checked on any "
+                    "package. This is for tests.";
+  }
   updates_ = std::make_unique<ExtensionUpdates>(browser_context);
   LoadInstalled();
   static_cast<ExtensionSystem*>(system)->SetReady();
@@ -389,8 +395,8 @@ void Extensions::Add(scoped_refptr<const extensions::Extension> extension) {
   }
 }
 
-// The package is checked as a plain CRX3: its own signature, and nothing about who
-// published it. docs/extensions.md lists what that leaves unchecked.
+// A file the user picked, from the store or not: it is checked as a plain CRX3, its own
+// signature, and nothing about who published it.
 void Extensions::Install(const base::FilePath& path) {
   scoped_refptr<extensions::CrxInstaller> installer =
       extensions::CrxInstaller::Create(browser_context_,
@@ -489,7 +495,7 @@ void Extensions::OnStoreDownloaded(const std::string& id, base::FilePath file) {
       &Extensions::OnPackageInstalled, weak_factory_.GetWeakPtr(),
       base::FilePath(id), installer));
   installer->InstallCrxFile(
-      extensions::CRXFileInfo(file, crx_file::VerifierFormat::CRX3));
+      extensions::CRXFileInfo(file, StoreFormat()));
 }
 
 void Extensions::OnPackageInstalled(
@@ -505,9 +511,26 @@ void Extensions::OnPackageInstalled(
       error->type() !=
           extensions::CrxInstallErrorType::SANDBOXED_UNPACKER_FAILURE &&
       error->detail() == extensions::CrxInstallErrorDetail::USER_CANCELED;
+  if (!cancelled) {
+    LOG(WARNING) << "extensions: " << path << " didn't install: "
+                 << base::UTF16ToUTF8(error->message());
+  }
   InstallDone(path, std::string(),
-              cancelled ? std::string() : base::UTF16ToUTF8(error->message()),
+              cancelled ? std::string()
+              : installer->is_gallery_install()
+                  ? StoreInstallError(*error)
+                  : base::UTF16ToUTF8(error->message()),
               cancelled);
+}
+
+void Extensions::OnStorePageInstalled(
+    const std::string& id,
+    const std::optional<extensions::CrxInstallError>& error) {
+  if (error) {
+    LOG(WARNING) << "extensions: " << id << " didn't install: "
+                 << base::UTF16ToUTF8(error->message());
+    InstallDone(base::FilePath(), id, StoreInstallError(*error), false);
+  }
 }
 
 void Extensions::LoadUnpacked(const base::FilePath& dir) {

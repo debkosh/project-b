@@ -911,3 +911,25 @@ func TestExtensionsFromTheStoreAreKeptUpToDate(t *testing.T) {
 		t.Fatal("the updates lost its pin")
 	}
 }
+
+// An install a store's page began that fails is told in the shell, by the name its question
+// had, until the person has read it; Settings keeps no error of it.
+func TestAStorePagesFailedInstallIsTold(t *testing.T) {
+	r := startExtensions(t, t.TempDir())
+	r.beginInstall()
+	r.on(func() { r.m.AnswerPrompt(true) })
+	r.e.FireExtension("refuse", testExtensionID, "It couldn't be verified as coming from the store.")
+	r.until("the word on it", func() bool { return r.m.Refused() != nil })
+	r.on(func() {
+		if got := r.m.Refused(); got.Name != "Project B test extension" || got.Why != "It couldn't be verified as coming from the store." {
+			t.Errorf("told %+v", got)
+		}
+		if r.m.View().Error != "" {
+			t.Errorf("Settings has the error %q", r.m.View().Error)
+		}
+		r.m.DismissRefused()
+		if r.m.Refused() != nil {
+			t.Error("still told after it was read")
+		}
+	})
+}

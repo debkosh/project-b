@@ -17,16 +17,22 @@ for that and for the ad host uBlock Origin Lite is seen blocking. Run it from th
 Results go to build/real/, as tools/drive_first_app.py's do.
 """
 
+import glob
+import hashlib
 import http.server
+import importlib.util
+import io
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import urllib.parse
+import zipfile
 
 import drive_first_app
 from drive_first_app import App, check, click, open_settings, run_parts, visit
@@ -567,7 +573,7 @@ def update_checks():
     release("1.0")
     store, address = start_store(folder)
     try:
-        ours = [f"--apps-gallery-url={address}", f"--apps-gallery-download-url={address}/download/%s"]
+        ours = store_switches(address) + UNSIGNED
         profile = new_profile()
         versions = lambda: sorted(os.listdir(os.path.join(profile, "chromium", "Extensions", TEST_ID)))
         version = "document.querySelector('.pbx-extension .secondary')?.textContent||''"
@@ -630,6 +636,150 @@ def update_checks():
         last = pages_seen(app)
         check("and runs, with what it stored", last > after, (after, last))
         app.close()
+    finally:
+        store.terminate()
+
+
+def packer():
+    """tools/pack-test-extension.py, whose name no import can say."""
+    spec = importlib.util.spec_from_file_location("pack_test_extension", os.path.join(ROOT, "tools/pack-test-extension.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# What the installer's reason is for each package below, as the log has it.
+WHY = {
+    "changed by a byte": "CRX_SIGNATURE_VERIFICATION_FAILED",
+    "signed with another key": "CRX_REQUIRED_PROOF_MISSING",
+    "without the store's signature": "CRX_REQUIRED_PROOF_MISSING",
+}
+
+
+def packages(crx, key):
+    """What is made of one of the store's packages, each with a name for why it's wrong: a byte
+    of it changed, signed whole with another key, and with the store's signature taken out,
+    its developer's still good."""
+    data = open(crx, "rb").read()
+    size = struct.unpack("<I", data[8:12])[0]
+    header, archive = data[12:12 + size], data[12 + size:]
+
+    def number(b, i):
+        value = shift = 0
+        while True:
+            value |= (b[i] & 127) << shift
+            i, shift = i + 1, shift + 7
+            if b[i - 1] < 128:
+                return value, i
+
+    # The header's fields as they are: 2 and 3 are proofs, RSA's and ECDSA's. A proof's field
+    # 1 is its key, whose hash says whose it is; this is the store's (kPublisherKeyHash).
+    kept, stores, i = b"", 0, 0
+    while i < len(header):
+        start = i
+        tag, i = number(header, i)
+        length, i = number(header, i)
+        field, i = header[i:i + length], i + length
+        if tag >> 3 in (2, 3):
+            _, at = number(field, 0)
+            n, at = number(field, at)
+            if hashlib.sha256(field[at:at + n]).hexdigest().startswith("61f7f2a6bfcf74cd"):
+                stores += 1
+                continue
+        kept += header[start:i]
+    assert stores == 1, f"{crx} has {stores} of the store's signatures"
+
+    # A byte in the middle of its biggest file, so its manifest still reads.
+    with zipfile.ZipFile(io.BytesIO(archive)) as z:
+        biggest = max(z.infolist(), key=lambda f: f.compress_size)
+    at = biggest.header_offset + 30 + len(biggest.filename) + biggest.compress_size // 2
+    changed = archive[:at] + bytes([archive[at] ^ 1]) + archive[at + 1:]
+
+    whole = lambda header, archive: b"Cr24" + struct.pack("<II", 3, len(header)) + header + archive
+    return {
+        "changed by a byte": whole(header, changed),
+        "signed with another key": packer().sign(archive, key)[0],
+        "without the store's signature": whole(kept, archive),
+    }
+
+
+def signature_checks():
+    """A package from the store is held to the store's own signature: the app started as it
+    ships, but for where the store is. uBlock Origin Lite's packages are the real store's, as
+    tools/fetch-extensions.sh fetched them. Its newer one, made wrong in three ways, isn't
+    installed by the store's page, which the shell says, nor as an update, which leaves the
+    one installed on. As the store made it, it installs both ways; the update needs two of its
+    versions, which that script gathers as the store moves on, and is skipped with one."""
+    crx = sorted(glob.glob(os.path.join(STORE_DIR, "crx", UBOL_ID + "_*.crx")), key=lambda f: [int(n) for n in f[:-4].rsplit("_", 1)[1].split(".")])
+    old, new = crx[0], crx[-1]
+    version = lambda f: f[:-4].rsplit("_", 1)[1]
+    folder = tempfile.mkdtemp(prefix="pb-store-")
+    os.makedirs(os.path.join(folder, "crx"))
+
+    def offer(v, package):
+        name = f"crx/{UBOL_ID}_{v}.crx"
+        with open(os.path.join(folder, name), "wb") as f:
+            f.write(package)
+        with open(os.path.join(folder, "catalogue.json"), "w") as f:
+            json.dump([{"id": UBOL_ID, "name": UBOL_NAME, "version": v, "description": "", "size": len(package), "crx": name, "icon": ""}], f)
+
+    good = {f: open(f, "rb").read() for f in (old, new)}
+    offer(version(old), good[old])
+    store, address = start_store(folder)
+    try:
+        wrong = packages(new, os.path.join(ROOT, "tools/test-extension.pem"))
+        here = store_switches(address)
+        app = App(new_profile(), here)
+        for how, package in wrong.items():
+            offer(version(new), package)
+            visit(app, address + "/")
+            item = f"li[data-id={UBOL_ID}]"
+            app.wait(f"!!document.querySelector({json.dumps(item)})", 20, page=True)
+            drive_first_app.page_click(app, item + " button")
+            answer_prompt(app)
+            app.wait("!!document.querySelector('dialog[open]')", 60)
+            said = app.js("document.querySelector('dialog[open]').innerText")
+            check(f"a package {how} isn't installed, and the shell says it couldn't be verified",
+                  "couldn't be verified" in said and UBOL_NAME in said and not app.js(HAS_BUTTON), said)
+            menu_click(app, "dialog[open] button")
+            app.wait("!document.querySelector('dialog[open]')")
+        app.close()
+
+        profile = new_profile()
+        offer(version(old), good[old])
+        app = App(profile, here)
+        install_from_store(app, UBOL_ID, address)
+        check("the store's own package installs", app.js(HAS_BUTTON))
+        app.close()
+        shown = "document.querySelector('.pbx-extension .secondary')?.textContent||''"
+        log = os.path.join(drive_first_app.OUT, "app.log")
+        for how, package in wrong.items():
+            # The store calls it 9999, so it is an update whichever version is installed.
+            offer("9999", package)
+            start = os.path.getsize(log)
+            app = App(profile, here)
+            deadline = time.time() + 60
+            line = ""
+            while not line and time.time() < deadline:
+                time.sleep(0.5)
+                with open(log, errors="replace") as f:
+                    f.seek(start)
+                    line = next((l for l in f if "the version before stays" in l and UBOL_ID in l), "")
+            open_extension_settings(app)
+            settings_wait(app, f"({shown}).startsWith({json.dumps(version(old))})", 20)
+            on = settings(app, "document.querySelector('.pbx-extension [role=switch]').checked")
+            check(f"an update {how} is refused, with why in the log, and the version installed stays on",
+                  WHY[how] in line and on, (line, on))
+            app.close()
+        if old == new:
+            print("SKIP the store's own newer package: one version of it is fetched", flush=True)
+        else:
+            offer(version(new), good[new])
+            app = App(profile, here)
+            open_extension_settings(app)
+            settings_wait(app, f"({shown}).startsWith({json.dumps(version(new))})", 60)
+            check("the store's own newer package is installed", True)
+            app.close()
     finally:
         store.terminate()
 
@@ -803,6 +953,14 @@ def click_store_button(app, kind):
     app.cmd("click", px + x, py + y)
 
 
+# Our test extension can't have the store's signature, which only the store makes.
+UNSIGNED = ["--pb-unsigned-store"]
+
+
+def store_switches(address):
+    return [f"--apps-gallery-url={address}", f"--apps-gallery-download-url={address}/download/%s"]
+
+
 def start_store(folder):
     """Starts the mock store on a folder, and returns it and its address. It listens on a port
     of its own and says where once it does. On a fixed port, a second run at once, in this
@@ -832,10 +990,10 @@ if __name__ == "__main__":
     store, STORE = start_store(STORE_DIR)
     # What makes the mock store the browser's store: its page gets the store's API, and
     # packages are fetched from it.
-    MOCK_STORE = [f"--apps-gallery-url={STORE}", f"--apps-gallery-download-url={STORE}/download/%s"]
+    MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, internal_checks, update_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, workspace_checks, internal_checks, update_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         run_parts([p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])])
     finally:
         store.terminate()

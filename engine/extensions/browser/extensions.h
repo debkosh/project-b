@@ -74,6 +74,10 @@ class Extensions : public extensions::ExtensionRegistryObserver,
   void Install(const base::FilePath& path);
   void InstallFromStore(const std::string& id);
   void AnswerInstallPrompt(int64_t prompt, bool accept);
+  // How an install a store's page began ended. Go hears of one that failed, with no path.
+  void OnStorePageInstalled(
+      const std::string& id,
+      const std::optional<extensions::CrxInstallError>& error);
   void LoadUnpacked(const base::FilePath& dir);
   void Uninstall(const std::string& id);
   // Turning on one whose update wants more than the user agreed to asks first.
