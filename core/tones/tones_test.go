@@ -206,7 +206,7 @@ func TestTheFramesHoverLeavesItsLabelReadable(t *testing.T) {
 // the frame than the hover, so the tab under the pointer looked like the open one (ux,
 // 2026-12-23). In light the open tab may be the nearer only where it is lighter than the strip
 // and the pointed-at one darker, so the two can't be taken for each other; on #ffffff nothing
-// is lighter, and its shadow alone shows it.
+// is lighter, and its shadow and Fox's outline show it.
 func TestTheOpenTabStandsOutMoreThanAPointedAtOne(t *testing.T) {
 	b, err := os.ReadFile("testdata/tones.json")
 	if err != nil {

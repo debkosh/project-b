@@ -136,6 +136,24 @@ const { check, fire, out, regions, settle, until } = lib;
   }
   await page.emulateMedia({ colorScheme: 'light' });
 
+  // On a white frame the open tab is as white as the strip, so there, in light alone, it has a
+  // thin outline.
+  const outline = async (colour, scheme, frame = colour) => {
+    await fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify({ t: 'setPref', name: 'frameColor', value: colour }) });
+    await page.emulateMedia({ colorScheme: scheme });
+    const read = () => w.shell().evaluate(() => {
+      const root = document.documentElement.style;
+      const inset = getComputedStyle(document.querySelector('.tab.active')).boxShadow.split(/,(?![^(]*\))/).find((s) => s.includes('inset')) || '';
+      return { frame: root.getPropertyValue('--frame'), scheme: root.colorScheme, inset: inset.trim() };
+    });
+    await until(async () => (await read()).frame === frame && (await read()).scheme === scheme);
+    await settle(page);
+    return (await read()).inset;
+  };
+  const outlines = [await outline('#ffffff', 'light'), await outline('#ffffff', 'dark'), await outline('#f0f0f0', 'light')];
+  check('on a white frame the open tab has a thin outline, in light alone, and on no other', outlines[0] === 'rgba(15, 20, 25, 0.1) 0px 0px 0px 1px inset' && outlines[1].startsWith('rgba(0, 0, 0, 0)') && outlines[2] === '', JSON.stringify(outlines));
+  await outline('#0ea5e9', 'light', '#eceff4');
+
   // The close control: always on the active tab, on hover on the others.
   const closeOf = (i) => tabs.nth(i).locator('.close');
   const shown = (loc) => loc.evaluate((el) => el.checkVisibility({ visibilityProperty: true }));

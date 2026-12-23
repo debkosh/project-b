@@ -99,7 +99,8 @@ two: Sky's, and any dark colour a person picks, such as `#333333`. Wherever the 
 from the frame than the 16% hover, by distance in OKLab, the hover is 8% of the label's colour and
 the open tab 16%. Light stays as it is: there the open tab goes lighter than the strip, with a
 shadow, and the hover darker. `core/tones`'s test holds this for every colour, and the open tab's
-name to 4.5:1 and Lc 60. `#ffffff` alone is let off in light, as nothing is lighter.
+name to 4.5:1 and Lc 60. `#ffffff` alone is let off in light, as nothing is lighter: there the
+open tab has a 1px `--line` outline besides its shadow (ux).
 
 **A colour made up for an item** (a site's letter tile, a bookmark folder's mark, anything
 coloured from a seed or its text) comes from [gulal](https://github.com/debkosh/gulal), through `shell/src/ui/tint.js`,

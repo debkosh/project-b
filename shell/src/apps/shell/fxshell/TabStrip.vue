@@ -1,6 +1,6 @@
 <script setup>
 import { paint } from '@/ui/hues.js';
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AllTabs from './AllTabs.vue';
 import TabIcon from './TabIcon.vue';
 import { withKey } from './hints.js';
@@ -43,6 +43,9 @@ const observer = new ResizeObserver(measure);
 onMounted(() => observer.observe(scroller.value));
 onBeforeUnmount(() => observer.disconnect());
 watch(() => state.tabs.length, measure, { flush: 'post' });
+
+// On a white frame the open tab is white too, and only its shadow told it from the strip.
+const onWhite = computed(() => state.tones?.light['--frame'] === state.tones?.light['--frame-open']);
 </script>
 
 <template>
@@ -56,7 +59,7 @@ watch(() => state.tabs.length, measure, { flush: 'post' });
         v-for="tab in state.tabs"
         :key="tab.id"
         class="tab"
-        :class="{ active: tab.id === state.active }"
+        :class="{ active: tab.id === state.active, outlined: onWhite }"
         role="tab"
         :data-tab="tab.id"
         tabindex="0"
@@ -156,6 +159,11 @@ watch(() => state.tabs.length, measure, { flush: 'post' });
   background: var(--frame-open);
   color: var(--text);
   box-shadow: var(--shadow-float);
+}
+
+/* In light alone: in dark a white frame's open tab is dark. */
+.tab.active.outlined {
+  box-shadow: var(--shadow-float), inset 0 0 0 1px light-dark(var(--line), transparent);
 }
 
 .tab:focus-visible {
