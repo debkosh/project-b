@@ -1045,12 +1045,14 @@ void Engine::ShowTabs(AppWindow* window, std::vector<VisibleTab> tabs) {
     PageTab* t = tab(v.tab);
     if (t && !Lists(tabs, v.tab) && t->window() == window->id) {
       t->contents()->WasHidden();
+      t->FloatVideo();
     }
   }
   for (const VisibleTab& v : tabs) {
     if (!Lists(window->visible, v.tab)) {
       tab(v.tab)->set_window(window->id);
       tab(v.tab)->contents()->WasShown();
+      tab(v.tab)->ReturnVideo();
     }
   }
   window->visible = std::move(tabs);

@@ -77,6 +77,10 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
   // as a PNG, telling Go with PB_EVENT_IMAGE_SAVED. The phone's long-press menu shares and
   // copies an image this way, and shows its thumbnail.
   void SaveImage(const GURL& url, const std::string& path, int max_size);
+  // The tab has left its window's layout: a video playing in it with sound floats. Back in a
+  // layout, the video returns to the page (docs/popout-video.md).
+  void FloatVideo();
+  void ReturnVideo();
   // The referrer a download of url from the tab's last menu sends, as Chrome's Save Link As
   // does: the page the menu was opened on, under its referrer policy.
   content::Referrer MenuReferrer(const GURL& url) const;
@@ -157,6 +161,9 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
                          bool proceed,
                          bool* proceed_to_fire_unload) override;
   void ActivateContents(content::WebContents* contents) override;
+  content::PictureInPictureResult EnterPictureInPicture(
+      content::WebContents* web_contents) override;
+  void ExitPictureInPicture() override;
   bool IsFullscreenForTabOrPending(
       const content::WebContents* web_contents) override;
   void DidReceiveFindReply(int request_id,

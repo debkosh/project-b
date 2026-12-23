@@ -20,16 +20,19 @@
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
+#include "content/public/browser/media_session.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_handle_timing.h"
 #include "content/public/browser/page.h"
+#include "content/public/browser/picture_in_picture_window_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/ssl_status.h"
+#include "content/public/browser/video_picture_in_picture_window_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "net/cert/cert_status_flags.h"
@@ -989,6 +992,44 @@ void PageTab::CloseContents(content::WebContents* source) {
 void PageTab::ActivateContents(content::WebContents* contents) {
   Fire(PB_EVENT_ACTIVATE_REQUESTED);
   WebContentsDelegateHooks::ActivateContents(contents);
+}
+
+// One video floats at a time, as in Chrome: another's takes its place.
+content::PictureInPictureResult PageTab::EnterPictureInPicture(
+    content::WebContents* web_contents) {
+#if BUILDFLAG(IS_MAC)
+  for (const auto& [id, other] : Engine::Get()->tabs()) {
+    if (id != id_) {
+      other->ReturnVideo();
+    }
+  }
+  return content::PictureInPictureResult::kSuccess;
+#else
+  return WebContentsDelegateHooks::EnterPictureInPicture(web_contents);
+#endif
+}
+
+void PageTab::ExitPictureInPicture() {
+  ReturnVideo();
+  WebContentsDelegateHooks::ExitPictureInPicture();
+}
+
+void PageTab::FloatVideo() {
+  // A site's own handler for this answers first, else content asks the page's one video
+  // (BrowserInitiatedAutomaticPictureInPicture).
+  content::MediaSession* session = content::MediaSession::GetIfExists(contents());
+  if (session && contents()->IsCurrentlyAudible() && !contents()->IsAudioMuted() &&
+      !contents()->HasPictureInPictureVideo()) {
+    session->EnterAutoPictureInPicture();
+  }
+}
+
+void PageTab::ReturnVideo() {
+  if (contents()->HasPictureInPictureVideo()) {
+    content::PictureInPictureWindowController::GetOrCreateVideoPictureInPictureController(
+        contents())
+        ->Close(/*should_pause_video=*/false);
+  }
 }
 
 // A phone's window always fills the screen, so a page's full screen there is its window

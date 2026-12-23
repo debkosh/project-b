@@ -299,6 +299,8 @@ source_set("browser") {
       "browser/mac_app.h",
       "browser/mac_app.mm",
       "browser/printing_mac.mm",
+      "browser/video_window.h",
+      "browser/video_window_mac.mm",
       "browser/window_mac.mm",
     ]
   }
@@ -374,6 +376,12 @@ source_set("browser") {
       "Cocoa.framework",
       "PDFKit.framework",
       "QuartzCore.framework",
+    ]
+
+    # The floating video's compositor (video_window_mac.mm).
+    deps += [
+      "//ui/accelerated_widget_mac",
+      "//ui/compositor",
     ]
   }
   if (is_linux) {
