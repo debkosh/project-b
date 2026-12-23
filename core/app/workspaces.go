@@ -138,11 +138,13 @@ func (a *App) workspaceSettingsPart(e engine.Engine) settings.Part {
 
 // deleteWorkspace deletes a workspace. It leaves the list first, which refuses the last one
 // and tells everyone the list as it is now; then its tabs close in every window, and its
-// pins go; then the engine erases its storage, once those tabs are gone. A window always
+// pins go; then the engine erases its storage, once those tabs are gone, unless another
+// workspace uses it too. A window always
 // has a tab, and the person closed none, so one that held only its tabs gets a new tab, in
 // the first workspace, before they close. Our own tabs are in no workspace: they stay, and
 // their new tabs go in the first. An installed app's window closes with its one tab.
 func (a *App) deleteWorkspace(e engine.Engine, id string) error {
+	storage, shared := a.Workspaces.StorageOf(id), len(a.Workspaces.SharesWith(id)) > 0
 	if err := a.Workspaces.Delete(id); err != nil {
 		return err
 	}
@@ -158,10 +160,16 @@ func (a *App) deleteWorkspace(e engine.Engine, id string) error {
 	}
 	a.Pins.RemoveWorkspace(id)
 	a.WebApps.removeWorkspace(id)
-	e.EraseWorkspace(id, engine.Erasure{Kinds: engine.EraseAll})
-	delete(a.siteData, id)
+	if !shared {
+		e.EraseWorkspace(storage, engine.Erasure{Kinds: engine.EraseAll})
+		delete(a.siteData, storage)
+	}
 	a.HTTPAllowed.Forget(id)
-	timeline.Infof("workspace %s: deleted, and its sites erased from %s", workspaceName(id), workspaceStorage(a.dir, id))
+	if shared {
+		timeline.Infof("workspace %s: deleted; others use its sites in %s, which stay", workspaceName(id), workspaceStorage(a.dir, storage))
+	} else {
+		timeline.Infof("workspace %s: deleted, and its sites erased from %s", workspaceName(id), workspaceStorage(a.dir, storage))
+	}
 	return nil
 }
 
@@ -172,12 +180,14 @@ func (a *App) deleteWorkspace(e engine.Engine, id string) error {
 type shownWorkspace struct {
 	workspaces.Workspace
 	Tones *tones.Both `json:"tones"`
+	// SharesWith is the workspaces it shares cookies and site data with, by id.
+	SharesWith []string `json:"sharesWith,omitempty"`
 }
 
 func (a *App) workspacesShown() []shownWorkspace {
 	var out []shownWorkspace
 	for _, w := range a.Workspaces.List() {
-		out = append(out, shownWorkspace{w, tones.Of(tones.Fill(w.Color))})
+		out = append(out, shownWorkspace{w, tones.Of(tones.Fill(w.Color)), a.Workspaces.SharesWith(w.ID)})
 	}
 	return out
 }

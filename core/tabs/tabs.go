@@ -164,6 +164,7 @@ type Workspaces interface {
 	// First is the first workspace in the list, where a tab opens when nothing picks one.
 	First() string
 	Has(id string) bool
+	StorageOf(id string) string
 }
 
 // Pins is what the manager reads of the profile's pins.
@@ -670,7 +671,7 @@ func (m *Manager) shown(id engine.TabID, foreground bool) {
 // one, which nothing loads into yet, starts no renderer until it does, and the shell draws a
 // new tab where its page goes.
 func (m *Manager) create(w engine.WindowID, workspace string, empty bool) engine.TabID {
-	id := m.eng.CreateTab(workspace, empty)
+	id := m.eng.CreateTab(m.workspaces.StorageOf(workspace), empty)
 	t := m.add(id, w)
 	t.Workspace, t.blank = workspace, empty
 	return id
@@ -1232,7 +1233,7 @@ func (m *Manager) OpenIntoWorkspace(from engine.TabID, u, workspace string) engi
 // beside it, in the workspace it was opened from, and shows it.
 func (m *Manager) OpenBeside(ours engine.TabID, u string) engine.TabID {
 	workspace := m.HomeOf(ours)
-	id := m.eng.CreateTab(workspace, false)
+	id := m.eng.CreateTab(m.workspaces.StorageOf(workspace), false)
 	t := m.add(id, m.windowOf[ours])
 	t.URL, t.Workspace = address(u), workspace
 	m.beside(id, ours)
@@ -1286,7 +1287,7 @@ func (m *Manager) Unbind(pin string) {
 // pin's workspace and at its address, and makes it active. It has the address from the
 // start, as a tab a page opens does.
 func (m *Manager) OpenPin(w engine.WindowID, pin, workspace, u string) engine.TabID {
-	id := m.eng.CreateTab(workspace, false)
+	id := m.eng.CreateTab(m.workspaces.StorageOf(workspace), false)
 	t := m.add(id, w)
 	t.URL, t.Workspace, t.Pin = address(u), workspace, pin
 	m.arrange(w)
@@ -1327,7 +1328,7 @@ func (m *Manager) open(opener, from engine.TabID, u, workspace string, foregroun
 		}
 		return m.OpenPage(w, page)
 	}
-	id := m.eng.CreateTab(workspace, false)
+	id := m.eng.CreateTab(m.workspaces.StorageOf(workspace), false)
 	m.opened(opener, from, id, u, workspace, foreground, true)
 	m.loadURL(id, u)
 	return id

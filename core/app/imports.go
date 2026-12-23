@@ -492,7 +492,7 @@ func (im *importer) bring(key string, what []string, primaryPassword, keychain s
 		case "spaces":
 			read(p.Sidebar, func(sb browserdata.Sidebar, err error) {
 				if alive() {
-					done(im.addSpaces(sb), err)
+					done(im.addSpaces(filepath.Base(p.Dir), sb), err)
 				}
 			}, im.e)
 		case "bookmarks":

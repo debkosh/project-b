@@ -140,6 +140,12 @@ as built so far, and the order of building at the end says which steps are done.
   we donot need to show the dot...", and "delete should be danger button". So every tab is
   in a workspace, a profile always has one at least, and no workspace is special: each can
   be renamed, recoloured, moved and deleted, but the last can't be deleted.
+- 2026-12-23: the Spaces brought from one Arc profile share cookies and site storage here, as
+  they do in Arc ([moving-from-arc.md](moving-from-arc.md)). Every other workspace keeps its
+  own, as above. Signing out of a site in one signs out in the others, which the owner knows.
+  `Storage` in the list says whose storage such a workspace uses (`Manager.StorageOf`), and
+  a tab a page opens stays in its opener's workspace. Deleting one erases the storage only
+  when no other uses it, and the question before it names those that do.
 
 ## What changes
 

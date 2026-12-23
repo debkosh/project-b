@@ -307,10 +307,10 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Downloads = downloads.New(e, cfg.System, cfg.ProfileDir, cfg.DownloadsDir)
 	a.Fetches = fetch.New(e)
 	// A download that is a streamed video's playlist is saved as one MP4, its pieces fetched
-	// as from its page, in its tab's workspace (docs/video-streams.md).
+	// as from its page, in its tab's storage (docs/video-streams.md).
 	a.Downloads.Streams(a.Fetches, func(tab engine.TabID) string {
 		t, _ := a.Tabs.Get(tab)
-		return t.Workspace
+		return a.Workspaces.StorageOf(t.Workspace)
 	})
 	// A download queued behind its site's running ones starts with its page as referrer.
 	a.Downloads.PageOf(func(tab engine.TabID) string {
@@ -536,13 +536,13 @@ func Start(e engine.Engine, cfg Config) *App {
 	// A change to the workspaces reaches every shell at once, for the dots, and every
 	// settings page; the Tab menu reads the list as it opens. The engine hears which is
 	// first, at start and whenever that changes, for the tabs it makes on its own.
-	firstWorkspace := a.Workspaces.First()
+	firstWorkspace := a.Workspaces.StorageOf(a.Workspaces.First())
 	e.SetFirstWorkspace(firstWorkspace)
 	a.Workspaces.OnChanged(func() {
 		m := map[string]any{"t": "workspaces", "workspaces": a.workspacesShown()}
 		a.Shell.Send(m)
 		a.Settings.Send(m)
-		if now := a.Workspaces.First(); now != firstWorkspace {
+		if now := a.Workspaces.StorageOf(a.Workspaces.First()); now != firstWorkspace {
 			firstWorkspace = now
 			e.SetFirstWorkspace(now)
 		}
@@ -894,7 +894,11 @@ func (a *App) TabOpened(opener, tab engine.TabID, url, workspace string, foregro
 	if newWindow {
 		a.anotherWindow(a.WebApps.e)
 	}
-	a.Tabs.HandleTabOpened(opener, tab, url, workspace, foreground, tapped)
+	var near string
+	if o, ok := a.Tabs.Get(opener); ok {
+		near = o.Workspace
+	}
+	a.Tabs.HandleTabOpened(opener, tab, url, a.Workspaces.In(workspace, near), foreground, tapped)
 }
 
 func (a *App) TabFocused(tab engine.TabID) { a.Tabs.HandleTabFocused(tab) }
