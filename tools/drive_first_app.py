@@ -735,6 +735,11 @@ def moves_window(app, x, y):
     return press == "moves"
 
 
+def why_not(app, x, y):
+    """What moves_window went by at this point, for a check that fails."""
+    return {"point": (x, y), "press": app.cmd("press", x, y), "height": json.loads(app.cmd("bounds"))["content"][1], "served": app.cmd("dragregion")}
+
+
 def box(app):
     return app.js("(()=>{const r=document.querySelector('#suggestions').getBoundingClientRect();return [r.x,r.y,r.width,r.height]})()")
 
@@ -2339,9 +2344,9 @@ def tab_strip_checks():
     # The regions reach the window a frame after the shell draws.
     time.sleep(0.3)
     check("the empty strip after New Tab is the frame's", app.cmd("hit", empty_x, y) == "frame", app.cmd("hit", empty_x, y))
-    check("and a drag from it moves the window", moves_window(app, empty_x, y), app.cmd("press", empty_x, y))
+    check("and a drag from it moves the window", moves_window(app, empty_x, y), why_not(app, empty_x, y))
     x, ty = center(app, selected)
-    check("a drag from a tab doesn't", app.cmd("hit", x, ty) == "shell" and not moves_window(app, x, ty), (app.cmd("hit", x, ty), app.cmd("press", x, ty)))
+    check("a drag from a tab doesn't", app.cmd("hit", x, ty) == "shell" and not moves_window(app, x, ty), (app.cmd("hit", x, ty), why_not(app, x, ty)))
 
     # Back to the start, by hand: the tabs that were out of view take the click.
     app.js(f"({tabs}.scrollLeft=0,1)")
@@ -2349,7 +2354,7 @@ def tab_strip_checks():
     time.sleep(0.3)
     row = f'[role=tab][data-tab="{first}"]'
     check("scrolled back, the first tab shows whole and the active one doesn't", whole(row) and not whole(selected), (whole(row), whole(selected)))
-    check("the empty strip still moves the window", moves_window(app, empty_x, y), app.cmd("press", empty_x, y))
+    check("the empty strip still moves the window", moves_window(app, empty_x, y), why_not(app, empty_x, y))
     click(app, row)
     app.wait(f"document.querySelector({json.dumps(row)}).getAttribute('aria-selected')==='true'", 5)
     check("a click on it makes it active", True)
