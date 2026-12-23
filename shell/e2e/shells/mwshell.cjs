@@ -207,12 +207,15 @@ const H = 915;
   check('each row is 48px', rows.every((h) => Math.round(h) === 48 || Math.round(h) === 49), JSON.stringify(rows));
   check('a press on them reaches the shell, over the page', await until(async () => (await regions({ x: 100, y: list.bottom - 10 })).hit === 'shell'));
   await shots('suggestions');
-  // A row's address, from its ↖'s name.
+  // A row's address, from its arrow's name.
   const rowURL = async (row) => (await row.getByRole('button', { name: /^Edit / }).getAttribute('aria-label')).slice('Edit '.length);
   const nearest = suggestions.last();
   const target = await rowURL(nearest);
+  // Which way a row's arrow points: at the field, under the rows here.
+  const arrow = () => suggestions.locator('.fill path').first().getAttribute('d');
+  check('with the bar at the foot, a row\'s arrow points down at the field', (await arrow()).startsWith('M7 17'), await arrow());
   await nearest.getByRole('button', { name: /^Edit / }).tap();
-  check('↖ puts its address in the field and keeps editing', await until(async () => (await field.inputValue()).endsWith(target) && await inField()), await field.inputValue());
+  check('the arrow puts its address in the field and keeps editing', await until(async () => (await field.inputValue()).endsWith(target) && await inField()), await field.inputValue());
   await page.keyboard.press('Escape');
   check('Escape puts the address back and gives the page the keyboard', await until(async () => (await field.inputValue()) === 'https://example.org/release-notes' && (await regions()).focused === (await regions()).active));
   await field.tap();
@@ -1922,6 +1925,7 @@ const H = 915;
   await until(async () => (await suggestions.count()) >= 2);
   const below = await box('.suggestions');
   check('the suggestions grow down from the field', below.y >= topY + 48 - 4 && below.y < topY + 60, JSON.stringify(below));
+  check('and a row\'s arrow points up at it', (await arrow()).startsWith('M7 7'), await arrow());
   await shots('top-suggestions');
   await page.keyboard.press('Enter');
   await until(async () => !(await inField()));
