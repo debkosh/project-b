@@ -2337,7 +2337,10 @@ def tab_strip_checks():
     app.wait(f"{tabs}.scrollWidth>{tabs}.clientWidth", 5)
     selected = "[role=tab][aria-selected=true]"
     check("thirty tabs on top are more than fit, and the active one, just opened, is whole in view", whole(selected) and app.js(f"{tabs}.scrollLeft") > 0, app.js(f"{tabs}.scrollLeft"))
-    end = lambda: app.js("(()=>{const n=document.querySelector('.strip .new-tab').getBoundingClientRect();return [n.right,innerWidth,n.y+n.height/2]})()")
+    # Near New Tab's bottom, not its middle: macOS leaves a 26-point square at each top corner
+    # of the window out of what it drags by itself, and with this many tabs the empty strip is
+    # mostly under it. A press there moves the window all the same, by the frame.
+    end = lambda: app.js("(()=>{const n=document.querySelector('.strip .new-tab').getBoundingClientRect();return [n.right,innerWidth,n.bottom-4]})()")
     right, width, y = end()
     empty_x = (right + width) / 2
     check("New Tab is in the window, with empty strip after it", right < width - 8, (right, width))
