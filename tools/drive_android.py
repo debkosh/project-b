@@ -8505,6 +8505,61 @@ def strip_swipe_up():
             use_shell("")
 
 
+def new_tab_background():
+    """The new tab's background (docs/wallpapers.md), in both Mobile shells: its Background row
+    opens the panel, a scene pressed fills the page behind it and stays with the panel closed,
+    Sky's slider gives it another colour, which its undo takes back, and Plain has the page as
+    it was. The sky's colour is read from the screen's own pixels, high on the page."""
+    size = adb("shell", "wm", "size").split()[-1].split("x")
+    sky = lambda: pixel_at(int(size[0]) // 2, int(size[1]) // 6)
+    far = lambda a, b: sum(abs(x - y) for x, y in zip(a[:3], b[:3]))
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        try:
+            launch()
+            new_tab()
+            tap(middle(still(lambda: named("shell", "Background"))))
+            still(lambda: named("shell", "Ranges"))
+            if named("shell", "Sky") is not None:  # a scene left by a run that stopped
+                tap(middle(named("shell", "Plain")))
+                until(lambda: named("shell", "Sky") is None)
+            plain = sky()
+            tap(middle(named("shell", "Ranges")))
+            shown = until(lambda: far(sky(), plain) > 12, 10)
+            check(shell + ": a scene pressed in the Background panel fills the new tab behind it", shown is not None, "%s, %s before" % (sky(), plain))
+            # A web page's slider has its words where uiautomator doesn't print them, so by its kind.
+            slider = still(lambda: first(lambda: named("shell", "Sky colour"), lambda: find("shell", kind="android.widget.SeekBar")))
+            check(shell + ": the panel has a slider for the picked part's colour, and undo beside it", slider is not None and named("shell", "Reset Sky") is not None)
+            time.sleep(1)  # the full picture, after the press's own
+            own = sky()
+            shot("77-background-panel-" + shell)
+            l, t, r, b = box(slider)
+            tap((l + (r - l) * 9 // 10, (t + b) // 2))
+            check(shell + ": the slider gives the sky another colour", until(lambda: far(sky(), own) > 12, 10) is not None, "%s, %s before" % (sky(), own))
+            tap(middle(still(lambda: named("shell", "Reset Sky"))))
+            check(shell + ": undo gives it the scene's own back", until(lambda: far(sky(), own) <= 6, 10) is not None, "%s, %s at first" % (sky(), own))
+            key(4)
+            check(shell + ": the back key closes the panel, and the scene stays", until(lambda: named("shell", "Ranges") is None) is not None and far(sky(), plain) > 12)
+            shot("77-background-" + shell)
+            # Sky alone changes slowly down the page: the ranges have edges, unless only a corner
+            # of the picture shows.
+            raw = adb_run(["exec-out", "screencap"], timeout=60, capture_output=True).stdout
+            wide = int.from_bytes(raw[0:4], "little")
+            row = lambda y: raw[16 + (y * wide + wide // 4) * 4:][:3]
+            edge = max(far(row(y), row(y + 6)) for y in range(int(size[1]) * 3 // 10, int(size[1]) * 3 // 4))
+            check(shell + ": the whole scene shows, its ranges and not only its sky", edge > 40, "the sharpest edge is %d" % edge)
+            tap(middle(still(lambda: named("shell", "Background"))))
+            tap(middle(still(lambda: named("shell", "Plain"))))
+            check(shell + ": Plain has the page as it was", until(lambda: far(sky(), plain) <= 3, 10) is not None, "%s, %s before" % (sky(), plain))
+            key(4)
+            until(lambda: named("shell", "Plain") is None)
+        except TimeoutError:
+            stopped_here("new_tab_background", "background-" + shell)
+            raise
+        finally:
+            use_shell("")
+
+
 def back_history():
     """A hold on Back in the menu lists the tab's history in both Mobile shells, the pages
     back nearest first, from the engine's own list; a row goes there in one step, as Back
@@ -9101,7 +9156,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
