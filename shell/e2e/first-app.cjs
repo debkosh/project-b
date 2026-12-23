@@ -497,7 +497,8 @@ const stopServer = lib.stop;
   check('Cmd+W closes the active tab and its right neighbour takes over', (await activeRow.innerText()).includes('opened.test'), await activeRow.innerText());
   await shortcut('newTab');
   check('Cmd+T opens a new tab with the command box on it', await until(async () => (await ui.locator('.command-box').count()) === 1 && (await rows.count()) === 3));
-  await shortcut('closeTab');
+  // From the engine: the mock page, and its Key button, is hidden under a new tab.
+  await fetch(`${base}/mock/fire`, { method: 'POST', body: new URLSearchParams({ kind: 'key', value: 'closeTab' }) });
   check('and Cmd+W there goes back to the tab before it', await until(async () => (await rows.count()) === 2 && (await activeRow.innerText()).includes('opened.test')), JSON.stringify(await rowTitles()));
   await shortcut('newTab');
   await until(async () => (await ui.locator('.command-box').count()) === 1 && (await rows.count()) === 3);
