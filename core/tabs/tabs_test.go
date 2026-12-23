@@ -350,6 +350,31 @@ func TestOnlyATabThatLoadsNothingYetIsMadeEmpty(t *testing.T) {
 	}
 }
 
+// A tab restored for later is asleep until anything loads in it: once it is made active, or
+// when it is told to load, still behind the active one. One restored to load now never is.
+func TestARestoredTabIsAsleepUntilItLoads(t *testing.T) {
+	m := oneWindow(&fakeEngine{})
+	m.Create(1)
+	asleep := func(id engine.TabID) bool { t.Helper(); tab, _ := m.Get(id); return tab.Asleep }
+	shown := m.Restore(1, "", "https://a.test/", "A", false)
+	told := m.Restore(1, "", "https://b.test/", "B", false)
+	left := m.Restore(1, "", "https://c.test/", "C", false)
+	now := m.Restore(1, "", "https://d.test/", "D", true)
+	if !asleep(shown) || !asleep(told) || !asleep(left) || asleep(now) {
+		t.Fatalf("restored: %+v", m.All())
+	}
+	m.Activate(shown)
+	m.Load(told, "https://e.test/")
+	if asleep(shown) || asleep(told) || !asleep(left) {
+		t.Fatalf("once one is active and one loads: %+v", m.All())
+	}
+	// Loading by itself, as an extension has it do, wakes it too.
+	m.HandleNavigationStarting(left, 1, "https://c.test/")
+	if asleep(left) {
+		t.Fatal("asleep with a page on its way")
+	}
+}
+
 // A URL with a user name and password shows without them, while loading and once committed,
 // so the password isn't in the address bar, history, bookmarks or sync.
 func TestAURLsPasswordIsNotShown(t *testing.T) {

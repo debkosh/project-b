@@ -41,6 +41,9 @@ type Tab struct {
 	Progress float64 `json:"progress"`
 	Blocked  bool    `json:"blocked"`
 	Crashed  bool    `json:"crashed"`
+	// Asleep says it has no page in memory, only its address, title and place: a restored tab
+	// not shown yet. It loads once it is first made active.
+	Asleep bool `json:"asleep,omitempty"`
 	// Desktop says its page was loaded as the site's desktop site, on Android
 	// (docs/desktop-site.md): the Desktop site item's check.
 	Desktop bool `json:"desktop,omitempty"`
@@ -302,7 +305,7 @@ func (m *Manager) loadURL(id engine.TabID, u string) {
 		}()
 	}
 	if t := m.tabs[id]; t != nil {
-		t.blank = false
+		t.blank, t.Asleep = false, false
 		t.typed = 0
 		if m.typing {
 			t.typed = -1
@@ -697,6 +700,7 @@ func (m *Manager) Restore(w engine.WindowID, workspace, u, title string, load bo
 		m.loadURL(id, u)
 	} else {
 		m.waiting[id] = u
+		t.Asleep = true
 	}
 	m.shown(id, false)
 	return id
@@ -1630,6 +1634,7 @@ func (m *Manager) HandleNavigationStarting(id engine.TabID, nav int64, u string)
 	}
 	// A restored tab keeps its address and title until anything loads.
 	delete(m.waiting, id)
+	t.Asleep = false
 	// A page's navigation its site's Links to other sites refuses goes nowhere, and the tab
 	// stays as it was.
 	if !m.pageMay(t, nav, u) {
