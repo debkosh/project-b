@@ -848,3 +848,46 @@ func TestATabOpenedWithNoWindowLeftGoes(t *testing.T) {
 		t.Fatalf("all %v", ids(m.All()))
 	}
 }
+
+// A new tab opens at the end of the list its shell has New Tab at (NewTabsFirst): last, or
+// first after the pinned tabs, in whichever workspace. What isn't New Tab's stays as it was:
+// a tab a page opens, a restored one and a copy go last.
+func TestANewTabOpensAtNewTabsEnd(t *testing.T) {
+	m := withPins()
+	a, b, pin := m.Create(1), m.CreateIn(1, work), m.Create(1)
+	m.Bind(pin, "p1")
+	if got := order(m, 1); !slices.Equal(got, []engine.TabID{pin, a, b}) {
+		t.Fatalf("with New Tab after the tabs: %v", got)
+	}
+	m.NewTabsFirst(1, true)
+	c := m.Create(1)
+	d := m.CreateIn(1, work)
+	e := m.NewTab(1, "", "https://e.test/", false)
+	if got := order(m, 1); !slices.Equal(got, []engine.TabID{pin, e, d, c, a, b}) || m.ActiveIn(1) != d {
+		t.Fatalf("with New Tab before them: %v, active %d", got, m.ActiveIn(1))
+	}
+	link := m.OpenFrom(d, "https://link.test/", work, true)
+	back := m.Restore(1, "", "https://back.test/", "Back", false)
+	m.Duplicate()
+	copied := m.ActiveIn(1)
+	if got := order(m, 1); !slices.Equal(got, []engine.TabID{pin, e, d, c, a, b, link, back, copied}) {
+		t.Fatalf("a link's, a restored one and a copy: %v", got)
+	}
+	// Another window's shell says for itself, and this one may change its mind.
+	x, y := m.Create(2), m.Create(2)
+	m.NewTabsFirst(1, false)
+	z := m.Create(1)
+	if got := order(m, 1); got[len(got)-1] != z || !slices.Equal(order(m, 2), []engine.TabID{x, y}) {
+		t.Fatalf("window 1 %v, window 2 %v", got, order(m, 2))
+	}
+}
+
+// With one workspace, Main, whose id is "", and no pins.
+func TestANewTabOpensFirstWithMainAlone(t *testing.T) {
+	m := oneWindow(&fakeEngine{})
+	m.NewTabsFirst(1, true)
+	a, b := m.Create(1), m.Create(1)
+	if got := order(m, 1); !slices.Equal(got, []engine.TabID{b, a}) || m.ActiveIn(1) != b {
+		t.Fatalf("order %v, active %d", got, m.ActiveIn(1))
+	}
+}

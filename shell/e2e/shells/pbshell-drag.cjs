@@ -18,7 +18,11 @@ const send = (m) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', b
   page.setDefaultTimeout(5000);
   await until(async () => (await ui.locator('.sidebar [role=tab]').count()) === 1, 10000);
   await send({ t: 'navigate', text: 'https://a.example.com/' });
-  for (const s of ['b', 'c', 'd']) await send({ t: 'newTab', text: `https://${s}.example.com/` });
+  for (const [i, s] of ['b', 'c', 'd'].entries()) {
+    await send({ t: 'newTab', text: `https://${s}.example.com/` });
+    await until(async () => (await lib.regions()).tabs.length === i + 2);
+    await lib.toEnd();
+  }
   await until(async () => (await ui.locator('.sidebar [role=tab]').count()) === 4);
   const order = (list) => w.shell().evaluate((q) => [...document.querySelectorAll(q)].map((e) => +e.dataset.tab), `${list} [role=tab]`);
   const [a, b, c, d] = await order('.sidebar');

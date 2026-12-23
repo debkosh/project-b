@@ -20,7 +20,11 @@ const sites = ['docs.example.com', 'mail.example.com', 'news.example.org'];
   const { page, ui } = w;
   page.setDefaultTimeout(5000);
   // The window starts on a new tab: the first site loads there, the rest in tabs of their own.
-  for (const [i, s] of sites.entries()) await send(i ? { t: 'newTab', text: `https://${s}/` } : { t: 'navigate', text: `https://${s}/` });
+  for (const [i, s] of sites.entries()) {
+    await send(i ? { t: 'newTab', text: `https://${s}/` } : { t: 'navigate', text: `https://${s}/` });
+    await until(async () => (await lib.regions()).tabs.length === i + 1);
+    await lib.toEnd();
+  }
   const tabs = ui.locator('.sidebar [role=tab]');
   await until(async () => (await tabs.count()) === sites.length, 10000);
   const ids = await w.shell().evaluate(() => [...document.querySelectorAll('.sidebar [role=tab]')].map((e) => +e.dataset.tab));

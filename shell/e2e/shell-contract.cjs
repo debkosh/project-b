@@ -47,6 +47,7 @@ const rules = {
   36: 'On a desktop, a site with saved logins shows a control in the address area named "N saved passwords for this site", whose press opens a dialog named Passwords for the site, as the shell\'s own area over the page, with a row per login by its username and no password, and Manage passwords…, which opens Settings',
   32: 'A page that failed to load, has a bad certificate or is a dangerous site\'s is covered by an alert with Go\'s sentence and its actions as buttons; Try again loads it again, Turn off HTTP/3 for this site on a QUIC failure does so and loads it again, Go back leaves a dangerous site, and Open anyway opens it, a dangerous one with a control named Dangerous · Site settings, or, in a shell with no site control yet, an address field named Dangerous; a site with only http brings Go\'s http alert, Go back first, and Continue to site opens it over http, its site panel then saying it is Allowed without HTTPS until a day, with Remove, which forgets it',
   37: 'On a desktop, the active tab is whole in view in its list whenever it becomes active, is moved, or the list is first drawn; a resize keeps it in view if it was; nothing else scrolls the list',
+  38: 'On a desktop, a new tab opens at the end of the list nearest New Tab: first, after the pinned tabs, where New Tab is over the tabs, and last where it is after them',
 };
 
 // The desktop shells that don't draw the right-click menu yet, and who brings it to each
@@ -1388,6 +1389,40 @@ const noNoticeYet = {
         }
       } catch (e) {
         rule(37, 'its checks ran to their end', false, e.message.split('\n')[0]);
+      }
+
+      // 38. In each layout, a tab in the middle active: where New Tab is drawn, by the tabs, says
+      // where one goes, asked for by newTab.
+      try {
+        for (const [layout, action] of [['on the side', 'view.tabsSide'], ['on top', 'view.tabsTop']]) {
+          await fire('menu', action);
+          await until(up);
+          await settle(page);
+          const now = (await regions()).tabs.map((t) => t.id);
+          await activate(now[0]);
+          const over = await w.shell().evaluate((first) => {
+            const seen = (el) => el.checkVisibility();
+            const button = [...document.querySelectorAll('button')].find((el) => seen(el) && /^New Tab\b/.test(el.getAttribute('aria-label') || el.innerText.trim()));
+            const row = [...document.querySelectorAll(`[role=tab][data-tab="${first}"]`)].find(seen);
+            if (!button || !row) return null;
+            const b = button.getBoundingClientRect();
+            const t = row.getBoundingClientRect();
+            return b.bottom <= t.top + 1 || (b.right <= t.left + 1 && b.top < t.bottom && t.top < b.bottom);
+          }, now[0]);
+          rule(38, `tabs ${layout}: New Tab is by the tabs`, over !== null);
+          await activate(now[Math.floor(now.length / 2)]);
+          await openTab();
+          await tabCount(now.length + 1);
+          let r = await regions();
+          const shown = async () => (await drawn()).map((t) => t.tab);
+          const end = (list) => (over ? list[0] : list.at(-1));
+          rule(38, `tabs ${layout}: with New Tab ${over ? 'over' : 'after'} the tabs, a new one opens ${over ? 'first' : 'last'}, in Go's list and as drawn`,
+            end(r.tabs.map((t) => t.id)) === r.active && end(await shown()) === r.active, JSON.stringify({ active: r.active, go: r.tabs.map((t) => t.id), drawn: await shown() }));
+          await lib.closeTab(r.active);
+          await tabCount(now.length);
+        }
+      } catch (e) {
+        rule(38, 'its checks ran to their end', false, e.message.split('\n')[0]);
       }
       await fire('menu', 'view.tabsSide');
       for (const t of (await regions()).tabs) if (!before.includes(t.id)) await lib.closeTab(t.id);

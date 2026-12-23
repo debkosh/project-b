@@ -54,6 +54,11 @@
     if (go.loaded) untrack(activated);
   });
 
+  // New tabs open where New Tab is: over the list on the side, after the tabs on top.
+  $effect(() => {
+    if (go.loaded) send({ t: 'newTabsAt', text: horizontal ? 'end' : 'start' });
+  });
+
   connect({
     focusAddressBar: () => address?.focus(),
     focusFind: () => find.focus(),

@@ -72,13 +72,22 @@ export const addressBar = {
   focus() {},
 };
 
+// New tabs open where New Tab is: over the list on the side, after the tabs on top.
+watch(
+  () => state.loaded && (tabsOnTop.value ? 'end' : 'start'),
+  (text) => text && send({ t: 'newTabsAt', text }),
+  { immediate: true },
+);
+
 // toNewTab is Standard's New Tab (docs/windows.md, the owner 2026-11-18): it goes to the
 // window's new tab, one with nothing loaded, in the workspace shown, opening one when there
-// is none. The command box shows on a new tab, so on the new tab already it only takes the
-// keyboard back.
+// is none. It goes where a new one would open, unless it is in a group, which it stays in.
+// The command box shows on a new tab, so on the new tab already it takes the keyboard back.
 export function toNewTab() {
   const fresh = state.tabs.find((t) => isNewTab(t) && (view.workspace === null || t.workspace === view.workspace));
-  if (!fresh) newTab();
-  else if (fresh.id !== state.active) send({ t: 'activateTab', id: fresh.id });
+  if (!fresh) return newTab();
+  const index = tabsOnTop.value ? state.tabs.length - 1 : state.tabs.filter((t) => t.pin).length;
+  if (!fresh.group && state.tabs.indexOf(fresh) !== index) send({ t: 'moveTab', id: fresh.id, index });
+  if (fresh.id !== state.active) send({ t: 'activateTab', id: fresh.id });
   else newTabBox.focus?.();
 }

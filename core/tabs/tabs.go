@@ -288,6 +288,9 @@ type window struct {
 	// apps are the installed apps' pages it holds where the OS has one window (onewindow.go),
 	// in no other list here.
 	apps []engine.TabID
+	// newFirst has a new tab open first in the list, not last: its shell's New Tab is at that
+	// end (NewTabsFirst).
+	newFirst bool
 }
 
 // New returns a manager with no windows, on the profile's workspaces and pins.
@@ -402,7 +405,16 @@ func (m *Manager) WindowOf(id engine.TabID) engine.WindowID { return m.windowOf[
 // front is the window in front's tabs.
 func (m *Manager) front() *window { return m.windows[m.Front()] }
 
-// Create is New Tab: it opens a new tab at the end of window w, loading nothing, in the
+// NewTabsFirst says at which end of window w's list its shell has New Tab, where a new tab
+// opens however it is asked for: first, right after the pinned tabs, or last. A tab a page
+// opens, a restored one, one reopened, a copy and a folder's bookmarks go where they always do.
+func (m *Manager) NewTabsFirst(w engine.WindowID, first bool) {
+	if win := m.windows[w]; win != nil {
+		win.newFirst = first
+	}
+}
+
+// Create is New Tab: it opens a new tab at New Tab's end of window w, loading nothing, in the
 // workspace New Tab takes there (NewTabWorkspace), and makes it active.
 func (m *Manager) Create(w engine.WindowID) engine.TabID {
 	return m.CreateIn(w, m.NewTabWorkspace(w))
@@ -541,17 +553,32 @@ func (m *Manager) dropHeld(w engine.WindowID) {
 	}
 }
 
-// CreateIn opens a new tab at the end of window w, loading nothing, in a workspace, by
+// CreateIn opens a new tab at New Tab's end of window w, loading nothing, in a workspace, by
 // its id, and makes it active.
 func (m *Manager) CreateIn(w engine.WindowID, workspace string) engine.TabID {
-	return m.Add(w, workspace, "", true)
+	return m.NewTab(w, workspace, "", true)
+}
+
+// NewTab is Add for a tab a person asks for as a new one: at New Tab's end of the window
+// (NewTabsFirst).
+func (m *Manager) NewTab(w engine.WindowID, workspace, u string, foreground bool) engine.TabID {
+	w = m.taking(w, foreground)
+	return m.addAt(w, workspace, u, foreground, m.windows[w].newFirst)
 }
 
 // Add opens a new tab at the end of window w, in a workspace, at u, an address or a search,
 // or loading nothing for "", and makes it active when foreground, or leaves it behind the
 // active one.
 func (m *Manager) Add(w engine.WindowID, workspace, u string, foreground bool) engine.TabID {
-	id := m.create(m.taking(w, foreground), workspace, u == "")
+	return m.addAt(m.taking(w, foreground), workspace, u, foreground, false)
+}
+
+// addAt is Add in window w itself, first after the pinned tabs or last.
+func (m *Manager) addAt(w engine.WindowID, workspace, u string, foreground, first bool) engine.TabID {
+	id := m.create(w, workspace, u == "")
+	if win := m.windows[w]; first {
+		win.order = slices.Insert(win.order[:len(win.order)-1], m.pinnedIn(w), id)
+	}
 	m.shown(id, foreground)
 	if u != "" {
 		m.loadURL(id, u)

@@ -189,6 +189,8 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 	switch c.T {
 	case "ready":
 		m.heard[w] = true
+		// A shell that doesn't say has New Tab after the tabs.
+		m.tabs.NewTabsFirst(w, false)
 		m.without[w] = map[string]bool{}
 		for _, t := range c.Without {
 			m.without[w][t] = true
@@ -273,11 +275,11 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 			m.typed(c, func() {
 				switch {
 				case c.GroupWith != 0:
-					m.tabs.CreateWith(c.GroupWith, u, !c.Background)
+					m.tabs.NewTabWith(c.GroupWith, u, !c.Background)
 				case c.Workspace == nil:
-					m.tabs.Add(w, m.tabs.NewTabWorkspace(w), u, !c.Background)
+					m.tabs.NewTab(w, m.tabs.NewTabWorkspace(w), u, !c.Background)
 				default:
-					m.tabs.Add(w, *c.Workspace, u, !c.Background)
+					m.tabs.NewTab(w, *c.Workspace, u, !c.Background)
 				}
 			})
 		})
@@ -351,6 +353,9 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 		if c.Name == nil || !m.prefs.Set(*c.Name, c.Value) {
 			timeline.Warnf("shell: setPref: no pref %v", c.Name)
 		}
+	case "newTabsAt":
+		// Which end of its list the shell has New Tab at, where new tabs open.
+		m.tabs.NewTabsFirst(w, c.Text == "start")
 	case "setTabLayout":
 		m.SwitchTabLayout(c.Text)
 	case "setAddressBarPosition":

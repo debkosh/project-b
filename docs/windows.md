@@ -202,7 +202,9 @@ so an empty window has no job left.
 - **Standard:** New Tab (Cmd+T, the menu, the shell's buttons) switches to the window's new
   tab in the workspace shown, opening one when there is none, and shows the box on it. On
   the new tab already, it shows the box there. One rule: go to the new tab, then show the
-  box. The box no longer opens over the page that was showing.
+  box. The box no longer opens over the page that was showing. The new
+  tab it goes back to moves to where a new one would open, unless it is in a group (the owner's
+  rule of 2026-12-23, docs/shells.md, rule 38).
 - **A new tab may later hold an address:** the shell's own (a search page), the user's
   choice, or an extension's new tab page, asking the user first as Chrome does. None of
   these is built; drawn by the shell is the only kind for now. A page of the shell as the

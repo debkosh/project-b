@@ -255,6 +255,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `shown` | | The snapshot is drawn and the layout sent |
 | `layout` | `shell`, `controls`, `drag`, `tabs`, `viewW`, `viewH`, `frame` | The regions, the pages shown, and the band. Below. The SDK sends it |
 | `newTab` | `workspace`, optional: a workspace's id; or `groupWith`, a tab's id; optional `text`, `typed` and `background` | Opens a tab in this window and makes it active, in the workspace named, or without one in the active tab's, or the first in the list when the window has no tab. With `groupWith`, in that tab's workspace and group, starting a group of the two when it has none. With `text`, the tab goes there, an address or a search, and for one of our pages' addresses, such as `chrome://settings`, the window's tab of that page shows instead; with `background`, it opens behind the active tab, as a link opened in a new tab does; with `typed`, as `navigate` has it |
+| `newTabsAt` | `text`: `start` or `end` | Says which end of its list of tabs the shell has New Tab at, so where a new tab opens in this window (rule 38). A shell that doesn't say has it at the end; one says it each time it loads |
 | `createWorkspace` | `text`, `color` | Makes a workspace with that name and `#rrggbb` colour, at the end of the list |
 | `renameWorkspace` | `workspace`, `text` | Renames a workspace, by its id |
 | `openWorkspaceSettings` | | Opens Settings at Workspaces, as a held workspace chip's Workspace settings does |
@@ -619,10 +620,18 @@ it there; a phone shell may be left out of a rule for a desktop feature.
 37. **On a desktop, the active tab is whole in view in its list** whenever it becomes active,
     is moved, or the list is first drawn: a window restored, a switch of shell, a sidebar
     shown again. The list scrolls the least that shows it, at once, with no glide. A resize,
-    of the list or of a tab in it, keeps the active tab in view if it was in view. Nothing else scrolls the list, so a tab
-    that opens or closes elsewhere leaves it where someone scrolled it. `@/ui/tabInView.js`
-    does all of it, as a Svelte action or a Vue directive on the element that scrolls. A
-    phone's switcher and strip have their own ways.
+    of the list or of a tab in it, keeps the active tab in view if it was in view. Nothing
+    else scrolls the list, so a tab that opens or closes elsewhere leaves it where someone
+    scrolled it. `@/ui/tabInView.js` does all of it, as a Svelte action or a Vue directive on
+    the element that scrolls. A phone's switcher and strip have their own ways.
+38. **On a desktop, a new tab opens at the end of the list nearest New Tab** (the owner,
+    2026-12-23: "The new tab button location should dictate where the tab goes"): first, right
+    after the pinned tabs, where New Tab is over the tabs, and last where it is after them. The
+    shell says which with `newTabsAt`, and again as its layout changes; Go opens a new tab there
+    however it is asked for, by the button, a key, the menu, a command bar or a workspace's own
+    New Tab, and a new tab in a group goes at the same end of the group. A tab a page opens, a
+    restored one, a reopened one, a copy, a folder's bookmarks and an extension's go where
+    they always do.
 
 **The names a shell gives its basic controls.** Each is a button, or a menu item in a menu
 one of the shell's controls opens; a menu item's name may end with its key.
