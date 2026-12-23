@@ -124,7 +124,7 @@
             {/each}
             {#if here}<span>{bookmarksUnder(go.bookmarks, here)}</span>{/if}
           </h2>
-          <button type="button" class="all" onclick={() => send({ t: 'run', text: 'bookmarks.show' })}>All bookmarks ›</button>
+          <button type="button" onclick={() => send({ t: 'run', text: 'bookmarks.show' })}>All bookmarks ›</button>
         </div>
         {#if density === 'list' && few.length}
           <ul class="ui-new-tab-rows" role="list">

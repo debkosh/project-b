@@ -116,7 +116,7 @@ defineExpose({ openFirst: () => sites.value[0] && open(sites.value[0].url) });
           <span v-if="here">{{ bookmarksUnder(state.bookmarks, here) }}</span>
         </h2>
         <button v-if="here && openAll" type="button" :disabled="!urls.length" @click="openAll(here)">Open all in a group</button>
-        <button type="button" class="all" @click="send({ t: 'run', text: 'bookmarks.show' })">All bookmarks ›</button>
+        <button type="button" @click="send({ t: 'run', text: 'bookmarks.show' })">All bookmarks ›</button>
       </div>
       <ul v-if="density === 'list' && few.length" class="ui-new-tab-rows" role="list">
         <li v-for="e in few" :key="e.id">

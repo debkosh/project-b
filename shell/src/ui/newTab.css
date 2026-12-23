@@ -1,5 +1,5 @@
 /* The desktop new tab's sections (ui/newTab.js), as NewTabSections.vue and .svelte draw
-   them: fixed shapes in each density. Compact is 30px squares seven to a row; Tiles 56px;
+   them: fixed shapes in each density, their text one size and one weight. Compact is 30px squares seven to a row; Tiles 56px;
    List one-line rows. */
 .ui-new-tab {
   --cell: 74px;
@@ -17,10 +17,6 @@
   --cell: 88px;
   --mark: 56px;
   font-size: calc(13rem / 16);
-}
-
-.ui-new-tab.tiles .ui-new-tab-name {
-  font-size: inherit;
 }
 
 .ui-new-tab.list {
@@ -44,7 +40,7 @@
   align-items: baseline;
   gap: 4px;
   font-size: inherit;
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .ui-new-tab-heading button {
@@ -66,13 +62,8 @@
   cursor: default;
 }
 
-.ui-new-tab-heading .all {
-  color: var(--accent);
-}
-
 .ui-new-tab-heading .here {
   color: var(--text);
-  font-weight: 600;
 }
 
 .ui-new-tab-tiles {
@@ -128,7 +119,6 @@
 
 .ui-new-tab-name {
   max-width: var(--cell);
-  font-size: calc(11rem / 16);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -195,7 +185,6 @@
   flex: 1;
   min-width: 0;
   max-width: none;
-  font-size: inherit;
 }
 
 .ui-new-tab-row .host {

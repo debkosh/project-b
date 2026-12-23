@@ -468,6 +468,9 @@ has little room. A phone shows as much page as it can.
 - **The desktop's new tab has the phone's sections** under its search: Frequently visited,
   one row of seven; Recently closed, one folded line; Bookmarks, two rows at most; all in
   the density chosen, with the same fixed shapes.
+- **A new tab's text is one size and one weight,** 400: 12px on the desktop (13px in Tiles),
+  13px on a phone, headings the same in `--muted`. A phone's names under tiles are 12px, so
+  five fit a row.
 - **No shell opens a new tab on a blank page.** Fox, Minimal and Terminal show the same
   sections in their own look; Terminal's as monospace text, each line numbered so 1 to 9
   open it, and / to search. Curve keeps its command bar on top of them.

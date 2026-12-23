@@ -137,7 +137,7 @@ h2 {
   margin: 0;
   color: var(--muted);
   font-size: calc(13rem / 16);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .link {
