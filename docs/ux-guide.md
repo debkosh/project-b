@@ -94,6 +94,11 @@ guide has the rules every feature follows.
 - **A panel from a button in the address field** (the star's, the key's) hangs from that
   button, at the star panel's width and padding. Enter saves; Escape or a press outside closes
   it. [bookmark-folders.md](bookmark-folders.md#what-the-person-sees).
+- **A panel's text is one size and one weight under its title.** The title is 14px at 600
+  (15px on a phone); everything else is 13px at 400 (14px on a phone), and what isn't picked
+  is in --muted, not smaller or bolder. No words where the control already says it: a picture
+  to choose has no name under it, only a tooltip and an accessible name. Agreed 2026-12-23
+  on the Background panel, which had too much text in too many weights.
 - **One primary, on the right.** A choice of Save, Not now and Never has Save filled, Not now
   beside it, and Never as a quiet text button at the left.
 - **Danger is red at the last step only:** "Clear all site data…" is an outlined button; the
