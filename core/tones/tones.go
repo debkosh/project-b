@@ -83,6 +83,12 @@ func For(picked string, dark bool) Palette {
 // Neutral is the family's greys and ink (debkosh.com's assets/css/tokens.css), without an
 // accent: what the window paints itself with, whatever is picked. Its fg-3 and fg-4 carry no text: they read below 4.5:1 (docs/design-system.md).
 func Neutral(dark bool) Palette {
+	p := greys(dark)
+	onScene(p, dark)
+	return p
+}
+
+func greys(dark bool) Palette {
 	if dark {
 		return Palette{
 			"--frame":       "#0a0a0a",
@@ -117,6 +123,28 @@ func Neutral(dark bool) Palette {
 		"--danger":      danger[false],
 		"--on-danger":   "#ffffff",
 	}
+}
+
+// The colour hardest to read over in any of the new tab's scenes (docs/wallpapers.md): the
+// darkest in light, the brightest in dark. core/background's test holds them to the scenes.
+var worst = map[bool]string{false: "#e24282", true: "#e8d2b0"}
+
+var wcag2 = gulal.New(gulal.Options{Contrast: "wcag2"})
+
+// onScene adds the tokens of the card the new tab sits on over a scene: the card, the surface
+// a little see-through; its muted words, in dark nearer the text's colour, as muted reads at
+// 2.6:1 over a bright sunset; and its icons, moved toward the text's only as far as 3:1 needs.
+func onScene(p Palette, dark bool) {
+	const part = 0.82
+	muted, icon := p["--muted"], p["--icon"]
+	if dark {
+		muted = washed(muted, p["--text"], 0.7)
+	}
+	card := washed(worst[dark], p["--surface"], part)
+	for to := 0.05; to <= 1 && wcag2.Contrast(icon, card) < 3.05; to += 0.05 {
+		icon = washed(p["--icon"], p["--text"], to)
+	}
+	p["--scene-card"], p["--scene-muted"], p["--scene-icon"] = rgba(p["--surface"], part), muted, icon
 }
 
 // on is gulal for colours on one of our backgrounds, light or dark, its labels white or the ink.
