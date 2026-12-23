@@ -55,6 +55,9 @@ func TestArcsSpacesComeOver(t *testing.T) {
 				s.spaces = append(s.spaces, w.Name+" "+w.Color)
 			}
 			for _, x := range p.r.a.Pins.List() {
+				if x.Named != (x.Title == "News") {
+					t.Errorf("%q named by the person: %v", x.Title, x.Named)
+				}
 				at := names[x.Workspace]
 				if x.Folder != "" {
 					at = in[x.Folder]

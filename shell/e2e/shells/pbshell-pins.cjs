@@ -1,6 +1,6 @@
 // The standard shell's pinned tabs, on the mock engine: Go's pins first in the sidebar and
 // in the strip on top, with a rule after them; Pin Tab and Unpin Tab in a tab's menu, off
-// on a tab with nothing in it; a pin whose tab closed stays, muted, and opens its tab
+// on a tab with nothing in it; a pin whose tab closed stays and opens its tab
 // again; its × unpins it. Light and dark, both layouts, shot for the eye.
 // Run: node shell/e2e/shells/standard-pins.cjs   (from the repo root, after `npm run build`
 // in shell/)
@@ -31,7 +31,7 @@ const sites = ['docs.example.com', 'mail.example.com', 'news.example.org'];
   const tabRow = (id) => ui.locator(`.sidebar [role=tab][data-tab="${id}"]`);
   const tabMenu = ui.locator('.ui-context-menu').first();
   const item = (name) => tabMenu.getByRole('menuitem', { name, exact: true });
-  const order = () => w.shell().evaluate(() => [...document.querySelectorAll('.sidebar .tabs > *')].map((e) => (e.dataset.pin ? 'pin' : e.dataset.tab ? +e.dataset.tab : e.getAttribute('role'))));
+  const order = () => w.shell().evaluate(() => [...document.querySelectorAll('.sidebar .tabs > *')].map((e) => (e.dataset.tab ? +e.dataset.tab : e.dataset.pin ? 'pin' : e.getAttribute('role'))));
 
   // Pin Tab from the tab's menu: the last tab moves to the top, with a rule under it.
   await tabRow(ids[2]).click({ button: 'right' });
@@ -62,11 +62,11 @@ const sites = ['docs.example.com', 'mail.example.com', 'news.example.org'];
   await fire('menu', 'view.tabsSide');
   await until(async () => (await tabs.count()) === sites.length);
 
-  // Closing a pinned tab keeps its pin, muted; a press opens its tab again.
+  // Closing a pinned tab keeps its pin; a press opens its tab again.
   await tabRow(ids[2]).hover();
   await tabRow(ids[2]).locator('.close').click();
   const closed = ui.locator('.sidebar .pin-closed');
-  check('closing a pinned tab keeps its pin, muted, with no tab', await until(async () => (await closed.count()) === 1 && (await tabs.count()) === 2));
+  check('closing a pinned tab keeps its pin, with no tab', await until(async () => (await closed.count()) === 1 && (await tabs.count()) === 2));
   check('the pin keeps the tab\'s title', (await closed.innerText()).includes('news.example.org'), await closed.innerText());
   await settle(page);
   await page.screenshot({ path: path.join(lib.out, 'standard-pins-closed.png') });

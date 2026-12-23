@@ -156,6 +156,9 @@ func (im *importer) addPins(ws, in string, rows []browserdata.Bookmark, got *bro
 		}
 		here[b.URL] = true
 		p := im.a.Pins.Add(ws, b.URL, b.Title, "")
+		if b.Named {
+			im.a.Pins.Rename(p.ID, b.Title)
+		}
 		if in != "" {
 			im.a.Pins.Move(p.ID, in, "")
 		}
