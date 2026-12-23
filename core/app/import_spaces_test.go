@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -84,8 +85,23 @@ func TestArcsSpacesComeOver(t *testing.T) {
 		t.Errorf("again: %+v", again)
 	}
 
+	// Renamed here, a Space is still known.
+	p.r.e.Post(func() { p.r.a.Workspaces.SetName("", "House") })
+	if got := p.bring(key, "spaces")["spaces"]; !strings.Contains(string(got), `"spaces":["House","Work"]`) {
+		t.Errorf("renamed, then again: %s", got)
+	}
+
 	p.bring(arc[1]["key"].(string), "spaces")
 	if s := now(); len(s.spaces) != 3 || s.spaces[2][:8] != "Space 1 " || len(s.favorites["Space 1"]) != 1 {
 		t.Errorf("with Studio: %q, %v", s.spaces, s.favorites)
 	}
+	// One Arc profile's Spaces share sign-ins; the other's have their own.
+	p.r.e.Post(func() {
+		ws := p.r.a.Workspaces
+		l := ws.List()
+		if ws.StorageOf(l[0].ID) != ws.StorageOf(l[1].ID) || ws.StorageOf(l[2].ID) != l[2].ID || len(ws.SharesWith(l[2].ID)) != 0 {
+			t.Errorf("the storage: %+v", l)
+		}
+	})
+	p.r.e.Settle()
 }

@@ -226,7 +226,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
   `ready` or `failed`.
 - `keys` is the key each action shows, by action id, written as the keymap writes it
   (`Cmd+T`); `@/keys.js` and `keyLabel` show it as the menus do.
-- `workspaces` is each workspace's `{id, name, color, tones}`, in the user's order, one at least. `color`, as a group's, is one of the seven hues in whole degrees (`"181"`), drawn as `tones.hues` says, or a picked `#rrggbb` ([design-system.md](design-system.md#colour)); `tones` is its colour's, as `windowColor` carries the frame's, a hue filled at gulal's middle.
+- `workspaces` is each workspace's `{id, name, color, tones}`, in the user's order, one at least. `color`, as a group's, is one of the seven hues in whole degrees (`"181"`), drawn as `tones.hues` says, or a picked `#rrggbb` ([design-system.md](design-system.md#colour)); `tones` is its colour's, as `windowColor` carries the frame's, a hue filled at gulal's middle. `sharesWith`, on the Spaces brought from one Arc profile, is the ids of the workspaces it shares cookies and site data with: a tab can move between those as it is.
   Main, the profile's own storage, has the id `""`. A tab's `workspace` is its workspace's
   id. Every shell and the settings page hear the list again whenever it changes, whoever
   changed it. The workspace messages are the settings page's, and keep its rules: a name

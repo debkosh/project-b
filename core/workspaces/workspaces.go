@@ -28,6 +28,12 @@ type Workspace struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	Color string `json:"color"` // the dot on its tabs: "#rrggbb" or a hue (tones.Kept).
+	// Storage is whose cookies and site storage its tabs use when not its own: "main" for
+	// the profile's own, else an id Go made.
+	Storage string `json:"storage,omitempty"`
+	// From is what an import brought it from, "" for one made here: browser, profile and
+	// Space, so the same one brought again is known whatever its name is now.
+	From string `json:"from,omitempty"`
 }
 
 // file is workspaces.json.
@@ -174,6 +180,68 @@ func (m *Manager) Delete(id string) error {
 		return errors.New("a profile keeps one workspace at least")
 	}
 	m.list = slices.Delete(m.list, i, i+1)
+	m.changed()
+	return nil
+}
+
+// StorageOf is the engine's name for the storage a workspace's tabs use.
+func (m *Manager) StorageOf(id string) string {
+	i, err := m.index(id)
+	switch {
+	case err != nil || m.list[i].Storage == "":
+		return id
+	case m.list[i].Storage == "main":
+		return ""
+	}
+	return m.list[i].Storage
+}
+
+// In is the workspace of a tab in a storage: near, its opener's, when that uses it, else
+// the first in the list that does.
+func (m *Manager) In(storage, near string) string {
+	if m.Has(near) && m.StorageOf(near) == storage {
+		return near
+	}
+	for _, w := range m.list {
+		if m.StorageOf(w.ID) == storage {
+			return w.ID
+		}
+	}
+	return storage
+}
+
+// SharesWith is the other workspaces whose tabs use the storage id's do, by id.
+func (m *Manager) SharesWith(id string) []string {
+	var out []string
+	for _, w := range m.list {
+		if w.ID != id && m.StorageOf(w.ID) == m.StorageOf(id) {
+			out = append(out, w.ID)
+		}
+	}
+	return out
+}
+
+// SetFrom keeps what an import brought a workspace from.
+func (m *Manager) SetFrom(id, from string) error {
+	i, err := m.index(id)
+	if err != nil {
+		return err
+	}
+	m.list[i].From = from
+	m.changed()
+	return nil
+}
+
+// Share makes id's tabs use the storage with's do. For a workspace just made: a tab keeps
+// the storage it was made in.
+func (m *Manager) Share(id, with string) error {
+	i, err := m.index(id)
+	if err != nil {
+		return err
+	}
+	if m.list[i].Storage = m.StorageOf(with); m.list[i].Storage == "" {
+		m.list[i].Storage = "main"
+	}
 	m.changed()
 	return nil
 }

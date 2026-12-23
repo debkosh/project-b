@@ -82,9 +82,10 @@ const work = "0a1b2c3d"
 // list is a profile's list of workspaces, by their ids.
 type list []string
 
-func (l *list) First() string      { return (*l)[0] }
-func (l *list) Has(id string) bool { return slices.Contains(*l, id) }
-func (l *list) remove(id string)   { *l = slices.DeleteFunc(*l, func(x string) bool { return x == id }) }
+func (l *list) First() string              { return (*l)[0] }
+func (l *list) StorageOf(id string) string { return id }
+func (l *list) Has(id string) bool         { return slices.Contains(*l, id) }
+func (l *list) remove(id string)           { *l = slices.DeleteFunc(*l, func(x string) bool { return x == id }) }
 
 // pinList is a profile's pins, by their ids, in their order.
 type pinList []string

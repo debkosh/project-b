@@ -22,7 +22,7 @@ func TestArcSidebar(t *testing.T) {
 	want := []Sidebar{{
 		Favorites: []Bookmark{{Title: "Mail", URL: "https://mail.example.com/"}, {Title: "Calendar", URL: "https://calendar.example.com/"}},
 		Spaces: []Space{{
-			Name: "Home", Emoji: "🏡", Color: "#3399ff",
+			ID: "S1", Name: "Home", Emoji: "🏡", Color: "#3399ff",
 			Pinned: []Bookmark{
 				{Title: "News", URL: "https://news.example.org/"},
 				{Title: "Trips", Children: []Bookmark{
@@ -32,13 +32,14 @@ func TestArcSidebar(t *testing.T) {
 			},
 			Open: []Bookmark{{Title: "Left", URL: "https://example.com/left"}, {Title: "Right", URL: "https://example.com/right"}, {Title: "Recipe", URL: "https://example.com/recipe"}},
 		}, {
-			Name: "Work", Color: "#ff6600",
+			ID: "S2", Name: "Work", Color: "#ff6600",
 			Pinned: []Bookmark{{Title: "Tracker", URL: "https://tracker.example.com/"}},
 		}},
 		Skipped: 2, // the Easel and Arc's own settings page
 	}, {
 		Favorites: []Bookmark{{Title: "Chat", URL: "https://chat.example.net/"}},
 		Spaces: []Space{{
+			ID:     "S3",
 			Pinned: []Bookmark{{Title: "Studio", URL: "https://studio.example.net/"}},
 			Open:   []Bookmark{{Title: "Draft", URL: "https://example.net/draft"}},
 		}},

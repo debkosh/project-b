@@ -260,11 +260,11 @@ func (w *webApps) installed(q *installQuestion, app webapps.App, became launcher
 	}
 }
 
-// BadgeSet keeps the count a site set on its app's icon: the apps of its workspace that the
+// BadgeSet keeps the count a site set on its app's icon: the apps in its storage that the
 // page, or the service worker, is of. A site that isn't installed has no icon to badge.
 func (a *App) BadgeSet(b engine.Badge) {
 	for _, app := range a.WebApps.List() {
-		if app.Workspace == b.Workspace && (b.Worker && app.Under(b.URL) || !b.Worker && app.Has(b.URL)) {
+		if a.Workspaces.StorageOf(app.Workspace) == b.Workspace && (b.Worker && app.Under(b.URL) || !b.Worker && app.Has(b.URL)) {
 			a.WebApps.setBadge(app.ID, b.Count)
 		}
 	}
