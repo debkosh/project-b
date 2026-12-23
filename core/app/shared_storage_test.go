@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"fmt"
 	"testing"
 
 	"projectb/engine"
@@ -56,4 +57,44 @@ func TestWorkspacesShareStorage(t *testing.T) {
 		}
 	})
 	r.e.Settle()
+}
+
+// A link opened from its menu, in a new tab or in a workspace that shares, gets the storage
+// they share, not one of the workspace's own, where it would be signed out.
+func TestALinkOpensInTheSharedStorage(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.visit("https://a.test/")
+	r.show(1)
+	var work workspaces.Workspace
+	r.onMain(func() {
+		work, _ = r.a.Workspaces.Create("Work", "0")
+		if err := r.a.Workspaces.Share(work.ID, ""); err != nil {
+			t.Error(err)
+		}
+	})
+	opens := func(from engine.TabID, link, item string) engine.TabID {
+		t.Helper()
+		r.choose(r.rightClick(`{"link":"`+link+`"}`), item)
+		r.e.Settle()
+		var id engine.TabID
+		r.onMain(func() {
+			for _, tab := range r.a.Tabs.All() {
+				if tab.URL == link {
+					id = tab.ID
+					if tab.Workspace != work.ID || r.e.Workspace(id) != "" {
+						t.Errorf("%s from tab %d opened in workspace %q, storage %q; want Work's, sharing Main's", item, from, tab.Workspace, r.e.Workspace(id))
+					}
+				}
+			}
+		})
+		if id == 0 {
+			t.Fatalf("%s opened no tab", item)
+		}
+		return id
+	}
+	b := opens(1, "https://b.test/", "link.workspace."+work.ID)
+	r.shell(fmt.Sprintf(`{"t":"activateTab","id":%d}`, b))
+	r.show(float64(b))
+	opens(b, "https://c.test/", "link.newTab")
 }
