@@ -52,16 +52,17 @@ def marks(entries):
     return out
 
 
-def spans(entries):
+def spans(entries, early=0):
     """Every finished span: its name, begin, end and dur in nanoseconds, and stages, the
-    marks between its two ends as name to nanoseconds after the begin."""
+    marks between its two ends as name to nanoseconds after the begin. A mark up to `early`
+    nanoseconds before the begin counts too, as a negative stage."""
     by_time = sorted(entries, key=lambda e: e["t"])
     out = []
     for end in (e for e in by_time if e["kind"] == "end"):
         begin = end["t"] - end["dur"]
         stages = {}
         for e in by_time:
-            if e["kind"] == "mark" and begin <= e["t"] <= end["t"]:
+            if e["kind"] == "mark" and begin - early <= e["t"] <= end["t"]:
                 stages.setdefault(e["name"], e["t"] - begin)
         out.append({"name": end["name"], "begin": begin, "end": end["t"], "dur": end["dur"], "stages": stages})
     return out
