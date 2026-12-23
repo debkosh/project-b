@@ -537,7 +537,7 @@
   }
 
   .row.link .name {
-    color: var(--icon);
+    color: var(--muted);
   }
 
   /* Compact's: five to a row, each a fixed 30px square over a one-line name. */
@@ -595,13 +595,16 @@
     padding: 0 4px;
     border: 0;
     background: none;
-    color: var(--icon);
+    color: var(--muted);
     font: inherit;
+  }
+
+  .dots {
+    color: var(--icon);
   }
 
   .crumb {
     min-width: 0;
-    color: var(--icon);
   }
 
   .path {
