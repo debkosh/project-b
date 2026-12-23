@@ -206,6 +206,14 @@ def main():
         one("typed", type_in, "typed")
         one("call", call, "call")
         one("sound", sound, "playing")
+
+        def muted(t):
+            sound(t)
+            time.sleep(1)
+            app.cmd("mutetab", t)
+            time.sleep(4)  # Past the two seconds content keeps a stopped sound as playing.
+
+        one("muted", muted, "playing")
     finally:
         app.close()
         if a.out:

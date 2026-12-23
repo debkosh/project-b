@@ -543,12 +543,15 @@ void Run(const std::string& line) {
                   "{\"shell\":%d,\"page\":%d}",
                   Current()->shell->contents()->GetPrimaryMainFrame()->GetProcess()->GetProcess().Pid(),
                   Focused()->contents()->GetPrimaryMainFrame()->GetProcess()->GetProcess().Pid()));
-  } else if (cmd == "awake" || cmd == "sleeptab") {
+  } else if (cmd == "awake" || cmd == "sleeptab" || cmd == "mutetab") {
     // "awake <tab>" says what keeps a tab awake; "sleeptab <tab>" puts it to sleep whatever
-    // that is, and says whether content did.
+    // that is, and says whether content did; "mutetab <tab>" mutes it, as a person does.
     PageTab* tab = Engine::Get()->tab(number(2));
     if (!tab) {
       Reply(id, "ERR no tab");
+    } else if (cmd == "mutetab") {
+      tab->contents()->SetAudioMuted(true);
+      Reply(id, "ok");
     } else if (cmd == "awake") {
       base::ListValue why;
       for (const std::string& reason : AwakeReasons(tab->contents())) {
