@@ -422,6 +422,7 @@ const stopServer = lib.stop;
   check('and reads as a new tab: no address, titled New Tab', (await bar.inputValue()) === '' && (await activeRow.innerText()).startsWith('New Tab'), await activeRow.innerText());
   check('no page shows under the box: the window shows neither tab\'s page', await until(async () => (await regions()).visible.length === 0), JSON.stringify((await regions()).visible));
   check('and the page area is the shell\'s', await until(async () => (await regions({ x: 600, y: 400 })).hit === 'shell'));
+  await lib.toEnd();
   check('back and reload follow the new, empty tab', (await back.isDisabled()) && (await reload.isDisabled()));
   await visit('https://example.net/', 'https://example.net/');
   check('each tab keeps its own title', JSON.stringify(await rowTitles()) === JSON.stringify(['Mock example.org', 'Mock example.net']), JSON.stringify(await rowTitles()));
@@ -495,6 +496,7 @@ const stopServer = lib.stop;
   await shortcut('newTab');
   check('Cmd+T opens a new tab with the command box on it', await until(async () => (await ui.locator('.command-box').count()) === 1 && (await rows.count()) === 3));
   check('a new tab has an empty address field', (await bar.inputValue()) === '');
+  await lib.toEnd();
 
   // Close with the button on the row.
   await hover(rows.nth(1));
@@ -807,6 +809,7 @@ const stopServer = lib.stop;
   await fetch(`${base}/mock/fire`, { method: 'POST', body: new URLSearchParams({ kind: 'menu', value: 'workspaces:0a1b2c3d' }) });
   const sideRows = ui.locator('nav [role=tab]');
   await until(async () => (await sideRows.count()) === 2);
+  await lib.toEnd();
   const dotColor = (row) => row.locator('.workspace').evaluate((e) => getComputedStyle(e).backgroundColor);
   check('a tab in a workspace shows a dot in its colour, with the tabs on the side',
     (await sideRows.nth(1).locator('.workspace').count()) === 1 && (await dotColor(sideRows.nth(1))) === 'rgb(91, 127, 214)' &&
@@ -825,7 +828,7 @@ const stopServer = lib.stop;
   await ui.locator('nav').waitFor();
   await makeTab();
   check('New Tab from a tab in a workspace opens in it',
-    await until(async () => (await sideRows.count()) === 3 && (await sideRows.nth(2).locator('.workspace').getAttribute('aria-label')) === 'In Work'));
+    await until(async () => (await sideRows.count()) === 3 && (await sideRows.first().locator('.workspace').getAttribute('aria-label')) === 'In Work'));
 
   check('no page errors', errors.length === 0, errors.join(' | '));
   await browser.close();

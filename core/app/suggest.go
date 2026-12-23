@@ -154,7 +154,7 @@ func (a *App) suggestShellPart(e engine.Engine) shell.Part {
 					switch {
 					case c.Row.URL == "":
 					case c.NewTab && c.Workspace != nil && a.Tabs.PageOf(c.Row.URL) == "":
-						a.Tabs.Add(w, *c.Workspace, c.Row.URL, true)
+						a.Tabs.NewTab(w, *c.Workspace, c.Row.URL, true)
 					case c.NewTab || active == 0:
 						// Where New Tab opens one: the active tab's workspace, or for a tab of
 						// ours the one it was opened from, or the first when that is gone or the

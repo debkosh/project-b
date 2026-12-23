@@ -211,3 +211,38 @@ func TestMoveGroupMovesItsTabsTogetherAndSplitsNoOtherGroup(t *testing.T) {
 		t.Fatalf("onto itself: %v", order())
 	}
 }
+
+// Where New Tab is at the group's start, a new tab in it is its first, and the group stays
+// where it is among the window's tabs.
+func TestANewTabInAGroupIsFirstWhereNewTabIs(t *testing.T) {
+	m := oneWindow(&fakeEngine{})
+	a, b, c, d := m.Create(1), m.Create(1), m.Create(1), m.Create(1)
+	g := m.CreateGroup([]engine.TabID{b, c}, "", "")
+	m.NewTabsFirst(1, true)
+	n := m.NewTabWith(c, "", true)
+	if got := groupTabs(m, 1); !slices.Equal(got[0], []engine.TabID{n, b, c}) {
+		t.Fatalf("group %v, want the new tab first", got)
+	}
+	if x, _ := m.Get(n); x.Group != g || m.ActiveIn(1) != n {
+		t.Fatalf("the new tab is %+v, active %d", x, m.ActiveIn(1))
+	}
+	if got := order(m, 1); !slices.Equal(got, []engine.TabID{a, b, c, d, n}) {
+		t.Fatalf("the window's order %v: the group moved", got)
+	}
+	// Beside a tab in no group: the two make one, the new tab first.
+	p := m.NewTabWith(d, "", true)
+	if got := groupTabs(m, 1); len(got) != 2 || !slices.Equal(got[1], []engine.TabID{p, d}) {
+		t.Fatalf("groups %v", got)
+	}
+	// A folder's bookmarks, opened with their first, keep their order.
+	x1 := m.Add(1, "", "https://one.test/", true)
+	x2 := m.CreateWith(x1, "https://two.test/", false)
+	if got := groupTabs(m, 1); len(got) != 3 || !slices.Equal(got[2], []engine.TabID{x1, x2}) || order(m, 1)[len(m.AllIn(1))-1] != x2 {
+		t.Fatalf("groups %v, order %v", got, order(m, 1))
+	}
+	m.NewTabsFirst(1, false)
+	q := m.NewTabWith(b, "", true)
+	if got := groupTabs(m, 1); !slices.Equal(got[0], []engine.TabID{n, b, c, q}) {
+		t.Fatalf("group %v, want the new tab last again", got)
+	}
+}

@@ -44,6 +44,30 @@ const many = 25;
   let at = await activate(ids[14]);
   check('on the side, a tab in a folded group, made active, is whole in view', at.whole && at.scroll > 0, JSON.stringify(at));
 
+  // New Tab goes back to a new tab the window has, one with nothing in it, and brings it to
+  // where a new one opens, the top; one in a group stays where it is.
+  await send({ t: 'newTab' });
+  await until(async () => (await regions()).tabs.length === many + 1);
+  const blank = (await regions()).active;
+  const at0 = async () => (await regions()).tabs.findIndex((t) => t.id === blank);
+  check('on the side, a new tab opens first', (await at0()) === 0, String(await at0()));
+  await send({ t: 'moveTab', id: blank, index: 8 });
+  await until(async () => (await at0()) === 8);
+  await activate(last);
+  await lib.scrollTabs(w, last, true);
+  await ui.locator('.sidebar .new-tab').click();
+  check('New Tab brings back the empty tab from the middle of the list, first, active and in view',
+    await until(async () => (await regions()).active === blank && (await at0()) === 0 && (await regions()).tabs.length === many + 1) && (await place(blank)).whole, JSON.stringify({ at: await at0(), place: await place(blank) }));
+  await send({ t: 'moveTab', id: blank, index: 8 });
+  await until(async () => (await at0()) === 8);
+  await send({ t: 'createGroup', ids: [blank] });
+  await until(async () => (await regions()).tabs.find((t) => t.id === blank)?.group);
+  await activate(last);
+  await ui.locator('.sidebar .new-tab').click();
+  check('and one in a group stays in it, where it is', await until(async () => (await regions()).active === blank) && (await at0()) === 8 && !!(await regions()).tabs.find((t) => t.id === blank).group, String(await at0()));
+  await lib.closeTab(blank);
+  await until(async () => (await regions()).tabs.length === many);
+
   // The sidebar opened again shows the active tab, wherever its list was.
   await activate(last);
   await lib.scrollTabs(w, last);

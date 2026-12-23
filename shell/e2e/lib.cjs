@@ -149,6 +149,15 @@ lib.scrollTabs = (w, id, end = false) => w.shell().evaluate(([id, end]) => {
   }
 }, [id, end]);
 
+// toEnd moves the active tab, one just opened first in a side list, after the rest, for a test
+// that wants its tabs in the order it opens them. Where a new tab goes is rule 38's.
+lib.toEnd = async () => {
+  const { tabs, active } = await lib.regions();
+  if (tabs.at(-1).id === active) return;
+  await fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify({ t: 'moveTab', id: active, index: tabs.length - 1 }) });
+  await lib.until(async () => (await lib.regions()).tabs.at(-1).id === active);
+};
+
 // closeTab closes a tab as a shell asks for it.
 lib.closeTab = (id, { window = 1 } = {}) =>
   fetch(`${lib.base}/shell/send?window=${window}`, { method: 'POST', body: JSON.stringify({ t: 'closeTab', id }) });
