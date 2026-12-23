@@ -46,6 +46,7 @@ const rules = {
   35: 'On a desktop, a sign-in that went through brings a control named Save password, with a dialog named Save password? open: the username in a text box named Username, Save, Not now and Never for this site, and no password; Save saves the login, and both go',
   36: 'On a desktop, a site with saved logins shows a control in the address area named "N saved passwords for this site", whose press opens a dialog named Passwords for the site, as the shell\'s own area over the page, with a row per login by its username and no password, and Manage passwords…, which opens Settings',
   32: 'A page that failed to load, has a bad certificate or is a dangerous site\'s is covered by an alert with Go\'s sentence and its actions as buttons; Try again loads it again, Turn off HTTP/3 for this site on a QUIC failure does so and loads it again, Go back leaves a dangerous site, and Open anyway opens it, a dangerous one with a control named Dangerous · Site settings, or, in a shell with no site control yet, an address field named Dangerous; a site with only http brings Go\'s http alert, Go back first, and Continue to site opens it over http, its site panel then saying it is Allowed without HTTPS until a day, with Remove, which forgets it',
+  37: 'On a desktop, the active tab is whole in view in its list whenever it becomes active, is moved, or the list is first drawn; a resize keeps it in view if it was; nothing else scrolls the list',
 };
 
 // The desktop shells that don't draw the right-click menu yet, and who brings it to each
@@ -1305,6 +1306,93 @@ const noNoticeYet = {
       } catch (e) {
         rule(21, 'its checks ran to their end', false, e.message.split('\n')[0]);
       }
+    }
+
+    // 37. More tabs than the list has room for, in a small window, with the tabs on the side
+    // and on top: a shell with one layout is checked in it twice.
+    if (ready && !shell.phone) {
+      const say = (m) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify(m) });
+      const place = async (tab) => {
+        await settle(page);
+        return lib.tabPlace(w, tab);
+      };
+      const activate = async (tab) => {
+        await say({ t: 'activateTab', id: tab });
+        await until(async () => (await drawn()).find((t) => t.tab === tab)?.selected === 'true');
+        return place(tab);
+      };
+      const before = (await regions()).tabs.map((t) => t.id);
+      const many = 24;
+      try {
+        await page.setViewportSize({ width: 760, height: 420 });
+        for (const [layout, action] of [['on the side', 'view.tabsSide'], ['on top', 'view.tabsTop']]) {
+          const is = (name, ok, at) => rule(37, `tabs ${layout}: ${name}`, ok, JSON.stringify(at));
+          await fire('menu', action);
+          await until(up);
+          while ((await regions()).tabs.length < many) {
+            const n = (await regions()).tabs.length;
+            await openTab();
+            await tabCount(n + 1);
+          }
+          const ids = (await regions()).tabs.map((t) => t.id);
+          const last = ids[many - 1];
+          let at = await activate(last);
+          is('the last of 24 tabs, made active, is whole in view, in a list that scrolls', at.whole && at.scroll > 0, at);
+          at = await activate(ids[0]);
+          is('and the first', at.whole && at.scroll !== null, at);
+          at = await activate(ids[12]);
+          is('one in the middle, by the least scroll: at an edge of the list, not its centre', at.whole && at.scroll > 0 && at.edge <= 2, at);
+          await openTab();
+          await tabCount(many + 1);
+          const made = (await regions()).active;
+          at = await place(made);
+          is('a new tab', at.whole && at.scroll !== null, at);
+
+          // Scrolled away from by hand, it stays away until another tab is active.
+          await activate(last);
+          await lib.scrollTabs(w, last);
+          at = await place(last);
+          is('scrolled to its start by hand, the list stays there', !at.whole && at.scroll === 0, at);
+          await lib.closeTab(made);
+          await tabCount(many);
+          at = await place(last);
+          is('a tab closed elsewhere doesn\'t scroll it', !at.whole && at.scroll === 0, at);
+          await say({ t: 'moveTab', id: ids[2], index: 4 });
+          await until(async () => (await regions()).tabs[2].id !== ids[2]);
+          at = await place(last);
+          is('nor does another tab moved', !at.whole && at.scroll === 0, at);
+          await page.setViewportSize({ width: 720, height: 390 });
+          at = await place(last);
+          is('nor a resize, with the active tab out of view', !at.whole && at.scroll === 0, at);
+          at = await activate(ids[1]);
+          is('nor another tab made active that shows already', at.whole && at.scroll === 0, at);
+          await page.setViewportSize({ width: 760, height: 420 });
+          await activate(last);
+          await page.setViewportSize({ width: 720, height: 390 });
+          at = await place(last);
+          is('a resize keeps the active tab in view when it was', at.whole && at.scroll > 0, at);
+          await page.setViewportSize({ width: 760, height: 420 });
+
+          await say({ t: 'moveTab', id: last, index: 0 });
+          await until(async () => (await regions()).tabs[0].id === last);
+          at = await place(last);
+          is('moved to the start, the active tab is in view there', at.whole && at.scroll !== null, at);
+          await say({ t: 'moveTab', id: last, index: many - 1 });
+          await until(async () => (await regions()).tabs[many - 1].id === last);
+          at = await place(last);
+          is('and back at the end', at.whole && at.scroll > 0, at);
+          await w.shell().evaluate(() => { window.beforeReload = true; location.reload(); });
+          await until(async () => (await w.shell()?.evaluate(() => !window.beforeReload).catch(() => false)) && up(), 10000);
+          at = await place(last);
+          is('and as the list is first drawn', at.whole && at.scroll > 0, at);
+        }
+      } catch (e) {
+        rule(37, 'its checks ran to their end', false, e.message.split('\n')[0]);
+      }
+      await fire('menu', 'view.tabsSide');
+      for (const t of (await regions()).tabs) if (!before.includes(t.id)) await lib.closeTab(t.id);
+      await page.setViewportSize({ width: 1100, height: 700 });
+      await until(async () => (await regions()).window.W === 1100 && (await tabCount(before.length)) && (await up()));
     }
 
     // 19. One of our tabs: the settings tab, with its title where the address goes, no

@@ -112,6 +112,43 @@ lib.regions = async ({ window = 1, x, y } = {}) => {
   return (await fetch(`${lib.base}/mock/regions?${q}`)).json();
 };
 
+// tabPlace is where the shell of window w draws tab id in its list: whether the row is whole
+// in view, inside the list that scrolls it and the window; how far the list is scrolled,
+// null when none scrolls; and how far the row is from the list's nearer edge, as the least
+// scroll leaves it at one. The row is what the list holds, which may draw several tabs in
+// one, as Terminal's chips do.
+lib.tabPlace = (w, id) => w.shell().evaluate((id) => {
+  const tab = [...document.querySelectorAll(`[role=tab][data-tab="${id}"]`)].find((el) => el.checkVisibility());
+  if (!tab) return { whole: false, why: 'not drawn' };
+  const scrolls = (el) => {
+    const s = getComputedStyle(el);
+    return (/auto|scroll/.test(s.overflowX) && el.scrollWidth > el.clientWidth) || (/auto|scroll/.test(s.overflowY) && el.scrollHeight > el.clientHeight);
+  };
+  let row = tab;
+  while (row.parentElement && !scrolls(row.parentElement)) row = row.parentElement;
+  const list = row.parentElement;
+  if (!list) row = tab;
+  const r = row.getBoundingClientRect();
+  const l = list ? list.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const inside = (b) => r.left > b.left - 1 && r.top > b.top - 1 && r.right < b.right + 1 && r.bottom < b.bottom + 1;
+  const down = list && list.scrollHeight > list.clientHeight;
+  return {
+    whole: inside(l) && inside({ left: 0, top: 0, right: innerWidth, bottom: innerHeight }),
+    scroll: list && Math.round(down ? list.scrollTop : list.scrollLeft),
+    edge: Math.round(down ? Math.min(r.top - l.top, l.bottom - r.bottom) : Math.min(r.left - l.left, l.right - r.right)),
+    row: [r.left, r.top, r.right, r.bottom].map(Math.round),
+    list: [l.left, l.top, l.right, l.bottom].map(Math.round),
+  };
+}, id);
+
+// scrollTabs scrolls the list tab id is in to its start, or its end, as a person does.
+lib.scrollTabs = (w, id, end = false) => w.shell().evaluate(([id, end]) => {
+  for (let el = document.querySelector(`[role=tab][data-tab="${id}"]`); el; el = el.parentElement) {
+    if (!/auto|scroll/.test(getComputedStyle(el).overflow)) continue;
+    el.scrollTo(end ? el.scrollWidth : 0, end ? el.scrollHeight : 0);
+  }
+}, [id, end]);
+
 // closeTab closes a tab as a shell asks for it.
 lib.closeTab = (id, { window = 1 } = {}) =>
   fetch(`${lib.base}/shell/send?window=${window}`, { method: 'POST', body: JSON.stringify({ t: 'closeTab', id }) });

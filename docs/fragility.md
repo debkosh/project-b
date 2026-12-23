@@ -2496,3 +2496,21 @@ the item's partition list before and after the update.
   on screen. The first failure kept no app log, and a pass of the part alone was read as a rare fault.
 - **Guard:** drive_android's `leave_app` presses Home before the stop and checks that the index
   lists every stored script. The log lines in notifications.cc name a click that wasn't delivered.
+
+## The active tab out of sight in a long list, 2026-12-23
+
+- **Seen:** 0.3.17 on the Mac, with some 25 tabs open: a new tab was below the end of the tab
+  list, in Standard and in Curve, and neither list scrolled to it.
+- **Cause:** nothing in Standard's lists, Curve's or Terminal's brought the active tab into
+  view. Fox and Minimal each had code of their own for it, which also ran as other tabs came
+  and went, so a tab closing elsewhere pulled the list from under someone scrolling it. And
+  Standard's strip on top couldn't scroll at all: past 56px a tab, more of them pushed New Tab
+  out of the window.
+- **Seam:** a rule one shell follows and nothing asks of the next: a new shell, or a new list
+  in one, starts without it.
+- **Fix:** `ui/tabInView.js`, one watcher on the element that scrolls, for all five desktop
+  shells; Standard's strip scrolls.
+- **Missed:** the docs asked it of Fox alone, and every test had a handful of tabs, which fit.
+- **Guard:** rule 37 of what every shell does, checked by shell-contract.cjs in every desktop
+  shell with 24 tabs in a small window, on the side and on top; `pbshell-tabs.cjs` for folded
+  groups, the sidebar shown again, and the strip's New Tab and drag space.

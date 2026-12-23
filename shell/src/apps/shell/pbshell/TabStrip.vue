@@ -3,6 +3,7 @@ import { paint } from '@/ui/hues.js';
 import { shown } from '@/keys.js';
 import { computed } from 'vue';
 import { controlSpace as controls, openPin, send, state, tabLabel, unpin, workspaceOf } from '@/sdk/vue.js';
+import { vTabInView } from '@/ui/tabInView.js';
 import { entries, groupLabel } from './groups.js';
 import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
@@ -20,9 +21,9 @@ const items = computed(() =>
 // The strip is the title bar when the tabs are on top: it sits on the bar, leaves the
 // native window controls their space, and moves the window wherever it has no tab or
 // button. The tabs narrow to 56px as more come; past that they scroll sideways, by a
-// trackpad or a wheel, New Tab staying after them with some empty strip to drag by. Each
-// tab is a row of the design system laid sideways: the selected one in --accent-soft, as
-// Settings marks its section.
+// trackpad or a wheel, New Tab staying after them with some empty strip to drag by, and
+// the active one kept in view (ui/tabInView.js). Each tab is a row of the design system laid
+// sideways: the selected one in --accent-soft, as Settings marks its section.
 
 // A mouse's wheel turns the strip sideways; a trackpad's sideways swipe already does.
 function wheel(e) {
@@ -34,7 +35,7 @@ function wheel(e) {
   <div v-shell v-drag class="strip">
     <div class="space" :style="{ width: controls.left }"></div>
     <WorkspaceButton v-if="workspaces.length" class="strip-ws" compact />
-    <div :key="view.workspace" v-shell class="tabs" role="tablist" aria-label="Open tabs" @wheel="wheel">
+    <div :key="view.workspace" v-shell v-tab-in-view class="tabs" role="tablist" aria-label="Open tabs" @wheel="wheel">
     <template v-for="it in items" :key="key(it)">
     <div v-if="it.pinsEnd" class="pins-end" role="separator"></div>
     <!-- A pin with no tab here: muted; a press opens its tab, and its × unpins it. -->

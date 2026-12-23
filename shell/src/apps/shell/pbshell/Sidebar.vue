@@ -1,8 +1,9 @@
 <script setup>
 import { paint } from '@/ui/hues.js';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { openPin, send, state, tabLabel, unpin, workspaceOf } from '@/sdk/vue.js';
 import { shown } from '@/keys.js';
+import { vTabInView } from '@/ui/tabInView.js';
 import { entries, groupLabel } from './groups.js';
 import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
@@ -16,6 +17,11 @@ const key = (r) => (r.pinsEnd ? 'pins-end' : r.header ? 'g' + r.header.id : r.ta
 const rows = computed(() =>
   entries(state, view.workspace).flatMap((e) => (e.group ? [{ header: e.group }, ...e.tabs.map((tab) => ({ tab, group: e.group }))] : [e])),
 );
+
+// The active tab is kept in view (ui/tabInView.js), also as the sidebar opens or another
+// workspace's tabs are listed: each draws the list anew.
+const opened = ref(0);
+watch(() => view.sidebar, (on) => on && opened.value++);
 </script>
 
 <template>
@@ -28,7 +34,7 @@ const rows = computed(() =>
         <span class="title">New Tab</span>
         <span v-if="state.keys['tab.new']" class="hint" aria-hidden="true">{{ shown(state.keys['tab.new'], state.platform) }}</span>
       </button>
-      <div class="tabs" role="tablist" aria-label="Open tabs">
+      <div :key="`${view.workspace} ${opened}`" v-tab-in-view class="tabs" role="tablist" aria-label="Open tabs">
         <template v-for="r in rows" :key="key(r)">
         <div v-if="r.pinsEnd" class="pins-end" role="separator"></div>
         <!-- A pin with no tab here: muted, as a tab not loaded; a press opens its tab, and its

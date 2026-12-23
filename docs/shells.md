@@ -115,7 +115,8 @@ The SDK measures the marked elements and sends the layout by itself, once a fram
 when it changed. It watches each `drag` element's subtree, so a control that comes or goes
 in a bar, such as a tab added to a strip, is measured with nothing from the shell. A shell
 on the SDK never sends `layout`. It does not measure on a scroll: a strip that scrolls is
-marked `shell`, with `drag` spaces beside it, as the fox shell's is.
+marked `shell`, with `drag` spaces beside it, as the fox shell's is, or inside a `drag` bar,
+as the standard shell's, where it stands for the controls scrolled in and out of it.
 
 Go's window manager orders the regions, and the first that holds a point decides: the
 controls in the drag bars (the shell's), then the drag bars, then the rest of the shell's,
@@ -615,6 +616,13 @@ it there; a phone shell may be left out of a rule for a desktop feature.
     password, Show, Copy and Edit, and Manage passwords…, which opens Settings
     (`passwordsManage`). Drawn with `@/ui/SitePasswordsPanel.vue` or `.svelte`, on
     `@/sdk/sitePasswords.js`. A phone's is its site sheet's Passwords row.
+37. **On a desktop, the active tab is whole in view in its list** whenever it becomes active,
+    is moved, or the list is first drawn: a window restored, a switch of shell, a sidebar
+    shown again. The list scrolls the least that shows it, at once, with no glide. A resize,
+    of the list or of a tab in it, keeps the active tab in view if it was in view. Nothing else scrolls the list, so a tab
+    that opens or closes elsewhere leaves it where someone scrolled it. `@/ui/tabInView.js`
+    does all of it, as a Svelte action or a Vue directive on the element that scrolls. A
+    phone's switcher and strip have their own ways.
 
 **The names a shell gives its basic controls.** Each is a button, or a menu item in a menu
 one of the shell's controls opens; a menu item's name may end with its key.
@@ -982,7 +990,7 @@ address field, and a menu button at the far right, in our tones.
 
 - **The tab strip** is the title bar. Tabs share it between a minimum and a maximum width;
   past the minimum it scrolls sideways, with arrows at its ends, New Tab fixed at its end,
-  and the active tab always scrolled into view. "List all tabs" at its right opens a menu
+  and the active tab kept in view (rule 37). "List all tabs" at its right opens a menu
   of every tab. While the profile has two or more workspaces, a tab has a line in its
   workspace's colour along its top.
 - **The navigation bar** has back, forward, and reload, which is Stop (`run nav.stop`)

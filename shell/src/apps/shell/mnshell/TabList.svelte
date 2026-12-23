@@ -1,26 +1,11 @@
 <script>
+  import { tabInView } from '@/ui/tabInView.js';
   import Tab from './Tab.svelte';
 
   // The tabs in Go's order, in a strip that scrolls: sideways in the tab bar, where a wheel
-  // turns it too, and down in the side list. The active tab is kept in view as it changes,
-  // as tabs come and go before it, and as the strip is resized.
+  // turns it too, and down in the side list. The active tab is kept in view (ui/tabInView.js).
   let { tabs, active, vertical = false } = $props();
   let strip;
-  let width = $state(0);
-  let height = $state(0);
-  const index = $derived(tabs.findIndex((t) => t.id === active));
-
-  // The scroll that shows the stretch from start, length long, in a view size long now
-  // scrolled to scroll, moving it as little as it takes.
-  const into = (scroll, size, start, length) => Math.min(Math.max(scroll, start + length - size), start);
-
-  // A window with no tab has no active one.
-  $effect(() => {
-    const cell = strip.children[index];
-    if (!cell) return;
-    if (vertical) strip.scrollTop = into(strip.scrollTop, height, cell.offsetTop, cell.offsetHeight);
-    else strip.scrollLeft = into(strip.scrollLeft, width, cell.offsetLeft, cell.offsetWidth);
-  });
 
   function wheel(e) {
     if (!vertical && Math.abs(e.deltaY) > Math.abs(e.deltaX)) strip.scrollLeft += e.deltaY;
@@ -29,8 +14,7 @@
 
 <div
   bind:this={strip}
-  bind:clientWidth={width}
-  bind:clientHeight={height}
+  use:tabInView
   class={vertical ? 'list' : 'tabs'}
   role="tablist"
   aria-label="Tabs"
