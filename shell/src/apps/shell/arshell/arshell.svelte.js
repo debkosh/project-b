@@ -308,7 +308,8 @@ export function listing() {
       if (e) out.push(e);
     } else if (!groupsDone.has(g.id)) {
       groupsDone.add(g.id);
-      const children = tabs.filter((x) => x.group === g.id).map(entry).filter(Boolean);
+      // In the group's own order, which needn't be the window's (docs/groups.md).
+      const children = g.tabs.map((id) => byId.get(id)).filter(Boolean).map(entry).filter(Boolean);
       out.push({ kind: 'folder', key: 'g' + g.id, group: g, children });
     }
   }
