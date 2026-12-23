@@ -50,7 +50,7 @@ function choose(tab) {
 
 .icon-button:hover,
 .icon-button.open {
-  background: color-mix(in srgb, var(--on-accent) 16%, transparent);
+  background: var(--frame-hover);
 }
 
 /* Floating, under its button, over the bar and the page. A long list scrolls. */

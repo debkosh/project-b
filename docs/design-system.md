@@ -51,6 +51,8 @@ Never write a colour literal in a component. Use these variables, which Go's ton
 | Variable | Use |
 |---|---|
 | `--frame` | The window frame and the empty strips of the shell. The colour the user picked |
+| `--on-frame` | Text or an icon on `--frame` itself: Fox's inactive tabs and its strip's buttons |
+| `--frame-hover` | Hover on what sits on `--frame` itself, as those do |
 | `--accent` | Primary buttons, a switch that is on, a pinned item, focus rings |
 | `--on-accent` | Text or an icon on `--accent`: a primary button's words, an extension's badge |
 | `--accent-soft` | Pressed or selected: the current settings section, an open popup's button |
@@ -75,6 +77,20 @@ white reads better to the eye (the owner, 2026-11-18: the Save button's label wa
 teal). Where neither reaches Lc 60 (the teal preset in dark) it moves the accent away from the
 label it picked, a little at a time, until it does; so the accent can differ slightly from the
 frame. `core/tones`'s tests and `shell/e2e/settings.cjs` check every preset, light and dark.
+
+Text on `--frame` is `--on-frame`, never `--on-accent`: the frame is not always the accent. Sky's
+and None's frames are greys, and take `--text`, held to 4.5:1. A picked frame takes white or the
+ink by the same APCA rule as the accent's label. **There alone a label may fall below Lc 60, to
+no less than Lc 50** (ux, 2026-12-23): the frame is the person's own colour, painted as picked,
+so it can't move away from its label as the accent does, and the better of the two is the best
+label it can have. Of 644 colours 73 are under 60 and 18 under 55, the lowest `#cc9999` at 53.3.
+Every preset stays at 60 or more, which `core/tones`'s test holds. That is at rest. Pointed at,
+a label on the frame is held to Lc 50: `--frame-hover` washes a picked frame with 16% of the
+label's colour, which brings the two nearer. Where that would go under 50, as on `#cc9999`, it
+goes as far the other way, white under the ink and black under white, which adds contrast (ux).
+Every preset has the room; Amber's label is at 50.6 then. Sky and None take 8% of `--text`: on
+their greys 16% outdid the active tab. Fox painted `--on-accent` there until 2026-12-23: 1.15:1
+on Sky's light frame, 1.07:1 on its dark.
 
 **A colour made up for an item** (a site's letter tile, a bookmark folder's mark, anything
 coloured from a seed or its text) comes from [gulal](https://github.com/debkosh/gulal), through `shell/src/ui/tint.js`,
@@ -125,6 +141,8 @@ accent. Its swatch shows the sky, and its frame the grey, as None's shows a grey
 | Token | Light | Dark |
 |---|---|---|
 | `--frame` | `#eceff4` surface-2 | `#0a0a0a` bg |
+| `--on-frame` | `#0f1419` fg-1 | `#fafafa` fg-1 |
+| `--frame-hover` | 8% of fg-1 | 8% of fg-1 |
 | `--bar` | `#f6f8fa` surface-1 | `#141414` surface-1 |
 | `--surface` | `#ffffff` bg | `#1f1f1f` surface-2 |
 | `--text` | `#0f1419` fg-1 | `#fafafa` fg-1 |
