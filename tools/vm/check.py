@@ -2442,6 +2442,7 @@ def boxed():
 
 
 one = side()
+first_title = titles()
 desk.key("cmd+t")
 start = time.time()
 while boxed() <= 0.5 and time.time() - start < 5:
@@ -2461,10 +2462,11 @@ check("an address typed in the box with Enter loads in the new tab", now[:1] == 
 time.sleep(0.5)
 two = side()
 shot("two-tabs")
-click_on(V["tabs"][0])
+# With the tabs on the side a new tab is the first in the list: Charlie, then the first page.
+click_on(V["tabs"][1])
 shown = until(address, lambda a: changed(a, example_at) < 0.01)
 check("a click reaches a tab in the sidebar", changed(shown, example_at) < 0.01, f"address differs from the first page's by {changed(shown, example_at):.3f}")
-click_on(V["tabs"][1])
+click_on(V["tabs"][0])
 until(address, lambda a: changed(a, example_at) >= 0.01)
 new_tab(BRAVO)
 until(side, lambda n: changed(two, n) > 0.005, 5)
@@ -2475,16 +2477,19 @@ new_tab(BRAVO)
 until(side, lambda n: changed(two, n) > 0.005, 5)
 desk.key("cmd+w")
 desk.key("cmd+w")
-# Which of the two the sidebar looks like: a fixed threshold read a sidebar with one tab, drawn
-# a pixel differently, as not one tab.
-now = until(side, lambda n: changed(n, one) < 0.05 and changed(n, one) < changed(n, two) / 4, 5)
+# By the window's title, its shown tab's: Charlie once one is closed, the first page once both
+# are. The sidebar's pictures of one tab and of two are too alike to go by alone: with another
+# tab left than the first page, one read as two, and a Cmd+W too many closed the window. Beside
+# the title they still say which of the two it looks like, a fixed threshold being too coarse.
+now = until(titles, lambda t: t == first_title, 5)
+like_one = lambda n: changed(n, one) < 0.05 and changed(n, one) < changed(n, two) / 4
+left = until(side, like_one, 5)
 shot("cmd-w-twice")
-closed_two = changed(now, one) < 0.05 and changed(now, one) < changed(now, two) / 4
-check("Cmd+W twice fast closes two tabs", closed_two,
-      f"differs from one tab {changed(now, one):.3f}, from two tabs {changed(now, two):.3f}")
-if not closed_two and changed(now, two) < changed(now, one):
-    # Two tabs left: close one, so the checks below start from one. Never otherwise, because
-    # Cmd+W on the last tab leaves the window with none.
+check("Cmd+W twice fast closes two tabs", now == first_title and like_one(left),
+      f"the window shows {now}, the first page is {first_title}; differs from one tab {changed(left, one):.3f}, from two tabs {changed(left, two):.3f}")
+if now == ["Charlie"]:
+    # Charlie and the first page left: close Charlie, so the checks below start from one tab.
+    # Never otherwise, because Cmd+W on the last tab leaves the window with none.
     desk.key("cmd+w")
     time.sleep(1)
 
@@ -2717,6 +2722,7 @@ boxed_top = page_until(lambda p: changed(on_top, p) > 0.5)
 check("Cmd+T opens the command box, tabs on top", changed(on_top, boxed_top) > 0.5)
 desk.type(CHARLIE)
 desk.key("return")
+# On top a new tab is the last in the strip.
 second_tab = page_until(lambda p: changed(on_top, p) > 0.001 and changed(boxed_top, p) > 0.5)
 click_on(T["tabs"][0])
 check("a click reaches a tab at title-bar height", changed(page_until(lambda p: changed(p, on_top) < 0.01), on_top) < 0.01 and still())
