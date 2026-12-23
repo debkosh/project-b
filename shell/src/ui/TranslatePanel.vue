@@ -23,8 +23,9 @@ import { pushEscape } from './escape.js';
 // as a small chooser under it, Never translate Japanese as a quiet text button on the left,
 // Not now and Translate; its ⋯ has Always translate Japanese and Never translate this site.
 // Downloading: two lines, a thin bar and Cancel. Failed: why, a plain line under it, Not now
-// and Try again. Translated: From and Into side by side, and Show original. choose is the
-// page menu's Translate…: both languages to choose, Cancel and Translate, on any web page;
+// and Try again. Translated: From and Into side by side, an arrow between them, and Show
+// original. choose is the page menu's Translate…: both languages to choose, Cancel and
+// Translate, on any web page;
 // once Translate is pressed the panel follows the tab. The root floats over the page: the
 // caller marks it the shell's, places it, and closes it on close (Escape, a press outside).
 const props = defineProps({ tab: Object, choose: Boolean });
@@ -169,18 +170,13 @@ onUnmounted(() => {
         </button>
       </div>
       <div class="ui-translate-pair">
-        <label class="ui-translate-choose">
-          <small>From</small>
-          <select v-model="from" aria-label="From" @change="again">
-            <option v-for="c in choices" :key="c.value" :value="c.value">{{ c.label }}</option>
-          </select>
-        </label>
-        <label class="ui-translate-choose">
-          <small>Into</small>
-          <select v-model="into" aria-label="Into" @change="again">
-            <option v-for="c in choices" :key="c.value" :value="c.value">{{ c.label }}</option>
-          </select>
-        </label>
+        <select v-model="from" aria-label="From" @change="again">
+          <option v-for="c in choices" :key="c.value" :value="c.value">{{ c.label }}</option>
+        </select>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
+        <select v-model="into" aria-label="Into" @change="again">
+          <option v-for="c in choices" :key="c.value" :value="c.value">{{ c.label }}</option>
+        </select>
       </div>
       <div class="ui-translate-buttons">
         <button type="button" class="text-button" @click="original">Show original</button>
@@ -192,18 +188,13 @@ onUnmounted(() => {
         <div class="ui-translate-title"><h2>Translate this page</h2></div>
       </div>
       <div class="ui-translate-pair">
-        <label class="ui-translate-choose">
-          <small>From</small>
-          <select v-model="from" aria-label="From">
-            <option v-for="c in choices" :key="c.value" :value="c.value">{{ c.label }}</option>
-          </select>
-        </label>
-        <label class="ui-translate-choose">
-          <small>Into</small>
-          <select v-model="into" aria-label="Into">
-            <option v-for="c in choices" :key="c.value" :value="c.value">{{ c.label }}</option>
-          </select>
-        </label>
+        <select v-model="from" aria-label="From">
+          <option v-for="c in choices" :key="c.value" :value="c.value">{{ c.label }}</option>
+        </select>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
+        <select v-model="into" aria-label="Into">
+          <option v-for="c in choices" :key="c.value" :value="c.value">{{ c.label }}</option>
+        </select>
       </div>
       <div class="ui-translate-buttons">
         <button type="button" class="text-button" @click="emit('close')">Cancel</button>
@@ -255,6 +246,12 @@ onUnmounted(() => {
   border-radius: 8px;
   box-shadow: var(--shadow-float);
   color: var(--text);
+  font-size: calc(13rem / 16);
+}
+
+/* One size and one weight under the title (docs/ux-guide.md). */
+.ui-translate .text-button {
+  font-weight: 400;
 }
 
 .ui-translate-head {
@@ -278,7 +275,6 @@ onUnmounted(() => {
 .ui-translate-sub {
   margin: 2px 0 0;
   color: var(--muted);
-  font-size: calc(12.5rem / 16);
 }
 
 .ui-translate-more {
@@ -293,7 +289,6 @@ onUnmounted(() => {
   gap: 2px;
   margin-top: 2px;
   color: var(--muted);
-  font-size: calc(12.5rem / 16);
 }
 
 .ui-translate-into select {
@@ -308,49 +303,25 @@ onUnmounted(() => {
     0 0;
   background-color: transparent;
   color: var(--text);
-  font-size: calc(12.5rem / 16);
-  font-weight: 500;
 }
 
-/* From and Into, side by side: each a box with its small label over the language. */
+/* From and Into, side by side, an arrow between them. */
 .ui-translate-pair {
   display: flex;
+  align-items: center;
   gap: 8px;
   margin-top: 10px;
+  color: var(--icon);
 }
 
-.ui-translate-choose {
+.ui-translate-pair select {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 2px 0 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  color: var(--text);
 }
 
-.ui-translate-choose:focus-within {
-  box-shadow: var(--focus-ring);
-}
-
-.ui-translate-choose small {
-  padding: 0 10px;
-  color: var(--muted);
-  font-size: calc(11rem / 16);
-  line-height: 1;
-}
-
-.ui-translate-choose select {
-  width: 100%;
-  height: 22px;
-  padding-left: 10px;
-  border: 0;
-  background-color: transparent;
-  font-size: calc(13rem / 16);
-}
-
-.ui-translate-choose select:focus-visible {
-  box-shadow: none;
+.ui-translate-pair svg {
+  flex: none;
 }
 
 .ui-translate-bar {
@@ -408,7 +379,6 @@ onUnmounted(() => {
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: calc(13rem / 16);
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
