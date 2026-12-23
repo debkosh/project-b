@@ -152,7 +152,7 @@ type shownProfile struct {
 }
 
 // The kinds of things an import brings, in the order it brings them.
-var importSteps = []string{"bookmarks", "history", "passwords", "extensions"}
+var importSteps = []string{"spaces", "bookmarks", "history", "passwords", "extensions"}
 
 // broughtExtensions is what became of a profile's extensions, by name: installed from the
 // store, installed here already, failed to install and why, and left out and why.
@@ -489,6 +489,12 @@ func (im *importer) bring(key string, what []string, primaryPassword, keychain s
 			next(i + 1)
 		}
 		switch s {
+		case "spaces":
+			read(p.Sidebar, func(sb browserdata.Sidebar, err error) {
+				if alive() {
+					done(im.addSpaces(sb), err)
+				}
+			}, im.e)
 		case "bookmarks":
 			read(p.Bookmarks, func(bs []browserdata.Bookmark, err error) {
 				if alive() {
