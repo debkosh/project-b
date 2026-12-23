@@ -29,6 +29,7 @@ static jmethodID go_system_scan_codes;
 static jmethodID go_system_ask_bluetooth;
 static jmethodID go_system_process_ends;
 static jmethodID go_system_relaunch_after_quit;
+static jmethodID go_system_saving_power;
 
 // The calling thread's JNIEnv, attaching a thread of Go's that has none; *attached says to
 // detach it after, with detach.
@@ -124,6 +125,17 @@ static void system_relaunch_after_quit(void) {
   detach(env, attached);
 }
 
+static int32_t system_saving_power(void) {
+  int attached;
+  JNIEnv* env = attach(&attached);
+  if (env == NULL) {
+    return 0;
+  }
+  jboolean saving = (*env)->CallStaticBooleanMethod(env, go_system, go_system_saving_power);
+  detach(env, attached);
+  return saving ? 1 : 0;
+}
+
 // GoSystem.processEnds, as malloc'd UTF-8 that Go frees; NULL when Java can't be reached.
 static char* system_process_ends(void) {
   int attached;
@@ -155,6 +167,7 @@ static const PBSystemCalls system_calls = {
     .ask_bluetooth = system_ask_bluetooth,
     .process_ends = system_process_ends,
     .relaunch_after_quit = system_relaunch_after_quit,
+    .saving_power = system_saving_power,
 };
 
 JNIEXPORT jlong JNICALL Java_dev_projectb_browser_GoCore_table(JNIEnv* env, jclass cls) {
@@ -188,6 +201,7 @@ JNIEXPORT jlong JNICALL Java_dev_projectb_browser_GoCore_table(JNIEnv* env, jcla
     go_system_ask_bluetooth = (*env)->GetStaticMethodID(env, go_system, "askBluetooth", "(I)V");
     go_system_process_ends = (*env)->GetStaticMethodID(env, go_system, "processEnds", "()Ljava/lang/String;");
     go_system_relaunch_after_quit = (*env)->GetStaticMethodID(env, go_system, "relaunchAfterQuit", "()V");
+    go_system_saving_power = (*env)->GetStaticMethodID(env, go_system, "savingPower", "()Z");
     PBSetSystemCalls(&system_calls);
     // oskit's packages find their Java classes here too (oskit/internal/jni).
     OskitAttach(env);

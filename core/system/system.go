@@ -132,6 +132,11 @@ type System interface {
 	// key and asks to be unlocked, is what stands before a saved password.
 	CanVerifyPerson() bool
 
+	// SavingPower is whether the device is saving its battery now: the Mac's Low Power Mode,
+	// a desktop's power saver, Android's Battery Saver. What only pleases the eye rests then.
+	// Any goroutine may call it, and it may wait on the OS a moment.
+	SavingPower() bool
+
 	// CanUseSecurityKey is whether the app can see a security key plugged in here. In the
 	// Flatpak it can't, unless the person gave the app all devices.
 	CanUseSecurityKey() bool

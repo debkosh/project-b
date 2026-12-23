@@ -161,7 +161,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val suggestions = LinearLayout(context)
     // Over a new tab, which has no page yet: its sites, closed tabs and bookmarks (NewTab.kt).
     private val newTabPage: NewTab = NewTab(context, NewTabActions())
-    private val scenery: Background = Background(newTabPage, { send(it) }, { draw() })
+    private val scenery: Background = Background(newTabPage, { newTabPage.cardAt() }, { send(it) }, { draw() })
     // The new tab whose page was last drawn, so a new one starts at its top folder and asks afresh.
     private var newTabShown = 0L
     // Whether the switcher was open when last drawn: tabs may have closed in it.
@@ -240,7 +240,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun afterTextChanged(s: Editable?) { if (editing) typed() }
+                override fun afterTextChanged(s: Editable?) { if (editing) { scenery.typed(); typed() } }
             })
         }
         // The word is never cut: the host before it gives way.
@@ -458,6 +458,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             "siteTiles" -> SiteTiles.take(m)
             "background" -> scenery.take(m)
             "backgroundChoices" -> scenery.takeChoices(m)
+            "backgroundMoves" -> scenery.takeMoves(m)
             // Settings' Background, over the new tab Go has just opened for it.
             "chooseBackground" -> chooseBackground()
             "pasteTarget" -> {

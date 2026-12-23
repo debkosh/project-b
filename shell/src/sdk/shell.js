@@ -402,6 +402,7 @@ export function connect(handlers = {}, drawn = (fn) => fn()) {
         // The picture behind the new tab, and what its panel offers, to whoever asked.
         case 'background':
         case 'backgroundChoices':
+        case 'backgroundMoves':
           takeBackground(m);
           break;
         // Settings' Background: the new tab it opened opens its panel.

@@ -92,7 +92,7 @@ func TestClean(t *testing.T) {
 
 func TestChoices(t *testing.T) {
 	scenes, sets, err := Choices(ranges(), true, 0, 112, 84)
-	if err != nil || len(scenes) != 9 || len(sets) != 6 {
+	if err != nil || len(scenes) != 17 || len(sets) != 6 {
 		t.Fatalf("%d scenes, %d sets, %v", len(scenes), len(sets), err)
 	}
 	if s := scenes[0]; s.ID != "ranges" || !s.Sky || len(s.Parts) != 4 || s.Parts[0].Label != "Sky" || !strings.HasPrefix(s.Thumb, "data:") {

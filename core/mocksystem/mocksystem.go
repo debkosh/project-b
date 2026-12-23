@@ -77,6 +77,7 @@ type System struct {
 	holdChecks   bool
 	waitingCheck []func(system.Verdict)
 	cancelled    int
+	saving       bool
 }
 
 var _ system.System = (*System)(nil)
@@ -107,6 +108,19 @@ func (s *System) OpenFile(path string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.opened = append(s.opened, path)
+}
+
+// SavingPower is as SetSavingPower said, off to begin with.
+func (s *System) SavingPower() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.saving
+}
+
+func (s *System) SetSavingPower(on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.saving = on
 }
 
 // CanScanCode is as SetScanner said, no scanner to begin with.

@@ -66,6 +66,14 @@ final class GoSystem {
         BrowserActivity.relaunch = true;
     }
 
+    /** Whether Battery Saver is on. Any thread. */
+    @UsedByReflection("go_table.c")
+    static boolean savingPower() {
+        Activity activity = sActivity;
+        android.os.PowerManager power = activity == null ? null : activity.getSystemService(android.os.PowerManager.class);
+        return power != null && power.isPowerSaveMode();
+    }
+
     /** What Android says of the app's processes that ended, for a crash report (ProcessEnds). */
     @UsedByReflection("go_table.c")
     static String processEnds() {

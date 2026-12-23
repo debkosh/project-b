@@ -127,7 +127,7 @@ func greys(dark bool) Palette {
 
 // The colour hardest to read over in any of the new tab's scenes (docs/wallpapers.md): the
 // darkest in light, the brightest in dark. core/background's test holds them to the scenes.
-var worst = map[bool]string{false: "#e24282", true: "#e8d2b0"}
+var worst = map[bool]string{false: "#be46b7", true: "#eedbc5"}
 
 var wcag2 = gulal.New(gulal.Options{Contrast: "wcag2"})
 

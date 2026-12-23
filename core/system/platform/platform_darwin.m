@@ -117,6 +117,8 @@ void pb_system_set_dock_color(int32_t rgb) {
 }
 @end
 
+int32_t pb_system_saving_power(void) { return NSProcessInfo.processInfo.lowPowerModeEnabled; }
+
 void pb_system_dock_progress(double fraction) {
   OnMain(^{
     NSDockTile* tile = NSApp.dockTile;

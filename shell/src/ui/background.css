@@ -1,5 +1,30 @@
 /* The new tab over a scene, its Background button, and the panel (docs/wallpapers.md). */
 
+/* What moves: on the picture, under all the page holds. Only transform and opacity change, so
+   nothing is laid out or painted again. */
+:where([data-scene]) {
+  position: relative;
+}
+
+[data-scene] {
+  isolation: isolate;
+}
+
+.ui-background-moves {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ui-background-moves > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background-size: 100% 100%;
+}
+
 /* What the page holds starts lower, so the sky stays in view, and sits on a card light or dark
    enough to read on whatever is under it. !important: each shell's own rule for its new tab is
    as specific, and which comes last differs between them. */

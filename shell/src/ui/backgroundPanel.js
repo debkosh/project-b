@@ -1,6 +1,6 @@
 // The Background panel (docs/wallpapers.md): the scenes, a colour for each part of the one
-// chosen on one slider, the ready-made sets, and whether the sun and moon follow the time. At
-// the side of a computer's new tab, a sheet from the foot on a phone. Everything shows on the
+// chosen on one slider, the ready-made sets, whether the sun and moon follow the time, and
+// whether what can move does. At the side of a computer's new tab, a sheet from the foot on a phone. Everything shows on the
 // page at once, and is kept when a slider is let go. It has no framework in it, so a Vue and a
 // Svelte shell open the same one.
 
@@ -9,6 +9,7 @@ import { setPref, state } from '@/sdk/shell.js';
 import { askChoices } from '@/sdk/background.js';
 import { isDark } from '@/theme.js';
 import { icon } from './background.js';
+import { wantsStill } from './backgroundMoves.js';
 import { pushEscape } from './escape.js';
 import { hexOf, oklchOf } from './hues.js';
 
@@ -66,12 +67,17 @@ export function openPanel(page, onclose) {
   const followRow = el('label', { class: 'ui-background-row' }, el('span', {}, 'Sun and moon follow the time'), follow);
   const timeRow = el('label', { class: 'ui-background-row' }, el('span', {}, 'Time'), time);
   const moonRow = el('label', { class: 'ui-background-row' }, el('span', {}, 'Moon phase'), moon);
+  // Where the system asks for less motion nothing moves, and the row says why.
+  const moving = el('input', { type: 'checkbox', role: 'switch', class: 'switch' });
+  moving.disabled = wantsStill();
+  const movingName = el('span', {}, 'Movement');
+  const movingRow = el('label', { class: 'ui-background-row' }, movingName, moving);
   const hueRow = el('div', { class: 'ui-background-line' }, hue, undo);
   const setsRow = el('div', { class: 'ui-background-line' }, looks, button('Shuffle', icons.shuffle, () => { round++; offer(); }));
   const shut = button('Close', icons.close, () => close());
   const box = el(page.sheet ? 'dialog' : 'section', { class: 'ui-background-panel', 'aria-label': 'Background' },
     el('div', { class: 'ui-background-head' }, el('h2', {}, 'Background'), shut),
-    thumbs, parts, hueRow, setsRow, followRow, timeRow, moonRow);
+    thumbs, parts, hueRow, setsRow, followRow, timeRow, moonRow, movingRow);
 
   // offer asks Go for what the panel shows, for the choice as it is; only the last ask's
   // answer is drawn.
@@ -82,6 +88,7 @@ export function openPanel(page, onclose) {
     const m = await askChoices({ choice, dark: isDark(state.theme), round, w, h });
     if (n !== asks || closed) return;
     ({ scenes, sets } = m);
+    movingName.textContent = moving.disabled ? 'Movement, off as your system reduces motion' : m.saving ? 'Movement, resting to save battery' : 'Movement';
     draw();
   }
 
@@ -166,6 +173,9 @@ export function openPanel(page, onclose) {
     }));
     for (const e of [parts, hueRow, setsRow]) e.hidden = !s;
     followRow.hidden = !s?.sky;
+    movingRow.hidden = !s?.moves;
+    moving.checked = !!choice.moving && !moving.disabled;
+    moving.setAttribute('aria-checked', String(moving.checked));
     timeRow.hidden = moonRow.hidden = !s?.sky || !choice.held;
     if (!s) return;
     const picked = oklchOf(colourOf(part));
@@ -232,6 +242,10 @@ export function openPanel(page, onclose) {
     show = '';
     keep();
   });
+  moving.addEventListener('change', () => {
+    choice = { ...choice, moving: moving.checked };
+    keep();
+  });
   for (const [input, field, shows] of [[time, 'hour', ''], [moon, 'phase', 'phase']]) {
     input.addEventListener('input', () => {
       choice = { ...choice, [field]: Number(input.value) };
@@ -279,4 +293,4 @@ export function openPanel(page, onclose) {
 }
 
 // plain is the pref with no framework's wrapping, and whole when there is none yet.
-const plain = (c) => JSON.parse(JSON.stringify({ scene: '', looks: {}, held: false, hour: 10, phase: 0.5, ...c }));
+const plain = (c) => JSON.parse(JSON.stringify({ scene: '', looks: {}, held: false, hour: 10, phase: 0.5, moving: false, ...c }));
