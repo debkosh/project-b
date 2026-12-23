@@ -49,6 +49,19 @@ class Palette(json: JSONObject?, hueList: org.json.JSONArray? = null, dark: Bool
         }
     }
 
+    /** For words on a new tab's card over a scene, as ui/background.css's: the quieter ones
+     * come nearer the text's colour, so they read over the brightest and darkest scene. */
+    fun onScene() = Palette(null).also { p ->
+        p.tokens.putAll(tokens)
+        p.hues.addAll(hues)
+        for (t in listOf("--muted", "--icon")) p.tokens[t] = mix(this[t], text, 0.70f)
+    }
+
+    private fun mix(from: Int, to: Int, part: Float): Int {
+        fun one(shift: Int) = ((from shr shift and 255) * (1 - part) + (to shr shift and 255) * part + 0.5f).toInt()
+        return Color.rgb(one(16), one(8), one(0))
+    }
+
     operator fun get(name: String): Int = tokens[name] ?: Color.TRANSPARENT
 
     fun sameAs(other: Palette) = tokens == other.tokens

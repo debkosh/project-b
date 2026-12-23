@@ -22,6 +22,18 @@
 
 [data-background] {
   --scene-card: color-mix(in srgb, var(--surface) 82%, transparent);
+  --scene-muted: color-mix(in srgb, var(--text) 70%, var(--muted));
+  --scene-icon: color-mix(in srgb, var(--text) 70%, var(--icon));
+}
+
+/* On the card the quieter words come nearer the text's colour, so they read over the brightest
+   and darkest of every scene: core/background's test holds these numbers to 4.5 to 1. */
+[data-scene]:not(.new-tab) .ui-new-tab,
+[data-scene] .new-tab-bookmarks,
+[data-scene] > .lines,
+.new-tab[data-scene] > .content {
+  --muted: var(--scene-muted);
+  --icon: var(--scene-icon);
 }
 
 [data-scene]:not(.new-tab) .ui-new-tab,
