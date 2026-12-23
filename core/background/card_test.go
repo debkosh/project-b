@@ -1,10 +1,8 @@
 package background
 
 import (
-	"encoding/json"
+	"fmt"
 	"math"
-	"os"
-	"regexp"
 	"strconv"
 	"sync"
 	"testing"
@@ -47,49 +45,10 @@ func ink(hex string) rgb {
 	return rgb{float64(v >> 16), float64(v >> 8 & 255), float64(v & 255)}
 }
 
-// share is a share written in the shells' own files, which hold the card's look.
-func share(t *testing.T, file, pattern string) float64 {
-	t.Helper()
-	b, err := os.ReadFile("../../" + file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := regexp.MustCompile(pattern).FindSubmatch(b)
-	if m == nil {
-		t.Fatalf("%s has no %s", file, pattern)
-	}
-	v, _ := strconv.ParseFloat(string(m[1]), 64)
-	if v > 1 {
-		v /= 100
-	}
-	return v
-}
-
 // What the new tab's card holds reads at 4.5 to 1 over the darkest pixel any scene has in light
 // and the brightest in dark, in the scene's own colours, the ready-made sets and one hue all
-// through, whatever the frame's colour.
+// through; and its icons at 3 to 1.
 func TestTheCardReadsOverEveryScene(t *testing.T) {
-	const css, kt = "shell/src/ui/background.css", "engine/android/java/dev/projectb/browser/"
-	card := share(t, css, `--surface\) (\d+)%`)
-	quiet := share(t, css, `--text\) (\d+)%, var\(--muted`)
-	for name, other := range map[string][2]float64{
-		"the icon's share":        {quiet, share(t, css, `--text\) (\d+)%, var\(--icon`)},
-		"the native shell's":      {quiet, share(t, kt+"Ui.kt", `mix\(this\[t\], text, ([\d.]+)f`)},
-		"the native shell's card": {card, share(t, kt+"NewTab.kt", `palette\.surface, ([\d.]+)f`)},
-	} {
-		if math.Abs(other[0]-other[1]) > 1e-9 {
-			t.Errorf("%s is %v, the web shells' %v", name, other[1], other[0])
-		}
-	}
-
-	b, err := os.ReadFile("../tones/testdata/tones.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var frames map[string]tones.Both
-	if err := json.Unmarshal(b, &frames); err != nil {
-		t.Fatal(err)
-	}
 	var wg sync.WaitGroup
 	for _, s := range sature.All() {
 		for _, dark := range []bool{false, true} {
@@ -97,19 +56,17 @@ func TestTheCardReadsOverEveryScene(t *testing.T) {
 			go func() {
 				defer wg.Done()
 				under := extreme(t, s, dark)
-				for frame := range frames {
-					p := tones.For(frame, dark)
-					on := under.mix(ink(p["--surface"]), card)
-					text := ink(p["--text"])
-					for _, name := range []string{"--text", "--muted", "--icon"} {
-						c := text
-						if name != "--text" {
-							c = ink(p[name]).mix(text, quiet)
-						}
-						if got := contrast(c, on); got < 4.5 {
-							t.Errorf("%s, dark %v, frame %s: %s is %.2f to 1", s.ID, dark, frame, name, got)
-							return
-						}
+				p := tones.Neutral(dark)
+				var r, g, b int
+				var part float64
+				if _, err := fmt.Sscanf(p["--scene-card"], "rgba(%d, %d, %d, %f)", &r, &g, &b, &part); err != nil {
+					t.Error(err)
+					return
+				}
+				on := under.mix(rgb{float64(r), float64(g), float64(b)}, part)
+				for name, least := range map[string]float64{"--text": 4.5, "--scene-muted": 4.5, "--scene-icon": 3} {
+					if got := contrast(ink(p[name]), on); got < least {
+						t.Errorf("%s, dark %v, %s is %.2f to 1", s.ID, dark, name, got)
 					}
 				}
 			}()

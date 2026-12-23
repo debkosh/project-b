@@ -18,14 +18,8 @@
   padding-bottom: 64px;
 }
 
-[data-background] {
-  --scene-card: color-mix(in srgb, var(--surface) 82%, transparent);
-  --scene-muted: color-mix(in srgb, var(--text) 70%, var(--muted));
-  --scene-icon: color-mix(in srgb, var(--text) 70%, var(--icon));
-}
-
-/* On the card the quieter words come nearer the text's colour, so they read over the brightest
-   and darkest of every scene: core/background's test holds these numbers to 4.5 to 1. */
+/* The card's colours are Go's (core/tones), made to read over the brightest and darkest of
+   every scene. */
 [data-scene]:not(.new-tab) .ui-new-tab,
 [data-scene] .new-tab-bookmarks,
 [data-scene] > .lines,
@@ -99,7 +93,7 @@
   padding: 0 12px;
   border: 0;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  background: var(--scene-card);
   color: var(--text);
   font: inherit;
   font-size: calc(13rem / 16);

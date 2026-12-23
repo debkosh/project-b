@@ -20,9 +20,12 @@ tests hold it to dlauncher's own pictures. A new scene goes there.
 - Light or dark follows the app.
 - Over a scene, what the page holds starts lower, so the sky stays in view, and sits on a card of
   the surface at 82%. On a phone it sits at the foot, near the thumb.
-  The card's quieter words come 70% of the way to the text's colour: as they are, they fell to 2.6
-  to 1 over a bright sunset in dark. A test in `core/background` holds all its words to 4.5 to 1
-  over every scene and frame colour.
+  The card's colours are Go's (`core/tones`), so every shell has the same. In dark its muted
+  words are 70% of the way to the text's colour, as muted fell to 2.6 to 1 over a bright sunset.
+  Its icons move toward the text's only as far as 3 to 1 needs (ux, 2026-12-23). A test in
+  `core/background` holds words to 4.5 to 1 over every scene, and icons to 3.
+- In Curve the command bar opens over every new tab. Over a scene it doesn't grey the page, a press
+  on Background goes through it, and the panel takes its place.
 - The sun and moon where the time puts them, the moon in its real phase, or held still.
 
 The sun and moon follow dlauncher's simple rule, from the clock alone, asking for no location:
@@ -40,7 +43,7 @@ side on a computer, a sheet from the foot on a phone. Every change shows on the 
   the scene's own colour back.
 - **Ready-made sets,** three soft and three strong, each with a colour for every part. Shuffle
   brings six more.
-- **Sun and moon follow the time.** Off, Time and Moon sliders say where they are. A scene with no
+- **Sun and moon follow the time.** Off, Time and Moon phase sliders say where they are. A scene with no
   sky has none of these.
 
 While the Sun or the Moon is the part picked, the page shows it whatever the time. A sun or moon
