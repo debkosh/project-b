@@ -1269,8 +1269,7 @@ def settings_checks():
     while app.js(ROWS) < 3:
         open_in(app, "", PAGES)
     selected = "[...document.querySelectorAll('[role=tab]')].findIndex(e=>e.getAttribute('aria-selected')==='true')"
-    last = app.js(ROWS) - 1
-    app.wait(f"{selected}==={last}", 5)
+    last = app.js(selected)
     app.cmd("key", "ctrl+tab")
     one_back = app.js(selected)
     app.cmd("key", "ctrl+tab")
@@ -1807,6 +1806,11 @@ def browsing_checks():
     check("back and reload follow the new, empty tab", disabled("Back") and disabled("Reload"))
     app.cmd("key", "cmd+t")
     check("Cmd+T again stays on that new tab, and makes no other", holds(app, BOX_FOCUSED, 5) and app.js(ROWS) == 2, app.js(ROWS))
+    selected = "[...document.querySelectorAll('[role=tab]')].findIndex(e=>e.getAttribute('aria-selected')==='true')"
+    check("with the tabs on the side, the new tab is the first, under New Tab", app.js(selected) == 0, app.js(selected))
+    # After the other, as the checks below have the two.
+    app.js(f"(chrome.send('shell',[JSON.stringify({{t:'moveTab',id:{tabs_of(app)['active']},index:1}})]),1)")
+    app.wait(f"{selected}===1", 5)
     from_box(app, URL_B)
     check("an address typed in the box with Enter loads it in the new tab", app.js(ROWS) == 2 and "iana.org" in app.js(VALUE), (app.js(ROWS), app.js(VALUE)))
     app.wait(f"{ACTIVE_ROW_TITLE}.includes('Example Domains')", 10)
