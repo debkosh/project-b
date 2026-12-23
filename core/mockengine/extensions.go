@@ -318,6 +318,7 @@ func (e *Engine) Call(extension, name, args string, tab engine.TabID) Answer {
 //	choose      the next ChoosePath picks value
 //	load        the extension in the folder value is loaded unpacked, as Load unpacked does
 //	install     extension's page in the store asks to install it
+//	refuse      the install extension's page in the store began fails, for the reason value
 //	update      the time to check for updates has come
 //	closePopup  the user clicked outside the popup
 //	blocked     extension's rules have blocked value requests in the tab window 1 shows
@@ -331,6 +332,10 @@ func (e *Engine) FireExtension(kind, extension, value string) {
 		e.Post(func() { e.LoadUnpackedExtension(value) })
 	case "install":
 		e.Post(func() { e.InstallExtensionFromStore(extension) })
+	case "refuse":
+		e.Post(func() {
+			e.extensions.listener.ExtensionInstallDone(engine.InstallResult{Extension: extension, Error: value})
+		})
 	case "update":
 		e.Post(e.CheckExtensionUpdates)
 	case "closePopup":
