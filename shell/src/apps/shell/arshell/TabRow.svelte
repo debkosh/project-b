@@ -1,5 +1,5 @@
 <script>
-  import { send, state, tabLabel } from '@/sdk/svelte.svelte.js';
+  import { pinIndent, send, state, tabLabel } from '@/sdk/svelte.svelte.js';
   import Favicon from './Favicon.svelte';
   import Icon from './Icon.svelte';
   import { tabMenu } from './menus.js';
@@ -7,9 +7,10 @@
 
   // One tab in the sidebar: its icon, its title, and its close button on the active row
   // and while pointed at. A press makes it active, the middle button closes it, and the
-  // right button opens its menu. depth indents it in a folder.
-  let { tab, depth = 0 } = $props();
-  const label = $derived(tabLabel(tab));
+  // right button opens its menu. depth indents it in a folder; name, a pin's the person gave,
+  // stands in its title's place.
+  let { tab, depth = 0, name = '' } = $props();
+  const label = $derived(name || tabLabel(tab));
   const selected = $derived(tab.id === state.active);
 
   function onauxclick(e) {
@@ -30,7 +31,7 @@
   data-tab={tab.id}
   aria-selected={selected}
   title={label}
-  style:padding-left="{8 + depth * 20}px"
+  style:padding-left="{8 + pinIndent(depth, 20)}px"
   onclick={() => send({ t: 'activateTab', id: tab.id })}
   onkeydown={(e) => e.key === 'Enter' && send({ t: 'activateTab', id: tab.id })}
   {onauxclick}

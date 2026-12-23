@@ -130,7 +130,7 @@ export function stepLines(kind, step, ended = false, platform = 'mac') {
   const lines = [];
   if (kind === 'spaces') {
     if (r?.spaces.length) {
-      const note = [r.favorites && plural(r.favorites, 'Favorite', 'Favorites'), r.pinned && plural(r.pinned, 'pinned tab', 'pinned tabs'), r.already && `${number(r.already)} here already`];
+      const note = [r.favorites && plural(r.favorites, 'Favorite', 'Favorites'), r.pinned && plural(r.pinned, 'pinned tab', 'pinned tabs') + (r.folders ? ` in ${plural(r.folders, 'folder', 'folders')}` : ''), r.already && `${number(r.already)} here already`];
       lines.push({ text: `${plural(r.spaces.length, 'Space', 'Spaces')}: ${listed(r.spaces)}`, note: note.filter(Boolean).join(' · '), state: 'done' });
     } else lines.push({ text: 'No Spaces', state: 'done' });
     if (r?.open) lines.push({ text: plural(r.open, 'open tab', 'open tabs'), note: r.open === 1 ? 'It loads when you open it' : 'Each loads when you open it', state: 'done' });

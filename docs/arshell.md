@@ -32,10 +32,12 @@ kept simple. Nothing of Arc's name, icons or assets is used.
 - **Pinned tabs are Go's pins** ([windows.md](windows.md#pinned-tabs)), a Space's those of
   its workspace, drawn at the top of the Space above New Tab. Pin Tab and Unpin Tab are
   Go's `tab.pin`, in a tab's menu too. Closing a pinned tab closes it and keeps the pin,
-  which shows as a row in the muted ink with no tab, as after a restart, until a press
-  opens it; its menu and its Unpin button remove it. A pinned tab is in no split or
-  folder.
-- **Folders are Go's tab groups** (`docs/groups.md`), drawn as a coloured folder where the
+  which shows as a row in full ink, a place whether open or not, until a press opens it; its
+  menu and its Unpin button remove it. A pinned tab is in no split.
+- **Pinned tabs go in folders,** and folders in folders, with a plain folder icon and 20px in
+  for each level, 8 past the third. A pin's menu has Rename, New Folder with This and Move to
+  Folder; a folder's Rename, New Folder Inside and Remove Folder. A new one is named in place.
+- **Folders of open tabs are Go's tab groups** (`docs/groups.md`), drawn as a coloured folder where the
   group's first tab is; a press folds it, and a folded folder still shows its active tab.
   From a tab's menu: Add to New Folder, New Tab in Folder, Move to a folder, Remove from
   Folder; from the folder's: rename and colour, Ungroup, Close Folder.
