@@ -631,9 +631,10 @@ it there; a phone shell may be left out of a rule for a desktop feature.
     after the pinned tabs, where New Tab is over the tabs, and last where it is after them. The
     shell says which with `newTabsAt`, and again as its layout changes; Go opens a new tab there
     however it is asked for, by the button, a key, the menu, a command bar or a workspace's own
-    New Tab, and a new tab in a group goes at the same end of the group. A tab a page opens, a
-    restored one, a reopened one, a copy, a folder's bookmarks and an extension's go where
-    they always do.
+    New Tab, and a new tab in a group goes at the same end of the group. A link
+    from another app is a new tab too, and leaves the group of the tab in front where it opens
+    first; one that starts the app goes there once the shell has said. A tab a page opens, a restored one, a reopened one, a copy, a folder's
+    bookmarks and an extension's go where they always do.
 
 **The names a shell gives its basic controls.** Each is a button, or a menu item in a menu
 one of the shell's controls opens; a menu item's name may end with its key.
