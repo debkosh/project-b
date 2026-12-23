@@ -197,26 +197,38 @@ func (m *Manager) CloseGroup(group string) {
 }
 
 // CreateWith opens a new tab beside tab with in its group, starting one of the two when
-// it is in none, as a new tab in a group does: at the end of with's window, in with's
-// workspace; active when foreground, or behind the active one, as a link opened in a new
+// it is in none: last in the group and at the end of with's window, in with's workspace; active when foreground, or behind the active one, as a link opened in a new
 // tab is. Beside one of our tabs, which is in no group, it is a new tab in its home
 // workspace, and beside a pinned tab, a new tab in its workspace. Returns 0 when with is no
 // tab.
 func (m *Manager) CreateWith(with engine.TabID, u string, foreground bool) engine.TabID {
+	return m.createWith(with, u, foreground, false)
+}
+
+// NewTabWith is CreateWith for a tab a person asks for as a new one in the group: first in
+// it where New Tab is at the list's start (NewTabsFirst). The group stays where it is.
+func (m *Manager) NewTabWith(with engine.TabID, u string, foreground bool) engine.TabID {
+	win := m.windows[m.windowOf[with]]
+	return m.createWith(with, u, foreground, win != nil && win.newFirst)
+}
+
+func (m *Manager) createWith(with engine.TabID, u string, foreground, first bool) engine.TabID {
 	t := m.tabs[with]
 	if t == nil {
 		return 0
 	}
 	w := m.windowOf[with]
 	if t.Page != "" {
-		return m.Add(w, m.HomeOf(with), u, foreground)
+		return m.addAt(w, m.HomeOf(with), u, foreground, first)
 	}
 	id := m.create(w, t.Workspace, u == "")
 	if t.Group == "" {
 		m.newGroup([]engine.TabID{with, id}, "", "")
 	} else {
-		g, _ := m.group(t.Group)
-		m.join(id, t.Group, g.Tabs[len(g.Tabs)-1])
+		m.join(id, t.Group, 0)
+	}
+	if g, _ := m.group(m.tabs[id].Group); g != nil && first {
+		g.Tabs = slices.Insert(g.Tabs[:len(g.Tabs)-1], 0, id)
 	}
 	m.shown(id, foreground)
 	if u != "" {

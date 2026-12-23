@@ -137,6 +137,11 @@
     if (url) copy(url);
   }
 
+  // New tabs open where New Tab is, over the Space's tabs.
+  $effect(() => {
+    if (go.loaded) send({ t: 'newTabsAt', text: 'start' });
+  });
+
   connect({
     snapshot: () => {
       g.load(go.data);

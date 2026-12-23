@@ -705,7 +705,8 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   await box.press('Enter');
   check('and a new tab from it opens in the first workspace left', await until(async () => {
     const r = await regions();
-    return r.tabs.length === 2 && r.tabs[1].workspace === spare && r.active === r.tabs[1].id;
+    const made = r.tabs.find((t) => t.id === r.active);
+    return r.tabs.length === 2 && r.active !== r.settings && made?.workspace === spare;
   }), JSON.stringify((await regions()).tabs));
 
   // Flags: saved for the next launch, with Relaunch offered until they are what runs.
