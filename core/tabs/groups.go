@@ -229,6 +229,11 @@ func (m *Manager) createWith(with engine.TabID, u string, foreground, first bool
 	}
 	if g, _ := m.group(m.tabs[id].Group); g != nil && first {
 		g.Tabs = slices.Insert(g.Tabs[:len(g.Tabs)-1], 0, id)
+		// In the window's order too, right before the one that was first: moving a tab puts a
+		// group's in the window's order (Reorder), and the keys go by it.
+		win := m.windows[w]
+		rest := win.order[:len(win.order)-1]
+		win.order = slices.Insert(rest, slices.Index(rest, g.Tabs[1]), id)
 	}
 	m.shown(id, foreground)
 	if u != "" {

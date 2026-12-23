@@ -226,8 +226,14 @@ func TestANewTabInAGroupIsFirstWhereNewTabIs(t *testing.T) {
 	if x, _ := m.Get(n); x.Group != g || m.ActiveIn(1) != n {
 		t.Fatalf("the new tab is %+v, active %d", x, m.ActiveIn(1))
 	}
-	if got := order(m, 1); !slices.Equal(got, []engine.TabID{a, b, c, d, n}) {
-		t.Fatalf("the window's order %v: the group moved", got)
+	if got := order(m, 1); !slices.Equal(got, []engine.TabID{a, n, b, c, d}) {
+		t.Fatalf("the window's order %v, want the new tab right before the group's first", got)
+	}
+	// So moving another of its tabs leaves the new one first.
+	m.Reorder(c, 2)
+	m.Reorder(c, 3)
+	if got := groupTabs(m, 1); !slices.Equal(got[0], []engine.TabID{n, b, c}) {
+		t.Fatalf("after a move, group %v", got)
 	}
 	// Beside a tab in no group: the two make one, the new tab first.
 	p := m.NewTabWith(d, "", true)
