@@ -264,7 +264,7 @@ func (c *contextMenus) run(m *contextMenu, id string) {
 	case id == "link.newWindow":
 		c.a.NewWindowWith(c.a.Tabs.OpenFrom(m.Tab, m.Link, home, false))
 	case strings.HasPrefix(id, "link.workspace."):
-		c.a.Tabs.OpenFrom(0, m.Link, strings.TrimPrefix(id, "link.workspace."), false)
+		c.a.Tabs.OpenIntoWorkspace(m.Tab, m.Link, strings.TrimPrefix(id, "link.workspace."))
 	case id == "link.copy":
 		c.e.WriteClipboard(m.Link)
 	case id == "link.copyText":

@@ -271,7 +271,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `ungroup`, `closeGroup` | `group` | Ends a group, its tabs staying; or closes its tabs |
 | `moveGroup` | `group`, `id` | Moves a group's tabs together to just before tab `id`, or to the window's end for 0; a tab of another group stands for that whole group, so none is split |
 | `moveTab` | `id`, `index`, optional `window` | Moves a tab to `index` in its window's order, the place it has after the move, clamped; the active tab stays. Between two tabs of a group it joins the group, and out of its group's run it leaves it ([groups.md](groups.md)). With `window`, another window's id, it moves into that window at `index`, which it leaves if it was its last tab; an unknown window changes nothing. The standard shell's dragging sends it; a tab let go outside the window goes to a window of its own, by the Move Tab to New Window action. With pins: an unpinned tab stops after the pinned ones, and a pinned tab stays where it is, as pins keep their order; a pinned tab moved into a window that has a tab for its pin shows that tab instead ([windows.md](windows.md#pinned-tabs)) |
-| `closeTab` | `id`, optional `then` | Closes a tab. With no `id`, or 0, it is Close Tab: the active tab. Closing a window's last tab closes the window. With `then: "recent"` it closes the tab given or the active one, and when that was active the tab used just before it takes its place rather than its neighbour (Go keeps each window's tabs in the order they were last used) |
+| `closeTab` | `id`, optional `then` | Closes a tab. With no `id`, or 0, it is Close Tab: the active tab. Closing a window's last tab closes the window. With `then: "recent"` it closes the tab given or the active one, and when that was active the tab used just before it takes its place rather than its neighbour, as a new tab's does (rule 38) (Go keeps each window's tabs in the order they were last used) |
 | `activateTab` | `id` | Makes a tab the active one |
 | `navigate` | `text`; optional `typed` | Takes the active tab to an address or a search. One of our pages' addresses shows the window's tab of that page instead, and one of our tabs takes any other address to a new tab beside it. `typed`, sent by an address field for what was typed and entered, makes an address a typed one once it loads, which suggestions list first ([store.md](store.md#history)); a bookmark or a tile sends none |
 | `back`, `forward`, `reload` | | Act on the active tab |
@@ -631,10 +631,15 @@ it there; a phone shell may be left out of a rule for a desktop feature.
     after the pinned tabs, where New Tab is over the tabs, and last where it is after them. The
     shell says which with `newTabsAt`, and again as its layout changes; Go opens a new tab there
     however it is asked for, by the button, a key, the menu, a command bar or a workspace's own
-    New Tab, and a new tab in a group goes at the same end of the group. A link
-    from another app is a new tab too, and leaves the group of the tab in front where it opens
-    first; one that starts the app goes there once the shell has said. A tab a page opens, a restored one, a reopened one, a copy, a folder's
-    bookmarks and an extension's go where they always do.
+    New Tab, and a new tab in a group goes at the same end of the group. A link from another
+    app is a new tab too, and leaves the group of the tab in front where it opens first; one
+    that starts the app goes there once the shell has said. A tab opened from a link in a page
+    goes right after the tab it came from, several in the order they were opened, and from a
+    pinned tab first after the pinned ones. A restored one, a reopened one, a copy, a folder's
+    bookmarks and an extension's go where they always do. Closing a tab that New Tab, a link or
+    another app made goes back to the tab used before it, unless another was active since; any
+    other gives way to its neighbour (the owner, 2026-12-23). Go does both, for every shell but
+    a phone's.
 
 **The names a shell gives its basic controls.** Each is a button, or a menu item in a menu
 one of the shell's controls opens; a menu item's name may end with its key.

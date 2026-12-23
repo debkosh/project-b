@@ -25,7 +25,7 @@ decision, 2026-11-14: a group is Go's, since every shell is expected to have it
 - **Colour:** given, or the hue `tones.Next` picks from the window's other groups': the
   swatch used least, farthest from theirs.
 - **A tab a page opens** (`target=_blank`, `window.open`) from a tab in a group joins that
-  group, right after its opener.
+  group, right after its opener and those it already opened there, so several keep their order.
 - **A new tab in a group:** `newTab` with `groupWith`, a tab's id. The new tab goes in that
   tab's workspace and group, at the group's end; when that tab is in none, the two start
   one, as Chrome's "Open in new tab in group" does.

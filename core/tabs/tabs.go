@@ -121,6 +121,10 @@ type Tab struct {
 	opener    engine.TabID
 	openerURL string
 	ownPage   bool
+	// from is the tab a link opened this one from, which it is placed after.
+	from engine.TabID
+	// unseen: made by New Tab or from a link, and not shown yet (Activate).
+	unseen bool
 	// refused: Links to other sites closes the tab, which nothing may load meanwhile.
 	refused bool
 	// held: a tab of one of our pages made ahead, out of sight (PreparePage). It is in no
@@ -202,6 +206,8 @@ type Manager struct {
 	onClosed         []func(Tab)
 	onEmpty          []func(w engine.WindowID)
 	onFront          []func(engine.WindowID)
+	// phone says a phone shell shows the tabs (SetPhone).
+	phone func() bool
 	// browserWindow finds a browser window, or opens one (SetBrowserWindow).
 	browserWindow func(front bool) engine.WindowID
 	onMoved       []func(tab engine.TabID, from engine.WindowID, fromIndex int, to engine.WindowID)
@@ -295,6 +301,10 @@ type window struct {
 	// with a link: they go to New Tab's end once the shell has said which it is.
 	told  bool
 	early []engine.TabID
+	// newTab is the active tab while it is one New Tab, a link or another app made, or a new
+	// tab gone back to, and no other was active since it was first shown: closing it goes back to the tab
+	// used before it. 0 otherwise.
+	newTab engine.TabID
 }
 
 // New returns a manager with no windows, on the profile's workspaces and pins.
@@ -445,6 +455,12 @@ func (m *Manager) placeNew(w engine.WindowID, ids []engine.TabID) {
 	m.listChanged()
 }
 
+// SetPhone sets what says a phone shell shows the tabs. There a link's tab goes last and a
+// closed one gives way to its neighbour, as the phone's own lists have them.
+func (m *Manager) SetPhone(f func() bool) { m.phone = f }
+
+func (m *Manager) onPhone() bool { return m.phone != nil && m.phone() }
+
 // Create is New Tab: it opens a new tab at New Tab's end of window w, loading nothing, in the
 // workspace New Tab takes there (NewTabWorkspace), and makes it active.
 func (m *Manager) Create(w engine.WindowID) engine.TabID {
@@ -594,19 +610,21 @@ func (m *Manager) CreateIn(w engine.WindowID, workspace string) engine.TabID {
 // (NewTabsFirst).
 func (m *Manager) NewTab(w engine.WindowID, workspace, u string, foreground bool) engine.TabID {
 	w = m.taking(w, foreground)
-	return m.addAt(w, workspace, u, foreground, m.windows[w].newFirst)
+	return m.addAt(w, workspace, u, foreground, m.windows[w].newFirst, true)
 }
 
 // Add opens a new tab at the end of window w, in a workspace, at u, an address or a search,
 // or loading nothing for "", and makes it active when foreground, or leaves it behind the
 // active one.
 func (m *Manager) Add(w engine.WindowID, workspace, u string, foreground bool) engine.TabID {
-	return m.addAt(m.taking(w, foreground), workspace, u, foreground, false)
+	return m.addAt(m.taking(w, foreground), workspace, u, foreground, false, false)
 }
 
-// addAt is Add in window w itself, first after the pinned tabs or last.
-func (m *Manager) addAt(w engine.WindowID, workspace, u string, foreground, first bool) engine.TabID {
+// addAt is Add in window w itself, first after the pinned tabs or last; asked says a person
+// asked for a new tab.
+func (m *Manager) addAt(w engine.WindowID, workspace, u string, foreground, first, asked bool) engine.TabID {
 	id := m.create(w, workspace, u == "")
+	m.tabs[id].unseen = asked
 	if win := m.windows[w]; first {
 		win.order = slices.Insert(win.order[:len(win.order)-1], m.pinnedIn(w), id)
 	}
@@ -703,6 +721,11 @@ func (m *Manager) Activate(id engine.TabID) {
 			f(win.active)
 		}
 	}
+	win.newTab = 0
+	if win.active != 0 && (m.tabs[id].unseen || m.Blank(id)) {
+		win.newTab = id
+	}
+	m.tabs[id].unseen = false
 	win.active = id
 	if win.cycle == nil && m.tabs[id].App == "" {
 		win.touch(id)
@@ -787,8 +810,9 @@ func (m *Manager) ActivateNext(reverse bool) {
 }
 
 // Close closes a tab. Closing the active one activates its right neighbour in its
-// workspace, or the left one at the end (neighbour). Closing a window's last tab fires
-// OnEmpty, for the window to close.
+// workspace, or the left one at the end (neighbour); but closing a new tab, from New Tab, a
+// link or another app, goes back to the tab used before it, unless another was active since.
+// Closing a window's last tab fires OnEmpty, for the window to close.
 func (m *Manager) Close(id engine.TabID) { m.close(id, false) }
 
 // CloseToRecent closes a tab as Close does, but when it was the active one, the tab used
@@ -834,6 +858,9 @@ func (m *Manager) close(id engine.TabID, recent bool) {
 		was.URL = u
 	}
 	next := m.neighbour(id)
+	if m.windows[w].newTab == id && !m.onPhone() {
+		recent = true
+	}
 	m.leaveGroup(id)
 	i := m.detach(id)
 	t := *m.tabs[id]
@@ -1153,6 +1180,9 @@ func (m *Manager) Open(urls ...string) {
 			id := m.OpenIn(u, true)
 			if m.PageOf(u) == "" && m.tabs[id] != nil {
 				opened, w = append(opened, id), m.windowOf[id]
+				if win := m.windows[w]; win.active == id && len(win.order) > 1 {
+					win.newTab = id
+				}
 			}
 		}
 		win := m.windows[w]
@@ -1169,23 +1199,29 @@ func (m *Manager) Open(urls ...string) {
 // OpenIn opens a URL in a new last tab of the window in front, in the first workspace,
 // shown or behind the active one.
 func (m *Manager) OpenIn(u string, foreground bool) engine.TabID {
-	return m.open(m.ActiveID(), u, m.workspaces.First(), foreground)
+	return m.open(m.ActiveID(), 0, u, m.workspaces.First(), foreground)
 }
 
-// OpenFor opens a URL about a tab's page, such as its source, in a new last tab of that
-// tab's window, in its workspace, and shows it. The URL loads the page again, so in another
-// workspace it would load it without the tab's cookies.
+// OpenFor opens a URL about a tab's page, such as its source, in a new tab after it, in its
+// workspace, and shows it. The URL loads the page again, so in another workspace it would
+// load it without the tab's cookies.
 func (m *Manager) OpenFor(tab engine.TabID, u string) {
 	if m.tabs[tab] != nil {
-		m.open(tab, u, m.HomeOf(tab), true)
+		m.open(tab, tab, u, m.HomeOf(tab), true)
 	}
 }
 
 // OpenFrom opens a URL in a new tab that tab opener's page asked for, as a link opened in
-// a new tab is: in opener's window and group, or in the window in front for 0, in the
-// workspace given, shown or behind the active one.
+// a new tab is: in opener's window and group, after it, or in the window in front for 0, in the workspace
+// given, shown or behind the active one.
 func (m *Manager) OpenFrom(opener engine.TabID, u, workspace string, foreground bool) engine.TabID {
-	return m.open(opener, u, workspace, foreground)
+	return m.open(opener, opener, u, workspace, foreground)
+}
+
+// OpenIntoWorkspace opens a link of tab from's page in another workspace, behind the active
+// tab and after from. No page there opened it, so it goes by none's rules (openerURL).
+func (m *Manager) OpenIntoWorkspace(from engine.TabID, u, workspace string) engine.TabID {
+	return m.open(0, from, u, workspace, false)
 }
 
 // OpenBeside opens a URL one of our tabs asked for, which isn't one of our pages, as a web tab
@@ -1279,7 +1315,7 @@ func (m *Manager) pinnedIn(w engine.WindowID) int {
 }
 
 // open opens a URL in a new web tab, or one of our pages in the window's tab of it.
-func (m *Manager) open(opener engine.TabID, u, workspace string, foreground bool) engine.TabID {
+func (m *Manager) open(opener, from engine.TabID, u, workspace string, foreground bool) engine.TabID {
 	if page := m.PageOf(u); page != "" {
 		w := m.windowOf[opener]
 		if w == 0 {
@@ -1288,7 +1324,7 @@ func (m *Manager) open(opener engine.TabID, u, workspace string, foreground bool
 		return m.OpenPage(w, page)
 	}
 	id := m.eng.CreateTab(workspace, false)
-	m.HandleTabOpened(opener, id, u, workspace, foreground, true)
+	m.opened(opener, from, id, u, workspace, foreground, true)
 	m.loadURL(id, u)
 	return id
 }
@@ -1360,12 +1396,20 @@ func (m *Manager) zoomTo(f float64) {
 
 // HandleTabOpened records a tab a page opened, in the opener's window, or in the window
 // in front when no tab opened it, in the workspace the engine made it in, and in its
-// opener's group, and shows it if the page asked for the foreground, or if it is its
-// window's first. tapped says a real tap reached the opener's page just before: one it
+// opener's group, after its opener, and shows it if the page asked for the foreground, or if
+// it is its window's first. tapped says a real tap reached the opener's page just before: one it
 // opened without is a pop-up, which the guard may refuse. One opened with no window left
 // to take it, as while the app quits after its last window closed, goes.
 func (m *Manager) HandleTabOpened(opener, id engine.TabID, u, workspace string, foreground, tapped bool) {
+	m.opened(opener, opener, id, u, workspace, foreground, tapped)
+}
+
+// opened is HandleTabOpened for a tab whose place is by tab from, or last for 0.
+func (m *Manager) opened(opener, from, id engine.TabID, u, workspace string, foreground, tapped bool) {
 	w := m.windowOf[opener]
+	if w == 0 {
+		w = m.windowOf[from]
+	}
 	if w == 0 {
 		w = m.Front()
 	}
@@ -1385,11 +1429,68 @@ func (m *Manager) HandleTabOpened(opener, id engine.TabID, u, workspace string, 
 			return
 		}
 	}
+	t.from, t.unseen = from, from != 0
 	// A tab a page opens joins its opener's group, after it.
 	if o := m.tabs[opener]; o != nil && o.Group != "" {
-		m.join(id, o.Group, opener)
+		g, _ := m.group(o.Group)
+		prev := m.after(g.Tabs, opener)
+		if m.join(id, o.Group, prev) && from != 0 && !m.onPhone() {
+			// In the window's order too, as the keys go by it and Reorder sorts a group by it.
+			win := m.windows[w]
+			rest := win.order[:len(win.order)-1]
+			win.order = slices.Insert(rest, slices.Index(rest, prev)+1, id)
+		}
+	} else if m.windowOf[from] == w && !m.onPhone() {
+		m.placeAfter(id, from)
 	}
 	m.shown(id, foreground)
+}
+
+// after is the tab in list a link's tab from tab from goes after: from itself, or the last of
+// those right after it that came from it, or from one of them, so several opened from one page
+// stay in the order they were opened. On a phone it is from.
+func (m *Manager) after(list []engine.TabID, from engine.TabID) engine.TabID {
+	last := from
+	if m.onPhone() {
+		return last
+	}
+	for _, id := range list[slices.Index(list, from)+1:] {
+		if !m.cameFrom(id, from) {
+			break
+		}
+		last = id
+	}
+	return last
+}
+
+// cameFrom says tab id was opened from tab from, or from one that was.
+func (m *Manager) cameFrom(id, from engine.TabID) bool {
+	for t := m.tabs[id]; t != nil && t.from != 0; t = m.tabs[t.from] {
+		if t.from == from {
+			return true
+		}
+	}
+	return false
+}
+
+// placeAfter moves tab id, which add just put last in its window, to after tab from and those
+// already opened from it, never between two tabs of one group; from a pinned tab, first after
+// the pinned ones and after those.
+func (m *Manager) placeAfter(id, from engine.TabID) {
+	win := m.windows[m.windowOf[id]]
+	rest := win.order[:len(win.order)-1]
+	at := slices.Index(rest, from) + 1
+	if at == 0 {
+		return
+	}
+	if m.tabs[from].Pin != "" {
+		at = m.pinnedIn(m.windowOf[id])
+	}
+	inside := func() bool { g := m.tabs[rest[at-1]].Group; return g != "" && m.tabs[rest[at]].Group == g }
+	for at < len(rest) && (m.cameFrom(rest[at], from) || inside()) {
+		at++
+	}
+	win.order = slices.Insert(rest, at, id)
 }
 
 // HandleTabFocused makes the tab whose page took the keyboard the active one.

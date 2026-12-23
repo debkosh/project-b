@@ -851,7 +851,7 @@ func TestATabOpenedWithNoWindowLeftGoes(t *testing.T) {
 
 // A new tab opens at the end of the list its shell has New Tab at (NewTabsFirst): last, or
 // first after the pinned tabs, in whichever workspace. What isn't New Tab's stays as it was:
-// a tab a page opens, a restored one and a copy go last.
+// a link's goes after the tab it came from, a restored one and a copy last.
 func TestANewTabOpensAtNewTabsEnd(t *testing.T) {
 	m := withPins()
 	a, b, pin := m.Create(1), m.CreateIn(1, work), m.Create(1)
@@ -870,7 +870,7 @@ func TestANewTabOpensAtNewTabsEnd(t *testing.T) {
 	back := m.Restore(1, "", "https://back.test/", "Back", false)
 	m.Duplicate()
 	copied := m.ActiveIn(1)
-	if got := order(m, 1); !slices.Equal(got, []engine.TabID{pin, e, d, c, a, b, link, back, copied}) {
+	if got := order(m, 1); !slices.Equal(got, []engine.TabID{pin, e, d, link, c, a, b, back, copied}) {
 		t.Fatalf("a link's, a restored one and a copy: %v", got)
 	}
 	// Another window's shell says for itself, and this one may change its mind.
@@ -1016,5 +1016,122 @@ func TestClosingATabFollowsTheOrderAFolderShows(t *testing.T) {
 	m.CloseGroup(g)
 	if m.ActiveIn(1) != c || len(m.AllIn(1)) != 3 {
 		t.Fatalf("the whole folder: active %d of %v, want %d", m.ActiveIn(1), order(m, 1), c)
+	}
+}
+
+// A link's tab goes right after the tab it came from, several in the order they were opened,
+// with what those opened between them; one that came between ends the run.
+func TestALinksTabGoesAfterTheTabItCameFrom(t *testing.T) {
+	for _, first := range []bool{false, true} {
+		m := oneWindow(&fakeEngine{})
+		a, b, c := m.Create(1), m.Create(1), m.Create(1)
+		m.NewTabsFirst(1, first)
+		x := m.OpenFrom(a, "https://x.test/", "", false)
+		y := m.OpenFrom(a, "https://y.test/", "", false)
+		inX := m.OpenFrom(x, "https://in-x.test/", "", false)
+		z := m.OpenFrom(a, "https://z.test/", "", true)
+		if got := order(m, 1); !slices.Equal(got, []engine.TabID{a, x, inX, y, z, b, c}) || m.ActiveIn(1) != z {
+			t.Fatalf("first=%v: %v, active %d", first, got, m.ActiveIn(1))
+		}
+		// Moved away, y ends the run after x and what it opened.
+		m.Reorder(y, 6)
+		m.Reorder(z, 6)
+		if last := m.OpenFrom(a, "https://last.test/", "", false); order(m, 1)[3] != last {
+			t.Fatalf("after two were moved: %v, want %d fourth", order(m, 1), last)
+		}
+		// An extension's isn't a link's: last.
+		if other := m.OpenIn("https://other.test/", true); order(m, 1)[len(m.AllIn(1))-1] != other {
+			t.Fatalf("an extension's: %v", order(m, 1))
+		}
+	}
+}
+
+// From a pinned tab it goes first after the pinned ones, several in order; into another
+// workspace, after the tab too, with no page there as its opener.
+func TestALinksTabFromAPinnedTabAndIntoAWorkspace(t *testing.T) {
+	m := withPins()
+	a, p1, p2 := m.Create(1), m.Create(1), m.Create(1)
+	m.Bind(p1, "p1")
+	m.Bind(p2, "p2")
+	x := m.OpenFrom(p1, "https://x.test/", "", false)
+	y := m.OpenFrom(p1, "https://y.test/", "", false)
+	if got := order(m, 1); !slices.Equal(got, []engine.TabID{p1, p2, x, y, a}) {
+		t.Fatalf("from a pinned tab: %v", got)
+	}
+	w := m.OpenIntoWorkspace(x, "https://w.test/", work)
+	if got := order(m, 1); !slices.Equal(got, []engine.TabID{p1, p2, x, w, y, a}) {
+		t.Fatalf("into a workspace: %v", got)
+	}
+	if got, _ := m.Get(w); got.Workspace != work || got.opener != 0 {
+		t.Fatalf("the workspace's tab is %+v", got)
+	}
+}
+
+// Closing a tab New Tab or a link made goes back to the tab that was active before it, unless
+// another was since; then, and for any other tab, its neighbour is next.
+func TestClosingANewTabGoesBackToTheTabBefore(t *testing.T) {
+	for _, first := range []bool{false, true} {
+		m := oneWindow(&fakeEngine{})
+		page := func(u string) engine.TabID { return m.Add(1, "", u, true) }
+		a, b, c, d := page("https://a.test/"), page("https://b.test/"), page("https://c.test/"), page("https://d.test/")
+		m.NewTabsFirst(1, first)
+		back := func(what string, id, want engine.TabID) {
+			t.Helper()
+			if m.ActiveIn(1) != id {
+				t.Fatalf("first=%v, %s: active %d, want the new tab %d", first, what, m.ActiveIn(1), id)
+			}
+			m.Close(id)
+			if m.ActiveIn(1) != want {
+				t.Fatalf("first=%v, %s closed: active %d, want %d", first, what, m.ActiveIn(1), want)
+			}
+		}
+		m.Activate(b)
+		back("New Tab", m.Create(1), b)
+		back("New Tab with an address", m.NewTab(1, "", "https://n.test/", true), b)
+		back("a link in front", m.OpenFrom(b, "https://l.test/", "", true), b)
+		m.Open("https://mail.test/")
+		back("another app's address", m.ActiveIn(1), b)
+		m.Open("https://one.test/", "https://two.test/")
+		two := m.ActiveIn(1)
+		back("the last of two", two, two-1)
+		m.Close(two - 1)
+		m.Activate(b)
+		// Opened behind, then gone to from another tab: back to that one.
+		l := m.OpenFrom(b, "https://l.test/", "", false)
+		m.Activate(d)
+		m.Activate(l)
+		back("a link opened behind", l, d)
+		// Another tab since: the neighbour, as any tab.
+		m.Activate(b)
+		n := m.NewTab(1, "", "https://n.test/", true)
+		m.Reorder(n, 1)
+		m.Activate(d)
+		m.Activate(n)
+		back("one gone from and back to", n, b)
+		m.Activate(d)
+		m.Activate(b)
+		back("an old tab", b, c)
+		// An empty new tab gone back to is a new tab again.
+		e := m.Create(1)
+		m.Activate(a)
+		m.Activate(d)
+		m.Activate(e)
+		back("an empty tab gone back to", e, d)
+	}
+}
+
+// A phone's lists are their own: a link's tab goes last, and closing takes the neighbour.
+func TestAPhoneKeepsItsOwnOrder(t *testing.T) {
+	m := oneWindow(&fakeEngine{})
+	m.SetPhone(func() bool { return true })
+	a, b, c := m.Create(1), m.Create(1), m.Create(1)
+	m.Activate(a)
+	x := m.OpenFrom(a, "https://x.test/", "", true)
+	if got := order(m, 1); !slices.Equal(got, []engine.TabID{a, b, c, x}) {
+		t.Fatalf("order %v", got)
+	}
+	m.Close(x)
+	if m.ActiveIn(1) != c {
+		t.Fatalf("active %d, want the neighbour %d", m.ActiveIn(1), c)
 	}
 }
