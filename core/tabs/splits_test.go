@@ -126,6 +126,8 @@ func TestClosingAPaneGivesItsRoomToTheOneBeside(t *testing.T) {
 	m.SplitTab(3, 2, Right)
 	m.Unsplit(2)
 	expect(t, m, "taken out", "(1:0.75 3:0.25)", "1 3 2 4 5", 3)
+	m.Unsplit(1)
+	expect(t, m, "the first, to after it", "", "3 1 2 4 5", 3)
 }
 
 func TestNoTabLandsInsideASplit(t *testing.T) {

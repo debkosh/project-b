@@ -328,10 +328,16 @@ func (m *Manager) SizeSplit(split string, root *Node) {
 	}
 }
 
-// Unsplit takes tab id out of its split, whose other tabs stay in it.
+// Unsplit takes tab id out of its split, whose other tabs stay in it, to just after them.
 func (m *Manager) Unsplit(id engine.TabID) {
-	if m.splitOf(id) != nil {
+	if s := m.splitOf(id); s != nil {
 		m.leaveSplit(id)
+		rest := s.Root.Tabs()
+		last := rest[len(rest)-1]
+		after(m.windows[m.windowOf[id]].order, id, last)
+		if g, _ := m.group(m.tabs[id].Group); g != nil && slices.Contains(g.Tabs, last) {
+			after(g.Tabs, id, last)
+		}
 		m.listChanged()
 	}
 }
