@@ -19,14 +19,22 @@ const items = computed(() =>
 
 // The strip is the title bar when the tabs are on top: it sits on the bar, leaves the
 // native window controls their space, and moves the window wherever it has no tab or
-// button. Each tab is a row of the design system laid sideways: the selected one in
-// --accent-soft, as Settings marks its section.
+// button. The tabs narrow to 56px as more come; past that they scroll sideways, by a
+// trackpad or a wheel, New Tab staying after them with some empty strip to drag by. Each
+// tab is a row of the design system laid sideways: the selected one in --accent-soft, as
+// Settings marks its section.
+
+// A mouse's wheel turns the strip sideways; a trackpad's sideways swipe already does.
+function wheel(e) {
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
+}
 </script>
 
 <template>
-  <div v-shell v-drag class="strip" role="tablist" aria-label="Open tabs">
+  <div v-shell v-drag class="strip">
     <div class="space" :style="{ width: controls.left }"></div>
     <WorkspaceButton v-if="workspaces.length" class="strip-ws" compact />
+    <div :key="view.workspace" v-shell class="tabs" role="tablist" aria-label="Open tabs" @wheel="wheel">
     <template v-for="it in items" :key="key(it)">
     <div v-if="it.pinsEnd" class="pins-end" role="separator"></div>
     <!-- A pin with no tab here: muted; a press opens its tab, and its × unpins it. -->
@@ -91,6 +99,7 @@ const items = computed(() =>
       </button>
     </div>
     </template>
+    </div>
     <button class="new-tab" type="button" aria-label="New Tab" :title="state.keys['tab.new'] ? `New Tab (${shown(state.keys['tab.new'], state.platform)})` : 'New Tab'" @click="toNewTab">
       <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6.44.75v11.39M.75 6.19h11.39"/></svg>
     </button>
@@ -134,11 +143,27 @@ const items = computed(() =>
   margin-left: 0;
 }
 
+/* The tabs, scrolling when they don't fit. 2px of its own at each end, taken back outside,
+   shows a dragged tab's line there, and 3px over and under a group's rule; the strip drags
+   the window above and below it. */
+.tabs {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 36px;
+  margin: 0 -2px;
+  padding: 0 2px;
+  box-sizing: border-box;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
 .tab {
   position: relative;
   display: flex;
   align-items: center;
-  flex: 0 1 168px;
+  width: 168px;
   min-width: 56px;
   height: 30px;
   padding: 0 8px 0 12px;
@@ -318,7 +343,7 @@ const items = computed(() =>
   flex: none;
   width: 28px;
   height: 28px;
-  margin-left: 6px;
+  margin: 0 24px 0 6px;
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -336,6 +361,9 @@ const items = computed(() =>
 @media (pointer: coarse) and (not (any-pointer: fine)) {
   .strip {
     height: calc(52px + var(--top-band, var(--frame-width)));
+  }
+  .tabs {
+    height: 46px;
   }
   .tab {
     height: 40px;
