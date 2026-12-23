@@ -1638,7 +1638,8 @@ by themselves (docs/ux-guide.md, "The phone").
   drive_android's browsing on Android 10 types into the field.
 - **Missed:** the branch was tested with Gboard on Android 16 only, which composes otherwise,
   and drive_android wasn't run on it before handover, as its handover said. A phone shell
-  change now runs drive_android in full on both emulators before handover (roles/feature.md).
+  change now runs the drive_android parts it touches before handover, a change to typing on
+  Android 10, and release's gate runs it in full on both emulators (roles/feature.md).
 
 ## The keyboard left up by the native star's sheet, 2026-11-19
 
