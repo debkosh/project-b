@@ -214,6 +214,10 @@ func TestHowYouWorkMakesTheWorkspacesAndChoosesTheKeys(t *testing.T) {
 		t.Fatalf("keymap.json follows %q", k.Follows)
 	}
 	say(`{"t":"useKeymap","value":"arshell"}`)
+	if m := next(t, got, "keymap"); m["keymap"] != "arshell" {
+		t.Fatalf("keymap %v", m)
+	}
+	say(`{"t":"useKeymap","value":"none"}`)
 	say(`{"t":"useKeymap","value":"project-b"}`)
 	if m := next(t, got, "keymap"); m["keymap"] != "project-b" {
 		t.Fatalf("a keymap the step doesn't offer was taken: %v", m)

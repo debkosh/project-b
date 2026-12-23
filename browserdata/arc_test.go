@@ -40,6 +40,7 @@ func TestArcSidebar(t *testing.T) {
 		Favorites: []Bookmark{{Title: "Chat", URL: "https://chat.example.net/"}},
 		Spaces: []Space{{
 			ID:     "S3",
+			Name:   "Space 1",
 			Pinned: []Bookmark{{Title: "Studio", URL: "https://studio.example.net/"}},
 			Open:   []Bookmark{{Title: "Draft", URL: "https://example.net/draft"}},
 		}},
@@ -50,7 +51,7 @@ func TestArcSidebar(t *testing.T) {
 			t.Fatal(err)
 		}
 		c, err := p.Counts()
-		if want := []Counts{{Spaces: 2, Favorites: 2, Pinned: 4, Open: 3}, {Spaces: 1, Favorites: 1, Pinned: 1, Open: 1}}[i]; err != nil || c != want {
+		if want := []Counts{{Spaces: []string{"Home", "Work"}, Favorites: 2, Pinned: 4, Open: 3}, {Spaces: []string{"Space 1"}, Favorites: 1, Pinned: 1, Open: 1}}[i]; err != nil || !reflect.DeepEqual(c, want) {
 			t.Errorf("%s holds %+v, %v; want %+v", p.Name, c, err, want)
 		}
 		if !reflect.DeepEqual(got, want[i]) {

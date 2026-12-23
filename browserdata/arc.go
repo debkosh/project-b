@@ -24,7 +24,7 @@ type Sidebar struct {
 	Skipped int `json:"skipped"`
 }
 
-// Space is one Space: its name, "" for one never named, its emoji and its colour, each ""
+// Space is one Space: its name, "Space 2" for a second one never named, its emoji and its colour, each ""
 // when it has none, its pinned tabs with their folders, and its open tabs below them. Its ID
 // is Arc's, which a new name leaves as it was.
 type Space struct {
@@ -184,6 +184,9 @@ func arcSidebar(b []byte, dir string) (Sidebar, error) {
 				continue
 			}
 			sp := Space{ID: a.ID, Name: strings.TrimSpace(a.Title), Emoji: a.Custom.Icon.Emoji, Color: a.color()}
+			if sp.Name == "" {
+				sp.Name = fmt.Sprintf("Space %d", len(s.Spaces)+1)
+			}
 			for role, id := range pairs(a.Containers) {
 				switch text(role) {
 				case "pinned":

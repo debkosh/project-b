@@ -58,7 +58,8 @@ func (im *importer) addSpaces(profile string, s browserdata.Sidebar) broughtSpac
 		}
 	})
 	im.addFavorites(in, favorites)
-	timeline.Infof("imports: spaces %q, %d favorites, %d pinned, %d open, %d here already, %d left out", got.Spaces, got.Favorites, got.Pinned, got.Open, got.Already, got.Skipped)
+	im.a.welcome.sendAll(map[string]any{"t": "workspaces", "workspaces": im.a.Workspaces.List()})
+	timeline.Infof("imports: spaces into workspaces %q, %d favorites, %d pinned, %d open, %d here already, %d left out", in, got.Favorites, got.Pinned, got.Open, got.Already, got.Skipped)
 	return got
 }
 
@@ -78,13 +79,9 @@ func (im *importer) spaceFor(profile string, sp browserdata.Space, i int) (works
 			kin, has = w.ID, true
 		}
 	}
-	base := sp.Name
-	if base == "" {
-		base = "Space " + strconv.Itoa(i+1)
-	}
-	name := base
+	name := sp.Name
 	for n := 2; slices.ContainsFunc(ws.List(), func(w workspaces.Workspace) bool { return strings.EqualFold(w.Name, name) }); n++ {
-		name = base + " " + strconv.Itoa(n)
+		name = sp.Name + " " + strconv.Itoa(n)
 	}
 	color := sp.Color
 	if color == "" {
@@ -101,7 +98,7 @@ func (im *importer) spaceFor(profile string, sp browserdata.Space, i int) (works
 	} else {
 		var err error
 		if w, err = ws.Create(name, color); err != nil {
-			timeline.Warnf("imports: space %q: %v", name, err)
+			timeline.Warnf("imports: space %d: %v", i+1, err)
 			return w, false
 		}
 	}

@@ -159,8 +159,8 @@ type welcomeMessage struct {
 }
 
 // welcomeKeymaps are the keymaps How you work offers: Project B's own, which are Chrome's,
-// and Firefox's.
-var welcomeKeymaps = []string{commands.DefaultTemplate, "firefox"}
+// Firefox's, and Curve's, for someone who works in Curve.
+var welcomeKeymaps = []string{commands.DefaultTemplate, "firefox", "arshell"}
 
 func (w *welcome) handle(tab engine.TabID, msg []byte) {
 	var m welcomeMessage

@@ -178,7 +178,7 @@ func TestHistoryIsWebPagesVisited(t *testing.T) {
 func TestCounts(t *testing.T) {
 	c, err := found(t)["chrome/Personal"].Counts()
 	want := Counts{Bookmarks: 4, Folders: 2, Pages: 3, Extensions: 2, Passwords: 3}
-	if err != nil || c != want {
+	if err != nil || !reflect.DeepEqual(c, want) {
 		t.Fatalf("%+v, %v; want %+v", c, err, want)
 	}
 }
