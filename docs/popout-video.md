@@ -101,6 +101,10 @@ top frame would pass all of these, so what stops one is to be settled with the r
 - Back and forth between a split's tabs, in Curve and in Terminal's panes, floats nothing; nor
   does switching windows, moving the tab to another window, minimising, or a shell drawing over
   the active tab's page.
+- A muted tab's mark stays when it goes to another site, as the tab is still muted, and is gone
+  after a restart, as a mute isn't kept.
+- The window: each button, its tip and its VoiceOver name; the line dragged; a live stream; its
+  smallest size; a bright and a dark video.
 - Basics 36 and `pip-video` in `core/webfeatures/registry.json` change with the build, for each
   platform where it works.
 
@@ -108,8 +112,9 @@ top frame would pass all of these, so what stops one is to be settled with the r
 
 The window (`engine/browser/video_window_mac.mm`) is an NSPanel, with the page's video surface
 drawn by a compositor of its own, as content's `unbounded_surface_window_mac.mm` draws one, and
-AppKit buttons. It compiles against 160; it has not been run. It lacks the line to drag, the time
-played, the scrim and the ringed disc of the agreed look.
+AppKit controls in the agreed look: the scrim, play on its ringed disc, the time played (none under
+300 wide) and the line to drag, a slider to VoiceOver. A live stream says Live and has no line. It
+compiles against 160; it has not been run.
 
 `main_delegate.cc` turns the feature on. Go decides when a video floats (`core/app/video.go`),
 and calls `set_video_floating`; event 95 says what a tab plays; the pref is `floatVideo`, Settings'

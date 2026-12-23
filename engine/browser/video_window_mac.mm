@@ -9,11 +9,13 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/strings/sys_string_conversions.h"
+#include "base/time/time.h"
 #include "components/viz/common/surfaces/surface_id.h"
 #include "content/public/browser/context_factory.h"
 #include "content/public/browser/immersive_playback_options.h"
 #include "content/public/browser/overlay_window.h"
 #include "content/public/browser/video_picture_in_picture_window_controller.h"
+#include "services/media_session/public/cpp/media_position.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/accelerated_widget_mac/accelerated_widget_mac.h"
 #include "ui/accelerated_widget_mac/display_ca_layer_tree.h"
@@ -35,7 +37,63 @@ namespace {
 constexpr CGFloat kMargin = 16;
 constexpr CGFloat kFirstWidth = 400;
 constexpr CGFloat kMinWidth = 240;
-constexpr CGFloat kButton = 32;
+constexpr CGFloat kButton = 28;
+constexpr CGFloat kBigButton = 48;
+// Under this there is no room for the time played beside mute.
+constexpr CGFloat kTimeWidth = 300;
+// How far a step on the line goes, for VoiceOver.
+constexpr double kStepSeconds = 5;
+
+// Back to Tab: a window, and an arrow into it from a small filled box at its bottom right.
+NSImage* BackToTabImage() {
+  NSImage* image = [NSImage imageWithSize:NSMakeSize(18, 18)
+                                  flipped:YES
+                           drawingHandler:^BOOL(NSRect) {
+                             NSAffineTransform* scale = [NSAffineTransform transform];
+                             [scale scaleBy:18.0 / 16];
+                             [scale concat];
+                             [NSColor.blackColor set];
+                             NSBezierPath* line = [NSBezierPath bezierPath];
+                             line.lineWidth = 1.4;
+                             line.lineCapStyle = NSLineCapStyleRound;
+                             line.lineJoinStyle = NSLineJoinStyleRound;
+                             [line moveToPoint:NSMakePoint(7, 13)];
+                             [line lineToPoint:NSMakePoint(3.5, 13)];
+                             [line curveToPoint:NSMakePoint(2, 11.5)
+                                  controlPoint1:NSMakePoint(2.7, 13)
+                                  controlPoint2:NSMakePoint(2, 12.3)];
+                             [line lineToPoint:NSMakePoint(2, 4.5)];
+                             [line curveToPoint:NSMakePoint(3.5, 3)
+                                  controlPoint1:NSMakePoint(2, 3.7)
+                                  controlPoint2:NSMakePoint(2.7, 3)];
+                             [line lineToPoint:NSMakePoint(12.5, 3)];
+                             [line curveToPoint:NSMakePoint(14, 4.5)
+                                  controlPoint1:NSMakePoint(13.3, 3)
+                                  controlPoint2:NSMakePoint(14, 3.7)];
+                             [line lineToPoint:NSMakePoint(14, 7.5)];
+                             [line moveToPoint:NSMakePoint(8.3, 8.8)];
+                             [line lineToPoint:NSMakePoint(5, 5.5)];
+                             [line moveToPoint:NSMakePoint(5, 8.2)];
+                             [line lineToPoint:NSMakePoint(5, 5.5)];
+                             [line lineToPoint:NSMakePoint(7.7, 5.5)];
+                             [line stroke];
+                             [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(9.3, 9.8, 5, 3.6)
+                                                              xRadius:0.8
+                                                              yRadius:0.8] fill];
+                             return YES;
+                           }];
+  [image setTemplate:YES];
+  return image;
+}
+
+// A time as a video's: 1:24, or 1:02:03 from an hour on.
+NSString* Clock(double seconds) {
+  const long all = std::max(0L, static_cast<long>(seconds));
+  if (all >= 3600) {
+    return [NSString stringWithFormat:@"%ld:%02ld:%02ld", all / 3600, all / 60 % 60, all % 60];
+  }
+  return [NSString stringWithFormat:@"%ld:%02ld", all / 60, all % 60];
+}
 }  // namespace
 
 @interface PBVideoPanel : NSPanel
@@ -94,24 +152,36 @@ constexpr CGFloat kButton = 32;
 
 @implementation PBVideoButton
 @synthesize onPress = _onPress;
-- (instancetype)initWithSymbol:(NSString*)symbol label:(NSString*)label {
-  if ((self = [super initWithFrame:NSMakeRect(0, 0, kButton, kButton)])) {
+- (instancetype)initWithSize:(CGFloat)size {
+  if ((self = [super initWithFrame:NSMakeRect(0, 0, size, size)])) {
     self.bordered = NO;
     self.imagePosition = NSImageOnly;
     self.wantsLayer = YES;
-    self.layer.cornerRadius = kButton / 2;
-    self.layer.backgroundColor = [NSColor colorWithWhite:0 alpha:0.6].CGColor;
     self.contentTintColor = NSColor.whiteColor;
     self.target = self;
     self.action = @selector(pressed:);
-    [self setSymbol:symbol label:label];
+    // The big one is on a disc, whose thin ring shows it over a dark video.
+    const BOOL big = size == kBigButton;
+    self.symbolConfiguration =
+        [NSImageSymbolConfiguration configurationWithPointSize:big ? 20 : 14
+                                                        weight:NSFontWeightMedium];
+    if (big) {
+      self.layer.cornerRadius = size / 2;
+      self.layer.backgroundColor = [NSColor colorWithWhite:0 alpha:0.42].CGColor;
+      self.layer.borderColor = [NSColor colorWithWhite:1 alpha:0.3].CGColor;
+      self.layer.borderWidth = 1;
+    }
   }
   return self;
 }
-- (void)setSymbol:(NSString*)symbol label:(NSString*)label {
-  self.image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:label];
+- (void)setImage:(NSImage*)image label:(NSString*)label {
+  self.image = image;
   self.toolTip = label;
   self.accessibilityLabel = label;
+}
+- (void)setSymbol:(NSString*)symbol label:(NSString*)label {
+  [self setImage:[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:label]
+           label:label];
 }
 - (void)pressed:(id)sender {
   if (self.onPress) {
@@ -123,6 +193,104 @@ constexpr CGFloat kButton = 32;
 }
 - (BOOL)mouseDownCanMoveWindow {
   return NO;
+}
+@end
+
+// How far the video has played, 3px high in a taller target: a press or a drag on it goes there.
+@interface PBVideoLine : NSView
+@property(nonatomic) double played;    // 0 to 1.
+@property(nonatomic) double duration;  // Seconds.
+@property(nonatomic, copy) void (^onSeek)(double played);
+@end
+
+@implementation PBVideoLine
+@synthesize played = _played;
+@synthesize duration = _duration;
+@synthesize onSeek = _onSeek;
+- (void)setPlayed:(double)played {
+  _played = std::clamp(played, 0.0, 1.0);
+  self.needsDisplay = YES;
+}
+- (void)drawRect:(NSRect)dirty {
+  const CGFloat knob = 5;
+  const CGFloat width = NSWidth(self.bounds) - 2 * knob;
+  const CGFloat middle = NSMidY(self.bounds);
+  const CGFloat at = knob + width * self.played;
+  NSRect line = NSMakeRect(knob, middle - 1.5, width, 3);
+  [[NSColor colorWithWhite:1 alpha:0.35] set];
+  [[NSBezierPath bezierPathWithRoundedRect:line xRadius:1.5 yRadius:1.5] fill];
+  line.size.width = at - knob;
+  [NSColor.whiteColor set];
+  [[NSBezierPath bezierPathWithRoundedRect:line xRadius:1.5 yRadius:1.5] fill];
+  [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(at - knob, middle - knob, 2 * knob,
+                                                     2 * knob)] fill];
+}
+- (void)seekTo:(double)played {
+  self.played = played;
+  if (self.onSeek) {
+    self.onSeek(self.played);
+  }
+}
+- (void)seekWith:(NSEvent*)event {
+  const NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+  [self seekTo:(p.x - 5) / std::max(1.0, NSWidth(self.bounds) - 10)];
+}
+- (void)mouseDown:(NSEvent*)event {
+  [self seekWith:event];
+}
+- (void)mouseDragged:(NSEvent*)event {
+  [self seekWith:event];
+}
+- (BOOL)acceptsFirstMouse:(NSEvent*)event {
+  return YES;
+}
+- (BOOL)mouseDownCanMoveWindow {
+  return NO;
+}
+- (BOOL)isAccessibilityElement {
+  return YES;
+}
+- (NSAccessibilityRole)accessibilityRole {
+  return NSAccessibilitySliderRole;
+}
+- (NSString*)accessibilityLabel {
+  return @"Time played";
+}
+- (id)accessibilityValue {
+  return [NSString stringWithFormat:@"%@ of %@", Clock(self.played * self.duration),
+                                    Clock(self.duration)];
+}
+- (BOOL)accessibilityPerformIncrement {
+  [self seekTo:self.played + kStepSeconds / std::max(1.0, self.duration)];
+  return YES;
+}
+- (BOOL)accessibilityPerformDecrement {
+  [self seekTo:self.played - kStepSeconds / std::max(1.0, self.duration)];
+  return YES;
+}
+@end
+
+// The buttons' own view: a light shade over the video, darker at the top and bottom, where the
+// buttons are, so they show on a bright one.
+@interface PBVideoControls : NSView
+@end
+
+@implementation PBVideoControls
+- (CALayer*)makeBackingLayer {
+  CAGradientLayer* shade = [CAGradientLayer layer];
+  shade.colors = @[
+    (id)[NSColor colorWithWhite:0 alpha:0.58].CGColor,
+    (id)[NSColor colorWithWhite:0 alpha:0.12].CGColor,
+    (id)[NSColor colorWithWhite:0 alpha:0.12].CGColor,
+    (id)[NSColor colorWithWhite:0 alpha:0.5].CGColor
+  ];
+  shade.locations = @[ @0, @0.38, @0.68, @1 ];
+  shade.startPoint = CGPointMake(0.5, 0);
+  shade.endPoint = CGPointMake(0.5, 1);
+  return shade;
+}
+- (BOOL)mouseDownCanMoveWindow {
+  return YES;
 }
 @end
 
@@ -213,6 +381,8 @@ class VideoWindowMac : public content::VideoOverlayWindow,
     back_.onPress = nil;
     play_.onPress = nil;
     mute_.onPress = nil;
+    line_.onSeek = nil;
+    [ticks_ invalidate];
     DropSurface();
     compositor_->widget()->ResetNSView();
     compositor_->compositor()->SetRootLayer(nullptr);
@@ -262,10 +432,10 @@ class VideoWindowMac : public content::VideoOverlayWindow,
   void SetPlaybackState(PlaybackState state) override {
     switch (state) {
       case kPlaying:
-        [play_ setSymbol:@"pause.fill" label:@"Pause"];
+        [play_ setSymbol:@"pause" label:@"Pause"];
         break;
       case kPaused:
-        [play_ setSymbol:@"play.fill" label:@"Play"];
+        [play_ setSymbol:@"play" label:@"Play"];
         break;
       case kEndOfVideo:
         [play_ setSymbol:@"arrow.counterclockwise" label:@"Play again"];
@@ -275,7 +445,7 @@ class VideoWindowMac : public content::VideoOverlayWindow,
   void SetPlayPauseButtonVisibility(bool visible) override { play_.hidden = !visible; }
   void SetMediaMuted(bool muted) override {
     muted_ = muted;
-    [mute_ setSymbol:muted ? @"speaker.slash.fill" : @"speaker.wave.2.fill"
+    [mute_ setSymbol:muted ? @"speaker.slash" : @"speaker.wave.2"
                label:muted ? @"Unmute" : @"Mute"];
   }
   void SetSurfaceId(const viz::SurfaceId& surface_id) override {
@@ -284,10 +454,14 @@ class VideoWindowMac : public content::VideoOverlayWindow,
     compositor_->compositor()->AddChildFrameSink(surface_id.frame_sink_id());
     ShowSurface();
   }
+  void SetMediaPosition(const media_session::MediaPosition& position) override {
+    position_ = position;
+    ShowTime();
+  }
   void SetSourceTitle(const std::u16string& title) override {
     panel_.title = base::SysUTF16ToNSString(title);
   }
-  // Not in the spike.
+  // Not drawn: the agreed window has no buttons for these.
   void SetSkipAdButtonVisibility(bool visible) override {}
   void SetNextTrackButtonVisibility(bool visible) override {}
   void SetPreviousTrackButtonVisibility(bool visible) override {}
@@ -299,7 +473,6 @@ class VideoWindowMac : public content::VideoOverlayWindow,
   void SetHangUpButtonVisibility(bool visible) override {}
   void SetNextSlideButtonVisibility(bool visible) override {}
   void SetPreviousSlideButtonVisibility(bool visible) override {}
-  void SetMediaPosition(const media_session::MediaPosition& position) override {}
   void SetFaviconImages(const std::vector<media_session::MediaImage>& images) override {}
   void SetPlaybackControlsVisibility(bool visible) override {}
   void SetImmersiveVideoOptions(const content::ImmersiveOptions& options) override {}
@@ -310,9 +483,9 @@ class VideoWindowMac : public content::VideoOverlayWindow,
   }
 
  private:
-  PBVideoButton* Add(NSString* symbol, NSString* label, NSRect frame, NSUInteger mask) {
-    PBVideoButton* button = [[PBVideoButton alloc] initWithSymbol:symbol label:label];
-    button.frame = frame;
+  PBVideoButton* Add(CGFloat size, NSPoint origin, NSUInteger mask) {
+    PBVideoButton* button = [[PBVideoButton alloc] initWithSize:size];
+    button.frameOrigin = origin;
     button.autoresizingMask = mask;
     [controls_ addSubview:button];
     return button;
@@ -320,22 +493,35 @@ class VideoWindowMac : public content::VideoOverlayWindow,
 
   void AddButtons() {
     const NSRect all = view_.bounds;
-    controls_ = [[NSView alloc] initWithFrame:all];
+    controls_ = [[PBVideoControls alloc] initWithFrame:all];
+    controls_.wantsLayer = YES;
     controls_.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     controls_.alphaValue = 0;
     [view_ addSubview:controls_];
     const CGFloat top = NSHeight(all) - kButton - 8;
-    close_ = Add(@"xmark", @"Close", NSMakeRect(8, top, kButton, kButton),
-                 NSViewMaxXMargin | NSViewMinYMargin);
-    back_ = Add(@"arrow.up.left.square", @"Back to tab",
-                NSMakeRect(NSWidth(all) - kButton - 8, top, kButton, kButton),
-                NSViewMinXMargin | NSViewMinYMargin);
-    play_ = Add(@"pause.fill", @"Pause",
-                NSMakeRect((NSWidth(all) - kButton) / 2, (NSHeight(all) - kButton) / 2, kButton,
-                           kButton),
+    const CGFloat right = NSWidth(all) - kButton - 8;
+    close_ = Add(kButton, NSMakePoint(8, top), NSViewMaxXMargin | NSViewMinYMargin);
+    [close_ setSymbol:@"xmark" label:@"Close"];
+    back_ = Add(kButton, NSMakePoint(right, top), NSViewMinXMargin | NSViewMinYMargin);
+    [back_ setImage:BackToTabImage() label:@"Back to Tab"];
+    play_ = Add(kBigButton,
+                NSMakePoint((NSWidth(all) - kBigButton) / 2, (NSHeight(all) - kBigButton) / 2),
                 NSViewMinXMargin | NSViewMaxXMargin | NSViewMinYMargin | NSViewMaxYMargin);
-    mute_ = Add(@"speaker.wave.2.fill", @"Mute", NSMakeRect(8, 8, kButton, kButton),
-                NSViewMaxXMargin | NSViewMaxYMargin);
+    [play_ setSymbol:@"pause" label:@"Pause"];
+    mute_ = Add(kButton, NSMakePoint(right, 18), NSViewMinXMargin | NSViewMaxYMargin);
+    [mute_ setSymbol:@"speaker.wave.2" label:@"Mute"];
+
+    time_ = [NSTextField labelWithString:@""];
+    time_.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightMedium];
+    time_.textColor = NSColor.whiteColor;
+    time_.frame = NSMakeRect(10, 24, 160, 16);
+    time_.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
+    [controls_ addSubview:time_];
+    line_ = [[PBVideoLine alloc] initWithFrame:NSMakeRect(7, 1, NSWidth(all) - 14, 15)];
+    line_.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
+    [controls_ addSubview:line_];
+    ShowTime();
+
     close_.onPress = ^{
       // Deletes this.
       controller_->Close(/*should_pause_video=*/true);
@@ -349,10 +535,51 @@ class VideoWindowMac : public content::VideoOverlayWindow,
     mute_.onPress = ^{
       controller_->RequestMute(!muted_);
     };
-    NSView* controls = controls_;
-    view_.onPointer = ^(BOOL inside) {
-      controls.animator.alphaValue = inside ? 1 : 0;
+    line_.onSeek = ^(double played) {
+      controller_->SeekTo(base::Seconds(played * line_.duration));
     };
+    view_.onPointer = ^(BOOL inside) {
+      PointerInside(inside);
+    };
+  }
+
+  // The buttons fade in and out, and the time runs only while they show.
+  void PointerInside(bool inside) {
+    [ticks_ invalidate];
+    ticks_ = nil;
+    if (inside) {
+      ShowTime();
+      ticks_ = [NSTimer timerWithTimeInterval:0.25
+                                      repeats:YES
+                                        block:^(NSTimer*) {
+                                          ShowTime();
+                                        }];
+      [NSRunLoop.mainRunLoop addTimer:ticks_ forMode:NSRunLoopCommonModes];
+    }
+    const bool still = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
+    NSView* controls = controls_;
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext* context) {
+      context.duration = still ? 0 : 0.1;
+      controls.animator.alphaValue = inside ? 1 : 0;
+    }];
+  }
+
+  // The time played and the line; a live stream, which has no end, says so and has no line.
+  void ShowTime() {
+    const base::TimeDelta duration = position_ ? position_->duration() : base::TimeDelta();
+    const bool live = duration.is_max();
+    const bool timed = !live && duration.is_positive();
+    line_.hidden = !timed;
+    time_.hidden = !live && (!timed || NSWidth(view_.bounds) < kTimeWidth);
+    if (live) {
+      time_.stringValue = @"Live";
+    } else if (timed) {
+      const double all = duration.InSecondsF();
+      const double played = position_->GetPosition().InSecondsF();
+      line_.duration = all;
+      line_.played = played / all;
+      time_.stringValue = [NSString stringWithFormat:@"%@ / %@", Clock(played), Clock(all)];
+    }
   }
 
   // The bottom right of the screen the app is on, clear of the Dock.
@@ -377,6 +604,7 @@ class VideoWindowMac : public content::VideoOverlayWindow,
                                display.display_frequency());
     video_->SetBounds(gfx::Rect(size));
     ShowSurface();
+    ShowTime();
     // The page sizes the video it draws to the window.
     controller_->UpdateLayerBounds();
   }
@@ -400,11 +628,15 @@ class VideoWindowMac : public content::VideoOverlayWindow,
   PBVideoPanel* __strong panel_;
   PBVideoView* __strong view_;
   PBVideoPanelDelegate* __strong delegate_;
-  NSView* __strong controls_;
+  PBVideoControls* __strong controls_;
   PBVideoButton* __strong close_;
   PBVideoButton* __strong back_;
   PBVideoButton* __strong play_;
   PBVideoButton* __strong mute_;
+  PBVideoLine* __strong line_;
+  NSTextField* __strong time_;
+  NSTimer* __strong ticks_;
+  std::optional<media_session::MediaPosition> position_;
   bool muted_ = false;
   bool placed_ = false;
   gfx::Size natural_size_;
