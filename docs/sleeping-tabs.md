@@ -25,7 +25,7 @@ it had, as Chromium restores a page.
 
 | The tab | How we know |
 |---|---|
-| is the active one of any window, or on screen in a split | Go |
+| is the active one of any window, or has its page on screen, as in a split or a pane | Go: the layout each window's shell reports (`core/window`), whichever shell it is |
 | is playing sound, or did in the last minute | content |
 | has its video in a floating window | content |
 | is in a call: uses the camera or microphone, shares the screen, or has a live WebRTC connection, so a muted call counts too | content, and Chromium's performance manager for WebRTC |
@@ -40,6 +40,11 @@ it had, as Chromium restores a page.
 
 Chrome's list is the same but for WebRTC and "Leave site?", which are ours. As in Chrome, a pinned tab and one of a site allowed to send
 notifications stay awake too ([Decided](#decided)).
+
+**What "typed" catches**, read in Chromium's source and still to be tried: typing in a field or
+an editor on the page, its frames too, from then until the page is left, sent or cleared text
+included. It doesn't catch a ticked box or a picked option alone, nor what a page draws and
+keeps by itself. A page that asks "Leave site?" is kept awake either way.
 
 ### When
 
