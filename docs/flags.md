@@ -1,7 +1,7 @@
 # Flags
 
-> A flag is a named command-line switch. It is off until the user gives it a value, and it
-> applies at launch. A flag's code may be left out of a build.
+> A flag is a named command-line switch. It has its default, off for most, until the user
+> gives it another value, and it applies at launch. A flag's code may be left out of a build.
 
 Every flag is one row of `core/flags/registry.json`, and nothing else defines one. Go embeds the
 file, GN reads it (`engine/flags.gni`) and vite reads it (`shell/vite.config.js`). Settings,
@@ -15,7 +15,10 @@ Flags draws each row by its type, saves its value in the profile's `flags.json`,
 ```
 
 `id`, `name`, `description`, `switch` and `type` are required. A key Go doesn't know stops the
-app at its start and fails `TestTheRegistry`. `"engine": "chromium"` marks a switch that is
+app at its start and fails `TestTheRegistry`. `"default": "on"` is the value a flag has until
+the user gives it another; without it a flag starts off. `flags.json` holds only the values that
+aren't their flag's default, `""` for one turned off, so a later change of a default reaches
+everyone who hasn't chosen. `"engine": "chromium"` marks a switch that is
 Chromium's own, passed through as it is (`remote-debugging-port`, `enable-features`), rather
 than one of ours (`pb-…`), which any engine is told.
 
@@ -35,7 +38,7 @@ The flags today:
 
 | Flag | Type | Becomes |
 |---|---|---|
-| Extensions | `boolean`, `build` | `--pb-extensions` |
+| Extensions, on by default | `boolean`, `build` | `--pb-extensions` |
 | Remote debugging port | `number`, 1024 to 65535 | `--remote-debugging-port=<port>` |
 | Chromium features | `strings` | `--enable-features=<list>` |
 | Show window regions | `boolean` | `--pb-show-regions` |
@@ -65,7 +68,7 @@ Android builds with `project_b_without = "extensions"`.
 2. Before content starts, Go's `PBInit` (`core/cmd/lib`, which the Mac's `main` calls) adds the
    switches to the command line it hands content. A switch already given on the command line
    wins, so the test tools keep theirs. Android adds none: saved flags don't reach content on a
-   phone.
+   phone. Nor does the profile picker's copy, which has no profile.
 3. From then on the engine reads only its command line. Go reads the same file when it starts,
    and the same command line: a flag's switch given there wins for Go as for content, so both
    sides agree, and `--pb-show-welcome` on a built app opens the welcome.
@@ -80,7 +83,8 @@ Android builds with `project_b_without = "extensions"`.
 ## The Extensions flag
 
 `ExtensionsOn()` (`engine/common/extensions_on.h`) is the build flag and the switch together.
-Off, none of the extension code starts:
+The flag is on by default, and Go alone knows that: on, it adds the switch, so the engine and its
+child processes need no default of their own. Off, none of the extension code starts:
 
 - the browser uses the plain `ContentBrowserClient`, not `ExtensionsContentBrowserClient`, and
   creates no `Extensions`;
@@ -105,7 +109,10 @@ The browser passes `--pb-extensions` to every child process it starts, in
 
 - `core/flags/flags_test.go`: the registry's rows, each type's good and bad values, saved,
   offered for relaunch, used on the next start, and bad values dropped.
-- `core/app/extensions_test.go`: no extension manager with the flag off.
+- `core/flags/flags_test.go`, `TestAFlagOnByDefaultCanBeTurnedOff`: extensions on in a new
+  profile, off once turned off, and on again.
+- `core/app/extensions_test.go`: no extension manager and no Extensions in the menu with the
+  flag off.
 - `shell/e2e/settings.cjs`: the Flags section with a flag of every type (the dev server's
   `-flags` adds the ones the registry has no row of): each drawn by its type, saved, refused,
   and Relaunch beside the waiting flag only.
@@ -115,7 +122,7 @@ The browser passes `--pb-extensions` to every child process it starts, in
 - `shell/e2e/outlines.cjs`: Show window regions on the mock, read from the profile's flags at
   launch as the real engine reads its switches: the window page outlines what the window
   manager tracks with it on, and nothing with it off.
-- `tools/drive_extensions.py`: the real app runs extensions from a profile with the flag on;
+- `tools/drive_extensions.py`: the real app runs extensions in a new profile;
   with it off, there is no button and the store's page has no store API, and the Flags
   section's switch and Relaunch start the app again on the same profile.
 - `tools/drive_android.py relaunch_on_the_phone`: on a phone, Relaunch after a flag's change

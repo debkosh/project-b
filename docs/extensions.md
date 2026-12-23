@@ -1,7 +1,11 @@
 # Chrome extensions
 
-Project B can run Chrome's Manifest V3 extensions. Every build has them, and they run only while
-the Extensions flag is on (Settings, Flags; [flags.md](flags.md)). It is off by default.
+Project B runs Chrome's Manifest V3 extensions on the Mac and Linux. They are on unless the
+Extensions flag is turned off (Settings, Flags; [flags.md](flags.md)). Android's builds have none.
+
+> Sudipta, 2026-12-23: "Also we can switch chrome extension on by default they have been
+> working fine". Until then the flag was off by default.
+
 This is the design as built. The research behind it is in
 `project-b-research/chrome-extensions.md` and `chrome-extensions-reassessment.md`.
 
@@ -9,7 +13,7 @@ This is the design as built. The research behind it is in
     tools/pack-test-extension.py                  # ours, packed into the same folder
     (cd core && go run ./cmd/extstore -dir ../.tools/extensions)    # the mock store, on 127.0.0.1:8766
     tools/build.sh                                # extensions are in the build by default
-    build/pb/project_b                 # then Settings, Flags, Extensions, and Relaunch
+    build/pb/project_b
 
 The store is a website. Started like that, the store is the Chrome Web Store: visit
 `chromewebstore.google.com` and press "Add to Chrome". To make the mock store the store:
@@ -320,7 +324,11 @@ flag in one folder rebuilds our own files and links again, under a minute, becau
 
 ## The UI
 
-- **Toolbar.** A puzzle-piece button opens a menu of the enabled extensions, each with a pin.
+- **With none installed** the toolbar shows nothing of them (ux, 2026-12-23). The way in is
+  Extensions, beside Settings in the menu bar and the shells' menus, which opens Settings at
+  Extensions, or the Chrome Web Store's own page.
+- **Toolbar.** Once one is installed, turned off or not, a puzzle-piece button opens a menu of
+  the enabled extensions, each with a pin.
   A pinned extension has its own button: icon, badge, and its popup under it. Pressing an
   unpinned one in the menu opens its popup under the puzzle button. "Manage extensions" opens
   settings at Extensions.
@@ -348,8 +356,8 @@ The extension checks are part of two of the existing groups, unless `WITHOUT=ext
   through the real UI in a browser. Its last check builds the shell without the flag and finds
   no extension UI in it.
 - `tools/test.sh app`: `tools/drive_extensions.py`, 54 checks on the real app
-  (`PB_BIN`, or `build/pb/project_b`), in profiles with the Extensions flag on, and
-  one with it off, where no button shows, the store's page has no store API, and the Flags
+  (`PB_BIN`, or `build/pb/project_b`), in new profiles, and
+  one with the Extensions flag turned off, where no button shows, the store's page has no store API, and the Flags
   section's switch and Relaunch turn it on. Started with the mock store as its store, on a
   port of its own so that two runs at once never share one, it installs the test extension
   and uBlock Origin Lite from the mock store's page,

@@ -118,6 +118,16 @@ func main() {
 		}
 	}
 
+	// An Android build leaves its build flags' code out, so none is on there by default; a
+	// test's flags.json still turns one on.
+	if *platform == "android" {
+		for i := range flags.All {
+			if flags.All[i].Build {
+				flags.All[i].Default = ""
+			}
+		}
+	}
+
 	// The shell is the profile's choice before the app starts, so the app starts as it does
 	// for a profile that chose it.
 	if *use != "" && !*pick {

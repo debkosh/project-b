@@ -4,9 +4,9 @@
 It starts the mock store on the folder tools/fetch-extensions.sh and
 tools/pack-test-extension.py fill, starts the app with that store as its store, and
 installs our test extension and uBlock Origin Lite from the store's page, as the Chrome
-Web Store's page installs, in a profile whose Extensions flag is on. Then it loads the test extension unpacked, pins and unpins,
+Web Store's page installs, in a new profile, which has extensions on. Then it loads the test extension unpacked, pins and unpins,
 opens the popup, and starts the app again. Settings' Import brings a test home's Chrome
-extensions over from the same store, by id. With the flag off, nothing of extensions
+extensions over from the same store, by id. With the Extensions flag turned off, nothing of extensions
 runs, and the Flags section's switch and Relaunch turn it on. Last, in an app started as it ships, it
 installs uBlock Origin Lite from the real chromewebstore.google.com. It needs the network,
 for that and for the ad host uBlock Origin Lite is seen blocking. Run it from the repo root:
@@ -43,13 +43,13 @@ AD_URL = "https://ad.doubleclick.net/ddm/ad/pb"
 
 
 def new_profile(extensions=True):
-    """A new profile, with the Extensions flag on as the settings page saves it, and the
-    app's own ad blocker off for the test page's site, as its panel turns it off, so what
+    """A new profile, with extensions on as it comes, or turned off as the settings page
+    saves that, and the app's own ad blocker off for the test page's site, as its panel turns it off, so what
     blocks the ad host is the extension alone."""
     profile = tempfile.mkdtemp(prefix="pb-profile-")
-    if extensions:
+    if not extensions:
         with open(os.path.join(profile, "flags.json"), "w") as f:
-            json.dump({"extensions": "on"}, f)
+            json.dump({"extensions": ""}, f)
     with open(os.path.join(profile, "sites.json"), "w") as f:
         json.dump({PAGE.rstrip("/"): {"ads": "off"}}, f)
     return profile
@@ -150,13 +150,21 @@ def row(name):
     return f"[aria-label={json.dumps(name)}]"
 
 
+# Whether the toolbar has the Extensions button.
+HAS_BUTTON = "!!document.querySelector('[aria-label=Extensions]')"
+
 INSTALLED = "[...document.querySelectorAll('section[aria-labelledby=pbx-installed] .pbx-extension')].map(e=>e.getAttribute('aria-label'))"
 
 
 def open_extension_settings(app):
-    click(app, "[aria-label='Extensions']")
-    app.wait("!!document.querySelector('.pbx-menu')")
-    menu_click(app, ".pbx-manage")
+    """The extension manager, from the toolbar's menu, or with none installed, when there is no
+    button, by the menu bar's Extensions."""
+    if app.js(HAS_BUTTON):
+        click(app, "[aria-label='Extensions']")
+        app.wait("!!document.querySelector('.pbx-menu')")
+        menu_click(app, ".pbx-manage")
+    else:
+        app.js(f"(chrome.send('shell',[{json.dumps(json.dumps({'t': 'run', 'text': 'app.extensions'}))}]),1)")
     settings_wait(app, "!!document.querySelector('#pbx-installed')", 30)
 
 
@@ -230,7 +238,7 @@ def pages_seen(app):
 def extension_checks():
     profile = new_profile()
     app = App(profile, MOCK_STORE)
-    check("the toolbar has the extensions button", app.js("!!document.querySelector('[aria-label=Extensions]')"))
+    check("in a new profile the toolbar has no Extensions button", not app.js(HAS_BUTTON))
 
     # Before any extension, the page gets its ad script.
     visit(app, PAGE)
@@ -240,6 +248,8 @@ def extension_checks():
     prompt = install_from_store(app, TEST_ID)
     check("the install prompt names the extension and its permissions", TEST_NAME in prompt and "tabs" in prompt and "storage" in prompt, prompt)
     check("the test extension installs from the mock store's page", True)
+    app.wait(HAS_BUTTON, 10)
+    check("and the toolbar has the Extensions button", True)
     prompt = install_from_store(app, UBOL_ID)
     check("uBlock Origin Lite installs from the mock store's page", "declarativeNetRequest" in prompt, prompt)
 
@@ -403,6 +413,8 @@ def extension_checks():
         remove_in_settings(app, TEST_NAME)
         settings_wait(app, f"({INSTALLED}).length==={left}||{left}===0&&({INSTALLED}).length===0", 30)
     close_settings(app)
+    app.wait(f"!({HAS_BUTTON})", 10)
+    check("with the last one removed the Extensions button goes", True)
     install_from_store(app, TEST_ID)
     after = pages_seen(app)
     check("removing an extension deletes what it stored", before >= 2 and after == 1, (before, after))
@@ -505,10 +517,10 @@ def internal_checks():
 
 
 def flag_off_checks():
-    """The same build with the Extensions flag off: the code is there and none of it runs."""
+    """The same build with the Extensions flag turned off: the code is there and none of it runs."""
     profile = new_profile(extensions=False)
     app = App(profile, MOCK_STORE)
-    check("with the flag off the toolbar has no extensions button", not app.js("!!document.querySelector('[aria-label=Extensions]')"))
+    check("with the flag off the toolbar has no extensions button", not app.js(HAS_BUTTON))
     visit(app, STORE + "/")
     app.wait("!!document.querySelector('li[data-id]')", 20, page=True)
     check("and the store's page has no store API", app.js("!(window.chrome&&chrome.webstorePrivate)", page=True))
@@ -523,7 +535,7 @@ def flag_off_checks():
     relaunch = "[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Relaunch')"
     settings_wait(app, f"!!{relaunch}")
     with open(os.path.join(profile, "flags.json")) as f:
-        check("the Extensions switch saves the flag, and Relaunch shows", json.load(f) == {"extensions": "on"})
+        check("the Extensions switch puts the flag back to its default, on, and Relaunch shows", json.load(f) == {})
     settings_click_found(app, relaunch)
     app.proc.wait(timeout=30)
     App.running.remove(app)

@@ -638,13 +638,11 @@ const H = 915;
 
   check('it logged no errors', w.errors.length === 0, w.errors.join(' | '));
 
-  // An extension's install asks in the shell too, with buttons a finger's size as well. With
-  // the Extensions flag on, which the profile's flags.json holds from the start, the install
-  // is begun as the settings tab's Install package… begins it, and the mock engine answers
-  // its file chooser with the mock store's package.
+  // An extension's install asks in the shell too, with buttons a finger's size as well. It is
+  // begun as the settings tab's Install package… begins it, and the mock engine answers its
+  // file chooser with the mock store's package.
   await page.close();
   await lib.stop();
-  fs.writeFileSync(path.join(lib.profile, 'flags.json'), JSON.stringify({ extensions: 'on' }));
   await lib.start([`-use=${id}`]);
   const again = await lib.openWindow(browser, { viewport: { width: W, height: H }, hasTouch: true });
   again.page.setDefaultTimeout(5000);

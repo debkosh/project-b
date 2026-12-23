@@ -34,6 +34,8 @@ def step_words(s):
     for verb in ("click", "hold"):
         if verb in s:
             return "%s %s" % (verb, target_words(s[verb]))
+    if "extension" in s:
+        return "the test extension is installed"
     if "key" in s:
         return "press %s" % s["key"]
     if "type" in s:

@@ -25,7 +25,7 @@ func (a *App) Extensions() *extensions.Manager { return extensionManagers[a] }
 
 // startExtensions builds the extension manager and Chrome's API on Go's tabs, and wires
 // them: the engine's extension events in, the shell's buttons and the settings page's
-// extension manager out. Only while the Extensions flag is on: off, the build carries
+// extension manager out. While the Extensions flag is on, as it is by default: off, the build carries
 // the code and nothing of it runs.
 func startExtensions(a *App, e engine.Engine, cfg Config) {
 	if !a.Flags.IsOn(flags.Extensions) {
@@ -46,7 +46,7 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 	// The shell draws the buttons; they differ by tab, so they go again when the active
 	// tab changes.
 	buttons := func() map[string]any {
-		return map[string]any{"buttons": m.Buttons(), "popup": m.OpenPopup(), "prompt": m.Prompt()}
+		return map[string]any{"installed": len(m.Installed()), "buttons": m.Buttons(), "popup": m.OpenPopup(), "prompt": m.Prompt()}
 	}
 	sendButtons := func() { a.Shell.Send(map[string]any{"t": "extensions", "extensions": buttons()}) }
 	m.OnChanged(sendButtons)

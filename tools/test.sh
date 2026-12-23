@@ -30,7 +30,7 @@
 # The tests follow the build flags (core/flags/registry.json) as tools/build.sh does: all
 # in unless WITHOUT names them. With extensions in, mock and app add Go's tests with the
 # tag, the extension UI on the mock engine's fake runtime, and the real app installing
-# from the mock store with the Extensions flag on, and running none of it with the flag
+# from the mock store in a new profile, and running none of it with the Extensions flag
 # off. They need tools/fetch-extensions.sh and tools/pack-test-extension.py to have filled
 # .tools/extensions/. WITHOUT=extensions tests a build made without them (PB_BIN), and app
 # checks that it has no extension code in it.

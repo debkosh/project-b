@@ -13,6 +13,7 @@ import (
 	"projectb/app"
 	"projectb/bookmarks"
 	"projectb/engine"
+	"projectb/flags"
 	"projectb/history"
 	"projectb/profiles"
 	"projectb/update"
@@ -123,7 +124,7 @@ func TestBringingThingsOverFromAnotherBrowser(t *testing.T) {
 		t.Fatalf("Chrome's profiles %v", chrome)
 	}
 	counts := chrome[0]["counts"].(map[string]any)
-	if counts["bookmarks"] != 4.0 || counts["folders"] != 2.0 || counts["pages"] != 3.0 || counts["extensions"] != nil {
+	if counts["bookmarks"] != 4.0 || counts["folders"] != 2.0 || counts["pages"] != 3.0 || (counts["extensions"] != nil) != flags.New(p.dir).IsOn(flags.Extensions) {
 		t.Fatalf("Chrome · Personal holds %v", counts)
 	}
 
