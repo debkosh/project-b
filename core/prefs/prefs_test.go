@@ -376,3 +376,24 @@ func TestAddressSiteOnly(t *testing.T) {
 		t.Fatal("on wasn't kept")
 	}
 }
+
+// Suggestions go up from a bar at the foot by default; from the top down is set by name, a
+// word other than true or false changes nothing, and it is kept.
+func TestSuggestionsFromTop(t *testing.T) {
+	dir := t.TempDir()
+	m := New(dir)
+	if m.All().SuggestionsFromTop {
+		t.Fatal("suggestions list from the top by default")
+	}
+	if !m.Set("suggestionsFromTop", "true") || !m.All().SuggestionsFromTop {
+		t.Fatalf("suggestionsFromTop true: %+v", m.All())
+	}
+	m.Set("suggestionsFromTop", "yes")
+	if !m.All().SuggestionsFromTop {
+		t.Fatal("a word other than true or false turned it off")
+	}
+	m.Close()
+	if !New(dir).All().SuggestionsFromTop {
+		t.Fatal("on wasn't kept")
+	}
+}

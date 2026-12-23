@@ -15,6 +15,8 @@ import { languageName } from '@/ui/languages.js';
 const where = {
   tabLayout: () => !phone,
   addressBar: () => phone,
+  // Under a bar on top the suggestions go down from it anyway.
+  suggestionsFromTop: () => phone && state.addressBarPosition !== 'top',
   // On a desktop the profile loads the shell, so a copy on a folder named outright has
   // none to choose; Android chooses among its own.
   shell: () => (phone ? !!state.androidShells : !!state.profile),
@@ -176,7 +178,7 @@ const sectionList = () => [
     id: 'appearance',
     label: 'Appearance',
     icon: 'appearance',
-    cards: [['theme', 'frameColour', 'tabLayout', 'addressBar', 'addressSiteOnly', 'density', 'shell', 'menuBar']],
+    cards: [['theme', 'frameColour', 'tabLayout', 'addressBar', 'suggestionsFromTop', 'addressSiteOnly', 'density', 'shell', 'menuBar']],
     summary: () => [named(themeNames, state.theme), colourName(state.windowColor)].join(' · '),
   },
   {

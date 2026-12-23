@@ -82,6 +82,9 @@ type Prefs struct {
 	// AddressSiteOnly has every shell's address bar show only the site's name at rest, not
 	// the whole address. docs/settings.md.
 	AddressSiteOnly bool `json:"addressSiteOnly"`
+	// SuggestionsFromTop has a phone's address bar at the foot list its suggestions from the
+	// top of the screen down, the best first, not from the bar up. docs/settings.md.
+	SuggestionsFromTop bool `json:"suggestionsFromTop"`
 	// Density is DensityCompact, DensityTiles or DensityList; SwitcherView, SwitcherGrid or
 	// SwitcherList, follows it when it changes and can be changed alone from the switcher.
 	// Only the Mobile shells read them.
@@ -594,6 +597,10 @@ func blockLists(lists map[string]bool) map[string]bool {
 // SetAddressSiteOnly turns on or off showing only the site's name in the address bar.
 func (m *Manager) SetAddressSiteOnly(on bool) { m.setSwitch(&m.prefs.AddressSiteOnly, on) }
 
+// SetSuggestionsFromTop turns on or off listing suggestions from the top down over a phone's
+// address bar at the foot.
+func (m *Manager) SetSuggestionsFromTop(on bool) { m.setSwitch(&m.prefs.SuggestionsFromTop, on) }
+
 // SetShowMenuBar turns the menu bar always shown on or off.
 func (m *Manager) SetShowMenuBar(on bool) { m.setSwitch(&m.prefs.ShowMenuBar, on) }
 
@@ -753,6 +760,10 @@ func (m *Manager) Set(name, value string) bool {
 		if value == "true" || value == "false" {
 			m.SetAddressSiteOnly(value == "true")
 		}
+	case "suggestionsFromTop":
+		if value == "true" || value == "false" {
+			m.SetSuggestionsFromTop(value == "true")
+		}
 	case "density":
 		m.SetDensity(value)
 	case "switcherView":
@@ -835,6 +846,7 @@ func (m *Manager) Apply(values json.RawMessage) error {
 	m.SetOneShell(p.OneShell)
 	m.SetAddressBarPosition(p.AddressBarPosition)
 	m.SetAddressSiteOnly(p.AddressSiteOnly)
+	m.SetSuggestionsFromTop(p.SuggestionsFromTop)
 	m.SetDensity(p.Density)
 	m.SetSwitcherView(p.SwitcherView)
 	m.SetSearchEngine(p.SearchEngine)

@@ -1467,6 +1467,23 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   check('on a phone, search finds what is there', await until(() => page.getByRole('radiogroup', { name: 'Address bar' }).isVisible()) && (await page.getByRole('radiogroup', { name: 'Theme' }).count()) === 0);
   await settle(page);
   await page.screenshot({ path: shot('settings-phone-search') });
+  // List suggestions from the top is there only while the bar is at the bottom.
+  const fromTop = page.getByRole('switch', { name: /List suggestions from the top/ });
+  const barAt = page.getByRole('radiogroup', { name: 'Address bar' });
+  await phoneSearch.fill('suggestions from');
+  check('with the bar at the bottom, List suggestions from the top is there, off', await until(async () => (await fromTop.count()) === 1) && !(await fromTop.isChecked()));
+  await fromTop.click();
+  check('on, it is saved', await until(() => prefsFile().suggestionsFromTop === true));
+  await fromTop.click();
+  await until(() => prefsFile().suggestionsFromTop === false);
+  await phoneSearch.fill('address bar');
+  await barAt.getByRole('radio', { name: 'Top' }).click();
+  await until(() => prefsFile().addressBarPosition === 'top');
+  await phoneSearch.fill('suggestions from');
+  check('and gone with the bar on top', await until(async () => (await fromTop.count()) === 0));
+  await phoneSearch.fill('address bar');
+  await barAt.getByRole('radio', { name: 'Bottom' }).click();
+  await until(() => prefsFile().addressBarPosition === 'bottom');
   await phoneSearch.fill('');
   // The phone's page is the list of sections; each opens, with a way back. A phone has no
   // Keyboard, and its Downloads has only how files are named: its other two rows are a
