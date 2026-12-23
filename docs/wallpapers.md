@@ -58,7 +58,8 @@ we simlipy and draw also think of other simple rlemnts which can move like cloud
 something", and on the eight scenes and their movement: "Awesome... I implement these and add option
 to switch movement on or off".
 
-- **A Movement switch** in the panel, for a scene where something can move. Off until it is turned on.
+- **A Movement switch** in the panel, for a scene where something can move. Off until it is
+  turned on: "Just default off is fine" (Sudipta, 2026-12-24).
 - **What moves:** clouds, mist, birds, boats, leaves, snow, fireflies, stars and the northern lights,
   one or two kinds in a scene (ux, the same day).
 - **For 12 seconds on a new tab, then rest,** slowing to a stop. The first letter typed, a scroll,
