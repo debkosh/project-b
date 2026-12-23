@@ -185,7 +185,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `moveWorkspace` | page:settings | **no** | `app_test.go` |
 | `navigate` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `blocking_test.go`, `contextmenu_test.go`, `dialogs_test.go` and 34 more |
 | `newFolder` | page:bookmarks | **no** | `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs` |
-| `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `focus_test.go`, `fullscreen_test.go`, `pins_test.go` and 27 more |
+| `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `focus_test.go`, `fullscreen_test.go`, `pins_test.go` and 28 more |
 | `newTabsAt` | arshell, mnshell, pbshell | **no** | `app_test.go` |
 | `noticeAction` | mkshell | **no** | `blocking_test.go`, `https_first_test.go`, `report_page_test.go` |
 | `notificationsOffered` | mkshell, mwshell | **no** | `download_offer_test.go` |
@@ -244,7 +244,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `setHidden` | page:settings | **no** | `settings_messages_test.go` |
 | `setOneShell` | page:settings | **no** | `app_test.go` |
 | `setPhoneShell` | page:settings | **no** | `app_test.go` |
-| `setPref` | mkshell, mwshell, page:settings, page:welcome | yes | `app_test.go`, `blocking_test.go`, `bookmark_settings_test.go`, `default_browser_settings_test.go` and 13 more |
+| `setPref` | mkshell, mwshell, page:settings, page:welcome | yes | `app_test.go`, `blocking_test.go`, `bookmark_settings_test.go`, `default_browser_settings_test.go` and 14 more |
 | `setProfileName` | page:settings | **no** | `profile_test.go` |
 | `setReserve` | page:settings | **no** | `settings_messages_test.go` |
 | `setSearchEngine` | page:settings, page:welcome | **no** | `settings_messages_test.go` |
