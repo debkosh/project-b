@@ -1,6 +1,7 @@
 # Sleeping tabs and the task manager
 
-A draft, 2026-12-23. Nothing is built yet; the UI waits for ux's design and the owner's word.
+A draft, 2026-12-23. Nothing in the app yet; a spike of the engine's part waits for its build. The
+look is ux's, which the owner has been shown and can still change.
 
 His words, 2026-12-23: "i want us to close the gaps in ... sleeping tabs with a clean task
 manager to show how much meory we are using".
@@ -71,10 +72,22 @@ biggest first, then our own parts.
 - **Tabs can share a process**, as two tabs of one site can. The system measures processes, not
   tabs, so such a figure is shown once, for the tabs together. It is never split by guesswork
   nor counted twice.
-- **A tab's figure has all its processes**, its other sites' frames too, when no other tab uses
-  them.
+- **What a page embeds can be shared too.** Chromium puts one site's embedded frames, a video's
+  or an advert's, in one process across tabs. Joining every tab that touches such a process
+  would make one group of half the window, so each process goes to one row by this rule:
+
+  | Whose pages are in the process | Its row |
+  |---|---|
+  | one tab's own page | that tab, whatever else embeds the site |
+  | several tabs' own pages | those tabs together |
+  | none, only frames one tab embeds | that tab |
+  | none, only frames several tabs embed | "Embedded in 3 tabs", a row of its own |
+
+- **"Freed" is said only when known:** the processes that ended with the tab, at their last
+  reading. One of three tabs sharing a process gives little back when it sleeps alone, so it
+  says only "Sleeping".
 - **What is no tab's is named:** the browser itself, its window's interface, graphics, network,
-  extensions, and other helpers.
+  extensions (their pages and their workers, a line of their own), and other helpers.
 - **A sleeping tab** shows "Sleeping", not zero.
 - **Graphics on a Mac** swings by hundreds of MB with memory macOS may take back at any time
   ([benchmarks.md](benchmarks.md)). It has a row of its own. Whether that part is left out of
@@ -116,8 +129,32 @@ The orchestrator's calls, 2026-12-23, as defaults the owner can overrule; they a
 - The total counts each process once, ours among them: the browser, the interface, graphics and
   network.
 
-## Open questions
+## The look
 
-1. The look: a sleeping tab in each shell, and the task manager. ux draws the options.
-2. Putting a tab to sleep by hand can lose something typed or end a call. Proposed: ask first
-   for those two, and only those.
+ux's design, 2026-12-23, which the orchestrator chose to build to; the owner has the pictures
+and can overrule.
+
+- **A sleeping tab:** its icon goes grey, at 45% in light and 65% in dark, and its title keeps its
+  ink. A restored tab not loaded yet looks the same. A pinned tab keeps its full icon always.
+  Minimal, which has no icons, shows its loading square hollow, and Terminal's pane square gets a
+  dotted outline. The tab's accessible name adds "sleeping".
+- **Resting on it:** its title, its site, then "Sleeping. Freed 224 MB", or "Sleeping" alone.
+- **The task manager** is a page of ours in a tab, from the menu and Shift+Esc: the total, a line
+  saying what it counts, a bar of tabs against ourselves, the tabs with the biggest first and the
+  sleeping ones last, then "Project B itself", folded. A row's second line says why its tab stays
+  awake, or how long since it was looked at. A press goes to the tab; Sleep and close show on
+  hover and on keyboard focus.
+- **It refreshes** every few seconds, only while on screen, and holds its order while the pointer
+  is over the list.
+- **By hand:** Put Tab to Sleep in the tab's menu. It asks first only when something typed would
+  be lost or a call would end.
+- **The setting,** in Start and search: Sleeping tabs, after 30 minutes, 1, 2 or 6 hours, or
+  Never.
+
+**The line under the total.** On a Mac: "Project B's memory, of this Mac's 16 GB. Counted as
+Activity Monitor does." The second sentence stays only if the spike shows it true, for the total
+and for one tab. On Linux, proposed: "Project B's memory, of this computer's 16 GB. Counts only
+what other apps don't share, so a system monitor may differ."
+
+**Shift+Esc** is bound to nothing of ours, and is Chrome's key for this on Windows and Linux. On
+a Mac Chrome has none, so a page there could want it.
