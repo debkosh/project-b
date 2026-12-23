@@ -18,8 +18,8 @@ github.com/debkosh/amarit v0.12.0 h1:BNjkC5D8Bf9C5XArh4zbcpbasOZAQd7zZDpBPDcj0io
 github.com/debkosh/amarit v0.12.0/go.mod h1:okKRVd+o53PytLX7g4R23ew57dugDH+HSj+hPpot8as=
 github.com/debkosh/amarit/flatpak v0.12.0 h1:fuD5bvZvLzHQPzpB/7d6VO66DdwqWxWqahQ1FXRCb5Y=
 github.com/debkosh/amarit/flatpak v0.12.0/go.mod h1:wxMaHd8gCM0MTMUAEw0alk1srXjaH1019zcl3seoh9A=
-github.com/debkosh/gulal v0.3.1 h1:+BnoyD2O8xunk6jY9eGfkQX2J9/hic5god8ul/2IHdo=
-github.com/debkosh/gulal v0.3.1/go.mod h1:lhhK87CGvKwtrTtz324e39wkmYinFly6xWFsmZUDuYs=
+github.com/debkosh/gulal v0.9.0 h1:ZRG98M9B4Iy5TTUu+5cxS4NlO+Fht4KhbCd5sDxSh7c=
+github.com/debkosh/gulal v0.9.0/go.mod h1:lhhK87CGvKwtrTtz324e39wkmYinFly6xWFsmZUDuYs=
 github.com/debkosh/synckosh v0.3.1 h1:lSr4BGVeT983wtSqoRBPhOmAb0Nwyxv51lBY6o7NCGA=
 github.com/debkosh/synckosh v0.3.1/go.mod h1:Ki9Q0mNDv2LFyThmF1QiFgUGrwDTwjKE0VdyrIdgkww=
 github.com/go-test/deep v1.1.0 h1:WOcxcdHcvdgThNXjw0t76K42FXTU7HpNQWHpA2HHNlg=
