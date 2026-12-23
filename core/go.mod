@@ -19,7 +19,7 @@ require (
 	github.com/Eyevinn/mp4ff v0.64.0
 	github.com/bluenviron/mediacommon/v2 v2.10.0
 	github.com/debkosh/amarit/flatpak v0.12.0
-	github.com/debkosh/sature v0.1.1
+	github.com/debkosh/sature v0.2.0
 	github.com/debkosh/synckosh v0.3.1
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/klauspost/compress v1.20.5
