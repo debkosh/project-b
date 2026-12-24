@@ -4,7 +4,7 @@
     tools/pack-test-extension.py [version [permission ...]] [--store DIR]    # 1.0 unless named
 
 The version replaces the manifest's, so packing 1.0 and later 1.1 gives the store an
-update to offer; the permissions named are asked for beside the manifest's. DIR is another
+update to offer; the permissions and sites named are asked for beside the manifest's. DIR is another
 folder than .tools/extensions, for a store of a test's own. The package is signed with tools/test-extension.pem, a key that exists
 only so the extension keeps one id. Then the store's catalogue is written again.
 """
@@ -60,7 +60,8 @@ def main(version, more, store):
             if name == "manifest.json":
                 manifest = json.loads(data)
                 manifest["version"] = version
-                manifest["permissions"] += more
+                manifest["permissions"] += [p for p in more if "://" not in p]
+                manifest["host_permissions"] += [p for p in more if "://" in p]
                 data = json.dumps(manifest, indent=2).encode()
             z.writestr(zipfile.ZipInfo(name), data)
     archive = archive.getvalue()

@@ -311,7 +311,7 @@ const names = ['Example Domain', 'Mail · Work', 'Project B on GitHub', 'Weather
   const prompt = ui.locator('.pbx-prompt');
   await install();
   check('an install asks in the shell, naming the extension and what it may do', await until(() => prompt.isVisible()) &&
-    /Add "Project B test extension"\?/.test(await prompt.innerText()) && (await prompt.innerText()).includes('storage'), await prompt.innerText().catch(() => ''));
+    /Add "Project B test extension"\?/.test(await prompt.innerText()) && (await prompt.innerText()).includes("Read and change what's on every site"), await prompt.innerText().catch(() => ''));
   check('while it asks, a press anywhere in the window reaches the shell', await becomes('shell', () => hitAt(550, 600)));
   await shots('prompt');
   await prompt.getByRole('button', { name: 'Cancel' }).click();

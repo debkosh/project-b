@@ -4,6 +4,7 @@ import { send } from '@/apps/settings/state.js';
 import Dialog from '@/ui/Dialog.vue';
 import RowMenu from '@/ui/RowMenu.vue';
 import { pushEscape } from '@/ui/escape.js';
+import CanWords from './CanWords.vue';
 import ExtensionIcon from './ExtensionIcon.vue';
 import { extensions } from './state.js';
 
@@ -113,20 +114,15 @@ function remove() {
             <dd>{{ e.version }}</dd>
             <dt>Source</dt>
             <dd>{{ e.unpacked ? `Unpacked, from ${e.path}` : 'Package' }}</dd>
-            <dt>Permissions</dt>
-            <dd>
-              <ul v-if="e.permissions && e.permissions.length">
-                <li v-for="p in e.permissions" :key="p">{{ p }}</li>
-              </ul>
-              <template v-else>None</template>
-            </dd>
-            <dt>Site access</dt>
-            <dd>
-              <ul v-if="e.sites && e.sites.length">
-                <li v-for="h in e.sites" :key="h">{{ h }}</li>
-              </ul>
-              <template v-else>None</template>
-            </dd>
+            <template v-if="e.can.length">
+              <dt>It can</dt>
+              <dd>
+                <ul>
+                  <li v-for="c in e.can" :key="c.words"><CanWords :can="c" /></li>
+                </ul>
+              </dd>
+            </template>
+            <dt v-else class="pbx-alone">No special access</dt>
             <dt>Toolbar button</dt>
             <dd>{{ e.hasAction ? 'Yes' : 'No' }}</dd>
           </dl>
@@ -211,6 +207,10 @@ function remove() {
 
 .pbx-details dt {
   color: var(--muted);
+}
+
+.pbx-details .pbx-alone {
+  grid-column: 1 / -1;
 }
 
 .pbx-details dd {
