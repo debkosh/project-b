@@ -11,7 +11,7 @@ const lib = require('../lib.cjs');
 const { check, fire, regions, settle, until } = lib;
 
 (async () => {
-  fs.writeFileSync(path.join(lib.profile, 'workspaces.json'), JSON.stringify({ version: 2, workspaces: [{ id: '', name: 'Main', color: '#2e9d5b' }, { id: '0a1b2c3d', name: 'Work', color: '#3470d0' }] }));
+  fs.writeFileSync(path.join(lib.profile, 'workspaces.json'), JSON.stringify({ version: 2, workspaces: [{ id: '', name: 'Main', color: '#2e9d5b' }, { id: '0a1b2c3d', name: 'Work', color: '225' }] }));
   await lib.start(['-use=pbshell']);
   const browser = await chromium.launch();
   const w = await lib.openWindow(browser);
@@ -75,6 +75,15 @@ const { check, fire, regions, settle, until } = lib;
   const sub = ui.getByRole('menu', { name: 'Open Link in Workspace' });
   check('→ opens the workspace submenu, with the other workspace', await until(async () => (await sub.isVisible()) && (await sub.getByRole('menuitem').allInnerTexts()).join() === 'Work'));
   await shoot('workspace');
+  // Work's colour is one of ours, kept as a hue's number, which light and dark draw each its own way.
+  const dots = [];
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await settle(page);
+    dots.push(await sub.locator('.ui-menu-dot').evaluate((e) => getComputedStyle(e).backgroundColor));
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  check('the workspace\'s dot has its colour, in light and dark', dots[0] !== dots[1] && !dots.includes('rgba(0, 0, 0, 0)'), JSON.stringify(dots));
   await page.keyboard.press('Enter');
   check('Enter opens the link in that workspace', await until(async () => (await regions()).tabs.some((t) => t.url === 'https://work.test/' && t.workspace === '0a1b2c3d')));
 

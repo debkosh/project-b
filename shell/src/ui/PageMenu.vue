@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import ContextMenu from '@/ui/ContextMenu.vue';
 import { chooseContextItem, closeContextMenu, contextMenuPoint, focusPage, keyLabel, send, state } from '@/sdk/vue.js';
 import { hasSite } from '@/sdk/sites.js';
+import { paint } from '@/ui/hues.js';
 import { showOriginal, translated } from '@/sdk/translate.js';
 
 // translate, from a shell that draws the translate panel, opens it with both languages to
@@ -68,7 +69,7 @@ function item(m, a) {
     },
     items: a.actions?.map((s) => ({
       ...item(m, s),
-      dot: state.workspaces.find((w) => 'link.workspace.' + w.id === s.id)?.color,
+      dot: paint(state.workspaces.find((w) => 'link.workspace.' + w.id === s.id)?.color),
     })),
   };
 }
