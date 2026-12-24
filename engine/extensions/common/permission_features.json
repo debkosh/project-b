@@ -13,5 +13,9 @@
   "tabs": {
     "channel": "stable",
     "extension_types": ["extension"]
+  },
+  "webNavigation": {
+    "channel": "stable",
+    "extension_types": ["extension"]
   }
 }

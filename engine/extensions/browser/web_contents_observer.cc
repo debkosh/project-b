@@ -5,6 +5,7 @@
 #include "extensions/browser/api/declarative_net_request/action_tracker.h"
 #include "extensions/browser/api/declarative_net_request/rules_monitor_service.h"
 #include "project_b/engine/browser/hooks.h"
+#include "project_b/engine/extensions/browser/web_navigation.h"
 
 namespace project_b {
 
@@ -25,6 +26,9 @@ WebContentsObserver::WebContentsObserver(content::WebContents* web_contents)
       content::WebContentsUserData<WebContentsObserver>(*web_contents),
       script_executor_(web_contents) {
   Initialize();
+  if (hooks::TabOf(web_contents) > 0) {
+    WebNavigation::CreateForWebContents(web_contents);
+  }
 }
 
 WebContentsObserver::~WebContentsObserver() = default;
