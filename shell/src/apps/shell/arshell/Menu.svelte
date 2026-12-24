@@ -6,7 +6,7 @@
   // A menu at a point, over a cover that takes every other press and closes it: {x, y,
   // label, items}, or {anchor, ...} to open under or over an element. Up and Down move,
   // Enter chooses, Escape closes. An item with items of its own shows them in the menu's place,
-  // under a row that goes back, as Escape does then. A press on a page goes to the page, not the cover, so the
+  // under a row that goes back, as Escape does then. One with checked, true or false, is on or off. A press on a page goes to the page, not the cover, so the
   // shell losing the keyboard closes it too.
   let { menu } = $props();
   let box = $state();
@@ -26,7 +26,7 @@
     }
     left = Math.max(8, Math.min(x, innerWidth - w - 8));
     top = Math.max(8, Math.min(y, innerHeight - h - 8));
-    box.querySelectorAll('[role=menuitem]')[menu.at ?? 0]?.focus();
+    box.querySelectorAll('[role^=menuitem]')[menu.at ?? 0]?.focus();
   });
 
   function choose(item) {
@@ -48,7 +48,7 @@
   }
 
   function onkeydown(e) {
-    const all = [...box.querySelectorAll('[role=menuitem]')];
+    const all = [...box.querySelectorAll('[role^=menuitem]')];
     const i = all.indexOf(document.activeElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
@@ -70,10 +70,10 @@
       <div class="sep" role="separator"></div>
     {:else}
       {@const key = item.action ? keyLabel(go, item.action) : ''}
-      <button role="menuitem" class="item" disabled={item.disabled} aria-disabled={item.disabled ? 'true' : undefined} aria-haspopup={item.items ? 'menu' : undefined} onclick={() => choose(item)}>
+      <button role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} class="item" disabled={item.disabled} aria-disabled={item.disabled ? 'true' : undefined} aria-haspopup={item.items ? 'menu' : undefined} onclick={() => choose(item)}>
         {#if item.back}<Icon name="back" size={14} />{/if}
         <span>{item.label}</span>
-        {#if key}<span class="key">{key}</span>{:else if item.items}<Icon name="chevronRight" size={14} />{/if}
+        {#if key}<span class="key">{key}</span>{:else if item.items}<Icon name="chevronRight" size={14} />{:else if item.checked}<Icon name="check" size={14} />{/if}
       </button>
     {/if}
   {/each}

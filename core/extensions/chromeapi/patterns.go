@@ -48,6 +48,29 @@ func matchURL(pattern, address string) bool {
 	return glob("/"+path, p, false)
 }
 
+// validPattern says whether a match pattern is one: a scheme, a host whose only * is all of it
+// or its first part, and a path.
+func validPattern(pattern string) bool {
+	if pattern == "<all_urls>" {
+		return true
+	}
+	scheme, rest, ok := strings.Cut(pattern, "://")
+	host, _, path := strings.Cut(rest, "/")
+	if !ok || !path || scheme != "*" && strings.Trim(scheme, "abcdefghijklmnopqrstuvwxyz-") != "" || scheme == "" {
+		return false
+	}
+	if scheme == "file" {
+		return true
+	}
+	name, port, hasPort := strings.Cut(host, ":")
+	if name != "*" {
+		name = strings.TrimPrefix(name, "*.")
+	} else {
+		name = "any"
+	}
+	return name != "" && !strings.Contains(name, "*") && (!hasPort || port == "*" || port != "" && strings.Trim(port, "0123456789") == "")
+}
+
 // matchSite says whether an address is on the site a match pattern names: a permission for a
 // site is for all of it, whatever path its pattern has.
 func matchSite(pattern, address string) bool {
