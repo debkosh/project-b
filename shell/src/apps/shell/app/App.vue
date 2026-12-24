@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import Bar from './Bar.vue';
 import RemoveAsk from './RemoveAsk.vue';
+import Leaving from '@/ui/Leaving.vue';
 import PageDialog from '@/ui/PageDialog.vue';
 import PageMenu from '@/ui/PageMenu.vue';
 import PageNotice from '@/ui/PageNotice.vue';
@@ -38,6 +39,7 @@ watch(() => state.active, () => (removing.value = false));
       <PermissionPrompt v-if="prompt" :key="prompt.id" v-shell class="ask" :prompt="prompt" />
       <PasswordSavePanel v-else-if="offer && offer.id !== closed" :key="offer.id" v-shell class="ask end" :offer="offer" @close="closed = offer.id" />
       <PageDialog />
+      <Leaving />
       <RemoveAsk v-if="removing" :name="state.webApp.name" :site="state.webApp.site" @close="removing = false" />
     </div>
     <PasswordOffer />

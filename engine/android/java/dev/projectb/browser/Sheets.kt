@@ -41,11 +41,11 @@ private fun head(context: Context, palette: Palette, text: String, sub: String? 
  * group's colour, its name, + for a new tab in it and ⋮; then its tabs. A tap on the name renames
  * it in place, saved on Enter or on leaving the field; an unnamed group reads how many tabs it
  * has, muted. ⋮ opens a small menu over the sheet: Rename, Colour (the seven hues in a row),
- * Ungroup and Close group, which asks first, the red only on the ask's Close. The tabs follow the
+ * Ungroup and Close group, which Go asks about first. The tabs follow the
  * switcher's view: 48dp rows, each its tile, title and a muted ×, or, as cards, the switcher's
  * cards two across. A tap on a tab goes there, its × closes it.
  */
-fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSONObject>, ask: Boolean, cards: Boolean,
+fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSONObject>, cards: Boolean,
                change: (JSONObject) -> Unit, pick: (Long) -> Unit, closeTab: (Long) -> Unit,
                newTab: () -> Unit, ungroup: () -> Unit, closeGroup: () -> Unit) {
     val context = s.context
@@ -114,16 +114,6 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
     c.addView(head)
     c.addView(hairline(context, palette))
 
-    fun confirm() {
-        // A group of one: closing it is closing its tab, which never asks.
-        if (members.size == 1) {
-            closeGroup()
-            return
-        }
-        // The red is the ask's: Close group… itself is drawn as its neighbours are.
-        s.ask(Confirm(context, palette, "Close ${members.size} tabs?", "", "Close", danger = true) { yes -> if (yes) closeGroup() })
-    }
-
     // ⋮'s menu: over the sheet at ⋮'s corner, a tap outside it closing it. It is the shell's
     // own view, not a popup window, so it is in the shell's screen as the rest of the sheet is.
     more.setOnClickListener {
@@ -186,7 +176,7 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
         menu.addView(View(context).apply { setBackgroundColor(palette.line) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply { topMargin = menu.dp(4); bottomMargin = menu.dp(4) })
         menu.addView(sheetRow(context, palette, null, "Ungroup") { shut(); ungroup() })
-        menu.addView(sheetRow(context, palette, null, if (members.size == 1) "Close group" else "Close group…") { shut(); confirm() })
+        menu.addView(sheetRow(context, palette, null, if (members.size == 1) "Close group" else "Close group…") { shut(); closeGroup() })
         // As wide as its row of seven hues, as the web shell's: its rows would fill the screen.
         shade.addView(menu, android.widget.FrameLayout.LayoutParams(menu.dp(8 + 7 * 48 + 8), android.widget.FrameLayout.LayoutParams.WRAP_CONTENT))
         s.addView(shade, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
@@ -265,7 +255,6 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
             c.addView(r)
         }
     }
-    if (ask) s.post { confirm() }
 }
 
 /**

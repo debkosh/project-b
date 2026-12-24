@@ -208,6 +208,7 @@ class Engine {
   void ListSiteData(const std::string& workspace);
   void CloseTab(int64_t tab);
   bool AskToCloseTab(int64_t tab);
+  bool AskUnsaved(int64_t tab);
   // from_app: a link another app sent, which a page may hand on to an app from (events.cc's
   // Chain), marked as Chrome marks an intent's, PAGE_TRANSITION_FROM_API.
   void LoadURL(int64_t tab, const char* url, bool from_app = false);

@@ -319,6 +319,12 @@ type Engine interface {
 	// when it wants to, then its unload, and CloseRequested comes once the tab may go.
 	// When they stay, nothing comes.
 	AskToCloseTab(tab TabID) bool
+	// AskUnsaved asks a tab's page whether closing it would lose something, showing the
+	// person nothing and closing nothing. A page with no beforeunload handler has nothing
+	// to lose: it returns false. Otherwise it returns true and UnsavedAnswered comes, in
+	// half a second for a page that hangs, which then counts as having nothing. None comes
+	// for a tab that closes first, or one still at its own "Leave site?".
+	AskUnsaved(tab TabID) bool
 	LoadURL(tab TabID, url string)
 	// LoadURLFromApp is LoadURL for a link another app sent. On Android a page it loads may
 	// hand on to another app as it loads, within 15 seconds, as Chrome lets a page an intent
@@ -663,6 +669,8 @@ type Listener interface {
 	// for a tab to be shown, as a DevTools client's Target.activateTarget does. The app
 	// decides; the engine has done nothing yet.
 	CloseRequested(tab TabID)
+	// UnsavedAnswered is AskUnsaved's answer: whether the tab's page would lose something.
+	UnsavedAnswered(tab TabID, unsaved bool)
 	ActivateRequested(tab TabID)
 
 	// Key asks about one key press in any of our pages, at either phase. Returning true
@@ -688,6 +696,11 @@ type Listener interface {
 	// WindowClosed says a window closed, asked by the app or by its own close button.
 	// Its shell page is gone with it; its tabs are still there.
 	WindowClosed(w WindowID)
+	// WindowCloseAsked says the person pressed a window's own close button, and QuitAsked
+	// that the OS asked for a quit, as the Dock's Quit does. The engine has done nothing: the
+	// app closes the window, or quits, once it may.
+	WindowCloseAsked(w WindowID)
+	QuitAsked()
 	// WindowFocused says a window became the one in front, the one keys go to.
 	WindowFocused(w WindowID)
 

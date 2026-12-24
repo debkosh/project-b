@@ -224,7 +224,7 @@ func init() {
 		if err != nil {
 			return nil, err
 		}
-		a.windows.Request(w.ID, engine.WindowClose)
+		a.open.CloseWindow(w.ID)
 		return nil, nil
 	}
 }

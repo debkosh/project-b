@@ -10,6 +10,7 @@
   import FindBar from './FindBar.svelte';
   import Notice from './Notice.svelte';
   import InstallApp from '@/ui/InstallApp.svelte';
+  import Leaving from '@/ui/Leaving.svelte';
   import PageDialog from './PageDialog.svelte';
   import PageMenu from './PageMenu.svelte';
   import PageTitle from './PageTitle.svelte';
@@ -104,6 +105,7 @@
         <FindBar bind:this={find} />
         <PageDialog />
         <InstallApp tab={go.active} />
+        <Leaving />
       </main>
     </div>
     <PageMenu />
@@ -113,6 +115,12 @@
 {/if}
 
 <style>
+  /* The question over the pages is square and flat, as everything here is. */
+  main {
+    --leaving-radius: 0;
+    --leaving-shadow: none;
+  }
+
   .window {
     position: relative;
     display: flex;

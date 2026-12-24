@@ -17,10 +17,20 @@ type Start struct {
 type request struct {
 	Start
 	Quit bool `json:"quit,omitempty"`
+	// Loss asks what a quit would lose, before a Quit.
+	Loss bool `json:"loss,omitempty"`
+}
+
+// Loss is what quitting a copy would lose: its pages with unsaved work, and its downloads
+// not done.
+type Loss struct {
+	Pages     int `json:"pages"`
+	Downloads int `json:"downloads"`
 }
 
 // reply is the owner's answer to Quit, before it quits: its process, so the asking copy
 // can wait for it to end.
 type reply struct {
-	PID int `json:"pid"`
+	PID  int  `json:"pid"`
+	Loss Loss `json:"loss"`
 }

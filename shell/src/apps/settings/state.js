@@ -147,6 +147,9 @@ export const state = reactive({
   // before, which a device set up then has saved.
   syncStart: '',
   syncStartBefore: '',
+  // What deleting a workspace would lose on its open pages, as Go last answered askWorkspace:
+  // {id, lists}, the lists as a shell's leaving has them (docs/leave-site.md).
+  workspaceLoss: null,
   // Whether this device can scan a backup code's QR (a phone).
   canScan: false,
   syncLink: '',
@@ -286,6 +289,9 @@ export function connect() {
           break;
         case 'profile':
           state.profile = m.profile;
+          break;
+        case 'workspaceLoss':
+          state.workspaceLoss = m.workspaceLoss;
           break;
         case 'workspaces':
           state.workspaces = m.workspaces;

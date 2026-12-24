@@ -99,42 +99,57 @@ func handOver(socket string, s Start) error {
 // Quit asks the copy that owns dir to quit, and returns its process, or 0 when no copy
 // owns dir: its lock is free.
 func Quit(dir string) (int, error) {
+	r, err := ask(dir, request{Quit: true}, 0)
+	return r.PID, err
+}
+
+// LossOf asks the copy that owns dir what quitting it would lose, waiting up to wait; nothing
+// when no copy owns dir.
+func LossOf(dir string, wait time.Duration) (Loss, error) {
+	r, err := ask(dir, request{Loss: true}, wait)
+	return r.Loss, err
+}
+
+// ask sends the copy that owns dir r and returns its answer, or none when no copy owns it.
+// It waits up to wait, or as long as it takes for 0.
+func ask(dir string, r request, wait time.Duration) (reply, error) {
+	var got reply
 	lock, err := os.OpenFile(filepath.Join(dir, "lock"), os.O_RDWR, 0)
 	if errors.Is(err, os.ErrNotExist) {
-		return 0, nil
+		return got, nil
 	}
 	if err != nil {
-		return 0, err
+		return got, err
 	}
 	defer lock.Close()
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_SH|syscall.LOCK_NB); err == nil {
-		return 0, nil
+		return got, nil
 	} else if !errors.Is(err, syscall.EWOULDBLOCK) {
-		return 0, err
+		return got, err
 	}
 	socket, err := socketPath(dir)
 	if err != nil {
-		return 0, err
+		return got, err
 	}
 	conn, err := net.Dial("unix", socket)
 	if err != nil {
-		return 0, err
+		return got, err
 	}
 	defer conn.Close()
-	if err := json.NewEncoder(conn).Encode(request{Quit: true}); err != nil {
-		return 0, err
+	if wait > 0 {
+		conn.SetDeadline(time.Now().Add(wait))
 	}
-	var r reply
-	if err := json.NewDecoder(conn).Decode(&r); err != nil {
-		return 0, err
+	if err := json.NewEncoder(conn).Encode(r); err != nil {
+		return got, err
 	}
-	return r.PID, nil
+	return got, json.NewDecoder(conn).Decode(&got)
 }
 
 // Serve hands each request from another copy to handover, or to quit when it asks this
-// copy to quit, once this copy has answered with its process. Each runs on a goroutine of
-// its own, until Close.
-func (o *Owner) Serve(handover func(Start), quit func()) {
+// copy to quit, once this copy has answered with its process, or answers it with loss. All
+// run on one goroutine of its own, until Close, but loss, which waits for pages: each call
+// has its own.
+func (o *Owner) Serve(handover func(Start), quit func(), loss func() Loss) {
 	go func() {
 		for {
 			conn, err := o.ln.Accept()
@@ -143,6 +158,15 @@ func (o *Owner) Serve(handover func(Start), quit func()) {
 			}
 			var r request
 			err = json.NewDecoder(conn).Decode(&r)
+			if err == nil && r.Loss {
+				go func() {
+					defer conn.Close()
+					if err := json.NewEncoder(conn).Encode(reply{Loss: loss()}); err != nil {
+						timeline.Errorf("instance: answering another copy: %v", err)
+					}
+				}()
+				continue
+			}
 			if err == nil && r.Quit {
 				err = json.NewEncoder(conn).Encode(reply{PID: os.Getpid()})
 			}

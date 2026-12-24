@@ -330,7 +330,8 @@ struct Window::Impl {
 };
 
 // A phone's one window never closes, nor stops being the one in front, nor is minimised.
-Window::Window(base::OnceClosure on_close,
+Window::Window(base::RepeatingClosure on_close_asked,
+               base::OnceClosure on_close,
                base::RepeatingClosure on_key,
                base::RepeatingCallback<void(bool)> on_minimised)
     : impl_(std::make_unique<Impl>()) {

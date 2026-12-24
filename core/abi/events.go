@@ -36,6 +36,8 @@ const (
 	PageMessage         Event = 23
 	SiteData            Event = 24
 	PasskeyStep         Event = 25
+	WindowCloseAsked    Event = 26
+	QuitAsked           Event = 27
 	PermissionRequested Event = 40
 	PermissionStatusOf  Event = 41
 	NotificationShown   Event = 42
@@ -64,6 +66,7 @@ func init() {
 		ConnectionChanged: "engine.ConnectionChanged", CertificateError: "engine.CertificateError",
 		SparksFor: "engine.SparksFor", AdBlocked: "engine.AdBlocked", PrintRequested: "engine.PrintRequested", PageScriptMessage: "engine.PageScriptMessage",
 		SiteData: "engine.SiteDataListed", PasskeyStep: "engine.PasskeyStep",
+		WindowCloseAsked: "engine.WindowCloseAsked", QuitAsked: "engine.QuitAsked",
 	} {
 		names[id] = name
 	}
@@ -100,6 +103,10 @@ func (e *Events) adapter(id Event, l engine.Listener, r *reader) (Value, bool) {
 		l.ShellCrashed(engine.WindowID(r.int()))
 	case WindowClosed:
 		l.WindowClosed(engine.WindowID(r.int()))
+	case WindowCloseAsked:
+		l.WindowCloseAsked(engine.WindowID(r.int()))
+	case QuitAsked:
+		l.QuitAsked()
 	case WindowFocused:
 		l.WindowFocused(engine.WindowID(r.int()))
 	case MenuChosen:

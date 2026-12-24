@@ -160,6 +160,7 @@ gives the page the same two.
 | `pageFullScreen` | `pageFullScreen`: the tab whose page fills the screen in this window, or 0 | A page asked to fill the screen, as a video's button does, or it ended ([daily-driver.md](daily-driver.md#video-full-screen)). While it is the active tab, the shell lays that page across the whole window and drops its band too (`setFrame(0)`), and puts both back after |
 | `focusFind` | | The find key was pressed: the keyboard goes to the find bar |
 | `dialogs` | `dialogs`: the dialogs pages wait on, oldest first | A page asked, or one was answered or dropped ([daily-driver.md](daily-driver.md#javascript-dialogs)) |
+| `leaving` | `leaving`: the question before this window's pages close together, or the app ends, or `null` | Something would be lost, or it was answered ([leave-site.md](leave-site.md)) |
 | `downloads` | `downloads`: the profile's downloads, newest first | One started, ended, changed state or left the list ([daily-driver.md](daily-driver.md#downloads)) |
 | `download` | `download`: one running download's row, as in `downloads` | It moved on, and nothing else in the list changed: the shell replaces its row by `id`. A long list sent whole on every step was drawn again whole each time |
 | `downloadStarted` | `id`: the download's id in `downloads` | A tab of this window began a download while the window was in front; after the `downloads` that lists it. Standard opens its Downloads list by itself on it |
@@ -282,7 +283,10 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `createGroup` | `ids`, optional `name` and `color` | Makes a group of the tabs: the first's window and workspace, and the rest that share them |
 | `addToGroup`, `removeFromGroup` | `id`, and `group` to add to | Puts a tab in a group, or takes it out |
 | `editGroup` | `group`, and any of `name`, `color`, `collapsed` | Changes what is sent |
-| `ungroup`, `closeGroup` | `group` | Ends a group, its tabs staying; or closes its tabs |
+| `ungroup` | `group` | Ends a group, its tabs staying |
+| `closeGroup` | `group`, optional `ask` and `spare` | Closes a group's tabs, asking first when their pages would lose something, or with `ask` either way, as a phone does. `spare` is the workspace a new tab opens in first when they are the window's last |
+| `closeTabs` | `ids` | Closes several tabs at once, as Close Other Tabs does, asking once for all of them when their pages would lose something. One of them alone is `closeTab` |
+| `answerLeaving` | `id`, `leave` | The answer to `state.leaving`: `leave` does what was asked, and without it nothing changes |
 | `moveGroup` | `group`, `id` | Moves a group's tabs together to just before tab `id`, or to the window's end for 0; a tab of another group stands for that whole group, so none is split |
 | `moveTab` | `id`, `index`, optional `window` | Moves a tab to `index` in its window's order, the place it has after the move, clamped; the active tab stays. Between two tabs of a group it joins the group, and out of its group's run it leaves it ([groups.md](groups.md)). With `window`, another window's id, it moves into that window at `index`, which it leaves if it was its last tab; an unknown window changes nothing. The standard shell's dragging sends it; a tab let go outside the window goes to a window of its own, by the Move Tab to New Window action. With pins: an unpinned tab stops after the pinned ones, and a pinned tab stays where it is, as pins keep their order; a pinned tab moved into a window that has a tab for its pin shows that tab instead ([windows.md](windows.md#pinned-tabs)) |
 | `closeTab` | `id`, optional `then` | Closes a tab. With no `id`, or 0, it is Close Tab: the active tab. Closing a window's last tab closes the window. With `then: "recent"` it closes the tab given or the active one, and when that was active the tab used just before it takes its place rather than its neighbour, as a new tab's does (rule 38) (Go keeps each window's tabs in the order they were last used) |
@@ -663,6 +667,11 @@ it there; a phone shell may be left out of a rule for a desktop feature.
     active tab as it is. Drawn with `@/ui/SoundMark.vue` or `.svelte`, before the close button;
     where the tab has no room, `SoundBadge` on its icon, and Mute Tab in its menu
     ([popout-video.md](popout-video.md)). A phone's is on the tab's card.
+40. **The question before pages close together:** while `state.leaving` is set the shell shows it
+    once, over its pages, as a `role=alertdialog` named by its title, with Go's lists and its two
+    answers by name ([leave-site.md](leave-site.md)). Stay has the keyboard, with its ring
+    showing; it, Escape and a press outside change nothing. `@/ui/Leaving.vue` and `.svelte` do
+    it. A phone's back key is Stay too, and no button has the keyboard there.
 
 **The names a shell gives its basic controls.** Each is a button, or a menu item in a menu
 one of the shell's controls opens; a menu item's name may end with its key.

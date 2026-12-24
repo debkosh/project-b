@@ -465,7 +465,7 @@ const H = 915;
   // From its title: a press on one of its tabs' favicons is that tab's.
   const card = await groupCard.locator('.title').boundingBox();
   await drag(card.x + 10, card.y + card.height / 2, 300, 0);
-  const confirm = ui.getByRole('dialog', { name: 'Close group' });
+  const confirm = ui.getByRole('alertdialog', { name: 'Close 2 tabs?' });
   check('a group card swiped away asks first for more than one tab', await until(() => confirm.isVisible()) && (await confirm.locator('h2').innerText()) === 'Close 2 tabs?');
   // A question's buttons are a finger's size, 48px or more each way.
   const smallButtons = (dialog) => dialog.getByRole('button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect()).filter((r) => r.width < 48 || r.height < 48).map((r) => `${r.width}x${r.height}`));

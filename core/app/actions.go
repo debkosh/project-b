@@ -20,7 +20,7 @@ func (a *App) registerActions(e engine.Engine) {
 		a.actions = append(a.actions, act)
 		return act
 	}
-	a.actions = append(a.actions, copyActions(e, a.quit, func(r engine.WindowRequest) { a.Window.Request(a.Tabs.Front(), r) })...)
+	a.actions = append(a.actions, copyActions(e, a.askQuit, func(r engine.WindowRequest) { a.Window.Request(a.Tabs.Front(), r) })...)
 	add("app.settings", "Settings…", func() { a.Settings.Open(a.Tabs.Front()) })
 	// Settings at its Extensions section, the way to the first one: the shells' Extensions
 	// button shows only once there is one. In no menu while extensions are off or not built.
@@ -64,7 +64,7 @@ func (a *App) registerActions(e engine.Engine) {
 	add("find.next", "Find Next", func() { a.finds.step(a.Tabs.Front(), true) }).Enabled = browsing
 	add("find.previous", "Find Previous", func() { a.finds.step(a.Tabs.Front(), false) }).Enabled = browsing
 	add("window.new", "New Window", func() { a.NewWindow("") })
-	add("window.close", "Close Window", func() { a.Window.Request(a.Tabs.Front(), engine.WindowClose) })
+	add("window.close", "Close Window", func() { a.CloseWindow(a.Tabs.Front()) })
 	add("tab.close", "Close Tab", func() { a.Shell.CloseTab(a.Tabs.Front()) })
 
 	side := add("view.tabsSide", "Tabs on Side", func() { a.Shell.SwitchTabLayout(prefs.TabsVertical) })

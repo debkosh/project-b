@@ -120,6 +120,13 @@ func (a *App) workspaceSettingsPart(e engine.Engine) settings.Part {
 		Handle: func(tab engine.TabID, t string, msg []byte) bool {
 			var c workspaceChange
 			json.Unmarshal(msg, &c)
+			if t == "askWorkspace" {
+				// Delete…: the pages it would lose work on, for the page's own question.
+				a.leavings.workspaceLoss(c.ID, func(lists []leaveList) {
+					a.Settings.SendTo(tab, map[string]any{"t": "workspaceLoss", "workspaceLoss": map[string]any{"id": c.ID, "lists": lists}})
+				})
+				return true
+			}
 			if t != "openInWorkspace" {
 				return a.changeWorkspaces(e, t, c)
 			}

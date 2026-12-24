@@ -112,6 +112,12 @@ export const state = {
   // The question Go asks this window before a big folder's Open all, {id, count, title,
   // line, yes} (bookmarks.js, openFolder); null until the first. Each is a new object.
   openFolderAsk: null,
+  // The question Go asks this window before its pages close together, or the app ends, with
+  // something to lose (docs/leave-site.md), or null: {id, title, lists, stay, leave}. Each
+  // list is {kind, line, items, more, others}: kind pages or downloads, a row {name, note,
+  // icon}, more how many are left out in words, others a row for each other profile. A shell
+  // draws it over its pages, Stay with the keyboard, and answers answerLeaving {id, leave}.
+  leaving: null,
   // The question Go asks this window before a page is installed as an app, or null, and the
   // app whose window this is, or null in a browser window (webapps.js).
   installApp: null,
@@ -194,7 +200,7 @@ export const state = {
 
 // The messages that are only state: each sets the fields it carries, whole. The one
 // exception is tabs, whose tabs carry no favicon: each keeps the one it had (below).
-const updates = new Set(['theme', 'windowColor', 'controls', 'keys', 'workspaces', 'update', 'crashLog', 'tabLayout', 'addressBarPosition', 'extensions', 'profileData', 'contextMenu', 'downloads', 'dialogs', 'prefs', 'find', 'pageFullScreen', 'welcome', 'searchEngine', 'permissionPrompts', 'openSites', 'bookmarks', 'bookmarkPanel', 'openFolderAsk', 'installApp', 'webApp', 'pins', 'menu', 'barMenu', 'passwordOffer', 'passwordSave', 'passwordSaveShown', 'bookmarkedTabs', 'sitePasswords', 'sitePasswordsList', 'translateLanguages']);
+const updates = new Set(['theme', 'windowColor', 'controls', 'keys', 'workspaces', 'update', 'crashLog', 'tabLayout', 'addressBarPosition', 'extensions', 'profileData', 'contextMenu', 'downloads', 'dialogs', 'prefs', 'find', 'pageFullScreen', 'welcome', 'searchEngine', 'permissionPrompts', 'openSites', 'bookmarks', 'bookmarkPanel', 'openFolderAsk', 'leaving', 'installApp', 'webApp', 'pins', 'menu', 'barMenu', 'passwordOffer', 'passwordSave', 'passwordSaveShown', 'bookmarkedTabs', 'sitePasswords', 'sitePasswordsList', 'translateLanguages']);
 
 const listeners = [];
 

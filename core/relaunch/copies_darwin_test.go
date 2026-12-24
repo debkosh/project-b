@@ -28,7 +28,7 @@ func fakeCopy(dir string) {
 		os.Exit(1)
 	}
 	quit := make(chan struct{})
-	o.Serve(func(instance.Start) {}, func() { close(quit) })
+	o.Serve(func(instance.Start) {}, func() { close(quit) }, func() instance.Loss { return instance.Loss{Pages: 2, Downloads: 1} })
 	os.Stdout.WriteString("owned\n")
 	<-quit
 	o.Close()

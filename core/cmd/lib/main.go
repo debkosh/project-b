@@ -17,6 +17,7 @@ static inline void call_erase_workspace(const PBEngineCalls* c, const char* work
 static inline void call_list_site_data(const PBEngineCalls* c, const char* workspace) { c->list_site_data(workspace); }
 static inline void call_set_quit_erasure(const PBEngineCalls* c, const char* const* workspaces, size_t count, const PBErasure* erasure) { c->set_quit_erasure(workspaces, count, erasure); }
 static inline void call_close_tab(const PBEngineCalls* c, int64_t tab) { c->close_tab(tab); }
+static inline int call_ask_unsaved(const PBEngineCalls* c, int64_t tab) { return c->ask_unsaved(tab); }
 static inline int call_ask_to_close_tab(const PBEngineCalls* c, int64_t tab) { return c->ask_to_close_tab(tab); }
 static inline void call_open_profile(const PBEngineCalls* c, const char* dir) { c->open_profile(dir); }
 static inline void call_set_block_rules(const PBEngineCalls* c, const char* hosts) { c->set_block_rules(hosts); }
@@ -227,6 +228,10 @@ func (e *nativeEngine) ListSiteData(workspace string) {
 }
 
 func (e *nativeEngine) CloseTab(tab engine.TabID) { C.call_close_tab(e.calls, C.int64_t(tab)) }
+
+func (e *nativeEngine) AskUnsaved(tab engine.TabID) bool {
+	return C.call_ask_unsaved(e.calls, C.int64_t(tab)) != 0
+}
 
 func (e *nativeEngine) AskToCloseTab(tab engine.TabID) bool {
 	return C.call_ask_to_close_tab(e.calls, C.int64_t(tab)) != 0
@@ -877,7 +882,7 @@ func PBStart(calls *C.PBEngineCalls, blockedHosts *C.char, skip C.int) {
 			relaunch.Copy("--root="+list.Root(), "--profile="+id)
 		})
 		events.Listen(picker)
-		owner.Serve(func(instance.Start) { native.Post(picker.Handover) }, quit)
+		owner.Serve(func(instance.Start) { native.Post(picker.Handover) }, quit, func() instance.Loss { return instance.Loss{} })
 		// A picker copy has no window to open the links the OS hands it in.
 		platform.New().OnOpenURLs(func([]string) {})
 	} else {
@@ -915,6 +920,7 @@ func startProfile(c profiles.Choice) {
 		Push:         forPush,
 		BlockedHosts: blocked,
 		Update:       updateConfig(c),
+		OtherCopies:  otherCopies(c),
 		CrashReports: crashReports(home),
 		DownloadsDir: platform.DownloadsDir(home),
 		System:       platform.New(),
@@ -934,7 +940,10 @@ func startProfile(c profiles.Choice) {
 				theApp.Handover(s.URLs)
 			}
 		})
-	}, quit)
+	}, quit, func() instance.Loss {
+		l := theApp.Loss()
+		return instance.Loss{Pages: l.Pages, Downloads: l.Downloads}
+	})
 	quitWhenAskedToEnd()
 }
 
