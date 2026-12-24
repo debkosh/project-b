@@ -193,6 +193,7 @@ from there i get the folder names and also when these events happen". So each of
 | `window 1: opened, loading shell/pbshell`; `window 1: shell standard ready`; `window 2: closed` | Each window, and its shell once Go has sent it its first state |
 | `windows: every window loads shell/arshell now` | The shell changed |
 | `workspace <id>: made, its sites in <folder>`; `workspace <id>: deleted, and its sites erased from <folder>` | A workspace made or deleted, from settings or a shell |
+| `app: asked to quit for a logout, a restart or a shutdown`, or `app: asked to quit by the OS`; then `app: the logout, restart or shutdown is refused` when the person stays or doesn't answer | A quit from outside the app, on a Mac |
 | `app: stopping; the windows and tabs are kept in <dir>/session.json` | Quitting |
 
 Workspaces and profiles are named by their ids, which name their folders, never by the names

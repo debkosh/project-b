@@ -3117,6 +3117,8 @@ the item's partition list before and after the update.
 - **Seam:** many ways to close a page, and one of them asking.
 - **Fix:** the leave-site branch ([leave-site.md](leave-site.md)). Every one of them goes through one
   place in Go, which asks the pages silently first and the person once, when something would be lost.
+  A Mac's logout, restart and shutdown are held for the answer. While macOS's own question about
+  reopening windows after a crash is up, AppKit refuses a logout by itself, and nothing of ours asks.
 - **Why it was missed:** the tab's "Leave site?" was built and tested as a tab's close, and nobody
   asked what else closes a tab. No test closed a window or quit with unsaved work.
 - **Guard:** core/app's leaving_test.go takes each way to close; the contract's rule 40 holds every

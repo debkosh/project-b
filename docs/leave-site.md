@@ -78,10 +78,20 @@ its own window (ux, 2026-12-24).
 
 ## When the system is ending
 
-- **Logout, restart or shutdown on a Mac** quits at once, as before, and asks nothing. The quit's
-  reason tells it from the Dock's, and only the app's delegate hears of it (engine/browser/mac_app.mm):
-  AppKit takes the quit event before it calls `-terminate:`, where none is current. It is to ask, as
-  apps with unsaved documents do: a change of its own, once the macOS VM has shown it right.
+- **Logout, restart or shutdown on a Mac** asks about unsaved pages, naming the downloads too, and
+  never about a download alone. The quit's reason tells it from the Dock's. The quit is held while
+  the pages are asked. With nothing to lose the app ends, and macOS goes on. Quit in the question
+  ends the app; Stay refuses the quit (`refuse_quit`), and macOS says "Project B interrupted
+  logout" with Cancel and Try Again. With no answer in 40 seconds it is refused too, the question
+  staying up: macOS waits 45 for an app, then offers to force it to quit, unsaved work and all.
+  A question already up gives way to the logout's own.
+- **The app's delegate hears of it, not `-terminate:`** (engine/browser/mac_app.mm). AppKit takes the
+  quit event before it calls `-terminate:`, where none is current and a logout looks like the Dock's
+  Quit. `applicationShouldTerminate:` still sees the event and its reason. It answers
+  `NSTerminateLater`, and the app runs as ever while macOS waits. Refusing is AppKit's no. AppKit
+  doesn't let its loop end while it waits, so a quit says yes first. A held Apple event, answered
+  later by hand, told macOS nothing: after Stay it still waited, and logged the person out when they
+  quit the app later.
 - **SIGTERM** (Linux at a shutdown, an installer) asks nothing and quits at once, as before: the
   system kills what is slow to go.
 - **Android** can't ask when the app is swiped away. Closing a group there does.
@@ -94,6 +104,21 @@ By the orchestrator, 2026-12-24:
   download alone.
 - **A paused download counts** as one a quit would lose, as it comes back as failed.
 - **Linux's shutdown stays as it is:** SIGTERM quits at once, with no question.
+
+## Seen at a logout
+
+With the app before this, 2026-12-24, macOS 26.6, a page with typed text open: at
+a logout, a restart and a shutdown the app quit at once and the text was lost; the tab and its
+cookie came back, and there was no crash. Frozen, it was given 45 seconds. While macOS's own question
+about reopening windows after a crash is up, AppKit refuses a logout for the app.
+
+With this in, in the same macOS VM: Quit lets a logout, a restart and a shutdown go on by themselves; Stay,
+and no answer in 40 seconds, stop each of them, and the Mac stays as it is, also when the app quits
+later; saved after Stay, a second logout goes through. With nothing unsaved, or one hung page, the
+app is gone in 2 seconds; a hung page beside unsaved text doesn't hold the question up. After macOS's
+own "interrupted logout" the first press on ours only brings the window to the front (todo.md). Pages in
+other windows take typing while macOS waits. Try Again in macOS's dialog asks anew, and the question
+that was still up goes.
 
 ## Tests
 

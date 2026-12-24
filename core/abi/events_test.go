@@ -134,7 +134,7 @@ func (r *adapterRecorder) TabFocused(tab engine.TabID) { r.note(fmt.Sprint("focu
 func (r *adapterRecorder) WindowCloseAsked(w engine.WindowID) {
 	r.note(fmt.Sprintf("window %d close asked", w))
 }
-func (r *adapterRecorder) QuitAsked()                     { r.note("quit asked") }
+func (r *adapterRecorder) QuitAsked(ends bool)            { r.note(fmt.Sprint("quit asked ", ends)) }
 func (r *adapterRecorder) WindowClosed(w engine.WindowID) { r.note(fmt.Sprintf("window %d closed", w)) }
 func (r *adapterRecorder) WindowFocused(w engine.WindowID) {
 	r.note(fmt.Sprintf("window %d focused", w))
@@ -465,8 +465,8 @@ func TestAskedClosesCross(t *testing.T) {
 	h := New()
 	h.Listen(r)
 	h.Dispatch(WindowCloseAsked, pack(int64(2)))
-	h.Dispatch(QuitAsked, nil)
-	if got := r.got; len(got) != 2 || got[0] != "window 2 close asked" || got[1] != "quit asked" {
+	h.Dispatch(QuitAsked, pack(int64(1)))
+	if got := r.got; len(got) != 2 || got[0] != "window 2 close asked" || got[1] != "quit asked true" {
 		t.Fatalf("heard %q", got)
 	}
 }

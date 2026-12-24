@@ -18,6 +18,10 @@ void InitMacApp();
 // closed, unanswered, as the app is going.
 void QuitOnceLaunched(base::OnceClosure quit);
 
+// Answers no to the logout, restart or shutdown that waits for this app, if one does
+// (refuse_quit in pb_abi.h).
+void RefuseSystemQuit();
+
 // Replaces the menu bar with Go's engine.Menu, as JSON. Choosing an item tells Go.
 void SetMainMenu(const std::string& json);
 

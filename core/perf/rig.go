@@ -84,6 +84,7 @@ func (e *Eng) CreateInternalTab() engine.TabID     { e.Calls[CCreateTab]++; e.ne
 func (e *Eng) SetFirstWorkspace(string)            { e.Calls[COther]++ }
 func (e *Eng) CloseTab(engine.TabID)               { e.Calls[CCloseTab]++ }
 func (e *Eng) AskUnsaved(engine.TabID) bool        { e.Calls[COther]++; return false }
+func (e *Eng) RefuseQuit()                         { e.Calls[COther]++ }
 func (e *Eng) AskToCloseTab(engine.TabID) bool     { e.Calls[CCloseTab]++; return false }
 
 func (e *Eng) LoadURLFromApp(engine.TabID, string) { e.Calls[CLoadURL]++ }
