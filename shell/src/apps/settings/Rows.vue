@@ -412,6 +412,12 @@ const layouts = [
 </template>
 
 <style scoped>
+/* No wider than the row, and as many lines as they need. */
+.colours :deep(.ui-swatches) {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
 /* On a phone the colours take a line of their own. */
 .touch .colours :deep(.ui-swatches) {
   flex-basis: 100%;

@@ -36,7 +36,7 @@ onUnmounted(addRow({ section: section?.id, hit: () => hit.value }));
 </script>
 
 <template>
-  <component :is="tag" v-if="hit" class="row">
+  <component :is="tag" v-if="hit" class="row settings-row">
     <button v-if="opens" type="button" class="label open" :aria-label="label" :data-section="opens" @click="go(opens)">
       <span class="text">
         <Marked :text="label" />
@@ -58,6 +58,25 @@ onUnmounted(addRow({ section: section?.id, hit: () => hit.value }));
 </template>
 
 <style scoped>
+/* In a narrow card a control that would leave the words under 8rem goes to a line of its
+   own under them. A phone's rows have their own (SettingsApp.vue). */
+:global(:root:not(.touch) .settings-row) {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+:global(:root:not(.touch) .settings-row > .label) {
+  flex-basis: 8rem;
+}
+
+/* More choices than the row is wide take a second line. */
+:global(:root:not(.touch) .settings-row > .ui-segmented) {
+  flex-wrap: wrap;
+  max-width: 100%;
+  height: auto;
+  min-height: 30px;
+}
+
 .name {
   display: flex;
   align-items: center;

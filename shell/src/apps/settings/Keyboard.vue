@@ -454,6 +454,31 @@ h2 .tag {
   .action {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 16px;
   }
+
+  /* With room for few words, a name takes the lines it needs. */
+  .action .title {
+    white-space: normal;
+  }
+}
+
+/* Narrower still, the keys and their tags go under the name, whole. */
+@container (width < 26rem) {
+  .action {
+    grid-template-columns: minmax(0, 1fr) 16px;
+    row-gap: 6px;
+  }
+
+  .action .keys {
+    grid-area: 2 / 1;
+  }
+
+  .action .keys:empty {
+    display: none;
+  }
+
+  .action .chevron {
+    grid-area: 1 / 2 / -1;
+  }
 }
 
 .action + .action,
