@@ -59,13 +59,19 @@ stop:", and the files.
   system kills what is slow to go.
 - **Android** can't ask when the app is swiped away. Closing a group there does.
 
+## Decided
+
+By the orchestrator, 2026-12-24:
+
+- **At a logout, restart or shutdown on a Mac** it asks about unsaved pages, and not about a
+  download alone.
+- **A paused download counts** as one a quit would lose, as it comes back as failed.
+- **Linux's shutdown stays as it is:** SIGTERM quits at once, with no question.
+
 ## To settle
 
-1. ux: the words, whether the way out is in the accent or `--danger`, and the look with one page,
-   five pages, and downloads alone.
-2. A logout: ask, as above, or let the work go so that a restart at night isn't stopped?
-   Recommended: ask, but only for pages; a download alone doesn't stop a logout.
-3. A paused download counts as one that would be lost. Recommended, as it comes back failed.
+With ux: the words, whether the way out is in the accent or `--danger`, and the look with one
+page, five pages, and downloads alone. In the VM: what macOS does with our quit at a logout.
 
 ## Tests
 
