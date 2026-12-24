@@ -38,7 +38,8 @@ const clicks = async () => (await (await fetch(`${lib.base}/mock/extensions`)).j
     await until(async () => {
       const r = await regions();
       const t = r.tabs.find((t) => t.id === r.active);
-      return t?.url === 'https://menu.example/' && !t.loading;
+      // The window shows the page a moment after the tab has it: a press before then is on no page.
+      return t?.url === 'https://menu.example/' && !t.loading && r.visible.length === 1;
     });
 
     const rows = w.ui.locator('[role=menu] [role^=menuitem]');
