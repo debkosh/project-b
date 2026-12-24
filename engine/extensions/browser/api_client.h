@@ -1,6 +1,7 @@
 #ifndef PROJECT_B_ENGINE_EXTENSIONS_BROWSER_API_CLIENT_H_
 #define PROJECT_B_ENGINE_EXTENSIONS_BROWSER_API_CLIENT_H_
 
+#include <map>
 #include <memory>
 
 #include "extensions/browser/api/extensions_api_client.h"
@@ -18,6 +19,13 @@ class ExtensionsAPIClient : public extensions::ExtensionsAPIClient {
   ~ExtensionsAPIClient() override;
 
  private:
+  void AddAdditionalValueStoreCaches(
+      content::BrowserContext* context,
+      const scoped_refptr<value_store::ValueStoreFactory>& factory,
+      extensions::SettingsChangedCallback observer,
+      std::map<extensions::settings_namespace::Namespace,
+               raw_ptr<extensions::ValueStoreCache, DanglingUntriaged>>* caches)
+      override;
   void UpdateActionCount(content::BrowserContext* context,
                          const extensions::ExtensionId& extension_id,
                          int tab_id,

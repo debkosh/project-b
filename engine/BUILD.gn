@@ -445,6 +445,8 @@ source_set("browser") {
       "//components/user_prefs",
       "//components/value_store",
       "//extensions/browser",
+      "//extensions/browser/api/storage",
+      "//extensions/browser/api/storage:settings_namespace",
       "//extensions/browser:crx_installer",
       "//extensions/browser:webstore_installer",
       "//services/data_decoder/public/cpp",
