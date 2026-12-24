@@ -18,7 +18,8 @@ The seams:
   Secure DNS, the Mac's missing net log, Settings zoomed at a cold
   start, a stream's parts cancelled for their referrer, Save offered for a security key on 160,
   a resumed download taken for a new one, page scripts heard as extensions changed, a list of one empty id taken
-  for no list, every page on a phone told it was offline.
+  for no list, every page on a phone told it was offline,
+  a quit that crashed on a message to an extension that never started.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -2606,3 +2607,21 @@ the item's partition list before and after the update.
   without one.
 - **Missed:** on a real Mac the paint follows the load closely enough that no press was lost.
 - **Guard:** the wait itself, in the one function every part presses pages through.
+
+## A quit that crashed on a message to an extension that never started, 2026-12-24
+
+- **Seen:** Mac Dev 0.3.18-dev.202612240805 with Bitwarden installed ended in a crash as it quit,
+  after the tabs were saved. A cookie set just before was gone at the next start, 2 times of 2: a
+  sign-in made right before the quit.
+- **Cause:** Bitwarden's background uses `chrome.webNavigation`, which we don't have, so its
+  service worker never starts and messages to it wait. They go last, with the profile's services,
+  and each then reaches for one of them. //extensions asks first whether the profile is still
+  valid (`IsValidContext`); ours said yes to the end, and Chromium stops the app at a service
+  asked of a profile being destroyed. The profile itself, which writes the last cookies as it
+  closes, comes after.
+- **Seam:** as above: what Chrome's own classes answer for //extensions and ours doesn't.
+- **Fix:** `Extensions` has its browser client answer no from the moment the services go.
+- **Missed:** the extensions we test with all start, and Bitwarden was only ever installed. No
+  part looked at the exit code of an app it closed.
+- **Guard:** drive_extensions.py's `extension_quit` part: an extension whose background never starts, a
+  port opened to it, a cookie, and a quit that has to end cleanly and keep it.
