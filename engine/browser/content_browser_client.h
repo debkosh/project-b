@@ -150,6 +150,11 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
           handshake_client,
       WebSocketOptions options) override;
   std::string GetProduct() override;
+#if BUILDFLAG(IS_MAC)
+  // The window a tab's video floats in.
+  std::unique_ptr<content::VideoOverlayWindow> CreateWindowForVideoPictureInPicture(
+      content::VideoPictureInPictureWindowController* controller) override;
+#endif
   // A site's or a proxy's request for a username and password goes to Go as a dialog.
   std::unique_ptr<content::LoginDelegate> CreateLoginDelegate(
       const net::AuthChallengeInfo& auth_info,

@@ -48,7 +48,7 @@ and Android, in the web-features registry: [web-features.md](web-features.md).
 | Feature | Status | Plan |
 |---|---|---|
 | Notification permission | works in Standard: a prompt from a press, notifications in macOS's notification centre (basics 16) | done, r10 |
-| Picture-in-picture | missing: NotSupportedError (basics 36) | needs discussion |
+| Picture-in-picture | on a Mac works: a playing video floats when its tab is left, or by the site's own button (basics 36, [popout-video.md](popout-video.md)); on Linux and Android missing: NotSupportedError | Linux next, then Android |
 | A proxy | missing: `--proxy-server` isn't used (basics 26) | needs discussion |
 | A second browser context, for automation | missing (basics 23) | needs discussion (in [todo.md](todo.md)) |
 | Client certificates | not checked yet (basics 11 needs a test certificate) | needs discussion |

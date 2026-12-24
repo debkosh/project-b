@@ -17,6 +17,7 @@
 #include "content/public/browser/web_contents.h"
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/browser/timeline.h"
+#include "project_b/engine/browser/video_window.h"
 #include "third_party/skia/include/core/SkRegion.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/mac/coordinate_conversion.h"
@@ -306,6 +307,12 @@ NSColor* Hex(uint32_t rgb) {
 // itself; a drag area below it gets the same, following the user's "double-click a
 // window's title bar to" setting.
 - (void)sendEvent:(NSEvent*)event {
+  // The key window hears every move of the pointer, one over the floating video too, and a
+  // page's view looks at its own window alone: it would light up what is behind the video and
+  // put its own pointer back over the video's.
+  if (event.type == NSEventTypeMouseMoved && project_b::PointerOverVideoWindow()) {
+    return;
+  }
   if (event.type == NSEventTypeLeftMouseDown &&
       [self movesFromAppAt:event.locationInWindow]) {
     [self performWindowDragWithEvent:event];

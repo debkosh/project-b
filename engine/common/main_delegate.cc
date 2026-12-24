@@ -20,6 +20,7 @@
 #include "project_b/engine/common/extensions_on.h"
 #include "project_b/engine/common/renderer_client.h"
 #include "project_b/engine/common/utility_client.h"
+#include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/switches.h"
 #include "ui/base/resource/resource_bundle.h"
 
@@ -81,6 +82,20 @@ void DisableChromeOnlyBlinkFeatures() {
                BUILDFLAG(PB_DISABLE_FEATURES));
 }
 
+#if BUILDFLAG(IS_MAC)
+// The media session may float a page's video itself, on a page with no handler for it, when Go
+// says its tab was left (docs/popout-video.md). Blink has it as an experiment, off, as the rest
+// of it is Chrome's, which ours stands in for.
+void LetVideosFloat() {
+  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+  if (command_line->HasSwitch(switches::kProcessType)) {
+    return;
+  }
+  AppendToList(command_line, switches::kEnableFeatures,
+               blink::features::kBrowserInitiatedAutomaticPictureInPicture.name);
+}
+#endif
+
 #if BUILDFLAG(IS_ANDROID)
 // A phone's pages raster on the GPU without multisampling. With content's default of four
 // samples, a page with SVG paths inside a rounded box left tiles of its own undrawn, stale
@@ -128,6 +143,9 @@ MainDelegate::~MainDelegate() = default;
 
 std::optional<int> MainDelegate::BasicStartupComplete() {
   DisableChromeOnlyBlinkFeatures();
+#if BUILDFLAG(IS_MAC)
+  LetVideosFloat();
+#endif
   TwelveConnectionsPerSite();
 #if BUILDFLAG(IS_ANDROID)
   RasterWithoutMultisampling();

@@ -22,6 +22,7 @@
 #include "net/ssl/ssl_info.h"
 #include "net/ssl/ssl_private_key.h"
 #include "net/cert/x509_certificate.h"
+#include "content/public/browser/overlay_window.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_descriptors.h"
 #include "mojo/public/cpp/bindings/binder_map.h"
@@ -50,6 +51,7 @@
 #include "project_b/engine/browser/proxy_configs.h"
 #include "project_b/engine/browser/secure_dns.h"
 #include "project_b/engine/browser/site_features.h"
+#include "project_b/engine/browser/video_window.h"
 #include "project_b/engine/common/block_rules.h"
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/browser/hooks.h"
@@ -419,6 +421,14 @@ std::unique_ptr<content::AuthenticatorRequestClientDelegate>
 ContentBrowserClient::GetWebAuthenticationRequestDelegate(
     content::RenderFrameHost* render_frame_host) {
   return std::make_unique<PasskeyRequest>(render_frame_host);
+}
+#endif
+
+#if BUILDFLAG(IS_MAC)
+std::unique_ptr<content::VideoOverlayWindow>
+ContentBrowserClient::CreateWindowForVideoPictureInPicture(
+    content::VideoPictureInPictureWindowController* controller) {
+  return CreateVideoWindow(controller);
 }
 #endif
 

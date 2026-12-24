@@ -166,6 +166,9 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
                          bool proceed,
                          bool* proceed_to_fire_unload) override;
   void ActivateContents(content::WebContents* contents) override;
+  content::PictureInPictureResult EnterPictureInPicture(
+      content::WebContents* web_contents) override;
+  void ExitPictureInPicture() override;
   bool IsFullscreenForTabOrPending(
       const content::WebContents* web_contents) override;
   void DidReceiveFindReply(int request_id,
