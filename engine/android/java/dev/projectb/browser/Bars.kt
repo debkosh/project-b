@@ -103,7 +103,7 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
             val on = id == active
             val slot = Slot(context, id)
             val b = Tile(context, palette, tab, if (on) ring else null)
-            asButton(b, if (on) tabLabel(tab) else "Go to ${tabLabel(tab)}")
+            asButton(b, withSound(if (on) tabLabel(tab) else "Go to ${tabLabel(tab)}", tab))
             b.isSelected = on
             b.setOnClickListener { if (!on) this.on.pick(id) }
             b.setOnLongClickListener { this.on.card(id); true }
@@ -244,7 +244,7 @@ class Strip(context: Context, private val on: Actions) : Bar(context) {
         init {
             setWillNotDraw(false)
             isClickable = true
-            addView(FaviconView(context, palette, 24f).apply { set(tab) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            addView(FaviconView(context, palette, 24f).apply { badge = palette.bar; set(tab) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         }
 
         override fun onDraw(canvas: Canvas) {

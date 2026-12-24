@@ -46,6 +46,9 @@ object Icons {
         "network" to "M12 7.875a2.625 2.625 0 1 0 0-5.25 2.625 2.625 0 0 0 0 5.25zM5.25 21.375a2.625 2.625 0 1 0 0-5.25 2.625 2.625 0 0 0 0 5.25zM18.75 21.375a2.625 2.625 0 1 0 0-5.25 2.625 2.625 0 0 0 0 5.25zM10.83 7.59L6.42 16.41M13.17 7.59l4.41 8.82M7.875 18.75h8.25",
         "file" to "M7 3.5h6.5L18 8v12.5H7zM13.5 3.5V8H18",
         "pause" to "M9 6.5v11M15 6.5v11",
+        // A tab's sound, and none: the web shells' (ui/soundPaths.js) on this box.
+        "sound" to "M3.75 9.45h3.45L12 5.25v13.5l-4.8-4.2H3.75zM15.45 9.3a3.9 3.9 0 0 1 0 5.4M18 6.75a7.5 7.5 0 0 1 0 10.5",
+        "muted" to "M3.75 9.45h3.45L12 5.25v13.5l-4.8-4.2H3.75zM3.75 3.75l16.5 16.5",
         "up" to "M6 15l6-6 6 6",
         "down" to "M6 9l6 6 6-6",
         "find" to "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20",
@@ -84,9 +87,10 @@ object Icons {
 
     /**
      * Draws icon name in color, size px square, centred on cx, cy. "more" is ⋮ and "dots" ⋯, as on the web.
-     * Filled, the shape is filled with the colour too, as a star that is on.
+     * Filled, the shape is filled with the colour too, as a star that is on. weight is the
+     * stroke's, on the 24-unit box.
      */
-    fun draw(canvas: Canvas, name: String, color: Int, size: Float, cx: Float, cy: Float, filled: Boolean = false) {
+    fun draw(canvas: Canvas, name: String, color: Int, size: Float, cx: Float, cy: Float, filled: Boolean = false, weight: Float = 1.5f) {
         val scale = size / 24f
         canvas.save()
         canvas.translate(cx - size / 2, cy - size / 2)
@@ -104,7 +108,7 @@ object Icons {
                 canvas.drawPath(path, dots)
             }
             stroke.color = color
-            stroke.strokeWidth = 1.5f
+            stroke.strokeWidth = weight
             canvas.drawPath(path, stroke)
         }
         canvas.restore()
