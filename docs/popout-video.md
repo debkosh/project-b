@@ -174,7 +174,8 @@ How it fits together:
 - **The page's last picture covers the change of hands** (`setStill`): the page stops drawing the
   video before ours is on the screen, and its place was blank for a twentieth of a second.
 - **A video its page crops, or one scrolled part of the way out**, shrinks whole from the middle of
-  what shows: Android takes no place of another shape, and lays the app's icon over it.
+  what shows. Android lays the app's icon over a place of another shape than the window's, and over
+  one smaller than the window: a small one is made larger first (`placeIn`).
 - **Nothing new is told to Android while it shrinks the app**, for the same reason; the buttons
   come once it is small.
 - **On the way back** our video covers what shows of its place, cropped as the page crops it
