@@ -11465,10 +11465,10 @@
   }
  },
  {
-  "id": "notice.toast.splitFull.curve",
+  "id": "notice.toast.splitRoom.curve",
   "kind": "notice",
-  "name": "Curve 'A split holds 4' toast",
-  "when": "In Curve, someone adds a fifth tab to a split view of four, and a brief message says A split holds 4.",
+  "name": "Curve 'No room for another page' toast",
+  "when": "In Curve, someone adds a tab to a split view whose active page is too small to share, and a brief message says No room for another page.",
   "doc": "docs/arshell.md#the-model",
   "covers": [],
   "steps": [
@@ -11547,7 +11547,7 @@
   ],
   "shows": {
    "role": "status",
-   "name": "A split holds 4"
+   "name": "No room for another page"
   }
  },
  {
