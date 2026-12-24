@@ -1,5 +1,5 @@
 <script>
-  import { againButtons, againTitle, answerPermission, osLine, osTitle, permissionAsk, permissionGlyph, permissionHost, promptQuestion } from '@/sdk/sites.js';
+  import { againButtons, againTitle, answerPermission, osLine, osTitle, permissionAsk, permissionGlyph, permissionHost, promptKey, promptQuestion } from '@/sdk/sites.js';
   import Sheet from './Sheet.svelte';
 
   // A site asking to use its camera, microphone or notifications, on a phone
@@ -17,7 +17,7 @@
 </script>
 
 <!-- Escape, and the back key through it, is the sheet's close: Dismiss. -->
-<Sheet label={question} onclose={() => answer('dismiss')}>
+<Sheet label={question} asks={promptKey(prompt)} onclose={() => answer('dismiss')}>
   <div class="head">
     <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       {#if glyph === 'camera'}

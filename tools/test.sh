@@ -186,6 +186,7 @@ mock() {
     run "a download's details, on the desktop and a phone" node shell/e2e/download-details.cjs
     run "the Video downloader spark finds a page's streams (docs/video-streams.md)" node shell/e2e/video-downloader.cjs
     run "a page's camera and microphone when the OS says no, in Standard, Curve and a phone" node shell/e2e/media-permissions.cjs
+    run "a site's question takes no press in its first half second, in every shell" node shell/e2e/question-wait.cjs
     run "translating a page on the desktop: the 文A button, its panel, the page menu, the site row and Settings' Languages (docs/translate.md)" node shell/e2e/translate.cjs
     run "translating a page on a phone: the card, the menu sheet and the site sheet (docs/translate.md)" node shell/e2e/translate-mobile.cjs
     run "a site's certificate on the desktop: the site panel's Certificate row and view, a failed one's notice, a wrong clock and a wrong host (docs/cert-error-page.md)" node shell/e2e/certificate.cjs
