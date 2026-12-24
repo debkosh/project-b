@@ -85,6 +85,14 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var backCloses = false
     // The id of the last suggest sent: only its answer is listed.
     private var asked = 0
+    // Go's answer the list shows, and its row the field completes to, null for none.
+    private var answered = JSONArray()
+    private var completing: JSONObject? = null
+    // What the field held before the last change, whether that change took letters away, and the
+    // addresses a Backspace has declined, until the field is emptied or left.
+    private var typedBefore = ""
+    private var deleted = false
+    private val declined = HashSet<String>()
     // What to do with Go's word on what Paste and go would open, while one is waited for; the
     // person asked for a new tab, whose address takes the keyboard as it shows.
     private var pasted: ((JSONObject?, Boolean) -> Unit)? = null
@@ -242,7 +250,13 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
         clear.iconSize = 18f
         clear.visibility = GONE
-        onEnter(address) { go(address.text.toString()) }
+        onEnter(address) { enter() }
+        address.onTake = {
+            address.setText(address.text.toString() + address.completion)
+            address.setSelection(address.text.length)
+        }
+        // The caret has left the text's end or come back to it: the list's first row follows.
+        address.onDrawn = { post { if (editing) suggest(answered) } }
         clear.setOnClickListener { address.setText(""); address.requestFocus() }
         val pillRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -444,7 +458,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             "suggestions" -> if (m.optInt("id") == tabsAsked && sheet == "switcher") {
                 tabsAnswer(m.optJSONArray("items") ?: JSONArray())
             } else if (!newTabPage.answer(m.optInt("id"), m.optJSONArray("items") ?: JSONArray()) && m.optInt("id") == asked && editing) {
-                suggest(m.optJSONArray("items") ?: JSONArray())
+                answer(m.optJSONArray("items") ?: JSONArray())
             }
             // The phone's back key, while the shell said it closes something: the sheet open,
             // or the editing.
@@ -865,6 +879,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         address.setTextColor(palette.text)
         address.setHintTextColor(palette.muted)
         address.muted = palette.muted
+        address.wash = palette.accentSoft
         oursTitle.setTextColor(palette.text)
         for (b in listOf(plus, count, menu, clear, tabsClear)) {
             b.ink = palette.icon
@@ -1646,6 +1661,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (sheet.isNotEmpty()) open("")
         send(JSONObject().put("t", "focusShell"))
         backClosesNow()
+        forget()
         address.setText(SiteNames.shown(activeTab()?.optString("url") ?: ""))
         // After the tap that focused it has placed the cursor: the whole address, as on the web.
         address.post { if (editing) address.selectAll() }
@@ -1657,16 +1673,39 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         if (!editing) return
         editing = false
         asked++
+        forget()
         suggest(JSONArray())
         backClosesNow()
         imm().hideSoftInputFromWindow(windowToken, 0)
         draw()
     }
 
-    // Typing asks Go for suggestions.
+    private fun forget() {
+        address.completion = ""
+        completing = null
+        typedBefore = ""
+        deleted = false
+        declined.clear()
+    }
+
+    // Typing asks Go for suggestions. A letter that is the completion's next one keeps the rest
+    // of it until Go answers; a Backspace declines it, so what is typed can be searched for.
     private fun typed() {
         clear.visibility = if (address.text.isNotEmpty()) VISIBLE else GONE
         val text = address.text.toString()
+        val was = typedBefore
+        // A keyboard ending a word can put the same letters in again.
+        if (text == was && text.isNotEmpty()) return
+        val whole = was + address.completion
+        typedBefore = text
+        deleted = text.length < was.length
+        if (address.completion.isNotEmpty()) {
+            if (deleted && address.drawn.isNotEmpty()) declined.add(whole.lowercase())
+            val goesOn = text.length > was.length && text.startsWith(was) && whole.startsWith(text, ignoreCase = true)
+            address.completion = if (goesOn) whole.substring(text.length) else ""
+            if (address.completion.isEmpty()) completing = null
+        }
+        if (text.isEmpty()) declined.clear()
         if (text.isBlank()) {
             asked++
             suggest(JSONArray())
@@ -1676,18 +1715,43 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
     }
 
+    // Go's list for what is typed now, and the address it completes to, drawn after the caret.
+    private fun answer(items: JSONArray) {
+        val first = items.optJSONObject(0)
+        val rest = first?.optString("inline") ?: ""
+        val text = address.text.toString()
+        val completes = rest.isNotEmpty() && !deleted && (text + rest).lowercase() !in declined
+        completing = if (completes) first else null
+        address.completion = if (completes) rest else ""
+        suggest(items)
+    }
+
+    // Enter goes where the field shows: the address it completes to, else what is typed.
+    private fun enter() {
+        val row = completing
+        if (row != null && address.drawn.isNotEmpty()) choose(row) else go(address.text.toString())
+    }
+
+    private fun choose(row: JSONObject) {
+        send(JSONObject().put("t", "chooseSuggestion").put("row", row).put("newTab", false))
+        leave()
+    }
+
     // The suggestions, from the field outwards: over a field at the foot with the first
     // nearest it, or, as suggestionsFromTop has it, from the screen's top down, covering the
     // page to the field; under one on top. Each 48dp: an icon for its kind, the title, under it the
     // address or what a tap does, and ↖, which puts it in the field to keep editing.
     private fun suggest(items: JSONArray) {
         suggestions.removeAllViews()
-        // First what Enter does, which here takes what is typed as it is: its address when it is one,
-        // else its search. Go has a page the text completes to before them, for a field that completes.
+        // First what Enter does: the page the field completes to, then the search, a tap away;
+        // with nothing completed, the address typed when it is one, else its search.
+        answered = items
         val listed = (0 until items.length()).map { items.getJSONObject(it) }
-        val enters = listed.firstOrNull { it.optString("kind") == "address" && it.optString("inline").isEmpty() }
-            ?: listed.firstOrNull { it.optString("kind") == "search" }
-        val rows = listOfNotNull(enters) + listed.filter { it !== enters }
+        val search = listed.firstOrNull { it.optString("kind") == "search" }
+        val page = listed.firstOrNull()?.takeIf { completing != null && address.drawn.isNotEmpty() && it.optString("inline").isNotEmpty() }
+        val typedWhole = listed.firstOrNull { it.optString("kind") == "address" && it.optString("inline").isEmpty() }
+        val first = if (page != null) listOfNotNull(page, search) else listOfNotNull(typedWhole ?: search)
+        val rows = first + listed.filter { row -> first.none { it === row } }
         val fromTop = addressBarPosition != "top" && suggestionsFromTop
         val ordered = if (addressBarPosition == "top" || fromTop) rows else rows.reversed()
         suggestions.layoutParams.height = if (fromTop) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT
@@ -1701,7 +1765,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(16), 0, 0, 0)
                 isClickable = true
-                setOnClickListener { send(JSONObject().put("t", "chooseSuggestion").put("row", item).put("newTab", false)); leave() }
+                setOnClickListener { choose(item) }
                 background = android.graphics.drawable.StateListDrawable().apply {
                     addState(intArrayOf(android.R.attr.state_pressed), android.graphics.drawable.ColorDrawable(palette.press))
                 }
@@ -2011,7 +2075,74 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         var muted = 0
             set(v) { if (field != v) { field = v; invalidate() } }
 
+        /**
+         * The rest of the address that what is typed completes to, drawn after the caret as if
+         * selected and never put in the field's text (docs/ux-guide.md, "Completing an address"):
+         * the keyboard holds what it composes as its own, and edits a completion it finds there.
+         */
+        var completion = ""
+            set(v) {
+                if (field == v) return
+                val whole = text.toString() + v
+                if (v.isNotEmpty() && !whole.equals(said, ignoreCase = true)) announceForAccessibility("Completes to $whole")
+                said = if (v.isEmpty()) "" else whole
+                field = v
+                drew = drawn.isNotEmpty()
+                invalidate()
+            }
+        private var said = ""
+        var wash = 0
+        var onTake = {}
+        var onDrawn = {}
+        private var drew = false
+        private var taking = false
+        // False while TextView's constructor runs, which moves the selection before any of these is set.
+        private var made = false
+        init { made = true }
+
+        /** The completion while it shows: only with the caret at the end of what is typed. */
+        val drawn: String
+            get() = if (!atRest && selectionStart == text.length && selectionEnd == text.length) completion else ""
+
+        override fun onSelectionChanged(start: Int, end: Int) {
+            super.onSelectionChanged(start, end)
+            if (!made || (drawn.isNotEmpty()) == drew) return
+            drew = !drew
+            invalidate()
+            onDrawn()
+        }
+
+        // Where the completion starts, and as much of it as fits: what is typed stays in view.
+        private fun completionAt() = compoundPaddingLeft + (layout?.getPrimaryHorizontal(text.length) ?: 0f)
+        private fun completionCut(): CharSequence {
+            val room = scrollX + width - compoundPaddingRight - completionAt()
+            return if (room <= 0) "" else android.text.TextUtils.ellipsize(drawn, paint, room, android.text.TextUtils.TruncateAt.END)
+        }
+
+        // A tap on the completion takes it, as text with the caret at its end.
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            fun on(): Boolean {
+                val cut = completionCut()
+                val x = e.x + scrollX - completionAt()
+                return cut.isNotEmpty() && x >= 0 && x <= paint.measureText(cut, 0, cut.length)
+            }
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) taking = on()
+            if (!taking) return super.onTouchEvent(e)
+            if (e.actionMasked == MotionEvent.ACTION_UP && on()) onTake()
+            return true
+        }
+
         override fun onDraw(canvas: android.graphics.Canvas) {
+            val cut = completionCut()
+            if (cut.isNotEmpty()) {
+                val at = completionAt()
+                val line = (scrollY + baseline).toFloat()
+                paint.color = wash
+                canvas.drawRect(at, line + paint.fontMetrics.ascent, at + paint.measureText(cut, 0, cut.length), line + paint.fontMetrics.descent, paint)
+                paint.color = currentTextColor
+                canvas.drawText(cut, 0, cut.length, at, line, paint)
+            }
             val room = (width - compoundPaddingLeft - compoundPaddingRight).toFloat()
             // Plain words, not the field's own text: its spans would be copied with it, and
             // the field's watchers among them would ask for another draw from each draw.
@@ -2058,6 +2189,9 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 info.text = ""
                 info.isShowingHintText = false
                 info.hintText = hint
+            } else if (drawn.isNotEmpty()) {
+                info.text = text.toString() + drawn
+                info.setTextSelection(text.length, text.length + drawn.length)
             }
         }
     }
