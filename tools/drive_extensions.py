@@ -67,7 +67,7 @@ class Pages(http.server.BaseHTTPRequestHandler):
     asks for nothing."""
 
     def do_GET(self):
-        ad = "" if self.path == "/plain" else f'<script src="{AD_URL}"></script>'
+        ad = "" if self.path.split("?")[0] == "/plain" else f'<script src="{AD_URL}"></script>'
         body = f"<!doctype html><title>Ads</title>{ad}".encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
