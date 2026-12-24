@@ -1,0 +1,24 @@
+#ifndef PROJECT_B_ENGINE_BROWSER_VIDEO_WINDOW_H_
+#define PROJECT_B_ENGINE_BROWSER_VIDEO_WINDOW_H_
+
+#include <memory>
+
+namespace content {
+class VideoOverlayWindow;
+class VideoPictureInPictureWindowController;
+}  // namespace content
+
+namespace project_b {
+
+// The small window a tab's video floats in, over every other (docs/popout-video.md). Content
+// owns it, tells it the video's surface and its state, and takes its buttons' presses through
+// controller, which outlives it.
+std::unique_ptr<content::VideoOverlayWindow> CreateVideoWindow(
+    content::VideoPictureInPictureWindowController* controller);
+
+// Whether the pointer is over a floating video, with nothing over it there.
+bool PointerOverVideoWindow();
+
+}  // namespace project_b
+
+#endif  // PROJECT_B_ENGINE_BROWSER_VIDEO_WINDOW_H_
