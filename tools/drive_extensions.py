@@ -553,6 +553,16 @@ def extension_quit_checks():
     with open(os.path.join(folder, "content.js"), "w") as f:
         f.write("chrome.runtime.connect();\ndocument.documentElement.dataset.pbNeverStarts = 'asked';\n")
 
+    # A quit with the question before an install still open.
+    app = App(new_profile(), MOCK_STORE)
+    visit(app, STORE + "/")
+    item = f"li[data-id={TEST_ID}]"
+    app.wait(f"!!document.querySelector({json.dumps(item)})", 20, page=True)
+    drive_first_app.page_click(app, item + " button")
+    app.wait("!!document.querySelector('.pbx-prompt')", 60)
+    app.close()
+    check("the app quits cleanly while it asks whether to add an extension", app.proc.returncode == 0, f"exit {app.proc.returncode}")
+
     profile = new_profile()
     app = App(profile)
     open_extension_settings(app)
