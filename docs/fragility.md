@@ -190,30 +190,44 @@ The seams:
 - **Guard:** passkeys_own_test.go's two security key tests and passkeys.cjs's, with a mock that
   has no key, and platform_linux_test.go's TestAllDevicesInFlatpakInfo.
 
-## An address typed in a burst lost letters, 2026-12-17
+## An address typed in a burst lost letters, and opened another page, 2026-12-17
 
 - **Seen:** by a feature session's test on Android 17: a long address typed by one `input text`
   into the phone's address field, while it completed a visited one, showed with one to eight
   letters missing. On one emulator 6 of 6 visited addresses lost some, and 2 of 6 new ones;
   0.3.15 did the same. On Android 14 none did.
-- **No person has been seen to lose one.** On Android 17, quick taps on Gboard's own keys, about
-  19 ms each, lost nothing in 20 tries, nor one `input text` a letter in 20; a paste and a word
-  glided over a completion lost nothing in 6 each. Other keyboards weren't tried.
+- **Then with a simulated USB keyboard,** 2026-12-24, on Android 16 in web Mobile: long
+  addresses that complete as they are typed, 60 ms from key to key, then Enter. 10 of 63 opened
+  another page, one to five letters short; with the fix none of the same 63. On Gboard's own
+  keys none of 300 lost a letter, without the fix. By `input text`, 1 of 50 did on the
+  published 0.3.17.
+- **The first counts were wrong, both ways.** Short random addresses hardly ever completed, and
+  400 of them showed nothing. Then 25 of 100 long ones went wrong, and about half of those were
+  the phone's: its buffer for a keyboard holds 64 events, 16 presses, and when Android falls
+  behind it drops them all before any app sees them. Exactly 16 letters are missing then, and
+  its log says "Detected input event buffer overrun". Any test that types long text by `uinput`
+  can meet it: read the log after each try, set the try aside, let go of every key, as a lost
+  let-go leaves a letter repeating, and type it again. 14 tries were set aside with the fix and
+  14 without.
 - **Cause:** Android 17's Gboard takes the field's completion away itself before it puts some
   text in. It moves the caret to the end and deletes as many letters as the completion had when
   it last looked. A letter that went in since makes that too many, and goes too. The field's own
   events showed it: in one run eight such deletes were the eight damaged addresses, letter for
-  letter. Android 14's Gboard composes its words, and the field completes nothing then.
+  letter. Android 16's losses fit it; their events weren't read.
 - **Seam:** the phone's keyboard, which edits a field by what it last saw there.
-- **Tried, and not merged:** the address-letters branch holds back a delete, over a completion,
-  that starts in a letter typed less than 150 ms before. Visited addresses still lost a letter
-  in 1 of 10, for a reason not found, and it is a guess at time for what no person has met. Its
-  deletes by Gboard's Backspace, tapped, held, swiped and of everything, were right in 24 of 24.
-- **Why it was missed:** the drives type short addresses, with few letters to lose, and nothing
-  read a long one back.
-- **Guard:** none in the app. drive_android types addresses a key at a time on Android 17
-  (type_address), so that no drive opens another address for it.
-- **If a person ever reports it:** start from that branch, with the field's events logged.
+- **Fix:** the web-completion branch: web Mobile draws the rest of the address after what is
+  typed, as native does, and the field only ever holds what was typed
+  ([ux-guide.md](ux-guide.md), "Completing an address").
+- **Tried before, and not merged:** the address-letters branch held back a delete, over a
+  completion, that starts in a letter typed less than 150 ms before. Visited addresses still
+  lost a letter in 1 of 10: a guess at time, where the completion's place was the fault.
+- **Why it was missed, and then left:** the drives type short addresses, and nothing read a long
+  one back. Once found it was written here as "no person has been seen to lose one", from 20
+  tries on Gboard's own keys, with no other keyboard tried, and it was judged by the letters
+  missing, not by the page Enter then opens. A drive's third ask going to /a, noted in go() on
+  2026-12-03, was likely the same fault.
+- **Guard:** mwshell.cjs holds the field to what was typed, by keys and by a composing keyboard,
+  and Enter to what shows; drive_android's phone_completion does both Mobile shells.
 
 ## The driver ended the shell's renderer for the page's, 2026-12-16
 
@@ -1719,6 +1733,7 @@ by themselves (docs/ux-guide.md, "The phone").
 - **Fix:** while the keyboard composes, Go's answer lists rows and completes nothing; the
   input that ends the word asks again and completes. The same in Standard, for a desktop's
   input methods (`Address.svelte`, `AddressBar.vue`, 0c5e1630).
+  Since 2026-12-24 web Mobile completes while the keyboard composes too, drawn outside the field.
 - **Guard:** mwshell.cjs composes a letter and checks the field holds only it while Go's answer
   lists a completion, and that it completes once the word ends; it failed without the fix.
   drive_android's browsing on Android 10 types into the field.

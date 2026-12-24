@@ -405,10 +405,16 @@ const H = 915;
     return await inField() && f.value === onPageNow.url && f.start === f.value.length && f.end === f.value.length;
   }), JSON.stringify(await fieldNow()));
 
-  // A keyboard that composes words holds what it composes, and typed it again over a
-  // completion in the field, put in under it or there when a word began: Android 10's Gboard
-  // doubled a letter ("llocalhost", "/ttblocked"). Once it has composed in an edit, Go's
-  // answers list rows and complete nothing in the field until the edit ends.
+  // The rest of an address is drawn after what is typed and never put in the field: a phone's
+  // keyboard deleted it there by an old count, letters typed since with it, and Enter opened
+  // another page; one that composes typed its word again over it ("llocalhost").
+  const rested = ui.locator('.address .drawn');
+  const restNow = async () => ((await rested.count()) ? rested.textContent() : '');
+  const shownNow = async () => ({ ...(await fieldNow()), rest: await restNow() });
+  const shows = (typedText, restText) => until(async () => {
+    const f = await shownNow();
+    return f.value === typedText && f.rest === restText && f.start === typedText.length && f.end === f.start;
+  });
   const composeLetter = (letter, from) => field.evaluate((el, [l, f]) => {
     el.dispatchEvent(new CompositionEvent('compositionstart', { data: '', bubbles: true }));
     el.value = f + l;
@@ -418,19 +424,23 @@ const H = 915;
   }, [letter, from]);
   await field.evaluate((el) => (el.value = ''));
   await composeLetter('e', '');
-  check('while the keyboard composes, Go\'s answer lists rows and completes nothing in the field', await listAnswers('e') &&
-    !!(await lastAnswer())?.items?.[0]?.inline && (await fieldNow()).value === 'e',
-    JSON.stringify({ field: await fieldNow(), got: (await lastAnswer())?.items?.[0] }));
+  check('while the keyboard composes, the rest is drawn and the field holds only its letter', await listAnswers('e') &&
+    await shows('e', (await lastAnswer())?.items?.[0]?.inline) && (await restNow()) !== '', JSON.stringify({ field: await shownNow(), got: (await lastAnswer())?.items?.[0] }));
+  // It deletes by putting a shorter word in, with no delete to tell.
   await composeLetter('x', 'e');
-  check('nor after the word, for the rest of the edit', await listAnswers('ex') && (await fieldNow()).value === 'ex', JSON.stringify(await fieldNow()));
-  // A new edit, by keys as a desktop's keyboard types, completes again.
+  await until(async () => (await restNow()) !== '' && (await fieldNow()).value === 'ex');
+  await composeLetter('', 'e');
+  await listAnswers('e');
+  await settle(page);
+  check('a composing keyboard\'s Backspace declines it', (await shownNow()).value === 'e' && (await restNow()) === '', JSON.stringify(await shownNow()));
+  // A new edit completes again.
   await page.keyboard.press('Escape');
   await until(async () => !(await inField()));
   await field.tap();
   await until(() => inField());
 
   // One letter: Enter's row and four more at most, matched where a host or a title's word
-  // starts, completed in the field.
+  // starts, completed after the caret.
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.type('e');
   check('a letter asks Go for five rows of every kind the field draws', await until(async () => {
@@ -442,10 +452,34 @@ const H = 915;
   check('Go\'s first row nearest the field', (await suggestions.last().locator('.title').innerText()) === oneLetter.items[0].title, JSON.stringify(oneLetter.items[0]));
   check('the page\'s row gone once something is typed', (await thisPage.count()) === 0);
   check('Go completes the letter to a site visited', !!oneLetter.items[0].inline, JSON.stringify(oneLetter.items[0]));
-  check('which the field shows after the caret, selected', await until(async () => {
-    const f = await fieldNow();
-    return f.value === 'e' + oneLetter.items[0].inline && f.start === 1 && f.end === f.value.length;
-  }), JSON.stringify(await fieldNow()));
+  check('the rest of it is drawn after the caret, the field holding only the letter', await shows('e', oneLetter.items[0].inline), JSON.stringify(await shownNow()));
+  check('a screen reader is told once, politely', (await ui.locator('.address [aria-live="polite"]').textContent()) === 'Completes to e' + oneLetter.items[0].inline);
+  // It starts where the field's own letters end, and reads on its wash.
+  const drawnAt = () => field.evaluate((el) => {
+    const s = getComputedStyle(el);
+    const c = document.createElement('canvas').getContext('2d');
+    c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    const d = document.querySelector('.address .drawn');
+    const r = d.getBoundingClientRect();
+    const f = el.getBoundingClientRect();
+    return { off: r.left - (f.left + c.measureText(el.value).width), middle: r.top + r.height / 2 - (f.top + f.height / 2), over: r.right - f.right, font: getComputedStyle(d).font === s.font };
+  });
+  const place = await drawnAt();
+  check('it starts where the field\'s letters end, in the same type', Math.abs(place.off) < 1 && Math.abs(place.middle) < 1 && place.font, JSON.stringify(place));
+  {
+    const cdp = await page.context().newCDPSession(page);
+    for (const scale of [1.3, 2]) {
+      await cdp.send('Emulation.setEmulatedOSTextScale', { scale });
+      check(`and at Android's font size ${scale}`, await until(async () => {
+        const at = await drawnAt();
+        return Math.abs(at.off) < 1 && Math.abs(at.middle) < 1 && at.font;
+      }), JSON.stringify(await drawnAt()));
+      await page.screenshot({ path: path.join(lib.root, 'build/e2e', `mwshell-completes-font-${scale}.png`) });
+    }
+    await cdp.send('Emulation.setEmulatedOSTextScale', { scale: 1 });
+    await cdp.detach();
+    await settle(page);
+  }
   check('an open tab\'s row says Switch to tab and has no ↖; a page\'s has ↖', await until(async () => {
     const kinds = (await lastAnswer()).items.map((r) => r.kind);
     const tabRows = suggestions.filter({ has: ui.locator('.switch-tab') });
@@ -454,22 +488,59 @@ const H = 915;
   }), JSON.stringify((await lastAnswer()).items.map((r) => r.kind)));
   const tabPill = await ui.locator('.suggestions .switch-tab').first().evaluate((el) => ({ text: el.innerText, w: el.getBoundingClientRect().width }));
   check('the pill reads Switch to tab, whole', tabPill.text === 'Switch to tab' && tabPill.w > 70, JSON.stringify(tabPill));
-  check('the search last, furthest from the field', (await lastAnswer()).items.at(-1).kind === 'search' && (await suggestions.first().locator('.url').innerText()).startsWith('Search '));
+  check('the search second, a tap from the field, while an address completes', (await lastAnswer()).items.at(-1).kind === 'search' && (await suggestions.nth((await suggestions.count()) - 2).locator('.url').innerText()).startsWith('Search '), await suggestions.allInnerTexts().then((t) => JSON.stringify(t)));
   await shots('one-letter');
   // A key that matches the completion's next letter keeps it on show.
   const rest = oneLetter.items[0].inline;
   await page.keyboard.type(rest[0]);
-  check('a key matching the completion keeps the rest of it selected', await until(async () => {
-    const f = await fieldNow();
-    return f.value === 'e' + rest && f.start === 2 && f.end === f.value.length;
-  }), JSON.stringify(await fieldNow()));
-  // Backspace takes the completion away, and the next answer completes nothing.
+  check('a key matching the completion keeps the rest of it drawn', await shows('e' + rest[0], rest.slice(1)), JSON.stringify(await shownNow()));
+  // With the caret elsewhere nothing is drawn, and back at the end it is again.
+  await listAnswers('e' + rest[0]);
+  await field.evaluate((el) => el.setSelectionRange(1, 1));
+  check('with the caret moved nothing is drawn, and the search is nearest the field', await until(async () => (await restNow()) === '' && (await suggestions.last().locator('.url').innerText()).startsWith('Search ')), JSON.stringify(await shownNow()));
+  await field.evaluate((el) => el.setSelectionRange(2, 2));
+  check('back at the end it is drawn again', await shows('e' + rest[0], rest.slice(1)), JSON.stringify(await shownNow()));
+  // Backspace takes the last letter and declines the address, for the same letter too.
   await page.keyboard.press('Backspace');
-  check('Backspace takes the completion away', await until(async () => (await fieldNow()).value === 'e' + rest[0]), JSON.stringify(await fieldNow()));
+  await listAnswers('e');
+  await settle(page);
+  check('Backspace takes the last letter, and nothing completes', (await fieldNow()).value === 'e' && (await restNow()) === '', JSON.stringify(await shownNow()));
+  await page.keyboard.type(rest[0]);
   await listAnswers('e' + rest[0]);
   await settle(page);
-  check('and the next answer completes nothing, so Enter is what was typed', (await fieldNow()).value === 'e' + rest[0], JSON.stringify(await fieldNow()));
+  check('the same letter again completes nothing, so Enter is what was typed', (await fieldNow()).value === 'e' + rest[0] && (await restNow()) === '', JSON.stringify(await shownNow()));
   check('the search, what was typed, moves nearest the field', (await suggestions.last().locator('.url').innerText()).startsWith('Search '), await suggestions.last().innerText());
+  // Emptied, it completes again; a tap on the rest takes it, the caret at its end.
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('e');
+  check('the field emptied, it completes again', await shows('e', rest), JSON.stringify(await shownNow()));
+  await rested.tap();
+  check('a tap on the rest takes it, the caret at its end', await inField() && await shows('e' + rest, ''), JSON.stringify(await shownNow()));
+
+  // A page with a long address: the rest is cut at the field's edge. What is typed so far
+  // that no room is left shows no rest, and Enter then goes to what is typed.
+  const longPath = 'example.net/' + 'a-long-address-'.repeat(6);
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type(longPath);
+  await page.keyboard.press('Enter');
+  await until(async () => (await active()).url === 'https://' + longPath && !(await active()).loading);
+  await field.tap();
+  await until(() => inField());
+  await page.keyboard.type('example.net/a');
+  check('a long address: the rest is cut at the field\'s edge, the typed letters in view', await shows('example.net/a', longPath.slice(13)) && (await drawnAt()).over <= 0 && Math.abs((await drawnAt()).off) < 1 &&
+    await field.evaluate((el) => el.scrollLeft === 0), JSON.stringify(await drawnAt().catch(() => null)));
+  await shots('completes-long');
+  const nearlyAll = longPath.slice(0, -3);
+  await page.keyboard.type(nearlyAll.slice(13));
+  await listAnswers(nearlyAll);
+  await settle(page);
+  check('typed past the field\'s edge, no rest shows', (await lastAnswer()).items[0].inline === 'ss-' && (await restNow()) === '', JSON.stringify(await shownNow()));
+  await page.keyboard.press('Enter');
+  check('and Enter goes to what is typed, not to what doesn\'t show', await until(async () => (await active()).url === 'https://' + nearlyAll), JSON.stringify(await active()));
+  await visit('example.net/mail', 'https://example.net/mail');
+  await field.tap();
+  await until(() => inField());
 
   // From three letters, as many rows as fit above the keyboard, five at least.
   await page.keyboard.press('ControlOrMeta+A');
