@@ -651,8 +651,18 @@ const H = 915;
   await plusInBar.tap();
   check('the Tabs page\'s New tab opens an empty tab with the new tab page, the address focused', await until(async () => (await regions()).tabs.length === 2 && (await active()).url === '' && await newTabTyping()));
   check('and shuts the switcher', await until(async () => !(await switcher.isVisible())));
-  await fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify({ t: 'closeTab', id: old }) });
+  // Another tab closed in the switcher, while this new tab is the shown one and stays so.
+  await tabsButton.tap();
+  await until(() => switcher.isVisible());
+  await switcher.locator(`.card[data-tab="${old}"]`).getByRole('button', { name: /^Close / }).tap();
   await tabCount(1);
+  await tabsButton.tap();
+  await until(async () => !(await switcher.isVisible()));
+  await settle(page);
+  await until(() => ui.getByRole('button', { name: /^Recently closed/ }).isVisible());
+  await ui.getByRole('button', { name: /^Recently closed/ }).tap();
+  await closedRows.first().tap();
+  check('back on the new tab that was open already, the tab closed in the switcher is first under Recently closed', await until(async () => (await active()).url === lastOne.url), JSON.stringify((await regions()).tabs));
 
   // A swipe along the bar goes to the tab after or before.
   await visit('example.com/one', 'https://example.com/one');
