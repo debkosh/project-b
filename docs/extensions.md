@@ -172,12 +172,12 @@ browser finds the tab by Go's id in `api_client.cc`.
 `action.onClicked` with `DispatchExtensionEvent`, one extension at a time, because what a tab
 object holds depends on who reads it.
 
-**The clipboard.** By Chrome's rules, in three places. `permission_features.json` has a rule for
-`clipboardRead` and `clipboardWrite`: a permission with none is dropped without a word. In a page's
-process, `ClipboardAccess` (`engine/extensions/renderer/content_renderer_client.cc`) says whether the
-script running now may paste, or copy with no press. In the browser, `AllowWorkerWriteToClipboard`
-lets a service worker copy with `clipboardWrite`; none can paste, as in Chrome.
-The extension's process turns `navigator.clipboard` on for its worker.
+**A press gives the tab.** With `activeTab`, a press on the extension's button, or on its item in
+a page's menu, lets it read that tab's address, run scripts there and take its picture, until the
+tab goes to another site or closes. Go says so to the engine first (`PressExtension`), so what the
+extension is then told of the tab has its address; Chromium's own granter keeps it, and the
+press's event waits until every process knows. A shortcut's press will do the same, once
+extensions have shortcuts.
 
 **Whose tabs an extension sees.** A tab's address, title and icon go to an extension that has
 the `tabs` permission, and to any other only while the tab is at one of its own pages or on a
@@ -205,7 +205,7 @@ the extension, so the engine reads it and gives Go the picture as a data: URL (a
 function, below); or it passes a picture drawn on a canvas, which only the renderer can read,
 so `engine/extensions/renderer/action_hooks.cc` makes it a PNG there. `tabs.captureVisibleTab`
 asks Go which tab is showing, and the engine takes its picture if the extension may see the
-page (all hosts, as `activeTab` is never granted). And the tab a
+page (all hosts, or `activeTab` and a press there). And the tab a
 message's sender is in (`sender.tab`) is asked of Go by the engine itself, as `tabs.get` with no
 extension.
 
@@ -398,7 +398,7 @@ lines; the words are ux's.
 - Sites are every one it reaches, those its scripts run in too. Past three, two are named with how
   many more, and the line opens to them all. One as wide as every address under .com says so.
 - A permission with no words is said as "Another permission: name".
-- These are left out on purpose: `activeTab`, `alarms`, `background`, `contextMenus`, `cookies`,
+- These are left out on purpose: `activeTab` (it gives nothing until a press), `alarms`, `background`, `contextMenus`, `cookies`,
   `declarativeContent`, `declarativeNetRequestWithHostAccess`, `devtools`, `dns`, `fontSettings`,
   `gcm`, `identity`, `idle`, `offscreen`, `power`, `publicSuffix`, `runtime`, `scripting`,
   `search`, `sidePanel`, `storage`, `system.cpu`, `system.display`, `system.memory`, `tts`,
@@ -580,12 +580,10 @@ What is open, each to be discussed and then built or dropped. Went through on 20
   It goes with that decision for pages, as do checks on what extensions load. Until then an
   extension from the store is held to [the store's word](#what-the-store-took-down), and one from
   a file to nothing.
-- **`activeTab` is never granted by a press on the button.** A small extension that asks for
-  nothing else does nothing when pressed. To be built.
 - **An extension can't ask for more while it runs:** `chrome.permissions.request` answers an error,
   as `GetNativeWindowForFunction` gives it no window, and nothing is shown. Before it gets one it
   must ask the person: Chromium grants with no question whatever has no warning text, and ours has
-  none for anything (`ExtensionsClient::NoMessages`). To be built, after `activeTab`.
+  none for anything (`ExtensionsClient::NoMessages`). To be built.
 - **A person can't narrow an extension's sites** ("on click", "on specific sites").
 - **Requests extensions make, and redirects they cause, are not put to our URL policy**, because
   the policy covers top-level navigations only. See "URL policy on every request" in

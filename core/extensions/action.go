@@ -170,6 +170,7 @@ func (m *Manager) Click(w engine.WindowID, id string, anchor engine.Rect) {
 	if !m.ButtonEnabled(id, tab) {
 		return
 	}
+	m.eng.PressExtension(id, tab)
 	if popup := m.Prop(id, tab, Popup); popup != "" {
 		m.popup = id
 		m.eng.OpenExtensionPopup(w, id, popup, anchor)

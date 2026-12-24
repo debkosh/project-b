@@ -60,6 +60,7 @@
 #include "extensions/browser/install_tracker.h"
 #include "extensions/browser/install_verifier.h"
 #include "extensions/browser/load_error_reporter.h"
+#include "extensions/browser/permissions/active_tab_permission_granter.h"
 #include "extensions/browser/permissions/permissions_updater.h"
 #include "extensions/browser/permissions_manager.h"
 #include "extensions/browser/shared_module_service.h"
@@ -823,11 +824,44 @@ std::string Extensions::List() {
   return base::WriteJson(list).value_or("[]");
 }
 
+namespace {
+
+const extensions::Extension* EnabledExtension(content::BrowserContext* context,
+                                              const std::string& id) {
+  return extensions::ExtensionRegistry::Get(context)->enabled_extensions().GetByID(id);
+}
+
+}  // namespace
+
+void Extensions::Press(const std::string& id, int64_t tab) {
+  content::WebContents* contents = Engine::Get()->WebTabContents(tab);
+  const extensions::Extension* extension = EnabledExtension(browser_context_, id);
+  if (contents && extension) {
+    extensions::ActiveTabPermissionGranter::FromWebContents(contents)
+        ->GrantIfRequested(extension, base::DoNothing());
+  }
+}
+
+// The address counts too: the tab may have just gone to another site, and Go be told of it
+// before the granter is, which takes the grant back.
+bool Extensions::SeesPressedTab(const std::string& id, int64_t tab) {
+  content::WebContents* contents = Engine::Get()->WebTabContents(tab);
+  const extensions::Extension* extension = EnabledExtension(browser_context_, id);
+  if (!contents || !extension) {
+    return false;
+  }
+  const auto& granted = extension->permissions_data()->tab_specific_permissions();
+  const auto it = granted.find(tab);
+  return it != granted.end() &&
+         it->second->HasExplicitAccessToOrigin(contents->GetLastCommittedURL());
+}
+
 // //extensions counts every event it sends under a number of its own, and refuses one
 // without. These are the events Go fires.
 void Extensions::DispatchEvent(const std::string& id,
                                const std::string& event,
-                               const std::string& args_json) {
+                               const std::string& args_json,
+                               int64_t pressed) {
   static constexpr auto kNumbers = base::MakeFixedFlatMap<
       std::string_view, extensions::events::HistogramValue>({
       {"action.onClicked", extensions::events::ACTION_ON_CLICKED},
@@ -846,11 +880,30 @@ void Extensions::DispatchEvent(const std::string& id,
   });
   std::optional<base::ListValue> args =
       base::JSONReader::ReadList(args_json, base::JSON_PARSE_RFC);
-  extensions::EventRouter::Get(browser_context_)
-      ->DispatchEventToExtension(
-          id, std::make_unique<extensions::Event>(
-                  kNumbers.at(event), event,
-                  base::MakeRefCounted<extensions::EventArgs>(std::move(*args))));
+  auto sent = std::make_unique<extensions::Event>(
+      kNumbers.at(event), event,
+      base::MakeRefCounted<extensions::EventArgs>(std::move(*args)));
+  content::WebContents* contents =
+      pressed ? Engine::Get()->WebTabContents(pressed) : nullptr;
+  const extensions::Extension* extension = EnabledExtension(browser_context_, id);
+  if (!contents || !extension) {
+    extensions::EventRouter::Get(browser_context_)
+        ->DispatchEventToExtension(id, std::move(sent));
+    return;
+  }
+  sent->user_gesture = extensions::EventRouter::UserGestureState::kEnabled;
+  // Already granted by Press: this waits until the network service knows of it too.
+  extensions::ActiveTabPermissionGranter::FromWebContents(contents)->GrantIfRequested(
+      extension,
+      base::BindOnce(
+          [](base::WeakPtr<Extensions> self, std::string id,
+             std::unique_ptr<extensions::Event> sent) {
+            if (self) {
+              extensions::EventRouter::Get(self->browser_context_)
+                  ->DispatchEventToExtension(id, std::move(sent));
+            }
+          },
+          weak_factory_.GetWeakPtr(), id, std::move(sent)));
 }
 
 void Extensions::OpenPopup(int64_t window,
@@ -1085,8 +1138,14 @@ const PBExtensionCalls* Extensions::Calls() {
           [](const char* id, int on) { Get()->SetEnabled(id, on != 0); },
       .list = []() { return CopyForGo(Get()->List()); },
       .dispatch_event =
-          [](const char* id, const char* event, const char* args_json) {
-            Get()->DispatchEvent(id, event, args_json);
+          [](const char* id, const char* event, const char* args_json,
+             int64_t pressed) {
+            Get()->DispatchEvent(id, event, args_json, pressed);
+          },
+      .press = [](const char* id, int64_t tab) { Get()->Press(id, tab); },
+      .sees_pressed_tab =
+          [](const char* id, int64_t tab) {
+            return Get()->SeesPressedTab(id, tab) ? 1 : 0;
           },
       .open_popup =
           [](int64_t window, const char* id, const char* url, double x,

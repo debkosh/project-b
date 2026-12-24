@@ -146,5 +146,5 @@ func (a *API) Clicked(id string) {
 		return
 	}
 	e, _ := a.ext.Get(id)
-	a.dispatch(id, "action.onClicked", a.tabFor(e, t))
+	a.dispatchPress(t.ID, id, "action.onClicked", a.tabFor(e, t))
 }

@@ -113,8 +113,17 @@ type Extensions interface {
 	Extensions() []Extension
 
 	// DispatchExtensionEvent fires an event such as "tabs.onUpdated" in one extension.
-	// args is the JSON list of the listener's arguments.
-	DispatchExtensionEvent(id, event, args string)
+	// args is the JSON list of the listener's arguments. pressed is the tab the person had in
+	// front when they pressed something of the extension's, for the event that tells of it, else
+	// 0: the event then waits until what PressExtension gave has reached every process.
+	DispatchExtensionEvent(id, event, args string, pressed TabID)
+	// PressExtension says the person pressed something of an extension's over a tab: its button,
+	// or its item in the page's menu. One with the activeTab permission may then see that tab and
+	// act in it, until the tab goes to another site.
+	PressExtension(id string, tab TabID)
+	// SeesPressedTab says whether PressExtension's word still holds for a tab, at the address it
+	// is at now.
+	SeesPressedTab(id string, tab TabID) bool
 
 	// OpenExtensionPopup shows an extension's page in a view of its own over a window,
 	// under the anchor, a rectangle in that window's coordinates. There is one popup at a

@@ -54,7 +54,7 @@ func (a *API) tabFor(e engine.Extension, t tabs.Tab) tab {
 		LastAccessed:    float64(a.accessed[t.ID].UnixMilli()),
 		AutoDiscardable: true, Status: status(t),
 	}
-	if seesPage(e, t.URL) {
+	if a.sees(e, t) {
 		out.URL, out.Title, out.FavIconURL = t.URL, t.Title, t.Favicon
 	}
 	return out
@@ -158,7 +158,7 @@ func init() {
 				continue
 			}
 			// An extension that can't see a tab's address and title can't find it by them.
-			if (q.URL != nil || q.Title != nil) && !seesPage(e, t.URL) ||
+			if (q.URL != nil || q.Title != nil) && !a.sees(e, t) ||
 				q.URL != nil && !slices.ContainsFunc(urls, func(p string) bool { return matchURL(p, t.URL) }) ||
 				q.Title != nil && !matchTitle(*q.Title, t.Title) {
 				continue
@@ -337,7 +337,7 @@ func (a *API) TabChanged(t tabs.Tab) {
 		if status(t) != status(was) {
 			change["status"] = status(t)
 		}
-		if seesPage(e, t.URL) {
+		if a.sees(e, t) {
 			if t.URL != was.URL {
 				change["url"] = t.URL
 			}
