@@ -7,12 +7,19 @@
 #include "base/memory/raw_ref.h"
 #include "base/values.h"
 #include "components/safe_browsing/buildflags.h"
+#include "components/value_store/quota_enforcer.h"
+#include "components/value_store/value_store_factory.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/api/cookies/cookies_api_delegate.h"
 #include "extensions/browser/api/messaging/messaging_delegate.h"
+#include "extensions/browser/api/storage/settings_namespace.h"
+#include "extensions/browser/api/storage/value_store_cache.h"
+#include "extensions/browser/api/storage/value_store_util.h"
 #include "extensions/browser/api/webstore_private/webstore_private_api_delegate.h"
 #include "extensions/browser/supervised_user_extensions_delegate.h"
+#include "extensions/common/api/storage.h"
+#include "extensions/common/extension.h"
 #include "project_b/engine/abi/pb_extensions_abi.h"
 #include "project_b/engine/browser/engine.h"
 #include "project_b/engine/browser/hooks.h"
@@ -75,6 +82,44 @@ class CookiesDelegate : public extensions::CookiesApiDelegate {
   }
 };
 
+// chrome.storage.sync, kept in the profile and on no other device, as Chrome keeps it for a
+// person who isn't signed in, with Chrome's limits.
+class SyncStorage : public extensions::ValueStoreCache {
+ public:
+  explicit SyncStorage(scoped_refptr<value_store::ValueStoreFactory> factory)
+      : factory_(std::move(factory)) {}
+
+  void RunWithValueStoreForExtension(
+      StorageCallback callback,
+      scoped_refptr<const extensions::Extension> extension) override {
+    std::unique_ptr<value_store::QuotaEnforcer>& store =
+        stores_[extension->id()];
+    if (!store) {
+      store = extensions::value_store_util::CreateSettingsStore(
+          extensions::settings_namespace::SYNC, kModel, extension->id(),
+          factory_);
+      store->SetQuotaLimits(
+          {static_cast<size_t>(extensions::api::storage::sync::QUOTA_BYTES),
+           static_cast<size_t>(
+               extensions::api::storage::sync::QUOTA_BYTES_PER_ITEM),
+           static_cast<size_t>(extensions::api::storage::sync::MAX_ITEMS)});
+    }
+    std::move(callback).Run(store.get());
+  }
+
+  void DeleteStorageSoon(const extensions::ExtensionId& id) override {
+    stores_.erase(id);
+    extensions::value_store_util::DeleteValueStore(
+        extensions::settings_namespace::SYNC, kModel, id, factory_);
+  }
+
+ private:
+  static constexpr auto kModel =
+      extensions::value_store_util::ModelType::EXTENSION;
+  const scoped_refptr<value_store::ValueStoreFactory> factory_;
+  std::map<std::string, std::unique_ptr<value_store::QuotaEnforcer>> stores_;
+};
+
 // What chrome.webstorePrivate, the API a store's page installs with, asks the browser
 // beyond the install itself: allowlists, the signed-in account, Safe Browsing and
 // enterprise promotion. We have none of them, and each answer says so.
@@ -128,6 +173,16 @@ ExtensionsAPIClient::ExtensionsAPIClient()
       webstore_delegate_(std::make_unique<WebstoreDelegate>()) {}
 
 ExtensionsAPIClient::~ExtensionsAPIClient() = default;
+
+// The caller owns what is put in its map.
+void ExtensionsAPIClient::AddAdditionalValueStoreCaches(
+    content::BrowserContext* context,
+    const scoped_refptr<value_store::ValueStoreFactory>& factory,
+    extensions::SettingsChangedCallback observer,
+    std::map<extensions::settings_namespace::Namespace,
+             raw_ptr<extensions::ValueStoreCache, DanglingUntriaged>>* caches) {
+  (*caches)[extensions::settings_namespace::SYNC] = new SyncStorage(factory);
+}
 
 // declarativeNetRequest counts the requests an extension's rules block in each tab, for
 // an extension that asked to show the count on its button. Go draws the button.

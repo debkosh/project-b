@@ -593,13 +593,16 @@ def sites_checks():
     not of any other. Its script on the page asks its background, which asks for every tab."""
     folder = tempfile.mkdtemp(prefix="pb-one-site-")
     with open(os.path.join(folder, "manifest.json"), "w") as f:
-        json.dump({"manifest_version": 3, "name": "One site", "version": "1.0", "host_permissions": ["http://localhost/*"], "background": {"service_worker": "background.js"},
+        json.dump({"manifest_version": 3, "name": "One site", "version": "1.0", "permissions": ["storage"], "host_permissions": ["http://localhost/*"], "background": {"service_worker": "background.js"},
                    "content_scripts": [{"matches": ["http://localhost/*"], "js": ["content.js"]}]}, f)
     with open(os.path.join(folder, "background.js"), "w") as f:
         f.write("chrome.runtime.onMessage.addListener((m, s, answer) => { chrome.tabs.query({}, answer); return true; });\n")
     with open(os.path.join(folder, "content.js"), "w") as f:
         f.write("chrome.runtime.sendMessage('tabs', (t) => (document.documentElement.dataset.pbTabs = JSON.stringify(t)));\n"
-                "chrome.i18n.getAcceptLanguages().then((l) => (document.documentElement.dataset.pbLanguages = JSON.stringify(l)));\n")
+                "chrome.i18n.getAcceptLanguages().then((l) => (document.documentElement.dataset.pbLanguages = JSON.stringify(l)));\n"
+                "(async () => { const s = chrome.storage.sync, was = (await s.get('visits')).visits ?? 0; await s.set({ visits: was + 1 });\n"
+                "  const refused = await s.set({ big: 'x'.repeat(9000) }).then(() => '', (e) => e.message);\n"
+                "  return { was, now: (await s.get('visits')).visits, refused }; })().catch((e) => e.message).then((r) => (document.documentElement.dataset.pbSync = JSON.stringify(r)));\n")
     app = App(new_profile())
     open_extension_settings(app)
     app.cmd("choose", folder)
@@ -614,8 +617,16 @@ def sites_checks():
     app.wait("!!document.documentElement.dataset.pbLanguages", 20, page=True)
     languages = json.loads(app.js("document.documentElement.dataset.pbLanguages", page=True))
     check("chrome.i18n.getAcceptLanguages answers", len(languages) > 0, languages)
+    kept = lambda: (app.wait("!!document.documentElement.dataset.pbSync", 20, page=True), json.loads(app.js("document.documentElement.dataset.pbSync", page=True)))[1]
+    first = kept()
+    check("chrome.storage.sync keeps what is put in it, and refuses an item over Chrome's 8 KB", isinstance(first, dict) and (first["was"], first["now"]) == (0, 1) and "QUOTA_BYTES_PER_ITEM" in first["refused"], first)
     others = [t for t in told if "its-own" not in t.get("url", "")]
     check("and nothing of a tab on another site but that it is there", bool(others) and not any(t.get("url") or t.get("title") or t.get("favIconUrl") for t in others), others)
+    app.close()
+    app = App(app.profile)
+    visit(app, PAGE.replace("127.0.0.1", "localhost") + "plain?again")
+    again = kept()
+    check("and has it after a restart", isinstance(again, dict) and again["was"] >= 1, again)
     app.close()
 
 

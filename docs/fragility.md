@@ -2831,6 +2831,18 @@ the item's partition list before and after the update.
 - **Guard:** drive_extensions.py's `extension_quit` part: an extension whose background never starts, a
   port opened to it, a cookie, and a quit that has to end cleanly and keep it.
 
+## Extensions that keep their settings in chrome.storage.sync lost them, 2026-12-24
+
+- **Seen:** trying the most used extensions. SponsorBlock's options page opened with a warning that sync
+  is off, and each `chrome.storage.sync` call, Dark Reader's too, answered that sync is not available.
+- **Cause:** `//extensions` makes the store for `storage.local` alone. The one for `sync` is its embedder's
+  to add, by `AddAdditionalValueStoreCaches`, which does nothing unless overridden, and ours didn't.
+- **Seam:** `ExtensionsAPIClient`: a call left at its default is an API that is declared and answers an error.
+- **Fix:** a store of ours for `sync`, in the profile, with Chrome's limits.
+- **Missed:** our own test extension uses `storage.local`, and the docs said `chrome.storage` runs. The
+  try of the most used ones judged SponsorBlock by the part it skips, and not by its options.
+- **Guard:** drive_extensions.py, sites: `sync` keeps a value over a restart, and refuses an item over 8 KB.
+
 ## An extension could end the app, two ways, 2026-12-24
 
 - **Seen:** trying the most used extensions. Adding Google Translate ended the app as it was
