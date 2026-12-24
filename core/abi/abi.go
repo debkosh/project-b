@@ -64,6 +64,7 @@ const (
 	BadgeSet          Event = 93
 	SilentPushes      Event = 94
 	TabSound          Event = 95
+	FrameStarting     Event = 96
 )
 
 var names = map[Event]string{
@@ -101,6 +102,7 @@ var names = map[Event]string{
 	BadgeSet:               "engine.BadgeSet",
 	SilentPushes:           "engine.SilentPushes",
 	TabSound:               "engine.TabSound",
+	FrameStarting:          "engine.FrameStarting",
 }
 
 // linksAndImagesOnly is a phone's way: only a long press on a link or an image is the
@@ -143,6 +145,8 @@ func (e *Events) Dispatch(id Event, args []Value) (Value, bool) {
 	switch id {
 	case NavigationStarting:
 		return Value{I: navigationAnswers[l.NavigationStarting(engine.TabID(r.int()), r.int(), r.str())]}, true
+	case FrameStarting:
+		return Value{S: l.FrameStarting(engine.TabID(r.int()), r.str(), r.str())}, true
 	case NavigationFinished:
 		l.NavigationFinished(engine.TabID(r.int()), r.int(), r.str())
 	case NavigationFailed:
