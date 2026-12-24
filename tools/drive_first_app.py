@@ -2418,6 +2418,11 @@ def leaving_checks():
         n = app.js(ROWS)
         go(app)
         shown = asks(app, "Quit Project B?")
+        if name == "the Dock's Quit":
+            # Its delegate alone can tell a logout from this, and something of ours once took its place.
+            with open(os.path.join(OUT, "app.log"), errors="replace") as f:
+                f.seek(LOG_FROM.get(f.name, 0))
+                check("the app's own delegate is asked about the Dock's Quit", "delegate wasn't asked" not in f.read())
         said = app.js(words) if shown else ""
         check(f"{name} with unsaved work in a tab behind asks, naming the page", shown and "Changes on this page may not be saved:" in said and "clicked" in said, said)
         if not shown:
@@ -2456,25 +2461,52 @@ def leaving_checks():
     if code == "still running":
         app.close()
 
-    # Two windows: closing one asks about its own page alone.
+    # Two windows, each with unsaved work: a quit names both pages in one question, and Cmd+Q
+    # again with it up is nothing; closing one window asks about its own page alone.
     app = App(tempfile.mkdtemp(prefix="pb-profile-"))
     visit(app, PAGES + "unsaved")
     used(app)
     app.cmd("key", "cmd+n" if MAC else "ctrl+n")
     windows = lambda: json.loads(app.cmd("windows"))
-    deadline = time.time() + 10
-    while len(windows()) != 2 and time.time() < deadline:
-        time.sleep(0.1)
+
+    def left(n):
+        deadline = time.time() + 10
+        while len(windows()) != n and time.time() < deadline:
+            time.sleep(0.1)
+        return len(windows()) == n
+
+    def questions():
+        """How many windows show the question, each window looked at in turn."""
+        n = 0
+        for w in windows():
+            app.cmd("window", w["id"])
+            n += bool(app.js(f"!!{LEAVING}"))
+        return n
+
+    left(2)
+    app.cmd("window", 2)
+    app.wait("!!document.querySelector('input')", 30)
+    visit(app, PAGES + "unsaved")
+    used(app)
+    app.send("key", "cmd+q" if MAC else "ctrl+shift+q")
+    app.send("key", "cmd+q" if MAC else "ctrl+shift+q")
+    shown = asks(app, "Quit Project B?")
+    said = app.js(words) if shown else ""
+    check("a quit with unsaved work in two windows names both pages", "Changes on these pages may not be saved:" in said and said.count("clicked") == 2, said)
+    time.sleep(1)
+    check("Cmd+Q pressed twice asks once and quits nothing", app.proc.poll() is None and questions() == 1, app.proc.poll())
+    app.cmd("window", 2)
+    app.cmd("key", "escape")
+    time.sleep(1)
+    check("and Escape takes that question away, both windows there", questions() == 0 and len(windows()) == 2, windows())
     app.cmd("window", 1)
     app.cmd("close")
     shown = asks(app, "Close this window?")
-    check("closing one of two windows asks about its page", shown, app.js(title))
+    said = app.js(words) if shown else ""
+    check("closing one of two windows asks about its own page", "Changes on this page may not be saved:" in said and said.count("clicked") == 1, said)
     if shown:
         button(app, "Close window")
-    deadline = time.time() + 10
-    while len(windows()) != 1 and time.time() < deadline:
-        time.sleep(0.1)
-    check("Close window closes it, and the app goes on", len(windows()) == 1 and app.proc.poll() is None, windows())
+    check("Close window closes it, and the app goes on", left(1) and app.proc.poll() is None, windows())
     app.cmd("window", 2)
     app.close()
 
