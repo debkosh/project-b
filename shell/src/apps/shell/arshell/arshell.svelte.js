@@ -19,6 +19,11 @@ const MAX_SPLIT = 4;
 // each Space last showed, and the splits.
 export const win = $state({ width: 240, hidden: false, last: {}, splits: [] });
 
+// The least the sidebar can be for its top row to fit: past the Mac's window buttons, or with
+// our own at its end, off the Mac. One saved narrower is drawn at the least and stays saved.
+export const leastWidth = () => (go.platform === 'mac' ? 216 : 244);
+export const sidebarWidth = () => Math.max(win.width, leastWidth());
+
 // What is open over the window: the Command Bar, a menu, a dialog, and a short notice.
 // created is how many workspaces there were when New Space asked Go for one.
 export const ui = $state({ bar: null, menu: null, dialog: null, toast: '', created: null, barBottom: 0 });
