@@ -201,11 +201,14 @@ public final class BrowserActivity extends Activity {
     // this activity becomes the small window, the video over all of it.
     private FloatingVideo video;
     private boolean stopped;
+    // This activity is the small window, or on its way there. Android's own answer,
+    // isInPictureInPictureMode, still said so as the person came back, and the app hid itself.
+    private boolean small;
 
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
-        if (!started || isInPictureInPictureMode()) return;
+        if (!started || small) return;
         FloatingVideo.left = this;
         boolean floats = FloatingVideo.appLeft(true);
         Log.i(FloatingVideo.TAG, "user leaves, floats " + floats);
@@ -218,13 +221,14 @@ public final class BrowserActivity extends Activity {
                             new PictureInPictureParams.Builder()
                                     .setAspectRatio(new Rational(16, 9))
                                     .build());
+            small = floats;
             Log.i(FloatingVideo.TAG, "entered " + floats);
         }
         if (!floats) FloatingVideo.left = null;
     }
 
     /** The video is ready for this window (FloatingVideo.open). */
-    void showVideo() {
+    void showVideo(int x, int y, int w, int h) {
         video =
                 new FloatingVideo(
                         this,
@@ -236,15 +240,20 @@ public final class BrowserActivity extends Activity {
                                 ((ViewGroup) window.getParent()).removeView(was.view());
                                 was.destroy();
                             }
-                            if (isInPictureInPictureMode()) moveTaskToBack(true);
+                            if (small) moveTaskToBack(true);
                         });
         if (video.view() != null) {
-            ((ViewGroup) window.getParent())
-                    .addView(
-                            video.view(),
-                            new FrameLayout.LayoutParams(
-                                    FrameLayout.LayoutParams.MATCH_PARENT,
-                                    FrameLayout.LayoutParams.MATCH_PARENT));
+            // Where it is in the page until the window is small, then all of the window.
+            FrameLayout.LayoutParams at =
+                    new FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT);
+            if (!isInPictureInPictureMode() && w > 0 && h > 0) {
+                at = new FrameLayout.LayoutParams(w, h);
+                at.leftMargin = x;
+                at.topMargin = y;
+            }
+            ((ViewGroup) window.getParent()).addView(video.view(), at);
             setPictureInPictureParams(video.params());
         }
     }
@@ -255,7 +264,17 @@ public final class BrowserActivity extends Activity {
     public void onPictureInPictureModeChanged(boolean in, Configuration config) {
         super.onPictureInPictureModeChanged(in, config);
         Log.i(FloatingVideo.TAG, "the app in picture in picture " + in + ", stopped " + stopped);
-        if (in) return;
+        if (in) {
+            if (video != null && video.view() != null) {
+                video.view()
+                        .setLayoutParams(
+                                new FrameLayout.LayoutParams(
+                                        FrameLayout.LayoutParams.MATCH_PARENT,
+                                        FrameLayout.LayoutParams.MATCH_PARENT));
+            }
+            return;
+        }
+        small = false;
         FloatingVideo.left = null;
         window.setLayoutParams(
                 new FrameLayout.LayoutParams(

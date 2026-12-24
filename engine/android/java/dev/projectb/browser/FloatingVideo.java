@@ -75,7 +75,7 @@ final class FloatingVideo {
     static void open(int width, int height, int x, int y, int w, int h) {
         Log.i(TAG, "open " + width + "x" + height + " from " + x + "," + y + " " + w + "x" + h);
         if (left != null) {
-            left.showVideo();
+            left.showVideo(x, y, w, h);
             return;
         }
         Activity from = ApplicationStatus.getLastTrackedFocusedActivity();
