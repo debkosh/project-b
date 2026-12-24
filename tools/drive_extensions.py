@@ -185,6 +185,7 @@ def answer_prompt(app, yes=True):
     """Waits for the prompt the shell shows over the page, answers it, and returns what
     it said."""
     app.wait("!!document.querySelector('.pbx-prompt')", 60)
+    app.wait("document.hasFocus()", 5)  # The page had the keyboard; the question takes it.
     text = app.js("document.querySelector('.pbx-prompt').innerText")
     # The answer is the last button, Add or Remove, however it is drawn; Cancel the first.
     menu_click(app, ".pbx-prompt-buttons button:" + ("last-child" if yes else "first-child"))
