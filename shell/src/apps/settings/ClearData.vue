@@ -105,6 +105,6 @@ const hint = computed(() => {
 
 .kinds .kind input {
   margin: 2px 0 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-fill);
 }
 </style>

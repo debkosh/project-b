@@ -154,7 +154,7 @@
   .letter {
     display: grid;
     place-items: center;
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--on-accent);
     font-size: 10px;
     font-weight: 600;
@@ -178,7 +178,7 @@
     min-width: 8px;
     height: 12px;
     padding: 0 2px;
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--on-accent);
     font-size: 9px;
     font-weight: 600;

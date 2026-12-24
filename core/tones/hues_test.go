@@ -58,8 +58,8 @@ func TestFill(t *testing.T) {
 	}
 }
 
-// Every palette draws the seven, in the same order, a different colour light and dark, and
-// stronger for a vivid frame than for None.
+// The seven come in the same order and colours whatever is picked, a different one light and
+// dark.
 func TestEveryPaletteDrawsTheSeven(t *testing.T) {
 	none, teal := Of(None), Of("#0faaaa")
 	for _, b := range []*Both{none, teal} {
@@ -72,8 +72,8 @@ func TestEveryPaletteDrawsTheSeven(t *testing.T) {
 			}
 		}
 	}
-	if none.Hues[0].Light == teal.Hues[0].Light {
-		t.Errorf("None and teal draw hue 0 the same: %s", none.Hues[0].Light)
+	if !slices.Equal(none.Hues, teal.Hues) {
+		t.Errorf("None and teal draw the hues apart: %v, %v", none.Hues, teal.Hues)
 	}
 }
 
@@ -91,19 +91,19 @@ func TestTheSevenHaveNames(t *testing.T) {
 // A site's tiles are the same every time for its host, differ between hosts, and keep their
 // letters readable on their fills: what the web shells' tint.js makes from the same gulal.
 func TestSiteTiles(t *testing.T) {
-	a, b := SiteTilesOf(None, false, "bank.example"), SiteTilesOf(None, false, "bank.example")
+	a, b := SiteTilesOf(false, "bank.example"), SiteTilesOf(false, "bank.example")
 	if a != b || a.Bar.Background == "" || a.Surface.Letter == "" || a.SurfaceLarge.Border == "" {
 		t.Fatalf("bank.example's tiles %+v, then %+v", a, b)
 	}
-	if c := SiteTilesOf(None, false, "news.example"); c.Bar.Background == a.Bar.Background {
+	if c := SiteTilesOf(false, "news.example"); c.Bar.Background == a.Bar.Background {
 		t.Fatalf("two hosts share a tile: %+v", c)
 	}
-	if d := SiteTilesOf(None, true, "bank.example"); d.Bar.Background == a.Bar.Background {
+	if d := SiteTilesOf(true, "bank.example"); d.Bar.Background == a.Bar.Background {
 		t.Fatalf("dark's tile is light's: %+v", d)
 	}
-	// The web's siteTile('https://bank.example/', 'bar', 30) with None's light palette
-	// (shell/src/ui/tint.js), as gulal's JS gave it on 2026-12-02.
-	if want := (Tile{Background: "#d4f0e2", Border: "#abc9bb", Letter: "#2b5845"}); a.Bar != want {
-		t.Fatalf("bank.example on None's light bar is %+v, the web's %+v", a.Bar, want)
+	// The web's siteTile('https://bank.example/', 'bar', 30) with our light greys
+	// (shell/src/ui/tint.js), as gulal's JS gave it on 2026-12-24.
+	if want := (Tile{Background: "#d8ede3", Border: "#b0c6bc", Letter: "#285644"}); a.Bar != want {
+		t.Fatalf("bank.example on the light bar is %+v, the web's %+v", a.Bar, want)
 	}
 }

@@ -579,7 +579,7 @@ final class BrowserWindow extends FrameLayout {
     }
 
     /**
-     * The frame colour, light and dark, which differ only while no colour is picked: the one for
+     * The frame colour, light and dark, our greys or an installed app's colour: the one for
      * the theme shows in the status bar and wherever a camera cutout keeps the window away. Our
      * pages' background, light and dark: the one for the theme shows where nothing draws, so a
      * page of ours opens on its own colour. navigationBar says the navigation bar is the frame

@@ -185,6 +185,19 @@ function lightness(text, bg) {
   const s = (b ** 0.65 - t ** 0.62) * 1.14;
   return s > -0.1 ? 0 : -(s + 0.027) * 100;
 }
+// over is a computed colour with its alpha on a solid one, as rgb(r, g, b), and contrast WCAG's
+// ratio of two solid ones.
+const over = (c, bg) => {
+  const [t, b] = [c, bg].map((v) => v.match(/[\d.]+/g).map(Number));
+  return `rgb(${b.slice(0, 3).map((v, i) => Math.round(v + (t[i] - v) * (t[3] ?? 1))).join(', ')})`;
+};
+function contrast(a, b) {
+  const [hi, lo] = [a, b].map((c) => {
+    const [r, g, bl] = c.match(/\d+/g).slice(0, 3).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  }).sort((m, n) => n - m);
+  return (hi + 0.05) / (lo + 0.05);
+}
 const menuHas = (menu, title) => JSON.stringify(menu).includes(`"title":"${title}"`);
 
 // Two sites' settings, as Go keeps them in the profile.
@@ -364,9 +377,9 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   // first, so the count below is only the button's.
   await until(() => manifests > 0);
   const counted = manifests;
-  await show('frameColour');
+  await show('accentColour');
   await page.getByRole('radio', { name: 'Blue' }).click();
-  check('a frame colour recolours the window and the shell, and is saved', await until(async () => (await root('--frame')) === '#5b7fd6' && (await regions()).windowColor === '#5b7fd6' && prefsFile().frameColor === '#5b7fd6'));
+  check('an accent recolours the shell, not the window, and is saved', await until(async () => (await root('--accent-fill')) === '#5b7fd6' && (await root('--frame')) === '#eceff4' && (await regions()).windowColor === '#eceff4' && prefsFile().frameColor === '#5b7fd6'));
   const swatch = page.getByRole('radio', { name: 'Blue' });
   await swatch.press('ArrowRight');
   check('an arrow key moves the colour, and focus with it', await until(async () => prefsFile().frameColor === '#faa804' && (await page.getByRole('radio', { name: 'Amber' }).evaluate((e) => e === document.activeElement))));
@@ -428,11 +441,12 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
     (await about.getByRole('button', { name: 'Check for updates' }).isEnabled())), await about.textContent());
   stuck = false;
 
-  // A dialog's answer reads on its fill in every preset colour, light and dark: its words
-  // reach APCA's Lc 60, by the colours the page computes. New workspace's dialog
-  // has one.
-  await show('frameColour');
-  const presets = await page.getByRole('radiogroup', { name: 'Frame colour' }).getByRole('radio')
+  // In every preset colour, light and dark, the page and its frame stay our greys, the chosen
+  // Theme's word reads on its tint, 4.5:1 (every one but Sky fell short of it before), and a
+  // dialog's answer on its fill, APCA's Lc 60, by the colours the page computes. New
+  // workspace's dialog has one.
+  await show('accentColour');
+  const presets = await page.getByRole('radiogroup', { name: 'Accent colour' }).getByRole('radio')
     .evaluateAll((els) => els.map((e) => ({ name: e.getAttribute('aria-label'), rgb: getComputedStyle(e.querySelector('.ui-swatch-dot')).backgroundColor })));
   const toHex = (rgb) => '#' + rgb.match(/\d+/g).map((v) => Number(v).toString(16).padStart(2, '0')).join('');
   const rootOf = (p, name) => p.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
@@ -441,12 +455,16 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
       await show('theme');
       await page.getByRole('radio', { name: theme }).check();
       await page.getByRole('radio', { name: p.name, exact: true }).click();
-      // None paints its grey for the theme (core/tones); its swatch is struck through. Sky
-      // paints the family's grey, with its ink, its swatch the sky of its accent.
       const dark = theme === 'Dark';
-      const frame = p.name === 'None' ? (dark ? '#3a3f4a' : '#dcdee2') : p.name === 'Sky' ? (dark ? '#0a0a0a' : '#eceff4') : toHex(p.rgb);
-      const text = p.name === 'Sky' ? (dark ? '#fafafa' : '#0f1419') : (dark ? '#e8eaed' : '#1f1f1f');
-      const shown = await until(async () => (await rootOf(page, '--frame')) === frame && (await rootOf(page, '--text')) === text);
+      const fill = p.name === 'None' || p.name === 'Sky' || (dark && p.name === 'Slate') ? null : toHex(p.rgb);
+      const shown = await until(async () => (await rootOf(page, '--frame')) === (dark ? '#0a0a0a' : '#eceff4') && (await rootOf(page, '--text')) === (dark ? '#fafafa' : '#0f1419') &&
+        (!fill || (await rootOf(page, '--accent-fill')) === fill));
+      const [words, tint, under] = await page.getByRole('radiogroup', { name: 'Theme' }).evaluate((g) => {
+        const on = g.querySelector('[aria-checked="true"]');
+        return [getComputedStyle(on).color, getComputedStyle(on).backgroundColor, getComputedStyle(g).backgroundColor];
+      });
+      const ratio = contrast(words, over(tint, under));
+      check(`the chosen option's word reads in ${p.name}, ${theme.toLowerCase()}: ${ratio.toFixed(1)}:1`, shown && ratio >= 4.5, `${words} on ${tint} over ${under}`);
       await show('workspaces');
       await page.getByRole('button', { name: 'New workspace…' }).click();
       const answer = page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true });
@@ -500,7 +518,7 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   await confirm.getByRole('button', { name: 'Reset', exact: true }).click();
   check('reset writes the template\'s values over the prefs', await until(() => prefsFile().frameColor === '#5b7fd6' && prefsFile().tabLayout === 'vertical'), JSON.stringify(prefsFile()));
   await show('profile');
-  check('the shell follows at once', await until(async () => (await root('--frame')) === '#5b7fd6' && (await ui.locator('.sidebar').count()) > 0));
+  check('the shell follows at once', await until(async () => (await root('--accent-fill')) === '#5b7fd6' && (await ui.locator('.sidebar').count()) > 0));
   check('and the Dock and the list', await until(async () => (await regions()).dock === '#5b7fd6' && listed().color === '#5b7fd6'), JSON.stringify(listed()));
   check('the list and the page name the template reset to', await until(async () => listed().template === 'Work' && (await templateNow()).trim() === 'Work'));
   await settle(page);

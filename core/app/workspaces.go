@@ -175,10 +175,12 @@ func (a *App) deleteWorkspace(e engine.Engine, id string) error {
 
 // shownWorkspace is a workspace as the shells and settings hear of it: with the tones of
 // its colour, light and dark, for a shell that paints with a workspace's colour, as Curve
-// paints a Space; a hue is filled as a frame first (tones.Fill). The tones are made as it
-// is sent, never saved.
+// paints a Space; a hue is filled first (tones.Fill). Tint is that colour for a shell that
+// tints its frame with it, and "" for Sky, whose frame is our own grey. Both are made as it is
+// sent, never saved.
 type shownWorkspace struct {
 	workspaces.Workspace
+	Tint  string      `json:"tint"`
 	Tones *tones.Both `json:"tones"`
 	// SharesWith is the workspaces it shares cookies and site data with, by id.
 	SharesWith []string `json:"sharesWith,omitempty"`
@@ -187,7 +189,12 @@ type shownWorkspace struct {
 func (a *App) workspacesShown() []shownWorkspace {
 	var out []shownWorkspace
 	for _, w := range a.Workspaces.List() {
-		out = append(out, shownWorkspace{w, tones.Of(tones.Fill(w.Color)), a.Workspaces.SharesWith(w.ID)})
+		fill := tones.Fill(w.Color)
+		tint := fill
+		if tint == tones.Brand {
+			tint = ""
+		}
+		out = append(out, shownWorkspace{w, tint, tones.Of(fill), a.Workspaces.SharesWith(w.ID)})
 	}
 	return out
 }

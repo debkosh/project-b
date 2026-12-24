@@ -7,7 +7,7 @@ How every piece of our own UI looks: the shell, the settings page, and any app a
 
 | File | What it holds |
 |---|---|
-| `core/tones` | Every colour, made from the one frame colour Go owns, light and dark. Go sends both palettes with the colour (`tones`, beside `windowColor`), and each workspace's with it, so web and native shells paint the same tones |
+| `core/tones` | Every colour, light and dark: one set of greys, and the accent the user picks. Go sends both palettes with the accent (`tones`, beside `windowColor`), and each workspace's with it, so web and native shells paint the same tones |
 | `shell/src/theme.js` | Puts the light or dark palette on the root as CSS variables, as the theme pref and the system say |
 | `shell/src/design.css` | Type, the floating shadow, the focus ring, and the shared controls: `.icon-button`, `.text-button` with `.primary`, `.quiet` and `.danger`, `.text-field`, `select`, `.switch`, `.tag`, `.secondary`, `.text-field-error`, and their touch sizes |
 | `shell/src/ui/tint.js` | The colours made up for an item, from gulal: one environment per background, `--bar` or `--surface`, made again each time the theme is painted |
@@ -33,29 +33,30 @@ From the owner:
 - **No colours of ours on pages.** Web pages keep Chromium's and the system's defaults.
 - **No dummy controls.** Every control on screen works.
 - **No explanatory prose.** No helper sentences where the design has no place for them.
-- **The frame colour is the one thing in full accent.** Icons take a deeper ink.
+- **Neutral, with one accent.** The frame, bars, surfaces and icons are grey, whatever colour
+  is picked; the accent shows only on what is chosen or on, a main button and a link.
 - **Don't copy Chrome by reflex.** Chrome's behaviour is a reference, not its look.
 
 ## Colour
 
-The colours come from the profile's frame colour and theme, which are Go's prefs, not a
+The colours come from the profile's accent and theme, which are Go's prefs, not a
 shell's ([shells.md](shells.md#colours)).
 
 **Android's status and navigation bars follow the colour behind them, not the theme.** Their
-clock and icons go dark on a light colour and white on a dark one, whether that colour is the
-frame colour or an installed site's theme colour, so a light frame colour in the dark theme
-still has readable icons. 2026-12-17, with Home screen apps; ux.
+clock and icons go dark on a light colour and white on a dark one, whether that colour is our
+grey frame or an installed site's theme colour, so a light one in the dark theme still has
+readable icons. 2026-12-17, with Home screen apps; ux.
 
 Never write a colour literal in a component. Use these variables, which Go's tones set:
 
 | Variable | Use |
 |---|---|
-| `--frame` | The window frame and the empty strips of the shell. The colour the user picked |
-| `--on-frame` | Text or an icon on `--frame` itself: Fox's inactive tabs and its strip's buttons |
-| `--frame-hover` | Hover on what sits on `--frame` itself, as those do |
-| `--frame-open` | Fox's open tab, on `--frame`: `--bar`, but lighter on a frame near it in dark |
-| `--accent` | Primary buttons, a switch that is on, a pinned item, focus rings |
-| `--on-accent` | Text or an icon on `--accent`: a primary button's words, an extension's badge |
+| `--frame` | The window frame and the empty strips of the shell |
+| `--frame-hover` | Hover on what sits on `--frame` itself: Fox's inactive tabs and its strip's buttons |
+| `--frame-open` | Fox's open tab, on `--frame`: `--bar`, but lighter in dark |
+| `--accent` | The accent as words, icons and lines: a chosen option, a link, a focus ring, a progress bar |
+| `--accent-fill` | The accent as a fill with something on it: a primary button, a switch that is on, a badge |
+| `--on-accent` | Text or an icon on `--accent-fill`: a primary button's words, an extension's badge |
 | `--accent-soft` | Pressed or selected: the current settings section, an open popup's button |
 | `--accent-tint` | Hover on any control, an open row's details |
 | `--bar` | The toolbar and the settings page's background |
@@ -68,51 +69,63 @@ Never write a colour literal in a component. Use these variables, which Go's ton
 | `--danger` | Errors, and a destructive answer or menu item |
 | `--on-danger` | Text on `--danger`: a Delete button's words |
 
-Text on `--accent` is `--on-accent`, never a fixed colour: the accent's lightness follows the
-frame, so white reads on slate and not on amber, and the near-black ink the other way round.
-`core/tones` asks [gulal](https://github.com/debkosh/gulal) for the accent's ink, the one of
-the two that contrasts more **by APCA**, the perceptual contrast of WCAG 3's draft, and holds it
-to **Lc 60**, the level we hold every label to (decided 2026-11-18): colour decisions are gulal's.
-WCAG 2's ratio, used before, gave the ink on mid tones such as the Teal and Blue presets, where
-white reads better to the eye (the owner, 2026-11-18: the Save button's label was wrong on
-teal). Where neither reaches Lc 60 (the teal preset in dark) it moves the accent away from the
-label it picked, a little at a time, until it does; so the accent can differ slightly from the
-frame. `core/tones`'s tests and `shell/e2e/settings.cjs` check every preset, light and dark.
+**One set of greys for every accent.** Sudipta, 2026-12-24: "choosing an accent look like
+getting a overlay of that color scross everything. The teal one looks clean though.. something is
+different in that and we need that for everything". That one was Sky, whose frame and bars were
+grey while every other colour was mixed into the frame, the bar, the surfaces and the icons. Now
+all of them, None too, have Sky's greys, the family's tokens (`tones.Neutral`), and the colour
+picked is only the accent. The setting is Accent colour; the pref is still `frameColor`.
 
-Text on `--frame` is `--on-frame`, never `--on-accent`: the frame is not always the accent. Sky's
-and None's frames are greys, and take `--text`, held to 4.5:1. A picked frame takes white or the
-ink by the same APCA rule as the accent's label. **There alone a label may fall below Lc 60, to
-no less than Lc 50** (ux, 2026-12-23): the frame is the person's own colour, painted as picked,
-so it can't move away from its label as the accent does, and the better of the two is the best
-label it can have. Of 644 colours 73 are under 60 and 18 under 55, the lowest `#cc9999` at 53.3.
-Every preset stays at 60 or more, which `core/tones`'s test holds. That is at rest. Pointed at,
-a label on the frame is held to Lc 50: `--frame-hover` washes a picked frame with 16% of the
-label's colour, which brings the two nearer. Where that would go under 50, as on `#cc9999`, it
-goes as far the other way, white under the ink and black under white, which adds contrast (ux).
-Every preset has the room; Amber's label is at 50.6 then. Sky and None take 8% of `--text`: on
-their greys 16% outdid the active tab. Fox painted `--on-accent` there until 2026-12-23: 1.15:1
-on Sky's light frame, 1.07:1 on its dark.
+| Token | Light | Dark |
+|---|---|---|
+| `--frame` | `#eceff4` surface-2 | `#0a0a0a` bg |
+| `--frame-hover` | 8% of fg-1 | 8% of fg-1 |
+| `--frame-open` | `#f6f8fa` surface-1 | `#303030`, 16% of fg-1: surface-1 stood out less than the hover |
+| `--bar` | `#f6f8fa` surface-1 | `#141414` surface-1 |
+| `--surface` | `#ffffff` bg | `#1f1f1f` surface-2 |
+| `--text` | `#0f1419` fg-1 | `#fafafa` fg-1 |
+| `--muted`, `--icon` | `#4a5567` fg-2 | `#bfbfbf` fg-2 |
+| `--line` | border | border |
 
-**The open tab stands out from the strip more than the one pointed at** (ux, 2026-12-23).
-`--frame-open` is `--bar`, but in dark a frame near the bar left the open tab the fainter of the
-two: Sky's, and any dark colour a person picks, such as `#333333`. Wherever the bar is no further
-from the frame than the 16% hover, by distance in OKLab, the hover is 8% of the label's colour and
-the open tab 16%. Light stays as it is: there the open tab goes lighter than the strip, with a
-shadow, and the hover darker. `core/tones`'s test holds this for every colour, and the open tab's
-name to 4.5:1 and Lc 60. `#ffffff` alone is let off in light, as nothing is lighter.
+fg-3 and fg-4 carry no text (fg-3 is 3.0:1 on white and 4.3:1 on dark's surface-1).
+
+**The accent is two colours, one for words and one for fills,** both
+[gulal](https://github.com/debkosh/gulal)'s for the colour picked, its own strength kept:
+
+- `--accent` is its **ink** on a chosen option as painted: the accent's soft wash over the bar or
+  the surface. It reads there and on the two themselves, 4.5:1 and APCA's Lc 60, the level we hold
+  every label to (2026-11-18). Before, seven of the eight pairs fell short, amber in light at
+  1.6:1.
+- `--accent-fill` is the colour **as picked**, with white or the near-black ink on it, whichever
+  reads better by APCA. A colour that is lost on the page as a fill, as navy is in dark or yellow
+  in light, or that neither label reads on, takes gulal's solid for it.
+
+They are two for amber: its words on white must be a dark amber, and a button of that is brown.
+So `--on-accent` goes on `--accent-fill`, never on `--accent`, which `core/tones`'s test checks in
+every shell's styles. It also holds the contrasts for every preset and 216 other colours, and
+`shell/e2e/settings.cjs` measures the presets as painted.
+
+**Sky, the default, is the family's** (`tones.Brand`, `#0ea5e9`), so its accents are the family's
+own tokens: sky-700 `#0369a1` with white on it in light, 5.9:1, and sky-400 `#38bdf8` with fg-1
+ink on it in dark. **None's** accent is the ink itself, `--text`.
+
+**Curve alone tints its frame,** softly, with the Space's colour (`frameOf` in
+`shell/src/apps/shell/arshell/tokens.js`, the one place that decides it); a Space of Sky or of no
+colour has our grey frame. The names on it take `--text`, and the quiet words and icons gulal's
+ink for that tint. `shell/e2e/curve-tones.cjs` holds them on 4,096 colours.
 
 **A colour made up for an item** (a site's letter tile, a bookmark folder's mark, anything
 coloured from a seed or its text) comes from [gulal](https://github.com/debkosh/gulal), through `shell/src/ui/tint.js`,
 never a literal or a list of our own. Give gulal the place it sits in, from the tones: the
-scheme, the `--bar` or `--surface` it sits on as its background, and the frame colour as its
-accent, none for None. The same text then gets the same colour
-in that place every time, in Go and in the shells, as strong as the theme, and its inks are held
+scheme, the `--bar` or `--surface` it sits on as its background, and our grey `--frame` as its
+accent, so what is made up is quieter than what is picked. The same text then gets the same colour
+in that place every time, in Go and in the shells, whatever the accent, and its inks are held
 to APCA Lc 60. Decided 2026-11-18, after the letter tiles' random colours sat badly with the
 theme.
 
 **gulal keeps away from `--danger`,** the theme's own, at gulal's 25° either side, so no
 site, group or folder reads as an error: about hues 4° to 54° in OKLCH, the reds and
-red-oranges. Nothing else is avoided: the accent is leaned toward, and `--danger` is our only
+red-oranges. Nothing else is avoided: `--danger` is our only
 status colour. Every environment `tint.js` and Go make passes it as `avoid`. Decided by ux
 2026-11-19, as the owner asked ux to.
 
@@ -127,46 +140,17 @@ it, never moved.
 
 How it is built (`core/tones/hues.go`, `shell/src/ui/hues.js`):
 
-- **The seven** are gulal's `distinct(7)` started from hue 0, not from the frame's hue as
-  gulal's own start would be, away from both schemes' `--danger`: 0, 181, 90, 270, 135, 225,
-  315, named Rose, Teal, Olive, Indigo, Green, Blue and Purple. Starting from 0 keeps them
-  the same seven whatever the frame, so a kept hue is always one of the swatches.
+- **The seven** are gulal's `distinct(7)` started from hue 0, away from both schemes' `--danger`: 0, 181, 90, 270, 135, 225,
+  315, named Rose, Teal, Olive, Indigo, Green, Blue and Purple. That keeps them the same seven always, so a kept hue is always one of the swatches.
 - **Kept** as the hue in whole degrees, `"181"`, or a picked `"#rrggbb"`. Go refuses
   anything else for a group or a workspace.
 - **Drawn by Go:** the tones carry `hues`, each `{hue, name, light, dark}`, gulal's
-  `hue(h)` as a mark on `--bar` with the frame as its accent. `paintTheme` puts each on the
+  `hue(h)` as a mark on `--bar`, as strong as Sky, whatever the accent. `paintTheme` puts each on the
   root as `--hue-181`, and a shell paints a kept colour with `paint(c)`; the native shell
-  reads the same list. The frame strengthens or quietens them; their hues never move.
+  reads the same list.
 - **Next:** the swatch used least, then the one whose hue is farthest from those in use,
   picked colours counting by their hue (`tones.Next`, and `next` in `hues.js` for a dialog
   that shows it before Go makes the item).
-
-**Sky, the default, is the family's look** (`tones.Brand`, `#0ea5e9`), the debkosh tokens
-rather than tones made from a frame colour. The owner, 2026-12-07: "change the project b also
-to match our styling.. you can change the default color scheme also to match". Its frame and
-bars are the family's neutral greys and its text its ink; sky is the one living colour, the
-accent. Its swatch shows the sky, and its frame the grey, as None's shows a grey:
-
-| Token | Light | Dark |
-|---|---|---|
-| `--frame` | `#eceff4` surface-2 | `#0a0a0a` bg |
-| `--on-frame` | `#0f1419` fg-1 | `#fafafa` fg-1 |
-| `--frame-hover` | 8% of fg-1 | 8% of fg-1 |
-| `--frame-open` | `#f6f8fa` surface-1 | `#303030`, 16% of fg-1: surface-1 stood out less than the hover |
-| `--bar` | `#f6f8fa` surface-1 | `#141414` surface-1 |
-| `--surface` | `#ffffff` bg | `#1f1f1f` surface-2 |
-| `--text` | `#0f1419` fg-1 | `#fafafa` fg-1 |
-| `--muted`, `--icon` | `#4a5567` fg-2 | `#bfbfbf` fg-2 |
-| `--accent` | `#0369a1` sky-700, white on it | `#38bdf8` sky-400, ink on it |
-| `--line` | border | border |
-
-What the tokens can't carry as text, by WCAG AA's 4.5:1: sky itself, `#0ea5e9`, is 2.8:1 on
-white, too pale for a link or a control's edge, so light's accent is sky-700, 5.9:1 (white on
-it 5.9:1), and dark's the family's sky-400, 7.7:1 on its surface (ink on it 8.6:1). Sky stays
-the mark's bar and the swatch. fg-3 and fg-4 carry no text (fg-3 is 3.0:1 on white and 4.3:1 on
-dark's surface-1); muted text is fg-2. `core/tones`'s tests hold Sky's text to 4.5:1 on the bar
-and on a surface. A colour someone picked stays as it was: a profile saved with the old
-default, Teal, keeps it, shown as Custom, until Sky is picked.
 
 **The family's fonts stay in the mark.** Space Grotesk and Space Mono are the family's, but the
 UI keeps the system font: Space Grotesk is wide and loose at the 12 to 14px most of the UI is,
@@ -174,8 +158,8 @@ where the system font is drawn for reading, and a browser's frame reads best as 
 The mark and wordmark carry Space Grotesk as outlines, so the app ships no font. ux,
 2026-12-07.
 
-Check light and dark with five frame colours: the default (Sky, `tones.Brand`), None (a grey
-frame with ink for the accent), a dark one, a light one and a mid one such as `#4f9e9e`.
+Check light and dark with five accents: the default (Sky, `tones.Brand`), None (ink), a dark
+one, a light one and a mid one such as `#4f9e9e`.
 `core/tones` must keep every pair readable.
 
 ## Type
@@ -584,7 +568,7 @@ has little room. A phone shows as much page as it can.
 ### The look ahead
 
 From the owner's reference designs, for the sidebar and toolbar work that follows: soft
-surfaces tinted from the frame colour rather than grey; thin line icons, 16px at a 1.5px
+neutral grey surfaces with one accent; thin line icons, 16px at a 1.5px
 stroke; colour carrying identity, a workspace or a tab group as a coloured pill or dot, a
 profile as a pill on the toolbar; room to breathe, sidebar rows 36px; the address field a
 rounded surface with the page's own actions inside its right end.

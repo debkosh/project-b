@@ -1833,8 +1833,7 @@ def browsing_checks():
     # The window controls stay put through resizes, so the shell's space for them does too.
     check_mac("the controls' space survives resizing", app.js("document.querySelector('[aria-label$=sidebar]').getBoundingClientRect().x") == window["buttonsEnd"] + 8)
 
-    # The frame colour has one owner: Go gave it to the window and to the shell. A fresh
-    # profile starts in Sky (tones.Brand), whose frame is the family's grey in light and its
+    # The frame colour has one owner: Go gave the window and the shell the same grey, or
     # near-black in dark (core/tones), so the Mac's appearance decides which.
     frame = app.js("getComputedStyle(document.documentElement).getPropertyValue('--frame').trim()")
     want = "#0a0a0a" if app.js("matchMedia('(prefers-color-scheme: dark)').matches") in (True, "true") else "#eceff4"

@@ -21,7 +21,7 @@ This note proposes that the Go window manager does.
 - The shell manager passes each straight to the engine, one call per message:
   `SetShellRegions`, `SetDragRegions` and `SetPageBounds` (`core/shell/shell.go`, lines
   125 to 130).
-- The window manager, `core/window/window.go`, owns the frame colour, the frame width,
+- The window manager, `core/window/window.go`, owns the accent, the frame width,
   where the native window controls are and the corner radius. It never talks to the
   engine.
 - `core/app/app.go` line 49 calls `SetWindowFrame` once at startup with the colour and

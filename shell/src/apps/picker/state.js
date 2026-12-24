@@ -10,7 +10,7 @@ export const { mark, inputs } = channel.timeline;
 
 export const state = reactive({
   ready: false,
-  // The app's own frame colour: the picker belongs to no profile.
+  // The app's own accent: the picker belongs to no profile.
   windowColor: '',
   // Its tones, light and dark, from Go: null until Go's state comes.
   tones: null,

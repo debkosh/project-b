@@ -53,7 +53,7 @@ const bars = async (w) => (await w.ui.getByRole('tab').first().isVisible()) || (
   await welcome.getByRole('button', { name: "I'm new here" }).click();
   await welcome.getByRole('radio', { name: 'Blue' }).click();
   const rootOf = (name) => welcome.locator(':root').evaluate((el, n) => getComputedStyle(el).getPropertyValue(n).trim(), name);
-  check('a colour picked is the window\'s and the page\'s at once', await until(async () => (await regions()).windowColor === '#5b7fd6' && (await rootOf('--frame')) === '#5b7fd6'));
+  check('a colour picked is the page\'s accent at once', await until(async () => (await rootOf('--accent-fill')) === '#5b7fd6'));
   await welcome.getByRole('radio', { name: 'Tabs on top' }).click();
   check('Tabs on top is the profile\'s tab layout', await until(() => JSON.parse(fs.readFileSync(path.join(lib.profile, 'prefs.json'), 'utf8')).tabLayout === 'horizontal'));
   await settle(w.page);

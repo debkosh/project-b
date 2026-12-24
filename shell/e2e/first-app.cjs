@@ -350,8 +350,8 @@ const stopServer = lib.stop;
   check('the frame\'s left, right and bottom edges never drag', (await regions({ x: 2, y: 300 })).hit !== 'drag' && (await regions({ x: 1098, y: 300 })).hit !== 'drag' && (await regions({ x: 600, y: 698 })).hit !== 'drag');
   check('the control itself is shell, not drag', (await regions({ x: windowLeft + 12, y: 16 })).hit === 'shell');
   await toolbarDrags('tabs on the side');
-  // The frame colour has one owner: Go gave it to the window and to the shell. A profile
-  // starts in Sky, tones.Brand, whose frame is the family's grey (core/tones).
+  // The frame colour has one owner: Go gave the window and the shell the same grey
+  // (core/tones).
   const frame = await shellFrame().evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--frame').trim());
   check('the window and the shell paint the frame colour Go owns', frame === '#eceff4' && (await regions()).windowColor === frame, `${frame} ${(await regions()).windowColor}`);
   check('the window already had the frame colour when it went on screen', (await regions()).shownColor === frame, (await regions()).shownColor);

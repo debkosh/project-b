@@ -23,8 +23,9 @@
   let systemDark = $state(media.matches);
   media.addEventListener('change', () => (systemDark = media.matches));
   const dark = $derived(go.theme === 'dark' || (go.theme !== 'light' && systemDark));
-  // The Space's tones, or the frame's for a Space Go hasn't listed yet.
-  const tokens = $derived(styleOf(arshellTones(g.space().tones?.[dark ? 'dark' : 'light']['--frame'] || g.space().color, g.space().tones || go.tones, dark)));
+  // The Space's tones, or the profile's for a Space Go hasn't listed yet, once Go has sent any.
+  const tones = $derived((g.space().tones || go.tones)?.[dark ? 'dark' : 'light']);
+  const tokens = $derived(tones ? styleOf(arshellTones(g.space().tint, tones, dark)) : '');
 
   let bar = $state();
   let find = $state();

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"projectb/engine"
+	"projectb/tones"
 )
 
 // recorder is an engine that keeps what the window manager told it.
@@ -54,7 +55,7 @@ var (
 func TestTheFirstLayoutCarriesTheFrameColourAndNoBand(t *testing.T) {
 	e := &recorder{}
 	one(e)
-	if len(e.layouts) != 1 || e.last().FrameColor != "#4f9e9e" || e.last().FrameWidth != 0 || len(e.last().Regions) != 0 {
+	if len(e.layouts) != 1 || e.last().FrameColor != tones.Neutral(false)["--frame"] || e.last().FrameWidth != 0 || len(e.last().Regions) != 0 {
 		t.Fatalf("layouts %+v", e.layouts)
 	}
 }
@@ -212,15 +213,17 @@ func TestAnUnchangedLayoutIsNotSentTwice(t *testing.T) {
 	}
 }
 
-func TestColorRepaintsTheWindowAndTellsSubscribers(t *testing.T) {
+// The windows are our grey whatever the accent, so a new one sends them nothing.
+func TestTheAccentTellsSubscribersAndLeavesTheWindow(t *testing.T) {
 	e := &recorder{}
 	m := one(e)
 	m.HandleShellLayout(1, report)
+	sent := len(e.layouts)
 	var got []string
 	m.OnColorChanged(func(c string) { got = append(got, c) })
 	m.SetColor("#3470d0")
 	m.SetColor("#3470d0")
-	if e.last().FrameColor != "#3470d0" || len(e.last().Regions) != 4 || m.Color() != "#3470d0" || !reflect.DeepEqual(got, []string{"#3470d0"}) {
+	if len(e.layouts) != sent || m.Color() != "#3470d0" || !reflect.DeepEqual(got, []string{"#3470d0"}) {
 		t.Fatalf("window %+v, manager %v, changes %v", e.last(), m.Color(), got)
 	}
 }
@@ -273,7 +276,7 @@ func TestRequestsGoToTheEngine(t *testing.T) {
 }
 
 // Each window has its own layout, made from its own shell's report and its own state; the
-// frame colour is every window's.
+// theme is every window's.
 func TestEachWindowHasItsOwnLayout(t *testing.T) {
 	e := &recorder{}
 	m := one(e)
@@ -291,15 +294,15 @@ func TestEachWindowHasItsOwnLayout(t *testing.T) {
 		t.Fatalf("full screen %v %v, windows %v", m.FullScreen(1), m.FullScreen(2), m.Windows())
 	}
 	sent := len(e.layouts)
-	m.SetColor("#3470d0")
+	m.SetTheme(engine.ThemeDark)
 	if !reflect.DeepEqual(e.to[sent:], []engine.WindowID{1, 2}) {
-		t.Fatalf("the colour went to %v", e.to[sent:])
+		t.Fatalf("the theme went to %v", e.to[sent:])
 	}
 	m.Close(2)
 	sent = len(e.layouts)
-	m.SetColor("#4f9e9e")
+	m.SetTheme(engine.ThemeLight)
 	if !reflect.DeepEqual(e.to[sent:], []engine.WindowID{1}) || !reflect.DeepEqual(m.Windows(), []engine.WindowID{1}) {
-		t.Fatalf("after window 2 closed the colour went to %v", e.to[sent:])
+		t.Fatalf("after window 2 closed the theme went to %v", e.to[sent:])
 	}
 }
 

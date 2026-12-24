@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- No colour picked, None's light grey (core/tones), until Go gives the window the one in
-         the prefs. -->
-    <color name="frame">#dcdee2</color>
+    <!-- The light grey (core/tones), until Go gives the window the theme's. -->
+    <color name="frame">#eceff4</color>
 
     <style name="Window" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">@color/frame</item>

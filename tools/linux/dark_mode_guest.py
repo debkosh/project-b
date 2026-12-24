@@ -72,10 +72,6 @@ def main():
         profile = tempfile.mkdtemp(prefix="pb-profile-")
         with open(os.path.join(profile, "workspaces.json"), "w") as f:
             json.dump({"workspaces": [{"id": "0a1b2c3d", "name": "Work", "color": "#3470d0"}]}, f)
-        # No colour picked: its frame is the grey of light or of dark, which shows the window's
-        # own parts turning; a picked colour is the same in both.
-        with open(os.path.join(profile, "prefs.json"), "w") as f:
-            json.dump({"frameColor": ""}, f)
         desktop(False)
         time.sleep(1)
         app = start(profile)

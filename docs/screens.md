@@ -46,7 +46,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   fire `menu app.settings`; click the button **/^Passwords/**; click the button **Passkeys**.
 - **Passkeys list** `settings.passkeys` ([doc](passkeys.md#seeing-and-deleting-them)): Someone opens the Passkeys list with saved passkeys.
   fire `passkey create own user=asha`; wait 300 ms; the shell sends `{"t": "answerPasskey", "id": 1, "action": "own", "text": ""}`; wait 300 ms; fire `menu app.settings`; click the button **/^Passwords/**; click the button **Passkeys**.
-- **Settings: Appearance** `settings.appearance` ([doc](settings.md#sections)): Someone opens Appearance: theme, frame colour, tab layout or address bar, shell, menu bar.
+- **Settings: Appearance** `settings.appearance` ([doc](settings.md#sections)): Someone opens Appearance: theme, accent colour, tab layout or address bar, shell, menu bar.
   fire `menu app.settings`; click the button **/^Appearance/**.
 - **Appearance: Density** `settings.appearance.density` ([doc](design-system.md#on-a-phone)): On a phone, Appearance's Density: Compact, Tiles or List, how much the new tab page and the lists fit.
   on a phone; fire `menu app.settings`; click the button **/^Appearance/**.

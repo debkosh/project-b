@@ -24,7 +24,7 @@ const emptyTab = { id: 0, url: '', title: '', loading: false, blocked: false, cr
 // changes, never changed in place: a tab's new state comes as a new tabs list.
 export const state = {
   // Whether Go's snapshot is in. Until it is, the shell has none of Go's data, not even
-  // the layout, the theme or the frame colour, and draws a basic splash of its own; then
+  // the layout, the theme or the accent, and draws a basic splash of its own; then
   // it draws its view from the data. It never goes back to false.
   loaded: false,
   // This window's tabs in order, and the active one's id. A tab open for a pin has the
@@ -47,10 +47,9 @@ export const state = {
   controls: { x: 0, y: 0, w: 0, h: 0 },
   // The radius the OS rounds the window's corners with, in CSS pixels. 0 in full screen.
   cornerRadius: 0,
-  // The frame colour the window paints natively, and a band of it around its edge when
-  // the shell asks for one (setFrame); a shell paints its own strips with the same colour.
+  // The accent the user picked, "#rrggbb", or "" for None.
   windowColor: '',
-  // Every colour a shell paints with, made by Go from the frame colour, light and dark:
+  // Every colour a shell paints with, made by Go for the accent, light and dark:
   // {light, dark}, each the design system's tokens by name ('--accent' and so on). It comes
   // with windowColor, always together; null before the snapshot, when nothing is painted.
   tones: null,
@@ -63,9 +62,9 @@ export const state = {
   // The platform, as the keymap names it, and the key each action shows, by action id.
   platform: 'mac',
   keys: {},
-  // The profile's workspaces, each with its id, name and colour, and the tones of its
-  // colour as state.tones has the frame's, in the user's order: one at least once the
-  // snapshot is in. Main, the profile's own storage, has the id ''.
+  // The profile's workspaces, each with its id, name and colour, the tones of its colour as
+  // state.tones has the accent's, and tint, that colour as "#rrggbb" for a shell that tints its
+  // frame, "" for our own grey; in the user's order: one at least once the snapshot is in. Main, the profile's own storage, has the id ''.
   workspaces: [],
   // The profile's pins, each {id, workspace, url, title, favicon}, in their order, a
   // workspace's in the order pinned. A pin has a tab in this window when a tab's pin is its
@@ -210,7 +209,7 @@ function change(fields) {
   for (const fn of listeners) fn(fields);
 }
 
-// The root's colours follow the frame colour and the theme.
+// The root's colours follow the accent and the theme.
 onChange((fields) => {
   if ('tones' in fields || 'theme' in fields) paintTheme(state.tones, state.theme);
 });

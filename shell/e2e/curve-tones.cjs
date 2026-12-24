@@ -1,7 +1,7 @@
 // Curve's words on its frame (shell/src/apps/shell/arshell/tokens.js): every one reads at
 // WCAG's 4.5:1 and at APCA's Lc 60, the level we hold a label to (docs/design-system.md), on
 // a Space of any colour, light and dark, resting, pointed at and active. No page and no Go:
-// the colours alone, 4,096 of them across the whole cube, and Sky's and None's greys.
+// the colours alone, 4,096 of them across the whole cube, and our greys for a Space of none.
 // Run: node shell/e2e/curve-tones.cjs   (from the repo root)
 
 const fs = require('fs');
@@ -42,14 +42,15 @@ function lightness(text, bg) {
   return s > -0.1 ? 0 : -(s + 0.027) * 100;
 }
 
-// Sky's and None's greys, light and dark, from Go's own source.
+// The shared tones Curve starts from, light and dark, from Go's own source (tones.Neutral).
 const go = fs.readFileSync(path.join(__dirname, '../../core/tones/tones.go'), 'utf8');
-const grey = (name) => go.match(new RegExp(`\\b${name}\\s*=\\s*"(#[0-9a-f]{6})"`))[1];
-const greys = [['Sky', grey('brandLight'), grey('brandDark')], ['None', grey('noneLight'), grey('noneDark')]];
+const palettes = [...go.slice(go.indexOf('func Neutral(')).matchAll(/return Palette\{([^}]*)\}/g)].slice(0, 2)
+  .map((m) => Object.fromEntries([...m[1].matchAll(/"(--[a-z-]+)":\s*"([^"]+)"/g)].map((t) => [t[1], t[2]])));
+const neutral = { dark: palettes[0], light: palettes[1] };
 
 const levels = Array.from({ length: 16 }, (_, i) => (i * 17).toString(16).padStart(2, '0'));
 const colours = levels.flatMap((r) => levels.flatMap((g) => levels.map((b) => `#${r}${g}${b}`)));
-const frames = [...colours.map((c) => [c, c, c]), ...greys];
+const spaces = ['', ...colours];
 
 (async () => {
   const { arshellTones } = await import(pathToFileURL(path.join(__dirname, '../src/apps/shell/arshell/tokens.js')).href);
@@ -64,8 +65,7 @@ const frames = [...colours.map((c) => [c, c, c]), ...greys];
   ];
   for (const dark of [false, true]) {
     const scheme = dark ? 'dark' : 'light';
-    const all = frames.map(([name, light, night]) => [name,
-      arshellTones(dark ? night : light, { light: { '--frame': light }, dark: { '--frame': night } }, dark)]);
+    const all = spaces.map((c) => [c || 'no colour', arshellTones(c, neutral[scheme], dark)]);
     for (const [what, ink, under] of words) {
       const read = all.map(([name, t]) => {
         const frame = rgba(t['--g-frame']);
@@ -79,9 +79,10 @@ const frames = [...colours.map((c) => [c, c, c]), ...greys];
         short.length === 0, `${short.length} too faint, such as ${short.slice(0, 3).map((r) => `${r.name} ${r.ratio.toFixed(1)}:1 Lc ${r.lc.toFixed(0)}`).join(', ')}`);
     }
   }
-  const sky = arshellTones(greys[0][2], { light: { '--frame': greys[0][1] }, dark: { '--frame': greys[0][2] } }, true);
-  const bright = Math.max(...rgba(sky['--g-frame']));
-  check('dark: with no colour of its own a Space\'s frame is near black', bright < 48, sky['--g-frame']);
+  for (const scheme of ['light', 'dark']) {
+    const plain = arshellTones('', neutral[scheme], scheme === 'dark');
+    check(`${scheme}: a Space of no colour has our own grey frame`, plain['--g-frame'] === neutral[scheme]['--frame'], plain['--g-frame']);
+  }
 
   console.log(failed ? `${failed} FAILED` : 'all passed');
   process.exit(failed ? 1 : 0);

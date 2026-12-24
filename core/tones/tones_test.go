@@ -1,265 +1,158 @@
 package tones
 
 import (
-	"encoding/json"
 	"fmt"
-	"math"
 	"os"
-	"reflect"
 	"regexp"
 	"testing"
+
+	"github.com/debkosh/gulal"
 )
 
-// Every palette, light and dark, for the presets, the workspace colours and a spread of
-// custom colours: testdata/tones.json, first written from the JavaScript Go took this over
-// from (testdata/gen.mjs), its labels since picked by APCA and --on-frame and
-// --frame-hover added.
-func TestTheSameTonesAsTheJavaScript(t *testing.T) {
-	b, err := os.ReadFile("testdata/tones.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var want map[string]Both
-	if err := json.Unmarshal(b, &want); err != nil {
-		t.Fatal(err)
-	}
-	if len(want) < 600 {
-		t.Fatalf("only %d frames", len(want))
-	}
-	for frame, w := range want {
-		got := Of(frame)
-		if !reflect.DeepEqual(got.Light, w.Light) {
-			t.Errorf("%s light:\n got %v\nwant %v", frame, got.Light, w.Light)
-		}
-		if !reflect.DeepEqual(got.Dark, w.Dark) {
-			t.Errorf("%s dark:\n got %v\nwant %v", frame, got.Dark, w.Dark)
-		}
-	}
-}
+// ratio is WCAG 2's contrast of two colours, and lc APCA's lightness contrast.
+var (
+	wcag  = gulal.New(gulal.Options{Contrast: "wcag2"})
+	apca  = gulal.New(gulal.Options{})
+	ratio = wcag.Contrast
+	lc    = apca.Contrast
+)
 
 // A colour that isn't #rrggbb has nothing to paint.
 func TestNoTonesForWhatIsntAColour(t *testing.T) {
-	for _, frame := range []string{"#fff", "4f9e9e00", "#4f9e9g"} {
-		if Of(frame) != nil {
-			t.Errorf("%q has tones", frame)
+	for _, c := range []string{"#fff", "4f9e9e00", "#4f9e9g"} {
+		if Of(c) != nil {
+			t.Errorf("%q has tones", c)
 		}
 	}
 }
 
-// No colour picked is a grey frame for each theme, with an accent that reads on the page:
-// ink in light, the light text in dark, and what goes on it the other way round.
-func TestNoColourIsGreyWithAnAccentThatReads(t *testing.T) {
-	b := Of(None)
-	if b == nil || b.Light["--frame"] != Frame(None, false) || b.Dark["--frame"] != Frame(None, true) || Frame(None, false) == Frame(None, true) {
-		t.Fatalf("None's frames: %v", b)
-	}
-	for _, p := range []Palette{b.Light, b.Dark} {
-		a, _ := parse(p["--accent"])
-		on, _ := parse(p["--on-accent"])
-		bar, _ := parse(p["--bar"])
-		if contrast(a, on) < 4.5 || contrast(a, bar) < 4.5 {
-			t.Errorf("%s on %s, over %s, doesn't read", p["--on-accent"], p["--accent"], p["--bar"])
-		}
-	}
-	if Frame("#5b7fd6", true) != "#5b7fd6" {
-		t.Error("a colour picked isn't its own frame in dark")
-	}
-}
-
-// Every preset's primary button reads, light and dark: its label is white or the ink,
-// whichever APCA says contrasts more with the frame, and reaches Lc 60 on the accent.
-func TestEveryPresetsLabelReadsByAPCA(t *testing.T) {
-	for _, frame := range []string{None, Brand, "#0faaaa", "#5b7fd6", "#faa804", "#d82b1f", "#384562"} {
+// Whatever is picked, everything but the accent is the same grey, and has no tint.
+func TestOnlyTheAccentIsTheColourPicked(t *testing.T) {
+	for _, c := range colours(t) {
 		for _, dark := range []bool{false, true} {
-			p := For(frame, dark)
-			a, _ := parse(p["--accent"])
-			on, _ := parse(p["--on-accent"])
-			if lc := lightness(on, a); lc < readable {
-				t.Errorf("%q dark=%v: %s on %s is Lc %.0f", frame, dark, p["--on-accent"], p["--accent"], lc)
+			p, grey := For(c, dark), Neutral(dark)
+			if len(p) != len(grey)+5 {
+				t.Errorf("%q dark=%v: %d tokens, %d of them grey", c, dark, len(p), len(grey))
 			}
-		}
-	}
-	// The mid tones WCAG 2's ratio gave the ink: white reads better on them.
-	for _, frame := range []string{"#0faaaa", "#5b7fd6"} {
-		if on := For(frame, false)["--on-accent"]; on != "#ffffff" {
-			t.Errorf("%s light: label %s, want white", frame, on)
-		}
-	}
-}
-
-// Sky, the family's look, is its tokens, not the frame's tones: grey frames, sky only for
-// the accent. Every text in it passes WCAG AA, 4.5:1, on the bar and on a surface: the text,
-// the muted text, and the accent, which is also a link's and a quiet button's colour.
-func TestSkyIsTheFamilysTokensAndItsTextPassesAA(t *testing.T) {
-	b := Of(Brand)
-	if b.Light["--frame"] != Frame(Brand, false) || b.Dark["--frame"] != Frame(Brand, true) || Frame(Brand, false) == Brand {
-		t.Fatalf("Sky's frames: %s %s", b.Light["--frame"], b.Dark["--frame"])
-	}
-	for _, p := range []Palette{b.Light, b.Dark} {
-		for _, bg := range []string{"--bar", "--surface"} {
-			for _, text := range []string{"--text", "--muted", "--accent", "--icon"} {
-				fg, _ := parse(p[text])
-				back, _ := parse(p[bg])
-				if c := contrast(fg, back); c < 4.5 {
-					t.Errorf("%s %s on %s %s is %.2f:1", text, p[text], bg, p[bg], c)
-				}
-			}
-		}
-		a, _ := parse(p["--accent"])
-		on, _ := parse(p["--on-accent"])
-		if c := contrast(on, a); c < 4.5 {
-			t.Errorf("%s on %s is %.2f:1", p["--on-accent"], p["--accent"], c)
-		}
-	}
-}
-
-// What sits on the frame itself, as Fox's tabs do, reads there. The greys of Sky and None are
-// not their accents, so --on-accent, which Fox used, all but vanished on them; and a picked
-// frame is not lifted in dark as its accent is. A picked frame stays as it is, so there it is
-// the better of white and the ink by APCA: every preset at Lc 60 or more, as any label, and
-// any other colour at 50 (docs/design-system.md; ux, 2026-12-23).
-func TestOnFrameReadsOnTheFrame(t *testing.T) {
-	for _, frame := range []string{Brand, None} {
-		for _, dark := range []bool{false, true} {
-			p := For(frame, dark)
-			on, _ := parse(p["--on-frame"])
-			f, _ := parse(p["--frame"])
-			if c := contrast(on, f); c < 4.5 || p["--on-frame"] != p["--text"] {
-				t.Errorf("%q dark=%v: %s on %s is %.2f:1, the text %s", frame, dark, p["--on-frame"], p["--frame"], c, p["--text"])
-			}
-		}
-	}
-	// A teal an older profile keeps and the lowest of the colours in testdata, then the presets,
-	// from the list Settings offers, so a new one is held to a label's Lc 60 too.
-	least := map[string]float64{"#0faaaa": 50, "#a5a5a5": 50, "#cc9999": 50}
-	for _, p := range presets(t) {
-		if p != Brand {
-			least[p] = readable
-		}
-	}
-	for frame, least := range least {
-		for _, dark := range []bool{false, true} {
-			p := For(frame, dark)
-			on, _ := parse(p["--on-frame"])
-			f, _ := parse(p["--frame"])
-			best := math.Max(lightness(white, f), lightness(ink, f))
-			if lc := lightness(on, f); lc < best || lc < least {
-				t.Errorf("%s dark=%v: %s is Lc %.0f, the better is %.0f, the least %.0f", frame, dark, p["--on-frame"], lc, best, least)
-			}
-		}
-	}
-}
-
-// Pointed at, a label on the frame stays at Lc 50 or more, whatever the frame. Sky, None
-// and a frame too near the dark bar take 8% of the label's colour and every other frame 16%: the label's where it has the room,
-// as every preset has, else white or black, away from the label.
-func TestTheFramesHoverLeavesItsLabelReadable(t *testing.T) {
-	b, err := os.ReadFile("testdata/tones.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var frames map[string]Both
-	if err := json.Unmarshal(b, &frames); err != nil {
-		t.Fatal(err)
-	}
-	near := map[string]bool{None: true, Brand: true}
-	for _, p := range presets(t) {
-		near[p] = true
-	}
-	for f := range near {
-		frames[f] = Both{}
-	}
-	away := 0
-	for frame := range frames {
-		for _, dark := range []bool{false, true} {
-			p := For(frame, dark)
-			on, _ := parse(p["--on-frame"])
-			f, _ := parse(p["--frame"])
-			var wash [3]float64
-			var a float64
-			if _, err := fmt.Sscanf(p["--frame-hover"], "rgba(%f, %f, %f, %f)", &wash[0], &wash[1], &wash[2], &a); err != nil {
-				t.Fatalf("%q dark=%v: --frame-hover %s: %v", frame, dark, p["--frame-hover"], err)
-			}
-			share := 0.16
-			if frame == None || frame == Brand || p["--frame-open"] != p["--bar"] {
-				share = 0.08
-			}
-			rest, over := lightness(on, f), lightness(on, mix(f, wash, a))
-			if over < 50 || a != share {
-				t.Errorf("%q dark=%v: %s under %s is Lc %.1f", frame, dark, p["--frame-hover"], p["--on-frame"], over)
-			}
-			if wash != on {
-				away++
-				if near[frame] || over <= rest || lightness(on, mix(f, on, a)) >= 50 {
-					t.Errorf("%q dark=%v: %s goes away from %s, Lc %.1f from %.1f", frame, dark, p["--frame-hover"], p["--on-frame"], over, rest)
+			for name, v := range grey {
+				if p[name] != v {
+					t.Errorf("%q dark=%v: %s is %s, not %s", c, dark, name, p[name], v)
 				}
 			}
 		}
 	}
-	if away == 0 {
-		t.Error("no frame's hover went away from its label: #cc9999's should")
+}
+
+// The greys' words and icons read on the bar and on a surface, 4.5:1.
+func TestTheGreysRead(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		p := Neutral(dark)
+		for _, bg := range []string{"--bar", "--surface", "--frame", "--frame-open"} {
+			for _, fg := range []string{"--text", "--muted", "--icon"} {
+				if r := ratio(p[fg], p[bg]); r < 4.5 {
+					t.Errorf("dark=%v: %s on %s is %.2f:1", dark, fg, bg, r)
+				}
+			}
+		}
 	}
 }
 
-// Fox's open tab stands out from the strip more than a pointed-at one, for every colour, light
-// and dark, and its name reads. In Sky's dark and on dark picked frames it was the bar, nearer
-// the frame than the hover, so the tab under the pointer looked like the open one (ux,
-// 2026-12-23). In light the open tab may be the nearer only where it is lighter than the strip
-// and the pointed-at one darker, so the two can't be taken for each other; on #ffffff nothing
-// is lighter, and its shadow alone shows it.
+// Words in the accent read, 4.5:1 and Lc 60, on the bar and a surface, and on a chosen option
+// there, which has the accent's wash under it, soft or tint: for every preset, light and dark,
+// and for the hardest colours to pick. Sky's dark accent is the family's token, sky-400, which
+// is held to 4.5:1 alone. Seven of the eight presets' pairs fell short (ux, 2026-12-24).
+func TestWordsOnAChosenOptionRead(t *testing.T) {
+	for _, c := range colours(t) {
+		for _, dark := range []bool{false, true} {
+			p := For(c, dark)
+			from, soft := c, map[bool]float64{false: 0.16, true: 0.24}[dark]
+			if c == None {
+				from, soft = p["--text"], soft*0.75
+			}
+			if p["--accent-soft"] != rgba(from, soft) || p["--accent-tint"] != rgba(from, soft/2) {
+				t.Fatalf("%q dark=%v: the washes are %s and %s", c, dark, p["--accent-soft"], p["--accent-tint"])
+			}
+			for _, bg := range []string{"--bar", "--surface"} {
+				for _, wash := range []float64{0, soft / 2, soft} {
+					under := washed(p[bg], from, wash)
+					for _, words := range []string{"--accent", "--text"} {
+						family := c == Brand && dark && words == "--accent"
+						if r, l := ratio(p[words], under), lc(p[words], under); r < 4.5 || l < readable && !family {
+							t.Errorf("%q dark=%v: %s %s on %s with %.2f of the accent, %s, is %.2f:1, Lc %.0f", c, dark, words, p[words], bg, wash, under, r, l)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// A main button shows on the page and its label reads, for any colour, and it is the colour
+// picked wherever that does both: in light every preset, amber too.
+func TestAButtonShowsAndItsLabelReads(t *testing.T) {
+	for _, c := range colours(t) {
+		for _, dark := range []bool{false, true} {
+			p := For(c, dark)
+			fill, on := p["--accent-fill"], p["--on-accent"]
+			if l := lc(on, fill); l < readable {
+				t.Errorf("%q dark=%v: %s on %s is Lc %.0f", c, dark, on, fill, l)
+			}
+			if l := lc(fill, p["--surface"]); l < shows {
+				t.Errorf("%q dark=%v: a %s button on %s is Lc %.0f", c, dark, fill, p["--surface"], l)
+			}
+		}
+	}
+	for _, c := range presets(t) {
+		if got := For(c, false)["--accent-fill"]; c != Brand && got != c {
+			t.Errorf("%s light: the button is %s", c, got)
+		}
+	}
+}
+
+// Fox's open tab stands out from its strip at least as much as a pointed-at one: in dark, the
+// bar did not (ux, 2026-12-23).
 func TestTheOpenTabStandsOutMoreThanAPointedAtOne(t *testing.T) {
-	b, err := os.ReadFile("testdata/tones.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var frames map[string]Both
-	if err := json.Unmarshal(b, &frames); err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range append(presets(t), None, Brand) {
-		frames[f] = Both{}
-	}
-	for r := 0; r < 256; r += 17 {
-		for g := 0; g < 256; g += 17 {
-			for b := 0; b < 256; b += 17 {
-				frames[fmt.Sprintf("#%02x%02x%02x", r, g, b)] = Both{}
-			}
-		}
-	}
-	lifted := 0
-	for frame := range frames {
-		for _, dark := range []bool{false, true} {
-			p := For(frame, dark)
-			strip, _ := parse(p["--frame"])
-			open, ok := parse(p["--frame-open"])
-			text, _ := parse(p["--text"])
-			if !ok {
-				t.Fatalf("%q dark=%v: --frame-open is %q", frame, dark, p["--frame-open"])
-			}
-			pointed := washed(strip, p["--frame-hover"])
-			more := apart(strip, open) > apart(strip, pointed)
-			opposite := !dark && luminance(open) > luminance(strip) && luminance(pointed) < luminance(strip)
-			if !more && !opposite && (dark || p["--frame"] != "#ffffff") {
-				t.Errorf("%q dark=%v: on %s the open tab %s is %.3f away, the pointed-at %s %.3f", frame, dark, p["--frame"], p["--frame-open"], apart(strip, open), hex(pointed), apart(strip, pointed))
-			}
-			if c, lc := contrast(text, open), lightness(text, open); c < 4.5 || lc < readable {
-				t.Errorf("%q dark=%v: %s on the open tab %s is %.2f:1, Lc %.1f", frame, dark, p["--text"], p["--frame-open"], c, lc)
-			}
-			if p["--frame-open"] != p["--bar"] {
-				lifted++
-				if !dark {
-					t.Errorf("%q light: the open tab is %s, not the bar's %s", frame, p["--frame-open"], p["--bar"])
-				}
-			}
-		}
-	}
-	if lifted < 2 {
-		t.Error("no dark frame's open tab was lifted off the bar")
+	p := Neutral(true)
+	pointed := washed(p["--frame"], p["--text"], 0.08)
+	if p["--frame-hover"] != rgba(p["--text"], 0.08) || ratio(p["--frame-open"], p["--frame"]) <= ratio(pointed, p["--frame"]) {
+		t.Errorf("on %s the open tab is %s, the pointed-at %s", p["--frame"], p["--frame-open"], pointed)
 	}
 }
 
-// presets are the frame colours Settings offers but None, from its own list, so a new one is
-// held to what they are.
+// Every fill's label sits on --accent-fill: on --accent, amber's dark words' colour in light,
+// the label would not read.
+func TestNoLabelSitsOnTheAccentsWordsColour(t *testing.T) {
+	rule := regexp.MustCompile(`\{[^{}]*\}`)
+	files, labels := 0, 0
+	err := walk("../../shell/src", func(path, text string) {
+		files++
+		for _, r := range rule.FindAllString(text, -1) {
+			if !regexp.MustCompile(`[^-]color: var\(--on-accent\)`).MatchString(r) {
+				continue
+			}
+			labels++
+			if regexp.MustCompile(`background(-color)?: var\(--accent\)`).MatchString(r) {
+				t.Errorf("%s: a label on --accent, not --accent-fill: %s", path, r)
+			}
+		}
+	})
+	if err != nil || files < 100 || labels < 10 {
+		t.Fatalf("read %d files with %d labels: %v", files, labels, err)
+	}
+}
+
+// colours are None, every preset, a teal and a green that left little room, and 216 across the
+// whole cube.
+func colours(t *testing.T) []string {
+	out := append(presets(t), None, "#0faaaa", "#2e9d5b")
+	for i := range 216 {
+		out = append(out, fmt.Sprintf("#%02x%02x%02x", i/36*51, i/6%6*51, i%6*51))
+	}
+	return out
+}
+
+// presets are the accents Settings offers but None, from its own list, so a new one is held to
+// what they are.
 func presets(t *testing.T) []string {
 	t.Helper()
 	js, err := os.ReadFile("../../shell/src/ui/colours.js")
@@ -274,4 +167,26 @@ func presets(t *testing.T) []string {
 		t.Fatalf("only %d presets in colours.js", len(out))
 	}
 	return out
+}
+
+func walk(dir string, each func(path, text string)) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		path := dir + "/" + e.Name()
+		if e.IsDir() {
+			err = walk(path, each)
+		} else if regexp.MustCompile(`\.(vue|svelte|css)$`).MatchString(path) {
+			var b []byte
+			if b, err = os.ReadFile(path); err == nil {
+				each(path, string(b))
+			}
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }

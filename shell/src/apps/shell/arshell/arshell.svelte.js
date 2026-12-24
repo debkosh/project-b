@@ -47,7 +47,7 @@ export function spaceId() {
 }
 
 export function space() {
-  return spaces().find((s) => s.id === spaceId()) || { id: spaceId(), name: '', color: go.windowColor || go.tones?.light['--frame'] };
+  return spaces().find((s) => s.id === spaceId()) || { id: spaceId(), name: '', color: '' };
 }
 
 // tabsIn is a Space's tabs in Go's order.

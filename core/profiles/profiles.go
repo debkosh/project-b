@@ -26,7 +26,7 @@ const First = "default"
 type Profile struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	// Color is a copy of the profile's frame colour, so a profile that isn't running
+	// Color is a copy of the profile's accent, so a profile that isn't running
 	// can be shown in it.
 	Color string `json:"color"`
 	// Template is the name of the template it was made from, kept only to show it.
@@ -128,7 +128,7 @@ func (m *Manager) MarkUsed(id string) error {
 	return m.update(id, func(p *Profile) { p.LastUsed = time.Now() })
 }
 
-// SetColor keeps the list's copy of the listed profile id's frame colour.
+// SetColor keeps the list's copy of the listed profile id's accent.
 func (m *Manager) SetColor(id, color string) error {
 	return m.update(id, func(p *Profile) { p.Color = color })
 }

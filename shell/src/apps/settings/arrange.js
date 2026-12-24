@@ -180,7 +180,7 @@ const sectionList = () => [
     id: 'appearance',
     label: 'Appearance',
     icon: 'appearance',
-    cards: [['theme', 'frameColour', 'tabLayout', 'addressBar', 'suggestionsFromTop', 'addressSiteOnly', 'density', 'shell', 'menuBar', 'floatVideo']],
+    cards: [['theme', 'accentColour', 'tabLayout', 'addressBar', 'suggestionsFromTop', 'addressSiteOnly', 'density', 'shell', 'menuBar', 'floatVideo']],
     summary: () => [named(themeNames, state.theme), colourName(state.windowColor)].join(' · '),
   },
   {
@@ -258,7 +258,7 @@ function aboutSummary() {
   return state.update.phase === 'ready' ? `${v} · Update ready` : v;
 }
 
-// The page's own name for the frame colour, for a summary: a preset's name or Custom.
+// The page's own name for the accent, for a summary: a preset's name or Custom.
 export function colourName(c) {
   return framePresets.find((p) => p.color === c)?.name || 'Custom';
 }

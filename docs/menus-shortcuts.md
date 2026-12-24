@@ -294,7 +294,7 @@ The app's own build doesn't use `dist`: ninja runs `engine/build_shell.py`, whic
 app into the build folder's `shell/<app>/` whenever a file the shell reads has changed.
 The engine serves each app at `chrome://<app>/` from its own folder, and gives the bridge
 to Go only to the WebContents the app belongs in. It has two sections, General (what the shell's panel had: tab
-layout, frame colour, updates) and Keyboard:
+layout, accent colour, updates) and Keyboard:
 
 - Every action, grouped by menu, as one plain row: its name and its keys. Nothing on the
   row is a control; clicking it opens the action's editor under it (each key's priority and
@@ -486,9 +486,8 @@ and so on).
 ## Theme (2026-11-10)
 
 Settings has a Theme row: System, Light or Dark. Go's prefs keep it (`theme` in
-`prefs.json`). The shell and the settings page take their tones from the frame colour in
-either theme (`core/tones`, sent with the colour and applied by `shell/src/theme.js`); the frame keeps the
-colour the user picked. The window's own buttons and title bar follow it
+`prefs.json`). The shell and the settings page take their tones for the accent in
+either theme (`core/tones`, sent with it and applied by `shell/src/theme.js`). The window's own buttons and title bar follow it
 (`NSWindow.appearance`). Web pages keep following the system, since NSApp's appearance,
 which content reads, is left alone.
 

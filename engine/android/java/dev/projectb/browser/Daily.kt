@@ -34,7 +34,7 @@ fun textButton(context: Context, palette: Palette, words: String, primary: Boole
         setPadding(dp(16), 0, dp(16), 0)
         isClickable = true
         setOnClickListener { run() }
-        background = if (primary) rounded(palette.accent, dpf(8)) else android.graphics.drawable.StateListDrawable().apply {
+        background = if (primary) rounded(palette.accentFill, dpf(8)) else android.graphics.drawable.StateListDrawable().apply {
             val line = if (outlined) dp(1) else 0
             addState(intArrayOf(android.R.attr.state_pressed), rounded(palette.press, dpf(8), palette.line, line))
             if (outlined) addState(intArrayOf(), rounded(palette.surface, dpf(8), palette.line, line))

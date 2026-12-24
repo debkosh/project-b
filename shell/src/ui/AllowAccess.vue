@@ -83,7 +83,7 @@ defineEmits(['open']);
   width: 20px;
   height: 20px;
   border-radius: 5px;
-  background: var(--accent);
+  background: var(--accent-fill);
 }
 
 .ui-allow-access .mark svg {

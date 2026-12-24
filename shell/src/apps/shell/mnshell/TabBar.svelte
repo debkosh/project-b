@@ -34,7 +34,7 @@
     display: flex;
     align-items: flex-end;
     flex: none;
-    background: var(--tabbar);
+    background: var(--frame);
     box-shadow: inset 0 -1px var(--line);
   }
 
