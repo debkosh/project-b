@@ -161,6 +161,7 @@ mock() {
     run "the field matching built into the form script is the one recorded (docs/password-autofill.md, Detection)" tools/form-matching.sh check
     run "build the shell" npm --prefix shell run build
     run "every wait for --motion reads the built CSS's .1s as 100ms (shell/src/ui/motion.js)" node tools/motion_read_check.mjs
+    run "the boxes over a page while a tab is dragged, at every size (shell/src/sdk/splitBoxes.js)" node tools/split_boxes_check.mjs
     run "the shell on the mock engine" node shell/e2e/first-app.cjs
     run "the region outlines on the mock engine" node shell/e2e/outlines.cjs
     run "the shell following the window's size on Android, on the mock engine" node shell/e2e/large-screens.cjs
