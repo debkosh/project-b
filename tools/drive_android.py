@@ -6217,6 +6217,7 @@ def suggestions_from_top():
                 shot("70-suggestions-%s-%s" % ("from-top" if on else "from-bar", shell))
             names = {on: [name for name, _ in rows] for on, rows in seen.items()}
             check(shell + ": from the top, the same suggestions are the other way up", len(names[True]) >= 2 and names[True] == names[False][::-1], names)
+            check(shell + ": the first is the search for what is typed", names[True][:1] == ["Edit page"], names[True])
             field, clear = see("shell", kind=FIELD), status_bar_height()
             if not seen[True]:
                 raise TimeoutError("never showed in the shell: a suggestion's arrow")
@@ -6230,6 +6231,13 @@ def suggestions_from_top():
             check(shell + ": a page's arrow puts its address in the field, still editing",
                   page is not None and until(lambda: find("shell", kind=FIELD, focused="true", text=lambda t: "localhost" in (t or "")), 10) is not None,
                   (names[True], (lambda f: f.get("text") if f is not None else None)(find("shell", kind=FIELD))))
+            if shell == "mkshell":
+                # Its field completes nothing, so Enter searches for the start of a visited
+                # address, and that comes before the page.
+                launch()
+                type_in_bar("loc")
+                rows = [name for name, _ in until(settled, 15) or []]
+                check(shell + ": the start of a visited address has its search first, as Enter does, then the pages", len(rows) >= 2 and rows[0] == "Edit loc", rows)
         except TimeoutError:
             stopped_here("suggestions_from_top", "suggestions_from_top-" + shell)
             raise
