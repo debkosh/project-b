@@ -10,6 +10,11 @@ export const downloadsPanel = {
 // copy in the shared Downloads, a content:// address.
 export const folder = (path) => (path.startsWith('content://') ? 'Downloads' : path.slice(0, path.lastIndexOf('/')) || '/');
 
+// addressWords names the two addresses in a download's Details: From, and for a dangerous
+// site's, stopped, the site it went Through; or where the file itself was at that site, what
+// was Asked for and where it Came from.
+export const addressWords = (d) => (d.viaLast ? ['Asked for', 'Came from'] : ['From', 'Through']);
+
 // revealWords names a download's 'reveal' for the system the file is shown in, platform being
 // Go's ("mac", "linux"; a phone's says "linux" too): Show in Downloads on a phone, the phone's
 // Downloads app; Show in Finder on the Mac; Show in folder on Linux, whose file managers

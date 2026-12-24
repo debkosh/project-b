@@ -292,6 +292,13 @@ bool Downloads::DetermineDownloadTarget(download::DownloadItem* item,
   args.Str(item->GetMimeType());
   args.Bool(item->GetTargetDisposition() ==
             download::DownloadItem::TARGET_DISPOSITION_PROMPT);
+  std::string through;
+  for (const GURL& url : item->GetUrlChain()) {
+    if (url != item->GetURL()) {
+      through += (through.empty() ? "" : "\n") + url.spec();
+    }
+  }
+  args.Str(through);
   // Go's answer is {"path", "prompt"}; none, or no path, refuses the download, and
   // {"hold": true} keeps it waiting, nothing saved, until Target.
   PBValue result;

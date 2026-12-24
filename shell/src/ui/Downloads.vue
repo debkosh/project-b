@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { pushEscape } from '@/ui/escape.js';
-import { downloadsPanel, folder, nameParts, revealWords, vCutMiddle } from '@/ui/downloads.js';
+import { addressWords, downloadsPanel, folder, nameParts, revealWords, vCutMiddle } from '@/ui/downloads.js';
 import { size } from '@/ui/size.js';
 import { hostName } from '@/names.js';
 import { clearDownloads, downloadAction, focusPage, send, state } from '@/sdk/vue.js';
@@ -79,7 +79,8 @@ function status(d) {
     case 'cancelled':
       return 'Cancelled';
     default:
-      return failedWords[d.reason] || 'Failed';
+      // A dangerous site's, which Go refused, says so in its words (docs/blocking.md).
+      return d.stopped ? `Stopped: ${d.stopped}` : failedWords[d.reason] || 'Failed';
   }
 }
 
@@ -306,20 +307,25 @@ onUnmounted(() => {
               </button>
             </div>
             <dl v-if="opened.has(d.id)" :id="`download-details-${d.id}`" class="details">
-              <!-- A failed one: why, in words, and Report, which opens the Report page. -->
-              <template v-if="d.state === 'failed'">
+              <!-- A failed one, not one stopped, whose row says why: why, in words, and Report, which opens the Report page. -->
+              <template v-if="d.state === 'failed' && !d.stopped">
                 <dt>Failed</dt>
                 <dd>
                   <span v-if="status(d) !== 'Failed'" class="value">{{ status(d).replace(/^Failed: /, '') }}</span>
                   <button type="button" class="text-button quiet copy" @click="downloadAction(d.id, 'report')">Report</button>
                 </dd>
               </template>
-              <dt>From</dt>
+              <dt>{{ addressWords(d)[0] }}</dt>
               <dd v-if="d.url">
                 <span class="value">{{ d.url }}</span>
                 <button type="button" class="text-button quiet copy" @click="copyLink(d)">{{ copied === d.id ? 'Copied' : 'Copy link' }}</button>
               </dd>
               <dd v-else><span class="value">{{ d.from || 'This app' }}</span></dd>
+              <!-- A stopped one that was redirected: the dangerous site's own address. -->
+              <template v-if="d.via">
+                <dt>{{ addressWords(d)[1] }}</dt>
+                <dd><span class="value">{{ d.via }}</span></dd>
+              </template>
               <!-- One named after its page keeps the name its server gave it. -->
               <template v-if="d.original">
                 <dt>Named</dt>

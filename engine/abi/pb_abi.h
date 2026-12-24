@@ -68,7 +68,9 @@ typedef enum PBEvent {
   PB_EVENT_PICKER_MESSAGE = 16,         // i: window, s: json, from its picker page
   PB_EVENT_DOWNLOAD_TARGET = 17,        // i: download, i: its tab or 0, s: url, s: the
                                         // file name content suggests, s: mime type, i: it
-                                        // asked for the Save panel; answers s: json,
+                                        // asked for the Save panel, s: the addresses it
+                                        // was redirected through, one a line, before its
+                                        // url, or ""; answers s: json,
                                         // {"path", "prompt"}, or no path to refuse it,
                                         // or {"hold": true}: it waits, nothing saved,
                                         // until target_download gives the answer

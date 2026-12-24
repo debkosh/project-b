@@ -255,6 +255,41 @@ func TestADangerousSiteIsStoppedInAFrame(t *testing.T) {
 	}
 }
 
+// A dangerous site's file is refused by its own address or one it was redirected through; opened
+// anyway in a tab, the site gives its files to its own pages and to the tab that went to it.
+func TestADangerousSitesFile(t *testing.T) {
+	m := oneWindow(&loadsEngine{})
+	id, other := m.Create(1), m.Create(1)
+	const page, harm = "https://good.test/", "https://harm.test/a.zip"
+	m.SetDanger(func(u string) (Danger, bool) {
+		return Danger{Kind: "malware", List: "a list"}, hostOf(u) == "harm.test"
+	})
+	for _, addresses := range [][]string{{harm}, {page, harm}, {harm, page}} {
+		if via, why, bad := m.DangerousFile(id, page, addresses...); !bad || via != harm || why != "harm.test may harm your device" {
+			t.Fatalf("%v: %q %q %v", addresses, via, why, bad)
+		}
+	}
+	if _, _, bad := m.DangerousFile(id, page, page+"b.zip"); bad {
+		t.Fatal("a file no list names is refused")
+	}
+	m.HandleNavigationStarting(id, 1, harm)
+	m.NoticeAction(id, "proceed")
+	m.HandleNavigationStarting(id, 2, harm)
+	for _, c := range []struct {
+		tab    engine.TabID
+		page   string
+		refuse bool
+	}{{id, "", false}, {other, "https://harm.test/", false}, {other, page, true}, {0, "", true}} {
+		if _, _, bad := m.DangerousFile(c.tab, c.page, harm); bad != c.refuse {
+			t.Errorf("opened anyway, for tab %d on %q: refused %v", c.tab, c.page, bad)
+		}
+	}
+	m.HandleNavigationStarting(id, 3, page)
+	if _, _, bad := m.DangerousFile(id, page, harm); !bad {
+		t.Fatal("the tab went on to another site and still gets the file")
+	}
+}
+
 // A long name loses its start, never the end that says whose it is.
 func TestALongNameKeepsItsEnd(t *testing.T) {
 	for name, want := range map[string]string{
