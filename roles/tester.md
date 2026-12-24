@@ -52,6 +52,7 @@ gate stopped at the APK on a component the Android target didn't link (2026-12-0
 
 - Only one APK build at a time: `tools/build.sh android` empties `/work/release` and stops the VM at its end. It now waits on a lock on the Mac for the whole run, so a second one queues instead of breaking the first; still, lend container pb to one session at a time.
 - Force-stop the app on every emulator that comes back: open tabs ran one at 1200% CPU.
+- Before handing a phone over, type an address in the app on it and see the page come. TalkBack off, no PIN and an empty Downloads don't show a keyboard that is covered by a page of its own: a Stable's first run on emu-16k lost its first ten minutes so (2026-12-25).
 - No CPU stress on emulators.
 - Never `pkill` test tools by name; other sessions run the same scripts.
 - A VM run and a desktop run must not overlap: the VM's frame checks need its window uncovered, and a desktop driver's windows cover it, which stops the VM run early.
