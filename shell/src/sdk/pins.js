@@ -68,6 +68,12 @@ export function pinRows(pins, isActive) {
   return rows;
 }
 
+// pinsIn is the pins inside a folder, in the folders in it too, the folders themselves left out.
+export function pinsIn(pins, folder) {
+  const inside = new Set([folder]);
+  return pins.filter((p) => inside.has(p.folder) && !(p.isFolder && inside.add(p.id)));
+}
+
 // pinIndent is how far in a row at depth sits, a level being step pixels: past three levels
 // they are 8, so a name keeps some room.
 export const pinIndent = (depth, step) => step * Math.min(depth, 3) + 8 * Math.max(0, depth - 3);

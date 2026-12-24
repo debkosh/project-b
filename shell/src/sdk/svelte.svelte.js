@@ -15,7 +15,7 @@ export { clearDownloads, downloadAction } from './downloads.js';
 export { answerDialog, answerPasskey, dialogFor, sheetDialog } from './dialogs.js';
 export { closeFind, findNext, findText } from './find.js';
 export { goToHistory, historyRows, listHistory } from './history.js';
-export { closePinFolder, movePin, newPinFolder, openPin, pinFolderItems, pinIndent, pinItems, pinRows, pinTab, removePinFolder, renamePin, unpin } from './pins.js';
+export { closePinFolder, movePin, newPinFolder, openPin, pinFolderItems, pinIndent, pinItems, pinRows, pinsIn, pinTab, removePinFolder, renamePin, unpin } from './pins.js';
 export { requestBarMenu, requestMenu, runMenuItem } from './menu.js';
 export { chooseSuggestion, suggest, suggestionKinds, typedFirst } from './suggest.js';
 export { answerOpenFolder, bookmark, folders, foldersAtATime, foldersFor, isBookmarked, moveBookmark, openFolder, removeBookmark, saveBookmark, searchBookmarks, topFolder } from './bookmarks.js';

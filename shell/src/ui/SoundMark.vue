@@ -1,13 +1,18 @@
 <script setup>
 import { computed } from 'vue';
-import { soundOf, toggleMute } from '@/sdk/sound.js';
+import { foldedSound, soundOf, toggleMute } from '@/sdk/sound.js';
 import { tabLabel } from '@/sdk/vue.js';
 import { soundPaths } from './soundPaths.js';
 
 // A tab's sound mark: a speaker while its page plays, struck through while the tab is
-// muted. A press mutes the tab, or unmutes it, and leaves the active tab as it is.
-const props = defineProps({ tab: { type: Object, required: true }, small: Boolean });
-const kind = computed(() => soundOf(props.tab));
+// muted. A press mutes the tab, or unmutes it, and leaves the active tab as it is. With
+// hidden, not tab, it is a closed folder's or group's, for the tabs it hides (foldedSound).
+const props = defineProps({ tab: Object, hidden: Array, small: Boolean });
+const mark = computed(() =>
+  props.hidden ? foldedSound(props.hidden) : { kind: soundOf(props.tab), what: tabLabel(props.tab), press: () => toggleMute(props.tab) },
+);
+const kind = computed(() => mark.value.kind);
+const verb = computed(() => (kind.value === 'muted' ? 'Unmute' : 'Mute'));
 </script>
 
 <template>
@@ -17,10 +22,10 @@ const kind = computed(() => soundOf(props.tab));
     :class="{ small }"
     type="button"
     data-sound
-    :aria-label="`${kind === 'muted' ? 'Unmute' : 'Mute'} ${tabLabel(tab)}`"
-    :title="kind === 'muted' ? 'Unmute Tab' : 'Mute Tab'"
+    :aria-label="`${verb} ${mark.what}`"
+    :title="`${verb} ${hidden ? mark.what : 'Tab'}`"
     @pointerdown.stop
-    @click.stop="toggleMute(tab)"
+    @click.stop="mark.press()"
     @keydown.enter.stop
   >
     <svg :width="small ? 12 : 16" :height="small ? 12 : 16" viewBox="0 0 16 16" fill="none" stroke="currentColor" :stroke-width="small ? 1.6 : 1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="soundPaths[kind]" /></svg>
