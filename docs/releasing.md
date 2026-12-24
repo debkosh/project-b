@@ -163,6 +163,15 @@ merge into main while it runs; it reads that checkout. It takes about four minut
   as its step ends (force-stop `dev.projectb.browser` on an emulator first), or at once,
   unused, when the candidate fails. Three drivers on one emulator made false failures more than once.
 
+## A fix of the Stable alone
+
+When a fault in the Stable can't wait for main, which holds more by then: cut a branch
+`stable-<next version>` from the Stable's tag, put the fix, the bump and its notes on it, run
+what the fix can touch and the update from the Stable before, push the branch, and in a checkout
+on it run `PB_HOTFIX=1 tools/release.sh`. It points stable at the new version and leaves dev
+where it is, so a copy on Dev is offered nothing: the Dev builds must hold the fix already. Then
+bump `VERSION` on main to the same version, so the next Dev build is of the patch after it.
+
 ## Traps
 
 - A job's `-log` file is appended to, and its last line says how it ended (`amarit job N: exit
