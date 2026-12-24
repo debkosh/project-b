@@ -184,6 +184,8 @@ How it fits together:
   (`ContentClient::GetLocalizedString`): they are untrue by the time anyone sees them.
 - **The app's surface is drawn at the small window's size** then (`shrinkSurface`): on Android 10
   a strip of the page showed past the window's right and lower edges.
+- **Seen on Android 10 and not explained:** coming back, the whole page shows squeezed into the
+  small window for up to a sixth of a second before it grows (2026-12-24, on an emulator).
 - **What opens on top of our own task** isn't leaving: that is how the share sheet and a permission
   question are told from another app.
 
