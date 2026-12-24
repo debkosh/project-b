@@ -890,19 +890,19 @@ fun bookmarkSheet(s: Sheet, palette: Palette, bookmark: JSONObject, added: Boole
 }
 
 /**
- * A question about a page's downloads, as the Mobile shell's PermissionSheet has a site's
- * question: a glyph and the question, its first bold characters in bold, then the answers,
- * (label, choice), as full-width 48dp rows, the last the primary, nearest the thumb. Closing
- * the sheet any other way is no answer. A site's "site wants to download several files"
- * (docs/video-streams.md), Block and Allow, and a download of a file the list has already
- * (docs/daily-driver.md, "Downloaded already"), Download again and Open, or Show.
+ * A site's question, as the Mobile shell's PermissionSheet has it: a glyph and the question,
+ * its first bold characters in bold, with a muted line under it when there is more to say,
+ * then the answers, (label, choice), as full-width 48dp rows, the last the primary, nearest
+ * the thumb. Closing the sheet any other way is no answer. So does a download of a file the
+ * list has already ask (docs/daily-driver.md, "Downloaded already").
  */
-fun downloadsAskSheet(s: Sheet, palette: Palette, question: String, bold: Int, choices: List<Pair<String, String>>, icon: String = "download", answer: (String) -> Unit) {
+fun questionSheet(s: Sheet, palette: Palette, question: String, bold: Int, choices: List<Pair<String, String>>, icon: String, line: String, answer: (String) -> Unit) {
     val context = s.context
     val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
     head.setPadding(head.dp(20), head.dp(4), head.dp(20), head.dp(8))
     head.addView(IconView(context, icon, palette.icon), LinearLayout.LayoutParams(head.dp(24), head.dp(24)).apply { marginEnd = head.dp(12) })
-    head.addView(label(context, 15f, palette.text).apply {
+    val words = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    words.addView(label(context, 15f, palette.text).apply {
         // The whole question, over as many lines as it takes: a long file name is most of it,
         // and one line cut "is already downloaded" short.
         setSingleLine(false)
@@ -910,7 +910,15 @@ fun downloadsAskSheet(s: Sheet, palette: Palette, question: String, bold: Int, c
         text = android.text.SpannableString(question).apply {
             setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, bold, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-    }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    })
+    if (line.isNotEmpty()) {
+        words.addView(label(context, 13f, palette.muted).apply {
+            setSingleLine(false)
+            maxLines = 6
+            text = line
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = head.dp(4) })
+    }
+    head.addView(words, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
     s.content.addView(head)
     val buttons = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     buttons.setPadding(buttons.dp(20), buttons.dp(8), buttons.dp(20), buttons.dp(4))

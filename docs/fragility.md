@@ -2805,3 +2805,22 @@ the item's partition list before and after the update.
   planted with hex colours, which look right either way.
 - **Guard:** arshell.cjs makes a Space on one of our colours and reads every dot, and pbshell.cjs
   has its workspace on one and reads the menu's, both in light and dark.
+
+## The native layout never asked, 2026-12-24
+
+- **Seen:** by ux. On a phone in the native Mobile layout, a site that asked for the camera, the
+  microphone or notifications got no question on the screen, and its page waited for good. So did
+  one Android itself had refused the app's camera, microphone or notifications to.
+- **Cause:** Go sends every shell the question and waits for its answer. The native shell drew
+  four kinds, downloads' and the local network's, and passed over the rest without a word.
+- **Seam:** a shell written for a list of kinds that grows in Go. What it doesn't know it has to
+  answer, as the page can't.
+- **Fix:** the native-questions branch. The native shell draws every kind in the sheet it had, in
+  the web Mobile shell's words, and Android's refusal too. One it has no words for is dismissed
+  at once, so the page hears no and nothing is kept for the site.
+- **Why it was missed:** it was known and written down, in the shell's own comment and in
+  docs/daily-driver.md ("draws no other question of a site's yet"), and never put on a list as
+  work. The phone's checks of the camera and notifications run on the web Mobile shell only.
+- **Guard:** core/shells' TestEveryShellDrawsEveryQuestionGoAsks holds Go's kinds, the web
+  shells' words and the native shell's to one list. drive_android's native_site_questions asks
+  for each on native: Block, back, allow, and Android's yes and no.
