@@ -24,8 +24,9 @@ session (tools/check_full_screen.py, tools/check_clipboard.py). This needs no di
     python3 tools/drive_first_app.py picker     # only the picker
     python3 tools/drive_first_app.py workspaces # only workspaces: their storage, New Tab in Workspace, and deleting one
     python3 tools/drive_first_app.py sharing    # only workspaces that share cookies and site storage
-    python3 tools/drive_first_app.py arc        # only moving from a made-up Arc: the welcome, and its folders of pinned tabs
+    python3 tools/drive_first_app.py arc        # only moving from a made-up Arc: the welcome, its folders of pinned tabs, and its export file
     python3 tools/drive_first_app.py arcfolders # only the second of those
+    python3 tools/drive_first_app.py arcexport  # only the last of those
     python3 tools/drive_first_app.py sitedata   # only Settings' Sites and Clear browsing data on the engine's storage
     python3 tools/drive_first_app.py quiterase  # only Clear cookies when the app quits, but the sites kept
     python3 tools/drive_first_app.py shells     # only every shell: starting on it, and switching to it live
@@ -3298,12 +3299,12 @@ def arc_home():
     return home
 
 
-def arc_alone(app, listed, want):
-    """Stops the part unless Import lists the made-up Arc alone: a person's own browser is
+def arc_alone(app, listed, want, what="the made-up Arc and no other browser"):
+    """Stops the part unless Import lists what is made up alone: a person's own browser is
     never opened."""
     if sorted(listed or []) != sorted(want):
         raise RuntimeError(f"stopped, nothing opened: Import lists {listed}, not {want}")
-    check("Import lists the made-up Arc and no other browser", True)
+    check(f"Import lists {what}", True)
 
 
 def comes_true(what, seconds=15):
@@ -3421,6 +3422,51 @@ def arc_folder_checks():
     app = use("pbshell")
     check("Standard draws the same folders", bool(comes_true(lambda: kept in app.js(ARC_ROWS))), app.js(ARC_ROWS))
     app.cmd("capture", os.path.join(OUT, "arc-folders-standard.png"))
+    app.close()
+
+
+def arc_export_checks():
+    """Arc's own export file, for someone with no Arc on the computer: Settings brings its
+    Spaces, their tabs pinned and named by their addresses, and a restart keeps them. A file
+    that isn't written as Arc's brings nothing."""
+    if LINUX:
+        return  # As above.
+    home, profile = tempfile.mkdtemp(prefix="pb-no-arc-home-"), tempfile.mkdtemp(prefix="pb-profile-")
+    app = arc_app(home, profile)
+    open_settings(app)
+    page = comes_true(lambda: next((t["id"] for t in tabs_of(app)["tabs"] if t.get("page") == "settings"), None), 30)
+    on = lambda expr, s=30: app.wait(expr, s, tab=page)
+    on("(e=>e&&(e.click(),1))(document.querySelector('[data-section=\"profile\"]'))")
+    on("(e=>e&&!e.innerText.includes('Looking for other browsers'))(document.querySelector('.ui-import-wizard'))")
+    arc_alone(app, app.js(ARC_FROM, tab=page), ["From another browser"], "no browser at all")
+    export = "# Work\n\n## Favorites\n- https://www.example.com/map\n- arc://boosts\n\n## Plans\n- https://example.com/plan\n\n# Home\n\n## Favorites\n- https://example.org/\n"
+
+    def pick(text):
+        app.js("(i=>{const f=new DataTransfer();f.items.add(new File([" + json.dumps(text) + "],'Arc Data Export.md',{type:'text/markdown'}));"
+               "i.files=f.files;i.dispatchEvent(new Event('change',{bubbles:true}));return 1})(document.querySelector('input[aria-label=\"Arc\\'s export\"]'))", tab=page)
+
+    says = lambda words: bool(on(f"{json.dumps(words)}.every(x=>document.querySelector('.ui-import-wizard').innerText.includes(x))"))
+
+    def kept(name):
+        path = os.path.join(profile, name)
+        if not os.path.exists(path):
+            return None
+        with open(path) as f:
+            return json.load(f)
+
+    pick(export[:-5])
+    check("an export cut short brings nothing, and says so", says(["Couldn't import from", "This doesn't look like Arc's export, so nothing was imported"]) and not kept("pins.json"), kept("pins.json"))
+    on(f"(b=>b&&(b.click(),1))({ARC_BUTTON % json.dumps('Import another')})")
+    on("!!document.querySelector('input[aria-label=\"Arc\\'s export\"]')")
+    pick(export)
+    check("a whole one brings its Spaces, pinned, and counts what is left out", says(["Imported from", "2 Spaces: Work and Home", "3 pinned tabs in 1 folder", "1 item left out"]))
+    app.close()
+    app = arc_app(home, profile)
+    want = "example.com/map Plans/ example.com/plan"
+    check("a restart keeps them, named by their addresses", bool(comes_true(lambda: want in (app.js(ARC_ROWS) or ""))), app.js(ARC_ROWS))
+    app.cmd("capture", os.path.join(OUT, "arc-export-standard.png"))
+    spaces = kept("workspaces.json")["workspaces"]
+    check("each Space with sign-ins of its own", [w["name"] for w in spaces] == ["Work", "Home"] and not any(w.get("storage") for w in spaces), spaces)
     app.close()
 
 
@@ -5626,12 +5672,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, tab_strip_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, tab_strip_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)
