@@ -4,12 +4,13 @@
   import '@/ui/Dialog.vue';
   import { checkPin, codePath, codeSize, firstControl, trapTab } from '@/ui/passkey.js';
   import { takeKeyboard } from '@/sdk/keyboard.js';
-  import { answerPasskey, focusPage } from '@/sdk/svelte.svelte.js';
+  import { answerPasskey, focusPage, question } from '@/sdk/svelte.svelte.js';
 
   // One step of a page's passkey request (docs/passkeys.md), as Go words it: the card of a
   // page dialog of kind passkey, as PasskeyCard.vue is for the Vue shells. Its parent
   // makes a new one for each step ({#key}), so each starts with empty fields. The card
-  // stays after an answer: Go sends the next step, or takes the dialog away.
+  // stays after an answer: Go sends the next step, or takes the dialog away. Each takes no
+  // press in its first half second (sdk/question.js).
   // dialog: the dialog; active: whether its tab has the keyboard; flat: square and
   // shadowless, for a shell that draws so.
   let { dialog, active = true, flat = false } = $props();
@@ -53,7 +54,7 @@
   }
 </script>
 
-<div bind:this={card} class="ui-dialog card" class:flat class:wide={step.wide} role="alertdialog" aria-modal="true" aria-label={dialog.title} tabindex="-1" onkeydown={(e) => trapTab(card, e)}>
+<div bind:this={card} use:question={{ key: `${dialog.id}:${step.seq}` }} class="ui-dialog card" class:flat class:wide={step.wide} role="alertdialog" aria-modal="true" aria-label={dialog.title} tabindex="-1" onkeydown={(e) => trapTab(card, e)}>
   <h2 class="ui-dialog-title">{dialog.title}</h2>
   {#if dialog.message}
     <p class="says">

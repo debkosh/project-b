@@ -8,7 +8,8 @@
 //                             press answers the question too, as a sheet's backdrop.
 //
 // The half second runs from when the question has come to rest: it starts again as its slide
-// ends, as it or the window changes size, and as the window shows again. The buttons look as they always
+// ends, as it or the window changes size, but not as the person's own typing in it takes a line
+// away, and as the window shows again. The buttons look as they always
 // do. A press of the mouse or a finger that comes too early does nothing and starts the half
 // second again, so a page that has someone press fast gains nothing. Enter, Space or a screen
 // reader's press that comes too early does nothing either, but leaves the time running, and
@@ -55,10 +56,11 @@ class Guard {
     for (const type of ['animationend', 'transitionend']) this.listen(el, type, (e) => e.target === el && this.start());
     this.listen(document, 'visibilitychange', () => this.start());
     this.listen(window, 'resize', () => this.start());
+    this.typedAt = -Infinity;
     let size = '';
     this.sizes = new ResizeObserver(() => {
       const now = `${el.offsetWidth} ${el.offsetHeight}`;
-      if (now !== size) this.start();
+      if (now !== size && performance.now() - this.typedAt > 100) this.start();
       size = now;
     });
     this.sizes.observe(el);
@@ -126,6 +128,7 @@ class Guard {
   }
 
   typed(e) {
+    if (e.isTrusted && e.target.matches?.('input, textarea')) this.typedAt = performance.now();
     if (!e.isTrusted || (e.key !== 'Enter' && e.key !== ' ')) return;
     // A field in the question is typed in at once; only Enter there answers.
     if (e.key === ' ' && e.target.matches?.('input:not([type=checkbox], [type=radio]), textarea')) return;

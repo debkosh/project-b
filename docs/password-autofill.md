@@ -627,7 +627,8 @@ From the ux session's review, 2026-11-18. The pictures follow it.
   same panel as the bookmark star's ([bookmark-folders.md](bookmark-folders.md)), hanging from
   the key as that one hangs from the star: the username with a person icon, the password with
   a lock and Show. Save is the primary button on the right, Not now beside it, Never for this
-  site a quiet text button on the left. **Enter saves; Escape or a press outside closes it with
+  site a quiet text button on the left. **Enter saves, once
+  the half second is over in which nothing on it takes a press (`sdk/question.js`); Escape or a press outside closes it with
   nothing saved**, which counts as Not now. Save's words are `--on-accent`, white or the ink as
   gulal picks for the accent by APCA (the owner, 2026-11-18: "the save button is wrong", then
   "we are following gulal for color decisions"; branch `tones-apca`). On the teal frame they

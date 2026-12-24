@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { question, shell, state as go } from '@/sdk/svelte.svelte.js';
   import { answerSave, savedShown, saveTitle, savesAsUpdate, showSaved } from '@/sdk/passwords.js';
   import { pushEscape } from '@/ui/escape.js';
   // The panel's styles, .ui-password-save and its parts.
@@ -9,7 +9,8 @@
   // The offer to save a password (docs/password-autofill.md), as PasswordSavePanel.vue is
   // for the Vue shells: the username in a field the person may correct, the password as
   // dots, which Show shows as they typed it, and Save or Update, Not now, and Never for this
-  // site. Save has the focus, so Enter saves at once; Enter in the field saves too. Escape or
+  // site. Save has the focus, so Enter saves, after the first half second, in which nothing on
+  // it takes a press (sdk/question.js); Enter in the field saves too. Escape or
   // a press outside only closes it (onclose): the offer waits at the shell's key, marked
   // data-password-key, which brings it back. It is the shell's own area; the caller places it.
   let { offer, onclose, class: cls = '' } = $props();
@@ -53,6 +54,7 @@
 <form
   bind:this={root}
   use:shell
+  use:question={{ key: offer.id }}
   class="ui-password-save {cls}"
   role="dialog"
   aria-label={title}

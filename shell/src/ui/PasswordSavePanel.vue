@@ -1,13 +1,14 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { state } from '@/sdk/vue.js';
+import { state, vQuestion } from '@/sdk/vue.js';
 import { answerSave, savedShown, saveTitle, savesAsUpdate, showSaved } from '@/sdk/passwords.js';
 import { pushEscape } from './escape.js';
 
 // The offer to save a password (docs/password-autofill.md), after a sign-in went through:
 // the username, in a field the person may correct, the password as dots, which Show shows
 // as the person typed it a moment ago, and Save or Update, Not now, and Never for this site.
-// The field doesn't take the focus, Save keeps it, so Enter saves at once; Enter in the
+// The field doesn't take the focus, Save keeps it, so Enter saves, after the first half second,
+// in which nothing on it takes a press (sdk/question.js); Enter in the
 // field saves too. A name the site already has a login for (offer.usernames) is Update.
 // Escape or a press outside only closes it: the offer waits at the key in the address
 // field, which brings it back, until it is answered. It hangs from that key, as the star's panel hangs
@@ -49,7 +50,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <form ref="root" class="ui-password-save" role="dialog" :aria-label="title" @submit.prevent.stop="answer('save')">
+  <form ref="root" v-question="{ key: offer.id }" class="ui-password-save" role="dialog" :aria-label="title" @submit.prevent.stop="answer('save')">
     <h2 class="ui-password-save-head">{{ title }}</h2>
     <p class="ui-password-save-site">For <b>{{ offer.site }}</b></p>
     <label class="ui-password-save-label">

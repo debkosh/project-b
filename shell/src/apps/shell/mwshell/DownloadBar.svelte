@@ -1,6 +1,6 @@
 <script>
   import { untrack } from 'svelte';
-  import { downloadAction, send, shell } from '@/sdk/svelte.svelte.js';
+  import { downloadAction, question, send, shell } from '@/sdk/svelte.svelte.js';
   import { HOLD, holdName } from '@/ui/holdName.js';
   import { swipeAway } from '@/ui/swipeAway.js';
   import Icon from './Icon.svelte';
@@ -23,7 +23,8 @@
   // under it.
   // A running one's Pause (Resume) and Cancel, and a failed one's Retry, are 44px round icon
   // buttons in 48px targets, named by Go's word for TalkBack and when held (ui/holdName.js), so the name has
-  // the room; Open and Allow stay words.
+  // the room; Open and Allow stay words. It takes no press in its first half second, nor in the
+  // first as its file is done, when Open comes (sdk/question.js).
   let { hidden, away, onlifted = () => {} } = $props();
   const icons = { pause: 'pause', resume: 'play', start: 'play', cancel: 'square', retry: 'retry' };
 
@@ -126,7 +127,7 @@
 
 <div class="slot" class:away aria-live="polite">
   {#if said}
-    <div class="bar" bind:this={bar} use:shell role="group" aria-label="Download" use:swipeAway={{ close: dismiss, ways: ['down', 'sideways'], held }}>
+    <div class="bar" bind:this={bar} use:shell use:question={{ key: `${said.id} ${said.state}` }} role="group" aria-label="Download" use:swipeAway={{ close: dismiss, ways: ['down', 'sideways'], held }}>
       {#if said.ask}
         <span class="mark" class:failed={said.mark === 'warn'}><Icon name={said.mark} /></span>
         <span class="text">

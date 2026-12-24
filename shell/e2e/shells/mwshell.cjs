@@ -1548,7 +1548,14 @@ const H = 915;
   await fire('passkey', 'create only');
   check('a page making a passkey is asked to save it in Project B', (await until(() => ask.isVisible())) && (await ask.getAttribute('aria-label')) === 'Create a passkey' && (await ask.locator('p').first().innerText()) === 'Save a passkey for example.com in Project B?' && JSON.stringify(await texts()) === '["Cancel","Save"]', JSON.stringify(await texts()));
   await shots('passkey-save');
-  await ask.getByRole('button', { name: 'Save' }).tap();
+  // A step takes no press in its first half second (sdk/question.js), nor a new one in its place.
+  const calm = async (button) => {
+    await settle(page);
+    await until(() => ask.evaluate((el) => !el.hasAttribute('data-waiting')));
+    await button.tap();
+  };
+  const waits = () => ask.evaluate((el) => el.hasAttribute('data-waiting')).catch(() => false);
+  await calm(ask.getByRole('button', { name: 'Save' }));
   check('Save has the OS check the person, and the passkey is made', await until(async () => (await passkeys('made')).length === 1 && (await ask.count()) === 0), JSON.stringify((await regions()).passkeyAnswers));
   check('the OS was asked by the site\'s name', JSON.stringify((await regions()).personChecks.at(-1)) === '{"Reason":"save a passkey for example.com","Title":"Save your passkey","Subtitle":"example.com"}');
   await fire('passkey', 'get only');
@@ -1556,15 +1563,23 @@ const H = 915;
   check('a sign-in shows the site\'s passkeys here, a row each, with Cancel alone', (await until(() => ask.isVisible())) && (await ask.getAttribute('aria-label')) === 'Sign in to example.com' && (await mine.count()) === 1 && (await mine.first().innerText()).replace(/\s+/g, ' ') === 'Asha Rao asha@example.com' && JSON.stringify(await texts()) === '["Cancel"]', JSON.stringify(await texts()));
   check('a row is a finger\'s height', (await mine.first().boundingBox()).height >= 48);
   await shots('passkey-own');
-  await mine.first().tap();
+  await calm(mine.first());
   check('a tap on a row signs in with it', await until(async () => (await passkeys('signed')).length === 1 && (await ask.count()) === 0), JSON.stringify((await regions()).passkeyAnswers));
   await fire('personCheck', 'noScreenLock');
   await fire('passkey', 'create only user=work');
   await until(() => ask.isVisible());
-  await ask.getByRole('button', { name: 'Save' }).tap();
+  check('a passkey\'s question waits as it comes', await waits());
+  const saveAt = await ask.getByRole('button', { name: 'Save' }).boundingBox();
+  for (let i = 0; i < 4; i++) {
+    await page.touchscreen.tap(saveAt.x + saveAt.width / 2, saveAt.y + saveAt.height / 2);
+    await page.waitForTimeout(100);
+  }
+  check('taps on Save as it comes do nothing', (await ask.getAttribute('aria-label')) === 'Create a passkey' && (await waits()));
+  await calm(ask.getByRole('button', { name: 'Save' }));
   check('with no screen lock, Save says to set one, with Close alone', await until(async () => (await ask.getAttribute('aria-label').catch(() => '')) === 'Set a screen lock first' && JSON.stringify(await texts()) === '["Close"]'), JSON.stringify(await texts()));
+  check('and the step in its place waits anew', await waits());
   await shots('passkey-no-lock');
-  await ask.getByRole('button', { name: 'Close' }).tap();
+  await calm(ask.getByRole('button', { name: 'Close' }));
   check('Close ends the request', await until(async () => (await ask.count()) === 0 && (await passkeys('ownFailed')).at(-1)?.text === 'no-screen-lock'));
   await fire('personCheck', 'verified');
   await fire('signin', 'Staff only');
@@ -1598,10 +1613,10 @@ const H = 915;
   });
   const barSaid = () => w.shell().evaluate(() => window.barSaid);
   // A press on the bar reaches it once the bar has risen into place and the window routes
-  // that point to the shell: its region goes to Go, and back to the window, a moment after
+  // that point to the shell, its first half second over (sdk/question.js): its region goes to Go, and back to the window, a moment after
   // it draws. Pressed before, it goes to the page, and the bar never feels it.
   const barPressable = async (dx, dy) => {
-    await until(async () => (await dlBar.evaluate((el) => el.getAnimations().length === 0).catch(() => false)));
+    await until(async () => (await dlBar.evaluate((el) => el.getAnimations().length === 0 && !el.hasAttribute('data-waiting')).catch(() => false)));
     const b = await dlBar.boundingBox();
     await until(async () => (await regions({ x: Math.round(b.x + dx), y: Math.round(b.y + dy) })).hit === 'shell');
     return b;
@@ -1621,6 +1636,8 @@ const H = 915;
     (await dlBar.locator('.ask').textContent()) === 'Show progress in notifications?' &&
     (await dlBar.getByRole('button').count()) === 1 && (await dlBar.getByRole('button', { name: 'Allow' }).isVisible())), JSON.stringify(await barSaid()));
   await shots('download-offer');
+  // The bar takes no press in its first half second (sdk/question.js).
+  await until(() => dlBar.evaluate((el) => !el.hasAttribute('data-waiting')));
   await dlBar.getByRole('button', { name: 'Allow' }).tap();
   check('Allow asks the system, and the bar goes', await until(async () => (await regions()).notificationsAllowed === true && !(await dlBar.isVisible())), JSON.stringify((await regions()).notificationsAllowed));
   await fire('downloadsFail');
@@ -1628,6 +1645,10 @@ const H = 915;
   await fire('download', 'https://example.com/files/big.zip');
   check('a download starting says big.zip in a bar, its name alone, with no offer again', await until(async () => (await barSaid()).includes('big.zip')), JSON.stringify(await barSaid()));
   check('and once done, big.zip downloaded, with Open', await until(async () => (await barSaid()).at(-1) === 'big.zip downloaded' && (await dlBar.getByRole('button', { name: 'Open' }).isVisible())), JSON.stringify(await barSaid()));
+  const early = await dlBar.getByRole('button', { name: 'Open' }).boundingBox();
+  await page.mouse.click(early.x + early.width / 2, early.y + early.height / 2);
+  await page.waitForTimeout(100);
+  check('a press on Open as it comes does nothing', await dlBar.isVisible());
   // Where it ends once it has risen.
   const barBox = await dlBar.evaluate(async (el) => {
     await Promise.all(el.getAnimations().map((a) => a.finished));
