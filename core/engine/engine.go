@@ -1357,6 +1357,11 @@ type ContextMenu struct {
 	Selection string  `json:"selection"`
 	// Editable says the press was in a field.
 	Editable bool `json:"editable"`
+	// The frame the press was in: its address, its id as extensions know it, 0 for the page
+	// itself, and whether it is one inside the page.
+	FrameURL string `json:"frameUrl,omitempty"`
+	FrameID  int    `json:"frameId,omitempty"`
+	Subframe bool   `json:"subframe,omitempty"`
 }
 
 // HistoryEntry is one entry of a tab's session history: the address it shows and the

@@ -227,6 +227,7 @@ mock() {
     run "an extension whose update asks for more, on every desktop shell" node shell/e2e/extension-updates.cjs
     run "an extension that doesn't fully work here, on every desktop shell" node shell/e2e/extension-partly.cjs
     run "an extension the store took down, on every desktop shell" node shell/e2e/extension-marked.cjs
+    run "extensions' items in a page's menu, on every desktop shell" node shell/e2e/extension-menus.cjs
 }
 
 engine() {

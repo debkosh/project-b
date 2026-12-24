@@ -187,7 +187,10 @@ typedef enum PBEvent {
   PB_EVENT_CONTEXT_MENU = 67,           // i: tab, d: x, d: y, in the page; s: link, s: its
                                         // words, s: src, s: its medium, "image", "video",
                                         // "audio", "canvas", "file", "plugin" or "";
-                                        // s: selection, i: in a field. Answers i: 1 when
+                                        // s: selection, i: in a field; s: the address of
+                                        // the frame it was in, i: that frame's id, 0 for
+                                        // the page's own, i: in a frame inside the page.
+                                        // Answers i: 1 when
                                         // the app shows a menu of its own, 0 to leave the
                                         // press to the engine
   PB_EVENT_SCROLL_DIRECTION_CHANGED = 68,  // i: tab, i: 1 down, 0 up

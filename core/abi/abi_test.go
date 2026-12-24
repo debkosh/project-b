@@ -239,15 +239,15 @@ func TestKeysReachTheAppWithItsAnswer(t *testing.T) {
 // so.
 func TestARightClickIsTheShells(t *testing.T) {
 	e, r := listening()
-	v, ok := e.Dispatch(ContextMenu, []Value{i(2), d(10), d(20), s("https://a.test/"), s("A"), s("https://a.test/i.png"), s("image"), s("words"), i(1)})
+	v, ok := e.Dispatch(ContextMenu, []Value{i(2), d(10), d(20), s("https://a.test/"), s("A"), s("https://a.test/i.png"), s("image"), s("words"), i(1), s("https://b.test/"), i(7), i(1)})
 	if !ok || v.I != 1 {
 		t.Fatalf("answer %v %v", v, ok)
 	}
-	want := fmt.Sprintf("menu 2 %+v", engine.ContextMenu{X: 10, Y: 20, Link: "https://a.test/", LinkText: "A", Src: "https://a.test/i.png", Media: "image", Selection: "words", Editable: true})
+	want := fmt.Sprintf("menu 2 %+v", engine.ContextMenu{X: 10, Y: 20, Link: "https://a.test/", LinkText: "A", Src: "https://a.test/i.png", Media: "image", Selection: "words", Editable: true, FrameURL: "https://b.test/", FrameID: 7, Subframe: true})
 	if !reflect.DeepEqual(r.got, []string{want}) {
 		t.Fatalf("got %q, want %q", r.got, want)
 	}
-	if v, ok := e.Dispatch(ContextMenu, []Value{i(2), d(0), d(0), s(""), s(""), s(""), s(""), s("words"), i(0)}); !ok || v.I != 1 {
+	if v, ok := e.Dispatch(ContextMenu, []Value{i(2), d(0), d(0), s(""), s(""), s(""), s(""), s("words"), i(0), s(""), i(0), i(0)}); !ok || v.I != 1 {
 		t.Fatalf("a right click on text: %v %v", v, ok)
 	}
 }
@@ -259,7 +259,7 @@ func TestALongPressOnTextStaysThePlatforms(t *testing.T) {
 	t.Cleanup(func() { linksAndImagesOnly = false })
 	e, r := listening()
 	ask := func(link, src, selection string) int64 {
-		v, ok := e.Dispatch(ContextMenu, []Value{i(2), d(0), d(0), s(link), s(""), s(src), s(""), s(selection), i(0)})
+		v, ok := e.Dispatch(ContextMenu, []Value{i(2), d(0), d(0), s(link), s(""), s(src), s(""), s(selection), i(0), s(""), i(0), i(0)})
 		if !ok {
 			t.Fatal("no answer")
 		}

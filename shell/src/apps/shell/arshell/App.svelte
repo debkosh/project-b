@@ -37,8 +37,22 @@
   const pageFull = $derived((go.pageFullScreen !== 0 && go.pageFullScreen === go.active) || welcome);
 
   // Go's right-click menu, in Curve's own: its actions in Go's order, a line between
-  // groups, a Space for each workspace to open a link in.
+  // groups, a Space for each workspace to open a link in, and an extension's items under its row.
   const lines = { 'link.copy': 'keep', 'link.saveAs': 'keep', 'edit.undo': 'undo', 'edit.redo': 'undo' };
+  function item(m, a) {
+    if (a.type === 'separator') return { separator: true };
+    return {
+      label: a.title,
+      disabled: !a.enabled,
+      checked: a.type ? !!a.checked : undefined,
+      items: a.actions?.map((s) => item(m, s)),
+      action: a.id.startsWith('edit.') ? a.id : '',
+      run: () => {
+        chooseContextItem(m, a.id);
+        focusPage();
+      },
+    };
+  }
   $effect(() => {
     const m = go.contextMenu;
     if (!m) {
@@ -51,16 +65,8 @@
       const s = lines[a.id] || a.group;
       if (section && s !== section) items.push({ separator: true });
       section = s;
-      for (const one of a.actions ? a.actions.map((w) => ({ ...w, title: `Open Link in ${w.title}` })) : [a]) {
-        items.push({
-          label: one.title,
-          disabled: !one.enabled,
-          action: one.id.startsWith('edit.') ? one.id : '',
-          run: () => {
-            chooseContextItem(m, one.id);
-            focusPage();
-          },
-        });
+      for (const one of a.actions && a.group !== 'extension' ? a.actions.map((w) => ({ ...w, title: `Open Link in ${w.title}` })) : [a]) {
+        items.push(item(m, one));
       }
     }
     const at = contextMenuPoint(m);
