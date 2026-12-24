@@ -3904,7 +3904,7 @@ def talkback_says(do, wait=8):
 
 def talkback_questions():
     """With TalkBack on, what opens over the page is heard as it opens, with no swipe, in both
-    Mobile shells: a site's question in its own words, and the native shell's menu. Nothing was
+    Mobile shells: a site's question in its own words, the native shell's menu, and the group sheet's. Nothing was
     said once, so nobody who can't see the screen knew they were asked (docs/fragility.md, "A
     sheet opened in silence"). `input tap` goes round TalkBack, as a finger wouldn't."""
     if "package:com.google.android.marvin.talkback\n" not in adb("shell", "pm", "list", "packages", "com.google.android.marvin.talkback") + "\n":
@@ -3957,6 +3957,21 @@ def talkback_questions():
             heard = talkback_says(lambda: tap(at))
             shot("talkback-dialog-" + shell)
             check("%s: a page's dialog is heard with the page's own words" % name, any(" says" in t and "Go on?" in t for t in heard), str(heard))
+            talkback(False)
+            key(4)
+            # What a sheet opens over itself: the group sheet's own menu.
+            launch()
+            # Not /a, which the field completes to an /asks… visited before.
+            go(BASE + "/a?group")
+            long_press(middle(see_named("page", "to b")))
+            tap(middle(see_named("shell", "In group")))
+            tap(middle(see("shell", kind="android.widget.Button", label=lambda l: (l or "").startswith("Group "))))
+            at = middle(see_named("shell", "Group options"))
+            talkback(True)
+            time.sleep(8)
+            heard = talkback_says(lambda: tap(at))
+            shot("talkback-group-menu-" + shell)
+            check("%s: the group sheet's own menu is heard as it opens, from its first row" % name, any("Rename" in t and "group" not in t for t in heard), str(heard))
             talkback(False)
             key(4)
     finally:

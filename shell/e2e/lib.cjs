@@ -274,4 +274,22 @@ process.on('unhandledRejection', (e) => {
   process.exit(1);
 });
 
+// unheard lists the controls a person sees on top but a screen reader is not shown: those that
+// are inert, or outside the modal element that has the keyboard, as Chromium leaves out all
+// that is (docs/fragility.md, "A sheet's own menu hidden from TalkBack"). What a sheet covers is
+// not on top. Inert is taken off for the look alone, as an inert control is never at a point.
+lib.unheard = (frame, controls) => frame.evaluate((sel) => {
+  const inert = [...document.querySelectorAll('[inert]')];
+  const modal = document.activeElement?.closest('[aria-modal="true"]');
+  for (const el of inert) el.inert = false;
+  const out = [...document.querySelectorAll(sel)].filter((el) => {
+    const r = el.getBoundingClientRect();
+    const top = r.width > 0 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!top || !el.contains(top)) return false;
+    return inert.some((i) => i.contains(el)) || (modal && !modal.contains(el));
+  }).map((el) => el.getAttribute('aria-label') || el.textContent.trim().slice(0, 20) || el.tagName);
+  for (const el of inert) el.inert = true;
+  return out;
+}, controls);
+
 module.exports = lib;
