@@ -378,6 +378,13 @@ void Run(const std::string& line) {
   } else if (cmd == "resize") {
     driver::ResizeContent(TheWindow(), number(2), number(3));
     Reply(id, "ok");
+  } else if (cmd == "official") {
+    // 1 for an official build, which refuses the switches that are for tests alone.
+#if defined(OFFICIAL_BUILD)
+    Reply(id, "1");
+#else
+    Reply(id, "0");
+#endif
   } else if (cmd == "state") {
     // What the native window is now, as the OS says.
     Window* window = TheWindow();

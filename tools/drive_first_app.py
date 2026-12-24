@@ -1030,8 +1030,9 @@ def check_net_hosts():
           "; ".join(f"{h} ({e})" for h, e in sorted(found.items())))
 
 
-def run_parts(parts):
-    """Runs each part and exits with the result. A part that stops early, because the app
+def run_parts(parts, not_run=(), why=""):
+    """Runs each part and exits with the result. not_run are the names of parts this build can't
+    run, and why: the last line names them, so that nobody takes the rest for the whole. A part that stops early, because the app
     exited or a wait ran out, is one failure, and the app it left open is stopped."""
     for part in parts:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
@@ -1050,7 +1051,11 @@ def run_parts(parts):
             App.running.remove(app)
     check_app_logs()
     check_net_hosts()
-    print("\nall passed" if failures == 0 else f"\n{failures} FAILED", flush=True)
+    if not_run:
+        print(f"\nNOT RUN, {len(not_run)} part(s), {why}: {', '.join(not_run)}", flush=True)
+        print("all that ran passed" if failures == 0 else f"{failures} FAILED", flush=True)
+    else:
+        print("\nall passed" if failures == 0 else f"\n{failures} FAILED", flush=True)
     sys.exit(1 if failures else 0)
 
 
