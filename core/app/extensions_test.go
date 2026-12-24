@@ -207,7 +207,7 @@ func TestInstallAsksFirst(t *testing.T) {
 	r.beginInstall()
 
 	var v extensions.View
-	var p engine.InstallPrompt
+	var p extensions.Question
 	r.on(func() { v, p = r.m.View(), *r.m.Prompt() })
 	if p.Name != "Project B test extension" || p.Version != "1.0" || !strings.Contains(strings.Join(p.Permissions, " "), "tabs") {
 		t.Fatalf("prompt: %+v", p)
@@ -878,7 +878,7 @@ func TestExtensionsFromTheStoreAreKeptUpToDate(t *testing.T) {
 	r.until("the question to go", func() bool { return r.m.Prompt() == nil })
 	answered(false)
 	for _, yes := range []bool{false, true} {
-		var p *engine.InstallPrompt
+		var p *extensions.Question
 		r.on(func() { r.m.SetEnabled(testExtensionID, true) })
 		r.on(func() { p = r.m.Prompt() })
 		if p == nil || !p.Update || len(p.Permissions) != 1 || p.Permissions[0] != "nativeMessaging" {

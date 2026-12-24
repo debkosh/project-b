@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue';
 import { answerExtensionPrompt as answer, dismissExtensionPrompt, takeKeyboard } from '@/sdk/extensions.js';
+import CanWords from './CanWords.vue';
 import ExtensionIcon from './ExtensionIcon.vue';
 
 // The engine asking whether to install an extension, or with prompt.remove whether to
@@ -50,7 +51,7 @@ onUnmounted(() => {
     </div>
     <p class="pbx-prompt-label">Version {{ prompt.version }} also wants:</p>
     <ul class="pbx-prompt-list">
-      <li v-for="p in prompt.permissions" :key="p">{{ p }}</li>
+      <li v-for="c in prompt.can" :key="c.words"><CanWords :can="c" /></li>
     </ul>
     <div class="pbx-prompt-buttons">
       <button type="button" class="text-button" @click="answer(false)">Keep off</button>
@@ -65,13 +66,13 @@ onUnmounted(() => {
         <div class="pbx-prompt-version">Version {{ prompt.version }}</div>
       </div>
     </div>
-    <template v-if="prompt.permissions && prompt.permissions.length">
+    <template v-if="prompt.can.length">
       <p class="pbx-prompt-label">It can</p>
       <ul class="pbx-prompt-list">
-        <li v-for="p in prompt.permissions" :key="p">{{ p }}</li>
+        <li v-for="c in prompt.can" :key="c.words"><CanWords :can="c" /></li>
       </ul>
     </template>
-    <p v-else class="pbx-prompt-text">It asks for no permissions.</p>
+    <p v-else class="pbx-prompt-text">No special access</p>
     <div class="pbx-prompt-buttons">
       <button type="button" class="text-button" @click="answer(false)">Cancel</button>
       <button type="button" class="text-button primary" @click="answer(true)">Add extension</button>
@@ -127,7 +128,7 @@ onUnmounted(() => {
   font-weight: 500;
 }
 
-/* The permissions as the manifest names them, in a hairline box that scrolls past six. */
+/* What it can do, in a hairline box that scrolls past six. */
 .pbx-prompt-list {
   max-height: 168px;
   margin: 6px 0 0;

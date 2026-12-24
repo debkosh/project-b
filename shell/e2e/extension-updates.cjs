@@ -60,7 +60,8 @@ const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { m
     await settle(w.page);
     is('a version that asks for nothing new asks nothing', (await called('Extensions')) && (await dialog.count()) === 0);
 
-    release('1.2', 'nativeMessaging');
+    // Four sites, which the mock engine asks about though it had them all.
+    release('1.2', 'nativeMessaging', ...['a', 'b', 'c', 'd'].map((s) => `https://${s}.example/*`));
     await fire('update');
     is('one that asks for more calls the person from the button', await called('Extensions, 1 is waiting for you'), await button.getAttribute('aria-label'));
     is('and shows no dialog by itself', (await dialog.count()) === 0);
@@ -70,10 +71,13 @@ const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { m
     await pictures('menu');
 
     await row.click();
-    is('it asks, with only what is new', (await until(() => dialog.isVisible())) && (await dialog.locator('li').allTextContents()).join() === 'nativeMessaging' &&
+    is('it asks, with only what is new', (await until(() => dialog.isVisible())) && (await dialog.innerText()).includes("Read and change what's on a.example, b.example and 2 more sites") && (await dialog.innerText()).includes('Talk to other apps on this computer') && !(await dialog.innerText()).includes('every site') &&
       (await dialog.innerText()).includes(`"${name}" asks for more`) && (await dialog.innerText()).includes('Version 1.2 also wants:'), await dialog.innerText());
     is('Keep off has the focus, and shows it', await ringed('Keep off'));
     await pictures('dialog');
+    await dialog.getByText('and 2 more sites').click();
+    is('its line of sites opens to them all', await until(() => dialog.getByText('d.example', { exact: true }).isVisible()));
+    await pictures('dialog-sites');
     await w.page.keyboard.press('Escape');
     is('Escape answers nothing: the button still calls', (await until(async () => (await dialog.count()) === 0)) && (await called('Extensions, 1 is waiting for you')));
 
@@ -112,7 +116,7 @@ const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { m
       await item.click();
       is('Settings has the keyboard', await until(async () => !(await shellFocused())));
       await box.click();
-      is('its switch asks, and stays off meanwhile', (await until(() => dialog.isVisible())) && (await dialog.locator('li').allTextContents()).join() === 'clipboardRead' && !(await box.isChecked()));
+      is('its switch asks, and stays off meanwhile', (await until(() => dialog.isVisible())) && (await dialog.locator('li').allTextContents()).join() === 'Read what you\'ve copied' && !(await box.isChecked()));
       is('once: Settings draws no question of its own', (await s.getByRole('dialog').count()) === 0);
       const settings = (await regions()).settings;
       is('the question has the keyboard', await until(shellFocused));

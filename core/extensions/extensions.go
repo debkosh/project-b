@@ -36,10 +36,23 @@ type Button struct {
 	Pinned         bool   `json:"pinned"`
 }
 
+// Question is the engine's question as the shell shows it: Can is what its permissions let the
+// extension do, in words.
+type Question struct {
+	engine.InstallPrompt
+	Can []Can `json:"can"`
+}
+
+// Row is an installed extension as settings shows it, Can as in Question.
+type Row struct {
+	engine.Extension
+	Can []Can `json:"can"`
+}
+
 // View is everything the extension manager in settings shows.
 type View struct {
-	Installed []engine.Extension `json:"installed"`
-	Pinned    []string           `json:"pinned"`
+	Installed []Row    `json:"installed"`
+	Pinned    []string `json:"pinned"`
 	// Error is why the last install or load failed, until the next one starts.
 	Error string `json:"error"`
 }
@@ -53,7 +66,7 @@ type Manager struct {
 	list    []engine.Extension
 	actions map[string]*action
 
-	prompt *engine.InstallPrompt
+	prompt *Question
 	// over is the tab in front when prompt came: the page that asked, or Settings.
 	over engine.TabID
 	// accepted is the last install said yes to, which refused names when it then fails.
@@ -152,8 +165,12 @@ func (m *Manager) Get(id string) (engine.Extension, bool) {
 // View returns what the extension manager in settings shows.
 func (m *Manager) View() View {
 	// Lists go to the page as lists, never null.
+	rows := []Row{}
+	for _, e := range m.list {
+		rows = append(rows, Row{e, Words(slices.Concat(e.Permissions, e.Sites), false)})
+	}
 	return View{
-		Installed: append([]engine.Extension{}, m.list...),
+		Installed: rows,
 		Pinned:    append([]string{}, m.saved.Pinned...),
 		Error:     m.failure,
 	}
@@ -258,7 +275,7 @@ func (m *Manager) HandlePathChosen(path string) {
 }
 
 // Prompt is the install waiting for the user's answer, or nil.
-func (m *Manager) Prompt() *engine.InstallPrompt { return m.prompt }
+func (m *Manager) Prompt() *Question { return m.prompt }
 
 // HandlePrompt shows the engine's question, in the shell, over the window. An install an
 // import asked for was answered when the person ticked Extensions, so it goes on.
@@ -267,7 +284,7 @@ func (m *Manager) HandlePrompt(p engine.InstallPrompt) {
 		m.eng.AnswerInstallPrompt(p.ID, true)
 		return
 	}
-	m.prompt, m.over = &p, m.activeTab()
+	m.prompt, m.over = &Question{p, Words(p.Permissions, p.Update)}, m.activeTab()
 	m.changed()
 }
 
@@ -298,7 +315,7 @@ func (m *Manager) AnswerPrompt(accept bool) {
 	}
 	p := m.prompt
 	if accept && !p.Update && !p.Remove {
-		m.accepted = *p
+		m.accepted = p.InstallPrompt
 	}
 	if p.Update && !accept {
 		if m.saved.KeptOff == nil {

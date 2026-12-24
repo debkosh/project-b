@@ -16,22 +16,36 @@ namespace project_b {
 namespace {
 
 // The permissions an update may add without asking: Chrome has no warning for these
-// (chrome_permission_message_rules.cc). Any other asks, one that is new to us too.
+// (chrome_permission_message_rules.cc). Any other asks, one that is new to us too. The same
+// list as quiet in core/extensions/words.go, which a test there holds it to.
 constexpr auto kQuiet = base::MakeFixedFlatSet<std::string_view>({
     "activeTab",
     "alarms",
+    "background",
+    "contextMenus",
     "cookies",
+    "declarativeContent",
     "declarativeNetRequestWithHostAccess",
+    "devtools",
     "dns",
+    "fontSettings",
+    "gcm",
+    "identity",
     "idle",
     "offscreen",
     "power",
+    "publicSuffix",
+    "runtime",
     "scripting",
+    "search",
+    "sidePanel",
     "storage",
     "system.cpu",
     "system.display",
     "system.memory",
+    "tts",
     "unlimitedStorage",
+    "userScripts",
     "webRequest",
     "webRequestAuthProvider",
     "webRequestBlocking",
