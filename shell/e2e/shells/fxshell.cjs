@@ -207,6 +207,19 @@ const { check, fire, out, regions, settle, until } = lib;
   await tabs.first().click();
   check('and Main\'s for a tab in Main', await until(async () => (await ui.locator('.field .workspace').innerText()).trim() === 'Main'));
 
+  // Level with the Mac's window buttons, which it puts 26px down (engine/browser/window_mac.mm,
+  // "An empty unified toolbar puts the buttons 26px down"; the mock's are there too), and no
+  // taller for it. The tabs were at 24px.
+  let row = '';
+  check('the tabs are level with the window\'s buttons, in a strip 44px high', await until(async () => {
+    const s = await w.shell().evaluate(() => ({
+      height: document.querySelector('.strip').getBoundingClientRect().height,
+      middles: [...document.querySelectorAll('.strip [role=tab], .strip button[aria-label="New Tab"]')].map((e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; }),
+    }));
+    row = JSON.stringify(s);
+    return s.height === 44 && s.middles.length >= 2 && s.middles.every((y) => y === 26);
+  }), row);
+
   // Many tabs: each at least the minimum width, the strip scrolls with arrows, and the
   // active tab is scrolled into view.
   for (let i = 0; i < 20; i++) await fire('menu', 'tab.new');

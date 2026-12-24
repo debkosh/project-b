@@ -2868,10 +2868,11 @@ the item's partition list before and after the update.
   middle of the first shell's 44px row inside its 4px frame. Curve draws no frame, and its rows
   were 28px and 36px high, sized for their own icons.
 - **Seam:** a place the engine sets and each shell has to match.
+- **Found with it:** Fox's tabs at 24px, moved down in the same branch.
 - **Fix:** the curve-top-row branch. On a Mac both rows are centred 26px down, in full screen
   too, so nothing moves when the buttons go. Linux draws its own buttons in the row, and keeps
   its height.
 - **Why it was missed:** the mock has the buttons in the right place, so every picture showed
   it, but no check compared the two. The real app's captures leave the buttons out.
 - **Guard:** arshell.cjs measures the icons of both rows against 26px, in full screen and with
-  the sidebar at its narrowest too, and names the engine's line.
+  the sidebar at its narrowest too, and names the engine's line. fxshell.cjs does it for Fox.
