@@ -357,7 +357,7 @@ The extension checks are part of two of the existing groups, unless `WITHOUT=ext
   `action` APIs, on the mock engine's fake runtime), then `shell/e2e/extensions.cjs`, 42 checks: the same
   through the real UI in a browser. Its last check builds the shell without the flag and finds
   no extension UI in it.
-- `tools/test.sh app`: `tools/drive_extensions.py`, 54 checks on the real app
+- `tools/test.sh app`: `tools/drive_extensions.py`, 56 checks on the real app
   (`PB_BIN`, or `build/pb/project_b`), in new profiles, and
   one with the Extensions flag turned off, where no button shows, the store's page has no store API, and the Flags
   section's switch and Relaunch turn it on. Started with the mock store as its store, on a
@@ -368,7 +368,9 @@ The extension checks are part of two of the existing groups, unless `WITHOUT=ext
   its icon on a canvas, and the button shows it; and it takes a picture of the tab.
   Fonts Ninja, installed the same way, opens its panel on the page when its button is pressed.
   Its import part starts the app with browserdata's test home as its home and brings Chrome ·
-  Personal's extensions over through Settings' Import: both install by id with no prompt. Then, started as it ships, it opens the
+  Personal's extensions over through Settings' Import: both install by id with no prompt. Its
+  `extension_quit` part quits while a message waits for an extension whose background never started, and has to
+  end cleanly and keep a cookie set just before. Then, started as it ships, it opens the
   Chrome Web Store from the extension manager, installs uBlock Origin Lite with the real page's
   "Add to Chrome", and sees it block. It needs the network, and Google's page as it is today.
   Its first wait, 30 s for the store's tab, has run out once with the store answering; the

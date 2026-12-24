@@ -317,6 +317,7 @@ Extensions::~Extensions() {
   install_stage_tracker_.reset();
   install_tracker_.reset();
   blocklist_.reset();
+  client_->StopUsingContext();
   BrowserContextDependencyManager::GetInstance()->DestroyBrowserContextServices(
       browser_context_);
   extensions::ExtensionsBrowserClient::Set(nullptr);

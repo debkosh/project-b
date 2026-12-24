@@ -63,10 +63,12 @@ def fetch_ad(app):
 
 
 class Pages(http.server.BaseHTTPRequestHandler):
-    """A page that asks for the ad script, as a page with ads does."""
+    """A page that asks for the ad script, as a page with ads does, and at /plain one that
+    asks for nothing."""
 
     def do_GET(self):
-        body = f'<!doctype html><title>Ads</title><script src="{AD_URL}"></script>'.encode()
+        ad = "" if self.path == "/plain" else f'<script src="{AD_URL}"></script>'
+        body = f"<!doctype html><title>Ads</title>{ad}".encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.send_header("Content-Length", str(len(body)))
@@ -537,6 +539,41 @@ def internal_checks():
     app.close()
 
 
+def extension_quit_checks():
+    """An app that quits while a message still waits for an extension whose background never
+    started ends cleanly, and keeps the cookie set just before. The extension's worker throws
+    as it starts, as one that uses an API we don't have does, and its script in every page
+    opens a port to it, which then waits for good."""
+    folder = tempfile.mkdtemp(prefix="pb-never-starts-")
+    with open(os.path.join(folder, "manifest.json"), "w") as f:
+        json.dump({"manifest_version": 3, "name": "Never starts", "version": "1.0", "background": {"service_worker": "background.js"},
+                   "content_scripts": [{"matches": ["<all_urls>"], "js": ["content.js"]}]}, f)
+    with open(os.path.join(folder, "background.js"), "w") as f:
+        f.write("chrome.notAnApi.onEvent.addListener(() => {});\n")
+    with open(os.path.join(folder, "content.js"), "w") as f:
+        f.write("chrome.runtime.connect();\ndocument.documentElement.dataset.pbNeverStarts = 'asked';\n")
+
+    profile = new_profile()
+    app = App(profile)
+    open_extension_settings(app)
+    app.cmd("choose", folder)
+    settings_click(app, ".pbx-heading .text-button")
+    settings_wait(app, f"({INSTALLED}).includes('Never starts')", 30)
+    close_settings(app)
+    visit(app, PAGE + "plain")
+    app.wait("document.documentElement.dataset.pbNeverStarts==='asked'", 30, page=True)
+    app.js("(document.cookie='kept=yes;max-age=86400',1)", page=True)
+    # The page's port reaches the browser, and the cookie its store, well within this.
+    time.sleep(1)
+    app.close()
+    check("the app quits cleanly while a message waits for an extension that never started", app.proc.returncode == 0, f"exit {app.proc.returncode}")
+    app = App(profile)
+    visit(app, PAGE + "plain")
+    kept = app.js("document.cookie", page=True)
+    check("and a cookie set just before the quit is there at the next start", "kept=yes" in kept, kept)
+    app.close()
+
+
 def flag_off_checks():
     """The same build with the Extensions flag turned off: the code is there and none of it runs."""
     profile = new_profile(extensions=False)
@@ -733,7 +770,7 @@ if __name__ == "__main__":
     MOCK_STORE = [f"--apps-gallery-url={STORE}", f"--apps-gallery-download-url={STORE}/download/%s"]
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, internal_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, workspace_checks, internal_checks, extension_quit_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         run_parts([p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])])
     finally:
         store.terminate()

@@ -285,6 +285,10 @@ ExtensionsBrowserClient::ExtensionsBrowserClient(
 
 ExtensionsBrowserClient::~ExtensionsBrowserClient() = default;
 
+void ExtensionsBrowserClient::StopUsingContext() {
+  context_valid_ = false;
+}
+
 void ExtensionsBrowserClient::Init() {}
 
 bool ExtensionsBrowserClient::IsShuttingDown() {
@@ -298,7 +302,7 @@ bool ExtensionsBrowserClient::AreExtensionsDisabled(
 }
 
 bool ExtensionsBrowserClient::IsValidContext(void* context) {
-  return context == browser_context_;
+  return context_valid_ && context == browser_context_;
 }
 
 bool ExtensionsBrowserClient::IsSameContext(content::BrowserContext* first,
