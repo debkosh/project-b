@@ -567,6 +567,47 @@ def import_checks():
     app.close()
 
 
+def import_beside_a_question_checks():
+    """An import while a question of the person's own is open: the import's extensions are added
+    all the same, and the question stays, to be answered."""
+    home = tempfile.mkdtemp(prefix="pb-browsers-")
+    shutil.copytree(os.path.join(ROOT, "browserdata/testdata/home"), home, dirs_exist_ok=True)
+    real_home = os.environ["HOME"]
+    os.environ["HOME"] = home
+    try:
+        app = App(new_profile(), MOCK_STORE)
+    finally:
+        os.environ["HOME"] = real_home
+    open_settings(app)
+    settings_wait(app, "!!document.querySelector('[data-section=\"profile\"]')", 30)
+    settings_wait(app, "performance.getEntriesByType('paint').length>0", 10)
+    settings_click(app, '[data-section="profile"]')
+    settings_wait(app, "!!document.querySelector('[aria-label=\"From Chrome\"]')", 30)
+    settings_click(app, '[aria-label="From Chrome"]')
+    choice = "[...document.querySelectorAll('.ui-import-choice')].find(l=>l.textContent.includes('Extensions'))"
+    settings_wait(app, f"!!({choice})")
+    settings_click_found(app, choice)
+    # The question, in a tab of its own; Settings, behind it, is then told by its own script.
+    drive_first_app.new_tab(app, STORE + "/")
+    item = f"li[data-id={FN_ID}]"
+    app.wait(f"!!document.querySelector({json.dumps(item)})", 20, page=True)
+    drive_first_app.page_click(app, item + " button")
+    app.wait("!!document.querySelector('.pbx-prompt')", 60)
+    asked = app.js("document.querySelector('.pbx-prompt').innerText")
+    settings(app, "[...document.querySelectorAll('.ui-import-wizard button')].find(b=>b.textContent.trim()==='Bring over').click();0")
+    settings_wait(app, "(document.querySelector('[aria-label=\"From Chrome · Personal\"]')?.innerText||'').includes('2 extensions installed')", 90)
+    check("an import beside an open question adds its extensions", True)
+    now = app.js("document.querySelector('.pbx-prompt')?.innerText||''")
+    check("the person's own question is still there, unchanged", now == asked and store_name(FN_ID) in now, now)
+    answer_prompt(app)
+    app.wait(f"document.querySelector({json.dumps(item + ' .status')}).textContent==='Installed'", 60, page=True)
+    open_extension_settings(app)
+    want = sorted([TEST_NAME, UBOL_NAME, store_name(FN_ID)])
+    settings_wait(app, f"({INSTALLED}).length===3", 20)
+    check("answered yes, all three are there", sorted(settings(app, INSTALLED)) == want, settings(app, INSTALLED))
+    app.close()
+
+
 def workspace_checks():
     """Deleting Main, the profile's own storage, erases the sites' data there and leaves an
     extension's own: with it gone, the test extension's content script still runs in a page,
@@ -1885,7 +1926,7 @@ def click_store_button(app, kind):
 UNSIGNED = ["--pb-unsigned-store"]
 # The parts that install our test extension from the mock store. An official build ignores that
 # switch, so they can't run there.
-NEED_UNSIGNED = [extension_checks, import_checks, workspace_checks, internal_checks, update_checks, mark_checks]
+NEED_UNSIGNED = [extension_checks, import_checks, import_beside_a_question_checks, workspace_checks, internal_checks, update_checks, mark_checks]
 
 
 def store_switches(address):
@@ -1926,7 +1967,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, clipboard_checks, own_module_checks, user_scripts_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, import_beside_a_question_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, clipboard_checks, own_module_checks, user_scripts_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         parts = [p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])]
         app = App(new_profile())
         official = app.cmd("official") == "1"
