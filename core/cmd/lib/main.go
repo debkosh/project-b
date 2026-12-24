@@ -44,6 +44,8 @@ static inline void call_go_to_history(const PBEngineCalls* c, int64_t tab, int32
 static inline void call_reload(const PBEngineCalls* c, int64_t tab) { c->reload(tab); }
 static inline void call_reload_bypassing_cache(const PBEngineCalls* c, int64_t tab) { c->reload_bypassing_cache(tab); }
 static inline void call_stop(const PBEngineCalls* c, int64_t tab) { c->stop(tab); }
+static inline void call_set_muted(const PBEngineCalls* c, int64_t tab, int on) { c->set_muted(tab, on); }
+static inline void call_set_video_floating(const PBEngineCalls* c, int64_t tab, int on) { if (c->set_video_floating) c->set_video_floating(tab, on); }
 static inline void call_set_zoom(const PBEngineCalls* c, int64_t tab, double factor) { c->set_zoom(tab, factor); }
 static inline double call_get_zoom(const PBEngineCalls* c, int64_t tab) { return c->get_zoom(tab); }
 static inline int64_t call_duplicate_tab(const PBEngineCalls* c, int64_t tab) { return c->duplicate_tab(tab); }
@@ -513,6 +515,14 @@ func (e *nativeEngine) SetDesktopSites(byDefault bool, domains []string) {
 
 func (e *nativeEngine) SetDesktopSite(tab engine.TabID, on bool) {
 	C.call_set_desktop_site(e.calls, C.int64_t(tab), cbool(on))
+}
+
+func (e *nativeEngine) SetMuted(tab engine.TabID, on bool) {
+	C.call_set_muted(e.calls, C.int64_t(tab), cbool(on))
+}
+
+func (e *nativeEngine) SetVideoFloating(tab engine.TabID, on bool) {
+	C.call_set_video_floating(e.calls, C.int64_t(tab), cbool(on))
 }
 
 func (e *nativeEngine) CheckSecureDNS(template string) {

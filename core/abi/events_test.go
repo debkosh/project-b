@@ -172,10 +172,13 @@ func (r *adapterRecorder) FindReply(tab engine.TabID, request, matches, active i
 func (r *adapterRecorder) PageFullScreen(tab engine.TabID, on bool) {
 	r.note(fmt.Sprintf("full screen %d %v", tab, on))
 }
-func (r *adapterRecorder) Thumbnail(engine.TabID, int64)                 {}
-func (r *adapterRecorder) FolderChosen(engine.WindowID, string)          {}
-func (r *adapterRecorder) AppLink(engine.TabID, string)                  {}
-func (r *adapterRecorder) BadgeSet(engine.Badge)                         {}
+func (r *adapterRecorder) Thumbnail(engine.TabID, int64)        {}
+func (r *adapterRecorder) FolderChosen(engine.WindowID, string) {}
+func (r *adapterRecorder) AppLink(engine.TabID, string)         {}
+func (r *adapterRecorder) BadgeSet(engine.Badge)                {}
+func (r *adapterRecorder) TabSound(tab engine.TabID, s engine.Sound) {
+	r.note(fmt.Sprintf("sound %d %+v", tab, s))
+}
 func (r *adapterRecorder) SilentPushes(string)                           {}
 func (r *adapterRecorder) ManifestChanged(engine.TabID, engine.Manifest) {}
 func (r *adapterRecorder) ImageSaved(string, bool)                       {}
@@ -442,5 +445,15 @@ func TestSilentPushesCross(t *testing.T) {
 	h.Dispatch(SilentPushes, pack("https://a.test"))
 	if !reflect.DeepEqual(r.silent, []string{"https://a.test"}) {
 		t.Fatalf("heard %q", r.silent)
+	}
+}
+
+func TestTabSoundCrosses(t *testing.T) {
+	r := &adapterRecorder{}
+	h := New()
+	h.Listen(r)
+	h.Dispatch(TabSound, pack(int64(3), true, false, true))
+	if got, want := fmt.Sprint(r.got), "[sound 3 {Audible:true Muted:false Floating:true}]"; got != want {
+		t.Fatalf("got %s, want %s", got, want)
 	}
 }
