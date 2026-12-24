@@ -137,6 +137,8 @@ func (a *App) refreshMenu() {
 type App struct {
 	// onWindowFocused hears of each window coming to the front, or nil.
 	onWindowFocused func()
+	// onBegun is the extensions' background job, nil with none: it starts with the others.
+	onBegun func()
 	// menuRead is what the menu last read of the front window's active tab.
 	menuRead menuRead
 	// siteData is what each workspace's storage held when the engine last counted it, by
@@ -679,6 +681,9 @@ func (a *App) openFirst(e engine.Engine, cfg Config, first engine.WindowID, inst
 	later.Run(a.Update.Start)
 	later.Run(a.Sync.Wanted)
 	later.Run(a.Blocking.Start)
+	if a.onBegun != nil {
+		later.Run(a.onBegun)
+	}
 	later.Run(func() {
 		e.CheckPushes()
 		a.Sites.OnSitesChanged(e.CheckPushes)
