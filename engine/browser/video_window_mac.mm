@@ -15,6 +15,8 @@
 #include "content/public/browser/immersive_playback_options.h"
 #include "content/public/browser/overlay_window.h"
 #include "content/public/browser/video_picture_in_picture_window_controller.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "services/media_session/public/cpp/media_position.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/accelerated_widget_mac/accelerated_widget_mac.h"
@@ -322,10 +324,11 @@ namespace project_b {
 namespace {
 
 class VideoWindowMac : public content::VideoOverlayWindow,
+                       public content::WebContentsObserver,
                        public ui::AcceleratedWidgetMacNSView {
  public:
   explicit VideoWindowMac(content::VideoPictureInPictureWindowController* controller)
-      : controller_(controller) {
+      : content::WebContentsObserver(controller->GetWebContents()), controller_(controller) {
     panel_ = [[PBVideoPanel alloc]
         initWithContentRect:NSMakeRect(0, 0, kFirstWidth, kFirstWidth * 9 / 16)
                   styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskResizable |
@@ -347,15 +350,17 @@ class VideoWindowMac : public content::VideoOverlayWindow,
     CALayer* background = [CALayer layer];
     background.backgroundColor = NSColor.blackColor.CGColor;
     background.cornerRadius = 10;
-    background.masksToBounds = YES;
+    // The video's layers go into the view's own layer, under the buttons', before the view
+    // sizes it: the tree's layer is upside down and grows with the one it is in, and in one
+    // with no height the video hangs below the window.
+    layer_tree_ = std::make_unique<ui::DisplayCALayerTree>(background);
     view_.layer = background;
     view_.wantsLayer = YES;
+    // The view's own word for its layer's masksToBounds, off since macOS 14: without it the
+    // video and the shade over it have square corners.
+    view_.clipsToBounds = YES;
     panel_.contentView = view_;
 
-    // The video's layers go into one of their own, under the buttons'.
-    CALayer* video = [CALayer layer];
-    [background addSublayer:video];
-    layer_tree_ = std::make_unique<ui::DisplayCALayerTree>(video);
     compositor_ = std::make_unique<ui::RecyclableCompositorMac>(content::GetContextFactory());
     video_ = std::make_unique<ui::LayerSurface>();
     video_->SetName("ProjectBVideoWindow");
@@ -444,9 +449,8 @@ class VideoWindowMac : public content::VideoOverlayWindow,
   }
   void SetPlayPauseButtonVisibility(bool visible) override { play_.hidden = !visible; }
   void SetMediaMuted(bool muted) override {
-    muted_ = muted;
-    [mute_ setSymbol:muted ? @"speaker.slash" : @"speaker.wave.2"
-               label:muted ? @"Unmute" : @"Mute"];
+    video_muted_ = muted;
+    ShowMute();
   }
   void SetSurfaceId(const viz::SurfaceId& surface_id) override {
     DropSurface();
@@ -476,6 +480,9 @@ class VideoWindowMac : public content::VideoOverlayWindow,
   void SetFaviconImages(const std::vector<media_session::MediaImage>& images) override {}
   void SetPlaybackControlsVisibility(bool visible) override {}
   void SetImmersiveVideoOptions(const content::ImmersiveOptions& options) override {}
+
+  // content::WebContentsObserver:
+  void DidUpdateAudioMutingState(bool muted) override { ShowMute(); }
 
   // ui::AcceleratedWidgetMacNSView:
   void AcceleratedWidgetCALayerParamsUpdated(gfx::CALayerParams params) override {
@@ -509,7 +516,7 @@ class VideoWindowMac : public content::VideoOverlayWindow,
                 NSViewMinXMargin | NSViewMaxXMargin | NSViewMinYMargin | NSViewMaxYMargin);
     [play_ setSymbol:@"pause" label:@"Pause"];
     mute_ = Add(kButton, NSMakePoint(right, 18), NSViewMinXMargin | NSViewMaxYMargin);
-    [mute_ setSymbol:@"speaker.wave.2" label:@"Mute"];
+    ShowMute();
 
     time_ = [NSTextField labelWithString:@""];
     time_.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightMedium];
@@ -533,7 +540,7 @@ class VideoWindowMac : public content::VideoOverlayWindow,
       controller_->TogglePlayPause();
     };
     mute_.onPress = ^{
-      controller_->RequestMute(!muted_);
+      SetMute(!Muted());
     };
     line_.onSeek = ^(double played) {
       controller_->SeekTo(base::Seconds(played * line_.duration));
@@ -541,6 +548,24 @@ class VideoWindowMac : public content::VideoOverlayWindow,
     view_.onPointer = ^(BOOL inside) {
       PointerInside(inside);
     };
+  }
+
+  // The button is the tab's own mute, the one its sound mark in the shell has. A video its
+  // page muted reads as muted too, and a press lets both be heard.
+  bool Muted() const {
+    return video_muted_ || (web_contents() && web_contents()->IsAudioMuted());
+  }
+  void SetMute(bool muted) {
+    if (!muted && video_muted_) {
+      controller_->RequestMute(false);
+    }
+    if (web_contents()) {
+      web_contents()->SetAudioMuted(muted);
+    }
+  }
+  void ShowMute() {
+    [mute_ setSymbol:Muted() ? @"speaker.slash" : @"speaker.wave.2"
+               label:Muted() ? @"Unmute" : @"Mute"];
   }
 
   // The buttons fade in and out, and the time runs only while they show.
@@ -637,7 +662,7 @@ class VideoWindowMac : public content::VideoOverlayWindow,
   NSTextField* __strong time_;
   NSTimer* __strong ticks_;
   std::optional<media_session::MediaPosition> position_;
-  bool muted_ = false;
+  bool video_muted_ = false;
   bool placed_ = false;
   gfx::Size natural_size_;
   std::optional<viz::SurfaceId> surface_id_;
