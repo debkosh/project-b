@@ -907,7 +907,13 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     override fun onConfigurationChanged(config: Configuration) {
         super.onConfigurationChanged(config)
+        val was = palette
         draw()
+        // A sheet has its colours from when it opened, so an open one is made again.
+        val shown = sheets.getChildAt(sheets.childCount - 1) as? Sheet
+        if (!palette.sameAs(was) && shown != null && !shown.busy) {
+            open(sheet, again = true)
+        }
     }
 
     // MARK: Download news
@@ -966,7 +972,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // MARK: Sheets
 
     // Opens what is over the page, or closes it with "". The back key closes it first.
-    private fun open(name: String) {
+    // again: the sheet that is open already, made anew.
+    private fun open(name: String, again: Boolean = false) {
         // A site's question closed with no answer, by the back key, a tap outside or another
         // sheet: Go hears it was dismissed, so the page isn't left waiting.
         if (sheet == "ask" && name != "ask") {
@@ -980,7 +987,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         // A sheet's field with the keyboard, as the bookmark's name after its Enter: taking the
         // field away leaves the keyboard up, over nothing, with the bars aside for it.
         if (sheets.findFocus() != null) imm().hideSoftInputFromWindow(windowToken, 0)
-        sheets.removeAllViews()
+        // Made anew, it comes over the one before, which goes once a screen reader has moved to
+        // it: with neither up, the reader went to the page behind.
+        val before = if (again) sheets.getChildAt(sheets.childCount - 1) as? Sheet else null
+        for (i in sheets.childCount - 1 downTo 0) if (sheets.getChildAt(i) !== before) sheets.removeViewAt(i)
         switcher.visibility = if (name == "switcher") VISIBLE else GONE
         if (name == "switcher") workspace = activeTab()?.optString("workspace") ?: ""
         if (name.isNotEmpty()) bars(true)
@@ -995,6 +1005,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             "certificate" -> certificateSheetView()
             else -> null
         }
+        if (before != null) (made as? Sheet)?.replaces(before) ?: sheets.removeView(before)
         if (made != null) sheets.addView(made, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         backClosesNow()
         draw()
