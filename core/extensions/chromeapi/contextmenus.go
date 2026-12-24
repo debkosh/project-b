@@ -418,7 +418,8 @@ func (a *API) MenuRows(t tabs.Tab, cm engine.ContextMenu) []ExtensionRow {
 	page := cmp.Or(cm.FrameURL, t.URL)
 	var out []ExtensionRow
 	for _, e := range a.enabled() {
-		if a.menus.by[e.ID] == nil {
+		// One whose background didn't start would never hear of a choice.
+		if a.menus.by[e.ID] == nil || e.Failed {
 			continue
 		}
 		rows := a.menuOf(e).rows("", cm, page)

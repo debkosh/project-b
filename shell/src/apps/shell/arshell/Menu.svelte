@@ -8,8 +8,9 @@
   // label, items}, or {anchor, ...} to open under or over an element. Up and Down move,
   // Enter chooses, Escape closes. An
   // item with items opens a submenu beside it: after a moment under the pointer, on a press,
-  // or with Right; Left or Escape closes that alone. One with checked, true or false, is on or off.
-  // A press on a page goes to the page, not the cover, so the
+  // or with Right; Left or Escape closes that alone. One with checked, true or false, is on or off, and
+  // one with from, the name of the extension it is from, shows its icon, or its first letter,
+  // at the end. A press on a page goes to the page, not the cover, so the
   // shell losing the keyboard closes it too.
   let { menu } = $props();
   let box = $state();
@@ -114,8 +115,9 @@
       <div class="sep" role="separator"></div>
     {:else}
       {@const key = item.action ? keyLabel(go, item.action) : ''}
-      <button role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} class="item" class:open={i === open} disabled={item.disabled} aria-disabled={item.disabled ? 'true' : undefined} aria-haspopup={item.items ? 'menu' : undefined} aria-expanded={item.items ? i === open : undefined} onclick={() => choose(item, i)} onpointerenter={() => over(i)}>
+      <button role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} class="item" class:open={i === open} disabled={item.disabled} aria-disabled={item.disabled ? 'true' : undefined} aria-haspopup={item.items ? 'menu' : undefined} aria-expanded={item.items ? i === open : undefined} title={item.from} aria-label={item.from && item.from !== item.label ? `${item.label}, ${item.from}` : undefined} onclick={() => choose(item, i)} onpointerenter={() => over(i)}>
         <span>{item.label}</span>
+        {#if item.icon}<img src={item.icon} alt="" width="16" height="16" />{:else if item.from}<span class="letter" aria-hidden="true">{item.from.slice(0, 1).toUpperCase()}</span>{/if}
         {#if key}<span class="key">{key}</span>{/if}
         {#if item.items}<Icon name="chevronRight" />{/if}
         {#if item.checked}<Icon name="check" size={14} />{/if}
@@ -197,6 +199,19 @@
   .key {
     color: var(--muted);
     font-size: 12px;
+  }
+
+  .letter {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--accent-fill);
+    color: var(--on-accent);
+    font-size: 10px;
+    font-weight: 600;
   }
 
   .sep {

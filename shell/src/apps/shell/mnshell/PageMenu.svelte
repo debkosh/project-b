@@ -28,7 +28,7 @@
   const row = $derived(under?.menu === menu?.id ? menu?.actions.find((a) => a.id === under?.id) : null);
 
   const items = $derived.by(() => {
-    if (row) return [{ title: row.title, enabled: true, back: true }, ...row.actions.map((a) => (a.type === 'separator' ? { separator: true } : a))];
+    if (row) return [{ title: row.from, enabled: true, back: true }, ...row.actions.map((a) => (a.type === 'separator' ? { separator: true } : a))];
     const out = [];
     let section = '';
     for (const a of menu?.actions || []) {
@@ -53,20 +53,21 @@
     focusPage();
   }
 
-  function choose(a) {
-    if (a.back) show(null);
-    else if (a.actions) show({ menu: menu.id, id: a.id });
+  function choose(a, e) {
+    if (a.back) show(null, e);
+    else if (a.actions) show({ menu: menu.id, id: a.id }, e);
     else finish((m) => chooseContextItem(m, a.id));
   }
 
-  // The rows change in the same menu, which stays inside the window, its first with the keyboard.
+  // The rows change in the same menu, which stays inside the window. Its first has the keyboard,
+  // unless the pointer chose: then the row under it is the one lit.
   let box = $state();
-  function show(what) {
+  function show(what, e) {
     under = what;
     tick().then(() => {
       if (!box) return;
       place(box);
-      box.querySelector('[role^=menuitem]')?.focus();
+      if (!e?.detail) box.querySelector('[role^=menuitem]')?.focus();
     });
   }
   const close = () => finish(closeContextMenu);
@@ -102,8 +103,9 @@
           {#if a.separator}
             <div class="ui-menu-separator" role="separator"></div>
           {:else}
-            <button type="button" class="ui-menu-item" role={a.type ? 'menuitemcheckbox' : 'menuitem'} aria-checked={a.type ? !!a.checked : undefined} aria-haspopup={a.actions ? 'menu' : undefined} tabindex="-1" disabled={!a.enabled} onpointermove={(e) => e.currentTarget.focus()} onclick={() => choose(a)}>
+            <button type="button" class="ui-menu-item" role={a.type ? 'menuitemcheckbox' : 'menuitem'} aria-checked={a.type ? !!a.checked : undefined} aria-haspopup={a.actions ? 'menu' : undefined} tabindex="-1" disabled={!a.enabled} onpointermove={(e) => e.currentTarget.focus()} title={a.from} aria-label={a.from && a.from !== a.title ? `${a.title}, ${a.from}` : undefined} onclick={(e) => choose(a, e)}>
               <span class="ui-menu-label">{a.back ? '‹ ' : ''}{a.title}</span>
+              {#if a.icon}<img class="from" src={a.icon} alt="" width="16" height="16" />{:else if a.from}<span class="ui-menu-letter from" aria-hidden="true">{a.from.slice(0, 1).toUpperCase()}</span>{/if}
               {#if a.actions}<span class="ui-menu-key" aria-hidden="true">›</span>{:else if a.checked}<span class="ui-menu-key" aria-hidden="true">✓</span>{/if}
               {#if a.key}<span class="ui-menu-key">{a.key}</span>{/if}
             </button>
@@ -119,6 +121,10 @@
   .menu,
   .menu .ui-menu-item {
     border-radius: 0;
+  }
+
+  .from {
+    flex: none;
   }
 
   .menu {
