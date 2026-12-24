@@ -35,7 +35,11 @@ const clicks = async () => (await (await fetch(`${lib.base}/mock/extensions`)).j
     await adding.getByRole('button', { name: 'Add extension' }).click();
     await until(async () => (await adding.count()) === 0);
     await fetch(`${lib.base}/shell/send`, { method: 'POST', body: JSON.stringify({ t: 'navigate', text: 'https://menu.example/' }) });
-    await until(async () => (await regions()).active > 0);
+    await until(async () => {
+      const r = await regions();
+      const t = r.tabs.find((t) => t.id === r.active);
+      return t?.url === 'https://menu.example/' && !t.loading;
+    });
 
     const rows = w.ui.locator('[role=menu] [role^=menuitem]');
     const texts = async () => (await rows.allTextContents()).map((t) => t.replace(/[‹›✓]/g, '').trim());
