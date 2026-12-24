@@ -119,6 +119,10 @@ kbd { font: 12.5px ui-monospace, "SF Mono", Menlo, monospace; padding: 1px 6px; 
 pre { margin: 14px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--code); border: 1px solid var(--line); font: 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); overflow-x: auto; }
 pre .k { color: var(--ink); }
 
+/* Moving from Arc: the window whole, and on a phone its left half, where the tabs are */
+.moved { margin: 0; }
+.moved img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; display: block; }
+
 /* How it's built */
 .built { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 1px solid var(--line-strong); }
 .built > div { padding: 22px 22px 0 0; }
@@ -208,6 +212,7 @@ h3.sub + .lead { margin-bottom: 16px; }
   .built > div, .built > div + div { padding: 18px 0 0; border-left: 0; }
   .built > div + div { border-top: 1px solid var(--line); margin-top: 18px; }
   .caption { flex-direction: column; gap: 2px; }
+  .moved img { aspect-ratio: 4 / 5; }
   .picker { flex-wrap: wrap; }
   .picker button { padding: 7px 11px; font-size: 13.5px; }
   .linux { padding: 4px 18px; }
@@ -246,7 +251,7 @@ h3.sub + .lead { margin-bottom: 16px; }
       <div class="layer live"><div class="name">The core<small>Go · WebAssembly here</small></div><p>Decides everything that isn't drawing: tabs, history, bookmarks, settings, passwords, updates.</p><span class="state" data-live="running in this tab">runs in the live demo</span></div>
       <div class="layer stand"><div class="name">The renderer<small>Chromium · C++</small></div><p>Draws web pages. In the app it's Chromium's engine; here it's swapped for a stand-in, and the rest doesn't notice.</p><span class="state">a stand-in here</span></div>
     </div>
-    <div class="downloads">
+    <div class="downloads" id="downloads">
       <a class="dl primary" data-os="mac" href="https://github.com/debkosh/project-b/releases/download/v{{VERSION}}/Project-B-{{VERSION}}.dmg"><svg><use href="#i-apple"/></svg><span><b>Download for Mac</b><small>Apple silicon · DMG</small></span></a>
       <a class="dl" data-os="android" href="https://github.com/debkosh/project-b/releases/download/v{{VERSION}}/Project-B-{{VERSION}}.apk"><svg><use href="#i-android"/></svg><span><b>Download for Android</b><small>arm64 phones · APK</small></span></a>
       <a class="dl" data-os="linux" href="#install"><svg><use href="#i-linux"/></svg><span><b>Install on Linux</b><small>Beta · arm64 · Flatpak</small></span></a>
@@ -310,6 +315,25 @@ h3.sub + .lead { margin-bottom: 16px; }
 <span class="k">// @match</span>  https://example.com/*
 <span class="k">// ==/UserScript==</span></pre></div>
     </div>
+  </section>
+
+  <section id="arc" class="reveal">
+    <div class="head">
+      <span class="eyebrow">Moving from Arc</span>
+      <h2>Your Arc Spaces, in a browser you can shape.</h2>
+      <p class="lead">Keep your Spaces, and change the browser around them: its keys, its menus, or the whole shell. They open in Curve, with Spaces down the side and a command bar for everything. Arc is no longer available, but Project B can read the folder it left on your Mac.</p>
+      <p class="lead">On your Mac, <a href="#downloads">get Project B</a>, open it, and choose Arc when it asks which browser you come from. If you have it already, Import is in Settings, under Profile.</p>
+    </div>
+    <figure class="shapes moved">
+      <picture><source srcset="shots/arc-curve-dark.jpg" media="(prefers-color-scheme: dark)"><img src="shots/arc-curve-light.jpg" alt="Project B with the Curve shell: a Space's favourites, pinned tabs in folders and open tabs down the side" loading="lazy"></picture>
+      <figcaption class="caption"><b>Curve</b><span>Made-up Spaces and sites, brought over from an Arc folder we made.</span></figcaption>
+    </figure>
+    <div class="cards">
+      <div class="card"><h3>What comes over</h3><p>Your Spaces with their names and colours, their Favorites, pinned tabs, folders and open tabs. Bookmarks and history too, and passwords if your Mac still has Arc's key to them; macOS asks you first.</p></div>
+      <div class="card"><h3>What doesn't</h3><p>Easels, Notes, Boosts, archived tabs and Space icons. Split views come as separate tabs. You sign in to your sites again.</p></div>
+      <div class="card"><h3>If Arc's folder is gone</h3><p>The file from Arc's own Export Data works too. It holds less: every tab comes pinned, without its title, and Spaces lose their colours.</p></div>
+    </div>
+    <p class="check">Your Arc files are read on your Mac, and nothing is sent to us. Moving from Arc is new here, and we've only had files we made ourselves to try it on. If yours don't come over right, <a href="https://github.com/debkosh/project-b/issues">tell us on GitHub</a>.</p>
   </section>
 
   <section id="core" class="reveal">
