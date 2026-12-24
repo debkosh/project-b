@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -122,4 +123,73 @@ func TestArcsSpacesComeOver(t *testing.T) {
 		}
 	})
 	p.r.e.Settle()
+}
+
+// An Arc's sidebar that can't be read offers no Spaces, and says why. One that turned so
+// after it was listed ends its step with a message. Neither makes anything here. With an item
+// of an unknown kind in it instead, the rest comes, and the page hears how many stayed.
+func TestADamagedArcBringsNothing(t *testing.T) {
+	home := t.TempDir()
+	if err := os.CopyFS(home, os.DirFS("../../browserdata/testdata/arc")); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(home, "Library/Application Support/Arc/StorableSidebar.json")
+	whole, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	change := func(from, to string) []byte {
+		b := strings.Replace(string(whole), from, to, 1)
+		if b == string(whole) {
+			t.Fatalf("the made-up file has no %s", from)
+		}
+		return []byte(b)
+	}
+	// A folder of the first Space holds a row that isn't in the file.
+	part := change(`"id": "p3"`, `"id": "gone"`)
+	p := startImports(t, home)
+	p.say(`{"t":"findBrowsers"}`)
+	key := profilesOf(browserIn(t, next(t, p.got, "browsers")["browsers"].([]any), "arc"))[0]["key"].(string)
+
+	if err := os.WriteFile(file, part, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(map[string]any{"t": "import", "key": key, "what": []string{"spaces"}})
+	p.say(string(b))
+	next(t, p.got, "importStep") // doing
+	if m := next(t, p.got, "importStep"); m["state"] != "done" || m["result"] != nil || m["error"] != "We couldn't read all of Arc's sidebar, so we brought none of it" {
+		t.Errorf("the step ended %v", m)
+	}
+	next(t, p.got, "imported")
+	p.r.e.Settle()
+	p.r.e.Post(func() {
+		open := 0
+		for _, x := range p.r.a.Tabs.All() {
+			if x.Page == "" && x.URL != "" {
+				open++
+			}
+		}
+		if l := p.r.a.Workspaces.List(); len(l) != 1 || l[0].Name != "Main" || len(p.r.a.Pins.List()) != 0 || open != 0 || strings.Contains(string(p.r.a.ShellData.Get("arshell")), "example") {
+			t.Errorf("it made something: %+v, %d pins, %d tabs", l, len(p.r.a.Pins.List()), open)
+		}
+	})
+	p.r.e.Settle()
+
+	p.say(`{"t":"findBrowsers"}`)
+	c := profilesOf(browserIn(t, next(t, p.got, "browsers")["browsers"].([]any), "arc"))[0]["counts"].(map[string]any)
+	if c["spacesUnread"] != true || c["spaces"] != nil || c["pinned"] != nil {
+		t.Errorf("listed again it holds %v", c)
+	}
+
+	if err := os.WriteFile(file, change(`"easel"`, `"hologram"`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p.say(`{"t":"findBrowsers"}`)
+	c = profilesOf(browserIn(t, next(t, p.got, "browsers")["browsers"].([]any), "arc"))[0]["counts"].(map[string]any)
+	if c["leftOut"] != 2.0 || c["pinned"] != 4.0 || c["spacesUnread"] != nil {
+		t.Errorf("with an unknown kind it holds %v", c)
+	}
+	if got := string(p.bring(key, "spaces")["spaces"]); got != `{"spaces":["Home","Work"],"favorites":2,"pinned":4,"open":3,"already":0,"skipped":2}` {
+		t.Errorf("with an unknown kind it brought %s", got)
+	}
 }

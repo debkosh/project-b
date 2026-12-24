@@ -14,13 +14,22 @@ import (
 // format is undocumented; this reads what several importers agree on. Swift writes a
 // dictionary there as a flat list, a key then its value, over and over.
 
+// ErrArcSidebar is what a sidebar that isn't built as this expects returns, with nothing of
+// it: the format is undocumented, and what is wrong with one row may be wrong with them all.
+// An item of a kind this doesn't know, in one that is, is left out alone and counted. What
+// the error says of the place names nothing of the person's.
+var ErrArcSidebar = errors.New("browserdata: Arc's sidebar can't be read")
+
+func unread(where string) error { return fmt.Errorf("%w: %s", ErrArcSidebar, where) }
+
 // Sidebar is what Arc's sidebar shows for one profile. A tab is a Bookmark, as is a folder,
 // which has no URL.
 type Sidebar struct {
 	// Favorites are the icons on top, which every Space of the profile shows.
 	Favorites []Bookmark `json:"favorites"`
 	Spaces    []Space    `json:"spaces"`
-	// Skipped is how many rows aren't web pages: Easels, Notes and Arc's own pages.
+	// Skipped is how many items stay in Arc: Easels, Notes, Arc's own pages, tabs with no web
+	// address, and any kind this doesn't know, with what is in it.
 	Skipped int `json:"skipped"`
 }
 
@@ -40,14 +49,9 @@ type arcItem struct {
 	ID       string   `json:"id"`
 	Title    string   `json:"title"` // the name the person gave it, or a folder's
 	Children []string `json:"childrenIds"`
-	Data     struct {
-		Tab *struct {
-			URL   string `json:"savedURL"`
-			Title string `json:"savedTitle"`
-		} `json:"tab"`
-		List      *struct{} `json:"list"`
-		SplitView *struct{} `json:"splitView"`
-	} `json:"data"`
+	// Data has one key, its kind: "tab", "list" for a folder, "splitView", "itemContainer",
+	// "easel" and others.
+	Data map[string]json.RawMessage `json:"data"`
 }
 
 // arcProfile is whose a Space or a set of Favorites is: the default profile's, or the one
@@ -122,8 +126,8 @@ func (c arcColor) hex() string {
 	return fmt.Sprintf("#%02x%02x%02x", part(c.Red), part(c.Green), part(c.Blue))
 }
 
-// Sidebar is what Arc's sidebar holds for this profile. A browser that isn't Arc, and an
-// Arc with no sidebar file, has an empty one.
+// Sidebar is what Arc's sidebar holds for this profile, all of it or an error. A browser
+// that isn't Arc, and an Arc with no sidebar file, has an empty one.
 func (p Profile) Sidebar() (Sidebar, error) {
 	if p.Browser != "arc" {
 		return Sidebar{}, nil
@@ -145,8 +149,11 @@ func arcSidebar(b []byte, dir string) (Sidebar, error) {
 			Containers []json.RawMessage `json:"containers"`
 		} `json:"sidebar"`
 	}
-	if err := json.Unmarshal(b, &f); err != nil {
-		return Sidebar{}, fmt.Errorf("browserdata: Arc's sidebar: %w", err)
+	if json.Unmarshal(b, &f) != nil {
+		return Sidebar{}, unread("the file")
+	}
+	if len(f.Sidebar.Containers)%2 != 0 {
+		return Sidebar{}, unread("its containers")
 	}
 	// The containers are keyed: "global" is the sidebar, the rest Little Arc windows'.
 	for key, value := range pairs(f.Sidebar.Containers) {
@@ -161,10 +168,11 @@ func arcSidebar(b []byte, dir string) (Sidebar, error) {
 			Spaces  []json.RawMessage `json:"spaces"`
 			TopApps []json.RawMessage `json:"topAppsContainerIDs"`
 		}
-		if err := json.Unmarshal(value, &c); err != nil {
-			return Sidebar{}, fmt.Errorf("browserdata: Arc's sidebar: %w", err)
+		if json.Unmarshal(value, &c) != nil || len(c.Items)%2 != 0 || len(c.Spaces)%2 != 0 || len(c.TopApps)%2 != 0 ||
+			c.Items == nil || c.Spaces == nil || c.TopApps == nil {
+			return Sidebar{}, unread("its lists")
 		}
-		r := arcReader{items: map[string]arcItem{}}
+		r := arcReader{items: map[string]arcItem{}, taken: map[string]bool{}}
 		for _, raw := range pairs(c.Items) {
 			var it arcItem
 			if json.Unmarshal(raw, &it) == nil {
@@ -174,76 +182,142 @@ func arcSidebar(b []byte, dir string) (Sidebar, error) {
 		var s Sidebar
 		for owner, id := range pairs(c.TopApps) {
 			var p arcProfile
-			if json.Unmarshal(owner, &p) == nil && p.dir() == dir {
+			if json.Unmarshal(owner, &p) != nil {
+				return Sidebar{}, unread("whose Favorites are")
+			}
+			if p.dir() == dir {
 				s.Favorites = append(s.Favorites, Tabs(r.rows(text(id)))...)
 			}
 		}
 		for _, raw := range pairs(c.Spaces) {
 			var a arcSpace
-			if json.Unmarshal(raw, &a) != nil || a.Profile.dir() != dir {
+			if json.Unmarshal(raw, &a) != nil {
+				return Sidebar{}, unread("a Space")
+			}
+			if a.Profile.dir() != dir {
 				continue
 			}
 			sp := Space{ID: a.ID, Name: strings.TrimSpace(a.Title), Emoji: a.Custom.Icon.Emoji, Color: a.color()}
 			if sp.Name == "" {
 				sp.Name = fmt.Sprintf("Space %d", len(s.Spaces)+1)
 			}
+			held := false
 			for role, id := range pairs(a.Containers) {
 				switch text(role) {
 				case "pinned":
-					sp.Pinned = r.rows(text(id))
+					sp.Pinned, held = r.rows(text(id)), true
 				case "unpinned":
-					sp.Open = r.rows(text(id))
+					sp.Open, held = r.rows(text(id)), true
 				}
 			}
+			if !held {
+				return Sidebar{}, unread("where a Space's tabs are")
+			}
 			s.Spaces = append(s.Spaces, sp)
+		}
+		if r.tabs > 0 && r.addressed == 0 {
+			r.unread = "the tabs' addresses"
+		}
+		if r.unread != "" {
+			return Sidebar{}, unread(r.unread)
 		}
 		s.Skipped = r.skipped
 		return s, nil
 	}
-	return Sidebar{}, errors.New("browserdata: Arc's sidebar: no sidebar in it")
+	return Sidebar{}, unread("no sidebar in it")
 }
 
 type arcReader struct {
 	items   map[string]arcItem
+	taken   map[string]bool
 	skipped int
+	unread  string // what couldn't be read, or ""
+	// How many tabs there are, and how many have an address, of any sort: none at all means
+	// Arc keeps them elsewhere.
+	tabs, addressed int
+}
+
+// take takes the item id out, once: ok is false for one taken already, and for one that
+// isn't there or couldn't be read, which unread then says.
+func (r *arcReader) take(id string) (it arcItem, ok bool) {
+	if r.taken[id] {
+		return it, false
+	}
+	if it, ok = r.items[id]; !ok {
+		r.unread = "a row"
+	}
+	r.taken[id] = true
+	return it, ok
 }
 
 // rows are the rows of a folder or container, in the order Arc shows them. Each is taken
 // out as it is read, so none comes twice and a loop ends. A split's tabs come one after
 // another in its place; a folder with nothing to bring is left out.
 func (r *arcReader) rows(id string) []Bookmark {
-	parent := r.items[id]
-	delete(r.items, id)
+	parent, _ := r.take(id)
+	return r.children(parent)
+}
+
+func (r *arcReader) children(parent arcItem) []Bookmark {
+	if parent.Children == nil {
+		r.unread = "what is in a row"
+	}
 	var out []Bookmark
 	for _, c := range parent.Children {
-		it, ok := r.items[c]
+		it, ok := r.take(c)
 		if !ok {
 			continue
 		}
+		tab, isTab := it.Data["tab"]
+		_, isFolder := it.Data["list"]
+		_, isSplit := it.Data["splitView"]
 		switch {
-		case it.Data.Tab != nil:
-			delete(r.items, c)
-			if !web(it.Data.Tab.URL) {
+		case isTab:
+			var t struct {
+				URL   json.RawMessage `json:"savedURL"`
+				Title string          `json:"savedTitle"`
+			}
+			if json.Unmarshal(tab, &t) != nil {
+				r.unread = "a tab"
+				continue
+			}
+			r.tabs++
+			url := text(t.URL)
+			if url != "" {
+				r.addressed++
+			}
+			if !web(url) {
 				r.skipped++
 				continue
 			}
 			title := it.Title
 			if title == "" {
-				title = it.Data.Tab.Title
+				title = t.Title
 			}
-			out = append(out, Bookmark{Title: title, URL: it.Data.Tab.URL})
-		case it.Data.List != nil:
-			if in := r.rows(c); len(in) > 0 {
+			out = append(out, Bookmark{Title: title, URL: url})
+		case isFolder:
+			if in := r.children(it); len(in) > 0 {
 				out = append(out, Bookmark{Title: it.Title, Children: in})
 			}
-		case it.Data.SplitView != nil:
-			out = append(out, r.rows(c)...)
+		case isSplit:
+			out = append(out, r.children(it)...)
+		case len(it.Data) == 0:
+			r.unread = "what kind a row is"
 		default:
-			delete(r.items, c)
-			r.skipped++
+			r.leave(it)
 		}
 	}
 	return out
+}
+
+// leave leaves out an item of a kind that doesn't come over, and what is in it.
+func (r *arcReader) leave(it arcItem) {
+	r.skipped++
+	for _, c := range it.Children {
+		if in, ok := r.take(c); ok {
+			r.leave(in)
+		}
+	}
 }
 
 // Tabs are the tabs in rows and in their folders, in order, in no folder.

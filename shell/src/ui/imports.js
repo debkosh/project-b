@@ -6,8 +6,9 @@ import { reactive } from 'vue';
 //
 // browsers: null until Go has looked, then each {id, name, locked, profiles: [{key, name,
 //   counts: {bookmarks, folders, pages, passwords, extensions, spaces, favorites, pinned,
-//   open}, primaryPassword, keychainAsks, keychains}]}; spaces are the names of Arc's, the
-//   last three how many it has in them all; keychainAsks says the system asks before its
+//   open, leftOut, spacesUnread}, primaryPassword, keychainAsks, keychains}]}; spaces are the names of Arc's, the
+//   three after them how many it has in them all, leftOut how many items stay in Arc, and
+//   spacesUnread says Arc's sidebar couldn't be read, so no Spaces are offered; keychainAsks says the system asks before its
 //   passwords can be read; keychains are a folder-known browser's Safe Storage items to choose
 //   its passwords' key from, when its folder doesn't say which. A locked one, Safari's
 //   until the app has Full Disk Access, has nothing counted.
@@ -78,6 +79,7 @@ export function choicesOf(p, platform = 'mac') {
     spaces: c.spaces?.length && [
       `${listed(c.spaces)}, in ${c.spaces.length === 1 ? 'its colour' : 'their colours'}`,
       [c.favorites && plural(c.favorites, 'Favorite', 'Favorites'), c.pinned && plural(c.pinned, 'pinned tab', 'pinned tabs'), c.open && plural(c.open, 'open tab', 'open tabs')].filter(Boolean).join(' · '),
+      c.leftOut && `${plural(c.leftOut, 'item', 'items')} can't come over`,
     ].filter(Boolean),
     bookmarks: c.bookmarks && [plural(c.bookmarks, 'bookmark', 'bookmarks')],
     history: c.pages && [plural(c.pages, 'page', 'pages')],
@@ -132,7 +134,7 @@ export function stepLines(kind, step, ended = false, platform = 'mac') {
       lines.push({ text: `${plural(r.spaces.length, 'Space', 'Spaces')}: ${listed(r.spaces)}`, note: note.filter(Boolean).join(' · '), state: 'done' });
     } else lines.push({ text: 'No Spaces', state: 'done' });
     if (r?.open) lines.push({ text: plural(r.open, 'open tab', 'open tabs'), note: r.open === 1 ? 'It loads when you open it' : 'Each loads when you open it', state: 'done' });
-    if (r?.skipped) lines.push({ text: "Easels, notes and Arc's own pages can't come over", state: 'done', left: true, last: true });
+    if (r?.skipped) lines.push({ text: `${plural(r.skipped, 'item', 'items')} left in Arc`, note: "Such as easels, notes and Arc's own pages", state: 'done', left: true, last: true });
   } else if (kind === 'bookmarks') {
     if (r?.bookmarks) {
       lines.push({

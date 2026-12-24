@@ -153,6 +153,9 @@ type shownProfile struct {
 	Keychains       []string           `json:"keychains,omitempty"`
 }
 
+// errSpacesUnread is what the page says when Arc's sidebar can't be read.
+var errSpacesUnread = errors.New("We couldn't read all of Arc's sidebar, so we brought none of it")
+
 // The kinds of things an import brings, in the order it brings them.
 var importSteps = []string{"spaces", "bookmarks", "history", "passwords", "extensions"}
 
@@ -494,9 +497,16 @@ func (im *importer) bring(key string, what []string, primaryPassword, keychain s
 		switch s {
 		case "spaces":
 			read(p.Sidebar, func(sb browserdata.Sidebar, err error) {
-				if alive() {
-					done(im.addSpaces(filepath.Base(p.Dir), sb), err)
+				if !alive() {
+					return
 				}
+				// The reader gives nothing of a sidebar that isn't built as it expects.
+				if err != nil {
+					timeline.Warnf("imports: spaces: %v", err)
+					done(nil, errSpacesUnread)
+					return
+				}
+				done(im.addSpaces(filepath.Base(p.Dir), sb), nil)
 			}, im.e)
 		case "bookmarks":
 			read(p.Bookmarks, func(bs []browserdata.Bookmark, err error) {

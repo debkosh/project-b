@@ -74,7 +74,9 @@ for _, b := range browserdata.Find(home) {        // the browsers with a profile
   name, emoji, colour, pinned tabs in their folders, and open tabs. Arc keeps them in
   `StorableSidebar.json`, beside `User Data`, one file for all its profiles, in a format it
   never documented: this reads what other importers agree on, and has not met a real Arc's
-  file. Easels, Notes and Arc's own pages are left out and counted (`Skipped`).
+  file. Easels, Notes, Arc's own pages, a tab with no web address and any kind it doesn't know are
+  left out and counted (`Skipped`). A file that isn't built as it expects gives
+  `ErrArcSidebar` and nothing of it.
 - History is web pages alone (http and https), not hidden, visited at least once.
 - Firefox's tags, separators and saved searches (`place:`) aren't bookmarks.
 - SQLite needs macOS or Linux; elsewhere (Android, the browser demo) they return
