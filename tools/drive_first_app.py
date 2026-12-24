@@ -333,8 +333,9 @@ class Pages(http.server.BaseHTTPRequestHandler):
             "/popups": b'<!doctype html><title>Popups</title><button id=tap style="width:200px;height:80px" onclick="window.open(\'/popped-tapped\')">Open</button><script>setTimeout(()=>window.open("/popped-untapped"),300)</script>',
             # The same again, by a path of its own: a page is found by its whole path, query and all.
             "/popups-again": b'<!doctype html><title>Popups</title><script>setTimeout(()=>window.open("/popped-untapped"),300)</script>',
-            # A page with unsaved work: its beforeunload asks before it goes, once clicked.
-            "/unsaved": b'<!doctype html><title>Leave</title><body style="height:100vh;margin:0" onbeforeunload="event.preventDefault()" onclick="document.title=\'clicked\'">',
+            # A page with unsaved work: its beforeunload asks before it goes, once clicked. Its words
+            # are what page_click waits to see painted.
+            "/unsaved": b'<!doctype html><title>Leave</title><body style="height:100vh;margin:0" onbeforeunload="event.preventDefault()" onclick="document.title=\'clicked\'">Unsaved work',
             # A copy button, as sites make them: a click writes to the clipboard.
             # A sign-in (docs/password-autofill.md): an email and a password in a form, text
             # beside them to press on, and what the page's own world can see of the form
