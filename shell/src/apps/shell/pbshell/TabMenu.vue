@@ -36,7 +36,9 @@ const onTab = (t, msg) => () => {
 const items = computed(() => {
   const p = pin.value;
   if (p?.isFolder) return folderChoices(p);
-  if (p) return [{ label: 'Open', run: () => openPin(p.id) }, ...choices(p), { separator: true }, { label: 'Unpin', icon: icons.pin, run: () => unpin(p.id) }];
+  // A pin's name and folder are the sidebar's: the strip draws no folders, and names nothing.
+  const inSidebar = state.prefs.tabLayout !== 'horizontal';
+  if (p) return [{ label: 'Open', run: () => openPin(p.id) }, ...(inSidebar ? choices(p) : []), { separator: true }, { label: 'Unpin', icon: icons.pin, run: () => unpin(p.id) }];
   const t = tab.value;
   if (!t) return [];
   const own = t.pin && state.pins.find((x) => x.id === t.pin);
@@ -47,8 +49,7 @@ const items = computed(() => {
   const others = state.tabs.filter((x) => x.id !== t.id && (view.workspace === null || x.workspace === view.workspace));
   const out = [
     { label: 'Duplicate Tab', icon: icons.duplicate, key: keyLabel('tab.duplicate'), run: onTab(t, { t: 'run', text: 'tab.duplicate' }) },
-    // A pinned tab's name and folder are the sidebar's: the strip draws no folders.
-    ...(own && state.prefs.tabLayout !== 'horizontal' ? choices(own) : []),
+    ...(own && inSidebar ? choices(own) : []),
     // Go pins a web tab with an address: not a tab of ours, nor one with nothing in it yet.
     t.pin
       ? { label: 'Unpin Tab', icon: icons.pin, key: keyLabel('tab.pin'), run: () => unpin(t.pin) }
