@@ -79,7 +79,9 @@ class Pages(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         ad = "" if self.path.split("?")[0] == "/plain" else f'<script src="{AD_URL}"></script>'
-        body = f"<!doctype html><title>Ads</title>{ad}".encode()
+        if self.path.split("?")[0] == "/german":
+            ad = "<p>Der Zug nach Hamburg hat heute leider eine Stunde Verspätung, weil es in der Nacht stark geschneit hat. Die Reisenden warten am Bahnhof und trinken einen heißen Kaffee.</p>" * 3
+        body = f"<!doctype html><meta charset=utf-8><title>Ads</title>{ad}".encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.send_header("Content-Length", str(len(body)))
@@ -1154,7 +1156,8 @@ document.hasFocus() ? run() : addEventListener('focus', run, { once: true });
 def own_module_checks():
     """chrome.extension, which Dark Reader and Tampermonkey start with, chrome.runtime.getContexts
     with a page of the extension's in a tab, and action.setIcon with a path from the script's own
-    folder, as Dark Reader gives, and with a whole address, as React Developer Tools does."""
+    folder, as Dark Reader gives, and with a whole address, as React Developer Tools does. And
+    chrome.tabs.detectLanguage, which Google Translate asks before it shows its button."""
     folder = tempfile.mkdtemp(prefix="pb-module-")
     os.makedirs(os.path.join(folder, "background"))
     os.makedirs(os.path.join(folder, "icons"))
@@ -1200,6 +1203,15 @@ chrome.runtime.onMessage.addListener((m, s, answer) => { (async () => ({
     check("chrome.extension says it may read files, being loaded unpacked, and sees no private window", (worker.get("files"), worker.get("private"), worker.get("incognito")) == (True, False, False), said)
     check("getViews finds its popup, and there is no background page", (said.get("tabs"), said.get("popups"), "background" in said) == (0, 1, False), said)
     address = json.loads(app.cmd("evalpopup", "location.href"))
+    app.cmd("key", "escape")
+    visit(app, PAGE + "german")
+    open_popup(app)
+    deadline, lang = time.time() + 20, None
+    while lang != "de" and time.time() < deadline:
+        app.cmd("evalpopup", "chrome.tabs.detectLanguage().then(l=>document.body.dataset.lang=l,e=>document.body.dataset.lang=e.message);0")
+        time.sleep(0.5)
+        lang = json.loads(app.cmd("evalpopup", "document.body.dataset.lang||''") or '""')
+    check("a page's language is told as the app detects it", lang == "de", lang)
     app.cmd("key", "escape")
     visit(app, address)
     app.wait("!!document.body.dataset.said", 20, page=True)

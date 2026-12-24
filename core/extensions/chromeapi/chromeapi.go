@@ -63,6 +63,8 @@ type API struct {
 	ext     *extensions.Manager
 	// downloads starts downloads (downloads.go), nil until SetDownloader.
 	downloads Downloader
+	// languageOf is a tab's page's language, "" while it isn't known (language.go).
+	languageOf func(engine.TabID) string
 	// menus are the extensions' items in a page's menu (contextmenus.go).
 	menus menus
 

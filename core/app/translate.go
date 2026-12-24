@@ -34,6 +34,8 @@ type translator struct {
 	m *translate.Manager
 	// system is the system's language, as core/translate names it.
 	system string
+	// languages are the tabs' pages', as detected, whatever is offered (tabs.detectLanguage).
+	languages map[engine.TabID]string
 	// frames are each tab's frames whose script is ready, for their document.
 	frames map[engine.TabID][]engine.FormFrame
 	// downloading is the tabs waiting on each language's download.
@@ -57,7 +59,7 @@ func (a *App) startTranslate(e engine.Engine, cfg Config) {
 	if s.Platform == "" && runtime.GOOS == "android" {
 		s.Platform = "android"
 	}
-	t := &translator{a: a, e: e, m: translate.New(s), frames: map[engine.TabID][]engine.FormFrame{},
+	t := &translator{a: a, e: e, m: translate.New(s), languages: map[engine.TabID]string{}, frames: map[engine.TabID][]engine.FormFrame{},
 		downloading: map[string][]engine.TabID{}, cancel: map[string]context.CancelFunc{}}
 	for _, l := range cfg.Languages {
 		if c := translate.Canonical(l); c != "" {
@@ -70,7 +72,12 @@ func (a *App) startTranslate(e engine.Engine, cfg Config) {
 	}
 	a.Translate, a.translator = t.m, t
 	e.SetPageScript(engine.PageTranslate, page.Script)
-	a.Tabs.OnClosed(func(tab tabs.Tab) { delete(t.frames, tab.ID) })
+	a.Tabs.OnClosed(func(tab tabs.Tab) { delete(t.frames, tab.ID); delete(t.languages, tab.ID) })
+	a.Tabs.OnNavigationFinished(func(tab tabs.Tab) {
+		if tab.NewPage {
+			delete(t.languages, tab.ID)
+		}
+	})
 	a.Shell.AddPart(shell.Part{Snapshot: t.snapshot, Handle: t.handle})
 	a.Settings.AddPart(settings.Part{
 		Snapshot: func(into map[string]any) { into["translate"] = t.shown() },
@@ -179,6 +186,7 @@ func (t *translator) ready(from engine.FormFrame, declared, sample string) {
 		return
 	}
 	lang := t.m.Detect(sample, declared)
+	t.languages[from.Tab] = lang
 	p := t.a.Prefs.All()
 	if lang == "" || t.reads(p, lang) || !t.known(lang) {
 		t.a.Tabs.SetTranslation(from.Tab, nil)
