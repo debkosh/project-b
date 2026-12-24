@@ -57,6 +57,7 @@
 #include "extensions/browser/install/crx_install_error.h"
 #include "extensions/browser/install_tracker.h"
 #include "extensions/browser/install_verifier.h"
+#include "extensions/browser/load_error_reporter.h"
 #include "extensions/browser/permissions/permissions_updater.h"
 #include "extensions/browser/permissions_manager.h"
 #include "extensions/browser/shared_module_service.h"
@@ -292,6 +293,9 @@ Extensions::Extensions(content::BrowserContext* browser_context)
       extensions::ExtensionPrefs::Get(browser_context), browser_context);
   shared_modules_ =
       extensions::SharedModuleServiceFactory::Create(browser_context);
+  // Chromium's installers report every install and load that fails to this, and end the app
+  // when it was never made. Quiet: Settings says it, with the reason the installer gives.
+  extensions::LoadErrorReporter::Init(/*enable_noisy_errors=*/false);
   extensions::ExtensionSystem* system =
       extensions::ExtensionSystem::Get(browser_context);
   system->InitForRegularProfile(true);
@@ -473,7 +477,10 @@ void Extensions::OnPackageInstalled(
     InstallDone(path, installer->extension()->id(), std::string(), false);
     return;
   }
+  // An error of the unpacker's, such as a damaged package's, has no detail to ask for.
   const bool cancelled =
+      error->type() !=
+          extensions::CrxInstallErrorType::SANDBOXED_UNPACKER_FAILURE &&
       error->detail() == extensions::CrxInstallErrorDetail::USER_CANCELED;
   InstallDone(path, std::string(),
               cancelled ? std::string() : base::UTF16ToUTF8(error->message()),

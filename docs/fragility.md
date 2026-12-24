@@ -2558,3 +2558,23 @@ the item's partition list before and after the update.
   that anything lies over New Tab; the design guide's rule on layers was not checked against it.
 - **Guard:** arshell-tabs.cjs opens a pinned tab's menu, a tab's and the Space's across New Tab
   and clicks the item there; a press on New Tab beside a menu only closes it.
+
+## The app ended when an extension couldn't be added, 2026-12-24
+
+- **Seen:** the first real-app run of a package made wrong on purpose: the app ended with
+  "Check failed: instance_. Init() was never called" from load_error_reporter.cc. So did Load
+  unpacked on a folder with no extension in it.
+- **Cause:** Chromium's installers report every install and load that fails to
+  `LoadErrorReporter`, which Chrome makes in `ChromeExtensionSystem`. Our own extension system
+  stands in for that one, and never made it. Cancel at the question takes another way. Behind
+  it was a second, in a build with DCHECKs: `Extensions::OnPackageInstalled` asked every error for
+  its detail, which one from the unpacker, a damaged package's, doesn't have.
+- **Seam:** what Chrome's own classes set up for //extensions, which nothing asks of ours until
+  the code that needs it runs.
+- **Fix:** `Extensions` makes the reporter before anything can be installed, and asks an error for
+  its detail only when it has one.
+- **Missed:** every real-app check added an extension that was good, and the mock engine's failed
+  install is Go's own, so Settings' line for it had only been seen there. It mattered less while
+  extensions were off by default.
+- **Guard:** drive_extensions.py's `extension` part adds a package cut short and a folder with no
+  extension, and Settings has to say so each time.

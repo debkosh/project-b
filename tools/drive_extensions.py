@@ -263,6 +263,20 @@ def extension_checks():
     settings_wait(app, f"({INSTALLED}).filter(n=>n==={json.dumps(TEST_NAME)}).length===2", 30)
     check("Load unpacked adds the folder's extension beside the packaged one", True)
 
+    # Adding one that can't be added, both ways: Settings says so, and the app runs on. A
+    # package's end is cut off, and a folder has no extension in it.
+    bad = tempfile.mkdtemp(prefix="pb-bad-")
+    package = os.path.join(bad, "cut-short.crx")
+    with open(os.path.join(STORE_DIR, "crx", TEST_ID + "_1.0.crx"), "rb") as whole, open(package, "wb") as f:
+        f.write(whole.read()[:-1000])
+    for what, path, button in [("a damaged package", package, ".pbx-heading .text-button:last-child"), ("a folder with no extension", bad, "#pbx-load-unpacked")]:
+        app.cmd("choose", path)
+        settings_click(app, button)
+        settings_wait(app, "!!document.querySelector('[role=alert] .pbx-error')", 30)
+        check(f"{what} isn't added, and Settings says so", len(settings(app, INSTALLED)) == 3, settings(app, INSTALLED))
+        settings_click(app, "[role=alert] button")
+        settings_wait(app, "!document.querySelector('[role=alert]')", 10)
+
     close_settings(app)
 
     # The content script runs in a page, talks to its service worker, and the worker

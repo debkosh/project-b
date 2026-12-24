@@ -125,6 +125,8 @@ would not run, without each of these, so each exists with nothing behind it:
 
 - a registry for the schemes an extension handles, which tells macOS nothing;
 - a blocklist with no list, an install tracker and an install stage tracker (`extensions.cc`);
+- the reporter its installers tell of each failure, without which the first one ends the app
+  (`extensions.cc`);
 - a policy client that allows everything, and a hold on the profile that holds nothing
   (`extensions_browser_client.cc`).
 
