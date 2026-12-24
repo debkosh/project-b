@@ -9,6 +9,7 @@
   import PageDialog from './PageDialog.svelte';
   import PageNotice from './PageNotice.svelte';
   import Prompt from './Prompt.svelte';
+  import { splitHandle } from '@/ui/splitHandle.js';
 
   // The pages: the active tab as a card inset in the frame, or the tabs of its split where
   // @/sdk/splits.js places them, 8px apart, the active one ringed in the accent; a press in a pane's page makes
@@ -94,6 +95,7 @@
         {#if id === go.active}<FindBar bind:this={find} />{/if}
         <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
         <span class="ring"></span>
+        {#if cards.length > 1}<div use:splitHandle={id}></div>{/if}
       </div>
     {/each}
     </div>

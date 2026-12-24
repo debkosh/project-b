@@ -2,7 +2,7 @@
 
 Status, 2026-12-23: Go's model, its messages and the session are built, and Curve and Standard
 draw splits from it (`shell/src/sdk/splits.js`), each split one row in their lists of tabs. The
-engine's resize is written, not yet run. The handle on a page and the drag are not built.
+engine's resize is written, not yet run. The handle on a page is written; the drag is not built.
 
 The owner, 2026-12-23: "We should be able to drag a tab into another to plit it.. in standard
 and curve both... Can since we can easily support multiple splits we should do that too".
@@ -141,6 +141,12 @@ rows need care: an open empty folder's "Empty" row has neither, and a drop on it
 folder; a closed folder's active tab still shows under it, and may be in a folder deeper down,
 so a drop beside it goes by the pin's own folder, not by the row above. These come with the
 branch `pin-folders`.
+
+**The handle** (ux's picture 5) comes up where the pointer rests on the middle of a page's top
+edge: a card to drag the page by, Take Out of Split and Close Tab. The page gets every pointer
+event over it, so the shell can't see the pointer near that edge; it keeps a strip there, 92 by 6
+pixels, which is all the page loses, and the card's own room while it is open
+(`shell/src/ui/splitHandle.js`, the same in both shells).
 
 **Without a drag**, a tab's menu makes and ends splits: Open in Split puts it beside the active
 page, right of it, or under it where it is too narrow, and isn't there with no room; Take Out of

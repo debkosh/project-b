@@ -12,6 +12,7 @@ import CommandBox from './CommandBox.vue';
 import NewTabSections from '@/ui/NewTabSections.vue';
 import { activeTab, isNewTab, send, state } from '@/sdk/vue.js';
 import { gap } from './splits.js';
+import { vSplitHandle } from '@/ui/splitHandle.js';
 import { dragDivider, grabDivider, place, shownRoot, sizeSplit, splitOf } from '@/sdk/splits.js';
 
 // What the window shows: the active tab's page, or its split's (docs/split-view.md), gap
@@ -79,6 +80,7 @@ const blank = (p) => p.tab !== state.active && isNewTab(p.page);
         <div v-else v-page="p.tab" class="page-view"></div>
         <PageNotice v-if="p.page.notice" v-shell :tab="p.page" />
         <span v-if="panes.length > 1 && p.tab === state.active" class="ring"></span>
+        <div v-if="panes.length > 1" v-split-handle="p.tab"></div>
       </div>
       <div class="over" :style="here">
         <FindBar />
