@@ -141,6 +141,7 @@
         <button class="words" onclick={() => answerExtensionPrompt(false)}>{p.update ? 'Keep off' : 'Cancel'}</button>
         <button class="words primary" onclick={() => answerExtensionPrompt(true)}>{p.update ? 'Allow' : p.remove ? 'Remove' : 'Add extension'}</button>
       </div>
+        {#if p.file}<p class="file">From a file, not from the store</p>{/if}
     </dialog>
   </div>
 {:else if extensions?.refused}
@@ -381,3 +382,7 @@
     background: var(--accent-tint);
   }
 </style>
+  .file {
+    color: var(--text);
+  }
+

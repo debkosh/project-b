@@ -64,6 +64,7 @@ onUnmounted(() => {
       <div>
         <h2 class="pbx-prompt-title">Add "{{ prompt.name }}"?</h2>
         <div class="pbx-prompt-version">Version {{ prompt.version }}</div>
+        <div v-if="prompt.file">From a file, not from the store</div>
       </div>
     </div>
     <template v-if="prompt.can.length">
