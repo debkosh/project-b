@@ -6073,6 +6073,91 @@ def unsafe_in_native():
         clear_data()
 
 
+# A page with a site of the malware test list in a frame, straight and in a frame's frame, beside
+# one no list names; and a link to a file of the listed site's.
+_FRAME = "<iframe width=320 height=180 src='http://%s.%s/%s'></iframe>"
+PAGES["/listed-frames"] = "<title>Frames</title><p style='font-size:32px'>the page around them<br>" + _FRAME % ("malware", LISTED, "framed") + _FRAME % ("plain", LISTED, "frame-in-frame") + _FRAME % ("plain", LISTED, "framed")
+PAGES["/frame-in-frame"] = "<title>Inner</title>" + _FRAME % ("malware", LISTED, "nested")
+PAGES["/framed"] = PAGES["/nested"] = "<title>Framed</title><p style='font-size:32px'>a page in a frame"
+PAGES["/listed-file"] = "<title>File</title><a href='http://malware.%s/listed-file.txt' style='font-size:40px'>The listed file</a>" % LISTED
+
+
+def red_above_the_toolbar(picture=""):
+    """How many pixels are in the warning's red, light's or dark's lighter one, over the page's foot, where the download bar
+    shows, on the screen now or in a picture of it."""
+    from PIL import Image
+    if picture:
+        im = Image.open(picture).convert("RGB")
+    else:
+        raw = adb_run(["exec-out", "screencap"], timeout=60, capture_output=True).stdout
+        size = int.from_bytes(raw[0:4], "little"), int.from_bytes(raw[4:8], "little")
+        im = Image.frombytes("RGBA", size, raw[16:16 + size[0] * size[1] * 4]).convert("RGB")
+    foot = im.crop((0, int(im.height * 0.84), im.width, int(im.height * 0.92)))
+    return sum(n for n, (r, g, b) in foot.getcolors(1 << 24) if r > 180 and r - g > 80 and r - b > 80)
+
+
+def listed_frames():
+    """A site the malware test list names, inside a page and as a file's, with our test lists on,
+    in both Mobile shells: stopped in a frame and in a frame's frame before it is asked, with our
+    notice in its place, while the page around it and an unlisted frame load; Download on a link to
+    its file stops too, the Downloads page saying so. The web shell's site sheet says
+    how many frames were stopped."""
+    clear_data()
+    bad, plain = "malware.%s" % LISTED, "plain.%s" % LISTED
+    # Android's own question at the first download would cover the bar.
+    adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
+    asked = lambda host: sorted(s for s in seen if s.startswith(host + "/") and "favicon" not in s)
+    try:
+        adb("shell", "settings", "put", "global", "http_proxy", "127.0.0.1:%d" % PORT)
+        profile_file("prefs.json", TEST_LISTS)
+        for shell in ("mwshell", "mkshell"):
+            use_shell(shell)
+            launch()
+            lists_ready(TEST_UNITS, 180)
+            del seen[:]
+            go("http://%s/listed-frames" % plain)
+            notice = until(lambda: find("page", text=lambda t: bool(t) and "Project B stopped it from loading here" in t), 15)
+            unlisted = until(lambda: plain + "/framed" in seen and plain + "/frame-in-frame" in seen, 10)
+            time.sleep(2)
+            shot("listed-frames-" + shell)
+            words = shown_words("page")
+            check(shell + ": %s isn't asked for in a frame, nor in a frame's frame, and our notice is in its place" % bad,
+                  not asked(bad) and notice is not None and (bad + " may harm your device") in words, "asked %s; the page says %s" % (asked(bad), words[:300]))
+            check(shell + ": the page around it and the unlisted frame load", unlisted and "the page around them" in words and "a page in a frame" in words, words[:300])
+            check(shell + ": the tab itself has no warning", named("shell", "Open anyway") is None, shown_words("shell")[:200])
+            if shell == "mwshell":
+                tap(middle(see("shell", label=lambda label: (label or "").endswith("Site settings"))))
+                counted = until(lambda: "Stopped 2 dangerous frames" in shown_words("shell") and bad in shown_words("shell"), 10)
+                shot("listed-frames-site-sheet")
+                check("the site's sheet says two dangerous frames were stopped, and whose", counted, shown_words("shell")[:400])
+                key(4)
+
+            del seen[:]
+            go("http://%s/listed-file" % plain)
+            long_press(middle(see_named("page", "The listed file")))
+            tap(middle(see_named("shell", "Download")))
+            # The bar shows for two seconds, as long as a reading of the screen takes, so its red
+            # mark is looked for in pictures. The second shell's press is the same file again,
+            # refused in the row the first one made, and must say so too.
+            until(lambda: red_above_the_toolbar() > 40, 4)
+            shot("listed-file-bar-" + shell)
+            red = red_above_the_toolbar("%s/listed-file-bar-%s.png" % (OUT, shell))
+            check(shell + ": the bar says the download was stopped, a red mark over the page's foot", red > 40, "%d red pixels" % red)
+            check(shell + ": nothing of it is in the phone's Downloads", "listed-file" not in adb("shell", "ls", "/sdcard/Download/"))
+            menu("Downloads")
+            listed = until(lambda: find("page", text=lambda t: bool(t) and ("Stopped: %s may harm your device" % bad) in t), 15)
+            shot("listed-file-downloads-" + shell)
+            check(shell + ": the Downloads page says it was stopped, and why", listed is not None, shown_words("page")[:300])
+    except TimeoutError:
+        STOPPED["listed_frames"] = keep_evidence("stopped-listed-frames", "listed_frames")
+        raise
+    finally:
+        adb("shell", "settings", "put", "global", "http_proxy", ":0")
+        adb("shell", "cmd", "statusbar", "collapse")
+        use_shell("")
+        clear_data()
+
+
 def test_lists_on_the_phone():
     profile_file("prefs.json", TEST_LISTS)
     launch()
@@ -7750,7 +7835,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, question_wait, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
