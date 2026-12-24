@@ -34,6 +34,9 @@ kept simple. Nothing of Arc's name, icons or assets is used.
   Go's `tab.pin`, in a tab's menu too. Closing a pinned tab closes it and keeps the pin,
   which shows as a row in full ink, a place whether open or not, until a press opens it; its
   menu and its Unpin button remove it. A pinned tab is in no split.
+- **A tab, pin or Favorite with no icon has its site's first letter,** from the address as in the
+  standard shell, so a site has one letter whatever its page is called. An empty tab and our own
+  pages have their name's.
 - **Pinned tabs go in folders,** and folders in folders, with a plain folder icon and 20px in
   for each level, 8 past the third. A pin's menu has Rename, New Folder with This and Move to
   Folder; a folder's Rename, New Folder Inside and Remove Folder. A new one is named in place.
