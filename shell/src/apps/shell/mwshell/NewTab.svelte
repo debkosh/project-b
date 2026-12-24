@@ -619,6 +619,11 @@
   .path > span:last-child {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* An open folder's name stands out from the steps above it. Bookmarks alone is a heading
+     like Frequently visited, and has none. */
+  .path > .sep + span {
     color: var(--text);
   }
 
