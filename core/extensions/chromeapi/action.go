@@ -138,10 +138,10 @@ func init() {
 	}
 }
 
-// Clicked tells an extension its button was pressed, with the tab that was showing; over
+// Clicked tells an extension its button was pressed, with the tab it was over; over
 // one of our tabs, which it doesn't see, it hears nothing.
-func (a *API) Clicked(id string) {
-	t, ok := a.get(a.tabs.ActiveID())
+func (a *API) Clicked(id string, tab engine.TabID) {
+	t, ok := a.get(tab)
 	if !ok {
 		return
 	}

@@ -92,7 +92,7 @@ type Manager struct {
 
 	activeTab func() engine.TabID
 	onChanged []func()
-	onClicked func(id string)
+	onClicked func(id string, tab engine.TabID)
 
 	// queue is the extensions an import installs from the store, one at a time, the
 	// first being installed; each ends with done.
@@ -157,7 +157,7 @@ func New(eng engine.Extensions, dir string, activeTab func() engine.TabID) *Mana
 func (m *Manager) OnChanged(f func()) { m.onChanged = append(m.onChanged, f) }
 
 // OnClicked subscribes to a click on a button that has no popup to open.
-func (m *Manager) OnClicked(f func(id string)) { m.onClicked = f }
+func (m *Manager) OnClicked(f func(id string, tab engine.TabID)) { m.onClicked = f }
 
 func (m *Manager) changed() {
 	for _, f := range m.onChanged {

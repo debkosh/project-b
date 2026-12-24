@@ -170,7 +170,7 @@ func TestAPressLetsAnExtensionSeeTheTab(t *testing.T) {
 		t.Fatalf("before a press it sees %q", got)
 	}
 	for _, id := range []string{asks, never} {
-		r.on(func() { r.m.Click(1, id, engine.Rect{}) })
+		r.on(func() { r.m.Click(1, r.a.Tabs.ActiveIn(1), id, engine.Rect{}) })
 	}
 	if got := urls(asks); got != "https://news.test/ other:" {
 		t.Errorf("after a press on its button it sees %q", got)
@@ -251,6 +251,34 @@ func TestAnExtensionAsksForMoreWhileItRuns(t *testing.T) {
 	r.on(func() {
 		if b, _ := json.Marshal(r.m.View()); !strings.Contains(string(b), "See and change your bookmarks") {
 			t.Errorf("Settings doesn't say it can: %s", b)
+		}
+	})
+}
+
+// A press on a button is over the tab its own window shows, whichever window came to the front last.
+func TestAPressIsOverItsOwnWindowsTab(t *testing.T) {
+	r := startExtensions(t, t.TempDir())
+	defer r.stop()
+	id := r.loadAsking("Asks", `["activeTab"]`, `[]`)
+	r.visit("https://news.test/")
+	r.show(1)
+	var here, there engine.TabID
+	r.on(func() {
+		here = r.a.Tabs.ActiveIn(1)
+		w, _ := r.a.NewWindow("")
+		r.a.Tabs.Navigate(w, "https://bank.test/")
+		there = r.a.Tabs.ActiveIn(w)
+		r.a.Tabs.Focus(w)
+	})
+	r.until("the other window's page", func() bool {
+		u, _ := r.a.Tabs.Get(there)
+		return u.URL == "https://bank.test/"
+	})
+	r.shell(`{"t":"extensionClick","extension":"` + id + `","rect":{}}`)
+	r.e.Settle()
+	r.on(func() {
+		if !r.x.SeesPressedTab(id, here, "https://news.test/") || r.x.SeesPressedTab(id, there, "https://bank.test/") {
+			t.Error("the press was over the other window's tab")
 		}
 	})
 }

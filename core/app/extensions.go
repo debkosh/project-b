@@ -184,7 +184,7 @@ func extensionsShellPart(a *App, m *extensions.Manager, buttons func() map[strin
 			json.Unmarshal(msg, &c)
 			switch t {
 			case "extensionClick":
-				m.Click(w, c.ID, c.Rect)
+				m.Click(w, a.Tabs.ActiveIn(w), c.ID, c.Rect)
 			case "extensionAnswerPrompt":
 				m.Answer(c.Question, c.On)
 			case "extensionDismissPrompt":
