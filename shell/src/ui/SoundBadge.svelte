@@ -38,14 +38,9 @@
     height: 11px;
   }
 
-  /* narrow: only where the tab has no room for the button (SoundMark). */
+  /* narrow: hidden until the tab has no room for the button (SoundMark), at a width of the
+     shell's own, as its paddings are: the title keeps 40px beside an icon and the button. */
   .sound-badge.narrow {
     display: none;
-  }
-
-  @container tab (max-width: 78px) {
-    .sound-badge.narrow {
-      display: grid;
-    }
   }
 </style>

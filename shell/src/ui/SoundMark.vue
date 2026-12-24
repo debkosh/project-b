@@ -59,12 +59,4 @@ const kind = computed(() => soundOf(props.tab));
   outline: none;
   box-shadow: var(--focus-ring);
 }
-
-/* In a tab too narrow for a second button, one under about 96px with its padding, the
-   badge on the icon stands for it. The tab names itself a container, tab. */
-@container tab (max-width: 78px) {
-  .sound-mark {
-    display: none;
-  }
-}
 </style>

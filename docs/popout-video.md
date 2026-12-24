@@ -50,8 +50,10 @@ as the orchestrator passed on. The other shells, a split's row and the phone are
 same day.
 
 - **Sound mark:** before the close button, 16px in a 24px press area; muted is the same speaker
-  without its waves, one slash across it. A pinned or very narrow tab keeps its icon, with the
-  speaker as a 12px badge on it, which is no button: the tab's menu mutes it.
+  without its waves, one slash across it. A pinned or narrow tab keeps its icon, with the
+  speaker as a 12px badge on it, which is no button: the tab's menu mutes it. Narrow is where the
+  title would have less than 40px beside an icon and the button: under 128px in Standard, 140 in
+  Firefox-like. With no icon the badge stands in its place, 16px.
 - **A split's row:** a named page has the mark after its name, and a press mutes that page alone.
   Where its part of the row is under 96px wide, in any shell, it has the badge instead, as a page
   shown as an icon has. The badge hangs over the icon's corner; with five pages or more it stays

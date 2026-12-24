@@ -4,13 +4,14 @@ import { soundOf } from '@/sdk/sound.js';
 import { soundPaths } from './soundPaths.js';
 
 // A tab's sound on its icon, where there is no room for the mark's button (SoundMark).
-const props = defineProps({ tab: { type: Object, required: true }, narrow: Boolean, inside: Boolean });
+const props = defineProps({ tab: { type: Object, required: true }, narrow: Boolean, inside: Boolean, alone: Boolean });
+const size = computed(() => (props.alone ? 16 : props.inside ? 10 : 12));
 const kind = computed(() => soundOf(props.tab));
 </script>
 
 <template>
-  <span v-if="kind" class="sound-badge" :class="{ narrow, inside }" role="img" :aria-label="kind === 'muted' ? 'Muted' : 'Playing sound'">
-    <svg :width="inside ? 10 : 12" :height="inside ? 10 : 12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="soundPaths[kind]" /></svg>
+  <span v-if="kind" class="sound-badge" :class="{ narrow, inside, alone }" role="img" :aria-label="kind === 'muted' ? 'Muted' : 'Playing sound'">
+    <svg :width="size" :height="size" viewBox="0 0 16 16" fill="none" stroke="currentColor" :stroke-width="alone ? 1.5 : 1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="soundPaths[kind]" /></svg>
   </span>
 </template>
 
@@ -38,14 +39,19 @@ const kind = computed(() => soundOf(props.tab));
   height: 11px;
 }
 
-/* narrow: only where the tab has no room for the button (SoundMark). */
-.sound-badge.narrow {
-  display: none;
+/* alone: with no icon to sit on, it stands where one would, as large as the mark. */
+.sound-badge.alone {
+  position: static;
+  width: 16px;
+  height: 16px;
+  background: none;
+  color: inherit;
+  opacity: 0.85;
 }
 
-@container tab (max-width: 78px) {
-  .sound-badge.narrow {
-    display: grid;
-  }
+/* narrow: hidden until the tab has no room for the button (SoundMark), at a width of the
+   shell's own, as its paddings are: the title keeps 40px beside an icon and the button. */
+.sound-badge.narrow {
+  display: none;
 }
 </style>

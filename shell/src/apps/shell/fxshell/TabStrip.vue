@@ -167,6 +167,18 @@ watch(() => state.tabs.length, measure, { flush: 'post' });
   cursor: default;
 }
 
+/* A tab under 140px, 124 inside its padding: with the button and the close button, its title
+   would have less than 40px, so the badge stands for it. */
+@container tab (width < 124px) {
+  .tab :deep(.sound-mark) {
+    display: none;
+  }
+
+  .tab :deep(.sound-badge.narrow) {
+    display: grid;
+  }
+}
+
 .tab:hover:not(.active) {
   background: var(--frame-hover);
 }

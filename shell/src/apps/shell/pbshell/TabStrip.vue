@@ -94,7 +94,7 @@ function wheel(e) {
       @drop="drop"
       @dragend="dragEnd"
     >
-      <span v-if="it.tab.favicon || soundOf(it.tab)" class="icon" :class="{ 'only-badge': !it.tab.favicon }"><img v-if="it.tab.favicon" :src="it.tab.favicon" alt="" width="16" height="16" /><SoundBadge :tab="it.tab" narrow /></span>
+      <span v-if="it.tab.favicon || soundOf(it.tab)" class="icon" :class="{ 'only-badge': !it.tab.favicon }"><img v-if="it.tab.favicon" :src="it.tab.favicon" alt="" width="16" height="16" /><SoundBadge :tab="it.tab" narrow :alone="!it.tab.favicon" /></span>
       <span class="title">{{ tabLabel(it.tab) }}</span>
       <span v-if="waiting(it.tab)" class="waiting" role="img" aria-label="Waiting for an answer" title="Waiting for an answer"></span>
       <span v-else-if="workspaceOf(it.tab)" class="workspace" role="img" :aria-label="`In ${workspaceOf(it.tab).name}`" :title="workspaceOf(it.tab).name" :style="{ background: paint(workspaceOf(it.tab).color) }"></span>
@@ -169,9 +169,19 @@ function wheel(e) {
   display: none;
 }
 
-@container tab (max-width: 78px) {
+/* A tab under 128px, 108 inside its padding: with the button, a title beside an icon would
+   have less than 40px, so the badge stands for it. */
+@container tab (width < 108px) {
   .icon.only-badge {
     display: block;
+  }
+
+  .tab :deep(.sound-mark) {
+    display: none;
+  }
+
+  .tab :deep(.sound-badge.narrow) {
+    display: grid;
   }
 }
 

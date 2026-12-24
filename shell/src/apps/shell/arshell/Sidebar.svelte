@@ -236,6 +236,17 @@
     container: tab / inline-size;
   }
 
+  /* A part of a split's row under 96px has the badge for the button. */
+  @container tab (width < 88px) {
+    .part :global(.sound-mark) {
+      display: none;
+    }
+
+    .part :global(.sound-badge.narrow) {
+      display: grid;
+    }
+  }
+
   .sidebar {
     flex: none;
     display: flex;
