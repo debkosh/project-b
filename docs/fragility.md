@@ -2594,6 +2594,20 @@ the item's partition list before and after the update.
 - **Guard:** arshell-tabs.cjs opens a pinned tab's menu, a tab's and the Space's across New Tab
   and clicks the item there; a press on New Tab beside a menu only closes it.
 
+## An extension's question left out sites it reaches, 2026-12-24
+
+- **Seen:** by reading, while putting permissions into words: an extension that runs scripts in
+  every page and names no site under `host_permissions` was added with "It asks for no
+  permissions".
+- **Cause:** the engine sent the manifest's `permissions` and `host_permissions` as written.
+  The sites of `content_scripts` are neither, though a script there reads and changes the page.
+- **Seam:** what the manifest says and what Chromium grants for it.
+- **Fix:** `AppendSites` lists Chromium's own `effective_hosts()` for the question and for
+  Settings. It is a list apart (`Extension.Sites`): `Hosts` decides whether an extension may
+  read tabs' addresses, and the sites of scripts don't give that.
+- **Missed:** the test extension and the store's ones we use name every site both ways.
+- **Guard:** drive_extensions.py adds one with scripts alone, and Settings has to name its site.
+
 ## An extension's question was drawn twice over Settings, 2026-12-24
 
 - **Seen:** a picture of Settings, Install package…: the same question twice, the shell's over

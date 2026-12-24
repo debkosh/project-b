@@ -115,8 +115,8 @@ function remove() {
             </dd>
             <dt>Site access</dt>
             <dd>
-              <ul v-if="e.hosts && e.hosts.length">
-                <li v-for="h in e.hosts" :key="h">{{ h }}</li>
+              <ul v-if="e.sites && e.sites.length">
+                <li v-for="h in e.sites" :key="h">{{ h }}</li>
               </ul>
               <template v-else>None</template>
             </dd>
