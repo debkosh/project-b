@@ -11,7 +11,6 @@ import (
 	"projectb/extensions"
 	"projectb/extensions/chromeapi"
 	"projectb/flags"
-	"projectb/later"
 	"projectb/links"
 	"projectb/settings"
 	"projectb/shell"
@@ -85,7 +84,7 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 	m.OnChanged(func() { a.Settings.Send(map[string]any{"t": "extensions", "extensions": m.View()}) })
 	a.imports.store = importStore{m}
 	a.Settings.AddPart(extensionsSettingsPart(a, m))
-	later.Run(func() { m.StartUpdates(e.Post) })
+	a.onBegun = func() { m.StartUpdates(e.Post) }
 }
 
 // harmfulPatience is how long the question about an extension the store took down as harmful
