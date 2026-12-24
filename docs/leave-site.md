@@ -7,7 +7,14 @@ owner hasn't seen it.
 
 Closing one tab asks its page, and one with unsaved work shows "Leave site?". Closing a window, a
 group or a workspace, and quitting, ask nothing: the work is gone. A download still running when
-the app quits comes back as failed. Read in the code, not yet seen in the app.
+the app quits comes back as failed.
+
+Seen in the Mac app on 2026-12-24 (0.3.18-dev.202612241324, a macOS VM, real keys and clicks), with
+text typed in a page that says it has unsaved work. Cmd+W on the tab asked. The window's red
+button, Cmd+Q and Quit in the menu each ended the app with no question, with that tab in front or
+behind another, and the red button closed one of two windows the same way. Opened again after
+Cmd+Q, the page was back and its text wasn't. Groups, workspaces, downloads, a relaunch and Linux
+are read in the code only.
 
 ## What it does
 
