@@ -41,11 +41,19 @@ case $PLATFORMS in "mac android" | mac | android) ;; *) echo "PB_PLATFORMS is ma
 on() { case " $PLATFORMS " in *" $1 "*) return 0 ;; esac; return 1; }
 cd "$ROOT"
 [ -z "$(git status --porcelain)" ] || { echo "uncommitted changes; a release is what is committed"; exit 1; }
+# A fix of the Stable alone, PB_HOTFIX=1 tools/release.sh: branch stable-<VERSION>, cut from the
+# Stable's tag with the fix on it, as main holds more by then. Only stable is pointed at it: the
+# Dev builds hold the fix and more, so a copy on Dev is offered nothing (docs/releasing.md).
+FROM=main
+if [ "${PB_HOTFIX:-}" = 1 ]; then
+  [ "$CHANNEL" = stable ] || { echo "PB_HOTFIX is a Stable release's"; exit 2; }
+  FROM=stable-$(tr -d '[:space:]' < VERSION)
+fi
 # A release is main as pushed: other sessions' checkouts or resets here would publish whatever
 # they left, so refuse anything else.
-[ "$(git branch --show-current)" = main ] || { echo "the checkout is not on main ($(git rev-parse --short HEAD)); a release is main"; exit 1; }
-git fetch -q origin main
-[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "main is not origin/main; push the bump first, or fast-forward to origin/main"; exit 1; }
+[ "$(git branch --show-current)" = "$FROM" ] || { echo "the checkout is not on $FROM ($(git rev-parse --short HEAD)); a release is $FROM"; exit 1; }
+git fetch -q origin "$FROM"
+[ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$FROM")" ] || { echo "$FROM is not origin/$FROM; push the bump first, or fast-forward to origin/$FROM"; exit 1; }
 # Before the 20 minutes of tests: a Dev build is the version and commit its gate ran.
 if [ "$CHANNEL" = dev ] && { [ -z "${PB_APP_VERSION:-}" ] || [ "${PB_GATED_COMMIT:-}" != "$(git rev-parse HEAD)" ]; }; then
   echo "a Dev build needs PB_APP_VERSION and PB_GATED_COMMIT (main, $(git rev-parse --short HEAD)) from the gate that ran it: see the top of this file"; exit 1
@@ -263,6 +271,9 @@ cp "$NOTES" "$DIST/release-notes.md"
 cp "$DIST/Project-B-$VERSION.dmg" "$DIST/Project-B.dmg"
 cp "$DIST/Project-B-$VERSION.apk" "$DIST/Project-B.apk"
 
+# Where Dev points now, which a fix of the Stable leaves alone: read before anything goes out.
+DEV_NOW=$(gh release download "$CHANNELS" --repo "$REPO" --pattern releases.json -O - | python3 -c 'import json,sys; print(json.load(sys.stdin)["channels"].get("dev", ""))')
+[ "$FROM" = main ] || [ -n "$DEV_NOW" ] || { echo "RESULT=failed the manifest names no Dev build; nothing was published"; exit 1; }
 echo "=== $(date '+%F %T') publish $TAG"
 git tag -a "$TAG" -m "Project B $VERSION"
 git push origin "$TAG"
@@ -279,11 +290,17 @@ amarit publish -github "$REPO" -tag "$CHANNELS" -version "$VERSION" -version-cod
 # build sorts below its Stable (0.3.9-dev.* < 0.3.9), so a copy on Dev was never offered 0.3.9.
 # The last Dev build keeps its files, as after a Dev build's own publish; the next Dev build is
 # 0.3.10-dev.*, its notes since this tag.
-amarit publish -github "$REPO" -tag "$CHANNELS" -version "$VERSION" -version-code "$CODE" -channel dev \
-  -dist "$DIST" -out "$DIST/releases.json"
+if [ "$FROM" = main ]; then
+  amarit publish -github "$REPO" -tag "$CHANNELS" -version "$VERSION" -version-code "$CODE" -channel dev \
+    -dist "$DIST" -out "$DIST/releases.json"
+  dev=$VERSION
+else
+  dev=$DEV_NOW
+fi
 channels=$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1]))["channels"]; print(c.get("stable", ""), c.get("dev", ""))' "$DIST/releases.json")
-[ "$channels" = "$VERSION $VERSION" ] || { echo "RESULT=failed the manifest's channels are $channels, not stable and dev both at $VERSION"; exit 1; }
+[ "$channels" = "$VERSION $dev" ] || { echo "RESULT=failed the manifest's channels are $channels, not stable at $VERSION and dev at $dev"; exit 1; }
 gh release upload "$TAG" "$DIST/releases.json" --repo "$REPO" --clobber
 gh release upload "$CHANNELS" "$DIST/notes-$VERSION.md" --repo "$REPO" --clobber
-prune_dev_files
+# No new Dev build came, so none goes.
+[ "$FROM" != main ] || prune_dev_files
 echo "RESULT=ok $TAG"
