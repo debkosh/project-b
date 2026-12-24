@@ -520,5 +520,6 @@ func (a *API) MenuChosen(id, item string, tab engine.TabID, cm engine.ContextMen
 		info["checked"] = x.Checked
 		a.saveMenus()
 	}
-	a.dispatch(id, "contextMenus.onClicked", info, a.tabFor(e, t))
+	a.eng.PressExtension(id, tab)
+	a.dispatchPress(tab, id, "contextMenus.onClicked", info, a.tabFor(e, t))
 }
