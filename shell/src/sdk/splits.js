@@ -4,9 +4,7 @@
 // DOM here, so every shell draws from the same places in its own look.
 
 import { send } from './channel.js';
-
-// No pane is made narrower or shorter than these, in pixels.
-export const smallest = { row: 240, column: 160 };
+import { smallest } from './splitBoxes.js';
 
 // tabsOf is the tabs of a node's panes, left to right and top to bottom.
 export const tabsOf = (node) => (node.parts ? node.parts.flatMap(tabsOf) : [node.tab]);
