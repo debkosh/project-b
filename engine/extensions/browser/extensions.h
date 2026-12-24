@@ -127,6 +127,7 @@ class Extensions : public extensions::ExtensionRegistryObserver,
   void AskToInstall(
       const extensions::Extension* extension,
       const std::string& icon,
+      bool from_file,
       extensions::ExtensionInstallPromptClient::DoneCallback done);
   // A store page's Remove button asks the same way: Go shows "Remove?" and done runs
   // with the answer.

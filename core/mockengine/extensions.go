@@ -172,7 +172,7 @@ func (e *Engine) ask(in install, permissions []string) {
 	e.extensions.prompts[e.extensions.nextID] = in
 	e.extensions.listener.ExtensionInstallPrompt(engine.InstallPrompt{
 		ID: e.extensions.nextID, Extension: in.ext.ID, Name: in.ext.Name, Version: in.ext.Version, Icon: in.ext.Icon,
-		Permissions: permissions, Update: in.allow,
+		Permissions: permissions, Update: in.allow, File: !in.store && !in.allow,
 	})
 }
 

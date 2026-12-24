@@ -124,6 +124,11 @@ Extensions* g_extensions = nullptr;
 // page asks with ShowInstallDialog, before anything is downloaded, with the manifest
 // and the icon the page gave.
 class PromptClient : public extensions::ExtensionInstallPromptClient {
+ public:
+  // from_file is for a package the user picked, which no store vouches for.
+  explicit PromptClient(bool from_file = false) : from_file_(from_file) {}
+
+ private:
   void OnInstallSuccess(scoped_refptr<const extensions::Extension> extension,
                         SkBitmap* icon) override {}
   void OnInstallFailure(const extensions::CrxInstallError& error) override {}
@@ -131,7 +136,7 @@ class PromptClient : public extensions::ExtensionInstallPromptClient {
   void SetSkipPostInstallUI(bool skip_ui) override {}
   void ConfirmInstall(DoneCallback install_callback,
                       const extensions::Extension* extension) override {
-    Extensions::Get()->AskToInstall(extension, std::string(),
+    Extensions::Get()->AskToInstall(extension, std::string(), from_file_,
                                     std::move(install_callback));
   }
   // The installer asks these of a client it was told is updating from Chrome's own
@@ -158,9 +163,11 @@ class PromptClient : public extensions::ExtensionInstallPromptClient {
                                             /*discard_transparency=*/false);
       data_url = base::StrCat({"data:image/png;base64,", base::Base64Encode(*png)});
     }
-    Extensions::Get()->AskToInstall(extension, data_url,
+    Extensions::Get()->AskToInstall(extension, data_url, from_file_,
                                     std::move(install_callback));
   }
+
+  const bool from_file_;
 };
 
 // The Web Store's download address wants to know which browser asks: without the
@@ -412,8 +419,8 @@ void Extensions::Add(scoped_refptr<const extensions::Extension> extension) {
 // signature, and nothing about who published it.
 void Extensions::Install(const base::FilePath& path) {
   scoped_refptr<extensions::CrxInstaller> installer =
-      extensions::CrxInstaller::Create(browser_context_,
-                                       std::make_unique<PromptClient>());
+      extensions::CrxInstaller::Create(
+          browser_context_, std::make_unique<PromptClient>(/*from_file=*/true));
   installer->set_off_store_install_allow_reason(
       extensions::CrxInstaller::OffStoreInstallAllowedBecausePref);
   installer->set_install_immediately(true);
@@ -587,6 +594,7 @@ void Extensions::AskToInstall(
     const std::string& icon,
     extensions::ExtensionInstallPromptClient::DoneCallback done) {
   const int64_t prompt = next_prompt_++;
+    bool from_file,
   prompts_[prompt] = base::BindOnce(
       [](extensions::ExtensionInstallPromptClient::DoneCallback done,
          bool accept) {
@@ -603,6 +611,7 @@ void Extensions::AskToInstall(
   details.Set("version", extension->VersionString());
   base::ListValue permissions;
   AppendStrings(extension, "permissions", &permissions);
+  details.Set("file", from_file);
   AppendSites(extension, &permissions);
   details.Set("permissions", std::move(permissions));
 
