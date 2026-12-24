@@ -182,7 +182,7 @@ public final class BrowserActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        FloatingVideo.resumed();
+        FloatingVideo.neverSmall();
         OsKit.onResume();
     }
 
@@ -212,7 +212,13 @@ public final class BrowserActivity extends Activity {
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
-        if (started) FloatingVideo.leaving(this, window);
+        if (started) FloatingVideo.userLeaves(this, window);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (started) FloatingVideo.paused(this, window);
     }
 
     @Override
@@ -225,6 +231,7 @@ public final class BrowserActivity extends Activity {
     protected void onStop() {
         super.onStop();
         stopped = true;
+        FloatingVideo.neverSmall();
         window.setActivityVisible(false);
     }
 

@@ -3,6 +3,7 @@ package dev.projectb.browser;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AppOpsManager;
+import android.app.KeyguardManager;
 import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
 import android.app.RemoteAction;
@@ -16,6 +17,7 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.Icon;
 import android.os.Build;
+import android.os.PowerManager;
 import android.os.Process;
 import android.util.Rational;
 import android.view.SurfaceView;
@@ -50,6 +52,10 @@ final class FloatingVideo {
     // Longer than a page takes to hand its video over. One that never does would leave a small
     // window with our whole app in it.
     private static final int PAGE_ANSWERS_MS = 1500;
+    // Coming back: Android grows the window, then the page fades from the black box it shows in
+    // the video's place to its video. Ours stays over that place meanwhile.
+    private static final int WINDOW_GROWS_MS = 500;
+    private static final int PAGE_FADES_MS = 400;
 
     // What pressed takes (video_window_android.cc has the same numbers).
     private static final int PLAY_PAUSE = 0;
@@ -68,6 +74,8 @@ final class FloatingVideo {
 
     // The app is the small window, or on its way there.
     private static FloatingVideo sCurrent;
+    // The app is back, and this one's video isn't in its page yet.
+    private static FloatingVideo sReturning;
 
     private final Activity activity;
     private final BrowserWindow window;
@@ -78,6 +86,7 @@ final class FloatingVideo {
     private CompositorView video;
     private long nativeVideo;
     private boolean shrunk;
+    private boolean fades;
     private Rational shape = sShape;
     private boolean told;
     private boolean playing;
@@ -91,6 +100,9 @@ final class FloatingVideo {
         if (place.length == 6) {
             sPlace = new Rect(place[0], place[1], place[0] + place[2], place[1] + place[3]);
             sShape = shapeOf(place[4], place[5]);
+        } else if (sReturning != null) {
+            // Another tab came to the front, as a link from another app does.
+            sReturning.toPage();
         }
         tellAndroid();
     }
@@ -126,7 +138,23 @@ final class FloatingVideo {
     }
 
     /** The person leaves for Home or another app, or a screen of ours opens over the activity. */
-    static void leaving(Activity activity, BrowserWindow window) {
+    static void userLeaves(Activity activity, BrowserWindow window) {
+        if (!androidStarts()) leaving(activity, window);
+    }
+
+    /**
+     * Where Android starts the window itself this is the first we hear, as it begins to shrink:
+     * our video lies over the page's by the time it is small. A screen going off pauses too.
+     */
+    static void paused(Activity activity, BrowserWindow window) {
+        if (androidStarts()
+                && activity.getSystemService(PowerManager.class).isInteractive()
+                && !activity.getSystemService(KeyguardManager.class).isKeyguardLocked()) {
+            leaving(activity, window);
+        }
+    }
+
+    private static void leaving(Activity activity, BrowserWindow window) {
         if (sCurrent != null || sPlace == null || opensOver(activity) || !allowed(activity)) return;
         FloatingVideo left = new FloatingVideo(activity, window);
         if (!androidStarts() && !activity.enterPictureInPictureMode(left.params())) return;
@@ -146,6 +174,7 @@ final class FloatingVideo {
     }
 
     private void start() {
+        if (sReturning != null) sReturning.toPage();
         FloatingVideo left = this;
         sCurrent = left;
         // The page keeps its size under the video, so nothing in it moves.
@@ -193,8 +222,8 @@ final class FloatingVideo {
         end(stopped ? CLOSED : BACK_TO_TAB);
     }
 
-    /** The app's screen is in front. With no small window by now, Android never made one. */
-    static void resumed() {
+    /** The app's screen is in front, or gone. With no small window by now, Android made none. */
+    static void neverSmall() {
         if (sCurrent != null && !sCurrent.shrunk) end(BACK_TO_TAB);
     }
 
@@ -206,8 +235,48 @@ final class FloatingVideo {
         FloatingVideoJni.get().returned();
         was.window.shrinkSurface(0, 0);
         was.window.setLayoutParams(whole());
-        if (was.nativeVideo != 0) FloatingVideoJni.get().pressed(was.nativeVideo, how);
+        if (was.nativeVideo != 0) {
+            if (how == BACK_TO_TAB && was.shrunk && sPlace != null) {
+                was.overPage();
+            } else {
+                FloatingVideoJni.get().pressed(was.nativeVideo, how);
+            }
+        }
         tellAndroid();
+    }
+
+    // Over the video's place in the page, still playing, while the window grows.
+    private void overPage() {
+        sReturning = this;
+        video.getView().setLayoutParams(atPlace());
+        window.postDelayed(
+                () -> {
+                    if (sReturning != this) return;
+                    // The page has the video from here, and our last picture of it stays.
+                    fades = true;
+                    if (nativeVideo != 0) FloatingVideoJni.get().pressed(nativeVideo, BACK_TO_TAB);
+                    window.postDelayed(this::toPage, PAGE_FADES_MS);
+                },
+                WINDOW_GROWS_MS);
+    }
+
+    // The page has the video, with nothing of ours over it.
+    private void toPage() {
+        if (sReturning != this) return;
+        sReturning = null;
+        fades = false;
+        if (nativeVideo != 0) {
+            FloatingVideoJni.get().pressed(nativeVideo, BACK_TO_TAB);
+        } else {
+            removeVideo();
+        }
+    }
+
+    private FrameLayout.LayoutParams atPlace() {
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(from.width(), from.height());
+        at.leftMargin = from.left;
+        at.topMargin = from.top;
+        return at;
     }
 
     private static FrameLayout.LayoutParams whole() {
@@ -288,13 +357,7 @@ final class FloatingVideo {
                         });
         FloatingVideoJni.get().viewCreated(nativeVideo, video);
         // Where it is in the page until the window is small, then all of the window.
-        FrameLayout.LayoutParams at = whole();
-        if (!shrunk) {
-            at = new FrameLayout.LayoutParams(from.width(), from.height());
-            at.leftMargin = from.left;
-            at.topMargin = from.top;
-        }
-        ((ViewGroup) window.getParent()).addView(video.getView(), at);
+        ((ViewGroup) window.getParent()).addView(video.getView(), shrunk ? whole() : atPlace());
     }
 
     // After the layout that found the size, and only while the window is still small.
@@ -377,16 +440,18 @@ final class FloatingVideo {
     private void close() {
         nativeVideo = 0;
         keepScreenOn(false);
-        if (video != null) {
-            View view = video.getView();
-            ((ViewGroup) view.getParent()).removeView(view);
-            activity.unregisterReceiver(presses);
-            video.destroy();
-            video = null;
-        }
-        windowAndroid.destroy();
+        activity.unregisterReceiver(presses);
+        if (!fades) removeVideo();
         // The page ended it, or its tab closed, with the window still small.
         if (sCurrent == this) giveUp();
+    }
+
+    private void removeVideo() {
+        View view = video.getView();
+        ((ViewGroup) view.getParent()).removeView(view);
+        video.destroy();
+        windowAndroid.destroy();
+        if (sReturning == this) sReturning = null;
     }
 
     @NativeMethods
