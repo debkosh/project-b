@@ -138,7 +138,9 @@ watch(() => state.tabs.length, measure, { flush: 'post' });
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 0 1 224px;
+  /* A width, not a flex basis: with a basis a strip as wide as its tabs fits their titles. */
+  flex: 0 1 auto;
+  width: 224px;
   min-width: 76px;
   height: 32px;
   padding: 0 6px 0 10px;
