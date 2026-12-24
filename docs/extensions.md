@@ -633,11 +633,13 @@ Left as they are:
 - **`action.openPopup`, `tabs.move`, zoom, groups** and the other functions not in the table above answer "not available".
 - **Extension pages in tabs** (an options page, `chrome-extension://…` typed in the bar) load,
   but the URL gate treats them as any page.
-- **Which of the most used extensions work** was tried on 2026-12-24, before `storage.sync` and
-  `webNavigation`: uBlock Origin Lite, React DevTools and Dark Reader did their work, though Dark
-  Reader's popup stayed at "Loading". Bitwarden, 1Password, LastPass, AdBlock, Adblock Plus, Vimium,
-  SponsorBlock and Tampermonkey didn't, for want of `webNavigation`, `contextMenus`, `storage.sync`
-  or `chrome.extension`. 1Password also needs `nativeMessaging`, and Grammarly `identity`.
+- **Which of the most used extensions work** was tried on 2026-12-25, thirteen of them from the
+  store in the real app, and the same in Chrome for Testing. uBlock Origin Lite, AdBlock, Adblock
+  Plus, Dark Reader, React Developer Tools, Vimium, Tampermonkey (once Allow user scripts is on),
+  Google Translate and Grammarly do their work. 1Password's background doesn't start, for want of
+  `notifications`, and it needs `nativeMessaging` too; the app says that it doesn't fully work.
+  Not judged: Bitwarden and LastPass, whose filling needs an account, and SponsorBlock, as the
+  video didn't play on the test Mac in either browser. None ended the app.
 - **What the first launch after a link costs.** Twice, the first start of a freshly linked
   extensions build printed nothing for a minute, and the next start was normal. Not looked into.
 - **The store** is decided: it is a website, the Chrome Web Store by default, and the mock
