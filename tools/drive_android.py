@@ -3021,6 +3021,87 @@ def question_wait():
             adb("shell", "pm", "revoke", PACKAGE, "android.permission.CAMERA")
 
 
+def question_redrawn():
+    """A site's question open in native Mobile as the phone goes dark or light is drawn again
+    (Sheet.replaces) and is a question still: a double tap on Allow this time as it comes in its new
+    colours answers nothing, a calm tap after it answers the first time, and so does one with no
+    early tap before it, the page hearing one answer. The question before was past its half second,
+    so one that kept that, or none, would be answered by the double tap."""
+    night = lambda on: adb("shell", "cmd", "uimode", "night", "yes" if on else "no")
+    wide = screen_size()[0]
+    up = lambda: named("shell", "Allow this time")
+    said = lambda: [p for p in served if p.startswith("/said?quick=") and p != "/said?quick=asked"]
+    adb("shell", "pm", "grant", PACKAGE, "android.permission.CAMERA")
+    adb("shell", "cmd", "appops", "set", "--uid", PACKAGE, "CAMERA", "foreground")
+    kept = profile_json("sites.json")
+    if kept.pop("http://" + BASE, None) is not None:
+        profile_file("sites.json", kept)
+    use_shell("mkshell")
+    same, gone, slow, lost, dead, more = [], [], [], [], [], []
+    tries = (0, 0.1, 0.2, 0.3, None, 0, 0.1, 0.2, 0.3, None)
+    try:
+        for n, gap in enumerate(tries):
+            dark = n % 2 == 0
+            night(not dark)
+            launch()
+            go(BASE + "/quick")
+            see("page", text="press")
+            time.sleep(1.5)
+            del served[:]
+            left, top, right, _ = box(screen_parts()["page"])
+            tap(((left + right) // 2, top + 200))
+            see_named("shell", "Allow this time")
+            time.sleep(1.5)  # at rest, and past its half second
+            place = middle(up())
+            left, top, _, bottom = box(named("shell", "Block"))
+            # The sheet's own ground, left of Block's word: a pixel of four bytes after the
+            # picture's 16. The phone looks and taps by itself, as adb's way there and back is
+            # most of the half second.
+            pixel = "$(screencap | tail -c +%d | head -c 4 | od -An -tx1)" % (17 + ((top + bottom) // 2 * wide + left + 20) * 4)
+            one = "input tap %d %d; date +%%s%%N; " % place
+            out = adb("shell", "was=%s; last=$(date +%%s%%N); cmd uimode night %s >/dev/null; n=0; " % (pixel, "yes" if dark else "no")
+                      + "while [ $n -lt 60 ]; do t=$(date +%%s%%N); [ \"%s\" = \"$was\" ] || break; last=$t; n=$((n+1)); done; echo $n $last; " % pixel
+                      + ("" if gap is None else one + "sleep %s; " % gap + one)).split()
+            if int(out[0]) >= 60:
+                same.append(n)
+            time.sleep(1.5)
+            if gap is not None:
+                # From the last picture in the old colours, so never less than it really was.
+                at = [int(t) for t in out[1:]]
+                apart = max((b - a) // 1000000 for a, b in zip(at, at[1:]))
+                if apart > 500:
+                    slow.append((n, apart, bool(said())))
+                elif said():
+                    gone.append((n, gap, apart, served[:]))
+            shot("55-question-redrawn-%d" % n)
+            if said():
+                continue
+            if up() is None:
+                lost.append((n, served[:]))
+                continue
+            answer(up())
+            if not asked("/said?quick=ok", 8):
+                dead.append((n, served[:]))
+                continue
+            time.sleep(1.5)
+            if len(said()) != 1 or up() is not None:
+                more.append((n, served[:]))
+        taps = len([g for g in tries if g is not None])
+        check("native: a question open as the phone goes dark or light is drawn in the new colours, %d of %d" % (len(tries), len(tries)), not same, same)
+        check("native: and is still there", not lost, lost)
+        check("native: %d double taps within half a second of that answer nothing" % (taps - len(slow)),
+              not gone and len(slow) <= taps // 2, "answered %s; too slow to count, in ms, and whether it answered: %s" % (gone, slow))
+        check("native: a calm tap on it then answers the first time", not dead and not lost, dead + lost)
+        check("native: and the page hears one answer, with no question left", not more, more)
+    except TimeoutError:
+        stopped_here("question_redrawn")
+        raise
+    finally:
+        night(False)
+        use_shell("")
+        adb("shell", "pm", "revoke", PACKAGE, "android.permission.CAMERA")
+
+
 def native_site_questions():
     """What a site can ask a person for, in the native Mobile shell, which drew none of it once
     and left the page waiting (docs/fragility.md, "The native layout never asked"): the camera,
@@ -7913,7 +7994,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, question_wait, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, question_wait, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
