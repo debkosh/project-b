@@ -31,6 +31,10 @@ for emulator in "$@"; do
         "$ADB" -s "$serial" root >/dev/null 2>&1; sleep 2
         prefs=/data/data/com.google.android.inputmethod.latin/shared_prefs/com.google.android.inputmethod.latin_preferences.xml
         "$ADB" -s "$serial" shell "[ -f $prefs ] && { grep -q auto_correction $prefs || sed -i 's|</map>|    <boolean name=\"auto_correction\" value=\"false\" />\n</map>|' $prefs; sed -i 's|name=\"auto_correction\" value=\"true\"|name=\"auto_correction\" value=\"false\"|' $prefs; am force-stop com.google.android.inputmethod.latin; }" >/dev/null 2>&1
+        # Handwriting off. The emulator's touch screen calls itself a pen too, and with Android's
+        # setting missing, which means on, the keyboard answered the first typing with its page
+        # "Try out your stylus", over the app: every part that types failed (emu-16k, 2026-12-25).
+        "$ADB" -s "$serial" shell settings put secure stylus_handwriting_enabled 0 >/dev/null 2>&1
         # Android's data warning off. The emulators' SIM counts 13 GB against a 2 GB warning, and
         # its "Data warning" heads-up came down over a page a minute after boot and took a driver's
         # tap on a tel: link (emu-37, 2026-12-05). The policy is read when Android's system process
