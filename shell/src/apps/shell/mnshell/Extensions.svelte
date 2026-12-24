@@ -1,6 +1,6 @@
 <script>
-  import { answerExtensionPrompt, manageExtensions, pinExtension, pressExtension } from '@/sdk/extensions.js';
-  import { shell } from '@/sdk/svelte.svelte.js';
+  import { answerExtensionPrompt, manageExtensions, pinExtension, pressExtension, takeKeyboard } from '@/sdk/extensions.js';
+  import { focusPage, shell } from '@/sdk/svelte.svelte.js';
 
   // The extensions, from extensions, the SDK's state.extensions: a button for each pinned
   // one, then Extensions, whose menu lists those that are on to open, pin or unpin, and
@@ -27,8 +27,11 @@
     manageExtensions();
   }
 
+  // A question has the keyboard while it is up; the page gets it back.
   function modal(dialog) {
     dialog.showModal();
+    takeKeyboard();
+    return { destroy: focusPage };
   }
 
   // Escape answers the prompt No, and Go takes it away.
