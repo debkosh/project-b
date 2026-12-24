@@ -1,5 +1,5 @@
 // Package pins owns the profile's pinned tabs. A pin is a saved place in a workspace: an
-// address, with the title and icon its tab had when it was pinned. A pin outlives the tabs
+// address, with the icon its tab had when it was pinned and its page's title (Titled). A pin outlives the tabs
 // open for it: closing one keeps the pin, and after a restart, which restores no tabs, it
 // has none until it is opened. Only unpinning it, or deleting its workspace, removes it.
 // The list is one small file in the profile, pins.json beside workspaces.json, read when
@@ -160,6 +160,41 @@ func (m *Manager) Rename(id, name string) error {
 	m.list[i].Title, m.list[i].Named = name, !m.list[i].IsFolder
 	m.changed()
 	return nil
+}
+
+// Titled tells of a pin's page showing at an address with a title: as it shows, and again,
+// left, as its tab closes. A pin with no title yet takes it at once, and one with a title
+// when its tab closes, so a count of unread mail that changes doesn't write the file each
+// time. The title of another page, such as a sign-in page the pin's led to, isn't the pin's,
+// and one that is only the address tells nothing. A name the person gave stays.
+func (m *Manager) Titled(id, address, title string, left bool) {
+	i := m.Index(id)
+	if i < 0 {
+		return
+	}
+	p := &m.list[i]
+	if p.IsFolder || p.Named || p.Title == title || plain(address) != plain(p.URL) || untitled(title, p.URL) || !left && !untitled(p.Title, p.URL) {
+		return
+	}
+	p.Title = title
+	m.changed()
+}
+
+// untitled says whether a title tells no more than the address u.
+func untitled(title, u string) bool {
+	t, u := plain(strings.TrimSpace(title)), plain(u)
+	site := u
+	if i := strings.IndexAny(u, "/?#"); i >= 0 {
+		site = u[:i]
+	}
+	return t == "" || t == u || t == site
+}
+
+// plain is an address with what sites change on their own left out: http or https, www. and
+// a last slash.
+func plain(u string) string {
+	u = strings.TrimPrefix(strings.TrimPrefix(u, "https://"), "http://")
+	return strings.TrimSuffix(strings.TrimPrefix(u, "www."), "/")
 }
 
 // SetClosed closes a folder or opens it.
