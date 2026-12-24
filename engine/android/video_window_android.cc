@@ -1,4 +1,4 @@
-// A phone's floating video: Android's own small window (docs/popout-video.md). VideoActivity
+// A phone's floating video: Android's own small window (docs/popout-video.md). FloatingVideo
 // is the window; this gives it the video's surface and takes its buttons' presses.
 
 #include "project_b/engine/browser/video_window.h"
@@ -14,7 +14,7 @@
 #include "content/public/browser/video_picture_in_picture_window_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
-#include "project_b/engine/android/jni_headers/VideoActivity_jni.h"
+#include "project_b/engine/android/jni_headers/FloatingVideo_jni.h"
 #include "project_b/engine/browser/engine.h"
 #include "project_b/engine/browser/page_tab.h"
 #include "ui/android/window_android.h"
@@ -32,7 +32,7 @@ class VideoWindowAndroid;
 // The window that floats, or that is on its way: one at a time.
 VideoWindowAndroid* g_window = nullptr;
 
-// What the activity reports (VideoActivity.java has the same numbers).
+// What the activity reports (FloatingVideo.java has the same numbers).
 enum Press { kPlayPause = 0, kMute = 1, kBackToTab = 2, kClosed = 3 };
 
 class VideoWindowAndroid : public content::VideoOverlayWindow,
@@ -64,7 +64,7 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
     Tell();
   }
 
-  // VideoActivity's natives.
+  // FloatingVideo's natives.
   void ViewCreated(JNIEnv* env, const JavaRef<jobject>& view) {
     thin_webview::android::CompositorView::FromJavaObject(view)->SetRootLayer(video_);
   }
@@ -106,7 +106,7 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
     }
     shown_ = true;
     const gfx::Rect& from = controller_->GetSourceBounds();
-    Java_VideoActivity_open(AttachCurrentThread(), natural_.width(), natural_.height(), from.x(),
+    Java_FloatingVideo_open(AttachCurrentThread(), natural_.width(), natural_.height(), from.x(),
                             from.y(), from.width(), from.height());
   }
   void Hide() override {
@@ -197,7 +197,7 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
 
   void Tell() {
     if (activity_) {
-      Java_VideoActivity_update(AttachCurrentThread(), activity_, natural_.width(),
+      Java_FloatingVideo_update(AttachCurrentThread(), activity_, natural_.width(),
                                 natural_.height(), playing_, can_pause_, Muted());
     }
   }
@@ -207,7 +207,7 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
     if (activity_) {
       ScopedJavaLocalRef<jobject> activity(activity_);
       activity_.Reset();
-      Java_VideoActivity_close(AttachCurrentThread(), activity);
+      Java_FloatingVideo_close(AttachCurrentThread(), activity);
     }
     if (window_) {
       window_->RemoveObserver(this);
@@ -239,7 +239,7 @@ bool PointerOverVideoWindow() {
 }
 
 // 0 when the video went back, or its tab closed, before the window came.
-static int64_t JNI_VideoActivity_Attach(JNIEnv* env,
+static int64_t JNI_FloatingVideo_Attach(JNIEnv* env,
                                         const JavaRef<jobject>& activity,
                                         const JavaRef<jobject>& jwindow) {
   if (g_window) {
@@ -249,17 +249,26 @@ static int64_t JNI_VideoActivity_Attach(JNIEnv* env,
 }
 
 // TRIAL: the app is left, or come back to. Go decides this in the real one.
-static void JNI_VideoActivity_AppLeft(JNIEnv* env, jboolean left) {
+static jboolean JNI_FloatingVideo_AppLeft(JNIEnv* env, jboolean left) {
   if (!Engine::Get()) {
-    return;
+    return false;
   }
   for (const auto& [id, tab] : Engine::Get()->tabs()) {
-    if (tab->contents()->GetVisibility() == content::Visibility::VISIBLE) {
-      left ? tab->FloatVideo() : tab->ReturnVideo();
+    content::WebContents* contents = tab->contents();
+    if (contents->GetVisibility() != content::Visibility::VISIBLE) {
+      continue;
+    }
+    if (!left) {
+      tab->ReturnVideo();
+    } else if (contents->IsCurrentlyAudible() && !contents->IsAudioMuted() &&
+               !contents->HasPictureInPictureVideo()) {
+      tab->FloatVideo();
+      return true;
     }
   }
+  return false;
 }
 
 }  // namespace project_b
 
-DEFINE_JNI(VideoActivity)
+DEFINE_JNI(FloatingVideo)

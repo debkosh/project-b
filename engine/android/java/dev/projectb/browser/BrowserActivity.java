@@ -1,10 +1,15 @@
 package dev.projectb.browser;
 
 import android.app.Activity;
+import android.app.PictureInPictureParams;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.util.Log;
+import android.util.Rational;
 import android.view.KeyEvent;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import com.jakewharton.processphoenix.ProcessPhoenix;
 
@@ -189,24 +194,80 @@ public final class BrowserActivity extends Activity {
     protected void onStart() {
         super.onStart();
         window.setActivityVisible(true);
-        if (left && started) VideoActivity.appLeft(false);
-        left = false;
+        stopped = false;
     }
 
-    // TRIAL: the person goes Home or to another app; not a screen of our own, nor the lock.
-    private boolean left;
+    // TRIAL: the person goes Home or to another app, not to a screen of our own nor the lock:
+    // this activity becomes the small window, the video over all of it.
+    private FloatingVideo video;
+    private boolean stopped;
 
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
-        android.util.Log.i("pb.video", "user leaves");
-        left = true;
-        if (started) VideoActivity.appLeft(true);
+        if (!started || isInPictureInPictureMode()) return;
+        FloatingVideo.left = this;
+        boolean floats = FloatingVideo.appLeft(true);
+        Log.i(FloatingVideo.TAG, "user leaves, floats " + floats);
+        // The page keeps its size under the video, so nothing in it moves.
+        if (floats) {
+            window.setLayoutParams(
+                    new FrameLayout.LayoutParams(window.getWidth(), window.getHeight()));
+            floats =
+                    enterPictureInPictureMode(
+                            new PictureInPictureParams.Builder()
+                                    .setAspectRatio(new Rational(16, 9))
+                                    .build());
+            Log.i(FloatingVideo.TAG, "entered " + floats);
+        }
+        if (!floats) FloatingVideo.left = null;
+    }
+
+    /** The video is ready for this window (FloatingVideo.open). */
+    void showVideo() {
+        video =
+                new FloatingVideo(
+                        this,
+                        () -> {
+                            Log.i(FloatingVideo.TAG, "the app's video is gone");
+                            FloatingVideo was = video;
+                            video = null;
+                            if (was != null && was.view() != null) {
+                                ((ViewGroup) window.getParent()).removeView(was.view());
+                                was.destroy();
+                            }
+                            if (isInPictureInPictureMode()) moveTaskToBack(true);
+                        });
+        if (video.view() != null) {
+            ((ViewGroup) window.getParent())
+                    .addView(
+                            video.view(),
+                            new FrameLayout.LayoutParams(
+                                    FrameLayout.LayoutParams.MATCH_PARENT,
+                                    FrameLayout.LayoutParams.MATCH_PARENT));
+            setPictureInPictureParams(video.params());
+        }
+    }
+
+    // Out of the small window: closed, when the activity is stopped, and the video waits; else
+    // expanded, or the app opened, and it carries on in its page.
+    @Override
+    public void onPictureInPictureModeChanged(boolean in, Configuration config) {
+        super.onPictureInPictureModeChanged(in, config);
+        Log.i(FloatingVideo.TAG, "the app in picture in picture " + in + ", stopped " + stopped);
+        if (in) return;
+        FloatingVideo.left = null;
+        window.setLayoutParams(
+                new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT));
+        if (video != null) video.press(stopped ? FloatingVideo.CLOSED : FloatingVideo.BACK_TO_TAB);
     }
 
     @Override
     protected void onStop() {
         super.onStop();
+        stopped = true;
         window.setActivityVisible(false);
     }
 

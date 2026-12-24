@@ -8,6 +8,7 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Process;
 import android.os.SystemClock;
 import android.view.ActionMode;
@@ -575,6 +576,15 @@ final class BrowserWindow extends FrameLayout {
         pageParams.bottomMargin = px(viewH - y - h);
         for (ContentView view : pages.values()) {
             view.setLayoutParams(copy(pageParams));
+        }
+        // Android's small window of a video keeps off our bars, where it can.
+        if (Build.VERSION.SDK_INT >= 33) {
+            int bottom = getHeight() - pageParams.bottomMargin;
+            List<Rect> bars = new ArrayList<>();
+            if (pageParams.topMargin > 0) bars.add(new Rect(0, 0, getWidth(), pageParams.topMargin));
+            if (bottom < getHeight()) bars.add(new Rect(0, bottom, getWidth(), getHeight()));
+            setPreferKeepClearRects(bars);
+            android.util.Log.i(FloatingVideo.TAG, "keep clear " + bars);
         }
     }
 
