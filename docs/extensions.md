@@ -179,6 +179,14 @@ extension is then told of the tab has its address; Chromium's own granter keeps 
 press's event waits until every process knows. A shortcut's press will do the same, once
 extensions have shortcuts.
 
+**Asking for more.** `chrome.permissions.request`, after a press, opens our question over the
+window, with what is new in our words, and Don't allow or Allow. Chromium asks only for what has a
+warning text, so `ExtensionsClient::Messages` gives one for each name `NewPermissions` finds; what
+Chrome gives without a warning is given here too. It never takes the place of another question: it is
+answered no. What was allowed is in the engine's list of the extension from then on, so Go's rules
+and Settings go by it, and is there after a restart. An extension turned off while it waits gets
+nothing.
+
 **Whose tabs an extension sees.** A tab's address, title and icon go to an extension that has
 the `tabs` permission, and to any other only while the tab is at one of its own pages or on a
 site its `host_permissions` name, whatever path they give, as in Chromium: in every answer and
@@ -580,11 +588,8 @@ What is open, each to be discussed and then built or dropped. Went through on 20
   It goes with that decision for pages, as do checks on what extensions load. Until then an
   extension from the store is held to [the store's word](#what-the-store-took-down), and one from
   a file to nothing.
-- **An extension can't ask for more while it runs:** `chrome.permissions.request` answers an error,
-  as `GetNativeWindowForFunction` gives it no window, and nothing is shown. Before it gets one it
-  must ask the person: Chromium grants with no question whatever has no warning text, and ours has
-  none for anything (`ExtensionsClient::NoMessages`). To be built.
-- **A person can't narrow an extension's sites** ("on click", "on specific sites").
+- **A person can't narrow an extension's sites** ("on click", "on specific sites"), or take back one
+  permission it asked for while it ran, but by removing it (ux, 2026-12-24).
 - **Requests extensions make, and redirects they cause, are not put to our URL policy**, because
   the policy covers top-level navigations only. See "URL policy on every request" in
   [todo.md](todo.md): `declarativeNetRequest` and `webRequest` sit in the same hook that a

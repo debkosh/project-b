@@ -147,6 +147,14 @@ class ExtensionsBrowserClient : public extensions::ExtensionsBrowserClient {
   std::unique_ptr<extensions::ExtensionInstallPromptClient> CreateInstallPrompt(
       content::WebContents* web_contents,
       std::unique_ptr<extensions::InstallPromptData> prompt) override;
+  // What chrome.permissions.request needs: any window, as the shell in front asks.
+  std::unique_ptr<extensions::ExtensionInstallPromptClient>
+  CreateInstallPromptForNativeWindow(
+      gfx::NativeWindow native_window,
+      content::BrowserContext& browser_context,
+      std::unique_ptr<extensions::InstallPromptData> prompt) override;
+  gfx::NativeWindow GetNativeWindowForFunction(
+      ExtensionFunction& function) override;
   std::unique_ptr<image_fetcher::ImageDecoder> CreateImageDecoder() override;
   scoped_refptr<extensions::CrxInstaller> CreateCrxInstallerFromDownloadItem(
       content::BrowserContext* context,

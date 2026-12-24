@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"projectb/engine"
+	"projectb/extensions"
 )
 
 // loadAsking loads an unpacked extension whose manifest asks for permissions and hosts, each a
@@ -199,4 +200,43 @@ func TestAPressLetsAnExtensionSeeTheTab(t *testing.T) {
 	if got := urls(asks); got != "https://shop.test/ other:" {
 		t.Errorf("after a choice of its item it sees %q", got)
 	}
+}
+
+// An extension that asks for more while it runs has it once the person allows it, and not before;
+// and its question never takes the place of another.
+func TestAnExtensionAsksForMoreWhileItRuns(t *testing.T) {
+	r := startExtensions(t, t.TempDir())
+	defer r.stop()
+	id := r.loadAsking("Asks", `["storage"]`, `[]`)
+	r.visit("https://news.test/")
+	sees := func() bool {
+		return strings.Contains(string(r.x.Call(id, "tabs.query", `[{}]`, 0).Result), "https://news.test/")
+	}
+	ask := func(what string) *extensions.Question {
+		r.x.FireExtension("more", id, what)
+		var q *extensions.Question
+		r.on(func() { q = r.m.Prompt() })
+		return q
+	}
+	q := ask(`["https://news.test/*"]`)
+	if q == nil || !q.More || len(q.Can) != 1 || sees() {
+		t.Fatalf("the question is %+v, and it sees the tab: %v", q, sees())
+	}
+	if again := ask(`["tabs"]`); again != q {
+		t.Errorf("a second question took the first's place: %+v", again)
+	}
+	r.on(func() { r.m.AnswerPrompt(false) })
+	if sees() || r.m.Prompt() != nil {
+		t.Error("it sees the tab after a no")
+	}
+	ask(`["https://news.test/*","bookmarks"]`)
+	r.on(func() { r.m.AnswerPrompt(true) })
+	if !sees() {
+		t.Error("it doesn't see the tab after a yes")
+	}
+	r.on(func() {
+		if b, _ := json.Marshal(r.m.View()); !strings.Contains(string(b), "See and change your bookmarks") {
+			t.Errorf("Settings doesn't say it can: %s", b)
+		}
+	})
 }

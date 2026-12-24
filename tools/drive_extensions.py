@@ -1012,6 +1012,65 @@ chrome.tabs.onUpdated.addListener((id, change, tab) => { if (change.status === '
     app.close()
 
 
+def more_checks():
+    """chrome.permissions.request: an extension gets what it asks for while it runs once the person
+    says yes to our question, has it after a restart, and can't ask without a press."""
+    folder = tempfile.mkdtemp(prefix="pb-more-")
+    with open(os.path.join(folder, "manifest.json"), "w") as f:
+        json.dump({"manifest_version": 3, "name": "More", "version": "1.0", "permissions": ["storage"], "optional_permissions": ["tabs"], "optional_host_permissions": ["http://127.0.0.1/*"],
+                   "action": {}, "background": {"service_worker": "background.js"}}, f)
+    with open(os.path.join(folder, "background.js"), "w") as f:
+        f.write("""let n = 0;
+const say = async (how, got) => {
+  const all = await chrome.tabs.query({});
+  await chrome.action.setTitle({ title: [++n, how, got, all.some((t) => t.url) ? 'sees' : 'blind'].join(' ') });
+};
+const ask = () => chrome.permissions.request({ permissions: ['tabs'], origins: ['http://127.0.0.1/*'] }).catch((e) => 'refused');
+chrome.action.onClicked.addListener(async () => say('pressed', await ask()));
+chrome.tabs.onUpdated.addListener(async (id, change) => { if (change.status === 'complete') say('loaded', await ask()); });
+""")
+    profile = new_profile()
+    app = App(profile)
+    open_extension_settings(app)
+    app.cmd("choose", folder)
+    settings_click(app, ".pbx-heading .text-button")
+    settings_wait(app, f"({INSTALLED}).includes('More')", 30)
+    close_settings(app)
+    pin(app, "More", True)
+    title = "document.querySelector('.pbx-action')?.title||''"
+
+    def says(how):
+        app.wait(f"({title}).includes({json.dumps(how)})", 30)
+        return app.js(title).split(" ", 1)[1]
+
+    def answer(words):
+        app.wait("!!document.querySelector('dialog.pbx-prompt[open]')", 20)
+        said = app.js("document.querySelector('dialog.pbx-prompt[open]').innerText")
+        app.js(f"([...document.querySelectorAll('dialog.pbx-prompt[open] button')].find(e=>e.textContent.trim()==={json.dumps(words)}).click(),1)")
+        app.wait("!document.querySelector('dialog.pbx-prompt[open]')")
+        return said
+
+    visit(app, PAGE + "plain")
+    got = says("loaded")
+    check("an extension can't ask for more without a press", got == "loaded refused blind" and not app.js("!!document.querySelector('dialog.pbx-prompt[open]')"), got)
+    click(app, ".pbx-action")
+    said = answer("Don't allow")
+    check("a press lets it ask, and the question names what it wants", '"More" asks for more permissions' in said and "127.0.0.1" in said, said)
+    got = says("pressed")
+    check("a no gives it nothing", got == "pressed false blind", got)
+    click(app, ".pbx-action")
+    answer("Allow")
+    got = says("pressed true")
+    check("a yes gives it what it asked for", got == "pressed true sees", got)
+    app.close()
+
+    app = App(profile)
+    visit(app, PAGE + "plain?again")
+    got = says("loaded")
+    check("it has it after a restart, and is not asked again", got == "loaded refused sees", got)
+    app.close()
+
+
 def clipboard_checks():
     """clipboardRead and clipboardWrite: an extension copies from its popup, its background and its
     script in a page, and pastes in its popup, with no press; one with neither can't paste, and its
@@ -1708,7 +1767,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         parts = [p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])]
         app = App(new_profile())
         official = app.cmd("official") == "1"

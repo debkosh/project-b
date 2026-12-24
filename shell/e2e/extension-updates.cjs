@@ -108,6 +108,22 @@ const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { m
     is('Allow turns it on', await until(async () => (await row.count()) === 0 && (await w.ui.locator('.pbx-menu').getByRole('button', { name, exact: true }).isEnabled())));
     await button.click();
 
+    // What the extension asks for itself, while it runs.
+    const more = w.ui.getByRole('dialog', { name: `${name} asks for more permissions` });
+    await fire('more', '["bookmarks","downloads","clipboardRead","https://ask.example/*"]');
+    is('one that asks for more while it runs asks over the window, with what it wants', (await until(() => more.isVisible())) && /It also wants to:/.test(await more.innerText()) && (await more.innerText()).includes('ask.example') && !(await more.innerText()).includes('Version'), await more.innerText());
+    is("Don't allow has the focus, and shows it", await ringed("Don't allow", more));
+    await pictures('more');
+    await fire('more', '["tabs"]');
+    is('a second question doesn\'t take its place', !(await more.innerText()).includes('See the pages you open') && (await more.innerText()).includes('ask.example'));
+    await more.getByRole('button', { name: "Don't allow" }).click();
+    is("Don't allow closes it", await until(async () => (await more.count()) === 0));
+    await fire('more', '["bookmarks"]');
+    await until(() => more.isVisible());
+    await pictures('more-one');
+    await more.getByRole('button', { name: 'Allow', exact: true }).click();
+    is('and so does Allow', await until(async () => (await more.count()) === 0));
+
     // A store page's install that failed is told over the page, by the name its question had.
     await fire('refuse', "It couldn't be verified as coming from the store.");
     is('an install that failed says why', (await until(() => dialog.isVisible())) && (await dialog.innerText()).includes(`Couldn't add "${name}"`) &&

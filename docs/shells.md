@@ -349,7 +349,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `extensionPin` | `extension`, `on` | Puts the extension's button on the toolbar, or takes it off |
 | `extensionsManage` | | Opens settings at its Extensions section |
 | `extensionClosePopup` | | Closes the extension popup that is open |
-| `extensionAnswerPrompt` | `question`, `on` | Answers the prompt whose `number` is `question`: an install, a removal or an update. An answer to one that is no longer open does nothing |
+| `extensionAnswerPrompt` | `question`, `on` | Answers the prompt whose `number` is `question`: an install, a removal, an update, or an extension asking for more. An answer to one that is no longer open does nothing |
 | `extensionDismissPrompt` | | Closes the prompt with no answer, as Escape does: an update's question still waits |
 | `extensionDismissRefused` | | The person has read why an install failed (`refused`) |
 | `extensionAllow` | `extension` | Asks the person, with a prompt, whether to allow what the update of one in `asking` asks for |
