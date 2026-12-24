@@ -1344,6 +1344,11 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 		case "menu":
 			// A menu bar item chosen, by its action id, as the real menu bar says.
 			e.listener.MenuChosen(value)
+		case "frame":
+			// A frame inside the page goes to value.
+			if t != nil && t.pos >= 0 && t.pos < len(t.history) {
+				e.listener.FrameStarting(shown, t.history[t.pos], value)
+			}
 		case "open", "popup":
 			// What a page's target=_blank or window.open does: the engine makes the
 			// tab, in the page's workspace, tells the app, then loads it. "open" is one

@@ -841,6 +841,16 @@ const noNoticeYet = {
         await http3.click();
         await reopen();
         rule(33, 'switched on again, Go has it on', await until(() => http3.isChecked()));
+        // Frames that went to a dangerous site were stopped (docs/blocking.md): the panel names
+        // the site for one, and says how many, with their sites, for more.
+        await fire('frame', 'https://malware.blocking.test/ad', { tab });
+        rule(33, 'a stopped frame shows, with its site', await until(() => panel.getByText('Stopped 1 dangerous frame: malware.blocking.test').isVisible()));
+        await fire('frame', 'https://malware.blocking.test/other', { tab });
+        await fire('frame', 'https://phishing.blocking.test/', { tab });
+        rule(33, 'more of them show how many, and their sites', (await until(() => panel.getByText('Stopped 3 dangerous frames').isVisible())) && (await panel.getByText('malware.blocking.test, phishing.blocking.test').isVisible()));
+        for (const more of ['xn--mnchen-3ya', 'xn--exmple-4nf']) await fire('frame', `https://${more}.blocking.test/`, { tab });
+        rule(33, 'three sites are named, and how many more', await until(async () => /malware\.blocking\.test, phishing\.blocking\.test, \S+ and 1 more/.test(await panel.innerText())));
+        await page.screenshot({ path: path.join(__dirname, `../../build/e2e/site-panel-frames-${id}.png`) });
         // Under Block, a popup the page opens to another site closes at once, and the
         // address field counts it: a press opens the panel.
         await page.keyboard.press('Escape');

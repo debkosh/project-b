@@ -27,7 +27,8 @@ The site-settings icon at the start of the top bar opens a panel there, over the
 instead of going to settings. On a phone it is a sheet from the bottom. It is drawn from
 Go's state: `state.openSites`, by origin, each site a web tab is open on, `{settings:
 [{kind, title, value, choices?}], sparks: [name]}`, with the tab's own
-`connection`, `connectionNote` and `adsBlocked`; every change is one message back,
+`connection`, `connectionNote`, `adsBlocked`,
+`framesStopped` and `stoppedSites`; every change is one message back,
 `setSiteSetting {origin, kind, value}`, as Site settings uses. Rows, top to bottom:
 
 - **The site:** its host and its connection (secure, or not secure and why).
@@ -35,6 +36,10 @@ Go's state: `state.openSites`, by origin, each site a web tab is open on, `{sett
   "Certificate not valid" in `--danger` with why when it was opened anyway
   ([cert-error-page.md](cert-error-page.md)).
 - **Ad blocker** (switch), with how many requests it blocked on this page.
+- **Stopped frames**, only when the page has any: "Stopped 1 dangerous frame:
+  malware.example", or "Stopped 5 dangerous frames" with their sites under it,
+  three named "and 2 more", as one long name is, by its end
+  ([blocking.md](blocking.md)).
 - **Sparks** (switch): whether sparks run on this site, all of them or none, with the names
   of those that are on and match the page ("A and B", "A, B and 2 more"). Shown only when
   one does.

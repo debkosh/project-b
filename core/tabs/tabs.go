@@ -82,6 +82,11 @@ type Tab struct {
 	Danger *Danger `json:"danger,omitempty"`
 	// AdsBlocked is how many requests of its page the ad blocker kept from their hosts.
 	AdsBlocked int `json:"adsBlocked,omitempty"`
+	// FramesStopped is how many frames of its page went to a dangerous site and were stopped
+	// (HandleFrameStarting), and StoppedSites those sites, each once, as they came,
+	// a long name by its end.
+	FramesStopped int      `json:"framesStopped,omitempty"`
+	StoppedSites  []string `json:"stoppedSites,omitempty"`
 	// PopupsBlocked is how many tabs its page opened that Go closed as they opened: pop-ups,
 	// opened with no tap while Allow pop-ups is off, and those Links to other sites refused.
 	// BlockedPopup is the address of the latest that had one, which Open it opens.
@@ -1615,6 +1620,7 @@ func (m *Manager) HandleNavigationFinished(id engine.TabID, nav int64, u string)
 	}
 	t.committed = u
 	t.AdsBlocked, t.PopupsBlocked, t.BlockedPopup = 0, 0, ""
+	t.FramesStopped, t.StoppedSites = 0, nil
 	// The blank page a popup opens on isn't a page of its own: it still goes by its
 	// opener's.
 	t.ownPage = t.ownPage || t.URL != ""

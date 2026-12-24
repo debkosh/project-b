@@ -239,13 +239,19 @@ func TestADangerousSiteIsStoppedInAFrame(t *testing.T) {
 			}
 		}
 	}
-	if tab, _ := m.Get(id); tab.Notice != nil || tab.Danger != nil {
-		t.Fatalf("the tab around the frame: notice %+v, danger %+v", tab.Notice, tab.Danger)
+	m.HandleFrameStarting(id, page, harm)
+	if tab, _ := m.Get(id); tab.Notice != nil || tab.Danger != nil || tab.FramesStopped != 4 || len(tab.StoppedSites) != 3 {
+		t.Fatalf("the tab around the frames: notice %+v, danger %+v, %d stopped, of %q", tab.Notice, tab.Danger, tab.FramesStopped, tab.StoppedSites)
 	}
 	if got := m.HandleFrameStarting(id, page, "https://fine.test/"); got != "" {
 		t.Fatalf("a site no list names: %q", got)
 	}
-	m.HandleNavigationStarting(id, 2, harm)
+	m.HandleNavigationStarting(id, 2, page+"next")
+	m.HandleNavigationFinished(id, 2, page+"next")
+	if tab, _ := m.Get(id); tab.FramesStopped != 0 || tab.StoppedSites != nil {
+		t.Fatalf("the count outlived its page: %d, %q", tab.FramesStopped, tab.StoppedSites)
+	}
+	m.HandleNavigationStarting(id, 3, harm)
 	m.NoticeAction(id, "proceed")
 	if got := m.HandleFrameStarting(id, "https://harm.test/", harm); got != "" {
 		t.Fatalf("opened anyway, in its own page: %q", got)
