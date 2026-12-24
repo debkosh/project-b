@@ -1,7 +1,8 @@
 # Chrome extensions
 
-Project B runs Chrome's Manifest V3 extensions on the Mac and Linux. They are on unless the
-Extensions flag is turned off (Settings, Flags; [flags.md](flags.md)). Android's builds have none.
+Project B runs Chrome's Manifest V3 extensions on the Mac. They are on unless the
+Extensions flag is turned off (Settings, Flags; [flags.md](flags.md)). Android's builds have none,
+and nor do Linux's: `tools/build.sh linux` leaves them out unless `WITHOUT` says otherwise.
 
 > Sudipta, 2026-12-23: "Also we can switch chrome extension on by default they have been
 > working fine". Until then the flag was off by default.
@@ -395,7 +396,8 @@ The extension checks are part of two of the existing groups, unless `WITHOUT=ext
 - `shell/e2e/extension-updates.cjs`, in the mock group too: an update that asks for more, in
   every desktop shell and Settings.
 - `tools/linux/headless.sh --extensions`: the same `tools/drive_extensions.py` on the Linux app,
-  in the container.
+  in the container. It needs a Linux app built with extensions, which none has been yet: on one
+  without, it stops at the first install, as the store's page has no store API.
 - `tools/test.sh app`: `tools/drive_extensions.py`, 56 checks on the real app
   (`PB_BIN`, or `build/pb/project_b`), in new profiles, and
   one with the Extensions flag turned off, where no button shows, the store's page has no store API, and the Flags
