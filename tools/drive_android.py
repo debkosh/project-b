@@ -6056,6 +6056,39 @@ def holds():
             use_shell("")
 
 
+def closed_in_the_switcher():
+    """A tab closed in the switcher is under Recently closed on a new tab that was open already,
+    in both Mobile shells: the page asked for its lists only as its tab was first shown."""
+    for shell in ("mwshell", "mkshell"):
+        # A new profile has nothing closed, so the row can only be this part's.
+        clear_data()
+        use_shell(shell)
+        try:
+            launch()
+            go(BASE + "/a")
+            see("page", label="to b")
+            new_tab()
+            until(lambda: find("shell", text="Frequently visited"), 10)
+            check(shell + ": a new tab has no Recently closed while nothing was", said("shell", "Recently closed") is None)
+            press("Tabs")
+            press("Close Page A")
+            until(lambda: find("shell", label="Close Page A") is None, 10)
+            # The native Tabs page is named Tabs too; the bar's count is the lowest of that name.
+            tap(middle(max((n for n in screen_parts()["shell"].iter("node") if "Tabs" in (n.get("content-desc"), n.get("text"))), key=lambda n: box(n)[3])))
+            row = until(lambda: find("shell", text="Frequently visited") is not None and said("shell", "Recently closed"), 10)
+            check(shell + ": back on it, a tab closed in the switcher is under Recently closed", row is not None,
+                  "the shell says %s" % shown_words("shell")[:300])
+            shot("76-closed-in-the-switcher-" + shell)
+            if row is not None:
+                tap(middle(row))
+                check(shell + ": by its title", until(lambda: said("shell", "Page A"), 10) is not None)
+        except Exception:
+            stopped_here("closed_in_the_switcher", "closed_in_the_switcher-" + shell)
+            raise
+        finally:
+            use_shell("")
+
+
 def tabs_field():
     """The Tabs page's field, and what a hold on the bar gives there and on one of our pages, in
     both Mobile shells (docs/ux-guide.md, "The Tabs page owns the bar"), with the bar at the foot
@@ -7233,7 +7266,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, suggestions_from_top, native_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, suggestions_from_top, native_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
