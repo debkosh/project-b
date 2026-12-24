@@ -138,8 +138,8 @@
         {/if}
       {/if}
       <div class="answers">
-        <button class="words" onclick={() => answerExtensionPrompt(false)}>{p.update ? 'Keep off' : 'Cancel'}</button>
-        <button class="words primary" onclick={() => answerExtensionPrompt(true)}>{p.update ? 'Allow' : p.remove ? 'Remove' : 'Add extension'}</button>
+        <button class="words" onclick={() => answerExtensionPrompt(p, false)}>{p.update ? 'Keep off' : 'Cancel'}</button>
+        <button class="words primary" onclick={() => answerExtensionPrompt(p, true)}>{p.update ? 'Allow' : p.remove ? 'Remove' : 'Add extension'}</button>
       </div>
     </dialog>
   </div>

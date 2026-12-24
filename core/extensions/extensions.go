@@ -41,6 +41,8 @@ type Button struct {
 type Question struct {
 	engine.InstallPrompt
 	Can []Can `json:"can"`
+	// Number tells this question from those before and after it: an answer names it.
+	Number int `json:"number"`
 }
 
 // Row is an installed extension as settings shows it, Can as in Question.
@@ -79,6 +81,9 @@ type Manager struct {
 	choosing engine.PathKind
 	// popup is the extension whose popup is open, or "".
 	popup string
+
+	// asked is how many questions there have been.
+	asked int
 
 	activeTab func() engine.TabID
 	onChanged []func()
@@ -309,8 +314,27 @@ func (m *Manager) HandlePrompt(p engine.InstallPrompt) {
 		m.eng.AnswerInstallPrompt(p.ID, true)
 		return
 	}
-	m.prompt, m.over = &Question{p, Words(p.Permissions, p.Update)}, m.activeTab()
+	m.show(Question{InstallPrompt: p, Can: Words(p.Permissions, p.Update)})
+}
+
+// show puts a question over the window. One it takes the place of is closed first, with no answer,
+// so whoever asked it isn't left waiting.
+func (m *Manager) show(q Question) {
+	if m.prompt != nil {
+		m.DismissPrompt()
+	}
+	m.asked++
+	q.Number = m.asked
+	m.prompt, m.over = &q, m.activeTab()
 	m.changed()
+}
+
+// Answer is the person's answer to the question of that number, which the shell showed. It is for
+// that one alone: the question open by now may be another.
+func (m *Manager) Answer(number int, accept bool) {
+	if m.prompt != nil && m.prompt.Number == number {
+		m.AnswerPrompt(accept)
+	}
 }
 
 // InstallFromStore installs the extension id from the store, once those asked for before

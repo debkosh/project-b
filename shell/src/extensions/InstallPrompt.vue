@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue';
-import { answerExtensionPrompt as answer, dismissExtensionPrompt, takeKeyboard } from '@/sdk/extensions.js';
+import { answerExtensionPrompt, dismissExtensionPrompt, takeKeyboard } from '@/sdk/extensions.js';
 import CanWords from './CanWords.vue';
 import ExtensionIcon from './ExtensionIcon.vue';
 
@@ -13,6 +13,7 @@ import ExtensionIcon from './ExtensionIcon.vue';
 const props = defineProps({ prompt: Object, focusPage: Function });
 
 const dialog = ref(null);
+const answer = (on) => answerExtensionPrompt(props.prompt, on);
 
 // Escape closes the question with no answer, and only that: it is taken before the shell sees it.
 function onKey(e) {

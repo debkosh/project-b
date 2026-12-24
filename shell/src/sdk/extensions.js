@@ -22,9 +22,9 @@ export function manageExtensions() {
   send({ t: 'extensionsManage' });
 }
 
-// answerExtensionPrompt answers the install or removal prompt: yes or no.
-export function answerExtensionPrompt(on) {
-  send({ t: 'extensionAnswerPrompt', on });
+// answerExtensionPrompt answers prompt, the question the shell shows: yes or no.
+export function answerExtensionPrompt(prompt, on) {
+  send({ t: 'extensionAnswerPrompt', question: prompt.number, on });
 }
 
 // Asks the person whether to allow what an extension's update asks for, one in asking.

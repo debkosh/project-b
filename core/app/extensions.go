@@ -97,6 +97,8 @@ type extensionCommand struct {
 	Text string      `json:"text"`
 	On   bool        `json:"on"`
 	Rect engine.Rect `json:"rect"`
+	// Question is the number of the question an answer is to.
+	Question int `json:"question"`
 }
 
 // The shell's part: the buttons and the install prompt in its snapshot, and a press on a
@@ -111,7 +113,7 @@ func extensionsShellPart(a *App, m *extensions.Manager, buttons func() map[strin
 			case "extensionClick":
 				m.Click(w, c.ID, c.Rect)
 			case "extensionAnswerPrompt":
-				m.AnswerPrompt(c.On)
+				m.Answer(c.Question, c.On)
 			case "extensionDismissPrompt":
 				m.DismissPrompt()
 			case "extensionClosePopup":

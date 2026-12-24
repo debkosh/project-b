@@ -48,7 +48,7 @@
 {#if extensions.prompt}
   {@const p = extensions.prompt}
   <div class="cover" use:shell>
-    <dialog class="pbx-prompt" use:modal oncancel={(e) => { e.preventDefault(); answerExtensionPrompt(false); }} aria-label="{p.remove ? 'Remove' : 'Add'} {p.name}">
+    <dialog class="pbx-prompt" use:modal oncancel={(e) => { e.preventDefault(); answerExtensionPrompt(p, false); }} aria-label="{p.remove ? 'Remove' : 'Add'} {p.name}">
       <h2>{p.remove ? 'Remove' : 'Add'} "{p.name}"?</h2>
       {#if !p.remove}
         <p class="secondary">Version {p.version}</p>
@@ -59,8 +59,8 @@
         {/if}
       {/if}
       <div class="answers">
-        <button class="text-button" onclick={() => answerExtensionPrompt(false)}>Cancel</button>
-        <button class="text-button primary" onclick={() => answerExtensionPrompt(true)}>{p.remove ? 'Remove' : 'Add extension'}</button>
+        <button class="text-button" onclick={() => answerExtensionPrompt(p, false)}>Cancel</button>
+        <button class="text-button primary" onclick={() => answerExtensionPrompt(p, true)}>{p.remove ? 'Remove' : 'Add extension'}</button>
       </div>
     </dialog>
   </div>
