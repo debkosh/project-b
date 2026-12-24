@@ -6389,23 +6389,38 @@ def suggestions_from_top():
             use_shell("")
 
 
-def native_completion():
-    """Native Mobile completes what is typed to an address visited before (docs/ux-guide.md,
+def phone_completion():
+    """Both Mobile shells complete what is typed to an address visited before (docs/ux-guide.md,
     "Completing an address"): drawn after the caret, its search the second row; Backspace
     declines it until the field is emptied; a tap on it takes it; Enter goes there."""
+    for shell in ("mwshell", "mkshell"):
+        completion_in(shell)
+
+
+def completion_in(shell):
     host = BASE.split("/")[0]
     d = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
-    said = lambda: (lambda f: f.get("text") if f is not None else None)(find("shell", kind=FIELD))
+
+    def said():
+        """The address the field shows: native says it whole; web's field holds what was typed,
+        and the whole is told to a screen reader."""
+        told = find("shell", text=lambda t: (t or "").startswith("Completes to "))
+        if told is not None:
+            return told.get("text")[len("Completes to "):]
+        field = find("shell", kind=FIELD)
+        return field.get("text") if field is not None else None
+
     shows = lambda text: until(lambda: said() == text, 10) is True
 
     def rows():
         view = screen_parts().get("shell")
-        nodes = [n for n in (view.iter("node") if view is not None else ()) if (n.get("content-desc") or "").startswith("Edit ")]
+        name = lambda n: n.get("content-desc") or n.get("text") or ""
+        nodes = [n for n in (view.iter("node") if view is not None else ()) if name(n).startswith("Edit ")]
         nodes.sort(key=lambda n: box(n)[1], reverse=True)  # The first is nearest the bar at the foot.
-        return [n.get("content-desc")[len("Edit "):] for n in nodes]
+        return [re.sub(r"^http://|/$", "", name(n)[len("Edit "):]) for n in nodes]
 
     clear_data()
-    use_shell("mkshell")
+    use_shell(shell)
     prefs = profile_json("prefs.json")
     prefs["addressBarPosition"] = "bottom"
     profile_file("prefs.json", prefs)
@@ -6419,35 +6434,35 @@ def native_completion():
             adb("shell", "cmd", "uimode", "night", "yes" if scheme == "dark" else "no")
             launch()
             type_in_bar("loc")
-            check(scheme + ": the start of a visited address completes to its host", shows(host), said())
-            shot("71-completion-" + scheme)
-        check("the page it completes to is the first row, the search the second", until(lambda: rows()[:2] == [host, "loc"], 5) is True, rows())
+            check(shell + ", " + scheme + ": the start of a visited address completes to its host", shows(host), said())
+            shot("71-completion-" + shell + "-" + scheme)
+        check(shell + ": the page it completes to is the first row, the search the second", until(lambda: rows()[:2] == [host, "loc"], 5) is True, rows())
         key(67)
-        check("Backspace takes the last letter and the completion", shows("lo"), said())
+        check(shell + ": Backspace takes the last letter and the completion", shows("lo"), said())
         type_address("c")
         time.sleep(3)
-        check("the same letter again completes nothing, and the search is first", said() == "loc" and rows()[:1] == ["loc"], (said(), rows()))
-        shot("71-completion-declined")
+        check(shell + ": the same letter again completes nothing, and the search is first", said() == "loc" and rows()[:1] == ["loc"], (said(), rows()))
+        shot("71-completion-" + shell + "-declined")
         tap(middle(see("shell", label="Clear")))
         type_address("loc")
-        check("the field emptied, it completes again", shows(host), said())
+        check(shell + ": the field emptied, it completes again", shows(host), said())
         left, top, right, bottom = box(see("shell", kind=FIELD))
         tap((left + int(78 * d), (top + bottom) // 2))
         time.sleep(1)
         type_address("/b")
-        check("a tap on the completion takes it, and typing goes on after it", shows(host + "/b"), said())
+        check(shell + ": a tap on the completion takes it, and typing goes on after it", shows(host + "/b"), said())
         served.clear()
         key(66)
-        check("and Enter goes there", asked("/b"), str(served))
+        check(shell + ": and Enter goes there", asked("/b"), str(served))
         launch()
         type_in_bar(host + "/t")
-        check("a long address completes whole", shows(host + long), said())
-        shot("71-completion-long")
+        check(shell + ": a long address completes whole", shows(host + long), said())
+        shot("71-completion-" + shell + "-long")
         served.clear()
         key(66)
-        check("Enter opens the address it completes to", asked(long), str(served))
+        check(shell + ": Enter opens the address it completes to", asked(long), str(served))
     except TimeoutError:
-        stopped_here("native_completion")
+        stopped_here("phone_completion", "phone_completion-" + shell)
         raise
     finally:
         adb("shell", "cmd", "uimode", "night", "no")
@@ -7386,7 +7401,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, native_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
