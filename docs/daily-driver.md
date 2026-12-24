@@ -567,7 +567,7 @@ Google drops nothing down, the page staying the list. On a desktop, focusing the
 page with another engine shows nothing until you type; the new tab page's box shows 8 rows
 at most. Typed: at most 8 rows on a desktop, and on Android as many as fit above the
 keyboard, never fewer than 5. The first row is always what Enter does, completed in the
-field; an address shows once, and an open tab offers Switch to tab rather than a second copy.
+field, or after it on a phone; an address shows once, and an open tab offers Switch to tab rather than a second copy.
 
 ### The rules
 
@@ -581,7 +581,8 @@ field; an address shows once, and an open tab offers Switch to tab rather than a
    host starts with the text, or a word of its title does. From three characters on, a
    match anywhere counts.
 4. **Enter's row comes first.** That's the completion, else the address, else the search.
-   The search row goes last whenever it isn't first.
+   The search row goes last whenever it isn't first; on a phone it is second while an address
+   completes, a tap away (ux, 2026-12-24).
 5. **Headings only with nothing typed.** A typed list has none, as each row's icon says its
    kind.
 6. **No folders in the field's list.** Folders live on the new tab page and in All
@@ -608,7 +609,7 @@ nothing typed.
 <p>
 <img src="screenshots/suggest/this-page.png" width="200" alt="A phone's field tapped on a page: the page's row with Copy, Share and Edit over the field, nothing else">
 <img src="screenshots/suggest/bookmarks-top.png" width="200" alt="With the bar on top: the page's row under the field, then the bookmarks as one row of tiles">
-<img src="screenshots/suggest/one-letter.png" width="200" alt="One letter typed: example.com completed in the field, two open tabs with Switch to tab, a page from history and the search last">
+<img src="screenshots/suggest/one-letter.png" width="200" alt="One letter typed: example.com completed, two open tabs with Switch to tab, a page from history and the search last">
 </p>
 
 ### How it is built
@@ -627,14 +628,16 @@ nothing typed.
   caret to the address's end), and the bookmarks' tiles while `bookmarksCommandBox` is on.
   Typed, it asks for `address`, `search`, `tab`, `history` and, while that pref is on,
   `bookmark`, with `rows` 5 under three letters and otherwise the 48px rows that fit
-  between the field and the keyboard, 5 to 8. It completes in the field as Standard does,
-  and Enter takes the first row while the list answers what is typed, else the text.
+  between the field and the keyboard, 5 to 8. It draws the rest of the address that Enter's
+  row completes to after what is typed, never in the field
+  ([ux-guide.md](ux-guide.md#completing-an-address)), and Enter opens what shows: that
+  address, else the first row while the list answers what is typed, else the text.
 - **The phone's new tab page (`NewTab.svelte`).** Frequently visited, then Recently closed,
   then the bookmarks.
 
 **Checked** by Go's tests (`core/suggest`, `core/history`, `core/app`) and the mobile
 shell's tests on the mock engine, 2026-11-20: the page's row and each of its buttons, the
-covering list, one letter's five rows, the completion kept by a matching key and dropped by
+covering list, one letter's five rows, the completion kept by a matching key and declined by
 Backspace, the rows asked for from three letters, Enter on a completed open tab, Switch to
 tab, a fast typist's Enter, a new tab's field drawing nothing, and the bookmarks' row with
 the bar on top and at the foot, and with the pref off.
