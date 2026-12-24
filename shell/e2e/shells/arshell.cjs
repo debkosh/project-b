@@ -193,6 +193,25 @@ const { check, fire, regions, settle, until } = lib;
   await fire('menu', 'arshell.space1');
   await until(async () => (await regions()).active === t1);
 
+  // The Mac puts the window's buttons 26px down (engine/browser/window_mac.mm, "An empty
+  // unified toolbar puts the buttons 26px down"; the mock's are there too), and Curve's top
+  // row is level with them: its icons were at 20px. Whoever changes one changes the other.
+  const level = (bar, first) => async () => {
+    const buttons = ui.locator(`${bar} > .g-icon`);
+    const boxes = await buttons.evaluateAll((list) => list.map((e) => e.getBoundingClientRect()).map((b) => ({ x: b.left, middle: b.top + b.height / 2 })));
+    row = JSON.stringify(boxes);
+    return boxes.length >= 4 && (await buttons.first().getAttribute('aria-label')) === first && boxes.every((b) => b.middle === 26 && b.x >= clear);
+  };
+  let row = '';
+  let clear = 79; // where the window's buttons end; in full screen there are none
+  check('the sidebar\'s top row is level with the window\'s buttons, and clear of them', await until(level('.sidebar .top', 'Hide Sidebar')), row);
+  clear = 0;
+  await fire('menu', 'view.fullScreen');
+  check('and stays there in full screen, where they are gone', await until(async () => (await ui.locator('.sidebar .top').evaluate((e) => e.style.paddingLeft)) === '8px' && (await level('.sidebar .top', 'Hide Sidebar')())), row);
+  await fire('menu', 'view.fullScreen');
+  clear = 79;
+  await until(level('.sidebar .top', 'Hide Sidebar'));
+
   // The sidebar hidden: a slim bar keeps the window's buttons off the page.
   await fire('menu', 'arshell.sidebar');
   check('Show or Hide Sidebar hides it', await until(async () => (await ui.locator('.sidebar').count()) === 0 && (await ui.getByRole('button', { name: 'Show Sidebar' }).isVisible())));
@@ -200,6 +219,13 @@ const { check, fire, regions, settle, until } = lib;
     r = await regions();
     return r.visible.length === 1 && r.visible[0].rect.x <= 8 && r.visible[0].rect.y >= 36;
   }), JSON.stringify(r.visible));
+  check('its icons are level with the window\'s buttons too', await until(level('.topbar', 'Show Sidebar')), row);
+  // The Command Bar's scrim starts where that bar ends, so all of its buttons stay in reach.
+  await fire('menu', 'arshell.commandBar');
+  const ends = async () => [await ui.locator('.topbar').evaluate((e) => e.getBoundingClientRect().bottom), await ui.locator('.scrim').evaluate((e) => e.getBoundingClientRect().top)];
+  check('with the Command Bar open too', await until(async () => (await bar.isVisible()) && new Set(await ends()).size === 1), JSON.stringify(await ends().catch(String)));
+  await fire('menu', 'arshell.commandBar');
+  await until(async () => (await bar.count()) === 0);
   const round = await lib.tabRound(w);
   check('all the Tab key lands on shows', round.length > 3 && round.every((c) => c.shows), JSON.stringify(round));
   // Each button goes with its bar: the page has the keyboard then.
@@ -292,6 +318,7 @@ const { check, fire, regions, settle, until } = lib;
     return r.width === width && r.out.length === 0 && r.all[r.all.length - 1].name === last;
   };
   check('and the whole top row is inside the sidebar there', await until(rowInside(216, 'Reload')), inside);
+  check('and the top row keeps clear of the window\'s buttons there', await until(level('.sidebar .top', 'Hide Sidebar')), row);
   await edge.dblclick();
 
   // A new tab loads nothing, so no page shows on its card: the shell draws a backdrop in

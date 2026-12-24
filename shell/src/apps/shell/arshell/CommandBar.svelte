@@ -121,8 +121,9 @@
   const mac = $derived(go.platform === 'mac');
 </script>
 
-<!-- Over the pages only: the sidebar stays in reach, and a press there closes the bar. -->
-<div class="scrim" use:shell role="presentation" style:left={g.win.hidden ? 0 : g.sidebarWidth() + 4 + 'px'} style:top={g.win.hidden ? '36px' : 0} onpointerdown={(e) => e.target === e.currentTarget && close()}>
+<!-- Over the pages only: the sidebar stays in reach, and a press there closes the bar. So does
+     the bar that stands for it, as high as TopBar.svelte has it. -->
+<div class="scrim" use:shell role="presentation" style:left={g.win.hidden ? 0 : g.sidebarWidth() + 4 + 'px'} style:top={g.win.hidden ? (mac ? '48px' : '36px') : 0} onpointerdown={(e) => e.target === e.currentTarget && close()}>
   <div class="bar" role="dialog" aria-label="Command Bar" use:edge>
     <div class="input">
       <Icon name="search" size={18} />

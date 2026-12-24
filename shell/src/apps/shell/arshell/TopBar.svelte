@@ -24,7 +24,7 @@
   const marked = $derived(siteMark(tab));
 </script>
 
-<div class="topbar" use:shell use:drag style:padding-left={controlSpace(state).left} style:padding-right={controlSpace(state).right}>
+<div class="topbar" class:mac={state.platform === 'mac'} use:shell use:drag style:padding-left={controlSpace(state).left} style:padding-right={controlSpace(state).right}>
   <button class="g-icon" aria-label="Show Sidebar" title={hint('Show Sidebar', 'arshell.sidebar')} onclick={() => g.showSidebar(true)}><Icon name="sidebar" /></button>
   <Nav />
   <span class="gap"></span>
@@ -47,6 +47,12 @@
     height: 36px;
     padding-top: 4px;
     background: var(--g-frame);
+  }
+
+  /* Level with the Mac's window buttons, 26px down, as the sidebar's row is. */
+  .topbar.mac {
+    box-sizing: border-box;
+    height: 48px;
   }
 
   .gap {

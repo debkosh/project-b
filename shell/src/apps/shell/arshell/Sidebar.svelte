@@ -135,7 +135,7 @@
 {/snippet}
 
 <aside class="sidebar" use:shell style:width="{g.sidebarWidth()}px" onpointerdowncapture={() => g.ui.bar && onclosebar()}>
-  <div class="top" use:drag style:padding-left={controlSpace(state).left}>
+  <div class="top" class:mac={state.platform === 'mac'} use:drag style:padding-left={controlSpace(state).left}>
     <span class="gap"></span>
     <button class="g-icon" aria-label="Hide Sidebar" title={hint('Hide Sidebar', 'arshell.sidebar')} onclick={() => g.showSidebar(false)}><Icon name="sidebar" /></button>
     <Nav />
@@ -323,6 +323,14 @@
     gap: 2px;
     height: 28px;
     margin-top: -2px;
+  }
+
+  /* The Mac puts its window buttons 26px down (engine/browser/window_mac.mm, "An empty unified
+     toolbar"), and the row's icons are level with them: 8px of padding, less 2, and half of
+     40. In full screen too, with the buttons gone, so nothing moves. */
+  .top.mac {
+    height: 40px;
+    margin-bottom: -4px;
   }
 
   .gap {
