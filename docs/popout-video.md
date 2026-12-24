@@ -2,7 +2,7 @@
 
 A playing video floats in a small window when you leave its tab, and the tab that is playing
 carries a sound mark that mutes it. The sound mark is on every platform; the floating window is on
-the Mac (2026-12-24), with Linux and Android to come.
+the Mac (2026-12-24), with Android to come and Linux waiting on its desktops.
 
 ## What Chromium gives us
 
@@ -125,11 +125,18 @@ platform (docs/shells.md, rule 39).
 The controls stay AppKit's: they work, in the agreed look, and a page of ours over the video would
 cost a renderer while one floats.
 
-## Linux and Android, from reading, not yet tried
+## Linux and Android
 
-- **Linux:** the same window on Aura, the compositor and surface code nearly as on the Mac. On
-  Wayland an app can't place its own window or keep it on top, so it depends on the desktop;
-  to check on GNOME and KDE.
+- **Linux: stopped here** (2026-12-24, from reading, not tried). On Wayland, which our app uses
+  wherever there is one, an app can't keep its own window on top: Chromium's
+  `WaylandToplevelWindow::SetZOrderLevel` only remembers what it was asked (crbug.com/374244479).
+  A floating video that slides under the next window isn't one. The way in is a Wayland protocol
+  for such windows, `xx-pip-v1`. It is still experimental: KDE's KWin has it, behind an
+  environment variable since Plasma 6.5 and by default in Plasma 6.9 by one report
+  (phoronix.com/news/KDE-Plasma-6.9-Wayland-PiP), and Chromium 160's ozone has nothing for it. We
+  found no word of it for GNOME. Under X11 a window can ask to stay on top, and Chromium does
+  that already, but it isn't worth a window of its own. Look again when Chromium takes the
+  protocol up; until then `requestPictureInPicture()` is refused there, as before.
 - **Android:** the system's own picture-in-picture, an activity of ours that shows the surface.
   Chrome's (`PictureInPictureActivity`, `overlay_window_android.cc`) is in `chrome/`, so we
   write a small one. The sound mark is Go's and the shells', so it comes with the Mac's.
