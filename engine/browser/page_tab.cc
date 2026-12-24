@@ -997,7 +997,7 @@ void PageTab::ActivateContents(content::WebContents* contents) {
 // One video floats at a time, as in Chrome: another's takes its place.
 content::PictureInPictureResult PageTab::EnterPictureInPicture(
     content::WebContents* web_contents) {
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
   for (const auto& [id, other] : Engine::Get()->tabs()) {
     if (id != id_) {
       other->ReturnVideo();

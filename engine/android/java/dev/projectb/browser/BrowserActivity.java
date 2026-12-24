@@ -189,6 +189,19 @@ public final class BrowserActivity extends Activity {
     protected void onStart() {
         super.onStart();
         window.setActivityVisible(true);
+        if (left && started) VideoActivity.appLeft(false);
+        left = false;
+    }
+
+    // TRIAL: the person goes Home or to another app; not a screen of our own, nor the lock.
+    private boolean left;
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        android.util.Log.i("pb.video", "user leaves");
+        left = true;
+        if (started) VideoActivity.appLeft(true);
     }
 
     @Override

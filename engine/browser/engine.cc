@@ -289,7 +289,7 @@ void CallSetMuted(int64_t tab, int on) {
   }
 }
 
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
 void CallSetVideoFloating(int64_t tab, int on) {
   CheckMainThread();
   if (PageTab* t = g_engine->tab(tab)) {
@@ -904,7 +904,7 @@ const PBEngineCalls* Engine::Calls() {
       .set_zoom = CallSetZoom,
       .get_zoom = CallGetZoom,
       .set_muted = CallSetMuted,
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
       .set_video_floating = CallSetVideoFloating,
 #endif
       .duplicate_tab = CallDuplicateTab,

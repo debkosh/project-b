@@ -109,6 +109,16 @@
             android:launchMode="singleTop"
             android:theme="@style/Window" />
 
+        <!-- The small window a tab's video floats in (docs/popout-video.md). -->
+        <activity
+            android:name="dev.projectb.browser.VideoActivity"
+            android:exported="false"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:supportsPictureInPicture="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:theme="@style/Window" />
+
         <!-- ProcessPhoenix's screen (third_party/process_phoenix), in a process of its own:
              after Settings' Relaunch it ends the app's process and starts the app again. -->
         <activity

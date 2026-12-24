@@ -33,6 +33,7 @@ generate_jni("jni_headers") {
     "java/dev/projectb/browser/Passkeys.java",
     "java/dev/projectb/browser/Printing.java",
     "java/dev/projectb/browser/Pushes.java",
+    "java/dev/projectb/browser/VideoActivity.java",
   ]
 }
 
@@ -84,6 +85,7 @@ source_set("browser") {
               "passkeys_android.h",
               "printing_android.cc",
               "push_android.cc",
+              "video_window_android.cc",
               "window_android.cc",
             ]
   deps = [
@@ -98,6 +100,8 @@ source_set("browser") {
     "//components/download/network",
     "//components/download/public/common:public",
     "//components/download/public/task:public",
+    "//components/thin_webview",
+    "//components/thin_webview/internal",
     "//components/printing/browser",
     "//components/printing/browser/headless",
     "//components/printing/browser/print_to_pdf",
@@ -358,6 +362,8 @@ android_library("java") {
 
     # The GPU process's begin-frame source below Android 13, which has no AChoreographer
     # vsync: without it the GPU process aborts at start. content_shell_java lists it too.
+    "//components/thin_webview:factory_java",
+    "//components/thin_webview:java",
     "//components/viz/service:service_java",
     "//content/public/android:content_java",
     "//media/capture/video/android:capture_java",
@@ -398,6 +404,7 @@ android_library("java") {
     "java/dev/projectb/browser/PushReceiver.java",
     "java/dev/projectb/browser/Pushes.java",
     "java/dev/projectb/browser/ScanActivity.java",
+    "java/dev/projectb/browser/VideoActivity.java",
     _chromium_version_java,
   ]
 }

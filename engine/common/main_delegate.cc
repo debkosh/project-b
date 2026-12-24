@@ -82,7 +82,7 @@ void DisableChromeOnlyBlinkFeatures() {
                BUILDFLAG(PB_DISABLE_FEATURES));
 }
 
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
 // The media session may float a page's video itself, on a page with no handler for it, when Go
 // says its tab was left (docs/popout-video.md). Blink has it as an experiment, off, as the rest
 // of it is Chrome's, which ours stands in for.
@@ -143,7 +143,7 @@ MainDelegate::~MainDelegate() = default;
 
 std::optional<int> MainDelegate::BasicStartupComplete() {
   DisableChromeOnlyBlinkFeatures();
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
   LetVideosFloat();
 #endif
   TwelveConnectionsPerSite();
