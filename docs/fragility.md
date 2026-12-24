@@ -2620,3 +2620,19 @@ the item's partition list before and after the update.
   without one.
 - **Missed:** on a real Mac the paint follows the load closely enough that no press was lost.
 - **Guard:** the wait itself, in the one function every part presses pages through.
+
+## A workspace's dot was an empty ring in two places, 2026-12-24
+
+- **Seen:** at the foot of Curve's sidebar, the dots of the Spaces an import had brought with no
+  colour of their own were hollow. Their headings had their colour. Looking for more of it found
+  the dots under Open Link in Workspace, in the right-click menu of a page.
+- **Cause:** a workspace's colour is a hex, or one of our hues as its number, which
+  `paint` in `ui/hues.js` turns into CSS. These two had the number itself, which is no CSS
+  colour. So it was with every workspace on one of our colours, as a new one starts.
+- **Seam:** shell layers: one kept value, drawn in many places, each of which has to ask `paint`.
+- **Fix:** both ask it. The other places that draw one were read, in every shell, Settings, the
+  welcome and Android's own views, and they do.
+- **Missed:** when the hues came, these two were passed over, and the tests' workspaces were
+  planted with hex colours, which look right either way.
+- **Guard:** arshell.cjs makes a Space on one of our colours and reads every dot, and pbshell.cjs
+  has its workspace on one and reads the menu's, both in light and dark.

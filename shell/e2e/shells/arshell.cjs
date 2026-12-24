@@ -177,6 +177,14 @@ const { check, fire, regions, settle, until } = lib;
     const t = await active();
     return t && t.workspace && t.workspace !== '0a1b2c3d' && (await ui.locator('.space-head').innerText()).trim() === 'Play';
   }));
+  // Its colour is one of ours, kept as a hue's number, where Main's and Work's are hex.
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await settle(page);
+    const dots = await ui.locator('.space-dot').evaluateAll((list) => list.map((e) => getComputedStyle(e).backgroundColor));
+    check(`every Space's dot at the foot has its colour, the new one its heading's, in ${scheme}`, dots.length === 4 && new Set(dots.slice(1)).size === 3 && dots[3] === dots[0] && !dots.includes('rgba(0, 0, 0, 0)'), JSON.stringify(dots));
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.keyboard.press('Escape');
   await fire('menu', 'arshell.space1');
   await until(async () => (await regions()).active === t1);
