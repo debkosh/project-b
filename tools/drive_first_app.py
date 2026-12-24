@@ -670,8 +670,12 @@ class App:
         if isinstance(sys.exc_info()[1], STOPS):
             keep_stopped(self)
         self.cmd("close")
-        self.proc.wait(timeout=30)
+        code = self.proc.wait(timeout=30)
         App.running.remove(self)
+        # Said only when it's bad: a crash as the app quits comes after everything a part looks
+        # at, and Bitwarden's went by every run until 2026-12-24 (docs/fragility.md).
+        if code != 0:
+            check("the app closed cleanly", False, f"exit {code}, in {PART}")
 
 
 INPUT = "document.querySelector('input')"
