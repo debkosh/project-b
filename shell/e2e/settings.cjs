@@ -350,6 +350,7 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   await page.getByRole('radio', { name: 'Dark' }).check();
   check('Dark turns the shell dark and is saved', await until(async () => (await root('--text')) === '#fafafa' && prefsFile().theme === 'dark'), await root('--text'));
   check('and the settings page too', await until(async () => (await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)) === 'dark'));
+  check('and its icon, for its tab, takes dark\'s icon grey', await until(async () => (await page.locator('link[rel=icon]').getAttribute('href')).includes("stroke='%23bfbfbf'")));
   await shell.screenshot({ path: shot('window-settings-dark') });
   check('in dark the page shows through the shell, which Chrome paints opaque if their schemes differ', await seesThrough(shot('window-dark')));
   await page.getByRole('radio', { name: 'Light' }).check();
