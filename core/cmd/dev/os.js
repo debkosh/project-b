@@ -108,23 +108,11 @@
       // On a phone the window has no frame: the page draws none. Elsewhere the window page
       // draws the frame as the real window does, its band over the shell's edge and its
       // corners rounded, and this page only clips to the same corners and adds the shadow.
-      // The band takes the window's dark colour while the system is dark, as the real window
-      // paints FrameDark by its appearance; the window page itself paints frameColor.
-      let band = null;
       frame.addEventListener('load', () => {
         const s = frame.contentDocument.createElement('style');
         if (phone) s.textContent = '.band, .controls { display: none !important; } #window { border-radius: 0 !important; }';
         frame.contentDocument.head.append(s);
-        band = s;
-        paintBand();
       });
-      const dark = matchMedia('(prefers-color-scheme: dark)');
-      const paintBand = () => {
-        if (!band || phone || !w.colors) return;
-        const c = dark.matches ? w.colors.dark : w.colors.light;
-        band.textContent = `.band { border-color: ${c} !important; } #window { background: ${c} !important; }`;
-      };
-      dark.addEventListener('change', paintBand);
       // Where the engine puts the window's buttons, as the window page reads it.
       const feed = new EventSource(`/mock/window/events?window=${id}`);
       feed.onmessage = (e) => {
@@ -134,10 +122,8 @@
         // square only where the engine makes them so, as in full screen.
         w.radius = m.cornerRadius || 0;
         if (!phone) el.style.borderRadius = w.radius + 'px';
-        w.colors = { light: m.frameColor, dark: m.frameDark || m.frameColor };
         // Where the window drags, for a double-click on its empty title area.
         w.regions = m.regions || [];
-        paintBand();
         const c = m.controls;
         buttons.hidden = phone || !c;
         if (c) Object.assign(buttons.style, { left: c.x + 'px', top: c.y + 'px', width: c.w + 'px', height: c.h + 'px' });
