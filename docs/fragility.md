@@ -2858,3 +2858,16 @@ the item's partition list before and after the update.
 - **Guard:** TestEveryPermissionAnExtensionCanNameHasARule goes over the names, and names the two
   that are for Chrome's own extensions. drive_extensions' clipboard part copies and pastes, with
   the permissions and without.
+
+## An extension's own tab was missing from its list of what is open, 2026-12-24
+
+- **Seen:** by `every_function_checks`, in a build with DCHECKs, which `chrome.runtime.getContexts`
+  ended with "Unexpected view type found: 0". An official build goes on, and leaves out the
+  extension's own page open in a tab.
+- **Cause:** `//extensions` asks what each WebContents is, a tab or a popup, and its embedder says.
+  Chrome says so of every tab; we said it of popups alone.
+- **Seam:** engine and adapter: what `//extensions` leaves to Chrome without saying so.
+- **Fix:** a tab is marked as one as its observer is made (`engine/extensions/browser/web_contents_observer.cc`).
+- **Why it was missed:** the sweep had run only on builds with no DCHECKs, and on the first one with
+  them it ended earlier, at `clipboardRead`.
+- **Guard:** the sweep, run on a build with DCHECKs, which is every build but an official one.
