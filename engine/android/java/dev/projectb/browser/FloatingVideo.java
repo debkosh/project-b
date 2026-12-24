@@ -52,6 +52,8 @@ final class FloatingVideo {
     // Longer than a page takes to hand its video over. One that never does would leave a small
     // window with our whole app in it.
     private static final int PAGE_ANSWERS_MS = 1500;
+    // A new surface is a hole in the window until something is drawn in it.
+    private static final int VIDEO_DRAWN_MS = 100;
     // Coming back: Android grows the window, then the page fades from the black box it shows in
     // the video's place to its video. Ours stays over that place meanwhile.
     private static final int WINDOW_GROWS_MS = 500;
@@ -216,6 +218,7 @@ final class FloatingVideo {
         if (sCurrent == null) return;
         if (small) {
             sCurrent.shrunk = true;
+            if (sCurrent.told) sCurrent.tellButtons();
             if (sCurrent.video != null) sCurrent.video.getView().setLayoutParams(whole());
             return;
         }
@@ -357,7 +360,11 @@ final class FloatingVideo {
                         });
         FloatingVideoJni.get().viewCreated(nativeVideo, video);
         // Where it is in the page until the window is small, then all of the window.
-        ((ViewGroup) window.getParent()).addView(video.getView(), shrunk ? whole() : atPlace());
+        View view = video.getView();
+        ((ViewGroup) window.getParent()).addView(view, shrunk ? whole() : atPlace());
+        // Beside the window until it has a picture, with the page's own video in its place.
+        view.setTranslationX(window.getWidth());
+        view.postDelayed(() -> view.setTranslationX(0), VIDEO_DRAWN_MS);
     }
 
     // After the layout that found the size, and only while the window is still small.
@@ -422,6 +429,12 @@ final class FloatingVideo {
         this.canPause = canPause;
         this.muted = muted;
         keepScreenOn(playing);
+        // Not while Android shrinks the app: told anything new then, it laid our icon over the
+        // video until it was done (Android 17).
+        if (shrunk) tellButtons();
+    }
+
+    private void tellButtons() {
         if (!activity.isFinishing() && !activity.isDestroyed()) {
             activity.setPictureInPictureParams(params());
         }
