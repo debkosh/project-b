@@ -11,6 +11,7 @@
 
 import { activeTab, closePinFolder, focusPage, newPinFolder, saveData, saveProfileData, send, state as go } from '@/sdk/svelte.svelte.js';
 import * as splits from '@/sdk/splits.js';
+import { separate as endSplit } from '@/ui/splitActions.js';
 import { hostName } from '@/names.js';
 
 const MAX_FAVORITES = 12;
@@ -219,11 +220,8 @@ export function openInSplit(text) {
 // alone.
 export function separate(id = go.active) {
   const split = splitOf(id);
-  if (split) splits.endSplit(split.id);
+  if (split) endSplit(split.id);
 }
-
-// takeOut takes one tab out of its split.
-export const takeOut = splits.unsplitTab;
 
 // --- Following Go -----------------------------------------------------------------------
 
