@@ -1,6 +1,6 @@
 <script>
   import { answerExtensionPrompt, manageExtensions, pinExtension, pressExtension } from '@/sdk/extensions.js';
-  import { shell } from '@/sdk/svelte.svelte.js';
+  import { question, shell } from '@/sdk/svelte.svelte.js';
   import CanWords from '@/ui/CanWords.svelte';
   import Sheet from './Sheet.svelte';
 
@@ -48,7 +48,7 @@
 {#if extensions.prompt}
   {@const p = extensions.prompt}
   <div class="cover" use:shell>
-    <dialog class="pbx-prompt" use:modal oncancel={(e) => { e.preventDefault(); answerExtensionPrompt(p, false); }} aria-label="{p.remove ? 'Remove' : 'Add'} {p.name}">
+    <dialog class="pbx-prompt" use:modal use:question={{ key: p.number }} oncancel={(e) => { e.preventDefault(); answerExtensionPrompt(p, false); }} aria-label="{p.remove ? 'Remove' : 'Add'} {p.name}">
       <h2>{p.remove ? 'Remove' : 'Add'} "{p.name}"?</h2>
       {#if !p.remove}
         <p class="secondary">Version {p.version}</p>

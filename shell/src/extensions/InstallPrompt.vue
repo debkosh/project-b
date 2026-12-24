@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue';
 import { answerExtensionPrompt, dismissExtensionPrompt, takeKeyboard } from '@/sdk/extensions.js';
+import { vQuestion } from '@/sdk/question.js';
 import CanWords from './CanWords.vue';
 import ExtensionIcon from './ExtensionIcon.vue';
 
@@ -34,7 +35,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <dialog v-if="prompt.remove" ref="dialog" class="pbx-prompt" :aria-label="`Remove ${prompt.name}`">
+  <dialog v-if="prompt.remove" ref="dialog" v-question="{ key: prompt.number }" class="pbx-prompt" :aria-label="`Remove ${prompt.name}`">
     <div class="pbx-prompt-head">
       <ExtensionIcon :src="prompt.icon" :name="prompt.name" :size="32" />
       <h2 class="pbx-prompt-title">Remove "{{ prompt.name }}"?</h2>
@@ -45,7 +46,7 @@ onUnmounted(() => {
       <button type="button" class="text-button danger" @click="answer(true)">Remove</button>
     </div>
   </dialog>
-  <dialog v-else-if="prompt.update" ref="dialog" class="pbx-prompt" :aria-label="`${prompt.name} asks for more`">
+  <dialog v-else-if="prompt.update" ref="dialog" v-question="{ key: prompt.number }" class="pbx-prompt" :aria-label="`${prompt.name} asks for more`">
     <div class="pbx-prompt-head">
       <ExtensionIcon :src="prompt.icon" :name="prompt.name" :size="32" />
       <h2 class="pbx-prompt-title">"{{ prompt.name }}" asks for more</h2>
@@ -59,7 +60,7 @@ onUnmounted(() => {
       <button type="button" class="text-button primary" @click="answer(true)">Allow</button>
     </div>
   </dialog>
-  <dialog v-else ref="dialog" class="pbx-prompt" :aria-label="`Add ${prompt.name}`">
+  <dialog v-else ref="dialog" v-question="{ key: prompt.number }" class="pbx-prompt" :aria-label="`Add ${prompt.name}`">
     <div class="pbx-prompt-head">
       <ExtensionIcon :src="prompt.icon" :name="prompt.name" :size="32" />
       <div>
