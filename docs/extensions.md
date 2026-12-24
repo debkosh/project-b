@@ -384,6 +384,24 @@ lines; the words are ux's.
   update's question nothing: the extension stays off and its dot stays, since an Escape by habit
   shouldn't quiet something the person hasn't read. Only Keep off takes the dot away.
 
+## One that doesn't fully work
+
+An extension that uses an API we don't have at the top of its background stops there: its service
+worker isn't registered, and nothing it does there works. Chromium tries again each time the
+extension is loaded, so at every start and update, and reports each failure
+(`ExtensionsBrowserClient::ReportError`, about the manifest's `background`). The engine keeps the
+ids that failed until they are unloaded, and `engine.Extension.Failed` has it.
+
+- Settings' row says "Doesn't fully work in Project B yet", and its details that part of it
+  couldn't start. We know no more than that: what else of it works, and why it stopped, isn't known.
+- The shell says it once, right after the person added it (`partly` in its message), as that is
+  when they decide whether to rely on it: within 5 s, with the page they added it from still in
+  front, and not while they type in a field of the shell's. Never of one an import brought.
+- One that starts and fails at something later isn't known of. Neither is one that was
+  registered and can't start another time, which Chromium only logs.
+
+The words are ux's, 2026-12-24.
+
 ## Tests
 
 The extension checks are part of two of the existing groups, unless `WITHOUT=extensions`.
@@ -395,10 +413,12 @@ The extension checks are part of two of the existing groups, unless `WITHOUT=ext
   no extension UI in it.
 - `shell/e2e/extension-updates.cjs`, in the mock group too: an update that asks for more, in
   every desktop shell and Settings.
+- `shell/e2e/extension-partly.cjs`, beside it: one whose background can't start, said once as it is
+  added, and in Settings' row until a load where it starts.
 - `tools/linux/headless.sh --extensions`: the same `tools/drive_extensions.py` on the Linux app,
   in the container. It needs a Linux app built with extensions, which none has been yet: on one
   without, it stops at the first install, as the store's page has no store API.
-- `tools/test.sh app`: `tools/drive_extensions.py`, 56 checks on the real app
+- `tools/test.sh app`: `tools/drive_extensions.py`, 58 checks on the real app
   (`PB_BIN`, or `build/pb/project_b`), in new profiles, and
   one with the Extensions flag turned off, where no button shows, the store's page has no store API, and the Flags
   section's switch and Relaunch turn it on. Started with the mock store as its store, on a
@@ -411,7 +431,8 @@ The extension checks are part of two of the existing groups, unless `WITHOUT=ext
   Its import part starts the app with browserdata's test home as its home and brings Chrome ·
   Personal's extensions over through Settings' Import: both install by id with no prompt. Its
   `extension_quit` part quits while a message waits for an extension whose background never started, and has to
-  end cleanly and keep a cookie set just before. Then, started as it ships, it opens the
+  end cleanly and keep a cookie set just before; Settings says that one doesn't fully work, and
+  stops saying it at the start where its background runs. Then, started as it ships, it opens the
   Chrome Web Store from the extension manager, installs uBlock Origin Lite with the real page's
   "Add to Chrome", and sees it block. It needs the network, and Google's page as it is today.
   Its first wait, 30 s for the store's tab, has run out once with the store answering; the

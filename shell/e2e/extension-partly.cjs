@@ -1,0 +1,82 @@
+// An extension whose background can't start, in each desktop shell on the mock engine: added, the
+// shell says once that it doesn't fully work, and Details opens Settings at its row, open. The
+// row says so until a load where it starts, and not while the extension is off.
+//
+// Run: node shell/e2e/extension-partly.cjs   (from the repo root, after `npm run build` in shell/)
+// SHELLS="arshell mnshell" runs those alone. Pictures go to $SHOTS or build/e2e.
+
+const { chromium } = require('playwright');
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const lib = require('./lib.cjs');
+const { check, until, regions, settle } = lib;
+const shot = (name) => path.join(process.env.SHOTS || lib.out, `${name}.png`);
+
+const id = 'oepjjojhhaclfhmopocgmdfbeiffpheh';
+const name = 'Project B test extension';
+const store = path.join(lib.profile, 'store');
+const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { method: 'POST', body: new URLSearchParams({ kind, extension: id, value }) });
+
+(async () => {
+  const browser = await chromium.launch();
+  for (const shell of (process.env.SHELLS || 'pbshell fxshell tmshell arshell mnshell').split(' ')) {
+    const is = (what, ok, detail) => check(`${shell}: ${what}`, ok, detail);
+    fs.rmSync(store, { recursive: true, force: true });
+    execFileSync('python3', [path.join(lib.root, 'tools/pack-test-extension.py'), '1.0', '--store', store]);
+    await lib.start([`-use=${shell}`, `-store=${store}`]);
+    const w = await lib.openWindow(browser);
+    await until(async () => (await regions()).shell === shell);
+    const pictures = async (what) => {
+      for (const scheme of ['light', 'dark']) {
+        await w.page.emulateMedia({ colorScheme: scheme });
+        await settle(w.page);
+        await w.page.screenshot({ path: shot(`extension-partly-${shell}-${what}-${scheme}`) });
+      }
+      await w.page.emulateMedia({ colorScheme: 'light' });
+    };
+    // Vue's Dialog and Svelte's are named by their titles, with the name quoted or not.
+    const added = w.ui.getByRole('dialog', { name: /^Added / });
+    const add = async () => {
+      await fire('install');
+      const adding = w.ui.getByRole('dialog', { name: `Add ${name}` });
+      await adding.waitFor();
+      await adding.getByRole('button', { name: 'Add extension' }).click();
+      await added.waitFor();
+    };
+
+    // Curve's Command Bar is up over an empty tab, with the keyboard.
+    await lib.fire('menu', 'app.settings');
+    await until(async () => (await regions()).settings);
+    await fire('failed', '1');
+    await add();
+    is('added, it says it does not fully work', (await added.innerText()).includes(`Added "${name}"`) && (await added.innerText()).includes("It doesn't fully work in Project B yet."), await added.innerText());
+    const ok = added.getByRole('button', { name: 'OK' });
+    is('OK has the keyboard, and shows it', await until(() => ok.evaluate((e) => e === document.activeElement && e.matches(':focus-visible') && getComputedStyle(e).boxShadow !== 'none')));
+    await pictures('added');
+    await added.getByRole('button', { name: 'Details' }).click();
+    is('Details closes it', await until(async () => (await added.count()) === 0));
+    const s = w.settings;
+    const row = s.getByRole('group', { name, exact: true });
+    const says = async (words) => until(async () => (await row.innerText()).includes(words));
+    is('and opens Settings, whose row says it', await says("Doesn't fully work in Project B yet"));
+    const details = s.getByLabel(`Details of ${name}`);
+    is('with its details open, and why', (await until(() => details.isVisible())) && (await details.innerText()).includes("Part of it couldn't start."), await details.innerText());
+    await pictures('settings');
+
+    await fire('failed', '0');
+    is('a load where it starts takes the words away', (await says('1.0 · ')) && !(await row.innerText()).includes("Doesn't fully") && !(await details.innerText()).includes('Problem'));
+    await fire('failed', '1');
+    is('one that fails again is the row\'s to say', await says("Doesn't fully work"));
+    is('and no dialog\'s', (await added.count()) === 0);
+    const box = row.getByRole('switch');
+    await box.click();
+    is('off, the row is as usual', await until(async () => !(await box.isChecked()) && !(await row.innerText()).includes("Doesn't fully")));
+
+    is('no errors', w.errors.length === 0, w.errors.join(' | '));
+    await w.page.close();
+    await lib.stop();
+  }
+  await browser.close();
+  await lib.done();
+})();

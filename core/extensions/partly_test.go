@@ -1,0 +1,99 @@
+//go:build extensions
+
+package extensions
+
+import (
+	"testing"
+	"time"
+
+	"projectb/engine"
+)
+
+// installs is an engine that has only a list, which a test sets.
+type installs struct {
+	calls
+	list []engine.Extension
+}
+
+// calls has the rest of the engine's functions, which no test here calls.
+type calls interface{ engine.Extensions }
+
+func (e *installs) Extensions() []engine.Extension  { return e.list }
+func (e *installs) AnswerInstallPrompt(int64, bool) {}
+
+// add answers yes to id's question and has it come in, its background failed or not yet.
+func add(t *testing.T, e *installs, id string, failed bool) *Manager {
+	m := New(e, t.TempDir(), func() engine.TabID { return 1 })
+	m.HandlePrompt(engine.InstallPrompt{ID: 1, Extension: id, Name: "Never starts"})
+	m.AnswerPrompt(true)
+	e.list = append(e.list, engine.Extension{ID: id, Name: "Never starts", Failed: failed})
+	m.HandleChanged()
+	return m
+}
+
+func TestOneJustAddedThatFailsIsSaidOnce(t *testing.T) {
+	e := &installs{}
+	m := add(t, e, "a", false)
+	if m.Partly() != nil {
+		t.Fatal("said of one that hasn't failed")
+	}
+	e.list[0].Failed = true
+	m.HandleChanged()
+	if p := m.Partly(); p == nil || *p != (Partly{"a", "Never starts"}) {
+		t.Fatalf("partly = %+v", p)
+	}
+	m.DismissPartly()
+	m.HandleChanged()
+	if m.Partly() != nil {
+		t.Fatal("said a second time")
+	}
+	// An update of it that fails as well is the row's to say.
+	e.list[0].Failed = false
+	m.HandleChanged()
+	e.list[0].Failed = true
+	m.HandleChanged()
+	if m.Partly() != nil {
+		t.Fatal("said again after an update")
+	}
+}
+
+func TestOneThatFailsAsItComesInIsSaid(t *testing.T) {
+	if m := add(t, &installs{}, "a", true); m.Partly() == nil {
+		t.Fatal("not said")
+	}
+}
+
+func TestOneThatFailsLaterIsTheRowsToSay(t *testing.T) {
+	e := &installs{}
+	m := add(t, e, "a", false)
+	m.added = m.added.Add(-partlyWithin - time.Second)
+	e.list[0].Failed = true
+	m.HandleChanged()
+	if m.Partly() != nil {
+		t.Fatal("said, though it failed long after it came in")
+	}
+}
+
+func TestOneThatFailsWithAnotherTabInFrontIsTheRowsToSay(t *testing.T) {
+	e := &installs{}
+	m := add(t, e, "a", false)
+	m.activeTab = func() engine.TabID { return 2 }
+	e.list[0].Failed = true
+	m.HandleChanged()
+	m.activeTab = func() engine.TabID { return 1 }
+	m.HandleChanged()
+	if m.Partly() != nil {
+		t.Fatal("said over another page")
+	}
+}
+
+func TestOneNobodyWasAskedAboutIsTheRowsToSay(t *testing.T) {
+	e := &installs{}
+	m := New(e, t.TempDir(), func() engine.TabID { return 1 })
+	// As at a start with one installed, and as an import or sync brings one.
+	e.list = []engine.Extension{{ID: "a", Failed: true}}
+	m.HandleChanged()
+	if m.Partly() != nil {
+		t.Fatal("said of one the person didn't just add")
+	}
+}

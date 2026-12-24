@@ -121,6 +121,8 @@ class ExtensionsBrowserClient : public extensions::ExtensionsBrowserClient {
   extensions::BrowserContextLifetimeTracker* GetBrowserContextLifetimeTracker() override;
   bool IsBackgroundUpdateAllowed() override;
   bool IsMinBrowserVersionSupported(const std::string& min_version) override;
+  void ReportError(content::BrowserContext* context,
+                   std::unique_ptr<extensions::ExtensionError> error) override;
   void CreateExtensionWebContentsObserver(
       content::WebContents* web_contents) override;
   extensions::ExtensionWebContentsObserver* GetExtensionWebContentsObserver(

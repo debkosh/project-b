@@ -72,6 +72,9 @@ type Manager struct {
 	// accepted is the last install said yes to, which refused names when it then fails.
 	accepted engine.InstallPrompt
 	refused  *Refused
+	// added is when the accepted install came in, zero once partly has been said of it.
+	added    time.Time
+	partly   *Partly
 	failure  string
 	choosing engine.PathKind
 	// popup is the extension whose popup is open, or "".
@@ -107,6 +110,16 @@ type Refused struct {
 	Icon string `json:"icon"`
 	Why  string `json:"why"`
 }
+
+// Partly is an extension just added whose background couldn't start: the shell says so once,
+// as that's when a person decides whether to rely on it. Settings' row says it from then on.
+type Partly struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// partlyWithin is how soon after it came in an extension has to fail for the shell to say so.
+const partlyWithin = 5 * time.Second
 
 // storeInstall is an extension an import asked for, and what to call when it ends.
 type storeInstall struct {
@@ -179,8 +192,20 @@ func (m *Manager) View() View {
 // HandleChanged takes the engine's list again, and forgets the pins and button state of
 // extensions that are gone.
 func (m *Manager) HandleChanged() {
-	m.list = m.eng.Extensions()
 	has := func(id string) bool { _, ok := m.Get(id); return ok }
+	had := has(m.accepted.Extension)
+	m.list = m.eng.Extensions()
+	if e, ok := m.Get(m.accepted.Extension); ok {
+		if !had {
+			m.added = time.Now()
+		}
+		if e.Failed && time.Since(m.added) < partlyWithin {
+			m.added = time.Time{}
+			if m.over == m.activeTab() { // Whoever has gone on to another page isn't stopped there.
+				m.partly = &Partly{e.ID, e.Name}
+			}
+		}
+	}
 	if kept := slices.DeleteFunc(slices.Clone(m.saved.Pinned), func(id string) bool { return !has(id) }); len(kept) != len(m.saved.Pinned) {
 		m.saved.Pinned = kept
 		m.save()
@@ -364,6 +389,15 @@ func (m *Manager) Refused() *Refused { return m.refused }
 // DismissRefused forgets it, once the person has read it.
 func (m *Manager) DismissRefused() {
 	m.refused = nil
+	m.changed()
+}
+
+// Partly is the extension just added that doesn't fully work, or nil.
+func (m *Manager) Partly() *Partly { return m.partly }
+
+// DismissPartly forgets it, once the person has read it.
+func (m *Manager) DismissPartly() {
+	m.partly = nil
 	m.changed()
 }
 

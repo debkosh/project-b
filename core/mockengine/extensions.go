@@ -36,6 +36,9 @@ type extensionRuntime struct {
 	// what the user agreed to of each package.
 	fromStore map[string]bool
 	agreed    map[string][]string
+	// failing are the extensions whose background can't start, by id, each time one is added
+	// or turned on.
+	failing map[string]bool
 
 	// Written on the main thread, read by a test's goroutines.
 	mu     sync.Mutex
@@ -87,6 +90,7 @@ func (e *Engine) SetExtensionsListener(l engine.ExtensionsListener) {
 	e.extensions.prompts = map[int64]install{}
 	e.extensions.fromStore = map[string]bool{}
 	e.extensions.agreed = map[string][]string{}
+	e.extensions.failing = map[string]bool{}
 }
 
 // InstallExtension reads the package and asks before adding it, as the real engine does.
@@ -220,6 +224,7 @@ func (e *Engine) LoadUnpackedExtension(dir string) {
 
 // add installs an extension, in place of an older version of itself.
 func (e *Engine) add(ext engine.Extension) {
+	ext.Failed = e.extensions.failing[ext.ID]
 	e.extensions.list = slices.DeleteFunc(e.extensions.list, func(e engine.Extension) bool { return e.ID == ext.ID })
 	e.extensions.list = append(e.extensions.list, ext)
 	e.extensions.listener.ExtensionsChanged()
@@ -238,6 +243,7 @@ func (e *Engine) SetExtensionEnabled(id string, on bool) {
 				return
 			}
 			e.extensions.list[i].Enabled = on
+			e.extensions.list[i].Failed = on && e.extensions.failing[id]
 		}
 	}
 	e.extensions.listener.ExtensionsChanged()
@@ -338,6 +344,14 @@ func (e *Engine) FireExtension(kind, extension, value string) {
 		})
 	case "update":
 		e.Post(e.CheckExtensionUpdates)
+	case "failed": // Its background can't start, for value 1, now and as it is added; else it can.
+		e.extensions.failing[extension] = value == "1"
+		for i := range e.extensions.list {
+			if e.extensions.list[i].ID == extension {
+				e.extensions.list[i].Failed = value == "1"
+			}
+		}
+		e.extensions.listener.ExtensionsChanged()
 	case "closePopup":
 		e.Post(e.CloseExtensionPopup)
 	case "blocked":

@@ -9,6 +9,9 @@ type Extension struct {
 	Version     string `json:"version"`
 	Description string `json:"description"`
 	Enabled     bool   `json:"enabled"`
+	// Failed says its background couldn't start when it was last loaded, as one that uses an
+	// API this browser doesn't have: some or all of it doesn't work.
+	Failed bool `json:"failed"`
 	// Unpacked says it was loaded from a folder, which Path names.
 	Unpacked bool   `json:"unpacked"`
 	Path     string `json:"path"`

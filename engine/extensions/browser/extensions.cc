@@ -688,6 +688,11 @@ void Extensions::CheckUpdates() {
   updates_->Check();
 }
 
+void Extensions::OnBackgroundFailed(const std::string& id) {
+  failed_.insert(id);
+  Changed();
+}
+
 void Extensions::Uninstall(const std::string& id) {
   std::u16string error;
   extensions::ExtensionRegistrar::Get(browser_context_)
@@ -741,6 +746,7 @@ std::string Extensions::List() {
     e.Set("description",
           extensions::DescriptionInfo::GetDescription(*extension));
     e.Set("enabled", registry->enabled_extensions().Contains(extension->id()));
+    e.Set("failed", failed_.contains(extension->id()));
     e.Set("unpacked",
           extensions::Manifest::IsUnpackedLocation(extension->location()));
     e.Set("path", extension->path().value());
@@ -900,6 +906,7 @@ void Extensions::OnExtensionUnloaded(
     content::BrowserContext* browser_context,
     const extensions::Extension* extension,
     extensions::UnloadedExtensionReason reason) {
+  failed_.erase(extension->id());
   if (reason != extensions::UnloadedExtensionReason::UPDATE) {
     Changed();
   }
