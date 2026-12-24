@@ -399,11 +399,14 @@ a start, with the other background jobs ([startup.md](startup.md)), then every f
 often as Chrome (`StartUpdates` in `core/extensions`). The engine does the rest
 (`engine/extensions/browser/extension_updates.cc`), each extension on its own:
 
-1. It asks the store for the version it has, at the Web Store's update address, or at
-   `/update` of the store `--apps-gallery-url` names. The store is told the extension's id and
-   version and the browser's version, with no cookies.
-2. A newer version that this Chromium can run is downloaded, and held to the id, the version
-   and the hash the store gave.
+1. It asks the store for the version it has, at the Web Store's update address,
+   `https://clients2.google.com/service/update2/crx`, or at `/update` of the store
+   `--apps-gallery-url` names. The store is told the extension's id and version, Chromium's
+   version, the system (`mac` or `linux`) and the processor (`arm64` or `x64`), with no cookies;
+   the rest of the query is the same from every copy.
+2. A newer version that this Chromium can run is downloaded, with no cookies, from the address
+   in the store's answer: on `https://clients2.googleusercontent.com`, under `/crx/blobs/`, on
+   2026-12-24. It is held to the id, the version and the hash the store gave.
 3. `CrxInstaller` puts it in the old one's place, with no client, so nothing is granted by it.
    One the user turned off stays off. The old version's folder is deleted.
 
