@@ -2062,6 +2062,10 @@ func TestSplitsThroughTheShellAndARestart(t *testing.T) {
 	id := m["splits"].([]any)[0].(map[string]any)["id"].(string)
 	r.shell(fmt.Sprintf(`{"t":"sizeSplit","split":%q,"root":{"dir":"column","parts":[{"tab":%v},{"tab":1}],"sizes":[0.25,0.75]}}`, id, two))
 	r.waitFor(func(m map[string]any) bool { return m["t"] == "tabs" && lies(m, "column", 0.25) })
+	r.shell(fmt.Sprintf(`{"t":"swapInSplit","id":1,"with":%v}`, two))
+	r.waitFor(func(m map[string]any) bool {
+		return m["t"] == "tabs" && lies(m, "column", 0.25) && root(m)["parts"].([]any)[0].(map[string]any)["tab"].(float64) == 1
+	})
 	r.stop()
 
 	r = start(t, dir)

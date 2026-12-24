@@ -95,6 +95,38 @@ func TestATabSplitsAnyPaneAtAnySide(t *testing.T) {
 	}
 }
 
+func TestTwoPagesOfASplitChangePlaces(t *testing.T) {
+	m, _ := five(t)
+	m.SplitTab(2, 1, Right)
+	m.SplitTab(3, 1, Bottom)
+	m.SplitTab(4, 2, Bottom)
+	m.SizeSplit(m.SplitsIn(1)[0].ID, &Node{Dir: Row, Sizes: []float64{0.7, 0.3}, Parts: []*Node{
+		{Dir: Column, Sizes: []float64{0.5, 0.5}, Parts: []*Node{{Tab: 1}, {Tab: 3}}},
+		{Dir: Column, Sizes: []float64{0.5, 0.5}, Parts: []*Node{{Tab: 2}, {Tab: 4}}},
+	}})
+	expect(t, m, "four", "([1:0.5 3:0.5]:0.7 [2:0.5 4:0.5]:0.3)", "1 3 2 4 5", 4)
+	lists := 0
+	m.OnListChanged(func() { lists++ })
+	m.SwapInSplit(3, 4)
+	expect(t, m, "across the columns, each place its size", "([1:0.5 4:0.5]:0.7 [2:0.5 3:0.5]:0.3)", "1 4 2 3 5", 3)
+	if lists != 1 {
+		t.Fatalf("the list was told %d times, so a shell could show half of it", lists)
+	}
+	// Itself, a tab in no split, and one that isn't there.
+	for _, with := range []engine.TabID{3, 5, 99, 0} {
+		m.SwapInSplit(3, with)
+	}
+	m.SwapInSplit(5, 3)
+	m.SwapInSplit(99, 3)
+	expect(t, m, "nothing more", "([1:0.5 4:0.5]:0.7 [2:0.5 3:0.5]:0.3)", "1 4 2 3 5", 3)
+	// Two in splits of their own stay in them.
+	m.EndSplit(m.SplitsIn(1)[0].ID)
+	m.SplitTab(4, 1, Right)
+	m.SplitTab(3, 2, Right)
+	m.SwapInSplit(4, 3)
+	expect(t, m, "of two splits", "(1:0.5 4:0.5) (2:0.5 3:0.5)", "1 4 2 3 5", 3)
+}
+
 func TestAWindowHasManySplitsAndATabIsInOne(t *testing.T) {
 	m, _ := five(t)
 	m.SplitTab(2, 1, Right)

@@ -602,6 +602,16 @@ input[type='checkbox'] {
   color: var(--icon, var(--muted));
 }
 
+/* Words for a screen reader alone (ui/say.js). */
+.ui-said {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* The handle of a page in a split (ui/splitHandle.js): a strip of the page's top edge, and
    while it is open the room its card takes, 8px down. */
 .split-handle {

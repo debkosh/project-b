@@ -375,6 +375,8 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 		m.tabs.Ungroup(c.Group)
 	case "splitTab":
 		m.tabs.SplitTab(engine.TabID(c.ID), c.With, c.Side)
+	case "swapInSplit":
+		m.tabs.SwapInSplit(engine.TabID(c.ID), c.With)
 	case "sizeSplit":
 		m.tabs.SizeSplit(c.Split, c.Root)
 	case "unsplitTab":
