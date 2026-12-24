@@ -122,7 +122,7 @@
 </script>
 
 <!-- Over the pages only: the sidebar stays in reach, and a press there closes the bar. -->
-<div class="scrim" use:shell role="presentation" style:left={g.win.hidden ? 0 : g.win.width + 4 + 'px'} style:top={g.win.hidden ? '36px' : 0} onpointerdown={(e) => e.target === e.currentTarget && close()}>
+<div class="scrim" use:shell role="presentation" style:left={g.win.hidden ? 0 : g.sidebarWidth() + 4 + 'px'} style:top={g.win.hidden ? '36px' : 0} onpointerdown={(e) => e.target === e.currentTarget && close()}>
   <div class="bar" role="dialog" aria-label="Command Bar" use:edge>
     <div class="input">
       <Icon name="search" size={18} />
