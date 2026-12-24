@@ -6312,6 +6312,66 @@ def native_completion():
         use_shell("")
 
 
+def suggestions_repaint():
+    """Dark mode turned off or on while native Mobile's suggestions, or the Tabs page's rows,
+    show: they are drawn again in the new colours. They kept the old ink on the new background."""
+    d = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+
+    def tones(at):
+        """The lightness, 0 to 255, of a row's background, its commonest, and of its ink, the
+        furthest from it, over the first 130dp of its words."""
+        raw = adb_run(["exec-out", "screencap"], timeout=60, capture_output=True).stdout
+        width = int.from_bytes(raw[0:4], "little")
+        seen = {}
+        for y in range(int(at - 20 * d), int(at + 20 * d)):
+            for x in range(int(56 * d), int(186 * d)):
+                i = 16 + (y * width + x) * 4
+                v = (raw[i] * 299 + raw[i + 1] * 587 + raw[i + 2] * 114) // 1000
+                seen[v] = seen.get(v, 0) + 1
+        ground = max(seen, key=seen.get)
+        return ground, max(seen, key=lambda v: abs(v - ground))
+
+    def reads(at, dark):
+        """The row in this scheme's colours: strong ink on a background dark or light."""
+        def now():
+            ground, ink = tones(at)
+            return (ground < 90 and ink > 180) if dark else (ground > 200 and ink < 90)
+        return until(now, 8) is True
+
+    night = lambda on: adb("shell", "cmd", "uimode", "night", "yes" if on else "no")
+    clear_data()
+    use_shell("mkshell")
+    try:
+        launch()
+        go(BASE + "/a")
+        asked("/a")
+        for place in ("the suggestions", "the Tabs page's rows"):
+            night(True)
+            launch()
+            if place == "the suggestions":
+                type_in_bar("page")
+                row = see("shell", label=lambda l: (l or "").startswith("page, "))
+            else:
+                press("Tabs")
+                tap(middle(until(tabs_page_field)))
+                type_text("zebra")
+                row = see("shell", label=lambda l: (l or "").startswith("zebra, "))
+            at = middle(row)[1]
+            check(place + " in dark: light ink on dark", reads(at, True), tones(at))
+            for dark in (False, True):
+                night(dark)
+                time.sleep(2)
+                check("%s, dark mode turned %s over them: the new colours" % (place, "on" if dark else "off"), reads(at, dark), tones(at))
+                shot("72-repaint-%s-%s" % ("tabs" if "Tabs" in place else "bar", "dark" if dark else "light"))
+    except TimeoutError:
+        stopped_here("suggestions_repaint")
+        raise
+    finally:
+        night(False)
+        adb("shell", "am", "force-stop", PACKAGE)
+        use_shell("")
+
+
 def download_bar_swipe():
     """The download bar's swipe, in both Mobile shells (ui/swipeAway.js, natively SwipeAway.kt;
     docs/ux-guide.md, "Swipes and drags"): pressed, it stays past its 2 seconds; dragged down
@@ -7173,7 +7233,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, suggestions_from_top, native_completion, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, suggestions_from_top, native_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
