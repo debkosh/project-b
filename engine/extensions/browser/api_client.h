@@ -7,8 +7,9 @@
 
 namespace project_b {
 
-// What //extensions' own APIs ask the browser: which tab a message came from, and where
-// to show the count of requests an extension's rules blocked.
+// What //extensions' own APIs ask the browser: which tab a message came from, the
+// cookie store there is, and where to show the count of requests an extension's
+// rules blocked.
 class ExtensionsAPIClient : public extensions::ExtensionsAPIClient {
  public:
   ExtensionsAPIClient();
@@ -23,6 +24,7 @@ class ExtensionsAPIClient : public extensions::ExtensionsAPIClient {
                          int action_count,
                          bool clear_badge_text) override;
   extensions::MessagingDelegate* GetMessagingDelegate() override;
+  extensions::CookiesApiDelegate* GetCookiesApiDelegate() override;
   extensions::WebstorePrivateAPIDelegate* GetWebstorePrivateAPIDelegate()
       override;
   extensions::ManagementAPIDelegate* CreateManagementAPIDelegate()
@@ -32,6 +34,7 @@ class ExtensionsAPIClient : public extensions::ExtensionsAPIClient {
       content::BrowserContext* browser_context) const override;
 
   std::unique_ptr<extensions::MessagingDelegate> messaging_delegate_;
+  std::unique_ptr<extensions::CookiesApiDelegate> cookies_delegate_;
   std::unique_ptr<extensions::WebstorePrivateAPIDelegate> webstore_delegate_;
 };
 

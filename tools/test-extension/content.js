@@ -24,6 +24,13 @@ if (location.search === '?capture') {
   });
 }
 
+// On a page asking for it, the cookie stores, as chrome.cookies lists them.
+if (location.search === '?cookies') {
+  chrome.runtime.sendMessage({ type: 'cookies' }).then((answer) => {
+    document.documentElement.dataset.pbCookies = JSON.stringify(answer);
+  });
+}
+
 // On a page asking it by id, a download of the page itself through chrome.downloads, under
 // the name the page gives.
 if (new URLSearchParams(location.search).get('download') === chrome.runtime.id) {

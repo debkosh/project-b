@@ -334,6 +334,12 @@ def extension_checks():
     app.wait("!!document.documentElement.dataset.pbCapture", 20, page=True)
     shot = json.loads(app.js("document.documentElement.dataset.pbCapture", page=True))
     check("tabs.captureVisibleTab takes a picture of the tab", shot.get("url") == "data:image/png;base64," and shot["length"] > 1000, shot)
+
+    # The cookie stores, which ended the app while nothing answered for them.
+    visit(app, PAGE + "?cookies")
+    app.wait("!!document.documentElement.dataset.pbCookies", 20, page=True)
+    seen = json.loads(app.js("document.documentElement.dataset.pbCookies", page=True))
+    check("chrome.cookies has one store, with the tab in it", len(seen.get("stores", [])) == 1 and seen["tab"] in seen["stores"][0]["tabIds"], seen)
     visit(app, PAGE)
 
     # A second window: the extension opens one, finds it in front, and closes it.

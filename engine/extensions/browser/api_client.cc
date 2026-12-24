@@ -4,9 +4,12 @@
 #include <utility>
 #include <vector>
 
+#include "base/memory/raw_ref.h"
 #include "base/values.h"
 #include "components/safe_browsing/buildflags.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/web_contents.h"
+#include "extensions/browser/api/cookies/cookies_api_delegate.h"
 #include "extensions/browser/api/messaging/messaging_delegate.h"
 #include "extensions/browser/api/webstore_private/webstore_private_api_delegate.h"
 #include "extensions/browser/supervised_user_extensions_delegate.h"
@@ -42,6 +45,33 @@ class MessagingDelegate : public extensions::MessagingDelegate {
       content::BrowserContext* browser_context,
       int tab_id) override {
     return Engine::Get()->WebTabContents(tab_id);
+  }
+};
+
+// chrome.cookies has the profile's own cookies, Main's, and that is the one store there is.
+// Every web tab is listed in it, another workspace's too: an extension isn't told which
+// workspace a tab is in.
+class CookiesDelegate : public extensions::CookiesApiDelegate {
+  std::vector<CookieStoreContext> GetCookieStoreContexts(
+      content::BrowserContext& context,
+      bool include_incognito) override {
+    base::ListValue args;
+    args.Append(base::DictValue());
+    GoAnswer answer = AskGo(std::string(), "tabs.query", args, 0);
+    std::vector<int> ids;
+    if (answer.result && answer.result->is_list()) {
+      for (const base::Value& tab : answer.result->GetList()) {
+        std::optional<int> id =
+            tab.is_dict() ? tab.GetDict().FindInt("id") : std::nullopt;
+        if (id) {
+          ids.push_back(*id);
+        }
+      }
+    }
+    std::vector<CookieStoreContext> stores;
+    stores.push_back(
+        {raw_ref<content::BrowserContext>(context), std::move(ids)});
+    return stores;
   }
 };
 
@@ -94,6 +124,7 @@ class WebstoreDelegate : public extensions::WebstorePrivateAPIDelegate {
 
 ExtensionsAPIClient::ExtensionsAPIClient()
     : messaging_delegate_(std::make_unique<MessagingDelegate>()),
+      cookies_delegate_(std::make_unique<CookiesDelegate>()),
       webstore_delegate_(std::make_unique<WebstoreDelegate>()) {}
 
 ExtensionsAPIClient::~ExtensionsAPIClient() = default;
@@ -115,6 +146,10 @@ void ExtensionsAPIClient::UpdateActionCount(
 
 extensions::MessagingDelegate* ExtensionsAPIClient::GetMessagingDelegate() {
   return messaging_delegate_.get();
+}
+
+extensions::CookiesApiDelegate* ExtensionsAPIClient::GetCookiesApiDelegate() {
+  return cookies_delegate_.get();
 }
 
 // chrome.management takes ownership of what this returns.

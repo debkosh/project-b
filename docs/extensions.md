@@ -99,7 +99,7 @@ profile with no incognito, kiosk, guest or policy side, most answers are one lin
 | `browser/extension_system.cc` | The services `//extensions` expects one object to own: stores, the service worker and user script managers, quotas |
 | `browser/content_hooks.cc` | The content hooks: an extension's pages in a process of their own, the `chrome-extension:` scheme's loader factories, the Mojo interfaces, and the place in front of the network that `declarativeNetRequest` and `webRequest` need. Each is for the profile's context only: our pages' context has no extensions |
 | `browser/go_function.cc` | The one extension function, below |
-| `browser/api_client.cc` | Which tab a message came from, and the count of blocked requests |
+| `browser/api_client.cc` | Which tab a message came from, the cookie store there is and its tabs, and the count of blocked requests |
 | `browser/web_contents_observer.cc` | Per page: which extension a frame belongs to, and `chrome.scripting` in a tab |
 | `browser/popup.cc` | The popup: a page of the extension that sizes itself, in a view over the shell |
 
