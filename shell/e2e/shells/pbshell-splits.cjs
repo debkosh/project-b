@@ -65,6 +65,7 @@ const near = (a, b) => Math.abs(a - b) <= 1;
     return p[a] && p[b] && near(p[a].x + p[a].w + 4, p[b].x) && near(p[a].y, p[b].y) && near(p[a].h, p[b].h);
   }), JSON.stringify(await pages()));
   check('they are one row in the sidebar, both named', (await split.count()) === 1 && (await split.locator('.name').count()) === 2);
+  check("with no icons, each has its site's letter on its tile", (await split.locator('.site-mark.letter').allTextContents()).join('') === 'DM');
   check('and the tab dropped in is the active one', (await lib.regions()).active === b);
 
   await send({ t: 'splitTab', id: c, with: b, side: 'bottom' });
@@ -89,14 +90,16 @@ const near = (a, b) => Math.abs(a - b) <= 1;
   check('and stays once Go has the sizes', await moved());
 
   for (const id of [d, e, f]) await send({ t: 'splitTab', id, with: a, side: 'top' });
-  check('six pages: four places for icons, the last saying how many more', await until(async () => (await split.locator('[role=tab]').count()) === 4 && (await split.locator('.more').textContent()) === '+2'));
+  check('six pages: one icon and how many more, by the active name', await until(async () => (await split.locator('[role=tab]').count()) === 2 && (await split.locator('.more').textContent()) === '+4'));
+  const words = await split.locator('.name').evaluate((n) => n.getBoundingClientRect().width);
+  check('whose words keep 72px', words >= 72, words);
   const room = await split.evaluate((s) => [s.scrollWidth <= s.clientWidth, s.getBoundingClientRect().right <= s.parentElement.getBoundingClientRect().right + 1]);
   check('and the row holds them', room.every(Boolean), JSON.stringify(room));
   const tip = ui.locator('.names-tip');
   const more = split.locator('.more');
   const hidden = (await more.getAttribute('aria-label')).split(': ')[1].split(', ');
   await hover(more);
-  check('pointing at how many more lists their names', await until(async () => (await tip.locator('div').allTextContents()).join() === hidden.join()) && hidden.length === 2, `${await tip.locator('div').allTextContents()} for ${hidden}`);
+  check('pointing at how many more lists their names', await until(async () => (await tip.locator('div').allTextContents()).join() === hidden.join()) && hidden.length === 4, `${await tip.locator('div').allTextContents()} for ${hidden}`);
   await shoot('more');
   await page.mouse.move(900, 500);
   check('and leaving takes the list away', await until(async () => (await tip.count()) === 0));
