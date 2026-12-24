@@ -3048,6 +3048,18 @@ the item's partition list before and after the update.
   them it ended earlier, at `clipboardRead`.
 - **Guard:** the sweep, run on a build with DCHECKs, which is every build but an official one.
 
+## An extension's icon by its address was refused, 2026-12-24
+
+- **Seen:** trying real extensions. Dark Reader, React Developer Tools and Vimium each logged "The
+  icon could not be read", and their buttons kept the first icon.
+- **Cause:** `action.setIcon` took the path as one from the extension's folder. In Chrome it is a
+  link in the script that asks, so it may be a whole address, or start from the script's folder.
+- **Seam:** engine and adapter: a value Chrome treats as a link, read as a file's name.
+- **Fix:** it is resolved against the script's address, and has to be the extension's own file.
+- **Why it was missed:** our test extension's script is in the top folder, where both are the same,
+  and the refusal went to the extension alone.
+- **Guard:** drive_extensions' own_module part sets an icon in each way.
+
 ## A harmful extension's question didn't open with the next page, 2026-12-24
 
 - **Seen:** drive_extensions' mark part: off and with the button's dot, but no question on the next

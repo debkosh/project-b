@@ -14,6 +14,68 @@
     "dependencies": ["permission:downloads"],
     "contexts": ["privileged_extension"]
   },
+  "extension": {
+    "channel": "stable",
+    "extension_types": ["extension"],
+    "contexts": ["privileged_extension"]
+  },
+  "extension.getBackgroundPage": {
+    "contexts": ["privileged_extension"],
+    "disallow_for_service_workers": true
+  },
+  "extension.getExtensionTabs": {
+    "contexts": ["privileged_extension"],
+    "disallow_for_service_workers": true,
+    "max_manifest_version": 2
+  },
+  "extension.getURL": {
+    "contexts": [
+      "privileged_extension",
+      "unprivileged_extension",
+      "content_script"
+    ],
+    "max_manifest_version": 2
+  },
+  "extension.getViews": {
+    "channel": "stable",
+    "contexts": ["privileged_extension"],
+    "extension_types": ["extension"],
+    "disallow_for_service_workers": true
+  },
+  "extension.inIncognitoContext": {
+    "contexts": [
+      "privileged_extension",
+      "unprivileged_extension",
+      "content_script"
+    ]
+  },
+  "extension.lastError": {
+    "contexts": [
+      "privileged_extension",
+      "unprivileged_extension",
+      "content_script"
+    ],
+    "max_manifest_version": 2
+  },
+  "extension.onRequest": {
+    "contexts": [
+      "privileged_extension",
+      "unprivileged_extension",
+      "content_script"
+    ],
+    "max_manifest_version": 2
+  },
+  "extension.onRequestExternal": {
+    "max_manifest_version": 2
+  },
+  "extension.sendRequest": {
+    "contexts": [
+      "privileged_extension",
+      "unprivileged_extension",
+      "content_script"
+    ],
+    "max_manifest_version": 2
+  },
   "tabs": {
     "channel": "stable",
     "extension_types": ["extension"],

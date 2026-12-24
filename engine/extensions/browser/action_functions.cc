@@ -1,4 +1,5 @@
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/base64.h"
@@ -8,9 +9,13 @@
 #include "base/strings/string_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/thread_pool.h"
+#include "extensions/browser/extension_util.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_resource.h"
+#include "extensions/common/file_util.h"
 #include "project_b/engine/extensions/browser/engine_functions.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace project_b {
 
@@ -60,9 +65,17 @@ ExtensionFunction::ResponseAction ActionSetIconFunction::Run() {
     return RespondNow(
         Error("action.setIcon takes the icon as a path in Project B."));
   }
+  // As a link in the script that asks: a whole address, or a path from the script's own folder.
+  const GURL icon = source_url().Resolve(path);
+  if (!url::IsSameOriginWith(icon, extension()->url())) {
+    return RespondNow(Error("The icon is not a file of the extension's."));
+  }
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::MayBlock()},
-      base::BindOnce(&ReadAsDataURL, extension()->GetResource(path)),
+      base::BindOnce(&ReadAsDataURL,
+                     extension()->GetResource(
+                         extensions::file_util::ExtensionURLToRelativeFilePath(
+                             icon))),
       base::BindOnce(&ActionSetIconFunction::OnIconRead, this));
   return RespondLater();
 }
@@ -78,6 +91,15 @@ void ActionSetIconFunction::OnIconRead(std::string data_url) {
   base::ListValue with_icon;
   with_icon.Append(std::move(details));
   Respond(Ask(with_icon));
+}
+
+ExtensionFunction::ResponseAction ExtensionIsAllowedFunction::Run() {
+  const bool allowed =
+      std::string_view(name()) == "extension.isAllowedFileSchemeAccess"
+          ? extensions::util::AllowFileAccess(extension_id(), browser_context())
+          : extensions::util::IsIncognitoEnabled(extension_id(),
+                                                 browser_context());
+  return RespondNow(WithArguments(allowed));
 }
 
 }  // namespace project_b
