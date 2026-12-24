@@ -1918,6 +1918,55 @@ def leave():
     asked("/a")
 
 
+def group_with_unsaved_work():
+    """Starts with a group of two tabs, one a page with unsaved work, and its sheet's ⋮ open.
+    Returns where Close group is."""
+    launch()
+    # Not /a, which the field completes to an /asks… visited before.
+    go(BASE + "/a?group")
+    long_press(middle(see_named("page", "to b")))
+    tap(middle(see_named("shell", "In group")))
+    see("shell", label=starts("Go to "))
+    served.clear()
+    go(BASE + "/unsaved")
+    asked("/unsaved")
+    # A page's beforeunload asks only once a person has used it.
+    tap(middle(see("page", text="unsaved work")))
+    asked("/said?used=1")
+    tap(middle(see("shell", kind="android.widget.Button", label=starts("Group "))))
+    options = until(lambda: named("shell", "Group options"), 10)
+    tap(middle(options))
+    return middle(until(lambda: find("shell", text=starts("Close group")), 10))
+
+
+def leave_group():
+    """Closing a group with unsaved work asks once, naming the page, in both Mobile shells: the
+    back key and Cancel keep every tab, and Close tabs closes them (docs/leave-site.md)."""
+    for shell, name in (("mkshell", "native"), ("mwshell", "web")):
+        use_shell(shell)
+        try:
+            at = group_with_unsaved_work()
+            grouped = lambda: find("shell", label=starts("Go to ")) is not None
+            tap(at)
+            shown = until(lambda: named("shell", "Close 2 tabs?"), 10)
+            shot("50-leave-group-" + shell)
+            words = shown_words("shell")
+            check(name + ": closing a group with unsaved work asks, naming the page and its site",
+                  shown is not None and "may not be saved" in str(words) and "Unsaved" in str(words) and "localhost" in str(words), str(words)[:400])
+            key(4)
+            check(name + ": the back key keeps both tabs", until(lambda: named("shell", "Close 2 tabs?") is None, 10) and until(grouped, 10) is not None)
+            # The sheet it was asked from may be there still.
+            if until(lambda: named("shell", "Group options"), 3) is None:
+                tap(middle(see("shell", kind="android.widget.Button", label=starts("Group "))))
+            tap(middle(until(lambda: named("shell", "Group options"), 10)))
+            tap(middle(until(lambda: find("shell", text=starts("Close group")), 10)))
+            tap(middle(see_named("shell", "Close tabs")))
+            check(name + ": and Close tabs closes them", until(lambda: not grouped() and find("page", text="unsaved work") is None, 10) is not None)
+            shot("50-leave-group-closed-" + shell)
+        finally:
+            use_shell("")
+
+
 def page_dialogs():
     """A page's confirm, prompt and alert show in the shell, and its answer reaches the page;
     the back key answers no; a site's sign-in takes a username and password."""
@@ -3988,6 +4037,14 @@ def talkback_questions():
             heard = talkback_says(lambda: tap(at))
             shot("talkback-group-menu-" + shell)
             check("%s: the group sheet's own menu is heard as it opens, from its first row" % name, any("Rename" in t and "group" not in t for t in heard), str(heard))
+            talkback(False)
+            key(4)
+            at = group_with_unsaved_work()
+            talkback(True)
+            time.sleep(8)
+            heard = talkback_says(lambda: tap(at))
+            shot("talkback-leave-group-" + shell)
+            check("%s: the question before a group with unsaved work closes is heard as it opens" % name, any("Close 2 tabs?" in t for t in heard) and any("may not be saved" in t for t in heard), str(heard))
             talkback(False)
             key(4)
     finally:
@@ -7898,7 +7955,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, question_wait, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, closing_stays_in_a_workspace, page_camera, question_wait, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
