@@ -1254,7 +1254,7 @@ def mark_checks():
         app.wait(waiting, 60)
         check("one the store marks as harmful is off, and doesn't ask over the page in front", app.js(dialog) == "", app.js(dialog))
         app.js("history.pushState(null,'','?typed=1')", page=True)
-        app.wait(f"{VALUE}.endsWith('?typed=1')", 10)
+        app.wait(f"{drive_first_app.VALUE}.endsWith('?typed=1')", 10)
         time.sleep(1)
         check("nor as that page moves within itself", app.js(dialog) == "", app.js(dialog))
         visit(app, PAGE + "plain")
