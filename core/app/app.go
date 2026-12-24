@@ -491,11 +491,20 @@ func Start(e engine.Engine, cfg Config) *App {
 		if t.Page == "" {
 			a.History.UpdateTitle(t.URL, t.Title)
 		}
+		if t.Pin != "" && t.Error == "" {
+			address, title := a.Tabs.Shown(t.ID)
+			a.Pins.Titled(t.Pin, address, title, false)
+		}
 	})
 	a.Tabs.OnChanged(a.Shell.TabChanged)
 	a.Tabs.OnListChanged(a.Shell.TabsChanged)
 	a.followActive(e)
 	a.Tabs.OnClosed(a.Settings.TabClosed)
+	a.Tabs.OnClosed(func(t tabs.Tab) {
+		if t.Pin != "" && t.Error == "" {
+			a.Pins.Titled(t.Pin, t.URL, t.Title, true)
+		}
+	})
 	a.Shell.OnMenuOpened(a.Settings.Prepare)
 	a.Shell.OnKeyboard(a.shells.KeyboardChanged)
 	// A window always has a tab: it closes with its last one (docs/windows.md).
