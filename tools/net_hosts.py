@@ -53,6 +53,12 @@ ALLOWED = [
     ("memd.debkosh.com", "sync, at the address saved before 2026-12-16"),
 ]
 
+# Requests allowed by their address, up to its "?", and not by their host: any other to that
+# host is a finding. The time request that this check was written for went to clients2.google.com too.
+ALLOWED_REQUESTS = {
+    "https://clients2.google.com/service/update2/crx": "asks the Chrome Web Store about newer versions of the extensions installed from it (docs/extensions.md, Updates)",
+}
+
 # What one part may reach besides, by the part's name in the log's file name
 # (drive_first_app writes NNN-<part>.json): sites it loads on purpose.
 PART_ALLOWED = {
@@ -172,7 +178,7 @@ def findings(path):
     names = {v: k for k, v in log["constants"]["logEventTypes"].items()}
     events = log["events"]
     aia = set()  # CA Issuers URLs of certificates seen so far.
-    fetched = set()  # Hosts of the AIA fetches made: their lookups are the fetch's own.
+    fetched = set()  # Hosts of the AIA fetches and ALLOWED_REQUESTS made: their lookups are the request's own.
     paged = set()  # Hosts an extension asked for, or a page in a part that loads real sites.
     named = {}  # host -> first (event, value) a URL request or lookup named it in.
     resolved = {}  # address -> hosts a lookup gave it for.
@@ -185,12 +191,13 @@ def findings(path):
         if kind == "URL_REQUEST_START_JOB" and "url" in p:
             url = p["url"]
             host = host_of(url)
-            if host and url in aia:
+            if host and (url in aia or url.split("?")[0] in ALLOWED_REQUESTS):
                 fetched.add(host)
             elif host and (by_extension(p) or part in PAGE_LOADS and by_page(p)):
                 paged.add(host)
-            elif host:
-                named.setdefault(host, (kind, url))
+            elif host and named.get(host, ("HOST_RESOLVER",))[0].startswith("HOST_RESOLVER"):
+                # In place of a lookup, which an allowed request to the host may excuse below.
+                named[host] = (kind, url)
         elif kind in ("HOST_RESOLVER_MANAGER_REQUEST", "HOST_RESOLVER_MANAGER_JOB") and "host" in p:
             host = host_of(p["host"] if isinstance(p["host"], str) else p["host"].get("host", ""))
             if host:

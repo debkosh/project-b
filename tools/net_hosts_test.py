@@ -60,6 +60,17 @@ found = net_hosts.findings(log([("URL_REQUEST_START_JOB", {"url": "http://client
 check("a request to a host on no line is named, with its URL", list(found) == ["clients2.google.com"]
       and "time/1/current" in found["clients2.google.com"], found)
 
+update = [("HOST_RESOLVER_MANAGER_REQUEST", {"host": "https://clients2.google.com:443"}),
+          ("URL_REQUEST_START_JOB", {"url": "https://clients2.google.com/service/update2/crx?response=updatecheck&x=id%3Da%26v%3D1.0%26uc",
+                                     "initiator": "not an origin", "request_type": "other"})]
+found = net_hosts.findings(log(update))
+check("the store's update request is allowed, its lookup too", found == {}, found)
+for url in ("http://clients2.google.com/time/1/current", "https://clients2.google.com/service/update2/crx/a", "http://clients2.google.com/service/update2/crx?x=1"):
+    found = net_hosts.findings(log(update + [("URL_REQUEST_START_JOB", {"url": url})]))
+    check(f"but not {url} after it", url in found.get("clients2.google.com", ""), found)
+found = net_hosts.findings(log(update[:1]))
+check("nor the host's lookup with no update request", list(found) == ["clients2.google.com"], found)
+
 found = net_hosts.findings(log([("HOST_RESOLVER_MANAGER_REQUEST", {"host": "https://tracker.example.net:443"})]))
 check("a lookup alone names its host", list(found) == ["tracker.example.net"], found)
 

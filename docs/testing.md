@@ -18,6 +18,7 @@ parts end, `tools/net_hosts.py` reads them all, and the run fails on any host th
 service reached that its allowlist doesn't name: the test servers, the sites the drivers
 visit, the Secure DNS providers and our own hosts, each line with its reason. An AIA fetch
 passes by what it is, the CA Issuers address in a certificate already in the log, not by its
+host, and the extensions' update request by its whole address, as other things are asked of its
 host. A new host is a finding for the orchestrator before it goes on the list: the
 certificate work once sent every date error to a time service, and no page check saw it.
 
