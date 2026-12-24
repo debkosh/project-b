@@ -21,6 +21,9 @@ const near = (a, b) => Math.abs(a - b) <= 1;
   const w = await lib.openWindow(browser, { viewport: { width: 1200, height: 800 } });
   const { page, ui } = w;
   page.setDefaultTimeout(5000);
+  // The shell first, as it says where new tabs go: tabs opened while it loads land in either order.
+  await until(async () => (await lib.regions()).visible.length === 1, 10000);
+  await settle(page);
   for (const [i, u] of sites.entries()) {
     await send(i ? { t: 'newTab', text: u } : { t: 'navigate', text: u });
     await until(async () => (await lib.regions()).tabs.length === i + 1);
@@ -65,7 +68,10 @@ const near = (a, b) => Math.abs(a - b) <= 1;
     return p[a] && p[b] && near(p[a].x + p[a].w + 4, p[b].x) && near(p[a].y, p[b].y) && near(p[a].h, p[b].h);
   }), JSON.stringify(await pages()));
   check('they are one row in the sidebar, both named', (await split.count()) === 1 && (await split.locator('.name').count()) === 2);
-  check("with no icons, each has its site's letter on its tile", (await split.locator('.site-mark.letter').allTextContents()).join('') === 'DM');
+  check("with no icons, each has its site's letter on its tile", await until(async () => {
+    const each = await split.locator('[role=tab]').evaluateAll((tabs) => tabs.map((t) => [t.title.replace('Mock ', '')[0].toUpperCase(), t.querySelector('.site-mark.letter')?.textContent.trim()]));
+    return each.length === 2 && each.every(([site, letter]) => site === letter);
+  }));
   check('and the tab dropped in is the active one', (await lib.regions()).active === b);
 
   await send({ t: 'splitTab', id: c, with: b, side: 'bottom' });

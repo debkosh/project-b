@@ -20,6 +20,9 @@ const near = (a, b) => Math.abs(a - b) <= 1;
   const w = await lib.openWindow(browser, { viewport: { width: 1200, height: 800 } });
   const { page, ui } = w;
   page.setDefaultTimeout(5000);
+  // The shell first, as it says where new tabs go: tabs opened while it loads land in either order.
+  await until(async () => (await lib.regions()).visible.length === 1, 10000);
+  await settle(page);
   for (const [i, u] of sites.entries()) {
     await send(i ? { t: 'newTab', text: u } : { t: 'navigate', text: u });
     await until(async () => (await lib.regions()).tabs.length === i + 1);
