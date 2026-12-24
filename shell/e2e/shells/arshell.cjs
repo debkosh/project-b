@@ -95,6 +95,8 @@ const { check, fire, regions, settle, until } = lib;
   await ui.getByRole('button', { name: 'New Tab' }).click();
   check('New Tab opens an empty tab with the Command Bar', await until(async () => (await regions()).tabs.length === 3 && (await bar.isVisible())));
   const empty = (await regions()).active;
+  const letter = (id) => tab(id).locator('.letter').innerText();
+  check('an empty tab has its label\'s letter', (await letter(empty)) === 'N', await letter(empty));
   await fire('navigate', 'https://elsewhere.test/', { tab: empty });
   check('a page that goes somewhere by itself closes the bar', await until(async () => !(await bar.isVisible())));
   await ui.getByRole('button', { name: /^Close Mock elsewhere/ }).click();
@@ -106,11 +108,13 @@ const { check, fire, regions, settle, until } = lib;
   await fire('menu', 'tab.pin');
   check('Pin Tab moves it above New Tab', await until(async () => (await ui.locator('.pinned [role=tab]').count()) === 1 && (await ui.locator('.pinned [role=tab]').getAttribute('data-tab')) === String(t2)));
   check('and the profile keeps its address', pins()[0]?.url === 'https://docs.test' && pins()[0]?.workspace === '');
+  check('its letter is its site\'s, not its title\'s', (await letter(t2)) === 'D', await letter(t2));
 
   // Folders are Go's tab groups.
   await command('one.test');
   await at('https://one.test');
   const t3 = (await regions()).active;
+  check('as is a tab\'s that isn\'t pinned', await until(async () => (await letter(t3)) === 'O'), await letter(t3));
   await tab(t3).click({ button: 'right' });
   await menuItem('Add to New Folder').click();
   check('Add to New Folder makes a folder of the tab', await until(() => ui.locator('.folder').isVisible()));
