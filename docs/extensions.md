@@ -212,7 +212,7 @@ What Go answers today:
 
 | API | Functions |
 |---|---|
-| `tabs` | `get`, `getCurrent`, `query` (`url` by match pattern, `title` by `*` and `?`), `create` (into `windowId`), `duplicate`, `update` (`url`, `active`), `reload`, `remove`, `captureVisibleTab` |
+| `tabs` | `get`, `getCurrent`, `query` (`url` by match pattern, `title` by `*` and `?`), `create` (into `windowId`), `duplicate`, `update` (`url`, `active`), `reload`, `remove`, `captureVisibleTab`, `detectLanguage` (as the app detected it on the device to offer a translation; "und" until then) |
 | `windows` | `get`, `getCurrent`, `getLastFocused`, `getAll`, `create` (`url`, one or a list, or `tabId`, with `left`, `top`, `width`, `height`, `state`), `update` (`focused`, the frame, `state`), `remove`; the events `onCreated`, `onRemoved`, `onFocusChanged`, `onBoundsChanged`, and `tabs.onDetached` and `onAttached` for a tab moved between windows |
 | `action` | `setTitle`, `getTitle`, `setBadgeText`, `getBadgeText`, `setBadgeBackgroundColor`, `getBadgeBackgroundColor`, `setBadgeTextColor`, `getBadgeTextColor`, `setPopup`, `getPopup`, `setIcon` (by `path` or `imageData`), `enable`, `disable`, `isEnabled`, `getUserSettings` |
 | `commands` | `getAll` |
