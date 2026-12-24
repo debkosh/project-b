@@ -4,10 +4,19 @@
 #include <cstdint>
 #include <string>
 
+#include "base/functional/callback_forward.h"
+
 namespace project_b {
 
 // Creates the NSApplication content's message pump needs.
 void InitMacApp();
+
+// Runs quit, which ends the run loop, once the app has launched. Before that macOS may be
+// asking whether to reopen the windows after a crash, inside -[NSApplication run] but before
+// its loop, and Chromium takes the question's loop for its own: its quit ended the question
+// and not the app, and no task ran after it, so no later quit could either. The question is
+// closed, unanswered, as the app is going.
+void QuitOnceLaunched(base::OnceClosure quit);
 
 // Replaces the menu bar with Go's engine.Menu, as JSON. Choosing an item tells Go.
 void SetMainMenu(const std::string& json);

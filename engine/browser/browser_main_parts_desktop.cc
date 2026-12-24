@@ -98,7 +98,12 @@ int BrowserMainParts::PreMainMessageLoopRun() {
       base::BindRepeating(&BrowserMainParts::OpenProfile, base::Unretained(this)),
       base::BindRepeating(
           [](base::RepeatingClosure* quit) {
+#if BUILDFLAG(IS_MAC)
+            content::GetUIThreadTaskRunner({})->PostTask(
+                FROM_HERE, base::BindOnce(&QuitOnceLaunched, *quit));
+#else
             content::GetUIThreadTaskRunner({})->PostTask(FROM_HERE, *quit);
+#endif
           },
           &quit_));
 
