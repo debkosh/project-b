@@ -5,7 +5,7 @@ import { shown } from '@/keys.js';
 import { computed } from 'vue';
 import { controlSpace as controls, openPin, send, state, tabLabel, workspaceOf } from '@/sdk/vue.js';
 import { vTabInView } from '@/ui/tabInView.js';
-import { entries, groupLabel } from './groups.js';
+import { entries, groupLabel, hiddenTabs } from './groups.js';
 import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
 import { toNewTab, view, waiting, workspaces } from './state.js';
@@ -64,21 +64,22 @@ function wheel(e) {
     >
       <span class="icon"><PinMark :pin="it.pin" /></span>
     </div>
-    <button
-      v-else-if="it.chip"
-      type="button"
-      class="chip"
-      :data-group="it.chip.id"
-      :style="{ '--group': paint(it.chip.color) }"
-      :aria-expanded="!it.chip.collapsed"
-      :title="groupLabel(it.chip)"
-      @click="send({ t: 'editGroup', group: it.chip.id, collapsed: !it.chip.collapsed })"
-      @contextmenu="openMenu('group', it.chip.id, $event)"
-      @keydown.shift.f10="openMenu('group', it.chip.id, $event)"
-    >
-      <span class="swatch"></span>
-      <span class="chip-name" :class="{ muted: !it.chip.name }">{{ groupLabel(it.chip) }}</span>
-    </button>
+    <span v-else-if="it.chip" class="folded" :style="{ '--group': paint(it.chip.color) }">
+      <button
+        type="button"
+        class="chip"
+        :data-group="it.chip.id"
+        :aria-expanded="!it.chip.collapsed"
+        :title="groupLabel(it.chip)"
+        @click="send({ t: 'editGroup', group: it.chip.id, collapsed: !it.chip.collapsed })"
+        @contextmenu="openMenu('group', it.chip.id, $event)"
+        @keydown.shift.f10="openMenu('group', it.chip.id, $event)"
+      >
+        <span class="swatch"></span>
+        <span class="chip-name" :class="{ muted: !it.chip.name }">{{ groupLabel(it.chip) }}</span>
+      </button>
+      <SoundMark v-if="it.chip.collapsed" :hidden="hiddenTabs(state, it.chip)" />
+    </span>
     <div
       v-else
       class="tab"
@@ -253,7 +254,6 @@ function wheel(e) {
   flex: none;
   max-width: 140px;
   height: 24px;
-  margin: 0 2px 0 6px;
   padding: 0 8px;
   border: 0;
   border-radius: 6px;
@@ -263,6 +263,25 @@ function wheel(e) {
   font-size: calc(12 * var(--capped-rem) / 16);
   font-weight: 500;
   cursor: pointer;
+}
+
+/* The chip, and while its group is closed the mark for the sound of the tabs it hides, over
+   the chip's end: a button can't hold another. */
+.folded {
+  position: relative;
+  display: flex;
+  flex: none;
+  margin: 0 2px 0 6px;
+}
+
+.folded > .sound-mark {
+  position: absolute;
+  top: 0;
+  right: 2px;
+}
+
+.folded:has(> .sound-mark) .chip {
+  padding-right: 28px;
 }
 
 .chip:hover {

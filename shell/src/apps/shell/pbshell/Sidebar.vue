@@ -1,10 +1,10 @@
 <script setup>
 import { paint } from '@/ui/hues.js';
 import { computed, ref, watch } from 'vue';
-import { closePinFolder, openPin, pinIndent, send, state, tabLabel, unpin, workspaceOf } from '@/sdk/vue.js';
+import { closePinFolder, openPin, pinIndent, pinsIn, send, state, tabLabel, unpin, workspaceOf } from '@/sdk/vue.js';
 import { shown } from '@/keys.js';
 import { vTabInView } from '@/ui/tabInView.js';
-import { entries, groupLabel } from './groups.js';
+import { entries, groupLabel, hiddenTabs } from './groups.js';
 import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
 import { named, naming } from './pins.js';
@@ -22,6 +22,13 @@ const rows = computed(() =>
 );
 const folderPath = 'M2.5 5a1.5 1.5 0 0 1 1.5-1.5h2.5l1.5 1.5h4A1.5 1.5 0 0 1 13.5 6.5V11A1.5 1.5 0 0 1 12 12.5H4A1.5 1.5 0 0 1 2.5 11Z';
 const inset = (r) => (r.depth ? { paddingLeft: `${10 + pinIndent(r.depth, 12)}px` } : null);
+// The tabs a closed folder hides, for its sound mark: those of the pins in it but the active
+// one's, which shows under it.
+const hiddenPins = (folder) =>
+  pinsIn(state.pins, folder.id).flatMap((p) => {
+    const tab = state.tabs.find((t) => t.pin === p.id && t.id !== state.active);
+    return tab ? [{ tab, label: p.named ? p.title : tabLabel(tab) }] : [];
+  });
 const isNaming = (r) => naming.value && (r.folder || r.pin)?.id === naming.value;
 const vName = { mounted: (box) => (box.focus(), box.select()) };
 
@@ -67,22 +74,24 @@ watch(() => view.sidebar, (on) => on && opened.value++);
         </div>
         <!-- A folder of pins: a plain icon where a group has its colour; a press opens or
              closes it. -->
-        <button
-          v-else-if="r.folder"
-          type="button"
-          class="row"
-          :data-pin-folder="r.folder.id"
-          :style="inset(r)"
-          :aria-expanded="!r.folder.closed"
-          :title="r.folder.title"
-          @click="closePinFolder(r.folder.id, !r.folder.closed)"
-          @contextmenu="openMenu('pin', r.folder.id, $event)"
-          @keydown.shift.f10="openMenu('pin', r.folder.id, $event)"
-        >
-          <span class="icon"><svg class="folder-icon" viewBox="0 0 16 16"><path :d="folderPath" /></svg></span>
-          <span class="title">{{ r.folder.title }}</span>
-          <span class="chevron" :class="{ collapsed: r.folder.closed }" aria-hidden="true"></span>
-        </button>
+        <div v-else-if="r.folder" class="folded">
+          <button
+            type="button"
+            class="row"
+            :data-pin-folder="r.folder.id"
+            :style="inset(r)"
+            :aria-expanded="!r.folder.closed"
+            :title="r.folder.title"
+            @click="closePinFolder(r.folder.id, !r.folder.closed)"
+            @contextmenu="openMenu('pin', r.folder.id, $event)"
+            @keydown.shift.f10="openMenu('pin', r.folder.id, $event)"
+          >
+            <span class="icon"><svg class="folder-icon" viewBox="0 0 16 16"><path :d="folderPath" /></svg></span>
+            <span class="title">{{ r.folder.title }}</span>
+            <span class="chevron" :class="{ collapsed: r.folder.closed }" aria-hidden="true"></span>
+          </button>
+          <SoundMark v-if="r.folder.closed" :hidden="hiddenPins(r.folder)" />
+        </div>
         <!-- A pin with no tab here, a place like the others; a press opens its tab, and its ×
              unpins it. -->
         <div
@@ -106,21 +115,23 @@ watch(() => view.sidebar, (on) => on && opened.value++);
             <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68"/></svg>
           </button>
         </div>
-        <button
-          v-else-if="r.header"
-          type="button"
-          class="row group"
-          :data-group="r.header.id"
-          :aria-expanded="!r.header.collapsed"
-          :title="groupLabel(r.header)"
-          @click="send({ t: 'editGroup', group: r.header.id, collapsed: !r.header.collapsed })"
-          @contextmenu="openMenu('group', r.header.id, $event)"
-          @keydown.shift.f10="openMenu('group', r.header.id, $event)"
-        >
-          <span class="icon"><span class="swatch" :style="{ background: paint(r.header.color) }"></span></span>
-          <span class="title" :class="{ muted: !r.header.name }">{{ groupLabel(r.header) }}</span>
-          <span class="chevron" :class="{ collapsed: r.header.collapsed }" aria-hidden="true"></span>
-        </button>
+        <div v-else-if="r.header" class="folded">
+          <button
+            type="button"
+            class="row group"
+            :data-group="r.header.id"
+            :aria-expanded="!r.header.collapsed"
+            :title="groupLabel(r.header)"
+            @click="send({ t: 'editGroup', group: r.header.id, collapsed: !r.header.collapsed })"
+            @contextmenu="openMenu('group', r.header.id, $event)"
+            @keydown.shift.f10="openMenu('group', r.header.id, $event)"
+          >
+            <span class="icon"><span class="swatch" :style="{ background: paint(r.header.color) }"></span></span>
+            <span class="title" :class="{ muted: !r.header.name }">{{ groupLabel(r.header) }}</span>
+            <span class="chevron" :class="{ collapsed: r.header.collapsed }" aria-hidden="true"></span>
+          </button>
+          <SoundMark v-if="r.header.collapsed" :hidden="hiddenTabs(state, r.header)" />
+        </div>
         <div
           v-else
           class="row tab"
@@ -222,6 +233,29 @@ watch(() => view.sidebar, (on) => on && opened.value++);
 
 .row:hover {
   background: var(--accent-tint);
+}
+
+/* A folder's or a group's row, and while it is closed the mark for the sound of the tabs it
+   hides, over the row's end before the chevron: a button can't hold another. */
+.folded {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+.folded > .row {
+  flex: 1;
+  min-width: 0;
+}
+
+.folded > .sound-mark {
+  position: absolute;
+  top: 4px;
+  right: 25px;
+}
+
+.folded:has(> .sound-mark) .title {
+  margin-right: 26px;
 }
 
 .row:focus-visible {

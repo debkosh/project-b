@@ -51,6 +51,12 @@ same day.
   Where its part of the row is under 96px wide, in any shell, it has the badge instead, as a page
   shown as an icon has. The badge hangs over the icon's corner; with five pages or more it stays
   inside the icon's 16px, clear of the next one.
+- **A closed folder or group:** its row has one mark for the tabs it hides, after its name and
+  before a chevron at its end; the active tab, which still shows, isn't counted. While any of
+  them is heard a press mutes those; while none is but a muted one plays on, a press unmutes
+  those; with nothing playing it has none, muted tabs or not. It is named for the one tab, "Mute"
+  and its title, or for how many, "Mute 2 tabs". Folders in folders: the outermost closed one has
+  it. Opened, the marks are the tabs' own. (`foldedSound` in `sdk/sound.js`.)
 - **Firefox-like:** as Standard; on an inactive tab the mark's ink is `--on-frame`.
 - **Minimal:** 12px in a 20px press area.
 - **Terminal:** 12px. In the title bar it follows the square of the pane that plays; in the pane's

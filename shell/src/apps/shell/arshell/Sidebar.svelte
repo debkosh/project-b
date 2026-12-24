@@ -1,7 +1,7 @@
 <script>
   import WindowButtons from '@/ui/WindowButtons.svelte';
   import { extensionsBuilt } from '@extensions';
-  import { activeTab, closePinFolder, controlSpace, drag, openPin, pinIndent, pinRows, renamePin, send, shell, state, tabLabel, unpin } from '@/sdk/svelte.svelte.js';
+  import { activeTab, closePinFolder, controlSpace, drag, openPin, pinIndent, pinRows, pinsIn, renamePin, send, shell, state, tabLabel, unpin } from '@/sdk/svelte.svelte.js';
   import { siteMark } from '@/sdk/sites.js';
   import { shownAddress, shownParts } from '@/names.js';
   import AddressShown from '@/ui/AddressShown.svelte';
@@ -63,6 +63,16 @@
     g.ui.menu = { x: e.clientX, y: e.clientY, label, items };
   }
 
+  // What a closed folder still shows is the entry the person is on, a split whole; the tabs of
+  // the rest are hidden, and its sound mark is for those.
+  const tabsIn = (child) => (child.kind === 'tab' ? [child.tab] : child.tabs);
+  const shows = (child) => tabsIn(child).some((t) => t.id === state.active);
+  const hiddenIn = (children) => children.filter((c) => !shows(c)).flatMap(tabsIn).map((t) => ({ tab: t, label: tabLabel(t) }));
+  const hiddenPins = (folder) =>
+    pinsIn(pins, folder)
+      .filter((p) => p.tab && p.tab.id !== state.active)
+      .map((p) => ({ tab: p.tab, label: p.named ? p.title : tabLabel(p.tab) }));
+
   function toggle(group) {
     send({ t: 'editGroup', group: group.id, collapsed: !group.collapsed });
   }
@@ -113,21 +123,24 @@
     </div>
   {:else}
     {@const group = e.group}
-    <button
-      class="g-row folder"
-      style:padding-left="{4 + depth * 20}px"
-      aria-expanded={!group.collapsed}
-      title={group.name || 'Folder'}
-      onclick={() => toggle(group)}
-      oncontextmenu={(ev) => openMenu(ev, group.name || 'Folder', folderMenu(group))}
-    >
-      <span class="chevron"><Icon name={group.collapsed ? 'chevronRight' : 'chevronDown'} size={14} /></span>
-      <span class="folder-icon" style:color={paint(group.color)}><Icon name="folder" /></span>
-      <span class="label">{group.name || 'Folder'}</span>
-    </button>
+    <div class="folded">
+      <button
+        class="g-row folder"
+        style:padding-left="{4 + depth * 20}px"
+        aria-expanded={!group.collapsed}
+        title={group.name || 'Folder'}
+        onclick={() => toggle(group)}
+        oncontextmenu={(ev) => openMenu(ev, group.name || 'Folder', folderMenu(group))}
+      >
+        <span class="chevron"><Icon name={group.collapsed ? 'chevronRight' : 'chevronDown'} size={14} /></span>
+        <span class="folder-icon" style:color={paint(group.color)}><Icon name="folder" /></span>
+        <span class="label">{group.name || 'Folder'}</span>
+      </button>
+      {#if group.collapsed}<SoundMark hidden={hiddenIn(e.children)} />{/if}
+    </div>
     {#each e.children as child (child.key)}
       <!-- A closed folder still shows its active tab under it. -->
-      {#if !group.collapsed || (child.kind === 'tab' ? child.tab.id === state.active : child.tabs.some((t) => t.id === state.active))}
+      {#if !group.collapsed || shows(child)}
         {@render entry(child, depth + 1)}
       {/if}
     {/each}
@@ -214,19 +227,22 @@
           />
         </div>
       {:else if p.isFolder}
-        <button
-          class="g-row folder"
-          data-pin-folder={p.id}
-          style:padding-left="{4 + inset}px"
-          aria-expanded={!p.closed}
-          title={p.title}
-          onclick={() => closePinFolder(p.id, !p.closed)}
-          oncontextmenu={(e) => openMenu(e, p.title, pinFolderMenu(p))}
-        >
-          <span class="chevron"><Icon name={p.closed ? 'chevronRight' : 'chevronDown'} size={14} /></span>
-          <span class="folder-icon"><Icon name="folder" /></span>
-          <span class="label">{p.title}</span>
-        </button>
+        <div class="folded">
+          <button
+            class="g-row folder"
+            data-pin-folder={p.id}
+            style:padding-left="{4 + inset}px"
+            aria-expanded={!p.closed}
+            title={p.title}
+            onclick={() => closePinFolder(p.id, !p.closed)}
+            oncontextmenu={(e) => openMenu(e, p.title, pinFolderMenu(p))}
+          >
+            <span class="chevron"><Icon name={p.closed ? 'chevronRight' : 'chevronDown'} size={14} /></span>
+            <span class="folder-icon"><Icon name="folder" /></span>
+            <span class="label">{p.title}</span>
+          </button>
+          {#if p.closed}<SoundMark hidden={hiddenPins(p.id)} />{/if}
+        </div>
       {:else if p.tab}
         <div class="pinned" data-pin={p.id}><TabRow tab={p.tab} depth={r.depth} name={p.named ? p.title : ''} /></div>
       {:else}
@@ -480,6 +496,28 @@
 
   .list > :global(*) {
     flex: none;
+  }
+
+  /* A folder's row, and while it is closed the mark for the sound of the tabs it hides, over
+     the row's end: a button can't hold another. */
+  .folded {
+    position: relative;
+    display: flex;
+  }
+
+  .folded > .folder {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .folded > :global(.sound-mark) {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+  }
+
+  .folded:has(> :global(.sound-mark)) .label {
+    margin-right: 28px;
   }
 
   .empty {
