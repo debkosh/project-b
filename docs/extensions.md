@@ -154,6 +154,13 @@ browser finds the tab by Go's id in `api_client.cc`.
 `action.onClicked` with `DispatchExtensionEvent`, one extension at a time, because what a tab
 object holds depends on who reads it.
 
+**The clipboard.** By Chrome's rules, in three places. `permission_features.json` has a rule for
+`clipboardRead` and `clipboardWrite`: a permission with none is dropped without a word. In a page's
+process, `ClipboardAccess` (`engine/extensions/renderer/content_renderer_client.cc`) says whether the
+script running now may paste, or copy with no press. In the browser, `AllowWorkerWriteToClipboard`
+lets a service worker copy with `clipboardWrite`; none can paste, as in Chrome.
+The extension's process turns `navigator.clipboard` on for its worker.
+
 **Whose tabs an extension sees.** A tab's address, title and icon go to an extension that has
 the `tabs` permission, and to any other only while the tab is at one of its own pages or on a
 site its `host_permissions` name, whatever path they give, as in Chromium: in every answer and

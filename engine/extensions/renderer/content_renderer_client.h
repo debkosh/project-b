@@ -21,6 +21,7 @@ class ContentRendererClient : public RendererClient {
   ~ContentRendererClient() override;
 
  private:
+  void SetRuntimeFeaturesDefaultsBeforeBlinkInitialization() override;
   void RenderThreadStarted() override;
   void RenderFrameCreated(content::RenderFrame* render_frame) override;
   void WebViewCreated(blink::WebView* web_view,

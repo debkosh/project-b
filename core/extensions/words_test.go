@@ -112,6 +112,39 @@ func TestEveryPermissionTheEngineKnowsHasAPlace(t *testing.T) {
 	}
 }
 
+// A permission an extension can name is known in two places, its name and its rule, and one with no
+// rule is dropped without a word, or ends a build with DCHECKs, as clipboardRead did.
+func TestEveryPermissionAnExtensionCanNameHasARule(t *testing.T) {
+	chromium := "../../chromium/src/extensions/common/"
+	names, err := os.ReadFile(chromium + "permissions/extensions_api_permissions.cc")
+	if os.IsNotExist(err) {
+		t.Skip("no Chromium checkout, which has the names")
+	}
+	ours, err := os.ReadFile("../../engine/extensions/common/extensions_client.cc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := ""
+	for _, file := range []string{"../../engine/extensions/common/permission_features.json", chromium + "api/_permission_features.json"} {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rules += string(b)
+	}
+	// Chrome gives these to a few extensions of its own, by their ids, and to no other.
+	chromes := []string{"crashReportPrivate", "lockWindowFullscreenPrivate"}
+	found := regexp.MustCompile(`(?s)\{APIPermissionID::k\w+,\s*"([\w.]+)"([^}]*)\}`).FindAllStringSubmatch(string(names)+string(ours), -1)
+	if len(found) < 60 {
+		t.Fatalf("found only %d names", len(found))
+	}
+	for _, m := range found {
+		if name := m[1]; !strings.Contains(m[2], "kFlagInternal") && !slices.Contains(chromes, name) && !regexp.MustCompile(`(?m)^  "`+regexp.QuoteMeta(name)+`": `).MatchString(rules) {
+			t.Errorf("%s has no rule in engine/extensions/common/permission_features.json: an extension that asks for it won't get it", name)
+		}
+	}
+}
+
 // An update that adds only what the question leaves out would ask with nothing to show.
 func TestTheEngineIsQuietAboutTheSamePermissions(t *testing.T) {
 	b, err := os.ReadFile("../../engine/extensions/common/new_permissions.cc")
