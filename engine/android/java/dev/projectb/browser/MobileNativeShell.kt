@@ -68,6 +68,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var snapshotted = false
     private var shown = false
     private var palette = Palette(null)
+    // The palette the suggestions, or the Tabs page's rows, were last made in.
+    private var rowsPalette = palette
 
     // The shell's own: what is open over the page, '' for nothing, 'switcher' or 'menu'; the
     // workspace new tabs open in and the switcher shows; whether the address is being edited.
@@ -894,6 +896,11 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         tabsField.setTextColor(palette.text)
         tabsField.setHintTextColor(palette.muted)
         suggestions.setBackgroundColor(palette.surface)
+        // The rows keep the colours they were made in: new ones when the palette changes.
+        if (!palette.sameAs(rowsPalette)) {
+            rowsPalette = palette
+            if (editing) suggest(answered) else if (tabsRows.isNotEmpty()) showTabsRows()
+        }
     }
 
     override fun onConfigurationChanged(config: Configuration) {
