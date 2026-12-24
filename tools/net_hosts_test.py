@@ -101,6 +101,13 @@ check("a connect to an address no lookup or URL named is named", list(found) == 
 
 found = net_hosts.findings(log([("URL_REQUEST_START_JOB", {"url": "https://tracker.example.net/a"})], cut=True))
 check("a log cut short by a killed app is still read", list(found) == ["tracker.example.net"], found)
+whole = log([("URL_REQUEST_START_JOB", {"url": "https://tracker.example.net/a"})])
+with open(whole) as f:
+    text = f.read()
+with open(whole, "w") as f:  # The kill came between the end of the list and the log's own.
+    f.write(text[:-1])
+found = net_hosts.findings(whole)
+check("and one cut after its list of events", list(found) == ["tracker.example.net"], found)
 
 found = net_hosts.findings(log([
     ("HOST_RESOLVER_MANAGER_REQUEST", {"host": "https://pb-secure.test:443"}),
