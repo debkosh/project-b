@@ -181,6 +181,7 @@ mock() {
     run "the history and bookmarks pages on the mock engine" node shell/e2e/pages.cjs
     run "a profile of years keeps every page quick, on a desktop and a phone (docs/benchmarks.md)" node shell/e2e/big-profile.cjs
     run "the settings page on the mock engine" node shell/e2e/settings.cjs
+    run "Settings in a narrow window, on the mock engine" node shell/e2e/settings-narrow.cjs
     run "Settings' Sync against a sync server, on the mock engine" node shell/e2e/sync.cjs
     run "the picker on the mock engine" node shell/e2e/picker.cjs
     run "the crash report on the mock engine" node shell/e2e/crash-report.cjs

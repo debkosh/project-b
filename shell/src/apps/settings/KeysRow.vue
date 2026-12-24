@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import Dialog from '@/ui/Dialog.vue';
 import Segmented from '@/ui/Segmented.vue';
 import Row from './Row.vue';
+import { keysChanged, templateName as labelOf } from './arrange.js';
 import { send, state } from './state.js';
 
 // Keys: the keymap's template, as Go lists them, and Reset all, which is the same template
@@ -10,14 +11,9 @@ import { send, state } from './state.js';
 // until the answer. Each shortcut is edited in Keyboard shortcuts.
 const kb = computed(() => state.keyboard);
 
-// A template named for a shell, such as Curve's, is called by that shell's name, as the
-// registry gives it.
-const templateNames = { 'project-b': 'Project B', chrome: 'Chrome', firefox: 'Firefox' };
-const labelOf = (name) => templateNames[name] || state.profile?.shells?.find((s) => s.id === name)?.name || name;
 const options = computed(() => kb.value.templates.map((t) => ({ value: t, label: labelOf(t) })));
 
-// How many actions differ from the template: what a reset or another template loses.
-const changed = computed(() => kb.value.groups.reduce((n, g) => n + g.actions.filter((a) => a.changed).length, 0));
+const changed = computed(keysChanged);
 
 const asking = ref('');
 function use(name) {

@@ -148,12 +148,17 @@ body {
   max-width: 720px;
 }
 
-/* With no list of sections at its left, a phone's cards keep the same gutter each side. */
-.content.phone {
+/* The keyboard's place when what had it goes as the list does (SectionsLayout.vue). */
+.content:focus {
+  outline: none;
+}
+
+/* With no list of sections at its left, the cards keep the same gutter each side. */
+.content.alone {
   padding: 8px 16px 32px;
 }
 
-.content.phone .column {
+.content.alone .column {
   max-width: none;
 }
 

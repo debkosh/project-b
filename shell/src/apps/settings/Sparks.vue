@@ -1,5 +1,5 @@
 <script setup>
-import { computed, inject, nextTick, ref, watch } from 'vue';
+import { computed, inject, nextTick, ref, unref, watch } from 'vue';
 import Dialog from '@/ui/Dialog.vue';
 import RowMenu from '@/ui/RowMenu.vue';
 import Segmented from '@/ui/Segmented.vue';
@@ -17,9 +17,11 @@ import { send, state } from './state.js';
 // is a dialog that picks the sparks for a zip. A save that Go refuses says why under the
 // editor.
 
-// Where the page's own heading names the list, its own gives way, and its buttons go on the
+// Where the page's own heading names the list, and not Extensions, its own gives way, and its buttons go on the
 // page's heading line when the page has a place for them.
-const titled = inject('settingsTitled', false);
+const over = inject('settingsTitled', false);
+const section = inject('settingsSection', null);
+const titled = computed(() => unref(over) && section?.label === 'Sparks');
 const actionsTo = inject('settingsListActions', null);
 
 const template = `// ==UserScript==

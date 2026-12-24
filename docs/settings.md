@@ -66,6 +66,18 @@ button to the list. Each section's name, and its line, stay on one line however 
 phone: what doesn't fit ends in an ellipsis. "Profile and import" wrapped on his phone; the
 names are short now, and `settings.cjs` checks no row wraps at 360px.
 
+### With little room
+
+On a desktop too, Settings with less than 40rem of its own, 640px at the normal text size,
+shows the list alone and a section in its place, as a phone does: beside the list, a section
+had 100px left in a 560px window with the tabs at the side, and was cut off. The room is the
+page's own, so a split view and a wider sidebar count. As it crosses that width the section
+stays, at the row that was at its top, with what is typed or chosen in it, and so does a
+search. Back, or the arrow by the section's name, goes to the list, and the keyboard goes to
+the arrow, and in the list to the section it came from. `settings-narrow.cjs` looks for
+anything past the edge in every section and list, around that width and down to 340px, and with
+larger text.
+
 ## The default browser card
 
 Under the search, while the app isn't the default browser, one quiet card says so: "Project B
@@ -220,7 +232,7 @@ the app quits with a site kept from its page; searches (rows found
 working in place, the counts, a section's name, nothing found, Escape, a list found); and walks
 a phone-sized page through every section, in order, none of whose names or lines wraps at
 360px, and a search. `shell/e2e/update-notice.cjs` checks About with a release ready, on a
-desktop and a phone.
+desktop and a phone. `shell/e2e/settings-narrow.cjs` is a desktop's narrow window.
 
 In Go, `core/app/default_browser_settings_test.go`
 the default browser's state in the snapshot, Make default browser and its answer;

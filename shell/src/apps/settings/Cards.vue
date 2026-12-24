@@ -1,5 +1,5 @@
 <script setup>
-import { computed, inject, provide } from 'vue';
+import { computed, inject, provide, unref } from 'vue';
 import { extensionsSection } from '@extensions';
 import Apps from './Apps.vue';
 import BlockLists from './BlockLists.vue';
@@ -31,7 +31,8 @@ import { searching } from './search.js';
 // heading of its own.
 // titled says a heading over the cards names the section, so a block's own gives way.
 const props = defineProps({ section: Object, titled: Boolean });
-provide('settingsTitled', props.titled || inject('settingsTitled', false));
+const over = inject('settingsTitled', false);
+provide('settingsTitled', computed(() => props.titled || unref(over)));
 
 // Search matches a row by its section's name too, and counts it in its section.
 provide('settingsSection', props.section);
