@@ -34,6 +34,8 @@ scoped_refptr<ExtensionFunction> New() {
 constexpr auto kEngineFunctions =
     base::MakeFixedFlatMap<std::string_view, ExtensionFunctionFactory>({
         {"action.setIcon", &New<ActionSetIconFunction>},
+        {"extension.isAllowedFileSchemeAccess", &New<ExtensionIsAllowedFunction>},
+        {"extension.isAllowedIncognitoAccess", &New<ExtensionIsAllowedFunction>},
         {"tabs.captureVisibleTab", &New<TabsCaptureVisibleTabFunction>},
         {"webNavigation.getAllFrames", &New<WebNavigationGetAllFramesFunction>},
         {"webNavigation.getFrame", &New<WebNavigationGetFrameFunction>},

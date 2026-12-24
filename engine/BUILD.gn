@@ -177,6 +177,9 @@ source_set("common") {
   # utility process unzips packages.
   if (project_b_extensions) {
     sources += [
+      # chrome.extension's own part in a page, which needs nothing else of Chrome's.
+      "//chrome/renderer/extensions/api/extension_hooks_delegate.cc",
+      "//chrome/renderer/extensions/api/extension_hooks_delegate.h",
       "extensions/common/extensions_client.cc",
       "extensions/common/extensions_client.h",
       "extensions/common/new_permissions.cc",
@@ -220,6 +223,7 @@ if (project_b_extensions) {
     "commands",
     "contextMenus",
     "downloads",
+    "extension",
     "tabs",
     "webNavigation",
     "windows",

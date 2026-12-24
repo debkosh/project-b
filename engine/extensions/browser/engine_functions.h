@@ -23,6 +23,14 @@ class ActionSetIconFunction : public GoFunction {
   void OnIconRead(std::string data_url);
 };
 
+// extension.isAllowedFileSchemeAccess and isAllowedIncognitoAccess: what the engine holds the
+// extension to.
+class ExtensionIsAllowedFunction : public GoFunction {
+ private:
+  ~ExtensionIsAllowedFunction() override = default;
+  ResponseAction Run() override;
+};
+
 // tabs.captureVisibleTab: Go says which tab is visible, and the engine takes its
 // picture, if the extension may see that page. As Chrome's, in
 // chrome/browser/extensions/api/tabs/tabs_api.cc.

@@ -194,6 +194,9 @@ script running now may paste, or copy with no press. In the browser, `AllowWorke
 lets a service worker copy with `clipboardWrite`; none can paste, as in Chrome.
 The extension's process turns `navigator.clipboard` on for its worker.
 
+**`chrome.extension`.** Its part in a page is Chrome's own file, built as it is
+(`engine/BUILD.gn`), and the engine answers whether files and private windows are allowed.
+
 **Whose tabs an extension sees.** A tab's address, title and icon go to an extension that has
 the `tabs` permission, and to any other only while the tab is at one of its own pages or on a
 site its `host_permissions` name, whatever path they give, as in Chromium: in every answer and
