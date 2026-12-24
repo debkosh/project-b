@@ -139,10 +139,10 @@ gives the page the same two.
 | `tabs` | `tabs`, `active`, `groups`: this window's tabs in order, with no `favicon`, the active one's id (0 when it has none), and its tab groups | Tabs open, close, move, another becomes active, or a group changes |
 | `tab` | `tab`: one tab's new state, its favicon with it | Its title, address, loading, favicon or history changed; or it is new to this window's list, as a tab moved in from another window is, with a favicon: then after the `tabs` that lists it |
 | `theme` | `theme`: `system`, `light` or `dark` | The pref changed |
-| `windowColor` | `windowColor`: `#rrggbb`, and `tones`: `{light, dark, hues}`, every colour made from it, each palette the design system's tokens by name (`core/tones`), and the seven hues a workspace or group keeps, `{hue, name, light, dark}`, drawn for this frame | The frame colour changed |
+| `windowColor` | `windowColor`: `#rrggbb`, and `tones`: `{light, dark, hues}`, our greys with it as the accent, each palette the design system's tokens by name (`core/tones`), and the seven hues a workspace or group keeps, `{hue, name, light, dark}`, drawn for light and dark | The accent changed |
 | `controls` | `controls`, `cornerRadius` | The native window buttons moved, or full screen |
 | `keys` | `keys`: the key each action shows, by action id | The keymap changed |
-| `workspaces` | `workspaces`: id, name and colour of each | The list changed |
+| `workspaces` | `workspaces`: id, name and colour of each, its `tones`, and `tint`, that colour for a shell that tints its frame as Curve does, `""` for our own grey | The list changed |
 | `pins` | `pins`: the profile's pins, each `{id, workspace, url, title, favicon, folder, named, isFolder, closed}`, in their order, folders of them among them | A pin or a folder was made, named, moved, opened, closed or removed |
 | `menu` | `menu`: the menu bar's menus for this window, each item `{title, action, enabled, checked}`, `{separator}` or `{title, items}` | The shell asked, with `menu` |
 | `update` | `update`: what the updater is doing | It changed |
@@ -383,8 +383,8 @@ The SDK does these for a shell on it. A shell that talks to Go itself does them 
 5. While `extensions.popup` names an open popup, a press anywhere in the shell sends
    `extensionClosePopup`, except a press on that popup's own button, which goes to Go as
    `extensionClick` and closes it there.
-6. It paints its own colours from `tones` and `theme`: `tones` is Go's two palettes of the
-   frame colour, light and dark, and the theme pref, or the system while it says `system`,
+6. It paints its own colours from `tones` and `theme`: `tones` is Go's two palettes for the
+   accent, light and dark, and the theme pref, or the system while it says `system`,
    picks one, as the SDK does.
 7. For the timeline only: it answers `paint` with a `timeline` entry of kind `end` and that
    span once it has drawn. Without it the span stays open.
@@ -395,13 +395,13 @@ The owner, 2026-11-14: "colors live in go... shells can choose to maintain there
 change the browser pref via some shell config page if they want to... standard uses the go
 prefs itself".
 
-- **The profile's colour is Go's:** the frame colour pref (`frameColor`), which the window's
-  band, the Dock and the profile list follow, and which reaches a shell as `windowColor`.
+- **The profile's colour is Go's:** the accent (the pref `frameColor`), which
+  the Dock and the profile list follow, and which reaches a shell as `windowColor`.
   The theme is Go's too (`theme`). The settings page is where the user changes them.
 - **Standard uses Go's prefs and keeps no colour of its own,** painting the `tones` Go makes
   from `windowColor`, light or dark as `theme` says.
 - **Another shell may keep colours of its own** for its own look, in its own data, but the
-  frame colour stays the profile's.
+  accent stays the profile's, and the window's own frame is our grey.
 - **A shell may change Go's colour pref** from a page of its own: shells are privileged,
   and set any of Go's prefs with `setPref` ([Go's prefs](#gos-prefs)).
 
@@ -411,7 +411,7 @@ The owner, 2026-11-14: "shells and internal pages all are privileged so the shel
 control everything... we can start with a simple api interface for the shell to the prefs".
 A shell reads Go's prefs from `state.prefs` and sets any of them with `setPref(name,
 value)`, with the checks the settings page's writes get; every window hears the change.
-The profile's frame colour and theme are among them, so a shell with a page of its own for
+The profile's accent and theme are among them, so a shell with a page of its own for
 colours changes Go's, which the window, the Dock and the profile list follow.
 
 ## A shell's own data
@@ -708,7 +708,7 @@ A page of a shell's own, made the same way, gets the same back by calling it.
 ### The splash
 
 Until Go's snapshot is in, a shell knows nothing of the window: not its tabs, its layout,
-its theme or its frame colour; the SDK's `state.loaded` says so. Each shell draws a splash
+its theme or its accent; the SDK's `state.loaded` says so. Each shell draws a splash
 then: the app's name, centred, in white at 85% on the window's own colour, which the
 engine paints under the transparent shell; the minimal shells set it in their Space
 Grotesk and Terminal in its monospace. When the data comes, the UI is made at once and

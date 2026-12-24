@@ -894,8 +894,8 @@ const connectingNow = computed(() => d.busy && d.step === 'address');
 }
 
 .touch .text-button.primary::before {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
 }
 
 /* A touch screen has no hover. */

@@ -601,7 +601,7 @@ class PageNotice(context: Context, private val act: (String) -> Unit, private va
                 setPadding(dp(12), 0, dp(12), 0)
                 isClickable = true
                 setTextColor(if (primary) palette.onAccent else palette.muted)
-                background = if (primary) rounded(palette.accent, dpf(8)) else android.graphics.drawable.StateListDrawable().apply {
+                background = if (primary) rounded(palette.accentFill, dpf(8)) else android.graphics.drawable.StateListDrawable().apply {
                     addState(intArrayOf(android.R.attr.state_pressed), rounded(palette.press, dpf(8)))
                 }
                 val id = a.optString("id")
@@ -817,8 +817,8 @@ private fun sheetButton(buttons: LinearLayout, palette: Palette, text: String, p
         isClickable = true
         setOnClickListener { run() }
         background = android.graphics.drawable.StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), rounded(if (primary) Palette.alpha(palette.accent, 0.85f) else palette.press, dpf(10)))
-            addState(intArrayOf(), rounded(if (primary) palette.accent else android.graphics.Color.TRANSPARENT, dpf(10)))
+            addState(intArrayOf(android.R.attr.state_pressed), rounded(if (primary) Palette.alpha(palette.accentFill, 0.85f) else palette.press, dpf(10)))
+            addState(intArrayOf(), rounded(if (primary) palette.accentFill else android.graphics.Color.TRANSPARENT, dpf(10)))
         }
     }
     asButton(b, text)
@@ -915,8 +915,8 @@ fun downloadsAskSheet(s: Sheet, palette: Palette, question: String, bold: Int, c
             isClickable = true
             setOnClickListener { answer(choice) }
             background = android.graphics.drawable.StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_pressed), rounded(if (primary) Palette.alpha(palette.accent, 0.85f) else palette.press, dpf(10)))
-                addState(intArrayOf(), rounded(if (primary) palette.accent else android.graphics.Color.TRANSPARENT, dpf(10)))
+                addState(intArrayOf(android.R.attr.state_pressed), rounded(if (primary) Palette.alpha(palette.accentFill, 0.85f) else palette.press, dpf(10)))
+                addState(intArrayOf(), rounded(if (primary) palette.accentFill else android.graphics.Color.TRANSPARENT, dpf(10)))
             }
         }
         asButton(b, text)

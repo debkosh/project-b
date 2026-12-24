@@ -154,7 +154,7 @@ watch(menu, (on) => {
   height: 12px;
   padding: 0 2px;
   border-radius: 3px;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--on-accent);
   font-size: calc(9rem / 16);
   font-weight: 600;

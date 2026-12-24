@@ -103,7 +103,7 @@
   .pbx-badge {
     padding: 0 4px;
     border-radius: 4px;
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--on-accent);
     font-size: calc(9rem / 16);
     font-weight: 600;
@@ -133,7 +133,7 @@
     width: 20px;
     height: 20px;
     border-radius: 4px;
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--on-accent);
     font-size: calc(12rem / 16);
     font-weight: 600;

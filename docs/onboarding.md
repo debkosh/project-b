@@ -22,8 +22,8 @@ screen... with a nice splash screen and stuff". So:
   logo's teal. Since 2026-12-07, with the family's mark: "change the project b also to match our
   styling.. you can change the default color scheme also to match". So `frameColor` starts as
   `tones.Brand`, `#0ea5e9`, the Sky swatch: the family's greys with sky for the accent
-  ([design-system.md](design-system.md#colour)). "None" stays the first swatch, a light grey
-  frame with ink for the accent and its dark twin, with no dot on the Dock icon. Sky took Teal's
+  ([design-system.md](design-system.md#colour)). "None" stays the first swatch, ink
+  for the accent, with no dot on the Dock icon. Sky took Teal's
   place among the swatches, so the row still fits a phone; a profile kept in teal shows it as
   Custom, its colour unchanged.
 - **The welcome takes the whole window,** with no browser UI around it: a splash (the mark draws

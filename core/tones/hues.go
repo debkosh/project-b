@@ -12,11 +12,11 @@ import (
 // The colours of what the user makes and names, a workspace or a tab group
 // (docs/design-system.md, "Made up, or picked"). The picker offers gulal's seven most
 // distinct hues as swatches, and a + for any colour. A swatch picked is kept as its hue, in
-// whole degrees ("181"), and drawn for each theme, so it is the same hue in light and dark
-// and as strong as the frame. A colour picked with + is kept as "#rrggbb" and drawn as it is.
+// whole degrees ("181"), and drawn for each theme, so it is the same hue in light and dark.
+// A colour picked with + is kept as "#rrggbb" and drawn as it is.
 //
-// The seven start from hue 0, not the frame's hue as gulal's own start would, so they are
-// the same seven whatever the frame: a kept hue is always one of the swatches.
+// The seven start from hue 0 and are drawn on our greys, whatever the accent: a kept hue is
+// always one of the swatches, and looks the same whichever colour is picked.
 
 // Hue is one of the seven, as Go sends it with the tones: the hue, its name for a screen
 // reader, and its colour as a dot or a line on the bar, light and dark.
@@ -117,23 +117,19 @@ func Fill(c string) string {
 	return ""
 }
 
-// hues draws the seven for frame's palettes: each as a mark on the bar, as strong as the
-// frame, or as None's grey when no colour is picked.
-func hues(light, dark Palette, frame string) []Hue {
-	on := func(p Palette, dark bool) *gulal.Env {
-		o := gulal.Options{Scheme: "light", Background: p["--bar"], Avoid: []string{danger[dark]}}
+// hues are the seven as a mark on the bar, light and dark, as strong as Brand.
+var hues = func() []Hue {
+	on := func(dark bool) *gulal.Env {
+		o := gulal.Options{Scheme: "light", Background: Neutral(dark)["--bar"], Accent: Brand, Avoid: []string{danger[dark]}}
 		if dark {
 			o.Scheme = "dark"
 		}
-		if frame != None {
-			o.Accent = frame
-		}
 		return gulal.New(o)
 	}
-	l, d := on(light, false), on(dark, true)
+	l, d := on(false), on(true)
 	out := make([]Hue, len(Hues))
 	for i, h := range Hues {
 		out[i] = Hue{Hue: h, Name: nameOf(h), Light: l.Hue(float64(h)).Mark(), Dark: d.Hue(float64(h)).Mark()}
 	}
 	return out
-}
+}()

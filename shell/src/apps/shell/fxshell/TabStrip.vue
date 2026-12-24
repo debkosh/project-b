@@ -105,7 +105,7 @@ watch(() => state.tabs.length, measure, { flush: 'post' });
   padding: var(--top-band, var(--frame-width)) var(--frame-width) 0;
   box-sizing: border-box;
   background: var(--frame);
-  color: var(--on-frame);
+  color: var(--text);
 }
 
 /* On the frame's colour, as the strip's other buttons are. */
