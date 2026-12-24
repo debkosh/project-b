@@ -29,7 +29,8 @@ decision, 2026-11-14: a group is Go's, since every shell is expected to have it
 - **A new tab in a group:** `newTab` with `groupWith`, a tab's id. The new tab goes in that
   tab's workspace and group, at the group's end; when that tab is in none, the two start
   one, as Chrome's "Open in new tab in group" does.
-- **Lifetime:** in memory with the tabs, until sessions are saved.
+- **Lifetime:** kept with the session, so a group comes back with its tabs after a restart, with its
+  name, colour and whether it was collapsed (`core/app/session.go`).
 
 ## What the shells hear and say
 
@@ -45,4 +46,4 @@ window's order.
 ## Not in this step
 
 Moving a group to another window, reordering groups, dragging tabs between workspaces or
-onto groups in a sidebar (in todo.md, for discussion), and saving groups across a restart.
+onto groups in a sidebar (in todo.md, for discussion).

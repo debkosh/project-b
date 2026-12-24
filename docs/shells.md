@@ -583,21 +583,20 @@ it there; a phone shell may be left out of a rule for a desktop feature.
     named Block and Allow, or, where `once`, Block, Always allow and Allow this time; an
     Allow grants it, Block denies it, and Escape dismisses it. A page's downloads with no
     click, after its first (kind `automatic-downloads`, docs/video-streams.md), ask as
-    "*site* wants to download several files", with Block and Allow. Standard, Fox, Minimal and
-    Terminal have it. Not yet in Curve, whose own session brings it, nor in Mobile,
-    which gets it as a sheet from the Android session, nor in Mobile Native, from its session.
+    "*site* wants to download several files", with Block and Allow. Every shell has
+    it, a phone's as a sheet; the check doesn't run on Mobile Native, whose own is drive_android's
+    `native_site_questions`.
 31. **A site's settings are one press away on a web page:** a control named Site settings
     opens settings on the active tab's site (`openSiteSettings`): at once, or from Details in
-    the site panel where the shell has one (rule 33). Not yet in the shells rule 30 lists.
+    the site panel where the shell has one (rule 33). Not yet in Curve and Mobile Native.
 32. **A page with nothing to show says why:** while the active tab has a `notice`, the
     shell covers its page with an `alert` holding Go's title, its detail, and a button for
     each of its actions, by Go's titles, which sends `noticeAction`. A dangerous site's
     notice (`unsafe`) has Go back, which leaves it, and Open anyway; opened anyway, the
     site control in the address field is named "Dangerous · Site settings" and shows the
     word with the warning mark in `--danger`, where Not secure shows (`siteMark`).
-    Standard, Fox, Minimal, Terminal and Mobile have it. Not yet in Curve, whose own
-    session brings it, nor in Mobile Native, which draws a notice of its own until its
-    session moves it to Go's; both are parked, so neither shows Dangerous yet.
+    Every shell has it but Mobile Native, which draws a notice of its own until it moves to
+    Go's. Curve, with no site control, names its address field Dangerous instead.
 
 33. **The site panel** ([site-features.md](site-features.md)): the Site settings control
     opens a `dialog` named Site settings for the site's host over the page, drawn from

@@ -219,9 +219,9 @@ remembered, plus the check:
   nothing failed, and Failed would read as the network's fault (`siteMark` and `refused` in
   `shell/src/sdk/sites.js`, and the native shell's pill). **The engine changes not at all for
   this.**
-- **Not checked:** frames inside a page and a page's requests. The badware lists' hosts also
-  sit in the network rules (uBO's badware list is in the standard set), so a page's request
-  to one is blocked there.
+- **Not checked:** frames inside a page and a page's requests. The dangerous sites' lists are
+  the safe blocker's alone (`Catalogue.BlockerOf`), and a frame is asked of the network
+  blocker, so a site only they name loads in a frame with no warning, Block ads on or off.
 - **What it can't do.** Lists are hours old, and many phishing pages live for hours. It
   catches what the public lists know, which is less than a service that asks about every
   address as it opens. It sends nothing anywhere: the whole check is on the device.
