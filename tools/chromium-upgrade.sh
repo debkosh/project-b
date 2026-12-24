@@ -122,6 +122,9 @@ if [ "${1:-}" = --locked ]; then
   }
   tail -5 "$LOGS/web-features.log"
 
+  step "Chromium's location lookup still has no network (tools/location_lookup.py)"
+  python3 tools/location_lookup.py --source || stop "location: Chromium's lookup could reach Google; docs/location.md"
+
   step "resource paks (tools/pak_check.py)"
   python3 tools/pak_check.py || stop "paks: add each pak named above to engine/paks.gni (docs/chromium-upgrade.md, \"Resources\")"
 

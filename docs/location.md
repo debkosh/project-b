@@ -1,0 +1,64 @@
+# A page asking where the person is
+
+Today every page is refused at once, with no question, on every platform and layout: `geolocation`
+isn't among the kinds Go can ask about (`core/sites`, `sites.Kinds`). Whether to offer it is the
+owner's to decide. This page is what was read about it, on Chromium 160.0.8195.60, on 2026-12-24.
+Nothing here has been built or run, except the check below.
+
+## Nothing is sent to Google
+
+Chromium has a location lookup of its own. It sends the Wi-Fi networks around the computer, or
+nothing but the request's own address, to `https://www.googleapis.com/geolocation/v1/geolocate`
+(`services/device/geolocation/network_location_request.cc`). **In our app it can't:** it makes
+its requests through the loader content's device service hands it, which asks the content client's
+`GetSystemSharedURLLoaderFactory` each time and drops the request when there is none
+(`content/browser/device/device_service.cc`). Content's own client returns none and ours doesn't
+override it. Go's refusal comes before all of that.
+
+`tools/location_lookup.py` holds it. It fails when our engine names that method or the hooks carry
+it, and, where Chromium's source is present, when Chromium changes any of the above. The mock group runs it,
+and `tools/chromium-upgrade.sh` runs it on each new Chromium.
+
+**So never override `GetSystemSharedURLLoaderFactory`** without first setting the mode below.
+
+## Which source Chromium uses
+
+`LocationProviderManager` picks it by a mode, from the feature `LocationProviderManager` and its
+parameter `LocationProviderManagerMode` (`services/device/public/cpp/device_features.cc`):
+
+| Platform | Mode today | What it does |
+|---|---|---|
+| Mac | `HybridPlatform` | macOS's Location Services, and the lookup when Wi-Fi is off |
+| Android | platform only, fixed in the code | Android's location service |
+| Linux | `NetworkOnly`, the feature being off | only the lookup, so in our app no position at all |
+
+If location is offered, the Mac and Linux are set to `PlatformOnly`, in
+`engine/common/main_delegate.cc` beside the other features. Linux needs it to have a position at
+all. With the Mac on it, a page asking with Wi-Fi off would probably hear "position unavailable".
+
+## What each platform needs
+
+Common to all: a row in `sites.Kinds`; the words and an icon in every layout, which
+`core/shells/questions_test.go` insists on once native-questions has landed; the "system refused"
+question; Site settings; tests. The question is the camera's, with the same three choices.
+Chromium also has `geolocation-approximate`, a permission type of its own, to be decided with it.
+
+- **Mac.** macOS asks once for the app, and needs `NSLocationWhenInUseUsageDescription` in
+  `tools/package.sh`, beside the camera's. Our content client returns no
+  `GeolocationSystemPermissionManager`; Chromium has the Mac's
+  (`SystemGeolocationSourceApple::CreateGeolocationSystemPermissionManager`), to be made and
+  returned. We don't sign with the hardened runtime, so no entitlement should be needed. To try:
+  whether macOS shows its question for an app signed with our own certificate.
+- **Android.** `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` in the manifest, and location in
+  the step that asks Android for the camera. Android lets the person pick approximate only.
+  Chromium uses Google Play services' location only if `ShouldUseGmsCoreGeolocationProvider` says
+  so, and it says no by default.
+- **Linux.** `location_provider_linux_portal.cc` asks the desktop's portal,
+  `org.freedesktop.portal.Location`, which a Flatpak should reach with no new permission. To try: GNOME and
+  KDE, and a desktop with no location service, which gives "position unavailable".
+
+The system's own service may ask its maker or another provider, by the person's system settings:
+Apple on a Mac, often Google on Android, on Linux whichever the distribution chose. That is general
+knowledge, not read in a source.
+
+The order, if it is offered: Mac, Android, Linux.
