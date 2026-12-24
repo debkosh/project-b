@@ -45,7 +45,6 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
         video_(cc::slim::SurfaceLayer::Create()) {
     video_->SetIsDrawable(true);
     video_->SetStretchContentToFillBounds(true);
-    video_->SetMayContainVideo(true);
     video_->SetBackgroundColor(SkColors::kBlack);
     g_window = this;
   }
