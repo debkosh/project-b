@@ -2904,7 +2904,8 @@ the item's partition list before and after the update.
 - **Cause:** the good moments were taken from `OnListChanged`, which tells of tabs opening, closing
   and coming to the front, not of a tab going to another page.
 - **Seam:** Go's own events: one named for the list, used for the page.
-- **Fix:** `OnNavigationFinished` too, for the tab in front, when it is loading: a move within the
-  page isn't a new one.
+- **Fix:** `OnNavigationFinished` too, for the tab in front, when its navigation is one
+  that started: a move within the page starts none. Its loading state doesn't tell, as Blink
+  shows such a move as a short load.
 - **Why it was missed:** the Go test and the browser's opened a new tab or came back to the window.
 - **Guard:** `TestAHarmfulExtensionIsAskedAboutAtAGoodMoment`, and the mark part.

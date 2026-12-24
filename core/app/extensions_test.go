@@ -955,7 +955,11 @@ func TestAHarmfulExtensionIsAskedAboutAtAGoodMoment(t *testing.T) {
 					t.Error("asked at once")
 				}
 				// A search field that puts what is typed in the page's address.
-				r.a.NavigationFinished(r.a.Tabs.Active().ID, 1<<40, "https://a.test/?q=typed")
+				// Blink shows such a move as a short load.
+				tab := r.a.Tabs.Active().ID
+				r.a.LoadingChanged(tab, true)
+				r.a.NavigationFinished(tab, 1<<40, "https://a.test/?q=typed")
+				r.a.LoadingChanged(tab, false)
 				if r.m.Marked() != nil {
 					t.Error("asked as the page moved within itself")
 				}

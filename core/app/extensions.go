@@ -67,7 +67,7 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 	a.Tabs.OnListChanged(sendButtons)
 	// Another tab in front, or a new page in it, is a good moment to be asked something, as is
 	// coming back to the window. A new tab isn't: a person types there at once. Nor is a move
-	// within a page, which loads nothing: a search field makes one with each letter.
+	// within a page: a search field makes one with each letter.
 	a.onWindowFocused = m.HandleGoodMoment
 	shown := a.Tabs.Active().ID
 	a.Tabs.OnListChanged(func() {
@@ -78,7 +78,7 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 		}
 	})
 	a.Tabs.OnNavigationFinished(func(t tabs.Tab) {
-		if t.ID == a.Tabs.Active().ID && t.URL != "" && t.Loading {
+		if t.ID == a.Tabs.Active().ID && t.URL != "" && t.NewPage {
 			m.HandleGoodMoment()
 		}
 	})
