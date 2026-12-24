@@ -109,10 +109,10 @@ CA_ISSUERS = re.compile(rb"\x06\x08\x2b\x06\x01\x05\x05\x07\x30\x02\x86([\x00-\x
 
 
 def load(path):
-    """A net log as JSON. A killed app leaves the events list unclosed, possibly mid-event:
-    it is cut back to the last whole event."""
+    """A net log as JSON. A killed app leaves the log unclosed after its events list, or the
+    list itself, possibly mid-event: that is cut back to the last whole event."""
     text = open(path, errors="replace").read().rstrip()
-    for attempt in (text, text.rstrip(",") + "]}", text[:text.rfind("},") + 1] + "]}"):
+    for attempt in (text, text + "}", text.rstrip(",") + "]}", text[:text.rfind("},") + 1] + "]}"):
         try:
             return json.loads(attempt)
         except ValueError:
