@@ -65,21 +65,21 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 	sendButtons := func() { a.Shell.Send(map[string]any{"t": "extensions", "extensions": buttons()}) }
 	m.OnChanged(sendButtons)
 	a.Tabs.OnListChanged(sendButtons)
-	// A page of ours or the web's in front that wasn't is a good moment to be asked something,
-	// as is coming back to the window. A new tab isn't: a person types there at once.
+	// Another tab in front, or a new page in it, is a good moment to be asked something, as is
+	// coming back to the window. A new tab isn't: a person types there at once. Nor is a move
+	// within a page, which loads nothing: a search field makes one with each letter.
 	a.onWindowFocused = m.HandleGoodMoment
-	type page struct {
-		tab engine.TabID
-		url string
-	}
-	t := a.Tabs.Active()
-	shown := page{t.ID, t.URL}
+	shown := a.Tabs.Active().ID
 	a.Tabs.OnListChanged(func() {
-		t := a.Tabs.Active()
-		if now := (page{t.ID, t.URL}); now != shown {
-			if shown = now; t.URL != "" {
+		if t := a.Tabs.Active(); t.ID != shown {
+			if shown = t.ID; t.URL != "" {
 				m.HandleGoodMoment()
 			}
+		}
+	})
+	a.Tabs.OnNavigationFinished(func(t tabs.Tab) {
+		if t.ID == a.Tabs.Active().ID && t.URL != "" && t.Loading {
+			m.HandleGoodMoment()
 		}
 	})
 	waiting := false

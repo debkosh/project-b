@@ -940,6 +940,9 @@ func TestAHarmfulExtensionIsAskedAboutAtAGoodMoment(t *testing.T) {
 	for what, moment := range map[string]func(r *extRig){
 		"back to the window": func(r *extRig) { r.e.Fire(1, 0, "focus", "") },
 		"a page opened":      func(r *extRig) { r.on(func() { r.a.Tabs.OpenIn("https://a.test/", true) }) },
+		"the tab's next page": func(r *extRig) {
+			r.on(func() { r.a.Tabs.Navigate(1, "https://b.test/") })
+		},
 	} {
 		t.Run(what, func(t *testing.T) {
 			r := startExtensions(t, t.TempDir())
@@ -950,6 +953,11 @@ func TestAHarmfulExtensionIsAskedAboutAtAGoodMoment(t *testing.T) {
 			r.on(func() {
 				if r.m.Marked() != nil {
 					t.Error("asked at once")
+				}
+				// A search field that puts what is typed in the page's address.
+				r.a.NavigationFinished(r.a.Tabs.Active().ID, 1<<40, "https://a.test/?q=typed")
+				if r.m.Marked() != nil {
+					t.Error("asked as the page moved within itself")
 				}
 			})
 			moment(r)
