@@ -971,7 +971,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 def press_checks():
     """activeTab: an extension that asks for no site can read a page, run a script in it and take
     its picture once its button is pressed there, not before, and no more once the tab is on
-    another site."""
+    another site. With two windows side by side the press is over its own window's tab."""
     folder = tempfile.mkdtemp(prefix="pb-press-")
     with open(os.path.join(folder, "manifest.json"), "w") as f:
         json.dump({"manifest_version": 3, "name": "Press", "version": "1.0", "permissions": ["activeTab", "scripting", "storage"], "action": {}, "background": {"service_worker": "background.js"}}, f)
@@ -983,7 +983,7 @@ def press_checks():
   const seen = (await chrome.tabs.get(tab.id)).url ? 'seen' : 'hidden';
   const ran = await did(async () => (await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => (document.documentElement.dataset.pbPress = 'ran') }))[0].result);
   const shot = await did(async () => ((await chrome.tabs.captureVisibleTab()).startsWith('data:image/') ? 'shot' : 'none'));
-  await chrome.action.setTitle({ title: [how, tab.url ? 'told' : 'untold', seen, ran, shot].join(' ') });
+  await chrome.action.setTitle({ title: [how, tab.url ? 'told' : 'untold', seen, ran, shot, (await chrome.tabs.query({})).filter((t) => t.url).map((t) => new URL(t.url).hostname).join()].join(' ') });
 };
 chrome.action.onClicked.addListener((tab) => look(tab, 'pressed'));
 chrome.tabs.onUpdated.addListener((id, change, tab) => { if (change.status === 'complete') look(tab, 'loaded'); });
@@ -1003,14 +1003,37 @@ chrome.tabs.onUpdated.addListener((id, change, tab) => { if (change.status === '
 
     visit(app, PAGE + "plain")
     got = says("loaded")
-    check("an extension with activeTab sees nothing of a page before a press", got == "loaded untold hidden refused refused", got)
+    check("an extension with activeTab sees nothing of a page before a press", got == "loaded untold hidden refused refused ", got)
     click(app, ".pbx-action")
     got = says("pressed")
-    check("a press on its button lets it read the page, run in it and take its picture", got == "pressed told seen ran shot", got)
+    check("a press on its button lets it read the page, run in it and take its picture", got == "pressed told seen ran shot 127.0.0.1", got)
     check("its script did run in the page", app.js("document.documentElement.dataset.pbPress", page=True) == "ran")
     visit(app, PAGE.replace("127.0.0.1", "localhost") + "plain")
     got = says("loaded")
-    check("once the tab is on another site it sees nothing again", got == "loaded untold hidden refused refused", got)
+    check("once the tab is on another site it sees nothing again", got == "loaded untold hidden refused refused ", got)
+
+    app.cmd("key", "cmd+n")
+    deadline = time.time() + 10
+    while len(json.loads(app.cmd("windows"))) < 2 and time.time() < deadline:
+        time.sleep(0.05)
+    app.cmd("window", 2)
+    app.wait("!!document.querySelector('.pbx-action')", 30)
+    visit(app, PAGE + "plain")
+    says("loaded")
+    app.cmd("window", 1)
+    click(app, ".pbx-action")
+    got = says("pressed")
+    check("with two windows, a press in the first is over the first's tab, not the second's", got == "pressed told seen ran shot localhost", got)
+    app.cmd("window", 2)
+    click(app, ".pbx-action")
+    app.wait(f"({title}).includes('127.0.0.1')", 30)
+    check("and one in the second is over the second's", app.js("document.documentElement.dataset.pbPress", page=True) == "ran", app.js(title))
+    # Each window's close closes that window; the last one's ends the app.
+    app.cmd("close")
+    deadline = time.time() + 10
+    while len(json.loads(app.cmd("windows"))) > 1 and time.time() < deadline:
+        time.sleep(0.05)
+    app.cmd("window", 1)
     app.close()
 
 
