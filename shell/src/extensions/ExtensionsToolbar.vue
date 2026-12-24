@@ -1,6 +1,5 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { send } from '@/sdk/channel.js';
 import { manageExtensions, pinExtension, pressExtension } from '@/sdk/extensions.js';
 import ExtensionIcon from './ExtensionIcon.vue';
 import InstallPrompt from './InstallPrompt.vue';
@@ -12,7 +11,8 @@ import PinIcon from './PinIcon.vue';
 // is. The engine opens the popup under it, in a view of its own, so the shell never draws it.
 // extensions is what Go sends, the shell SDK's state.extensions, and what goes back is the
 // SDK's too (sdk/extensions.js).
-const props = defineProps({ extensions: Object });
+// focusPage is the shell's too, given as this is in the settings page's build as well.
+const props = defineProps({ extensions: Object, focusPage: Function });
 const pinned = computed(() => props.extensions.buttons.filter((b) => b.pinned));
 const toolbar = ref(null);
 const puzzle = ref(null);
@@ -113,10 +113,10 @@ watch(menu, (on) => {
       </div>
     </div>
   </div>
-  <!-- An install a store's page began asks here, over the page, the first one's too. The
-       cover makes the whole window the shell's while it does, so no press reaches the page. -->
+  <!-- Every question about an extension asks here, over the page, the first one's too, and
+       one Settings began. The cover makes the whole window the shell's while it does, so no press reaches the page. -->
   <div v-if="extensions?.prompt" v-shell class="pbx-cover">
-    <InstallPrompt :prompt="extensions.prompt" :send="send" />
+    <InstallPrompt :prompt="extensions.prompt" :focus-page="focusPage" />
   </div>
 </template>
 

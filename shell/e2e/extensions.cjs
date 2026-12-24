@@ -96,6 +96,11 @@ const rectOf = (locator) => locator.evaluate((el) => {
 const same = (a, b) => !!a && !!b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) < 0.5);
 
 (async () => {
+  // The settings page shares the toolbar's module. What measures the window's layout works as it
+  // loads, so in a page's build it would tell the window that page's own, with no shell in it.
+  const built = (page) => fs.readFileSync(path.join(root, 'shell/dist', page, `${path.basename(page)}.js`), 'utf8').includes('transitionrun');
+  const pages = fs.readdirSync(path.join(root, 'shell/dist')).filter((d) => d !== 'shell');
+  check("only a shell's build reports the window's layout", built('shell/pbshell') && pages.includes('settings') && !pages.some(built), pages.filter(built).join());
   await startServers();
   const browser = await chromium.launch();
   const errors = [];
@@ -156,31 +161,39 @@ const same = (a, b) => !!a && !!b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(
     await fire('choose', '', packaged);
     await page.getByRole('button', { name: 'Install package…' }).click();
   };
-  const dialog = page.getByRole('dialog');
+  // The question is the shell's, over the window: Settings, under it, draws none.
+  const dialog = ui.getByRole('dialog');
+  // The page has the keyboard first, and each message of the shell's is kept.
+  const said = [];
+  shell.on('request', (r) => { if (r.url().includes('/shell/send')) said.push(JSON.parse(r.postData())); });
+  const shellFocused = () => shell.evaluate(() => document.activeElement === document.querySelector('iframe.shell'));
+  await shell.evaluate(() => document.querySelector('iframe.our-page').contentWindow.focus());
+  check('the settings page has the keyboard', !(await shellFocused()));
   await pick();
   check('Install package asks first, with what it can do', await until(async () => (await dialog.count()) === 1 && (await dialog.textContent()).includes(`Add "${name}"?`)));
   const asked = await dialog.locator('li').allTextContents();
   check('the prompt lists the permissions', asked.includes('storage') && asked.includes('tabs'), asked.join(', '));
-  check('the shell has the prompt too, for an install a store\'s page begins', await until(async () => (await ui.getByRole('dialog').count()) === 1));
-  await page.keyboard.press('Escape');
+  check('and Settings draws no second one', (await page.getByRole('dialog').count()) === 0);
+  check('the question has the keyboard', await until(shellFocused));
+  said.length = 0;
+  await dialog.press('Escape');
   check('Escape answers Cancel', await until(async () => (await dialog.count()) === 0));
   await sleep(200);
-  check('and leaves the settings tab open', (await settingsTab()) !== 0);
+  check('and leaves the settings tab open, with the keyboard back', (await settingsTab()) !== 0 && said.some((m) => m.t === 'focusTab') && (await regions()).focused === (await settingsTab()));
   await pick();
   await dialog.waitFor();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   check('Cancel installs nothing', await until(async () => (await dialog.count()) === 0) && await installed.getByText('No extensions installed').isVisible());
 
-  // The shell's copy answers as the settings page's does.
   await pick();
-  await ui.getByRole('dialog').getByRole('button', { name: 'Add extension' }).click();
+  await dialog.getByRole('button', { name: 'Add extension' }).click();
   const rows = installed.getByRole('group', { name });
   // A row's actions are in its menu: Details, Pin and Remove….
   const act = async (row, item) => {
     await row.getByRole('button', { name: `Actions for ${name}` }).click();
     await page.getByRole('menuitem', { name: item, exact: true }).click();
   };
-  check('Add extension, in the shell, installs it', await until(async () => (await rows.count()) === 1 && (await ui.getByRole('dialog').count()) === 0));
+  check('Add extension installs it', await until(async () => (await rows.count()) === 1 && (await dialog.count()) === 0));
   await act(rows.first(), 'Details');
   const details = page.getByRole('definition');
   check('Details shows its ID, source and toolbar button', (await details.allTextContents()).join('|').startsWith(`${id}|1.0|Package|`) && (await page.locator('.pbx-details').textContent()).includes('Yes'), (await details.allTextContents()).join('|'));

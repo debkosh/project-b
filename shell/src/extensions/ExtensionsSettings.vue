@@ -5,11 +5,11 @@ import Dialog from '@/ui/Dialog.vue';
 import RowMenu from '@/ui/RowMenu.vue';
 import { pushEscape } from '@/ui/escape.js';
 import ExtensionIcon from './ExtensionIcon.vue';
-import InstallPrompt from './InstallPrompt.vue';
 import { extensions } from './state.js';
 
 // The extension manager: what is installed, the ways to add one from this machine, and the
-// way to the store. Go owns all of it; the page shows it and sends the user's changes back.
+// way to the store. Go owns all of it; the page shows it and sends the user's changes back. A
+// question, about an install or an update, is the shell's alone, over the window.
 const view = computed(() => extensions.value);
 const installed = computed(() => view.value.installed || []);
 const pinned = (id) => (view.value.pinned || []).includes(id);
@@ -145,7 +145,6 @@ function remove() {
         <button type="button" class="text-button danger" @click="remove">Remove</button>
       </template>
     </Dialog>
-    <InstallPrompt v-if="view.prompt" :prompt="view.prompt" :send="send" />
   </div>
 </template>
 

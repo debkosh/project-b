@@ -1,22 +1,18 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue';
+import { answerExtensionPrompt as answer, takeKeyboard } from '@/sdk/extensions.js';
 import ExtensionIcon from './ExtensionIcon.vue';
 
 // The engine asking whether to install an extension, or with prompt.remove whether to
-// remove one a store's page asked to remove, as a modal dialog. The shell shows
-// it over the page of a store that asked, and the settings page over itself, where a
-// package or a folder is picked. The answer goes to Go through the page's own send, and
-// Go takes the prompt away.
-const props = defineProps({ prompt: Object, send: Function });
+// remove one a store's page asked to remove, as a modal dialog. The shell shows it over the
+// window, whoever asked: a store's page, or Settings where a package is picked. It has the
+// keyboard while it is up, and Go takes it away once it is answered.
+// focusPage, the shell's, gives it back to the page.
+const props = defineProps({ prompt: Object, focusPage: Function });
 
 const dialog = ref(null);
 
-function answer(on) {
-  props.send({ t: 'extensionAnswerPrompt', on });
-}
-
-// Escape answers Cancel, and only that: the settings page leaves an Escape it sees
-// prevented alone, so this one takes it first, before it reaches the page.
+// Escape answers Cancel, and only that: it is taken before the shell sees it.
 function onKey(e) {
   if (e.key !== 'Escape') return;
   e.preventDefault();
@@ -25,9 +21,13 @@ function onKey(e) {
 
 onMounted(() => {
   dialog.value.showModal();
+  takeKeyboard();
   window.addEventListener('keydown', onKey, true);
 });
-onUnmounted(() => window.removeEventListener('keydown', onKey, true));
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKey, true);
+  props.focusPage();
+});
 </script>
 
 <template>

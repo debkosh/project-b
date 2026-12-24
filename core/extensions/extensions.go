@@ -35,9 +35,8 @@ type Button struct {
 
 // View is everything the extension manager in settings shows.
 type View struct {
-	Installed []engine.Extension    `json:"installed"`
-	Pinned    []string              `json:"pinned"`
-	Prompt    *engine.InstallPrompt `json:"prompt"`
+	Installed []engine.Extension `json:"installed"`
+	Pinned    []string           `json:"pinned"`
 	// Error is why the last install or load failed, until the next one starts.
 	Error string `json:"error"`
 }
@@ -51,7 +50,9 @@ type Manager struct {
 	list    []engine.Extension
 	actions map[string]*action
 
-	prompt   *engine.InstallPrompt
+	prompt *engine.InstallPrompt
+	// over is the tab in front when prompt came: the page that asked, or Settings.
+	over     engine.TabID
 	failure  string
 	choosing engine.PathKind
 	// popup is the extension whose popup is open, or "".
@@ -126,7 +127,7 @@ func (m *Manager) View() View {
 	return View{
 		Installed: append([]engine.Extension{}, m.list...),
 		Pinned:    append([]string{}, m.saved.Pinned...),
-		Prompt:    m.prompt, Error: m.failure,
+		Error:     m.failure,
 	}
 }
 
@@ -202,15 +203,14 @@ func (m *Manager) HandlePathChosen(path string) {
 // Prompt is the install waiting for the user's answer, or nil.
 func (m *Manager) Prompt() *engine.InstallPrompt { return m.prompt }
 
-// HandlePrompt shows the engine's question: in the shell, over the page of a store that
-// asked, and in the settings page, where a package or a folder is picked. An install an
+// HandlePrompt shows the engine's question, in the shell, over the window. An install an
 // import asked for was answered when the person ticked Extensions, so it goes on.
 func (m *Manager) HandlePrompt(p engine.InstallPrompt) {
 	if len(m.queue) > 0 && m.queue[0].id == p.Extension {
 		m.eng.AnswerInstallPrompt(p.ID, true)
 		return
 	}
-	m.prompt = &p
+	m.prompt, m.over = &p, m.activeTab()
 	m.changed()
 }
 
@@ -243,6 +243,13 @@ func (m *Manager) AnswerPrompt(accept bool) {
 	m.prompt = nil
 	m.eng.AnswerInstallPrompt(id, accept)
 	m.changed()
+}
+
+// HandleTabClosed answers no to the question asked over a tab that closed.
+func (m *Manager) HandleTabClosed(id engine.TabID) {
+	if m.prompt != nil && m.over == id {
+		m.AnswerPrompt(false)
+	}
 }
 
 // DismissError forgets why the last install or load failed, once the user has read it.
