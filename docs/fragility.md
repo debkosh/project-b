@@ -2559,6 +2559,28 @@ the item's partition list before and after the update.
 - **Guard:** arshell-tabs.cjs opens a pinned tab's menu, a tab's and the Space's across New Tab
   and clicks the item there; a press on New Tab beside a menu only closes it.
 
+## An extension's question was drawn twice over Settings, 2026-12-24
+
+- **Seen:** a picture of Settings, Install package…: the same question twice, the shell's over
+  Settings' own and off to its side, since 2026-11-11. The first test to press Settings' own
+  answer, with an update that asks for more, had no effect.
+- **Cause:** Go sends the question to the shell and to Settings, and each drew it. The shell's
+  covers the whole window, so Settings' couldn't be pressed. Its one use was to take Escape,
+  as the shell's never took the keyboard: over a store's page, keys went on to the page.
+- **Seam:** a question drawn by the shell, and the page under it that has the keyboard.
+- **Fix:** the shell alone draws it, takes the keyboard while it is up and gives it back
+  (`takeKeyboard`, sdk/extensions.js), in each desktop shell. Closing the page that asked
+  answers no.
+- **Its first try broke more:** `takeKeyboard` imported `focusPage` from shell.js. Settings'
+  build shares the toolbar's module, so shell.js came into it, and Settings told the window
+  a layout of its own with no shell and no page: in the mock window no press reached the toolbar. (The
+  real window takes a page's messages on that page's channel alone.)
+  channel.js says why nothing there may do that. Each shell now gives its own `focusPage`.
+- **Missed:** extensions.cjs opens Settings on a page of its own, where the two never overlap,
+  and had a check that both were there.
+- **Guard:** extensions.cjs checks that Settings draws none and that the shell has the keyboard
+  while it asks, and that no page's build but a shell's reports a layout; drive_extensions.py, that the question has the engine's own focus.
+
 ## The app ended when an extension couldn't be added, 2026-12-24
 
 - **Seen:** the first real-app run of a package made wrong on purpose: the app ended with

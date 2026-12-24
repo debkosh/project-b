@@ -6,7 +6,7 @@ import Downloads from '@/ui/Downloads.vue';
 import NavButtons from './NavButtons.vue';
 import WindowButtons from '@/ui/WindowButtons.vue';
 import { ExtensionsToolbar } from '@extensions';
-import { activeTab, controlSpace as controls, send, state } from '@/sdk/vue.js';
+import { activeTab, controlSpace as controls, focusPage, send, state } from '@/sdk/vue.js';
 import { tabsOnTop, view } from './state.js';
 
 // With the tabs on the side this row is the title bar: it holds the space for the native
@@ -42,7 +42,7 @@ function switchLayout() {
     <div v-else class="space" style="width: 4px"></div>
     <NavButtons />
     <AddressBar />
-    <component :is="ExtensionsToolbar" v-if="ExtensionsToolbar" :extensions="state.extensions" />
+    <component :is="ExtensionsToolbar" v-if="ExtensionsToolbar" :extensions="state.extensions" :focus-page="focusPage" />
     <!-- It opens by itself under its button when a download begins in this window. -->
     <Downloads peek />
     <button
