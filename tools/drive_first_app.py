@@ -1429,6 +1429,49 @@ def codec_checks():
         app.close()
 
 
+def sound_checks():
+    """A tab that plays shows its speaker in the shell, a press mutes it and another unmutes it,
+    from another tab and without going there, and the speaker goes once the sound stops
+    (docs/popout-video.md). The sound is a real clip through the engine's own audio."""
+    app = App(tempfile.mkdtemp(prefix="pb-profile-"))
+    try:
+        visit(app, f"{PAGES}play?clip=mp3.mp3&kind=audio")
+        playing = app.js("document.querySelector('[role=tab][aria-selected=true]').dataset.tab")
+        row = f'[role=tab][data-tab="{playing}"]'
+        mark = f"document.querySelector({json.dumps(row)}).querySelector('[data-sound]')"
+        name = lambda: app.js(f"{mark}?{mark}.getAttribute('aria-label'):''")
+
+        def says(word, timeout=15):
+            """Waits for the mark's name to start with word, '' for no mark, and gives how it went."""
+            end = time.time() + timeout
+            while True:
+                now = name()
+                if (now.startswith(word) if word else not now) or time.time() > end:
+                    return now.startswith(word) if word else not now
+                time.sleep(0.2)
+
+        check("a silent tab has no speaker", name() == "", name())
+        app.js("(()=>{const m=document.getElementById('m');m.muted=false;m.play();return 1})()", page=True, tapped=True)
+        check("a tab that plays shows its speaker", says("Mute "), name())
+        app.cmd("opentab", "", PAGES + "?beside")
+        app.wait(f"{ROWS}===2&&document.querySelector('[role=tab][aria-selected=true]').dataset.tab!=={json.dumps(playing)}", 15)
+        there = lambda: app.js("document.querySelector('[role=tab][aria-selected=true]').dataset.tab") != playing
+        check("and keeps it once another tab is shown", says("Mute "), name())
+        # The new row has moved it by now; the mark is pressed where it is.
+        time.sleep(0.5)
+        click(app, f"{row} [data-sound]")
+        check("a press mutes the tab, its speaker struck through", says("Unmute "), name())
+        check("and doesn't go to it", there())
+        check("the page itself plays on", app.js("!document.getElementById('m').paused&&!document.getElementById('m').muted", tab=playing) is True)
+        print(app.cmd("capture", os.path.join(OUT, "sound-muted.png")), flush=True)
+        click(app, f"{row} [data-sound]")
+        check("another press unmutes it", says("Mute "), name())
+        app.js("(document.getElementById('m').pause(),1)", tab=playing)
+        check("the speaker goes once the sound stops", says(""), name())
+    finally:
+        app.close()
+
+
 def browsing_checks():
     """The window, the address bar, pages, tabs and crashes in the real app."""
     if os.path.exists(OUT):
@@ -5627,12 +5670,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, tab_strip_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, tab_strip_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)
