@@ -68,6 +68,9 @@ feature's own tests and one platform's app run, and no full run of its own.
 - A slot once given back is the tester's again: ask before even a minute's rerun on it.
 - Before landing a handed-over commit a person would notice, check it has a `Notes:` line, and
   add one if not: a Dev build's notes are those lines alone, and the importer's went out unnamed.
+- A `Notes:` line that names a platform comes from a run on that platform: ask for the run, or
+  take the platform out. Three lines said extensions were on by default on Linux, whose builds
+  leave them out, and were published (2026-12-24).
 - Push nothing to main while a `pb-release` job runs: release.sh dev checks main after its mock.
 - Push the commit you checked, by its id (`git push origin <sha>:main`), never a branch's name: a
   branch can gain a commit between your check and the push, and d993d88f went to main unread.
