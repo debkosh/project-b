@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted } from 'vue';
-import { againButtons, againTitle, answerPermission, osLine, osTitle, permissionAsk, permissionGlyph, permissionHost, promptQuestion } from '@/sdk/sites.js';
+import { againButtons, againTitle, answerPermission, osLine, osTitle, permissionAsk, permissionGlyph, permissionHost, promptKey, promptQuestion } from '@/sdk/sites.js';
+import { vQuestion } from '@/sdk/vue.js';
 import { pushEscape } from './escape.js';
 
 // A site asking to use its camera, microphone or notifications (docs/daily-driver.md): the
@@ -29,7 +30,7 @@ onUnmounted(() => pop());
 </script>
 
 <template>
-  <div class="ui-permission" role="dialog" :aria-label="question">
+  <div v-question="{ key: promptKey(prompt) }" class="ui-permission" role="dialog" :aria-label="question">
     <p class="ui-permission-question">
       <svg class="ui-permission-glyph" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <template v-if="glyph === 'camera'">
