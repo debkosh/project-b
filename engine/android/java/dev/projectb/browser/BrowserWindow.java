@@ -129,9 +129,27 @@ final class BrowserWindow extends FrameLayout {
         }
     }
 
+    // What Android's small window of a video is asked to keep off (docs/popout-video.md): our bars,
+    // which are all of the window but the page.
+    private final List<Rect> keptClear = new ArrayList<>();
+
+    private void keepVideoOff() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        List<Rect> bars = new ArrayList<>();
+        int foot = getHeight() - pageParams.bottomMargin;
+        if (pageParams.topMargin > 0) bars.add(new Rect(0, 0, getWidth(), pageParams.topMargin));
+        if (foot < getHeight()) bars.add(new Rect(0, foot, getWidth(), getHeight()));
+        if (bars.equals(keptClear)) return;
+        keptClear.clear();
+        keptClear.addAll(bars);
+        setPreferKeepClearRects(bars);
+        android.util.Log.i(FloatingVideo.TAG, "keep clear " + bars);
+    }
+
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
+        keepVideoOff();
         keyboardChanged();
     }
 
@@ -577,15 +595,7 @@ final class BrowserWindow extends FrameLayout {
         for (ContentView view : pages.values()) {
             view.setLayoutParams(copy(pageParams));
         }
-        // Android's small window of a video keeps off our bars, where it can.
-        if (Build.VERSION.SDK_INT >= 33) {
-            int bottom = getHeight() - pageParams.bottomMargin;
-            List<Rect> bars = new ArrayList<>();
-            if (pageParams.topMargin > 0) bars.add(new Rect(0, 0, getWidth(), pageParams.topMargin));
-            if (bottom < getHeight()) bars.add(new Rect(0, bottom, getWidth(), getHeight()));
-            setPreferKeepClearRects(bars);
-            android.util.Log.i(FloatingVideo.TAG, "keep clear " + bars);
-        }
+        keepVideoOff();
     }
 
     /**
