@@ -67,6 +67,7 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
         setSingleLine(true)
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
         setTextColor(palette.text)
+        inAccent(palette)
         setHintTextColor(palette.muted)
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         imeOptions = EditorInfo.IME_ACTION_DONE
@@ -438,6 +439,7 @@ private fun nameField(s: Sheet, palette: Palette, r: HeldRow) {
         setSingleLine(true)
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
         setTextColor(palette.text)
+        inAccent(palette)
         setHintTextColor(palette.muted)
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         imeOptions = EditorInfo.IME_ACTION_DONE
@@ -872,6 +874,7 @@ fun bookmarkSheet(s: Sheet, palette: Palette, bookmark: JSONObject, added: Boole
         setSingleLine(true)
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
         setTextColor(palette.text)
+        inAccent(palette)
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         imeOptions = EditorInfo.IME_ACTION_DONE
         background = rounded(palette.surface, dpf(10), palette.line, dp(1))

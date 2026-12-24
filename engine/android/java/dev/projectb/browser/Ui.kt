@@ -21,6 +21,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -99,6 +100,15 @@ fun reducedMotion(context: Context): Boolean =
 object Motion {
     fun ms(context: Context): Long = if (reducedMotion(context)) 0L else 100L
     val ease: android.view.animation.Interpolator = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
+}
+
+/** A field's caret, its handles and what is selected in it, in the accent: Android's own are its theme's teal. */
+fun EditText.inAccent(palette: Palette) {
+    highlightColor = palette.accentSoft
+    textCursorDrawable = textCursorDrawable?.mutate()?.apply { setTint(palette.accent) }
+    textSelectHandle?.mutate()?.let { it.setTint(palette.accent); setTextSelectHandle(it) }
+    textSelectHandleLeft?.mutate()?.let { it.setTint(palette.accent); setTextSelectHandleLeft(it) }
+    textSelectHandleRight?.mutate()?.let { it.setTint(palette.accent); setTextSelectHandleRight(it) }
 }
 
 fun rounded(color: Int, radius: Float, stroke: Int = Color.TRANSPARENT, strokeWidth: Int = 0) =
