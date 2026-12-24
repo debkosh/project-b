@@ -4,12 +4,13 @@ import { computed } from 'vue';
 import { soundOf, toggleMute } from '@/sdk/sound.js';
 import { soundPaths } from '@/ui/soundPaths.js';
 import ContextMenu from '@/ui/ContextMenu.vue';
+import { moveInSplit } from '@/ui/moveInSplit.js';
 import { keyLabel, openPin, pinTab, send, state, unpin } from '@/sdk/vue.js';
 import { groupLabel } from './groups.js';
 import { closeMenu, menu } from './menu.js';
 import { choices, folderChoices } from './pins.js';
 import { view } from './state.js';
-import { roomBeside, splitWithActive } from './splits.js';
+import { gap, roomBeside, splitWithActive } from './splits.js';
 import { endSplit, splitOf, unsplitTab } from '@/sdk/splits.js';
 
 // A tab's own menu, a pin's with no tab here, or a folder's of pins, by a right-click on it
@@ -50,13 +51,14 @@ const items = computed(() => {
   const elsewhere = (state.workspaces || []).filter((w) => w.id !== t.workspace);
   // The other tabs this window lists: the workspace shown's, or all.
   const others = state.tabs.filter((x) => x.id !== t.id && (view.workspace === null || x.workspace === view.workspace));
-  // Taking a tab out of its split, or splitting the active page with it, for whom a drag is
+  // Moving a tab in its split or taking it out, or splitting the active page with it, for whom a drag is
   // no way to (docs/split-view.md).
   const split = state.platform === 'android' ? null : splitOf(state, t.id);
   const side = split ? '' : roomBeside(t);
   const out = [
     ...(split
       ? [
+          ...moveInSplit(split, t.id, document.querySelector('.stage'), gap),
           { label: 'Take Out of Split', icon: icons.split, run: () => unsplitTab(t.id) },
           { label: 'Separate All', run: () => endSplit(split.id) },
           { separator: true },

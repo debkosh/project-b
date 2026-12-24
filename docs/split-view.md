@@ -55,7 +55,7 @@ belongs to Chrome's tab strip, which this app doesn't have.
 - Closing a tab gives its room to the pane beside it, which becomes active if it was.
 - The active tab says which split shows. A window can have any number of splits.
 
-**Messages:** `splitTab`, `newTab` with `splitWith`, `sizeSplit`, `unsplitTab`, `endSplit` and
+**Messages:** `splitTab`, `swapInSplit`, `newTab` with `splitWith`, `sizeSplit`, `unsplitTab`, `endSplit` and
 `moveSplit`, in [shells.md](shells.md). A kept split loads all its tabs as it first shows.
 
 **What stays the shell's:** gaps, title bars, the drop marks, and whether there is room. Go
@@ -150,7 +150,12 @@ pixels, which is all the page loses, and the card's own room while it is open
 
 **Without a drag**, a tab's menu makes and ends splits: Open in Split puts it beside the active
 page, right of it, or under it where it is too narrow, and isn't there with no room; Take Out of
-Split and Separate All undo it. Curve has Add to Split and its keys too.
+Split and Separate All undo it. Curve has Add to Split and its keys too. Move in Split, first of
+them, moves the page a step: Left, Right, Up or Down. It changes places with the page that way
+(`swapInSplit`), or, with none that way or the other, as Down for one of two side by side, goes to
+that side of the page next to it, where there is room. Of several, the one sharing the longest edge,
+then the upper, then the left. The end the page is at isn't offered. The page stays active, and a screen reader hears
+"Moved left" (ux, 2026-12-24).
 
 ## Order of work
 

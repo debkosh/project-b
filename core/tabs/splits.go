@@ -148,6 +148,19 @@ func (n *Node) put(id, with engine.TabID, dir Dir, first bool) *Node {
 	return out
 }
 
+// swap has the panes of tabs a and b show each other's tab.
+func (n *Node) swap(a, b engine.TabID) {
+	switch n.Tab {
+	case a:
+		n.Tab = b
+	case b:
+		n.Tab = a
+	}
+	for _, p := range n.Parts {
+		p.swap(a, b)
+	}
+}
+
 // heir is the pane that takes the room of tab id's as it goes: the nearest of the part
 // before it, or after it when it is first; 0 for a pane not in n, or alone in it.
 func (n *Node) heir(id engine.TabID) engine.TabID {
@@ -289,6 +302,20 @@ func (m *Manager) newSplit(win *window, root *Node) *Split {
 	s := &Split{ID: "s" + strconv.Itoa(m.splitSeq), Root: root}
 	win.splits = append(win.splits, s)
 	return s
+}
+
+// SwapInSplit has tabs id and with, of one split, take each other's pane, its size staying the
+// pane's, and makes id active.
+func (m *Manager) SwapInSplit(id, with engine.TabID) {
+	s := m.splitOf(id)
+	if s == nil || id == with || m.splitOf(with) != s {
+		return
+	}
+	s.Root.swap(id, with)
+	m.Batch(func() {
+		m.listChanged()
+		m.Activate(id)
+	})
 }
 
 // CreateSplit opens a new tab, at u or loading nothing for "", in a pane at a side of tab

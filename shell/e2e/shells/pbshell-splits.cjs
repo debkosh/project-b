@@ -204,6 +204,22 @@ const near = (a, b) => Math.abs(a - b) <= 1;
   check('with many tabs a split still holds its parts', whole[0] <= whole[1], whole.join());
   await shoot('top-many');
 
+  // Move in Split, for whom a drag is no way: the first page, left of the other two, changes
+  // places with the upper one (does: swapInSplit). It is at the left already, so Left isn't offered.
+  const from = await pages();
+  await ui.locator(`.strip [data-tab="${a}"]`).click({ button: 'right' });
+  await item('Move in Split').click();
+  const to = ui.getByRole('menuitem', { name: 'Right', exact: true });
+  await to.waitFor();
+  await shoot('menu-move');
+  check('Move in Split offers the ways it can go', (await ui.getByRole('menuitem', { name: /^(Left|Right|Up|Down)$/ }).allTextContents()).map((s) => s.trim()).join() === 'Right,Up,Down');
+  await to.click();
+  check('Right has the page and the one beside it change places', await until(async () => {
+    const p = await pages();
+    return Object.keys(p).length === 3 && JSON.stringify([p[a], p[b]]) === JSON.stringify([from[b], from[a]]);
+  }), JSON.stringify([from, await pages()]));
+  check('it stays the active one, and a screen reader hears where it went', (await lib.regions()).active === a && await until(async () => (await ui.locator('.ui-said').textContent()) === 'Moved right'));
+
   check('no errors in the pages', w.errors.length === 0, w.errors.join(' | '));
   await browser.close();
   await lib.done();

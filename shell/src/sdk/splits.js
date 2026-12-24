@@ -6,6 +6,8 @@
 import { send } from './channel.js';
 import { smallest } from './splitBoxes.js';
 
+export { drawing, splitMoves } from './splitBoxes.js';
+
 // tabsOf is the tabs of a node's panes, left to right and top to bottom.
 export const tabsOf = (node) => (node.parts ? node.parts.flatMap(tabsOf) : [node.tab]);
 
@@ -71,29 +73,6 @@ export function rowOf(tabs, active, icons) {
   };
 }
 
-// drawing is a split as a small picture, width by height with gap between its panes: each
-// pane {tab, x, y, w, h}, for a tab list's row to show how the split lies.
-export function drawing(root, width, height, gap) {
-  const out = [];
-  const lay = (node, x, y, w, h) => {
-    if (!node.parts) {
-      out.push({ tab: node.tab, x, y, w, h });
-      return;
-    }
-    const across = node.dir === 'row';
-    const free = (across ? w : h) - gap * (node.parts.length - 1);
-    let at = across ? x : y;
-    node.parts.forEach((part, i) => {
-      const size = free * node.sizes[i];
-      if (across) lay(part, at, y, size, h);
-      else lay(part, x, at, w, size);
-      at += size + gap;
-    });
-  };
-  lay(root, 0, 0, width, height);
-  return out;
-}
-
 // least is the least room a node can have along dir with every pane its smallest size.
 function least(node, dir, gap) {
   if (!node.parts) return smallest[dir];
@@ -152,6 +131,7 @@ export function sideFor(width, height, gap) {
 
 // What a shell asks of Go.
 export const splitTab = (id, beside, side) => send({ t: 'splitTab', id, with: beside, side });
+export const swapInSplit = (id, other) => send({ t: 'swapInSplit', id, with: other });
 export const sizeSplit = (split, root) => send({ t: 'sizeSplit', split, root });
 export const unsplitTab = (id) => send({ t: 'unsplitTab', id });
 export const endSplit = (split) => send({ t: 'endSplit', split });
