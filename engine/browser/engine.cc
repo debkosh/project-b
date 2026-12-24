@@ -282,6 +282,22 @@ void CallSetZoom(int64_t tab, double factor) {
   g_engine->SetZoom(tab, factor);
 }
 
+void CallSetMuted(int64_t tab, int on) {
+  CheckMainThread();
+  if (content::WebContents* contents = g_engine->WebTabContents(tab)) {
+    contents->SetAudioMuted(on != 0);
+  }
+}
+
+#if BUILDFLAG(IS_MAC)
+void CallSetVideoFloating(int64_t tab, int on) {
+  CheckMainThread();
+  if (PageTab* t = g_engine->tab(tab)) {
+    on ? t->FloatVideo() : t->ReturnVideo();
+  }
+}
+#endif
+
 double CallGetZoom(int64_t tab) {
   CheckMainThread();
   return g_engine->GetZoom(tab);
@@ -887,6 +903,10 @@ const PBEngineCalls* Engine::Calls() {
       .stop = CallStop,
       .set_zoom = CallSetZoom,
       .get_zoom = CallGetZoom,
+      .set_muted = CallSetMuted,
+#if BUILDFLAG(IS_MAC)
+      .set_video_floating = CallSetVideoFloating,
+#endif
       .duplicate_tab = CallDuplicateTab,
       .edit = CallEdit,
       .write_clipboard = CallWriteClipboard,

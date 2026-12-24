@@ -222,6 +222,7 @@ func (p *Picker) Thumbnail(engine.TabID, int64)                           {}
 func (p *Picker) FolderChosen(engine.WindowID, string)                    {}
 func (p *Picker) ManifestChanged(engine.TabID, engine.Manifest)           {}
 func (p *Picker) BadgeSet(engine.Badge)                                   {}
+func (p *Picker) TabSound(engine.TabID, engine.Sound)                     {}
 func (p *Picker) SilentPushes(string)                                     {}
 func (p *Picker) ImageSaved(string, bool)                                 {}
 func (p *Picker) SecureDNSChecked(string, bool)                           {}
