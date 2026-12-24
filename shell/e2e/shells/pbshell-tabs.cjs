@@ -75,10 +75,18 @@ const many = 25;
   check('scrolled away by hand, the active tab is out of view', !at.whole && at.scroll === 0, JSON.stringify(at));
   await ui.getByRole('button', { name: 'Hide sidebar' }).click();
   await until(async () => (await ui.locator('.sidebar').evaluate((e) => e.offsetWidth)) === 0);
+  let round = await lib.tabRound(w);
+  check('hidden, the sidebar is out of the Tab key\'s reach: all it lands on shows', round.length > 5 && round.every((c) => c.shows), JSON.stringify({ controls: round.length, unseen: round.filter((c) => !c.shows).map((c) => c.name) }));
+  await fire('menu', 'tab.previous');
+  check('Select Previous Tab works with it hidden', await until(async () => (await regions()).active === ids[many - 2]), String((await regions()).active));
+  await activate(last);
+  await lib.scrollTabs(w, last);
   await ui.getByRole('button', { name: 'Show sidebar' }).click();
   await until(async () => (await ui.locator('.sidebar').evaluate((e) => e.offsetWidth)) === 220);
   at = await place(last);
   check('the sidebar hidden and shown again brings it back', at.whole && at.scroll > 0, JSON.stringify(at));
+  round = await lib.tabRound(w);
+  check('and the Tab key reaches its New Tab and tabs', round.some((c) => c.name === 'New Tab') && round.filter((c) => c.name.includes('site-')).length > 5, JSON.stringify(round.map((c) => c.name)));
 
   // On top.
   await fire('menu', 'view.tabsTop');

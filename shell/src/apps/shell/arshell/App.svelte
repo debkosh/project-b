@@ -113,10 +113,7 @@
   // Curve's own actions, as the registry lists them: Go sends each while Curve is on.
   const actions = {
     'arshell.commandBar': () => (g.ui.bar?.mode === 'new' ? closeBar() : openBar('new')),
-    'arshell.sidebar': () => {
-      g.win.hidden = !g.win.hidden;
-      g.save();
-    },
+    'arshell.sidebar': () => g.showSidebar(g.win.hidden),
     'arshell.favorite': () => g.addFavorite(activeTab(go)),
     'arshell.copyAddress': copyAddress,
     'arshell.splitAdd': g.splitWithRecent,

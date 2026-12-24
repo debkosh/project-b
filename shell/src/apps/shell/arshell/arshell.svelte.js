@@ -9,7 +9,7 @@
 //   is its id (docs/windows.md, "Pinned tabs").
 // - A split is this window's own data: tabs shown side by side, naming tabs by id.
 
-import { activeTab, closePinFolder, newPinFolder, saveData, saveProfileData, send, state as go } from '@/sdk/svelte.svelte.js';
+import { activeTab, closePinFolder, focusPage, newPinFolder, saveData, saveProfileData, send, state as go } from '@/sdk/svelte.svelte.js';
 import { hostName } from '@/names.js';
 
 const MAX_FAVORITES = 12;
@@ -288,6 +288,16 @@ export function save() {
   if (json === saved) return;
   saved = json;
   saveData(JSON.parse(json));
+}
+
+// showSidebar shows the sidebar, or the slim bar that stands for it. The one that goes is taken
+// away, and the keyboard with it if it was there, as after a press on its button: the page gets
+// it then, or it would be nowhere.
+export function showSidebar(on) {
+  const held = document.activeElement?.closest('.sidebar, .topbar');
+  win.hidden = !on;
+  save();
+  if (held && go.active) focusPage();
 }
 
 // --- Notices ----------------------------------------------------------------------------

@@ -133,7 +133,7 @@
 <aside class="sidebar" use:shell style:width="{g.win.width}px" onpointerdowncapture={() => g.ui.bar && onclosebar()}>
   <div class="top" use:drag style:padding-left={controlSpace(state).left}>
     <span class="gap"></span>
-    <button class="g-icon" aria-label="Hide Sidebar" title={hint('Hide Sidebar', 'arshell.sidebar')} onclick={() => ((g.win.hidden = true), g.save())}><Icon name="sidebar" /></button>
+    <button class="g-icon" aria-label="Hide Sidebar" title={hint('Hide Sidebar', 'arshell.sidebar')} onclick={() => g.showSidebar(false)}><Icon name="sidebar" /></button>
     <Nav />
     <!-- Off the Mac, the window's own buttons, until Curve has a Linux frame of its own. -->
     <WindowButtons />
