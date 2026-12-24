@@ -116,7 +116,7 @@ export function aboutBrowser(b) {
 // pinned, as the file doesn't say which were.
 export function arcFileLines(r) {
   if (!r.spaces.length) return [{ text: 'No Spaces', state: 'done' }];
-  const note = [r.pinned && plural(r.pinned, 'pinned tab', 'pinned tabs') + (r.folders ? ` in ${plural(r.folders, 'folder', 'folders')}` : ''), r.already && `${number(r.already)} here already`];
+  const note = [r.pinned && plural(r.pinned, 'pinned tab', 'pinned tabs') + (r.folders ? `, ${plural(r.folders, 'folder', 'folders')}` : ''), r.already && `${number(r.already)} here already`];
   const lines = [{ text: `${plural(r.spaces.length, 'Space', 'Spaces')}: ${listed(r.spaces)}`, note: note.filter(Boolean).join(' · '), state: 'done' }];
   if (r.skipped) lines.push({ text: `${plural(r.skipped, 'item', 'items')} left out`, note: r.skipped === 1 ? "It isn't a web page" : "They aren't web pages", state: 'done', left: true });
   return lines;
@@ -140,7 +140,7 @@ export function stepLines(kind, step, ended = false, platform = 'mac') {
   const lines = [];
   if (kind === 'spaces') {
     if (r?.spaces.length) {
-      const note = [r.favorites && plural(r.favorites, 'Favorite', 'Favorites'), r.pinned && plural(r.pinned, 'pinned tab', 'pinned tabs') + (r.folders ? ` in ${plural(r.folders, 'folder', 'folders')}` : ''), r.already && `${number(r.already)} here already`];
+      const note = [r.favorites && plural(r.favorites, 'Favorite', 'Favorites'), r.pinned && plural(r.pinned, 'pinned tab', 'pinned tabs') + (r.folders ? `, ${plural(r.folders, 'folder', 'folders')}` : ''), r.already && `${number(r.already)} here already`];
       lines.push({ text: `${plural(r.spaces.length, 'Space', 'Spaces')}: ${listed(r.spaces)}`, note: note.filter(Boolean).join(' · '), state: 'done' });
     } else lines.push({ text: 'No Spaces', state: 'done' });
     if (r?.open) lines.push({ text: plural(r.open, 'open tab', 'open tabs'), note: r.open === 1 ? 'It loads when you open it' : 'Each loads when you open it', state: 'done' });
@@ -148,7 +148,7 @@ export function stepLines(kind, step, ended = false, platform = 'mac') {
   } else if (kind === 'bookmarks') {
     if (r?.bookmarks) {
       lines.push({
-        text: `${plural(r.bookmarks, 'bookmark', 'bookmarks')}${r.folders ? `, in ${plural(r.folders, 'folder', 'folders')}` : ''}`,
+        text: `${plural(r.bookmarks, 'bookmark', 'bookmarks')}${r.folders ? `, ${plural(r.folders, 'folder', 'folders')}` : ''}`,
         note: [`under ${r.folder}`, r.skipped && `${number(r.skipped)} bookmarked already`].filter(Boolean).join(' · '),
         state: 'done',
       });
