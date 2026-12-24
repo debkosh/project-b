@@ -138,7 +138,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `clearSiteData` | page:settings | **no** | `site_data_settings_test.go` |
 | `close` | page:downloads, page:report | **no** | `pages_test.go`, `download-details.cjs`, `shell-contract.cjs`, `mwshell.cjs` |
 | `closeGroup` | arshell, mkshell, mwshell | **no** | `app_test.go` |
-| `closeTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | **no** | `app_test.go`, `fullscreen_test.go`, `onewindow_test.go`, `pins_test.go` and 7 more |
+| `closeTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | **no** | `app_test.go`, `fullscreen_test.go`, `onewindow_test.go`, `pins_test.go` and 8 more |
 | `contextMenuChoose` | mkshell | **no** | `contextmenu_test.go` |
 | `contextMenuClose` | mkshell | **no** | `contextmenu_test.go` |
 | `copy` | page:report | **no** | `report_page_test.go`, `crash-report.cjs` |
