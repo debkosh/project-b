@@ -169,6 +169,23 @@ The seams:
   renderer's, a Java exception and the crashes the parts make. A run that saw no process of
   the app's start fails, as it couldn't have seen one die either.
 
+## A page opened in a new tab left the address field empty and focused, 2026-12-24
+
+- **Seen:** in a picture of Fox from a real window, a script having opened three pages in new
+  tabs: the page had loaded, and the address field had the keyboard and was empty.
+- **Cause, read in the code:** a tab opened straight at an address was made, shown and only
+  then loaded, and had no address until the engine said its load had started. A shell takes a
+  tab with no address for a new tab. Fox's field took the keyboard, and as it was focused the
+  address that came a moment later wasn't written in it. A link a page or another app opens,
+  and a restored tab, had their address from the start.
+- **Seam:** "no address" meant both a new tab and one whose load hadn't started. Go told them
+  apart (`tabs.Blank`), and no shell could.
+- **Fix:** the tab has its address before it is first shown (`bound` in core/tabs/tabs.go).
+- **Why it was missed:** the mock engine starts a load at once, inside the same turn, so no
+  shell on it ever saw the tab without its address.
+- **Guard:** `TestATabMadeToLoadAnAddressHasItBeforeItsLoadStarts`, on an engine whose load
+  never starts; it failed without the fix.
+
 ## A security key asked for that could never be heard, 2026-12-17
 
 - **Seen:** by the feature session, reading what passkeys do on Linux, then on 0.3.15 in a
