@@ -2883,7 +2883,9 @@ the item's partition list before and after the update.
 ## An extension could end the app, two ways, 2026-12-24
 
 - **Seen:** trying the most used extensions. Adding Google Translate ended the app as it was
-  installed; Tampermonkey's own page ended it a few seconds after it opened. Every window went.
+  installed; Tampermonkey's popup ended it as its button was pressed; and Grammarly ended it as a
+  text box got the keyboard, so with a page in front that takes the keyboard by itself the app
+  ended at every start. Every window went.
 - **Cause:** two things Chromium's extension code takes for granted that we never made. Its
   installer asks `ExtensionSystem::content_verifier()` for the store's key, with no check for null,
   when a package brings the store's signed list of its files, and ours answered null: the rare
