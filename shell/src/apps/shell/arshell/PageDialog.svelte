@@ -1,5 +1,6 @@
 <script>
-  import { answerDialog, dialogFor, focusPage, send, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { answerDialog, dialogFor, focusPage, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { takeKeyboard } from '@/sdk/keyboard.js';
   import { pushEscape } from '@/ui/escape.js';
   import PasskeyCard from '@/ui/PasskeyCard.svelte';
 
@@ -29,14 +30,11 @@
     password = '';
     if (tab !== go.active) return;
     const pop = pushEscape(() => answer(false));
-    send({ t: 'focusShell' });
     queueMicrotask(() => {
       // A passkey's card takes the keyboard itself, at each step.
       if (d.kind === 'passkey') return;
-      if (field) {
-        field.focus();
-        field.select();
-      } else ok?.focus();
+      takeKeyboard(field || ok);
+      field?.select();
     });
     return pop;
   });

@@ -1,5 +1,6 @@
 <script>
-  import { allowExtension, answerExtensionPrompt, askRemove, dismissExtensionPrompt, dismissMarked, dismissPartly, dismissRefused, isTyping, keepOff, laterMarked, manageExtensions, markWords, offFor, partlyDetails, pinExtension, pressExtension, takeKeyboard, turnOnAnyway } from '@/sdk/extensions.js';
+  import { allowExtension, answerExtensionPrompt, askRemove, dismissExtensionPrompt, dismissMarked, dismissPartly, dismissRefused, isTyping, keepOff, laterMarked, manageExtensions, markWords, offFor, partlyDetails, pinExtension, pressExtension, turnOnAnyway } from '@/sdk/extensions.js';
+  import { takeKeyboard } from '@/sdk/keyboard.js';
   import { focusPage, question, shell } from '@/sdk/svelte.svelte.js';
   import CanWords from '@/ui/CanWords.svelte';
 

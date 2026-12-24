@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue';
-import { answerExtensionPrompt, dismissExtensionPrompt, takeKeyboard } from '@/sdk/extensions.js';
+import { answerExtensionPrompt, dismissExtensionPrompt } from '@/sdk/extensions.js';
+import { takeKeyboard } from '@/sdk/keyboard.js';
 import { vQuestion } from '@/sdk/question.js';
 import CanWords from './CanWords.vue';
 import ExtensionIcon from './ExtensionIcon.vue';

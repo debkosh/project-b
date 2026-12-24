@@ -1,6 +1,7 @@
 <script>
   import { tick, untrack } from 'svelte';
-  import { answerDialog, dialogFor, focusPage, send, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { answerDialog, dialogFor, focusPage, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { takeKeyboard } from '@/sdk/keyboard.js';
   import { pushEscape } from '@/ui/escape.js';
   // The design system's dialog styles: .ui-dialog, its title and its buttons.
   import '@/ui/Dialog.vue';
@@ -29,16 +30,11 @@
     if (!id) return;
     text = untrack(() => dialog.defaultText) || '';
     password = '';
-    send({ t: 'focusShell' });
     tick().then(() => {
       // A passkey's card takes the keyboard itself, at each step.
-      if (untrack(() => dialog.kind) === 'passkey') return;
-      if (field) {
-        field.focus();
-        field.select();
-      } else {
-        ok.focus();
-      }
+      if (untrack(() => !dialog || dialog.kind === 'passkey')) return;
+      takeKeyboard(field || ok);
+      field?.select();
     });
     return pushEscape(() => answer(false));
   });
