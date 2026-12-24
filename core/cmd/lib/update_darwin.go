@@ -75,3 +75,12 @@ func updateConfig(c profiles.Choice) update.Config {
 	cfg.Dock = platform.SetDockProgress
 	return cfg
 }
+
+// otherCopies asks the copies on the root's other profiles, which an update relaunches too,
+// what quitting them would lose; nil for a copy that relaunches alone.
+func otherCopies(c profiles.Choice) func() []relaunch.Loss {
+	if c.ID == "" {
+		return nil
+	}
+	return relaunch.Copies{List: list, Profile: c.ID}.Losses
+}

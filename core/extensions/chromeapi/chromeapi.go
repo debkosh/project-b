@@ -46,10 +46,12 @@ func (a *API) ours(u string) error {
 	return nil
 }
 
-// Opener opens windows, as the app does.
+// Opener opens windows, as the app does, and closes one as a person does, asking first when
+// its pages have unsaved work.
 type Opener interface {
 	NewWindow(u string) (engine.WindowID, engine.TabID)
 	NewWindowWith(tab engine.TabID) engine.WindowID
+	CloseWindow(w engine.WindowID)
 }
 
 // API answers calls and fires events.

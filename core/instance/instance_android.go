@@ -12,7 +12,7 @@ func Claim(dir string, s Start) (*Owner, error) { return &Owner{}, nil }
 func ClaimAfter(dir string, wait time.Duration) (*Owner, error) { return &Owner{}, nil }
 
 // Serve has no other copy to serve.
-func (o *Owner) Serve(handover func(Start), quit func()) {}
+func (o *Owner) Serve(handover func(Start), quit func(), loss func() Loss) {}
 
 // Quit finds no other copy.
 func Quit(dir string) (int, error) { return 0, nil }

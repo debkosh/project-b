@@ -19,6 +19,7 @@ const text = ref('');
 const password = ref('');
 const field = ref(null);
 const ok = ref(null);
+const stay = ref(null);
 const card = ref(null);
 // The message describes the control the keyboard goes to, as VoiceOver reads that one and not
 // the words above it; a prompt's field has them for its name.
@@ -37,7 +38,8 @@ watch(
     await nextTick();
     // A passkey's card takes the keyboard itself, at each step.
     if (!dialog.value || dialog.value.kind === 'passkey') return;
-    takeKeyboard(field.value || ok.value);
+    // Staying loses nothing, so a stray Return stays.
+    takeKeyboard(field.value || (dialog.value.kind === 'beforeunload' ? stay : ok).value);
     field.value?.select();
   },
   { immediate: true },
@@ -95,7 +97,7 @@ function answer(yes) {
         <p v-if="dialog.insecure" class="insecure">This connection isn't secure: your password will be sent as plain text.</p>
       </template>
       <div class="ui-dialog-buttons">
-        <button v-if="dialog.cancel" type="button" class="text-button" @click="answer(false)">{{ dialog.cancel }}</button>
+        <button v-if="dialog.cancel" ref="stay" type="button" class="text-button" :class="{ stay: dialog.kind === 'beforeunload' }" :aria-describedby="dialog.kind === 'beforeunload' ? wordsId : undefined" @click="answer(false)">{{ dialog.cancel }}</button>
         <button ref="ok" type="button" class="text-button primary" :aria-describedby="dialog.kind === 'prompt' ? undefined : wordsId" @click="answer(true)">{{ dialog.ok }}</button>
       </div>
     </div>
@@ -117,6 +119,12 @@ function answer(yes) {
 
 .card {
   display: block;
+}
+
+/* Its ring shows however the question came. */
+.stay:focus {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .words {

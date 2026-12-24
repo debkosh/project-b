@@ -5,6 +5,7 @@ import { isNewTab, keyLabel, send, state, tabLabel } from '@/sdk/vue.js';
 import { close, shown, smallest, split, zoom, zoomed } from './panes.js';
 import FindBar from '@/ui/FindBar.vue';
 import InstallApp from '@/ui/InstallApp.vue';
+import Leaving from '@/ui/Leaving.vue';
 import SoundMark from '@/ui/SoundMark.vue';
 import PageDialog from '@/ui/PageDialog.vue';
 import PageNotice from '@/ui/PageNotice.vue';
@@ -90,6 +91,7 @@ function hint(name, action) {
         <PermissionPrompt v-if="asking" :key="asking.id" v-shell class="asking" :prompt="asking" />
         <PageDialog />
         <InstallApp :tab="id" />
+        <Leaving />
         <FindBar />
       </template>
     </div>

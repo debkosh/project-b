@@ -4,7 +4,6 @@
   import Favicon from './Favicon.svelte';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
-  import { OVER_ALL } from '@/ui/top.js';
   import { over } from './over.js';
   import { paint, swatches } from '@/ui/hues.js';
   import { groupLabel } from './groups.js';
@@ -14,18 +13,16 @@
   // a new tab in it and ⋮; then its tabs. A tap on the name renames it in place, saved on
   // Enter or on leaving the field, Escape undoing it; an unnamed group reads how many tabs it
   // has, muted. ⋮ opens a small menu: Rename, Colour (gulal's seven hues in a row), Ungroup
-  // and Close group, which asks first, the red only on the ask's Close. The tabs follow the
+  // and Close group, which Go asks about first (Leaving.svelte). The tabs follow the
   // switcher's view (go.prefs.switcherView): 48px rows, each its tile, title and a muted ×,
   // or the switcher's cards two across. A tap on a tab goes there, its × closes it.
-  let { group, tabs, ask = false, onclose, onchange, onpick, onclosetab, onnewtab, onungroup, onclosegroup } = $props();
+  let { group, tabs, onclose, onchange, onpick, onclosetab, onnewtab, onungroup, onclosegroup } = $props();
   // What the sheet opens with: it is made again for another group.
   // svelte-ignore state_referenced_locally
   let name = $state(group.name);
   let renaming = $state(false);
   // The rename's Escape layer while the name field has the keyboard, and what takes it off.
   let unescape = null;
-  // svelte-ignore state_referenced_locally
-  let asking = $state(ask);
   // Where ⋮'s menu sits, from ⋮'s place on the screen, while it is open.
   let menu = $state(null);
   let more;
@@ -128,22 +125,12 @@
     <hr />
     <button role="menuitem" onclick={onungroup}>Ungroup</button>
     {#if tabs.length === 1}
-      <!-- A group of one: closing it is closing its tab, which never asks. -->
+      <!-- A group of one: closing it is closing its tab. -->
       <button role="menuitem" onclick={onclosegroup}>Close group</button>
     {:else}
-      <button role="menuitem" onclick={() => { menu = null; asking = true; }}>Close group…</button>
+      <button role="menuitem" onclick={() => { menu = null; onclosegroup(); }}>Close group…</button>
     {/if}
   </div>
-{/if}
-
-{#if asking}
-  <dialog use:over={OVER_ALL} aria-label="Close group" oncancel={(e) => { e.preventDefault(); asking = false; }}>
-    <h2>Close {tabs.length} tabs?</h2>
-    <div class="ask">
-      <button class="text-button" onclick={() => (asking = false)}>Cancel</button>
-      <button class="text-button danger" onclick={onclosegroup}>Close</button>
-    </div>
-  </dialog>
 {/if}
 
 <style>
@@ -398,47 +385,6 @@
   .menu button:active,
   .go:active {
     background: var(--accent-tint);
-  }
-
-  dialog {
-    outline: none;
-    width: min(320px, calc(100% - 32px));
-    padding: 20px;
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: var(--shadow-float);
-  }
-
-  /* A finger's least, 48px each way, as the sheet's rows. */
-  .ask button {
-    min-width: 48px;
-    min-height: 48px;
-    padding: 0 16px;
-  }
-
-  dialog::backdrop {
-    background: color-mix(in srgb, var(--bar) 70%, transparent);
-  }
-
-  h2 {
-    margin: 0;
-    font-size: calc(15rem / 16);
-    font-weight: 600;
-  }
-
-  .ask {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 20px;
-  }
-
-  .ask .text-button {
-    height: 48px;
-    padding: 0 16px;
-    border-radius: 8px;
   }
 
   button:focus-visible {

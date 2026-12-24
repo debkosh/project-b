@@ -17,7 +17,7 @@ func TestSecondCopyHandsOver(t *testing.T) {
 		t.Fatalf("first copy: %v, %v", first, err)
 	}
 	got := make(chan Start, 1)
-	first.Serve(func(s Start) { got <- s }, func() {})
+	first.Serve(func(s Start) { got <- s }, func() {}, nil)
 
 	want := Start{URLs: []string{"https://example.com/", "https://example.org/"}, App: "a1b2"}
 	second, err := Claim(dir, want)
@@ -62,7 +62,7 @@ func TestTheOwnerAnswersQuitWithItsProcessAndQuits(t *testing.T) {
 		t.Fatalf("claim: %v, %v", o, err)
 	}
 	quit := make(chan struct{})
-	o.Serve(func(Start) { t.Error("a quit was handed over as URLs") }, func() { close(quit) })
+	o.Serve(func(Start) { t.Error("a quit was handed over as URLs") }, func() { close(quit) }, nil)
 	pid, err := Quit(dir)
 	if err != nil || pid != os.Getpid() {
 		t.Fatalf("the owner answered %d, %v", pid, err)
@@ -97,7 +97,7 @@ func TestClaimAfterWaitsForTheOwnerToGo(t *testing.T) {
 	}
 
 	got := make(chan Start, 1)
-	next.Serve(func(s Start) { got <- s }, func() {})
+	next.Serve(func(s Start) { got <- s }, func() {}, nil)
 	defer next.Close()
 	if o, err := ClaimAfter(dir, 200*time.Millisecond); err != nil || o != nil {
 		t.Fatalf("with the owner staying, it should hand over: %v, %v", o, err)
@@ -106,5 +106,37 @@ func TestClaimAfterWaitsForTheOwnerToGo(t *testing.T) {
 	case <-got:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the owner was never handed over to")
+	}
+}
+
+// Before a relaunch for an update, a copy says what quitting it would lose, and goes on
+// running. One that is slow to say mustn't hold the relaunch up.
+func TestTheOwnerSaysWhatAQuitWouldLose(t *testing.T) {
+	dir := t.TempDir()
+	if l, err := LossOf(dir, time.Second); l != (Loss{}) || err != nil {
+		t.Fatalf("a folder no copy has owned: %+v, %v", l, err)
+	}
+	o, err := Claim(dir, Start{})
+	if err != nil || o == nil {
+		t.Fatalf("claim: %v, %v", o, err)
+	}
+	defer o.Close()
+	slow := make(chan bool, 1)
+	slow <- false
+	release := make(chan struct{})
+	defer close(release)
+	o.Serve(func(Start) { t.Error("the question was handed over as a start") }, func() { t.Error("it quit") }, func() Loss {
+		if <-slow {
+			<-release
+		}
+		return Loss{Pages: 2, Downloads: 1}
+	})
+	if l, err := LossOf(dir, 5*time.Second); l != (Loss{Pages: 2, Downloads: 1}) || err != nil {
+		t.Fatalf("the owner answered %+v, %v", l, err)
+	}
+	slow <- true
+	started := time.Now()
+	if _, err := LossOf(dir, 200*time.Millisecond); err == nil || time.Since(started) > 2*time.Second {
+		t.Fatalf("a slow owner: %v after %v", err, time.Since(started))
 	}
 }

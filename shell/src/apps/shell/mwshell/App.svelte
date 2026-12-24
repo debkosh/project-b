@@ -29,6 +29,7 @@
   import SitePasswordsSheet from './SitePasswordsSheet.svelte';
   import CertificateSheet from './CertificateSheet.svelte';
   import ComputerSheet from './ComputerSheet.svelte';
+  import Leaving from './Leaving.svelte';
   import PageDialog from './PageDialog.svelte';
   import PageNotice from './PageNotice.svelte';
   import PasswordBar from './PasswordBar.svelte';
@@ -73,7 +74,6 @@
   let sheetGroup = $state('');
   let sheetFolder = $state('');
   let cardTab = $state(0);
-  let askClose = $state(false);
   // The star's panel Go asks for once the menu's Bookmark has bookmarked the page
   // (docs/bookmark-folders.md), and a new key for each ask, so each starts afresh.
   let marked = $state(null);
@@ -121,7 +121,6 @@
   let held = $state(null);
   function hold(what) {
     held = what;
-    askClose = false;
     sheet = 'hold';
   }
   function holdLink(url, title, rows = []) {
@@ -214,7 +213,7 @@
   // A bar at the page's foot under a finger dragging it: the page's area over the bars.
   let lifted = $state(false);
   const aside = $derived(keyboard && !editing && !typing && !finding);
-  $effect(() => send({ t: 'backCloses', on: !!sheet || editing || asking || finding || !!permission || !!install }));
+  $effect(() => send({ t: 'backCloses', on: !!sheet || !!go.leaving || editing || asking || finding || !!permission || !!install }));
 
   // The phone's back key: what is open over a sheet closes, as the Custom colour sheet
   // (escape.js), the page's dialog is answered no, the sheet open closes, or the editing
@@ -619,7 +618,6 @@
     // gone, as the native shell's does: the count and ⋯ stay live while it is edited.
     if (name) address?.blur();
     pasted = null;
-    askClose = false;
     sheet = name;
   }
 
@@ -628,24 +626,25 @@
   // The translate card, which the page's scroll puts away (docs/translate.md).
   let translateCard = $state();
 
-  // Closes a group's tabs; the last ones open a new tab first, as closing the last tab does.
+  // Closes a group's tabs, Go asking first over whatever shows (Leaving.svelte), but for a
+  // group of one with nothing to lose: that is closing its tab. With the last tabs Go opens
+  // a new one first, as closing the last tab does. The sheet goes with the group.
   function closeGroup(g) {
-    sheet = '';
-    if (g.tabs.length >= go.tabs.length) send({ t: 'newTab', workspace });
-    send({ t: 'closeGroup', group: g.id });
+    send({ t: 'closeGroup', group: g.id, ask: g.tabs.length > 1, spare: workspace });
   }
+  $effect(() => {
+    if (sheet === 'group' && !shownGroup) sheet = '';
+  });
 
-  // Close group asks first, but not for a group of one: that is closing its tab, which
-  // never asks.
   function askToCloseGroup(id) {
     const g = go.groups.find((x) => x.id === id);
-    if (g && g.tabs.length === 1) closeGroup(g);
-    else openGroup(id, true);
+    if (!g) return;
+    if (g.tabs.length > 1) openGroup(id);
+    closeGroup(g);
   }
 
-  function openGroup(id, ask = false) {
+  function openGroup(id) {
     sheetGroup = id;
-    askClose = ask;
     sheet = 'group';
   }
 
@@ -816,7 +815,6 @@
       <GroupSheet
         group={shownGroup}
         tabs={tabsOf(shownGroup)}
-        ask={askClose}
         onclose={() => (sheet = '')}
         onchange={(fields) => send({ t: 'editGroup', group: shownGroup.id, ...fields })}
         onpick={pick}
@@ -898,6 +896,7 @@
   {/key}
 {/if}
 <PageDialog bind:this={pageDialog} />
+<Leaving />
 
 <style>
   .window {

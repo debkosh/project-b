@@ -1057,13 +1057,53 @@ const H = 915;
   await cardMenu.getByRole('menuitem', { name: 'Remove from group' }).tap();
   await tabsButton.tap();
   check('Remove from group takes it out', await until(async () => (await groupCard.locator('.member').count()) === 2 && (await loose.count()) === 1));
+  for (const t of (await regions()).tabs) await fire('unsaved', 'yes', { tab: t.id });
   await groupCard.getByRole('button', { name: /^Close group/ }).tap();
-  const confirm = ui.getByRole('dialog', { name: 'Close group' });
+  const confirm = ui.getByRole('alertdialog', { name: 'Close 2 tabs?' });
   check('Close group asks first: Close 2 tabs?', await until(async () => (await confirm.isVisible()) && (await confirm.locator('h2').innerText()) === 'Close 2 tabs?'));
-  check('and the question itself has the keyboard, so TalkBack reads it', await until(() => confirm.evaluate((el) => el.ownerDocument.activeElement === el)));
+  check('and names both pages, whose work would be lost', await until(async () => (await confirm.locator('.leaving-list li').count()) === 2) && /Changes on these pages may not be saved:/.test(await confirm.innerText()), await confirm.innerText());
+  // A page's site sits beside its title, and under it where a large text size leaves the title
+  // no room, on a small phone too (docs/leave-site.md).
+  {
+    const under = () => confirm.locator('.leaving-list li').first().evaluate((li) => {
+      const [name, note] = ['.name', '.note'].map((s) => li.querySelector(s).getBoundingClientRect());
+      return { under: note.top >= name.bottom - 1, name: Math.round(name.width), cut: note.right > li.getBoundingClientRect().right + 1 };
+    });
+    await shots('leaving-group');
+    const at = await under();
+    check('a page\'s site is beside its title', !at.under && !at.cut, JSON.stringify(at));
+    const was = page.viewportSize();
+    const cdp = await page.context().newCDPSession(page);
+    await page.setViewportSize({ width: 360, height: 740 });
+    await cdp.send('Emulation.setEmulatedOSTextScale', { scale: 2 });
+    await settle(page);
+    const large = await until(async () => (await under()).under);
+    const now = await under();
+    check('at the largest text size on a small phone it goes under it, both in the card', large && now.name > 100 && !now.cut, JSON.stringify(now));
+    const answers = await confirm.evaluate((card) => {
+      const c = card.getBoundingClientRect();
+      return [...card.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); return { word: b.innerText, whole: r.left >= c.left + 16 && r.right <= c.right - 16 && r.top >= c.top && r.bottom <= c.bottom && b.scrollWidth <= b.clientWidth, left: Math.round(r.left), right: Math.round(r.right) }; });
+    });
+    check('and both answers are whole in the card', answers.length === 2 && answers.every((a) => a.whole), JSON.stringify(answers));
+    check('one above the other, they are as wide as each other', answers[0].left === answers[1].left && answers[0].right === answers[1].right && answers[1].right - answers[1].left > 200, JSON.stringify(answers));
+    await shots('leaving-group-large-text');
+    await cdp.send('Emulation.setEmulatedOSTextScale', { scale: 1 });
+    await cdp.detach();
+    await page.setViewportSize(was);
+    await settle(page);
+  }
   const before = (await regions()).tabs.length;
-  await confirm.getByRole('button', { name: 'Close', exact: true }).tap();
-  check('and Close closes them', await until(async () => (await regions()).tabs.length === before - 2), String((await regions()).tabs.length));
+  // Over the group's sheet: the back key answers the question, not the sheet behind it.
+  await settle(page);
+  await fire('backKey');
+  check('the back key takes the question away, and the sheet it came from and the tabs stay', await until(async () => (await confirm.count()) === 0) &&
+    await groupSheet.isVisible() && (await regions()).tabs.length === before, JSON.stringify({ asks: await confirm.count(), sheet: await groupSheet.isVisible(), tabs: (await regions()).tabs.length }));
+  await groupSheet.getByRole('button', { name: 'Group options' }).tap();
+  await groupMenu.getByRole('menuitem', { name: /^Close group/ }).tap();
+  await until(() => confirm.isVisible());
+  await confirm.getByRole('button', { name: 'Close tabs', exact: true }).tap();
+  check('and Close tabs closes them', await until(async () => (await regions()).tabs.length === before - 2), String((await regions()).tabs.length));
+  for (const t of (await regions()).tabs) await fire('unsaved', '', { tab: t.id });
 
   // Slice 3: a swipe sideways closes a card; a card held and dragged onto another makes a
   // group of the two.

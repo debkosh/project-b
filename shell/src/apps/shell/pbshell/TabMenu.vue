@@ -81,7 +81,7 @@ const items = computed(() => {
     { label: 'Move Tab to New Window', icon: icons.window, key: keyLabel('tab.moveToNewWindow'), disabled: state.tabs.length < 2, run: onTab(t, { t: 'run', text: 'tab.moveToNewWindow' }) },
     { separator: true },
     { label: 'Close Tab', icon: icons.close, key: t.id === state.active ? keyLabel('tab.close') : '', run: () => send({ t: 'closeTab', id: t.id }) },
-    { label: 'Close Other Tabs', disabled: !others.length, run: () => others.forEach((x) => send({ t: 'closeTab', id: x.id })) },
+    { label: 'Close Other Tabs', disabled: !others.length, run: () => send({ t: 'closeTabs', ids: others.map((x) => x.id) }) },
   );
   return out;
 });

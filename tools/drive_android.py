@@ -1903,7 +1903,7 @@ def closing_stays_in_a_workspace():
 
 def leave():
     """Closing a tab whose page has unsaved work asks first, as Chrome does: its card's close
-    in the tab switcher shows "Leave site?", Cancel keeps the tab, and Leave closes it. The
+    in the tab switcher shows "Leave site?", Stay keeps the tab, and Leave closes it. The
     close went straight to the engine, so the tab and its work went without a word."""
     launch()
     go(BASE + "/a")
@@ -1925,13 +1925,13 @@ def leave():
     shot("50-leave-site")
     check("closing a tab whose page has unsaved work asks Leave site? first", shown is not None, before)
     if shown is not None:
-        tap(middle(see("shell", text="Cancel")))
+        tap(middle(see("shell", text="Stay")))
         until(lambda: find("shell", text="Leave site?") is None, 10)
     time.sleep(1)
     if not cards():
         press("Tabs")
         until(cards, 5)
-    check("and Cancel keeps the tab", shown is not None and "Close Unsaved" in cards(), (before, cards()))
+    check("and Stay keeps the tab", shown is not None and "Close Unsaved" in cards(), (before, cards()))
     press("Close Unsaved")
     left = until(lambda: find("shell", text="Leave site?"), 10) is not None
     if left:

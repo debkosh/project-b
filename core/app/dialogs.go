@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"net/url"
+	"slices"
 
 	"projectb/engine"
 	"projectb/shell"
@@ -58,6 +59,7 @@ func dialogOf(d engine.Dialog) pageDialog {
 		}
 	case "beforeunload":
 		p.Title, p.Message, p.OK = "Leave site?", "Changes you made may not be saved.", "Leave"
+		p.Cancel = "Stay"
 		if d.Reload {
 			p.Title, p.OK = "Reload site?", "Reload"
 		}
@@ -102,6 +104,11 @@ func (p *pageDialogs) kindOf(id engine.DialogID) string {
 		}
 	}
 	return ""
+}
+
+// leaving says a tab's page shows its own "Leave site?".
+func (p *pageDialogs) leaving(tab engine.TabID) bool {
+	return slices.ContainsFunc(p.list, func(d pageDialog) bool { return d.Tab == tab && d.Kind == "beforeunload" })
 }
 
 // drop takes dialog id off the list, saying whether it was there.

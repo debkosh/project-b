@@ -227,6 +227,11 @@ void CallCloseTab(int64_t tab) {
   g_engine->CloseTab(tab);
 }
 
+int CallAskUnsaved(int64_t tab) {
+  CheckMainThread();
+  return g_engine->AskUnsaved(tab) ? 1 : 0;
+}
+
 int CallAskToCloseTab(int64_t tab) {
   CheckMainThread();
   return g_engine->AskToCloseTab(tab) ? 1 : 0;
@@ -892,6 +897,7 @@ const PBEngineCalls* Engine::Calls() {
       .set_quit_erasure = CallSetQuitErasure,
       .close_tab = CallCloseTab,
       .ask_to_close_tab = CallAskToCloseTab,
+      .ask_unsaved = CallAskUnsaved,
       .load_url = CallLoadURL,
       .load_url_from_app = CallLoadURLFromApp,
       .go_back = CallGoBack,
@@ -1166,6 +1172,13 @@ void Engine::CreateWindow(int64_t id,
                           std::vector<VisibleTab> tabs) {
   auto w = std::make_unique<AppWindow>(id);
   w->window = std::make_unique<Window>(
+      base::BindRepeating(
+          [](int64_t id) {
+            hooks::Args args;
+            args.Int(id);
+            hooks::Fire(PB_EVENT_WINDOW_CLOSE_ASKED, args);
+          },
+          id),
       base::BindOnce(&Engine::WindowClosed, base::Unretained(this), id),
       base::BindRepeating(
           [](int64_t id) {
@@ -1528,12 +1541,12 @@ void Engine::CloseTab(int64_t tab) {
 // runs only the unload, so the page never asked.
 bool Engine::AskToCloseTab(int64_t tab) {
   auto it = tabs_.find(tab);
-  if (it == tabs_.end() ||
-      !it->second->contents()->NeedToFireBeforeUnloadOrUnloadEvents()) {
-    return false;
-  }
-  it->second->contents()->DispatchBeforeUnload(/*auto_cancel=*/false);
-  return true;
+  return it != tabs_.end() && it->second->AskToClose();
+}
+
+bool Engine::AskUnsaved(int64_t tab) {
+  auto it = tabs_.find(tab);
+  return it != tabs_.end() && it->second->AskUnsaved();
 }
 
 void Engine::LoadURL(int64_t tab, const char* url, bool from_app) {

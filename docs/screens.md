@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**349 screens, 69 not yet brought up by the runner.**
+**350 screens, 69 not yet brought up by the runner.**
 
 ## Pages
 
@@ -594,6 +594,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   Not brought up yet: an installed extension needed
 - **Close group?** `dialog.closeGroup` ([doc](groups.md#tab-groups)): Closing a group of more than one tab (Close group… in its sheet's ⋮, its card's ×, a swipe, or Close group when held) asks first: Close N tabs?
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/article"}`; wait for the page to load; fire `contextMenu https://example.com/linked/one`; click the menuitem **In group**; wait for the group **/^Group /**; click the button **/^Group /**; click the button **Group options**; click the menuitem **Close group…**.
+- **Quit Project B?** `dialog.leaving` ([doc](leave-site.md)): Closing a window, quitting, relaunching, or closing a group or the other tabs, with a page that has unsaved work, or a quit with a download running, asks once for all of them.
+  the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `unsaved yes`; the shell sends `{"t": "window", "text": "close"}`.
 - **Delete folder?** `dialog.deleteFolder` ([doc](shells.md#the-mobile-shell)): Delete in a held folder's sheet asks first while the folder holds anything: Delete <folder> and all it holds?
   Not brought up yet: needs a bookmark folder with something in it (see hold.folder), then click menuitem Delete
 - **OS check: Save your passkey (Android)** `native.osCheck.passkey` ([doc](passkeys.md#the-device-check-coresystem)): Save on a passkey card asks the phone's screen lock or biometric to confirm it is the person: Save your passkey, with the site under it.

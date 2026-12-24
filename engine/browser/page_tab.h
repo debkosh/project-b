@@ -64,6 +64,11 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
   // Go's id for the window whose layout last showed this tab, 0 before any has.
   int64_t window() const { return window_; }
   void set_window(int64_t window) { window_ = window; }
+  // A person closing it: false when its page has nothing to run first, else the page's own
+  // question may come, and its close after (ask_to_close_tab in pb_abi.h).
+  bool AskToClose();
+  // Whether closing it would lose something, asked of its page (ask_unsaved in pb_abi.h).
+  bool AskUnsaved();
   // Delivers one message from Go to our page in a tab of ours, as the shell gets its own.
   void SendToPage(const std::string& json);
   // Copies what the page shows now, at most max_width pixels across, and keeps it as a
@@ -244,6 +249,11 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
   // A click, a tap or a key reached the page since its last download: that download was
   // started by the person, as Chrome's limit on a page's downloads counts it.
   bool clicked_ = false;
+  void UnsavedAnswered(bool unsaved);
+  // AskUnsaved waits for the page: the next BeforeUnloadFired is its answer.
+  bool asking_unsaved_ = false;
+  // AskToClose waits for the page, or for the person at its question.
+  bool asking_to_close_ = false;
   // For the page scale's line in the timeline (OnPageScaleFactorChanged): the scale the
   // last line gave, and the last touch, click or key the page took, with its time.
   float logged_scale_ = 1.f;

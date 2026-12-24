@@ -84,9 +84,11 @@ class Window {
     bool zoomed;
   };
 
-  // on_close runs when the window closes, on_key when it becomes the key window, and
+  // on_close_asked runs when the person presses the window's own close button, which leaves
+  // it open: Close closes it. on_close runs when the window closes, on_key when it becomes the key window, and
   // on_minimised when it is minimised or comes back.
-  Window(base::OnceClosure on_close,
+  Window(base::RepeatingClosure on_close_asked,
+         base::OnceClosure on_close,
          base::RepeatingClosure on_key,
          base::RepeatingCallback<void(bool)> on_minimised);
   Window(const Window&) = delete;

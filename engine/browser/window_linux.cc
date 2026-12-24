@@ -125,8 +125,8 @@ struct Window::Impl {
       }
       impl_->ReportState();
     }
-    // The window manager's close: the same as Close.
-    void OnCloseRequest() override { impl_->Closed(); }
+    // The window manager's close: Go closes the window once it may.
+    void OnCloseRequest() override { impl_->on_close_asked.Run(); }
     void OnActivationChanged(bool active) override {
       aura::WindowTreeHostPlatform::OnActivationChanged(active);
       // A modifier let go in another window never reaches this one: the next key starts
@@ -268,10 +268,12 @@ struct Window::Impl {
     Area area_;
   };
 
-  Impl(base::OnceClosure on_close,
+  Impl(base::RepeatingClosure on_close_asked,
+       base::OnceClosure on_close,
        base::RepeatingClosure on_key,
        base::RepeatingCallback<void(bool)> on_minimised)
-      : on_close(std::move(on_close)),
+      : on_close_asked(std::move(on_close_asked)),
+        on_close(std::move(on_close)),
         on_key(std::move(on_key)),
         on_minimised(std::move(on_minimised)) {}
 
@@ -433,6 +435,7 @@ struct Window::Impl {
   std::vector<Region> regions;
 
   int mods = 0;  // PBMods held, as last told to Go.
+  base::RepeatingClosure on_close_asked;
   base::OnceClosure on_close;
   base::RepeatingClosure on_key;
   base::RepeatingCallback<void(bool)> on_minimised;
@@ -485,10 +488,12 @@ aura::Window* RenderView(aura::Window* view) {
 
 }  // namespace
 
-Window::Window(base::OnceClosure on_close,
+Window::Window(base::RepeatingClosure on_close_asked,
+               base::OnceClosure on_close,
                base::RepeatingClosure on_key,
                base::RepeatingCallback<void(bool)> on_minimised)
-    : impl_(std::make_unique<Impl>(std::move(on_close), std::move(on_key),
+    : impl_(std::make_unique<Impl>(std::move(on_close_asked),
+                                   std::move(on_close), std::move(on_key),
                                    std::move(on_minimised))) {
   ui::PlatformWindowInitProperties properties;
   properties.bounds = kFirstBounds;

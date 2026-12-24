@@ -104,6 +104,9 @@ func (r *adapterRecorder) FaviconChanged(tab engine.TabID, dataURL string) {
 func (r *adapterRecorder) TabOpened(opener, tab engine.TabID, url, workspace string, foreground, newWindow, tapped bool) {
 	r.note(fmt.Sprint("opened ", url, " in ", workspace, " new window ", newWindow, " tapped ", tapped))
 }
+func (r *adapterRecorder) UnsavedAnswered(tab engine.TabID, on bool) {
+	r.note(fmt.Sprintf("unsaved %d %v", tab, on))
+}
 func (r *adapterRecorder) CloseRequested(tab engine.TabID) { r.note(fmt.Sprintf("close %d", tab)) }
 func (r *adapterRecorder) ActivateRequested(tab engine.TabID) {
 	r.note(fmt.Sprintf("activate %d", tab))
@@ -127,7 +130,11 @@ func (r *adapterRecorder) PickerMessage(w engine.WindowID, msg []byte) {
 func (r *adapterRecorder) WindowChanged(w engine.WindowID, s engine.WindowState) {
 	r.note(fmt.Sprintf("window %d %gx%g r=%g full=%v", w, s.W, s.H, s.CornerRadius, s.FullScreen))
 }
-func (r *adapterRecorder) TabFocused(tab engine.TabID)    { r.note(fmt.Sprint("focused ", tab)) }
+func (r *adapterRecorder) TabFocused(tab engine.TabID) { r.note(fmt.Sprint("focused ", tab)) }
+func (r *adapterRecorder) WindowCloseAsked(w engine.WindowID) {
+	r.note(fmt.Sprintf("window %d close asked", w))
+}
+func (r *adapterRecorder) QuitAsked()                     { r.note("quit asked") }
 func (r *adapterRecorder) WindowClosed(w engine.WindowID) { r.note(fmt.Sprintf("window %d closed", w)) }
 func (r *adapterRecorder) WindowFocused(w engine.WindowID) {
 	r.note(fmt.Sprintf("window %d focused", w))
@@ -449,6 +456,18 @@ func TestSilentPushesCross(t *testing.T) {
 	h.Dispatch(SilentPushes, pack("https://a.test"))
 	if !reflect.DeepEqual(r.silent, []string{"https://a.test"}) {
 		t.Fatalf("heard %q", r.silent)
+	}
+}
+
+// The window's own close button and the OS's quit cross, and close nothing themselves.
+func TestAskedClosesCross(t *testing.T) {
+	r := &adapterRecorder{}
+	h := New()
+	h.Listen(r)
+	h.Dispatch(WindowCloseAsked, pack(int64(2)))
+	h.Dispatch(QuitAsked, nil)
+	if got := r.got; len(got) != 2 || got[0] != "window 2 close asked" || got[1] != "quit asked" {
+		t.Fatalf("heard %q", got)
 	}
 }
 

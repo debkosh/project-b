@@ -1,0 +1,110 @@
+/* What would be lost, in the question before pages close together (LeavingLists.vue, .svelte):
+   a line over each list, then a row each, on one line. --leaving-row is a row's least height. */
+.leaving-list + .leaving-list {
+  margin-top: 12px;
+}
+
+.leaving-list ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.leaving-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--leaving-row, 28px);
+  color: var(--text);
+}
+
+.leaving-list img,
+.leaving-list svg,
+.leaving-list .tile {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.leaving-list img {
+  object-fit: contain;
+}
+
+.leaving-list svg {
+  fill: none;
+  stroke: var(--icon);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.leaving-list .tile {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  font-size: calc(10rem / 16);
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* The title gives way before the site. */
+.leaving-list .name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaving-list .note {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaving-list .file {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+
+.leaving-list .file span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.leaving-list .file span:last-child {
+  flex: none;
+}
+
+/* Under the names, past the icons. */
+.leaving-list .more {
+  padding-left: 24px;
+  color: var(--muted);
+}
+
+/* A phone's card at a large text size: the title would have no room beside the site, so the site
+   goes under it. The shell's box round the lists is the container. */
+@container leaving (max-width: 11rem) {
+  .leaving-list li {
+    flex-wrap: wrap;
+    padding-block: 4px;
+    row-gap: 0;
+  }
+
+  .leaving-list .name,
+  .leaving-list .file {
+    flex: 1 1 0;
+  }
+
+  .leaving-list .note {
+    flex: 0 0 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding-left: 24px;
+  }
+}

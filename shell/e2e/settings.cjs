@@ -687,8 +687,10 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   await page.screenshot({ path: shot('settings-workspace-delete') });
   await page.keyboard.press('Escape');
   check('Escape cancels it, and nothing is deleted', await until(async () => (await deleteDialog.count()) === 0) && workspacesFile().length === 2 && (await dots.count()) === 3);
+  for (const t of (await regions()).tabs.filter((t) => !t.page && t.workspace)) await fetch(`${base}/mock/fire`, { method: 'POST', body: new URLSearchParams({ kind: 'unsaved', value: 'yes', tab: t.id }) });
   await page.getByRole('button', { name: 'Actions for Office' }).click();
   await page.getByRole('menuitem', { name: 'Delete…' }).click();
+  check('with unsaved work in its pages it names them too', await until(async () => (await deleteDialog.locator('.leaving-list li').count()) === 2) && /Changes on these pages may not be saved:/.test(await deleteDialog.innerText()), await deleteDialog.innerText());
   await deleteButton.click();
   check('Delete closes its tabs and takes it out of the list, the settings tab staying', await until(async () => {
     const r = await regions();
