@@ -67,6 +67,12 @@
   }
   askClosed();
 
+  // Asks for both again, as tabs may have closed since.
+  export function refresh() {
+    ask();
+    askClosed();
+  }
+
   // Go's answers to its asks.
   export function suggestions(m) {
     if (m.id === sites.id) sites.items = m.items;
