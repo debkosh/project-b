@@ -16,6 +16,7 @@
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_protocols.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/browser/extension_util.h"
 #include "extensions/browser/extension_web_contents_observer.h"
 #include "extensions/browser/extensions_browser_client.h"
 #include "extensions/browser/process_map.h"
@@ -377,6 +378,22 @@ void ExtensionsContentBrowserClient::OverrideURLLoaderFactoryParams(
   extensions::URLLoaderFactoryManager::OverrideURLLoaderFactoryParams(
       browser_context, origin, is_for_isolated_world, is_for_service_worker,
       factory_params);
+}
+
+// An extension's background may copy with clipboardWrite, and never paste.
+bool ExtensionsContentBrowserClient::AllowWorkerWriteToClipboard(
+    const url::Origin& origin,
+    content::BrowserContext* browser_context) {
+  return origin.scheme() == extensions::kExtensionScheme &&
+         HasExtensions(browser_context) &&
+         extensions::util::HasClipboardWritePermission(origin.host(),
+                                                       browser_context);
+}
+
+// Which one may is asked at each copy, by the call above.
+bool ExtensionsContentBrowserClient::IsClipboardAllowedForServiceWorker(
+    const url::Origin& origin) {
+  return origin.scheme() == extensions::kExtensionScheme;
 }
 
 }  // namespace project_b
