@@ -8,6 +8,7 @@ import { entries, groupLabel } from './groups.js';
 import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
 import { toNewTab, view, waiting, workspaces } from './state.js';
+import PinMark from './PinMark.vue';
 import WorkspaceButton from './WorkspaceButton.vue';
 import WindowButtons from '@/ui/WindowButtons.vue';
 
@@ -49,7 +50,7 @@ function wheel(e) {
       @click="openPin(it.pin.id)"
       @keydown.enter="openPin(it.pin.id)"
     >
-      <img v-if="it.pin.favicon" class="icon" :src="it.pin.favicon" alt="" width="16" height="16" />
+      <span class="icon"><PinMark :pin="it.pin" /></span>
       <span class="title muted">{{ it.pin.title || it.pin.url }}</span>
       <button class="close" type="button" :aria-label="`Unpin ${it.pin.title || it.pin.url}`" title="Unpin" @click.stop="unpin(it.pin.id)">
         <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68"/></svg>
@@ -91,7 +92,8 @@ function wheel(e) {
       @drop="drop"
       @dragend="dragEnd"
     >
-      <img v-if="it.tab.favicon" class="icon" :src="it.tab.favicon" alt="" width="16" height="16" />
+      <span v-if="it.pin" class="icon"><PinMark :pin="it.pin" :tab="it.tab" /></span>
+      <img v-else-if="it.tab.favicon" class="icon" :src="it.tab.favicon" alt="" width="16" height="16" />
       <span class="title">{{ it.pin?.named ? it.pin.title : tabLabel(it.tab) }}</span>
       <span v-if="waiting(it.tab)" class="waiting" role="img" aria-label="Waiting for an answer" title="Waiting for an answer"></span>
       <span v-else-if="workspaceOf(it.tab)" class="workspace" role="img" :aria-label="`In ${workspaceOf(it.tab).name}`" :title="workspaceOf(it.tab).name" :style="{ background: paint(workspaceOf(it.tab).color) }"></span>
