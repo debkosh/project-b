@@ -2350,9 +2350,9 @@ def address():
 
 
 def field_focused():
-    """Whether the address field shows its focus ring, in the accent."""
+    """Whether the address field shows its focus ring: 1 point of the accent just outside it."""
     f = V["field"]
-    return int(near(crop(desk.image(), PX + f[0], PY + f[1], f[2], f[3]), ACCENT, 40).sum()) > 300
+    return int(near(crop(desk.image(), PX + f[0] - 1, PY + f[1] - 1, f[2] + 2, f[3] + 2), ACCENT, 40).sum()) > 300
 
 
 def type_address(text):
