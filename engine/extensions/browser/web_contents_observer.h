@@ -24,7 +24,10 @@ class WebContentsObserver
   friend class content::WebContentsUserData<WebContentsObserver>;
   explicit WebContentsObserver(content::WebContents* web_contents);
 
+  void TellTab(content::RenderFrameHost* frame);
+
   // content::WebContentsObserver:
+  void RenderFrameCreated(content::RenderFrameHost* frame) override;
   void DidFinishNavigation(content::NavigationHandle* handle) override;
   void WebContentsDestroyed() override;
 
