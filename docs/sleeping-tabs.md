@@ -1,6 +1,7 @@
 # Sleeping tabs and the task manager
 
-A draft, 2026-12-23. Nothing in the app yet; a spike of the engine's part waits for its build. The
+A draft, 2026-12-23. Nothing in the app yet; a spike of the engine's part works on the Mac,
+and its memory is still to be measured. The
 owner has chosen the look.
 
 His words, 2026-12-23: "i want us to close the gaps in ... sleeping tabs with a clean task
@@ -113,6 +114,19 @@ tab's `discarded` become true to extensions.
 **The spike, before any UI,** on the Mac: a slept tab's process really ends and its memory comes
 back, measured with 20 tabs before and after; the back list and the scroll position survive the
 reload; a half-filled form keeps its tab awake; and the WebRTC signal arrives.
+
+**Its first run, 2026-12-24,** one small one on Chromium 160.0.8195.60, beside builds, so its
+memory figures don't count:
+
+- Five of six tabs slept, and all five processes ended. The scroll position and Back survived.
+- Typing in a text field, a rich-text box or a frame keeps a tab awake; an untouched page or a value
+  a script set doesn't. Blink says so only with `PerformanceManagerInstrumentation` on, which
+  Chrome's renderer client turns on and content doesn't: without it a half-filled form would sleep.
+- Sound keeps it awake, muted too, until the sound stops. So does an open WebRTC connection, even
+  one that never connected.
+- One site framed in three tabs was one process, in no tab's page, as the row rule expects.
+- To explain when measuring: the browser's own process grew from 53 to 182 MiB while the tabs
+  went to sleep, from sleeping them or from work held back after the start.
 
 ## Decided
 
