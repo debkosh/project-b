@@ -12,8 +12,9 @@ their Favorites, pinned tabs, folders and open tabs, are here in Curve.
   pages couldn't be read to confirm it. We read files, so Arc needn't open.
 - Arc's import already brings history, passwords and extensions, as any Chromium browser's.
 - The sidebar is one file, `StorableSidebar.json`, for all of Arc's profiles. It is
-  undocumented. `browserdata` reads it (`Profile.Sidebar`, built, tested on made-up data
-  only). **No real Arc's file has been tried.**
+  undocumented. `browserdata` reads it (`Profile.Sidebar`, built). **No real Arc's file has been
+  tried.** The reader follows the layouts others published from theirs, and its tests' files are
+  made up.
 - Arc's own Export Data made `Arc Data Export.md`: a heading per Space and folder, addresses
   with no titles. Someone who removed Arc may have only that ("Arc's export", below).
 
@@ -111,6 +112,8 @@ an open tab not loaded has the sleeping look. No emoji on a Space yet.
 4. Bringing it over: `core/app/import_spaces.go`, the wizard's Spaces row and the welcome's changes. Built.
 5. `Arc Data Export.md` in Settings' From a file (`browserdata/arc_export.go`). Built.
 
-No Stable has the import until it has read a real Arc's file, his with his yes or a
-volunteer's (the orchestrator, 2026-12-24). `tools/drive_first_app.py arc` runs it all in the
-real Mac app on a made-up one.
+A Stable may have the import with no real Arc's file tried, of either kind (the owner,
+2026-12-24; he never used Arc, so there is none of his). So a file it can't read brings nothing
+and says so, what has no place here is left out and counted, and the release notes call the
+import new. A real file that comes later is run then. `tools/drive_first_app.py arc` runs it all
+in the real Mac app on made-up ones.
