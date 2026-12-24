@@ -263,6 +263,9 @@ typedef enum PBEvent {
                                         // number, 0 for none
   PB_EVENT_SILENT_PUSHES = 94,          // s: the origin of a site sent three pushes in a row
                                         // that showed the person nothing
+  PB_EVENT_TAB_SOUND = 95,              // i: tab, i: 1 while its page makes sound, muted or
+                                        // not, i: 1 while the tab is muted, i: 1 while a
+                                        // video of its page floats; told when any changes
   PB_EVENT_PAGE_MESSAGE = 23,           // i: tab, s: the page's name ("settings",
                                         // "history", "bookmarks", "downloads", "report",
                                         // "welcome"), s: json, from the page of ours
@@ -574,6 +577,13 @@ typedef struct PBEngineCalls {
   // Page zoom as a factor, 1 for actual size, kept for the page's host.
   void (*set_zoom)(int64_t tab, double factor);
   double (*get_zoom)(int64_t tab);
+  // Mutes the tab, or not, whatever its page plays; PB_EVENT_TAB_SOUND follows.
+  void (*set_muted)(int64_t tab, int on);
+  // Floats the video playing in the tab's page in a small window over every app, or puts it
+  // back in its page still playing (docs/popout-video.md); PB_EVENT_TAB_SOUND follows when it
+  // does. Nothing when the page has no one video that can. Null where the engine has no such
+  // window.
+  void (*set_video_floating)(int64_t tab, int on);
   // Makes a hidden copy of the tab, history included, of its kind, and returns its id.
   int64_t (*duplicate_tab)(int64_t tab);
   // Runs a PBEditCommand in whichever of our pages has the keyboard.

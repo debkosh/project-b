@@ -44,6 +44,11 @@ type Tab struct {
 	// Desktop says its page was loaded as the site's desktop site, on Android
 	// (docs/desktop-site.md): the Desktop site item's check.
 	Desktop bool `json:"desktop,omitempty"`
+	// Audible is while its page makes sound, muted or not, Muted while the tab is muted, and
+	// Floating while a video of its page is in the small window (docs/popout-video.md).
+	Audible  bool `json:"audible,omitempty"`
+	Muted    bool `json:"muted,omitempty"`
+	Floating bool `json:"floating,omitempty"`
 	// Error is why its page failed to load, one of engine.Failure's words, and ErrorCode
 	// the engine's own name for it, only to show.
 	Error     engine.Failure `json:"error,omitempty"`
@@ -1787,6 +1792,16 @@ func (m *Manager) HandleDesktopSite(id engine.TabID, on bool) {
 		return
 	}
 	t.Desktop = on
+	m.changed(t)
+}
+
+// HandleSound records what the tab plays.
+func (m *Manager) HandleSound(id engine.TabID, s engine.Sound) {
+	t := m.tabs[id]
+	if t == nil || (engine.Sound{Audible: t.Audible, Muted: t.Muted, Floating: t.Floating}) == s {
+		return
+	}
+	t.Audible, t.Muted, t.Floating = s.Audible, s.Muted, s.Floating
 	m.changed(t)
 }
 

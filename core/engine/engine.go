@@ -260,6 +260,13 @@ type Engine interface {
 	// Desktop site does, from the address that first led to it. DesktopSite follows once
 	// it commits. Nothing on the tab's first blank page, or off Android.
 	SetDesktopSite(tab TabID, on bool)
+	// SetMuted mutes the tab, or not, whatever its page plays. TabSound follows.
+	SetMuted(tab TabID, on bool)
+	// SetVideoFloating floats the video playing in the tab's page in a small window over every
+	// app, or puts it back in its page, still playing (docs/popout-video.md). TabSound follows
+	// when it does. Nothing when the page has no one video that can, or on an engine with no
+	// such window.
+	SetVideoFloating(tab TabID, on bool)
 	// ResolveHost looks host up for the app's tunnel, as a load of it would, with the
 	// Secure DNS SetSecureDNS last set: in Secure mode never the system's resolver.
 	// HostResolved follows with id.
@@ -571,6 +578,10 @@ type FormFrame struct {
 // BlankURL is the empty page every engine has.
 const BlankURL = "about:blank"
 
+// Sound is what a tab plays: Audible while its page makes sound, muted or not, Muted while the
+// tab is muted, and Floating while a video of its page is in the small window.
+type Sound struct{ Audible, Muted, Floating bool }
+
 // Listener is what an engine tells the app. There is exactly one.
 type Listener interface {
 	// ShellMessage is one message from a window's shell page.
@@ -615,6 +626,8 @@ type Listener interface {
 	// DesktopSite says, on Android, whether the page a tab's navigation committed was
 	// loaded as its desktop site: the desktop user agent, laid out at a desktop width.
 	DesktopSite(tab TabID, on bool)
+	// TabSound says what a tab plays, whenever any of it changes.
+	TabSound(tab TabID, s Sound)
 	// ManifestChanged is the web app manifest the page a tab shows names (docs/web-apps.md),
 	// told as it is read, and the zero Manifest once the tab shows a page with none.
 	ManifestChanged(tab TabID, m Manifest)

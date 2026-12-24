@@ -119,10 +119,11 @@ type Config struct {
 type menuRead struct {
 	tab                          engine.TabID
 	loading, page, back, forward bool
+	audible, muted               bool
 }
 
 func readOf(t tabs.Tab) menuRead {
-	return menuRead{t.ID, t.Loading, t.URL != "", t.CanGoBack, t.CanGoForward}
+	return menuRead{t.ID, t.Loading, t.URL != "", t.CanGoBack, t.CanGoForward, t.Audible, t.Muted}
 }
 
 // refreshMenu sends the menu again if it changed, and keeps what it read of the active
@@ -396,6 +397,8 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Commands.OnAltTap(func() { a.Shell.MenuBar(a.Tabs.Front(), false) })
 	a.Shell.AddPart(a.workspaceShellPart(e))
 	a.Shell.AddPart(a.pinShellPart())
+	a.Shell.AddPart(a.soundShellPart(e))
+	a.startFloatingVideo(e)
 	a.Shell.AddPart(a.menuShellPart())
 	a.Shell.AddPart(a.shellDataPart())
 	a.menus = newContextMenus(a, e)
@@ -874,8 +877,9 @@ func (a *App) LoadProgressChanged(tab engine.TabID, progress float64) {
 	a.Tabs.HandleLoadProgressChanged(tab, progress)
 }
 
-func (a *App) PageCrashed(tab engine.TabID)          { a.Tabs.HandlePageCrashed(tab) }
-func (a *App) DesktopSite(tab engine.TabID, on bool) { a.Tabs.HandleDesktopSite(tab, on) }
+func (a *App) PageCrashed(tab engine.TabID)              { a.Tabs.HandlePageCrashed(tab) }
+func (a *App) TabSound(tab engine.TabID, s engine.Sound) { a.Tabs.HandleSound(tab, s) }
+func (a *App) DesktopSite(tab engine.TabID, on bool)     { a.Tabs.HandleDesktopSite(tab, on) }
 
 func (a *App) CertificateError(tab engine.TabID, e engine.CertificateError) bool {
 	return a.Tabs.HandleCertificateError(tab, e)

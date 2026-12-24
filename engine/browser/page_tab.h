@@ -77,6 +77,10 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
   // as a PNG, telling Go with PB_EVENT_IMAGE_SAVED. The phone's long-press menu shares and
   // copies an image this way, and shows its thumbnail.
   void SaveImage(const GURL& url, const std::string& path, int max_size);
+  // Floats the video its page plays with sound, and puts it back in the page, still playing
+  // (docs/popout-video.md). Go says when.
+  void FloatVideo();
+  void ReturnVideo();
   // The referrer a download of url from the tab's last menu sends, as Chrome's Save Link As
   // does: the page the menu was opened on, under its referrer policy.
   content::Referrer MenuReferrer(const GURL& url) const;
@@ -100,11 +104,16 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
   void PrimaryMainFrameRenderProcessGone(
       base::TerminationStatus status) override;
   void PrimaryPageChanged(content::Page& page) override;
+  void OnAudioStateChanged(bool audible) override;
+  void DidUpdateAudioMutingState(bool muted) override;
+  void MediaPictureInPictureChanged(bool is_picture_in_picture) override;
   void DidUpdateFaviconURL(
       content::RenderFrameHost* render_frame_host,
       const std::vector<blink::mojom::FaviconURLPtr>& candidates,
       blink::mojom::FaviconUpdateReason reason) override;
 
+  // Tells Go what the tab plays, as PB_EVENT_TAB_SOUND.
+  void ReportSound();
   // Hands Go the manifest the page shown names (docs/web-apps.md), as PB_EVENT_MANIFEST. One
   // that can't be read, Go isn't told of.
   void OnManifest(const content::PageManifestManager::ManifestResult& manifest);

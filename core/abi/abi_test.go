@@ -77,10 +77,11 @@ func (r *recorder) Thumbnail(tab engine.TabID, revision int64) {
 func (r *recorder) FolderChosen(w engine.WindowID, path string) {
 	r.note("folder %d %s", w, path)
 }
-func (r *recorder) AppLink(tab engine.TabID, url string) { r.note("app link %d %s", tab, url) }
-func (r *recorder) Fetched(f engine.Fetched)             { r.note("fetched %d %d", f.ID, f.Outcome) }
-func (r *recorder) BadgeSet(b engine.Badge)              { r.badges = append(r.badges, b) }
-func (r *recorder) SilentPushes(origin string)           { r.silent = append(r.silent, origin) }
+func (r *recorder) AppLink(tab engine.TabID, url string)      { r.note("app link %d %s", tab, url) }
+func (r *recorder) Fetched(f engine.Fetched)                  { r.note("fetched %d %d", f.ID, f.Outcome) }
+func (r *recorder) BadgeSet(b engine.Badge)                   { r.badges = append(r.badges, b) }
+func (r *recorder) TabSound(tab engine.TabID, s engine.Sound) { r.note("sound %d %+v", tab, s) }
+func (r *recorder) SilentPushes(origin string)                { r.silent = append(r.silent, origin) }
 func (r *recorder) ManifestChanged(tab engine.TabID, m engine.Manifest) {
 	r.manifests = append(r.manifests, m)
 }
