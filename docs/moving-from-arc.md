@@ -27,7 +27,7 @@ their Favorites, pinned tabs, folders and open tabs, are here in Curve.
 | Pinned tab, with the name given to it | a pin | there |
 | Folder of pinned tabs, folders inside | a folder of pins | there |
 | Open tab | a tab that loads when first shown | there, as a restored session's |
-| Split view | its tabs, one after another | |
+| Split view, a group of open tabs (Tidy Tabs) | its tabs, one after another | |
 | Easels, Notes, Arc's own pages | not brought; the wizard says how many | |
 | Boosts, archived tabs | not brought | |
 | Spaces of one Arc profile share sign-ins | they share them here too | there |
