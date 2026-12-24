@@ -1938,7 +1938,11 @@ def swipe_away():
     After four dropped flicks, on Android 12 and later, whose tasks are root tasks, the app's
     task is removed by its id, the same removal for the app: its screen ends, its process and
     a running download stay, and it says so in the part's output."""
+    flicked = False
     for _ in range(4):
+        # A slow launcher can take the task away only after the wait below: 6.1 s, on 2026-12-24.
+        if flicked and not in_recents():
+            return
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
         time.sleep(1)
         adb("shell", "input", "keyevent", "KEYCODE_APP_SWITCH")
@@ -1949,6 +1953,8 @@ def swipe_away():
             time.sleep(1)
             again = recent_cards()
             if not cards or [box(c) for c, _ in cards] != [box(c) for c, _ in again]:
+                if flicked and not in_recents():
+                    return
                 continue
             named = [c for c, title in again if title == APP_NAME]
             if named:
@@ -1963,8 +1969,11 @@ def swipe_away():
             continue
         x, y = middle(card)
         adb("shell", "input", "swipe", str(x), str(y), str(x), "50", "120")
+        flicked = True
         if until(lambda: not in_recents(), 6):
             return
+    if flicked and not in_recents():
+        return
     said = adb("shell", "dumpsys", "activity", "recents")
     task = re.search(r"Recent #\d+: Task\w*\{\S+ #(\d+) [^\n]*A=\d+:" + re.escape(PACKAGE) + r"[ }]", said)
     if task and int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0) >= 31:
