@@ -484,6 +484,20 @@ PAGES["/camera"] = ("<title>Camera</title><button id=c style='position:fixed;ins
                     ".then((v) => fetch('/said?camera=' + encodeURIComponent(v)));</script>")
 
 
+# A site's questions (native_site_questions): a tap asks for what the address names, the camera,
+# the microphone or both (video, audio, videoaudio), notifications (alerts) or the location, and
+# the page tells the server how it ended, with the address's own tag. One ending in -hidden asks by
+# itself, 3 s after its tab is left, and tells the server as it does.
+PAGES["/asks"] = ("<title>Asks</title><button id=c style='position:fixed;inset:0;width:100%;height:100%;font-size:40px'>ask</button><script>"
+                  "const q = location.search.slice(1), what = q.split('-')[0]; document.title = 'Asks ' + what;"
+                  "const ask = { alerts: () => Notification.requestPermission(),"
+                  "location: () => new Promise((r) => navigator.geolocation.getCurrentPosition(() => r('ok'), (e) => r('refused' + e.code))) };"
+                  "const media = () => navigator.mediaDevices.getUserMedia({video: what.includes('video'), audio: what.includes('audio')})"
+                  ".then((s) => { s.getTracks().forEach((t) => t.stop()); return 'ok'; }, (e) => e.name);"
+                  "c.onclick = () => (ask[what] || media)().then((v) => fetch('/said?asks=' + q + '-' + v));"
+                  "if (q.endsWith('-hidden')) document.addEventListener('visibilitychange', () => setTimeout(() => { fetch('/asking?' + q); c.onclick(); }, 3000), {once: true});</script>")
+
+
 # A page's notifications (docs/daily-driver.md, Notifications): a tap asks for them, its
 # service worker shows one, and a click on that opens /note-opened, as a chat's does.
 PAGES["/notify"] = ("<title>Alerts</title><button id=c style='position:fixed;inset:0;width:100%;height:100%;font-size:40px'>alerts</button><script>"
@@ -2893,6 +2907,225 @@ def page_notifications():
         kept = profile_json("sites.json")
         if kept.pop("http://" + BASE, None) is not None:
             profile_file("sites.json", kept)
+
+
+def native_site_questions():
+    """What a site can ask a person for, in the native Mobile shell, which drew none of it once
+    and left the page waiting (docs/fragility.md, "The native layout never asked"): the camera,
+    the microphone, both, and notifications. Each is asked for on a sheet with the web Mobile
+    shell's words and choices, Block first and the primary last. Block tells the page no, and so do
+    the back key, a swipe down and a tap outside, which keep nothing, so the site may ask again. A
+    tab's question shows with its own tab only. Allowing it goes on to Android's own question:
+    allowed there too, the page gets it; refused there, the sheet says so, and Not now tells the
+    page no. Open settings leaves the sheet waiting, and turned on there, the page gets it. The
+    location, which Go refuses with no question, is refused at once."""
+    media = {"video": ("camera", ["CAMERA"]), "audio": ("microphone", ["RECORD_AUDIO"]), "videoaudio": ("camera and microphone", ["CAMERA", "RECORD_AUDIO"])}
+    allow_ids = ["com.android.permissioncontroller:id/permission_allow_foreground_only_button", "com.android.permissioncontroller:id/permission_allow_button"]
+    asks_alerts = int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0) >= 33
+    origin = "http://" + BASE
+    turn = [0]
+
+    def fresh():
+        """The app stopped, the site never answered, and Android never asked."""
+        adb("shell", "am", "force-stop", PACKAGE)
+        for leave in ("CAMERA", "RECORD_AUDIO"):
+            adb("shell", "pm", "revoke", PACKAGE, "android.permission." + leave)
+            adb("shell", "pm", "clear-permission-flags", PACKAGE, "android.permission." + leave, "user-set", "user-fixed")
+        forget_notifications()
+        kept = profile_json("sites.json")
+        if kept.pop(origin, None) is not None:
+            profile_file("sites.json", kept)
+
+    def ask(what):
+        """The page opened and pressed; gives how it said it ended, once it has."""
+        turn[0] += 1
+        tag = "%s-%d" % (what, turn[0])
+        launch()
+        go(BASE + "/asks?" + tag)
+        asked("/asks?" + tag)
+        tap(middle(screen_parts().get("page")))
+        said = "/said?asks=" + tag + "-"
+        return lambda timeout=15: until(lambda: next((s[len(said):] for s in served if s.startswith(said)), None), timeout)
+
+    def question(words):
+        return until(lambda: find("shell", text=lambda t: words in (t or "")), 15)
+
+    def gone(words):
+        return until(lambda: find("shell", text=lambda t: words in (t or "")) is None, 10) is True
+
+    def buttons(names):
+        """Whether the sheet's buttons are these, from the top down."""
+        nodes = [named("shell", n) for n in names]
+        tops = [box(n)[1] for n in nodes if n is not None]
+        return len(tops) == len(names) and tops == sorted(tops)
+
+    def allow_android(count):
+        """Android's own question allowed, one for each of count; gives how many came."""
+        for i in range(count):
+            yes = until(lambda: next((n for n in (system_node(**{"resource-id": x}) for x in allow_ids) if n is not None), None), 15)
+            if yes is None:
+                return i
+            tap(middle(yes))
+            time.sleep(1)
+        return count
+
+    def closed_other_ways(words):
+        """A swipe down on the sheet and a tap outside it are no answer, as the back key is: the
+        page hears no, nothing is kept, and the same page may ask again."""
+        dp = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+        fresh()
+        ask("video")
+        no = lambda: sum(s.endswith("-NotAllowedError") for s in served)
+        for way in ("a swipe down", "a tap outside"):
+            before, sheet = no(), question(words)
+            if sheet is None:
+                check("native: %s closes the question" % way, False, "no question came: " + shown_words("shell")[:300])
+                return
+            time.sleep(1)
+            left, top, right, bottom = box(question(words))
+            across = (left + right) // 2
+            if way == "a swipe down":
+                adb("shell", "input", "swipe", str(across), str(int(top - 14 * dp)), str(across), str(int(top + 260 * dp)), "250")
+            else:
+                tap((across, int(top - 250 * dp)))
+            check("native: %s tells the page no, and keeps nothing for the site" % way,
+                  until(lambda: no() == before + 1) is not None and gone(words) and origin not in profile_json("sites.json"), str(served[-5:]))
+            tap(middle(screen_parts().get("page")))
+            check("native: and after %s the site asks again" % way, question(words) is not None, shown_words("shell")[:300])
+        key(4)
+
+    def two_tabs():
+        """A tab left behind asks for the camera while the tab shown asks for the microphone: only
+        the shown tab's question is on the screen, and the other's comes with its tab."""
+        camera, microphone = "wants to use your camera", "wants to use your microphone"
+        there = lambda words: find("shell", text=lambda t: words in (t or "")) is not None
+        fresh()
+        launch()
+        go(BASE + "/asks?video-behind-hidden")
+        asked("/asks?video-behind-hidden")
+        menu("New Tab")
+        go(BASE + "/asks?audio-front")
+        asked("/asks?audio-front")
+        tap(middle(screen_parts().get("page")))
+        question(microphone)
+        behind = asked("/asking?video-behind-hidden", 30)
+        time.sleep(3)
+        check("native: a tab left behind asks, and the shown tab's question stays", bool(behind) and there(microphone) and not there(camera), shown_words("shell")[:300])
+        tap(middle(see_named("shell", "Block")))
+        check("native: answered, the other tab's isn't shown over this one", gone(microphone) and until(lambda: there(camera), 4) is None and
+              not any(s.startswith("/said?asks=video-behind") for s in served), str(served[-5:]))
+        press("Tabs")
+        tap(middle(see_named("shell", "Asks video")))
+        check("native: it comes with its own tab", question(camera) is not None, shown_words("shell")[:300])
+        key(4)
+        check("native: whose page gets its answer", asked("/said?asks=video-behind-hidden-NotAllowedError"), str(served[-5:]))
+
+    use_shell("mkshell")
+    try:
+        for what, (name, leaves) in media.items():
+            words = "wants to use your " + name
+            fresh()
+            said = ask(what)
+            shown = question(words)
+            check("native: a page asking for the %s brings the site's question" % name, shown is not None, shown_words("shell")[:300])
+            shot("native-ask-" + what)
+            if shown is None:
+                continue
+            check("native: its answers are Block, Always allow and Allow this time, in that order", buttons(["Block", "Always allow", "Allow this time"]), shown_words("shell")[:300])
+            tap(middle(see_named("shell", "Block")))
+            check("native: Block tells the page no, and the sheet goes", said() == "NotAllowedError" and gone(words), str(served[-5:]))
+
+            # In dark: an open sheet keeps the colours it was made with.
+            fresh()
+            adb("shell", "cmd", "uimode", "night", "yes")
+            said = ask(what)
+            if question(words) is not None:
+                shot("native-ask-dark-" + what)
+                key(4)
+            check("native: the back key tells the page no too", said() == "NotAllowedError" and gone(words), str(served[-5:]))
+            adb("shell", "cmd", "uimode", "night", "no")
+            check("native: and nothing is kept for the site", origin not in profile_json("sites.json"), str(profile_json("sites.json")))
+            if what == "video":
+                closed_other_ways(words)
+
+            fresh()
+            said = ask(what)
+            question(words)
+            tap(middle(see_named("shell", "Allow this time")))
+            came = allow_android(len(leaves))
+            check("native: allowed this time, Android asks for the app's own %s" % name, came == len(leaves), "%d of %d; %s" % (came, len(leaves), in_front_now()))
+            check("native: and allowed there too, the page gets the %s" % name, said(20) == "ok", str(served[-5:]))
+
+            fresh()
+            said = ask(what)
+            question(words)
+            tap(middle(see_named("shell", "Always allow")))
+            refused = "Android hasn't let Project B use your " + name
+            for _ in leaves:
+                refuse_android_question(lambda: find("shell", text=refused))
+                time.sleep(1)
+            check("native: Android refusing it, the sheet says so, with Not now and Open settings",
+                  question(refused) is not None and buttons(["Not now", "Open settings"]), shown_words("shell")[:300])
+            shot("native-refused-" + what)
+            if what == "video":
+                tap(middle(see_named("shell", "Open settings")))
+                check("native: Open settings opens Android's", until(lambda: "settings" in in_front_now(), 10) is not None, in_front_now())
+                key(4)
+                check("native: back from there with nothing turned on, the sheet still waits", question(refused) is not None and said(1) is None, shown_words("shell")[:300])
+                tap(middle(see_named("shell", "Open settings")))
+                until(lambda: "settings" in in_front_now(), 10)
+                # What its Allow sets. pm's grant alone leaves Android 10 refusing the camera to an
+                # app it calls allowed, as its app op stays at ignore after a Deny.
+                adb("shell", "pm", "grant", PACKAGE, "android.permission.CAMERA")
+                adb("shell", "cmd", "appops", "set", "--uid", PACKAGE, "CAMERA", "foreground")
+                key(4)
+                check("native: and turned on there, the page gets the camera and the sheet goes", said(20) == "ok" and gone(refused), str(served[-5:]))
+            else:
+                tap(middle(see_named("shell", "Not now")))
+                check("native: and Not now tells the page no", said() == "NotAllowedError" and gone(refused), str(served[-5:]))
+
+        words = "wants to show notifications"
+        fresh()
+        said = ask("alerts")
+        shown = question(words)
+        check("native: a page asking for notifications brings the site's question, with Block and Allow",
+              shown is not None and buttons(["Block", "Allow"]) and named("shell", "Allow this time") is None, shown_words("shell")[:300])
+        shot("native-ask-alerts")
+        if shown is not None:
+            tap(middle(see_named("shell", "Block")))
+            check("native: Block tells the page no", said() == "denied" and gone(words), str(served[-5:]))
+            fresh()
+            said = ask("alerts")
+            question(words)
+            tap(middle(see_named("shell", "Allow")))
+            if asks_alerts:
+                check("native: allowed there, Android asks for the app's own notifications", allow_android(1) == 1, in_front_now())
+            check("native: and allowed there too, the page may show them", said(20) == "granted", str(served[-5:]))
+        if shown is not None and asks_alerts:
+            fresh()
+            said = ask("alerts")
+            question(words)
+            tap(middle(see_named("shell", "Allow")))
+            refused = "Android hasn't let Project B show notifications"
+            refuse_android_question(lambda: find("shell", text=refused))
+            check("native: Android refusing them, the sheet says so, with Not now and Open settings",
+                  question(refused) is not None and buttons(["Not now", "Open settings"]), shown_words("shell")[:300])
+            shot("native-refused-alerts")
+            tap(middle(see_named("shell", "Not now")))
+            check("native: and Not now tells the page no", said() == "denied" and gone(refused), str(served[-5:]))
+
+        two_tabs()
+        fresh()
+        said = ask("location")
+        check("native: a page asking for the location is refused at once, with no question",
+              said(5) == "refused1" and find("shell", text=lambda t: "wants to" in (t or "")) is None, str(served[-5:]))
+    except TimeoutError:
+        stopped_here("native_site_questions")
+        raise
+    finally:
+        adb("shell", "cmd", "uimode", "night", "no")
+        fresh()
+        use_shell("")
 
 
 def settings_back():
@@ -7412,7 +7645,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
