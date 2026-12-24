@@ -176,6 +176,10 @@ How it fits together:
   wait for it, 150 ms, is counted on our side: the copy's own limit is kept by the process that
   draws. When that stood still the video came too late, and the window closed after 1.5 seconds,
   the most a page has to hand its video over (Android 14, 2026-12-24).
+- **Each picture stays until the next is on the screen**, with a limit: the page is asked for its
+  video once that picture shows, and the picture stays over ours, small window or whole, until our
+  first frame shows. That frame waits for the video (`UseInfiniteDeadline`); after the usual four
+  it would go out black, as it did for two frames (Android 14, 2026-12-25).
 - **A video its page crops, or one scrolled part of the way out**, shrinks whole from the middle of
   what shows. Android lays the app's icon over a place of another shape than the window's, and over
   one smaller than the window: a small one is made larger first (`placeIn`).
@@ -187,11 +191,9 @@ How it fits together:
   (`ContentClient::GetLocalizedString`): they are untrue by the time anyone sees them.
 - **The app's surface is drawn at the small window's size** then (`shrinkSurface`): on Android 10
   a strip of the page showed past the window's right and lower edges, and stayed.
-- **Known and left:** a video its page crops leaves one blank frame as the app is left, and one
-  scrolled half out a thin strip of the whole video under the page's picture for about three
-  (Android 17, 2026-12-24).
-- **Known on Android 10:** a strip of the page shows under the video at every leave as the window
-  settles, for up to a third of a second. Android 17 has none (2026-12-24).
+- **Known and left:** a strip of the page shows under the video at every leave as the window
+  settles, for up to a third of a second on Android 10 and a sixth on Android 14. Android 17 has
+  none (2026-12-24).
 - **Seen on Android 10 and not explained:** coming back, the whole page shows squeezed into the
   small window for up to a sixth of a second before it grows (2026-12-24, on an emulator).
 - **What opens on top of our own task** isn't leaving: that is how the share sheet and a permission

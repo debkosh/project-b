@@ -48,7 +48,8 @@ using base::android::ScopedJavaLocalRef;
 class VideoWindowAndroid;
 // The window that floats, or that is on its way: one at a time.
 VideoWindowAndroid* g_window = nullptr;
-bool g_app_left = false;
+// The tab whose video floats while the app is left, or 0.
+int64_t g_left_tab = 0;
 // Android has shrunk the app in about a third of a second.
 constexpr base::TimeDelta kStillWait = base::Milliseconds(150);
 
@@ -180,6 +181,7 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
   void ViewCreated(JNIEnv* env, const JavaRef<jobject>& view) {
     thin_webview::android::CompositorView::FromJavaObject(view)->SetRootLayer(video_);
   }
+  void Drawn(JNIEnv* env) { drawn_ = true; }
   void SizeChanged(JNIEnv* env, int32_t width, int32_t height) {
     size_ = gfx::Size(width, height);
     video_->SetBounds(size_);
@@ -265,7 +267,9 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
         sinks->RemoveChildFrameSink(old.frame_sink_id());
       }
     }
-    video_->SetSurfaceId(surface_id, cc::DeadlinePolicy::UseDefaultDeadline());
+    // Our first frame waits for the video: after the usual four it would go out without, black.
+    video_->SetSurfaceId(surface_id, drawn_ ? cc::DeadlinePolicy::UseDefaultDeadline()
+                                            : cc::DeadlinePolicy::UseInfiniteDeadline());
   }
   // Not drawn: the agreed window has no buttons for these.
   void SetSkipAdButtonVisibility(bool visible) override {}
@@ -345,6 +349,7 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
   gfx::Size natural_;
   gfx::Size size_;
   bool shown_ = false;
+  bool drawn_ = false;
   bool playing_ = true;
   bool can_pause_ = false;
   bool video_muted_ = false;
@@ -367,7 +372,7 @@ void SetLeaveVideo(int64_t tab) {
 }
 
 bool AppLeft() {
-  return g_app_left;
+  return g_left_tab != 0;
 }
 
 // 0 when the video went back, or its tab closed, before the window came.
@@ -380,16 +385,22 @@ static int64_t JNI_FloatingVideo_Attach(JNIEnv* env,
   return reinterpret_cast<intptr_t>(g_window);
 }
 
-static void FloatWithStill(int64_t id, const content::CopyFromSurfaceResult& still) {
-  PageTab* tab = Engine::Get()->tab(id);
-  // The person may be back already.
-  if (!g_app_left || !tab) {
-    return;
+// The page's picture is on the screen, or there is none: the video itself. The person may be back
+// already.
+static void JNI_FloatingVideo_StillShown(JNIEnv* env) {
+  if (PageTab* tab = Engine::Get()->tab(g_left_tab)) {
+    tab->FloatVideo();
   }
+}
+
+static void PutStill(const content::CopyFromSurfaceResult& still) {
+  JNIEnv* env = AttachCurrentThread();
   if (still.has_value() && !still->bitmap.drawsNothing()) {
-    Java_FloatingVideo_setStill(AttachCurrentThread(), gfx::ConvertToJavaBitmap(still->bitmap));
+    // Answers with StillShown.
+    Java_FloatingVideo_setStill(env, gfx::ConvertToJavaBitmap(still->bitmap));
+  } else {
+    JNI_FloatingVideo_StillShown(env);
   }
-  tab->FloatVideo();
 }
 
 // The app was left and Android made it the small window: its video floats into it, after a picture
@@ -402,7 +413,7 @@ static jboolean JNI_FloatingVideo_FloatVideo(JNIEnv* env,
                                              int32_t height) {
   const int64_t id = LeaveVideo::Get().tab();
   PageTab* tab = Engine::Get()->tab(id);
-  g_app_left = tab != nullptr;
+  g_left_tab = tab ? id : 0;
   if (!tab) {
     return false;
   }
@@ -415,7 +426,7 @@ static jboolean JNI_FloatingVideo_FloatVideo(JNIEnv* env,
   // here, as the copy's own limit is kept by the process that draws, which may stand still.
   static base::NoDestructor<base::CancelableOnceCallback<void(const content::CopyFromSurfaceResult&)>>
       asks;
-  asks->Reset(base::BindOnce(&FloatWithStill, id));
+  asks->Reset(base::BindOnce(&PutStill));
   // The wait first: the copy may answer at once.
   base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
       FROM_HERE,
@@ -429,7 +440,7 @@ static jboolean JNI_FloatingVideo_FloatVideo(JNIEnv* env,
 
 // The app is a whole window again, or has gone behind others with no video.
 static void JNI_FloatingVideo_Returned(JNIEnv* env) {
-  g_app_left = false;
+  g_left_tab = 0;
 }
 
 }  // namespace project_b

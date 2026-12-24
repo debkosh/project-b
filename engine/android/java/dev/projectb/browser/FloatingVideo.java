@@ -61,6 +61,11 @@ final class FloatingVideo {
     private static final int WINDOW_GROWS_MS = 500;
     private static final int PAGE_FADES_MS = 400;
 
+    // The page's last picture stays until the next is on the screen, but no longer than this: it
+    // before the page is asked for its video, then ours before the picture goes.
+    private static final int STILL_SHOWS_MS = 100;
+    private static final int VIDEO_DRAWS_MS = 2000;
+
     // What pressed takes (video_window_android.cc has the same numbers).
     private static final int PLAY_PAUSE = 0;
     private static final int MUTE = 1;
@@ -93,6 +98,7 @@ final class FloatingVideo {
     private VideoFrame frame;
     private long nativeVideo;
     private boolean shrunk;
+    private boolean asked;
     private boolean fades;
     private Rational shape = sShape;
     private boolean told;
@@ -314,7 +320,7 @@ final class FloatingVideo {
         // The page's last picture of the video, over everything until ours is on the screen.
         void showStill(Bitmap still) {
             ImageView image = new ImageView(activity);
-            image.setScaleType(ImageView.ScaleType.FIT_XY);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
             image.setImageBitmap(still);
             picture = image;
             addView(picture, new LayoutParams(0, 0));
@@ -339,12 +345,9 @@ final class FloatingVideo {
             int high = MeasureSpec.getSize(height);
             boolean small = wide < wholeWidth;
             for (int i = 0; i < getChildCount(); i++) {
-                View child = getChildAt(i);
-                if (child == picture) {
-                    put(child, small ? new Rect() : seen);
-                } else {
-                    put(child, small ? new Rect(0, 0, wide, high) : shrunk ? seen : from);
-                }
+                // Ours no larger than the picture over it.
+                boolean asSeen = shrunk || picture != null;
+                put(getChildAt(i), small ? new Rect(0, 0, wide, high) : asSeen ? seen : from);
             }
             super.onMeasure(width, height);
         }
@@ -431,9 +434,20 @@ final class FloatingVideo {
      */
     @CalledByNative
     private static void setStill(Bitmap still) {
-        if (sCurrent == null) return;
-        sCurrent.frame = sCurrent.new VideoFrame();
-        sCurrent.frame.showStill(still);
+        FloatingVideo left = sCurrent;
+        if (left == null) return;
+        left.frame = left.new VideoFrame();
+        left.frame.showStill(still);
+        left.frame
+                .getViewTreeObserver()
+                .registerFrameCommitCallback(() -> left.window.post(left::askForVideo));
+        left.window.postDelayed(left::askForVideo, STILL_SHOWS_MS);
+    }
+
+    private void askForVideo() {
+        if (asked || sCurrent != this) return;
+        asked = true;
+        FloatingVideoJni.get().stillShown();
     }
 
     /** The page's video is ready for the window. False when the person is back already. */
@@ -466,7 +480,13 @@ final class FloatingVideo {
         if (frame == null) frame = new VideoFrame();
         frame.show(surface);
         // Until ours is on the screen: a new surface is a hole in the window before that.
-        video.runOnNextFrame(frame::dropStill);
+        video.runOnNextFrame(this::drawn);
+        window.postDelayed(this::drawn, VIDEO_DRAWS_MS);
+    }
+
+    private void drawn() {
+        if (nativeVideo != 0) FloatingVideoJni.get().drawn(nativeVideo);
+        frame.dropStill();
     }
 
     // One size of picture, the window's width, that Android fits into the view: drawn anew at each
@@ -585,11 +605,15 @@ final class FloatingVideo {
     interface Natives {
         boolean floatVideo(int left, int top, int width, int height);
 
+        void stillShown();
+
         void returned();
 
         long attach(FloatingVideo window, ActivityWindowAndroid windowAndroid);
 
         void viewCreated(long nativeVideoWindowAndroid, CompositorView view);
+
+        void drawn(long nativeVideoWindowAndroid);
 
         void sizeChanged(long nativeVideoWindowAndroid, int width, int height);
 
