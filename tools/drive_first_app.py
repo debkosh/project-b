@@ -3852,6 +3852,17 @@ def shell_checks():
         check(f"{shell}: and it shows the active tab", tabs_of(app)["active"] == active and active in shown(), (tabs_of(app), app.cmd("visible")))
         app.close()
 
+    # A tab opened straight at an address has it from the first: taken for a new tab, its page
+    # had an empty field over it in Fox, with the keyboard in it.
+    app = on("fxshell")
+    send(app, {"t": "newTab", "text": PAGES + "first"})
+    app.wait(f"{ROWS}===2")
+    app.wait("location.pathname==='/first'&&document.readyState==='complete'", 30, tab=tabs_of(app)["active"])
+    time.sleep(1)
+    field = app.js("(i=>i&&[i.value,document.activeElement===i])([...document.querySelectorAll('input')].find(i=>{const r=i.getBoundingClientRect();return r.y<100&&r.width>200}))")
+    check("fxshell: a tab opened at an address shows it in the field, which has no keyboard", bool(field) and "/first" in field[0] and not field[1], field)
+    app.close()
+
 
 def cookie_checks():
     """A cookie a page sets is saved in the profile and sent back after a restart."""
