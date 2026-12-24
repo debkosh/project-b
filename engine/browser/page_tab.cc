@@ -20,16 +20,19 @@
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
+#include "content/public/browser/media_session.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_handle_timing.h"
 #include "content/public/browser/page.h"
+#include "content/public/browser/picture_in_picture_window_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/ssl_status.h"
+#include "content/public/browser/video_picture_in_picture_window_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "net/cert/cert_status_flags.h"
@@ -989,6 +992,49 @@ void PageTab::CloseContents(content::WebContents* source) {
 void PageTab::ActivateContents(content::WebContents* contents) {
   Fire(PB_EVENT_ACTIVATE_REQUESTED);
   WebContentsDelegateHooks::ActivateContents(contents);
+}
+
+void PageTab::FloatVideo() {
+  // A site's own handler for this answers first, else content asks the page's one video
+  // (BrowserInitiatedAutomaticPictureInPicture). Go said the tab plays, unmuted; it is asked
+  // again here, as the sound may have stopped since.
+  content::MediaSession* session = content::MediaSession::GetIfExists(contents());
+  if (session && contents()->IsCurrentlyAudible() && !contents()->IsAudioMuted() &&
+      !contents()->HasPictureInPictureVideo()) {
+    session->EnterAutoPictureInPicture();
+  }
+}
+
+void PageTab::OnAudioStateChanged(bool audible) {
+  WebContentsObserverHooks::OnAudioStateChanged(audible);
+  ReportSound();
+}
+
+void PageTab::DidUpdateAudioMutingState(bool muted) {
+  WebContentsObserverHooks::DidUpdateAudioMutingState(muted);
+  ReportSound();
+}
+
+void PageTab::MediaPictureInPictureChanged(bool is_picture_in_picture) {
+  WebContentsObserverHooks::MediaPictureInPictureChanged(is_picture_in_picture);
+  ReportSound();
+}
+
+void PageTab::ReportSound() {
+  hooks::Args args;
+  args.Int(id_);
+  args.Bool(contents_->IsCurrentlyAudible());
+  args.Bool(contents_->IsAudioMuted());
+  args.Bool(contents_->HasPictureInPictureVideo());
+  hooks::Fire(PB_EVENT_TAB_SOUND, args);
+}
+
+void PageTab::ReturnVideo() {
+  if (contents()->HasPictureInPictureVideo()) {
+    content::PictureInPictureWindowController::GetOrCreateVideoPictureInPictureController(
+        contents())
+        ->Close(/*should_pause_video=*/false);
+  }
 }
 
 // A phone's window always fills the screen, so a page's full screen there is its window

@@ -79,6 +79,8 @@ type tab struct {
 	state   string // What the mock page shows: empty, loading, loaded, blocked, crashed.
 	current string
 	zoom    float64
+	// sound is what the tab plays, which a test sets with Fire's "sound".
+	sound engine.Sound
 	// workspace is the app's id for the workspace the tab is in, "" for the profile's own storage.
 	workspace string
 	// internal says it is one of ours, in our pages' context, and page is which of our
@@ -784,6 +786,23 @@ func (e *Engine) Zoom(id engine.TabID, factor float64) {
 	}
 }
 
+// SetMuted mutes the tab, and says so.
+func (e *Engine) SetMuted(id engine.TabID, on bool) {
+	if t := e.tabs[id]; t != nil && t.sound.Muted != on {
+		t.sound.Muted = on
+		e.listener.TabSound(id, t.sound)
+	}
+}
+
+// SetVideoFloating floats the page's video, or puts it back, and says so: one that is
+// audible, as the real engine asks a page that plays.
+func (e *Engine) SetVideoFloating(id engine.TabID, on bool) {
+	if t := e.tabs[id]; t != nil && t.sound.Floating != on && (t.sound.Audible || !on) {
+		t.sound.Floating = on
+		e.listener.TabSound(id, t.sound)
+	}
+}
+
 func (e *Engine) ZoomOf(id engine.TabID) float64 {
 	if t := e.tabs[id]; t != nil && t.zoom != 0 {
 		return t.zoom
@@ -1296,6 +1315,9 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 				e.listener.PageCrashed(shown)
 				e.showPage(shown, t.state, t.current)
 			}
+		case "sound": // "on" while the page plays, "" once it stops.
+			t.sound.Audible = value == "on"
+			e.listener.TabSound(shown, t.sound)
 		case "favicon":
 			e.listener.FaviconChanged(shown, value)
 		case "manifest":

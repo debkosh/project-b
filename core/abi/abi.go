@@ -63,6 +63,7 @@ const (
 	ManifestChanged   Event = 92
 	BadgeSet          Event = 93
 	SilentPushes      Event = 94
+	TabSound          Event = 95
 )
 
 var names = map[Event]string{
@@ -99,6 +100,7 @@ var names = map[Event]string{
 	ManifestChanged:        "engine.ManifestChanged",
 	BadgeSet:               "engine.BadgeSet",
 	SilentPushes:           "engine.SilentPushes",
+	TabSound:               "engine.TabSound",
 }
 
 // linksAndImagesOnly is a phone's way: only a long press on a link or an image is the
@@ -190,6 +192,8 @@ func (e *Events) Dispatch(id Event, args []Value) (Value, bool) {
 		l.PageCrashed(engine.TabID(r.int()))
 	case DesktopSite:
 		l.DesktopSite(engine.TabID(r.int()), r.bool())
+	case TabSound:
+		l.TabSound(engine.TabID(r.int()), engine.Sound{Audible: r.bool(), Muted: r.bool(), Floating: r.bool()})
 	case CloseRequested:
 		l.CloseRequested(engine.TabID(r.int()))
 	case ActivateRequested:
