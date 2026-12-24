@@ -743,6 +743,86 @@ def update_checks():
         store.terminate()
 
 
+def clipboard_checks():
+    """clipboardRead and clipboardWrite: an extension copies from its popup, its background and its
+    script in a page, and pastes in its popup, with no press; one with neither can't paste, and its
+    copy button works all the same. What was copied is pasted into a page by the real keys."""
+    def make(name, permissions):
+        folder = tempfile.mkdtemp(prefix="pb-clipboard-")
+        with open(os.path.join(folder, "manifest.json"), "w") as f:
+            json.dump({"manifest_version": 3, "name": name, "version": "1.0", "permissions": permissions, "action": {"default_popup": "popup.html"}, "background": {"service_worker": "background.js"},
+                       "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}]}, f)
+        with open(os.path.join(folder, "background.js"), "w") as f:
+            f.write("chrome.runtime.onMessage.addListener((m, s, answer) => { (async () => navigator.clipboard ? navigator.clipboard.writeText('from the background').then(() => 'copied', (e) => e.name) : 'none')().then(answer); return true; });\n")
+        with open(os.path.join(folder, "content.js"), "w") as f:
+            f.write("""const b = document.createElement('textarea');
+document.body.append(b); b.value = 'from the page'; b.select();
+document.documentElement.dataset.pbCopied = document.execCommand('copy');
+b.remove();
+""")
+        with open(os.path.join(folder, "popup.html"), "w") as f:
+            f.write("<!doctype html><body style='width:260px;height:160px'><textarea id=box></textarea><button id=copy>Copy</button><script src=popup.js></script>")
+        with open(os.path.join(folder, "popup.js"), "w") as f:
+            f.write("""const box = document.getElementById('box');
+const paste = () => { box.value = ''; box.focus(); const ok = document.execCommand('paste'); return ok ? box.value : 'refused'; };
+const run = async () => {
+  const said = {};
+  said.before = paste();
+  box.value = 'from the popup'; box.select();
+  said.copy = document.execCommand('copy');
+  said.paste = paste();
+  said.background = await chrome.runtime.sendMessage('copy');
+  said.read = await navigator.clipboard.readText().catch((e) => e.name);
+  document.body.dataset.said = JSON.stringify(said);
+};
+document.getElementById('copy').onclick = () => { box.value = 'by the button'; box.select(); document.body.dataset.pressed = document.execCommand('copy'); };
+document.hasFocus() ? run() : addEventListener('focus', run, { once: true });
+""")
+        return folder
+
+    def pasted(app):
+        """What the real keys paste into a page's box."""
+        visit(app, "data:text/html,<title>Box</title><textarea id=x style='width:300px;height:100px'></textarea>")
+        drive_first_app.page_click(app, "#x")
+        app.cmd("key", "cmd+v" if drive_first_app.MAC else "ctrl+v")
+        app.wait("document.getElementById('x').value", 10, page=True)
+        return app.js("document.getElementById('x').value", page=True)
+
+    for name, permissions in (("Clip", ["clipboardRead", "clipboardWrite"]), ("No clip", ["storage"])):
+        may = "clipboardRead" in permissions
+        app = App(new_profile())
+        open_extension_settings(app)
+        app.cmd("choose", make(name, permissions))
+        settings_click(app, ".pbx-heading .text-button")
+        settings_wait(app, f"({INSTALLED}).includes({json.dumps(name)})", 30)
+        close_settings(app)
+        pin(app, name, True)
+        visit(app, PAGE + "plain")
+        app.wait("!!document.documentElement.dataset.pbCopied", 20, page=True)
+        got = app.js("document.documentElement.dataset.pbCopied", page=True)
+        check(f"{name}: its script in a page {'copies' if may else 'cannot copy'} with no press", got == ("true" if may else "false"), got)
+        if may:
+            got = pasted(app)
+            check("and that is what the keys paste", got == "from the page", got)
+        x, y, w, h = open_popup(app)
+        deadline, said = time.time() + 20, None
+        while not said and time.time() < deadline:
+            said = json.loads(app.cmd("evalpopup", "document.body.dataset.said||''") or '""')
+            time.sleep(0.2)
+        said = json.loads(said or "{}")
+        want = {"before": "from the page", "copy": True, "paste": "from the popup", "background": "copied", "read": "from the background"} if may else \
+               {"before": "refused", "copy": True, "paste": "refused", "read": "NotAllowedError"}
+        for how, right in want.items():
+            check(f"{name}: in its popup, {how} is {right}", said.get(how) == right, said)
+        px, py = json.loads(app.cmd("evalpopup", "(()=>{const r=document.getElementById('copy').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()"))
+        app.cmd("click", x + px, y + py)
+        time.sleep(0.5)
+        check(f"{name}: its copy button says it copied", json.loads(app.cmd("evalpopup", "document.body.dataset.pressed||''") or '""') == "true")
+        got = pasted(app)
+        check(f"{name}: and that is what the keys paste", got == "by the button", got)
+        app.close()
+
+
 def every_function_checks():
     """An extension with every permission calls every chrome.* function and listens to every event
     (tools/extension-sweep). //extensions takes services and prefs of its embedder for granted,
@@ -1229,7 +1309,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, sites_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, workspace_checks, sites_checks, clipboard_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         parts = [p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])]
         app = App(new_profile())
         official = app.cmd("official") == "1"
