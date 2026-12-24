@@ -114,27 +114,50 @@ def settings_point(x, y, app):
     return px + x, py + y
 
 
+def settings_painted(app):
+    """Waits for the settings page's first paint: a press before it is lost, as page_click says.
+    A switch pressed that soon stayed as it was, and nothing said why (2026-12-25)."""
+    try:
+        settings_wait(app, "performance.getEntriesByType('paint').length>0", 10)
+    except TimeoutError as e:
+        raise TimeoutError(f"the settings page never painted: {e}")
+
+
+def settings_press(app, x, y, what):
+    """A real click at a point in the settings page, once the place is the page's: while the
+    toolbar's menu goes, it is still the shell's for a frame or two."""
+    x, y = settings_point(x, y, app)
+    deadline = time.time() + 5
+    while (hit := app.cmd("hit", x, y)) != "page":
+        if time.time() > deadline:
+            raise TimeoutError(f"{what} wasn't pressed: a press there lands on {hit}, not on the settings page")
+        time.sleep(0.02)
+    app.cmd("click", x, y)
+
+
 def settings_click(app, selector):
     """Clicks the middle of what selector finds in the settings page, after checking that
     a press there lands on it: when something else is on top, it says what. Scrolled to
     first, as one page of Settings holds more than the window shows."""
+    settings_painted(app)
     x, y, on = settings(app, f"""(()=>{{const e=document.querySelector({json.dumps(selector)});e.scrollIntoView({{block:'nearest',behavior:'instant'}});const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,
         t=document.elementFromPoint(x,y);return [x,y,e===t||e.contains(t)?'':(t?t.outerHTML.slice(0,160):'nothing')+' at '+[Math.round(x),Math.round(y)]+' of '+[innerWidth,innerHeight]]}})()""")
     if on:
         raise RuntimeError(f"{selector} is under {on}")
-    app.cmd("click", *settings_point(x, y, app))
+    settings_press(app, x, y, selector)
 
 
 def settings_click_found(app, find):
     """Clicks the element the JavaScript expression find returns, once it is there: a menu
     item or a dialog's button, which the page draws a frame after it is asked for."""
+    settings_painted(app)
     expr = f"(()=>{{const e=({find});if(!e)return null;e.scrollIntoView({{block:'nearest',behavior:'instant'}});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()"
     deadline = time.time() + 5
     while (at := settings(app, expr)) is None:
         if time.time() > deadline:
             raise TimeoutError(f"nothing found by {find}")
         time.sleep(0.1)
-    app.cmd("click", *settings_point(*at, app))
+    settings_press(app, *at, find)
 
 
 def remove_in_settings(app, name):

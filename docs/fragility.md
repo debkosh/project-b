@@ -2760,6 +2760,11 @@ the item's partition list before and after the update.
   own. It has words too. The rest of `app` and basics ran past the wait on next-b6.
   Missed as only the parts that had lost a press ran again with the wait, not every part that
   presses a page. Guard: a change to page_click runs the whole of `app` before it is handed over.
+- **And in Settings, 2026-12-25:** a press on an extension's switch in a test VM changed nothing,
+  once in three runs, and the search field kept the keyboard, so it never reached the page. Its
+  presses go another way than page_click and had none of this. It may have come before the first
+  paint, or while the closing menu was still over the switch: the log can't tell. Now they wait
+  for both, and say which one it was.
 
 ## A quit that crashed on a message to an extension that never started, 2026-12-24
 
