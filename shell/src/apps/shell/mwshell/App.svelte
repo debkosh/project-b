@@ -1018,4 +1018,15 @@
     font-family: inherit;
     -webkit-tap-highlight-color: transparent;
   }
+
+  /* A field's caret in the accent, as native Mobile's. */
+  :global(input) {
+    caret-color: var(--accent);
+  }
+
+  /* What is selected in a field: Android's own blue hides the words on it in dark. */
+  :global(input::selection) {
+    background: var(--accent-soft);
+    color: var(--text);
+  }
 </style>
