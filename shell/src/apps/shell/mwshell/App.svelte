@@ -199,6 +199,13 @@
   let findBar = $state();
   // The new tab page, while the shown tab has no page yet.
   let newTabPage = $state();
+  // Back from the switcher, where tabs may have closed, its lists are asked for again.
+  let wasOnTabs = false;
+  $effect(() => {
+    const onTabs = sheet === 'switcher';
+    if (wasOnTabs && !onTabs) untrack(() => newTabPage?.refresh());
+    wasOnTabs = onTabs;
+  });
   const finding = $derived(!!go.find && go.find.tab === go.active);
   // While the phone's soft keyboard is up the bars under the page step aside, so a dialog
   // or a field in the page has the room down to the keyboard; they stay while the shell's

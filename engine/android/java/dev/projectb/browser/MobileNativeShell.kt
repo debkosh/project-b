@@ -166,6 +166,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val newTabPage = NewTab(context, NewTabActions())
     // The new tab whose page was last drawn, so a new one starts at its top folder and asks afresh.
     private var newTabShown = 0L
+    // Whether the switcher was open when last drawn: tabs may have closed in it.
+    private var wasOnTabs = false
     // A new tab left by reopening a closed tab in its place: closed once the reopened one shows.
     private var leaving = 0L
     private val switcher = Switcher(context, SwitcherActions())
@@ -572,7 +574,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             newTabShown = tab.getLong("id")
             newTabPage.reset()
             newTabPage.ask()
-        }
+        } else if (blank && wasOnTabs && !onTabs) newTabPage.ask()
+        wasOnTabs = onTabs
         if (!blank) newTabShown = 0L
         newTabPage.visibility = if (blank) VISIBLE else GONE
         if (blank) newTabPage.show(palette, fit, bookmarks, prefsBookmarksNewTab, downloadNote())
