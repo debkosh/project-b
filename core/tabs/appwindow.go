@@ -20,6 +20,7 @@ func (m *Manager) AddAppWindow(w engine.WindowID, app string) {
 // OpenApp opens the one tab of app window w, in a workspace, at u.
 func (m *Manager) OpenApp(w engine.WindowID, workspace, u string) engine.TabID {
 	id := m.create(w, workspace, false)
+	m.bound(id, u)
 	m.Activate(id)
 	m.loadURL(id, u)
 	return id
