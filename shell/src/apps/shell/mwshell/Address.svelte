@@ -15,11 +15,12 @@
   // the keyboard, or nothing covers it. With nothing typed over a new tab nothing does, as
   // the new tab page is the list; over a page it is the page's own row, with Copy, Share and
   // Edit, and while bookmarksCommandBox is on the bookmarks as one row of tiles. Typing asks
-  // Go for its list: Enter's row first, completed in the field, then up to two open tabs,
-  // then the pages and bookmarks by their visits, the search last, as many rows as fit, five
+  // Go for its list: Enter's row first, the rest of its address drawn after what is typed, then up to two open tabs,
+  // then the pages and bookmarks by their visits, the search last, or second while an
+  // address completes, as many rows as fit, five
   // under three letters. The list lies away from the field towards the page, the first row
-  // next to it: a tap on a row goes there, its ↖ puts it in the field. Enter takes Enter's
-  // row only while the list answers what is typed now, else what was typed. Escape or a
+  // next to it: a tap on a row goes there, its ↖ puts it in the field. Enter opens what the
+  // field shows: the address it completes to, else what is typed. Escape or a
   // press in the page puts the address back. A tap on the page's row, or its Edit, puts the
   // whole address back in the field, the caret at its end. Held at rest the field gives its
   // own sheet (onhold), not the system's selection; a held suggestion gives the link sheet
@@ -27,21 +28,38 @@
   let { tab, top, onedit, onsite, onhold = () => {}, onholdlink = () => {} } = $props();
   let input;
   let editing = $state(false);
-  // What the field shows, and what was typed of it: they differ by the completion, which
-  // shows selected after the caret.
+  // What the field holds, only ever what was typed, and what it held at the last change.
   let text = $state('');
   let typed = '';
-  let inline = '';
+  // The rest of the address that what is typed completes to, and its row. It is drawn after
+  // the caret and never put in the field (docs/ux-guide.md, "Completing an address"): a
+  // phone's keyboard holds what it composes as its own, and deletes a completion it finds in
+  // the field by an old count, letters typed since with it, so that Enter opened another page.
+  let completion = $state('');
+  let completing = null;
+  // The addresses a Backspace has declined, until the field is emptied or left.
+  const declined = new Set();
+  // Whether the caret is at the end with nothing selected, and the room after what is typed.
+  let atEnd = $state(false);
+  let after = $state(0);
+  let layer = $state();
+  let layerWidth = $state(0);
+  let measured = $state();
+  // Too narrow a room shows nothing of the rest, and what doesn't show isn't opened.
+  const drawn = $derived(atEnd && after >= 24 ? completion : '');
+  // What a screen reader is told, once for each address completed.
+  let said = $state('');
   // A delete says the person wants what they typed, so the next answer completes nothing.
   let deleting = false;
-  // Whether the keyboard composes words: it holds what it composes, and a completion in the
-  // field, put in under it or already there when a word begins, is typed over with the word
-  // again, Android 10's Gboard doubling a letter ("llocalhost", "/ttblocked"). Once it has
-  // composed in an edit, the field completes nothing more until the edit ends, and a
-  // completion on show when a word begins goes; a keyboard that types letters as keys
-  // completes as before.
-  let composes = false;
-  let items = $state([]);
+  // Go's answer, and the rows listed from it: Enter's first, and the search second while an
+  // address completes, a tap away.
+  let answer = $state([]);
+  const items = $derived.by(() => {
+    if (!answer[0]?.inline) return answer;
+    if (!drawn) return typedFirst(answer, answers);
+    const search = answer.find((r) => r.kind === 'search');
+    return search ? [answer[0], search, ...answer.slice(1).filter((r) => r !== search)] : answer;
+  });
   // The id of the last suggest sent: only its answer is listed.
   let asked = 0;
   // The text the last suggest was for, and the text the list on screen answers, which the
@@ -148,6 +166,23 @@
 
   $effect(() => onedit(editing));
 
+  $effect(() => {
+    text;
+    layerWidth;
+    after = completion && layer && measured ? layer.clientWidth - measured.offsetWidth : 0;
+  });
+
+  function caret() {
+    atEnd = !!input && input.selectionStart === input.selectionEnd && input.selectionEnd === input.value.length;
+  }
+
+  function complete(rest, row) {
+    completion = rest;
+    completing = rest ? row : null;
+    const whole = rest ? typed + rest : '';
+    if (whole.toLowerCase() !== said.toLowerCase()) said = whole;
+  }
+
   // The room from the field to the keyboard, or to the window's top over a bar at the foot.
   function measure() {
     const r = input?.closest('.address')?.getBoundingClientRect();
@@ -173,19 +208,22 @@
     editing = true;
     text = shownAddress(tab.url);
     typed = '';
-    inline = '';
+    forget();
     blank = true;
-    items = [];
     // After the value is in, so the whole of it is selected.
     queueMicrotask(() => input.select());
   }
 
   function end() {
     editing = false;
-    composes = false;
-    items = [];
     asked = 0;
-    inline = '';
+    forget();
+  }
+
+  function forget() {
+    answer = [];
+    complete('', null);
+    declined.clear();
   }
 
   function ask() {
@@ -194,13 +232,27 @@
     send({ t: 'suggest', id: (asked = nextQuery()), text: typed, kinds, rows: rowsFor(typed) });
   }
 
+  // A letter that is the completion's next one keeps the rest of it on show until Go answers;
+  // a Backspace declines the address, so what is typed can be searched for.
   function oninput(e) {
-    deleting = e?.inputType?.startsWith('delete') ?? false;
-    inline = '';
+    const was = typed;
+    const how = e?.inputType ?? '';
+    // A keyboard ending a word can put the same letters in again.
+    if (text === was && text) return caret();
     typed = text;
+    // A keyboard that composes deletes by putting a shorter word in.
+    deleting = how.startsWith('delete') || (how !== 'insertText' && text.length < was.length && was.startsWith(text));
+    if (completion) {
+      const whole = was + completion;
+      if (deleting && atEnd) declined.add(whole.toLowerCase());
+      const goesOn = text.length > was.length && text.startsWith(was) && whole.toLowerCase().startsWith(text.toLowerCase());
+      complete(goesOn ? whole.slice(text.length) : '', completing);
+    }
+    caret();
     if (text.trim() === '') {
+      if (!text) declined.clear();
       blank = true;
-      items = [];
+      answer = [];
       asked = 0;
       return;
     }
@@ -208,36 +260,23 @@
     ask();
   }
 
-  // showInline puts the completion after what was typed, selected, so the next key replaces
-  // it, Backspace takes it away, and Enter goes where the field shows.
-  async function showInline(rest) {
-    inline = rest;
-    text = typed + rest;
+  // A tap on the rest takes it: it goes into the field, the caret at its end.
+  async function take() {
+    fill(typed + completion);
     await tick();
-    input?.setSelectionRange(typed.length, text.length, 'backward');
+    input.setSelectionRange(text.length, text.length);
   }
 
-  // A key that matches the completion's next letter keeps the rest of it on show, rather than
-  // dropping it until Go answers again.
-  function onbeforeinput(e) {
-    if (!inline || e.inputType !== 'insertText' || !e.data) return;
-    if (input.selectionStart !== typed.length || input.selectionEnd !== text.length) return;
-    if (!inline.toLowerCase().startsWith(e.data.toLowerCase())) return;
-    e.preventDefault();
-    typed += e.data;
-    showInline(inline.slice(e.data.length));
-    ask();
-  }
-
-  // Enter: with nothing typed, the address again; otherwise Enter's row, the first, while
-  // the field shows its completion or the list answers what is typed now; else, as before
-  // any list comes, what was typed, so a fast typist's Enter never opens a row of the list
-  // for an earlier text.
+  // Enter: with nothing typed, the address again; with the rest of an address drawn, that
+  // address; otherwise the first row while the list answers what is typed now; else, as
+  // before any list comes, what was typed, so a fast typist's Enter never opens a row of the
+  // list for an earlier text.
   function enter() {
     if (blank) return go(text);
-    const completes = !!inline && text === typed + inline;
-    const row = completes || answers === typed ? items[0] : undefined;
-    if (row) choose(row);
+    if (drawn && completing) return choose(completing);
+    const row = answers === typed ? items[0] : undefined;
+    // The row of an address that isn't drawn isn't what the field shows.
+    if (row && !(answer[0].inline && row.url === answer[0].url)) choose(row);
     else go(typed);
   }
 
@@ -279,9 +318,8 @@
     input.focus();
     text = shownAddress(tab.url);
     typed = '';
-    inline = '';
+    forget();
     blank = true;
-    items = [];
     asked = 0;
     await tick();
     input.setSelectionRange(text.length, text.length);
@@ -312,24 +350,15 @@
 
   export function suggestions(m) {
     if (m.id !== asked || !editing) return;
-    let list = m.items;
-    const first = list[0];
-    if (first?.inline && deleting) list = typedFirst(list, askedFor);
-    items = list;
+    answer = m.items;
     answers = askedFor;
-    // Completed only while the field holds what was typed with the caret at its end, or with
-    // the completion still selected after it.
-    if (!input) return;
-    const end = input.selectionEnd === text.length;
-    const plain = text === typed && input.selectionStart === input.selectionEnd && end;
-    const still = !!inline && text === typed + inline && input.selectionStart === typed.length && end;
-    if (list[0]?.inline && !composes && (plain || still)) showInline(list[0].inline);
-    else if (still) {
-      inline = '';
-      text = typed;
-    }
+    const rest = answer[0]?.inline ?? '';
+    const completes = rest && !deleting && !declined.has((typed + rest).toLowerCase());
+    complete(completes ? rest : '', answer[0]);
   }
 </script>
+
+<svelte:document onselectionchange={() => editing && caret()} />
 
 <div class="address" class:editing>
   {#if !editing && marked}
@@ -342,14 +371,6 @@
     bind:this={input}
     class:shown={!!parts}
     value={editing ? text : parts ? (siteOnly ? parts.host : shownAddress(tab.url)) : host}
-    {onbeforeinput}
-    oncompositionstart={() => {
-      composes = true;
-      if (inline) {
-        inline = '';
-        text = typed;
-      }
-    }}
     oninput={(e) => {
       text = e.currentTarget.value;
       oninput(e);
@@ -387,6 +408,17 @@
   />
   {#if parts}
     <AddressShown {parts} />
+  {/if}
+  {#if editing && completion}
+    <!-- A screen reader is told below; the field itself holds what was typed. -->
+    <span class="completes" aria-hidden="true" bind:this={layer} bind:clientWidth={layerWidth}
+      ><span class="typed" bind:this={measured}>{text}</span>{#if drawn}<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span
+          class="drawn" onmousedown={(e) => e.preventDefault()} onclick={take}>{drawn}</span
+        >{/if}</span
+    >
+  {/if}
+  {#if editing}
+    <span class="said" aria-live="polite">{said && `Completes to ${said}`}</span>
   {/if}
   </span>
   {#if !editing && tab.popupsBlocked}
@@ -561,6 +593,43 @@
 
   .editing input {
     font-weight: 400;
+  }
+
+  /* The rest of the address that what is typed completes to, over the field: as wide a room
+     as the typed letters take, hidden, then the rest as if selected, cut at the field's edge.
+     The line is the field's own height, or the two parts' letters stand a pixel apart. */
+  .completes {
+    line-height: normal;
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: pre;
+    pointer-events: none;
+  }
+
+  .typed {
+    flex: none;
+    visibility: hidden;
+  }
+
+  .drawn {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: var(--accent-soft);
+    color: var(--text);
+    pointer-events: auto;
+  }
+
+  .said {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   input::placeholder {
