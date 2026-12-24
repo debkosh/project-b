@@ -186,10 +186,12 @@ How it fits together:
   Chromium's words there, "Playing in picture-in-picture", are left out on a phone
   (`ContentClient::GetLocalizedString`): they are untrue by the time anyone sees them.
 - **The app's surface is drawn at the small window's size** then (`shrinkSurface`): on Android 10
-  a strip of the page showed past the window's right and lower edges.
+  a strip of the page showed past the window's right and lower edges, and stayed.
 - **Known and left:** a video its page crops leaves one blank frame as the app is left, and one
   scrolled half out a thin strip of the whole video under the page's picture for about three
   (Android 17, 2026-12-24).
+- **Known on Android 10:** a strip of the page shows under the video at every leave as the window
+  settles, for up to a third of a second. Android 17 has none (2026-12-24).
 - **Seen on Android 10 and not explained:** coming back, the whole page shows squeezed into the
   small window for up to a sixth of a second before it grows (2026-12-24, on an emulator).
 - **What opens on top of our own task** isn't leaving: that is how the share sheet and a permission
