@@ -225,7 +225,15 @@ func TestInstallAsksFirst(t *testing.T) {
 	if p, _ := m["extensions"].(map[string]any)["prompt"].(map[string]any); p["name"] != "Project B test extension" {
 		t.Fatalf("the shell's prompt: %v", m["extensions"])
 	}
-	r.shell(`{"t":"extensionAnswerPrompt","on":true}`)
+	// An answer is for the question it names, and does nothing to another.
+	r.shell(`{"t":"extensionAnswerPrompt","question":7,"on":true}`)
+	r.e.Settle()
+	r.on(func() {
+		if r.m.Prompt() == nil {
+			t.Error("an answer to another question closed this one")
+		}
+	})
+	r.shell(`{"t":"extensionAnswerPrompt","question":1,"on":true}`)
 	r.until("the install", func() bool { return len(r.m.Installed()) == 1 })
 	asking := true
 	r.on(func() { v, asking = r.m.View(), r.m.Prompt() != nil })
