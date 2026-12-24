@@ -151,6 +151,9 @@ Take an item off when it lands or is dropped.
 
 ## Small fixes
 
+- **Relaunch after an update forgets `--user-data-dir`** (seen in the published Dev, 2026-12-24). A
+  copy started with that switch comes back on the default profile, not on its own. A test copy that
+  relaunches so would open the person's own profile.
 - Mobile (native)'s Tabs page has no Search tabs, which the web Mobile shell's has: a search
   button, and with four or more tabs a field, filtering the cards by title or address
   (ux, 2026-12-08). A Notes line.
