@@ -1,10 +1,16 @@
 #include "project_b/engine/extensions/browser/extension_system.h"
 
+#include <set>
+
+#include "base/files/file_path.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
+#include "base/version.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/value_store/value_store_factory_impl.h"
 #include "content/public/browser/browser_context.h"
+#include "extensions/browser/content_verifier/content_verifier.h"
+#include "extensions/browser/content_verifier/content_verifier_delegate.h"
 #include "extensions/browser/extension_prefs_factory.h"
 #include "extensions/browser/extension_registry_factory.h"
 #include "extensions/browser/management_policy.h"
@@ -13,8 +19,38 @@
 #include "extensions/browser/service_worker_manager.h"
 #include "extensions/browser/state_store.h"
 #include "extensions/browser/user_script_manager.h"
+#include "extensions/common/constants.h"
+#include "extensions/common/extension.h"
+#include "url/gurl.h"
 
 namespace project_b {
+
+namespace {
+
+// What a content verifier asks: only the store's key is ever asked of this one.
+class ContentVerifierDelegate : public extensions::ContentVerifierDelegate {
+ public:
+  VerifierSourceType GetVerifierSourceType(
+      const extensions::Extension& extension) override {
+    return VerifierSourceType::NONE;
+  }
+  extensions::ContentVerifierKey GetPublicKey() override {
+    return extensions::kWebstoreSignaturesPublicKey;
+  }
+  GURL GetSignatureFetchUrl(const extensions::ExtensionId& extension_id,
+                            const base::Version& version) override {
+    return GURL();
+  }
+  std::set<base::FilePath> GetBrowserImagePaths(
+      const extensions::Extension* extension) override {
+    return {};
+  }
+  void VerifyFailed(const extensions::ExtensionId& extension_id,
+                    extensions::ContentVerifyJob::FailureReason reason) override {}
+  void Shutdown() override {}
+};
+
+}  // namespace
 
 // The stores exist from the start: the profile's other services take them as they are
 // made, before InitForRegularProfile.
@@ -49,6 +85,8 @@ void ExtensionSystem::InitForRegularProfile(bool extensions_enabled) {
       std::make_unique<extensions::UserScriptManager>(browser_context_);
   quota_service_ = std::make_unique<extensions::QuotaService>();
   app_sorting_ = std::make_unique<extensions::NullAppSorting>();
+  content_verifier_ = base::MakeRefCounted<extensions::ContentVerifier>(
+      browser_context_, std::make_unique<ContentVerifierDelegate>());
 }
 
 // Chrome's own installer service, which we don't have: engine/extensions/browser/
@@ -101,10 +139,12 @@ bool ExtensionSystem::is_ready() const {
   return ready_.is_signaled();
 }
 
-// Nothing checks an installed extension's files against its package while it runs.
-// docs/extensions.md lists this among the checks to discuss.
+// Never started, so nothing checks an installed extension's files against its package while
+// it runs: docs/extensions.md lists this among the checks to discuss. It is here for its key:
+// the installer asks it, with no check for null, about a package that brings the store's
+// signed list of its files.
 extensions::ContentVerifier* ExtensionSystem::content_verifier() {
-  return nullptr;
+  return content_verifier_.get();
 }
 
 // Chromium's own updater calls these two, and it isn't running: Go updates from the
