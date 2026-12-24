@@ -7,7 +7,6 @@ import { vNamesTip } from '@/ui/namesTip.js';
 import { vNarrowPart } from '@/ui/narrowPart.js';
 import SoundBadge from '@/ui/SoundBadge.vue';
 import SoundMark from '@/ui/SoundMark.vue';
-import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
 import { waiting } from './state.js';
 import SiteMark from './SiteMark.vue';
@@ -36,24 +35,18 @@ const activate = (t) => send({ t: 'activateTab', id: t.id });
       :key="p.tab.id"
       v-narrow-part
       class="part"
-      :class="[{ active: p.tab.id === state.active, named: p.named }, dropClass(p.tab.id)]"
+      :class="{ active: p.tab.id === state.active, named: p.named }"
       role="tab"
       tabindex="0"
       :data-tab="p.tab.id"
       :aria-selected="p.tab.id === state.active"
       :aria-label="`${tabLabel(p.tab)}, in a split${soundWords(p.tab)}${waiting(p.tab) ? ', waiting for an answer' : ''}`"
       :title="tabLabel(p.tab)"
-      draggable="true"
       @click="activate(p.tab)"
       @keydown.enter.self="activate(p.tab)"
       @keydown.shift.f10="openMenu('tab', p.tab.id, $event)"
       @auxclick.middle="send({ t: 'closeTab', id: p.tab.id })"
       @contextmenu="openMenu('tab', p.tab.id, $event)"
-      @dragstart="dragStart($event, p.tab.id)"
-      @dragover="dragOver($event, p.tab.id, along)"
-      @dragleave="dragLeave($event, p.tab.id)"
-      @drop="drop"
-      @dragend="dragEnd"
     >
       <span class="icon">
         <img v-if="p.tab.favicon" :src="p.tab.favicon" alt="" width="16" height="16" />
@@ -136,14 +129,6 @@ const activate = (t) => send({ t: 'activateTab', id: t.id });
 .more:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring-inset);
-}
-
-.part.drop-before {
-  box-shadow: -2px 0 0 var(--accent);
-}
-
-.part.drop-after {
-  box-shadow: 2px 0 0 var(--accent);
 }
 
 .icon {

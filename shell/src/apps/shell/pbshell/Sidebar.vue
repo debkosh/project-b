@@ -7,7 +7,6 @@ import { vTabInView } from '@/ui/tabInView.js';
 import { entries, groupLabel, hiddenTabs } from './groups.js';
 import { joined } from './splits.js';
 import SplitRow from './SplitRow.vue';
-import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
 import { named, naming } from './pins.js';
 import { toNewTab, view, waiting, workspaces } from './state.js';
@@ -147,7 +146,7 @@ watch(() => view.sidebar, (on) => on && opened.value++);
         <div
           v-else
           class="row tab"
-          :class="[{ active: r.tab.id === state.active, grouped: r.group, pinned: r.pin }, dropClass(r.tab.id)]"
+          :class="{ active: r.tab.id === state.active, grouped: r.group, pinned: r.pin }"
           :style="r.group ? { '--group': paint(r.group.color) } : inset(r)"
           role="tab"
           :data-tab="r.tab.id"
@@ -159,12 +158,6 @@ watch(() => view.sidebar, (on) => on && opened.value++);
           @keydown.shift.f10="openMenu('tab', r.tab.id, $event)"
           @auxclick.middle="send({ t: 'closeTab', id: r.tab.id })"
           @contextmenu="openMenu('tab', r.tab.id, $event)"
-          draggable="true"
-          @dragstart="dragStart($event, r.tab.id)"
-          @dragover="dragOver($event, r.tab.id, 'y')"
-          @dragleave="dragLeave($event, r.tab.id)"
-          @drop="drop"
-          @dragend="dragEnd"
         >
           <span class="icon">
             <PinMark v-if="r.pin" :pin="r.pin" :tab="r.tab" />
@@ -348,15 +341,6 @@ watch(() => view.sidebar, (on) => on && opened.value++);
 
 .title.muted {
   color: var(--muted);
-}
-
-/* Where a dragged tab would land: a line in the accent on that side of the row. */
-.tab.drop-before {
-  box-shadow: 0 -2px 0 var(--accent);
-}
-
-.tab.drop-after {
-  box-shadow: 0 2px 0 var(--accent);
 }
 
 /* A group's header: its colour, its name, and a chevron that folds it. */

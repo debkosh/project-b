@@ -2,7 +2,7 @@
   import MenuBar from '@/ui/MenuBar.svelte';
   import PasswordOffer from '@/ui/PasswordOffer.svelte';
   import { newTabSuggestions } from '@/ui/newTab.js';
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { activeTab, chooseContextItem, closeContextMenu, connect, contextMenuPoint, drag, focusPage, page, send, setFrame, state as go } from '@/sdk/svelte.svelte.js';
   import CommandBar from './CommandBar.svelte';
   import Menu from './Menu.svelte';
@@ -11,6 +11,7 @@
   import EditDialog from './EditDialog.svelte';
   import TopBar from './TopBar.svelte';
   import * as g from './arshell.svelte.js';
+  import { tabDrag } from '@/ui/tabDrag.js';
   import { copy, newSpace } from './menus.js';
   import { arshellTones, styleOf } from './tokens.js';
 
@@ -79,12 +80,34 @@
   // The tab last made active, so each change of it is seen once.
   let active = 0;
 
+  // While a tab is dragged the Command Bar is out of sight (CommandBar.svelte), and the tabs
+  // it rests on open no bar and close none. Let go, the bar is as it was if the tab it was
+  // over is the active one again, and gone if another is; coming is that tab, until Go has
+  // made it so.
+  let inHand = false;
+  let coming = 0;
+  function letGo(next) {
+    inHand = false;
+    coming = next;
+    if (next !== active) {
+      g.ui.bar = null;
+      if (!next) active = 0;
+    } else if (g.ui.bar) {
+      send({ t: 'focusShell' });
+      bar?.back();
+    }
+    activated();
+  }
+
   // A tab that becomes active with nothing in it opens the Command Bar to say where to go;
   // one with a page has the keyboard from Go, as it changes
   // (docs/windows.md#focus-is-gos-decided-2026-12-04); the first, as the shell is made, as
   // when it reloads, asks for it here. A bar opened on a tab's address goes with the tab,
   // whatever is typed in it: Enter would take another tab there.
   function activated() {
+    if (inHand) return;
+    if (coming && go.active !== coming && go.tabs.some((t) => t.id === coming)) return;
+    coming = 0;
     if (go.active === active) return;
     const made = !active;
     active = go.active;
@@ -176,6 +199,8 @@
     },
     action: (m) => actions[m.id]?.(),
   });
+
+  onMount(() => tabDrag({ gap: g.gap, along: () => 'y', group: 'Folder', lifted: () => (inHand = true), ended: letGo }));
 </script>
 
 <svelte:window

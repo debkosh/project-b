@@ -84,6 +84,110 @@ func TestAVideoStaysUnderWhatAShellDraws(t *testing.T) {
 	r.floats(t, "left from there", 1, true)
 }
 
+// A dragged tab opens those it rests on. None has been left, or come back to, until it is let go.
+func TestNoVideoFloatsWhileATabIsDragged(t *testing.T) {
+	drag := func(r *rig, on bool) { r.shell(fmt.Sprintf(`{"t":"dragTab","on":%v}`, on)) }
+	show := func(r *rig, id engine.TabID) {
+		r.shell(fmt.Sprintf(`{"t":"activateTab","id":%d}`, id))
+		r.lay(id)
+	}
+	for _, c := range []struct {
+		name   string
+		do     func(r *rig)
+		floats bool
+	}{
+		{"rested on another tab", func(r *rig) { drag(r, true); show(r, 2) }, false},
+		{"Escape", func(r *rig) {
+			drag(r, true)
+			show(r, 2)
+			r.shell(`{"t":"activateTab","id":1}`)
+			drag(r, false)
+			r.lay(1)
+		}, false},
+		{"dropped into the page rested on", func(r *rig) {
+			drag(r, true)
+			show(r, 2)
+			r.shell(`{"t":"splitTab","id":1,"with":2,"side":"left"}`)
+			drag(r, false)
+			r.lay(1, 2)
+		}, false},
+		{"another tab is on screen when it ends", func(r *rig) { drag(r, true); show(r, 2); drag(r, false) }, true},
+		{"left the plain way after a drag", func(r *rig) { drag(r, true); drag(r, false); show(r, 2) }, true},
+		// The layout that shows tab 2 is the one after the drop.
+		{"left at the drop itself", func(r *rig) {
+			drag(r, true)
+			r.shell(`{"t":"activateTab","id":2}`)
+			drag(r, false)
+			r.floats(t, "before the layout", 1, false)
+			r.lay(2)
+		}, true},
+		{"the shell starts anew with a tab in hand", func(r *rig) { drag(r, true); show(r, 2); r.shell(`{"t":"ready"}`) }, true},
+	} {
+		r := playing(t)
+		c.do(r)
+		r.e.Settle()
+		r.floats(t, c.name, 1, c.floats)
+	}
+}
+
+// Escape from a playing tab only rested on: the layout still shows it when the drag ends, and
+// a change to a tab makes Go look before the next one comes.
+func TestAVideoRestedOnDoesNotFloatAfterEscape(t *testing.T) {
+	r := playing(t)
+	r.shell(`{"t":"activateTab","id":2}`)
+	r.lay(2)
+	r.shell(`{"t":"activateTab","id":1}`)
+	r.lay(1)
+	r.shell(`{"t":"muteTab","id":1,"on":true}`)
+	r.shell(`{"t":"activateTab","id":2}`)
+	r.lay(2)
+	r.shell(`{"t":"muteTab","id":1,"on":false}`)
+	r.floats(t, "unmuted behind", 1, false)
+	r.shell(`{"t":"dragTab","on":true}`)
+	r.shell(`{"t":"activateTab","id":1}`)
+	r.lay(1)
+	r.shell(`{"t":"activateTab","id":2}`)
+	r.shell(`{"t":"dragTab","on":false}`)
+	r.shell(`{"t":"createGroup","ids":[2],"name":"g"}`)
+	r.lay(2)
+	r.floats(t, "Escape", 1, false)
+}
+
+// A video already floating keeps its window while its tab is rested on.
+func TestAFloatingVideoStaysWhileItsTabIsRestedOn(t *testing.T) {
+	r := playing(t)
+	r.shell(`{"t":"activateTab","id":2}`)
+	r.lay(2)
+	r.shell(`{"t":"dragTab","on":true}`)
+	r.shell(`{"t":"activateTab","id":1}`)
+	r.lay(1)
+	r.floats(t, "rested on", 1, true)
+	r.shell(`{"t":"activateTab","id":2}`)
+	r.shell(`{"t":"dragTab","on":false}`)
+	r.lay(2)
+	r.floats(t, "Escape", 1, true)
+}
+
+// A window that closes with a tab in hand ends the drag.
+func TestADragEndsWithItsWindow(t *testing.T) {
+	r := playing(t)
+	r.shell(`{"t":"newTab"}`)
+	r.waitFor(isTabs(3))
+	r.shell(`{"t":"activateTab","id":3}`)
+	r.e.Fire(1, 0, "menu", "tab.moveToNewWindow")
+	r.shell(`{"t":"activateTab","id":1}`)
+	r.lay(1)
+	r.floats(t, "back", 1, false)
+	r.e.Post(func() { r.a.Shell.Handle(2, []byte(`{"t":"dragTab","on":true}`)) })
+	r.shell(`{"t":"activateTab","id":2}`)
+	r.lay(2)
+	r.floats(t, "dragged in the other window", 1, false)
+	r.e.Post(func() { r.a.WindowClosed(2) })
+	r.e.Settle()
+	r.shell(`{"t":"createGroup","ids":[2],"name":"g"}`)
+	r.floats(t, "the other window closed", 1, true)
+}
+
 func TestAVideoStaysWhenItsTabMovesWindow(t *testing.T) {
 	r := playing(t)
 	r.e.Fire(1, 0, "menu", "tab.moveToNewWindow")

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, watchEffect } from 'vue';
+import { computed, onMounted, onUnmounted, watchEffect } from 'vue';
 import AppBar from './AppBar.vue';
 import BookmarkBar from './BookmarkBar.vue';
 import MenuBar from '@/ui/MenuBar.vue';
@@ -13,6 +13,8 @@ import TabStrip from './TabStrip.vue';
 import TopBar from './TopBar.vue';
 import { setFrame, state } from '@/sdk/vue.js';
 import { askTranslate, tabsOnTop } from './state.js';
+import { gap } from './splits.js';
+import { tabDrag } from '@/ui/tabDrag.js';
 
 // Every layout shows the same tabs from the same state; only where they sit differs.
 
@@ -27,6 +29,9 @@ const pageFull = computed(() => state.pageFullScreen !== 0 && state.pageFullScre
 // (docs/web-apps.md).
 const whole = computed(() => pageFull.value || !!state.webApp);
 watchEffect(() => setFrame(whole.value ? 0 : 4));
+let endDrag = null;
+onMounted(() => (endDrag = tabDrag({ gap, along: (list) => (list.closest('.strip') ? 'x' : 'y'), group: 'Group' })));
+onUnmounted(() => endDrag());
 // The welcome of a first start has the window to itself but for the frame's band, which
 // takes its colour as it is picked, and a strip across the top to move the window by,
 // over the page's top, which it keeps clear (docs/onboarding.md).

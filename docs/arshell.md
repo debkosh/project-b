@@ -88,6 +88,6 @@ It uses what Go already gives every shell: the workspace messages (`createWorksp
 ## Left out, on purpose
 
 Archive, auto-archive, Clear, Peek, the little window, a gradient or grain, 12px radii,
-pinned tabs that reset to their address, the media card, and dragging (between Spaces,
-onto folders, to reorder or to split: parked in `todo.md`). The sidebar hidden is a slim
-bar on top, not a sidebar that slides in on hover.
+pinned tabs that reset to their address, the media card, and dragging between Spaces and of
+pinned tabs (`split-view.md`). The sidebar hidden is a slim bar on top, not a sidebar that
+slides in on hover.

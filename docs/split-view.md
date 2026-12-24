@@ -2,7 +2,8 @@
 
 Status, 2026-12-23: Go's model, its messages and the session are built, and Curve and Standard
 draw splits from it (`shell/src/sdk/splits.js`), each split one row in their lists of tabs. The
-engine's resize is written, not yet run. The handle on a page is written; the drag is not built.
+engine's resize is written, not yet run. The handle on a page and the drag are written, but for drops on
+a Space, pins and their folders.
 
 The owner, 2026-12-23: "We should be able to drag a tab into another to plit it.. in standard
 and curve both... Can since we can easily support multiple splits we should do that too".
@@ -87,14 +88,14 @@ the shell. So dragging moves to pointer events. To check in a spike, on Mac and 
 
 ## Dragging
 
-One drag for both shells: `shell/src/sdk`, on a library, with each shell drawing its marks.
+One drag for both shells, `shell/src/ui/tabDrag.js`, marks and all, on pointer events.
 
-**Library: `@dnd-kit/dom` 0.5.4** (MIT, updated 2026-12-18), with its Vue and Svelte adapters.
-It is pointer based, works from the keyboard, and handles several lists. It is before 1.0, so
-the version is pinned. A spike checks it under our pages' strict content policy. The others:
-
-- `@atlaskit/pragmatic-drag-and-drop`: well kept, but on the browser's own drag and drop.
-- `sortablejs`, `svelte-dnd-action`: sorting lists; no drop onto the sides of a page.
+**No library.** `@dnd-kit/dom` 0.5.4 (MIT) was the pick, and read against what is needed it
+doesn't fit: it holds the pointer by the row pressed, which goes as a rested tab opens and the
+list is drawn anew; its picture in hand, marks, announcements and collisions would all be turned
+off for ours; and at 95 KB it would have to load on the first drag. What was left of it was
+scrolling a list at its ends. `@atlaskit/pragmatic-drag-and-drop` is on the browser's own drag
+and drop, and `sortablejs` and `svelte-dnd-action` only sort lists.
 
 **The flow** is the owner's, 2026-12-23: "We need to support drag into the page only... They
 drap hover over a tab and that makes that tab active then they drop inside the page where we
@@ -104,7 +105,9 @@ its own. Cancelled, or with a drop that does nothing, the tab active before is a
 
 He agreed the pictures the same day ("Yes a is good"): one row a split in the list, with a small
 drawing of how it lies. The left and right boxes are 30% of a pane's width, above and below share
-the middle; a side is offered only where both halves keep 240 by 160. The active page has the
+the middle; a side is offered only where both halves keep 240 by 160. They are outlines on one
+veil over the page, and under the pointer there is only the half the tab takes, the words beside the
+tab saying which (ux, 2026-12-24). The active page has the
 accent ring, no title bars.
 
 **What a drop does**
@@ -128,11 +131,6 @@ Workspaces that share their storage, as those brought from one Arc profile do, a
 the tab moves as it is, with no reload. Go decides when the drop arrives (`Workspaces.StorageOf`),
 and the shell's tab in hand says "Reopen in Work" only where the target's `sharesWith` doesn't
 list the tab's workspace. Both come with the branch `arc-import`.
-
-The drag library loads on the first drag, not at the start: it is 95 KB of script. The first drag
-must not be lost or late for it, so a test holds the library back and checks that a drag begun
-meanwhile still picks the tab up where the pointer is by then, and that one let go before it
-arrives does nothing.
 
 Pins and their folders drag with the same code. A drop sends `movePin` {pin, folder, before}, or
 `pinTab` {id, folder, before} for an open tab dropped among the pins; Go refuses what can't be.
@@ -160,8 +158,8 @@ then the upper, then the left. The end the page is at isn't offered. The page st
 ## Order of work
 
 1. Go's model, its messages, the session and tests. Done.
-2. The engine's live resize on Mac and Linux, and the drag spike.
-3. Curve moves to Go's splits, with nothing new to see.
-4. Once the look is agreed: splits in Standard, then dragging in both.
+2. The engine's live resize on Mac and Linux. Done.
+3. Curve on Go's splits, splits in Standard, and dragging tabs into a page in both. Done.
+4. Dragging pinned tabs and their folders, then onto another Space.
 
 Android's panes, Terminal's move and dragging into another window come after, if wanted.

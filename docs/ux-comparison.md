@@ -107,7 +107,7 @@ and clearing cookies at quit wait on the engine ([todo.md](todo.md)).
 Standard's side list is close to Edge's vertical tabs: favicon, title, close on the active
 row, New Tab with ⌘T. Arc adds pinned favourites above and folders. Groups, pinning, a tab's
 menu and dragging are in Standard since 0.2.60's gaps were written (`TabStrip.vue`,
-`Sidebar.vue`, `TabMenu.vue`, `drag.js`). On the phone the switcher is a two-column grid as
+`Sidebar.vue`, `TabMenu.vue`, `ui/tabDrag.js`). On the phone the switcher is a two-column grid as
 in the others, but without page pictures (item 10).
 
 ### The address bar

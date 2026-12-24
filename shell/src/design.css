@@ -602,6 +602,152 @@ input[type='checkbox'] {
   color: var(--icon, var(--muted));
 }
 
+/* A tab being dragged (ui/tabDrag.js): what it draws lies over everything and takes no
+   pointer. The tab in hand, with what letting go does. */
+.tab-drag {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.tab-drag > *,
+.tab-veil,
+.tab-box {
+  position: fixed;
+  box-sizing: border-box;
+}
+
+.tab-drag [hidden] {
+  display: none;
+}
+
+[data-tab-drag],
+[data-tab-drag] * {
+  cursor: grabbing !important;
+}
+
+[data-dragged] {
+  opacity: 0.45;
+}
+
+.tab-hand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 320px;
+  height: 32px;
+  padding: 0 12px 0 9px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tab-hand img,
+.tab-hand svg {
+  flex: none;
+}
+
+.tab-hand .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-hand .say {
+  flex: none;
+  padding-left: 9px;
+  border-left: 1px solid var(--line);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tab-hand .say:empty {
+  display: none;
+}
+
+/* Where it goes in the list: a line with a dot at its start, a ring round a folder. */
+.tab-line {
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.tab-line::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--bar);
+}
+
+.tab-ring {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* The rest on a tab before it opens: nothing at first, then a bar that fills. */
+.tab-rest {
+  border-radius: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: tab-rest 450ms linear 150ms forwards;
+}
+
+@keyframes tab-rest {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* The boxes over a page, outlines on one veil the page is seen through; under the pointer
+   there is only the half the tab takes. */
+.tab-veil {
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+}
+
+.tab-box {
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  border-radius: 8px;
+  color: var(--accent);
+}
+
+.tab-veil.far,
+.tab-box.far {
+  opacity: 0.62;
+}
+
+.tab-box.hot {
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 32%, color-mix(in srgb, var(--surface) 94%, transparent));
+}
+
+.tab-box svg {
+  width: 28px;
+  height: 28px;
+}
+
+.tab-box .page {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.tab-box .half {
+  fill: currentColor;
+}
+
 /* Words for a screen reader alone (ui/say.js). */
 .ui-said {
   position: fixed;
