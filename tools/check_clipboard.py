@@ -11,11 +11,13 @@ goes back on it after. Start it through on_screen.py:
 PB_BIN picks another binary.
 """
 
+import http.server
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -29,8 +31,14 @@ def clipboard_checks():
     drive.focus_bar(app)
     app.cmd("type", "copied text")
     app.wait(f"{VALUE}==='copied text'")
+    subprocess.run(["pbcopy"], input=b"")
     app.cmd("key", "cmd+a")
     app.cmd("key", "cmd+c")
+    # The copy is the renderer's to make: emptied before it, the field gave nothing to copy, on
+    # a first start above all (2026-12-25).
+    end = time.time() + 5
+    while subprocess.run(["pbpaste"], capture_output=True).stdout != b"copied text" and time.time() < end:
+        time.sleep(0.05)
     app.js(f"{INPUT}.value=''")
     app.cmd("key", "cmd+v")
     try:
@@ -65,11 +73,67 @@ def arshell_copy_checks():
         app.close()
 
 
+def page_paste_checks():
+    """Pasting in a page: by the keys, and by the page's menu, however long it was open; and a page's
+    own script can't read the clipboard."""
+    class Site(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b"""<!doctype html><title>Paste</title><textarea id=box style='display:block;width:300px;height:120px'></textarea><button id=read style='display:block;width:300px;height:60px'>Read</button><p>words</p>
+<script>window.read=()=>navigator.clipboard.readText().then(t=>window.got=t,e=>window.got=e.name);document.getElementById('read').onclick=read</script>"""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    site = f"http://127.0.0.1:{server.server_port}/"
+    app = drive.App(tempfile.mkdtemp(prefix="pb-profile-"))
+    box = "document.getElementById('box').value"
+    menu = "[...document.querySelectorAll('[role=menu] [role^=menuitem]')]"
+
+    def pasted(want):
+        try:
+            return app.wait(f"{box}==={json.dumps(want)}", 5, page=True) and None
+        except TimeoutError:
+            return repr(app.js(box, page=True))
+
+    try:
+        app.js(f"chrome.send('shell', [{json.dumps(json.dumps({'t': 'navigate', 'text': site}))}]), 1")
+        drive.loaded(app, site)
+        subprocess.run(["pbcopy"], input=b"by the keys")
+        drive.page_click(app, "#box")
+        app.cmd("key", "cmd+v")
+        said = pasted("by the keys")
+        check("Cmd+V pastes in a page", said is None, said)
+        for name, text, wait in (("Paste in a page's menu pastes", "by the menu", 0), ("and after the menu was open for 7 seconds", "by a slow hand", 7)):
+            subprocess.run(["pbcopy"], input=text.encode())
+            app.js(f"{box}='';0", page=True)
+            drive.page_click(app, "#box", "rightclick")
+            app.wait(f"{menu}.length>0", 10)
+            time.sleep(wait)
+            app.wait(f"(e=>e&&(e.click(),1))({menu}.find(e=>e.textContent.trim().startsWith('Paste')))", 5)
+            said = pasted(text)
+            check(name, said is None, said)
+            app.wait(f"{menu}.length===0", 5)  # A press while it closes is the menu's.
+        drive.page_click(app, "#read")
+        app.wait("!!window.got", 10, page=True)
+        got = app.js("window.got", page=True)
+        check("a page's script can't read the clipboard, after a press either", got == "NotAllowedError", got)
+        app.close()
+    finally:
+        server.shutdown()
+
+
 if __name__ == "__main__":
     os.makedirs(drive.OUT, exist_ok=True)
     # The clipboard is the person's at this Mac: what they had copied goes back after.
     theirs = subprocess.run(["pbpaste"], capture_output=True).stdout
     try:
-        drive.run_parts([clipboard_checks, arshell_copy_checks])
+        drive.run_parts([clipboard_checks, page_paste_checks, arshell_copy_checks])
     finally:
         subprocess.run(["pbcopy"], input=theirs)

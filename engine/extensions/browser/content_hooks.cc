@@ -2,6 +2,8 @@
 // does (chrome/browser/extensions/chrome_content_browser_client_extensions_part.cc),
 // for one profile with no guests, apps or policy.
 
+#include <algorithm>
+
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "content/public/browser/browser_context.h"
@@ -21,15 +23,20 @@
 #include "extensions/browser/extensions_browser_client.h"
 #include "extensions/browser/process_map.h"
 #include "extensions/browser/renderer_startup_helper.h"
+#include "extensions/browser/script_injection_tracker.h"
 #include "extensions/browser/service_worker/service_worker_host.h"
 #include "extensions/browser/url_loader_factory_manager.h"
 #include "extensions/common/constants.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/extension_set.h"
 #include "extensions/common/manifest_handlers/sandboxed_page_info.h"
+#include "extensions/common/mojom/api_permission_id.mojom.h"
 #include "extensions/common/mojom/event_router.mojom.h"
 #include "extensions/common/mojom/frame.mojom.h"
 #include "extensions/common/mojom/renderer_host.mojom.h"
 #include "extensions/common/mojom/service_worker_host.mojom.h"
 #include "extensions/common/mojom/web_request_host.mojom.h"
+#include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/switches.h"
 #include "project_b/engine/browser/content_browser_client.h"
 #include "project_b/engine/common/extensions_on.h"
@@ -394,6 +401,37 @@ bool ExtensionsContentBrowserClient::AllowWorkerWriteToClipboard(
 bool ExtensionsContentBrowserClient::IsClipboardAllowedForServiceWorker(
     const url::Origin& origin) {
   return origin.scheme() == extensions::kExtensionScheme;
+}
+
+// An extension's own page may with clipboardRead, and so may a frame whose process has run a
+// content script of one that has it.
+bool ExtensionsContentBrowserClient::IsClipboardPasteAllowed(
+    content::RenderFrameHost* frame) {
+  if (ContentBrowserClient::IsClipboardPasteAllowed(frame)) {
+    return true;
+  }
+  content::BrowserContext* browser_context = frame->GetBrowserContext();
+  if (!HasExtensions(browser_context)) {
+    return false;
+  }
+  const extensions::ExtensionSet& enabled =
+      extensions::ExtensionRegistry::Get(browser_context)->enabled_extensions();
+  const auto may = [&](const std::string& id) {
+    const extensions::Extension* extension = enabled.GetByID(id);
+    return extension &&
+           extension->permissions_data()->HasAPIPermission(
+               extensions::mojom::APIPermissionID::kClipboardRead);
+  };
+  const url::Origin& top = frame->GetMainFrame()->GetLastCommittedOrigin();
+  if (top.scheme() == extensions::kExtensionScheme) {
+    return may(top.host()) &&
+           extensions::ProcessMap::Get(browser_context)
+               ->Contains(top.host(), frame->GetProcess()->GetID());
+  }
+  return std::ranges::any_of(
+      extensions::ScriptInjectionTracker::
+          GetExtensionsThatRanContentScriptsInProcess(*frame->GetProcess()),
+      may);
 }
 
 }  // namespace project_b
