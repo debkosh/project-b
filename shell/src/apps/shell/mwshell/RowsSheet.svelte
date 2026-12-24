@@ -2,6 +2,7 @@
   import { pushEscape } from '@/ui/escape.js';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
+  import { over } from './over.js';
 
   // A held thing's sheet that is not a page's: its name on top, then its rows, each acting
   // and closing the sheet. A row with ask asks first, in a small dialog over the sheet
@@ -37,8 +38,7 @@
     onclose();
   }
 
-  function modal(dialog) {
-    dialog.showModal();
+  function escapes() {
     return { destroy: pushEscape(() => (asking = null)) };
   }
 </script>
@@ -76,7 +76,7 @@
 </Sheet>
 
 {#if asking}
-  <dialog use:modal aria-label={asking.label} oncancel={(e) => { e.preventDefault(); asking = null; }}>
+  <dialog use:over use:escapes aria-label={asking.label} oncancel={(e) => { e.preventDefault(); asking = null; }}>
     <h2>{asking.ask.title}</h2>
     <div class="ask">
       <button class="text-button" onclick={() => (asking = null)}>Cancel</button>
@@ -229,6 +229,7 @@
   }
 
   dialog {
+    outline: none;
     width: min(320px, calc(100% - 32px));
     padding: 20px;
     border: 1px solid var(--line);
