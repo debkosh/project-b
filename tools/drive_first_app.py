@@ -2340,11 +2340,12 @@ def tab_strip_checks():
     check("thirty tabs on top are more than fit, and the active one, just opened, is whole in view", whole(selected) and app.js(f"{tabs}.scrollLeft") > 0, app.js(f"{tabs}.scrollLeft"))
     # Near New Tab's bottom, not its middle: macOS leaves a 26-point square at each top corner
     # of the window out of what it drags by itself, and with this many tabs the empty strip is
-    # mostly under it. A press there moves the window all the same, by the frame.
-    end = lambda: app.js("(()=>{const n=document.querySelector('.strip .new-tab').getBoundingClientRect();return [n.right,innerWidth,n.bottom-4]})()")
-    right, width, y = end()
-    empty_x = (right + width) / 2
-    check("New Tab is in the window, with empty strip after it", right < width - 8, (right, width))
+    # mostly under it. A press there moves the window all the same, by the frame. On Linux the
+    # window's own buttons end the strip, so the empty part ends where they start.
+    end = lambda: app.js("(()=>{const n=document.querySelector('.strip .new-tab').getBoundingClientRect(),b=document.querySelector('.strip .window-buttons');return [n.right,b?b.getBoundingClientRect().left:innerWidth,n.bottom-4]})()")
+    right, empty_end, y = end()
+    empty_x = (right + empty_end) / 2
+    check("New Tab is in the window, with empty strip after it", right < empty_end - 4, (right, empty_end))
     # The regions reach the window a frame after the shell draws.
     time.sleep(0.3)
     check("the empty strip after New Tab is the frame's", app.cmd("hit", empty_x, y) == "frame", app.cmd("hit", empty_x, y))
