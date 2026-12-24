@@ -340,8 +340,14 @@ class FaviconView(context: Context, private val palette: Palette, private val si
     private var letter = ""
     private var host = ""
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private var sound = ""
+
+    /** The colour behind the tab's sound badge, as the web shells' SoundBadge, or none: a
+     * picture on the icon's corner, 6dp past it, so what holds the icon mustn't clip it. */
+    var badge: Int? = null
 
     fun set(tab: JSONObject) {
+        sound = soundOf(tab)
         bitmap = Favicons.of(tab.optString("favicon"))
         host = hostOf(tab.optString("url")).lowercase()
         // The site's letter, as the web shells' tiles: not the title's, which is the same
@@ -352,6 +358,17 @@ class FaviconView(context: Context, private val palette: Palette, private val si
     }
 
     override fun onDraw(canvas: Canvas) {
+        drawSite(canvas)
+        val behind = badge ?: return
+        if (sound.isEmpty()) return
+        val right = (width + dpf(sizeDp)) / 2 + dpf(6)
+        val bottom = (height + dpf(sizeDp)) / 2 + dpf(5)
+        paint.color = behind
+        canvas.drawRoundRect(right - dpf(13), bottom - dpf(13), right, bottom, dpf(4), dpf(4), paint)
+        Icons.draw(canvas, sound, palette.text, dpf(12), right - dpf(6.5f), bottom - dpf(6.5f), weight = 2.7f)
+    }
+
+    private fun drawSite(canvas: Canvas) {
         val s = dpf(sizeDp)
         val l = (width - s) / 2
         val t = (height - s) / 2
@@ -447,6 +464,40 @@ object Favicons {
         val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
         cache.put(url, b)
         return b
+    }
+}
+
+/** What a tab's sound mark says, as the SDK's soundOf: "muted" while the tab is muted, playing
+ * or not, "sound" while its page plays, "" for no mark. */
+fun soundOf(tab: JSONObject): String = if (tab.optBoolean("muted")) "muted" else if (tab.optBoolean("audible")) "sound" else ""
+
+/** A tab shown by its icon with a sound badge, to a screen reader: its name, then its sound. */
+fun withSound(name: String, tab: JSONObject): String = when (soundOf(tab)) {
+    "muted" -> "$name, muted"
+    "sound" -> "$name, playing sound"
+    else -> name
+}
+
+/** A tab's sound mark, a button that mutes it or unmutes it (docs/popout-video.md). On a card,
+ * a 32dp disc of the surface in its 48dp, raised a little over the picture; in a row, the icon alone. */
+class SoundButton(context: Context, palette: Palette, tab: JSONObject, private val raised: Boolean, onPress: () -> Unit) :
+    IconButton(context, soundOf(tab), (if (tab.optBoolean("muted")) "Unmute " else "Mute ") + tabLabel(tab)) {
+    private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = palette.surface
+        setShadowLayer(dpf(4), 0f, dpf(1), Palette.alpha(Color.BLACK, 0.35f))
+    }
+
+    init {
+        ink = if (raised) palette.text else palette.icon
+        press = palette.press
+        iconSize = 18f
+        if (raised) ring = 16f
+        setOnClickListener { onPress() }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (raised) canvas.drawCircle(width / 2f, height / 2f, dpf(16), disc)
+        super.onDraw(canvas)
     }
 }
 
