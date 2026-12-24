@@ -464,12 +464,12 @@ func TestSnapshotCarriesTheWindowControls(t *testing.T) {
 	if m["cornerRadius"] != mockengine.CornerRadius {
 		t.Fatalf("cornerRadius = %v", m["cornerRadius"])
 	}
-	// The window starts in the brand colour.
-	if l := r.e.Layout(1); m["windowColor"] != tones.Brand || l.FrameColor != tones.Frame(tones.Brand, false) || l.FrameDark != tones.Frame(tones.Brand, true) {
+	// The accent starts as the brand colour, and the window is our grey.
+	if l := r.e.Layout(1); m["windowColor"] != tones.Brand || l.FrameColor != tones.Neutral(false)["--frame"] || l.FrameDark != tones.Neutral(true)["--frame"] {
 		t.Fatalf("frame colour: shell %v, engine %v and %v", m["windowColor"], l.FrameColor, l.FrameDark)
 	}
 	// Our pages' background goes with it, for the engine to show until a page of ours draws.
-	if l := r.e.Layout(1); l.PageColor != tones.For(tones.Brand, false)["--bar"] || l.PageDark != tones.For(tones.Brand, true)["--bar"] {
+	if l := r.e.Layout(1); l.PageColor != tones.Neutral(false)["--bar"] || l.PageDark != tones.Neutral(true)["--bar"] {
 		t.Fatalf("page colour: engine %v and %v", l.PageColor, l.PageDark)
 	}
 
@@ -579,15 +579,16 @@ func TestTheSettingsPageReadsAndSetsTheSettings(t *testing.T) {
 	}
 }
 
-// The frame colour is a pref: setting it from the settings page repaints the window and
-// tells the shell, together, and it survives a restart.
-func TestTheFrameColorChangesTheWindowAndTheShellLive(t *testing.T) {
+// The accent is a pref: setting it from the settings page tells the shell, and it survives a
+// restart. The window stays our grey.
+func TestTheAccentChangesTheShellLive(t *testing.T) {
 	dir := t.TempDir()
 	r := start(t, dir)
 	r.openSettings()
 	r.settings(`{"t":"setFrameColor","text":"#3470d0"}`)
 	r.waitFor(func(m map[string]any) bool { return m["t"] == "windowColor" && m["windowColor"] == "#3470d0" })
-	if r.e.Layout(1).FrameColor != "#3470d0" {
+	grey := tones.Neutral(false)["--frame"]
+	if r.e.Layout(1).FrameColor != grey {
 		t.Fatalf("window = %v", r.e.Layout(1).FrameColor)
 	}
 	r.stop()
@@ -596,7 +597,7 @@ func TestTheFrameColorChangesTheWindowAndTheShellLive(t *testing.T) {
 	defer r.stop()
 	r.shell(`{"t":"ready"}`)
 	m := r.waitFor(func(m map[string]any) bool { return m["t"] == "snapshot" })
-	if m["windowColor"] != "#3470d0" || r.e.Layout(1).FrameColor != "#3470d0" || r.e.ShownColor() != "#3470d0" {
+	if m["windowColor"] != "#3470d0" || r.e.Layout(1).FrameColor != grey || r.e.ShownColor() != grey {
 		t.Fatalf("after restart: shell %v, window %v, shown %v", m["windowColor"], r.e.Layout(1).FrameColor, r.e.ShownColor())
 	}
 }
@@ -2168,8 +2169,8 @@ func TestTheShellMovesATab(t *testing.T) {
 	}
 }
 
-// A shell may set any of Go's prefs by name, with the setters' own checks: the frame colour
-// changes the window and reaches every window as windowColor and in prefs; a value Go
+// A shell may set any of Go's prefs by name, with the setters' own checks: the accent
+// reaches every window as windowColor and in prefs; a value Go
 // refuses, or a name that isn't a pref, changes nothing. The snapshot carries the prefs.
 func TestAShellSetsGoPrefsByName(t *testing.T) {
 	dir := t.TempDir()
@@ -2186,8 +2187,8 @@ func TestAShellSetsGoPrefsByName(t *testing.T) {
 		t.Fatalf("prefs after setPref: %v", p)
 	}
 	r.flushPrefs()
-	if prefs.New(dir).FrameColor() != "#d03434" || r.e.Layout(1).FrameColor != "#d03434" {
-		t.Fatal("the frame colour wasn't kept, or the window isn't painted with it")
+	if prefs.New(dir).FrameColor() != "#d03434" {
+		t.Fatal("the accent wasn't kept")
 	}
 	r.shell(`{"t":"setPref","name":"theme","value":"dark"}`)
 	r.waitFor(func(m map[string]any) bool { return m["t"] == "theme" && m["theme"] == "dark" })
@@ -2201,8 +2202,8 @@ func TestAShellSetsGoPrefsByName(t *testing.T) {
 	}
 }
 
-// The shells paint with Go's tones (docs/native-shell.md): both palettes of the frame
-// colour come in the snapshot and again with each new colour, and each workspace has its
+// The shells paint with Go's tones (docs/native-shell.md): both palettes of the accent
+// come in the snapshot and again with each new colour, and each workspace has its
 // colour's, for a shell that paints with it.
 func TestTheTonesComeWithTheFrameColour(t *testing.T) {
 	r := start(t, t.TempDir())

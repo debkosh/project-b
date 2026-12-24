@@ -59,11 +59,8 @@ func TestTheStartThatMadeTheProfileOpensTheWelcomeOverTheWholeWindow(t *testing.
 		t.Fatalf("the Protection step's switches: %s", p)
 	}
 	say(`{"t":"setPref","name":"frameColor","value":"#5b7fd6"}`)
-	if m := next(t, got, "tones"); m["tones"].(map[string]any)["light"].(map[string]any)["--frame"] != "#5b7fd6" {
+	if m := next(t, got, "tones"); m["tones"].(map[string]any)["light"].(map[string]any)["--accent-fill"] != "#5b7fd6" {
 		t.Fatalf("tones = %v", m["tones"])
-	}
-	if l := r.e.Layout(1); l.FrameColor != "#5b7fd6" {
-		t.Fatalf("the window paints %s", l.FrameColor)
 	}
 	say(`{"t":"done"}`)
 	r.waitFor(func(m map[string]any) bool { return m["t"] == "welcome" && m["welcome"] == float64(0) })

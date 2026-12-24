@@ -1,8 +1,8 @@
 // The colours our pages make up for an item, a site's letter tile or a bookmark folder's,
 // from gulal (docs/colour-util.md): the same colour for the same text every time, made to
-// sit with the theme the user picked. gulal takes the scheme, the background the colour
-// sits on and the accent it lives beside; ours are light or dark as painted, the tones'
-// --bar or --surface, and the frame colour, left out for None so None's colours are quiet.
+// sit with our light and dark. gulal takes the scheme, the background the colour sits on and
+// the accent it lives beside; ours are light or dark as painted, the tones' --bar or
+// --surface, and our grey frame, so they are quieter than the accent the user picked.
 //
 // paintTheme (theme.js) hands each painted palette here; the environments are made again
 // then, and tints tells every mark to draw again. It has no framework in it: tints is a
@@ -15,7 +15,6 @@ import { hostName } from '@/names.js';
 // its letters reach for, by both.
 let palette = null;
 let dark = false;
-let none = false;
 const envs = new Map();
 // Each site's tile, made once a palette, by host, background and size class: gulal's contrast
 // search is milliseconds a tile, and a phone's switcher and new tab draw hundreds of them.
@@ -28,14 +27,13 @@ const listeners = new Set();
 // tones again with other news, and every tile drawing again cost a phone's shell 200 ms.
 let made = '';
 
-// retint takes the palette just painted, light or dark, and whether the frame is None.
-export function retint(p, isDark, isNone) {
-  const from = [isDark, isNone, p?.['--bar'], p?.['--surface'], p?.['--frame'], p?.['--danger']].join(' ');
+// retint takes the palette just painted, and whether it is dark.
+export function retint(p, isDark) {
+  const from = [isDark, p?.['--bar'], p?.['--surface'], p?.['--frame'], p?.['--danger']].join(' ');
   if (from === made) return;
   made = from;
   palette = p;
   dark = isDark;
-  none = isNone;
   envs.clear();
   tiles.clear();
   version++;
@@ -59,7 +57,7 @@ function on(where, text) {
   let g = envs.get(k);
   if (!g) {
     const background = palette?.['--' + where];
-    const accent = none ? undefined : palette?.['--frame'];
+    const accent = palette?.['--frame'];
     // Away from --danger, so nothing made up reads as an error (docs/design-system.md).
     const avoid = hex(palette?.['--danger']) ? [palette['--danger']] : undefined;
     g = env({ scheme: dark ? 'dark' : 'light', background: hex(background), accent: hex(accent), text, avoid });

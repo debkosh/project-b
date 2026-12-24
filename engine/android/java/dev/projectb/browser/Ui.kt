@@ -60,6 +60,7 @@ class Palette(json: JSONObject?, hueList: org.json.JSONArray? = null, dark: Bool
     val line get() = this["--line"]
     val press get() = this["--press"]
     val accent get() = this["--accent"]
+    val accentFill get() = this["--accent-fill"]
     val onAccent get() = this["--on-accent"]
     val accentSoft get() = this["--accent-soft"]
     val accentTint get() = this["--accent-tint"]
@@ -399,12 +400,11 @@ class FaviconView(context: Context, private val palette: Palette, private val si
 
 /**
  * Sites' letter tiles, as the web shells' tint.js makes them: Go makes them from the same
- * gulal (tones.SiteTilesOf), for the frame's palette, light or dark, so a site is the same
+ * gulal (tones.SiteTilesOf), for light or dark, so a site is the same
  * colour in both phone shells and on the desktop. A host not yet here is asked for, a batch
  * at a time, and the tiles drawing it are drawn again when its colours come.
  */
 object SiteTiles {
-    private var key = ""
     private val tiles = HashMap<String, JSONObject>()
     private val asked = HashSet<String>()
     private val waiting = LinkedHashSet<String>()
@@ -412,13 +412,11 @@ object SiteTiles {
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     /** Sends Go a siteTiles ask for hosts, in the palette's scheme. */
     var ask: ((List<String>, Boolean) -> Unit)? = null
-    private var dark = false
+    private var dark: Boolean? = null
 
-    /** The palette the tiles are for: a new one forgets the old one's tiles. */
-    fun use(frame: String, isDark: Boolean) {
-        val k = "$frame $isDark"
-        if (k == key) return
-        key = k
+    /** Whether the tiles are for dark: a change forgets the other's tiles. */
+    fun use(isDark: Boolean) {
+        if (isDark == dark) return
         dark = isDark
         tiles.clear()
         asked.clear()
@@ -433,16 +431,16 @@ object SiteTiles {
             if (waiting.isEmpty()) main.post {
                 val hosts = waiting.toList()
                 waiting.clear()
-                if (hosts.isNotEmpty()) ask?.invoke(hosts, dark)
+                if (hosts.isNotEmpty()) ask?.invoke(hosts, dark == true)
             }
             waiting.add(host)
         }
         return null
     }
 
-    /** Go's answer: the tiles, kept if they are for the palette in use. */
+    /** Go's answer: the tiles, kept if they are for the scheme in use. */
     fun take(m: JSONObject) {
-        if ("${m.optString("frame")} ${m.optBoolean("dark")}" != key) return
+        if (m.optBoolean("dark") != dark) return
         val got = m.optJSONObject("tiles") ?: return
         for (h in got.keys()) tiles[h] = got.getJSONObject(h)
         for (v in views.keys.toList()) v.invalidate()

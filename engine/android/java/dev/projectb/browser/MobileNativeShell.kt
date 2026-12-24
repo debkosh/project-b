@@ -52,8 +52,6 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var workspaces = listOf<JSONObject>()
     private var update: JSONObject? = null
     private var tones: JSONObject? = null
-    // Go's frame colour, "#rrggbb" or "" for None: the palette sites' tiles are made for.
-    private var windowColor = ""
     private var theme = "system"
     private var addressBarPosition = "bottom"
     // How much the new tab, the bookmarks and the switcher fit (docs/design-system.md, On a
@@ -524,7 +522,6 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         list("workspaces")?.let { workspaces = it }
         if (m.has("update")) update = m.optJSONObject("update")
         m.optJSONObject("tones")?.let { tones = it }
-        if (m.has("windowColor")) windowColor = m.optString("windowColor")
         if (m.has("theme")) theme = m.getString("theme")
         if (m.has("addressBarPosition")) addressBarPosition = m.getString("addressBarPosition")
         m.optJSONObject("prefs")?.let { p ->
@@ -552,7 +549,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private fun draw() {
         palette = Palette(tones?.optJSONObject(if (dark()) "dark" else "light"), tones?.optJSONArray("hues"), dark())
         SiteTiles.ask = { hosts, dark -> send(JSONObject().put("t", "siteTiles").put("hosts", JSONArray(hosts)).put("on", dark)) }
-        SiteTiles.use(windowColor, dark())
+        SiteTiles.use(dark())
         val tab = activeTab()
         val url = tab?.optString("url") ?: ""
         if (!editing && address.text.toString() != host(url)) address.setText(host(url))
@@ -889,7 +886,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             b.press = palette.press
         }
         if (sheet == "switcher") plus.ink = palette.onAccent
-        plus.plate = if (sheet == "switcher") palette.accent else android.graphics.Color.TRANSPARENT
+        plus.plate = if (sheet == "switcher") palette.accentFill else android.graphics.Color.TRANSPARENT
         oursClose.ink = palette.text
         oursClose.plate = palette.press
         oursClose.press = palette.line
@@ -2430,7 +2427,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             val c = width / 2f
             val r = dpf(16)
             paint.style = Paint.Style.FILL
-            paint.color = if (armed || spinning > 0) palette.accent else palette.surface
+            paint.color = if (armed || spinning > 0) palette.accentFill else palette.surface
             canvas.drawCircle(c, c, r, paint)
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = dpf(1)
@@ -2467,7 +2464,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             val side = dpf(20)
             val cx = width / 2f
             val cy = height / 2f
-            box.color = if (isSelected) palette.accent else color
+            box.color = if (isSelected) palette.accentFill else color
             box.style = if (isSelected) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
             box.strokeWidth = dpf(1.5)
             canvas.drawRoundRect(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2, dpf(5), dpf(5), box)

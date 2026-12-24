@@ -171,9 +171,9 @@ const layouts = [
     <Segmented label="Theme" :options="themes" :model-value="state.theme" @update:model-value="send({ t: 'setTheme', text: $event })" />
   </Row>
 
-  <Row v-else-if="part === 'frameColour'" label="Frame colour" class="colours">
+  <Row v-else-if="part === 'accentColour'" label="Accent colour" class="colours">
     <Swatches
-      label="Frame colour"
+      label="Accent colour"
       custom
       :colors="framePresets"
       :model-value="state.windowColor"

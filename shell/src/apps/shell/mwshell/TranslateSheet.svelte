@@ -89,7 +89,7 @@
     margin-top: 14px;
     border: 0;
     border-radius: 12px;
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--on-accent);
     font: inherit;
     font-size: calc(15 * var(--capped-rem) / 16);

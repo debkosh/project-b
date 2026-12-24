@@ -1339,7 +1339,7 @@ def mobile_shell():
 
 
 def custom_colour():
-    """Settings' frame colours on a phone: their + opens our Custom colour sheet, not Android's
+    """Settings' accent colours on a phone: their + opens our Custom colour sheet, not Android's
     picker, with Hue, five shades and Hex; a shade shows at once, and the back key closes the
     sheet keeping it, Settings still open (docs/design-system.md, On a phone). The group sheet
     offers the seven hues alone, behind its ⋮ (mobile_shell)."""
@@ -1348,7 +1348,7 @@ def custom_colour():
     asked("/a")
     menu("Settings")
     settings_section("Appearance", "Theme")
-    # The frame colour it had, to give back after.
+    # The accent it had, to give back after.
     presets = ("None", "Sky", "Blue", "Amber", "Red", "Slate")
     had = find("settings", label=lambda l: l in presets, checked="true")
     tap(middle(see("settings", label="Custom colour")))
@@ -1363,7 +1363,7 @@ def custom_colour():
     key(4)
     check("the back key closes it, and Settings stays",
           until(lambda: find("settings", label="Hue") is None) is not None and find("settings", text="Theme") is not None)
-    shot("42-frame-custom")
+    shot("42-accent-custom")
     if had is not None:
         tap(middle(see("settings", label=had.get("content-desc"))))
     close_settings()

@@ -1,65 +1,57 @@
-// Curve's colours, all from one: the current Space's. The shared tones, which Go makes from
-// the Space's colour and sends with it (core/tones), give the floating things theirs, as on
-// every page; Curve adds its own, prefixed --g-, for the frame and the sidebar on it. Flat:
-// the frame is one tone of the Space's colour, no gradient.
+// Curve's colours: the shared tones, Go's for the current Space's colour (core/tones), and
+// Curve's own, prefixed --g-, for the frame and the sidebar on it. The frame is one flat tone,
+// a soft tint of the Space's colour; its words are gulal's for that tone (docs/colour-util.md).
+
+import { env } from '@debkosh/gulal';
 
 const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
-const mix = (from, to, t) => from.map((v, i) => v + ((Array.isArray(to) ? to[i] : to) - v) * t);
+const mix = (from, to, t) => hex(rgbOf(from).map((v, i) => v + (rgbOf(to)[i] - v) * t));
 
-// The near-black dark mode is made on, as Go's tones'.
-const base = [27, 28, 30];
+// frameOf is the frame for a Space of colour tint, "#rrggbb", or "" for one that is Sky's or has
+// none, whose frame is the shared grey: most of the way to white in light and to near black in
+// dark, so the page is what stands out. Curve is the one shell that tints its frame; for it to
+// be neutral too, return neutral.
+function frameOf(tint, neutral, dark) {
+  if (!tint) return neutral;
+  return dark ? mix(tint, '#1b1c1e', 0.8) : mix(tint, '#ffffff', 0.78);
+}
 
-// How far the frame goes from the Space's colour, to white in light and to base in dark: a
-// tint, so the page is what stands out. A frame with no colour of its own, Sky's or None's
-// grey, is pale already and goes less far. Go sends those as two greys, one for light and one
-// for dark, where a colour is the same in both.
-const tint = { light: 0.78, dark: 0.8 };
-const greyTint = { light: 0.38, dark: 0.5 };
-
-// arshellTones is every colour of the window for a Space of colour color, light or dark: the
-// shared tones, from both, Go's {light, dark} for that colour, and Curve's own, as CSS
-// variables.
-export function arshellTones(color, both, dark) {
-  const c = rgbOf(color || '#4f9e9e');
-  const toward = both && both.light['--frame'] !== both.dark['--frame'] ? greyTint : tint;
-  const shared = (dark ? both?.dark : both?.light) || {};
-  if (dark) {
-    const frame = mix(c, base, toward.dark);
-    return {
-      ...shared,
-      '--g-frame': hex(frame),
-      '--g-ink': '#e8eaed',
-      '--g-ink-muted': 'rgba(232, 234, 237, 0.82)',
-      '--g-icon': hex(mix(c, 255, 0.62)),
-      '--g-line': 'rgba(255, 255, 255, 0.12)',
-      '--g-field': 'rgba(255, 255, 255, 0.08)',
-      '--g-tile': 'rgba(255, 255, 255, 0.07)',
-      '--g-row-hover': 'rgba(255, 255, 255, 0.07)',
-      '--g-row-active': 'rgba(255, 255, 255, 0.15)',
-      '--g-active-ink': '#ffffff',
-      '--g-scrim': 'rgba(0, 0, 0, 0.36)',
-      '--g-float-shadow': '0 16px 48px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.3)',
-    };
-  }
-  // Light: the frame is the colour lifted toward white, the ink a deep tone of it. That each
-  // ink reads on every frame is shell/e2e/curve-tones.cjs's to hold.
-  const frame = mix(c, 255, toward.light);
-  const ink = mix(c, [20, 22, 26], 0.82);
+// arshellTones is every colour of the window for a Space of colour tint, light or dark, as CSS
+// variables: palette, Go's shared tones for that colour, and Curve's own.
+export function arshellTones(tint, palette, dark) {
+  const frame = frameOf(tint, palette['--frame'], dark);
+  // The quiet words and the icons are in the frame's own hue, made for a row pointed at in dark,
+  // which is lighter than the frame and so the harder of the two; in light it is the frame.
+  const under = dark ? mix(frame, '#ffffff', 0.07) : frame;
+  const quiet = env({ scheme: dark ? 'dark' : 'light', background: under, text: 62 }).swatch(under).tonal;
+  const own = dark
+    ? {
+        '--g-line': 'rgba(255, 255, 255, 0.12)',
+        '--g-field': 'rgba(255, 255, 255, 0.08)',
+        '--g-tile': 'rgba(255, 255, 255, 0.07)',
+        '--g-row-hover': 'rgba(255, 255, 255, 0.07)',
+        '--g-row-active': 'rgba(255, 255, 255, 0.15)',
+        '--g-scrim': 'rgba(0, 0, 0, 0.36)',
+        '--g-float-shadow': '0 16px 48px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.3)',
+      }
+    : {
+        '--g-line': 'rgba(15, 20, 25, 0.12)',
+        '--g-field': 'rgba(255, 255, 255, 0.42)',
+        '--g-tile': 'rgba(255, 255, 255, 0.32)',
+        '--g-row-hover': 'rgba(255, 255, 255, 0.3)',
+        '--g-row-active': 'rgba(255, 255, 255, 0.88)',
+        '--g-scrim': 'rgba(16, 24, 40, 0.28)',
+        '--g-float-shadow': '0 16px 48px rgba(16, 24, 40, 0.22), 0 1px 3px rgba(16, 24, 40, 0.1)',
+      };
   return {
-    ...shared,
-    '--g-frame': hex(frame),
-    '--g-ink': hex(ink),
-    '--g-ink-muted': `rgba(${ink.map(Math.round).join(', ')}, 0.76)`,
-    '--g-icon': hex(mix(c, 0, 0.55)),
-    '--g-line': 'rgba(15, 20, 25, 0.12)',
-    '--g-field': 'rgba(255, 255, 255, 0.42)',
-    '--g-tile': 'rgba(255, 255, 255, 0.32)',
-    '--g-row-hover': 'rgba(255, 255, 255, 0.3)',
-    '--g-row-active': 'rgba(255, 255, 255, 0.88)',
-    '--g-active-ink': '#1f1f1f',
-    '--g-scrim': 'rgba(16, 24, 40, 0.28)',
-    '--g-float-shadow': '0 16px 48px rgba(16, 24, 40, 0.22), 0 1px 3px rgba(16, 24, 40, 0.1)',
+    ...palette,
+    ...own,
+    '--g-frame': frame,
+    '--g-ink': palette['--text'],
+    '--g-active-ink': palette['--text'],
+    '--g-ink-muted': tint ? quiet : palette['--muted'],
+    '--g-icon': tint ? quiet : palette['--icon'],
   };
 }
 
