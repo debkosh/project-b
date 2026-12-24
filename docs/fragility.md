@@ -9,7 +9,7 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Twenty-one so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Twenty-two so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
@@ -18,7 +18,8 @@ The seams:
   Secure DNS, the Mac's missing net log, Settings zoomed at a cold
   start, a stream's parts cancelled for their referrer, Save offered for a security key on 160,
   a resumed download taken for a new one, page scripts heard as extensions changed, a list of one empty id taken
-  for no list, every page on a phone told it was offline.
+  for no list, every page on a phone told it was offline,
+  a quit that ended macOS's question and not the app.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -125,6 +126,25 @@ The seams:
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
 
+## Cmd+Q while macOS asked about reopening windows left the app for good, 2026-12-24
+
+- **Seen:** by testing, on macOS 26.6.2 in a test Mac. The app had crashed just after a start,
+  so the next start came with macOS's question, "it unexpectedly quit while reopening windows".
+  Cmd+Q closed the question and not the app, and Cmd+Q did nothing from then on.
+- **Cause:** macOS asks inside the app's launch, before the app's own loop runs, and the question
+  runs a loop of its own. Chromium counts loops to know its own, and with none before it took the
+  question's for it: the quit ended that one, and Chromium, sure it had quit, ran no task again.
+  So no later quit could work either.
+- **Seam:** engine and adapter.
+- **Fix:** the mac-quit branch. A quit before the launch is over closes the question and waits;
+  the app ends once it has launched.
+- **What stays:** macOS still asks. Marking our windows as not for it to restore, the one setting
+  Apple documents, didn't stop it, so we don't. And while the question is up, Quit in the app's
+  menu and a quit from outside the app do nothing until it is answered, as before.
+- **Why it was missed:** every quit we test comes long after the launch, and macOS asks only when
+  the last crash came within a few seconds of a start.
+- **Guard:** drive_first_app's quit part, on a packed app in a test Mac. It makes macOS ask, checks
+  that the question is up, and presses Cmd+Q.
 ## A security key asked for that could never be heard, 2026-12-17
 
 - **Seen:** by the feature session, reading what passkeys do on Linux, then on 0.3.15 in a

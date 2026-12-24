@@ -14,6 +14,8 @@
 #include "base/strings/sys_string_conversions.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "content/public/browser/browser_task_traits.h"
+#include "content/public/browser/browser_thread.h"
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/browser/engine.h"
 #include "project_b/engine/browser/hooks.h"
@@ -288,13 +290,59 @@ void ReportModifiers(uint64_t flags) {
   hooks::Fire(PB_EVENT_MODS_CHANGED, args);
 }
 
+namespace {
+
+// Whether the app has launched, and the quit that waits for it.
+bool g_launched = false;
+
+base::OnceClosure& QuitAtLaunch() {
+  static base::NoDestructor<base::OnceClosure> quit;
+  return *quit;
+}
+
+}  // namespace
+
 void InitMacApp() {
   CHECK_EQ(NSApp, nil);
   [PBApplication sharedApplication];
+  [NSNotificationCenter.defaultCenter
+      addObserverForName:NSApplicationDidFinishLaunchingNotification
+                  object:NSApp
+                   queue:nil
+              usingBlock:^(NSNotification*) {
+                g_launched = true;
+                if (QuitAtLaunch()) {
+                  // The loop starts after this returns, and the quit runs in it.
+                  content::GetUIThreadTaskRunner({})->PostTask(
+                      FROM_HERE, std::move(QuitAtLaunch()));
+                }
+              }];
   [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
   // Go's menu has its own Full Screen item, so AppKit mustn't add another.
   [NSUserDefaults.standardUserDefaults
       registerDefaults:@{@"NSFullScreenMenuItemEverywhere" : @NO}];
+}
+
+void QuitOnceLaunched(base::OnceClosure quit) {
+  if (g_launched) {
+    std::move(quit).Run();
+    return;
+  }
+  QuitAtLaunch() = std::move(quit);
+  if (NSApp.modalWindow) {
+    [NSApp stopModal];
+    // Outside an event, a modal loop sees it was stopped only at its next one.
+    [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined
+                                        location:NSZeroPoint
+                                   modifierFlags:0
+                                       timestamp:0
+                                    windowNumber:0
+                                         context:nil
+                                         subtype:0
+                                           data1:0
+                                           data2:0]
+             atStart:NO];
+  }
 }
 
 void SetMainMenu(const std::string& json) {
