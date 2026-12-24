@@ -7,6 +7,7 @@
 import { tick } from 'svelte';
 import * as sdk from './shell.js';
 import * as regions from './regions.js';
+import { question as asks } from './question.js';
 
 export { activeTab, controlSpace, crashPaths, focusPage, isNewTab, keyLabel, saveData, saveProfileData, send, setFrame, setPref, tabLabel, workspaceOf } from './shell.js';
 export { chooseContextItem, closeContextMenu, contextMenuPoint } from './contextmenu.js';
@@ -39,6 +40,13 @@ export const connect = (handlers) => sdk.connect(handlers, (fn) => tick().then(f
 export function shell(el) {
   regions.shell.mark(el);
   return { destroy: () => regions.shell.unmark(el) };
+}
+
+// question: the element asks the person something, and takes no press in its first half
+// second (question.js): use:question={{ key, also }}.
+export function question(el, options) {
+  asks.mark(el, options);
+  return { update: (next) => asks.update(el, next), destroy: () => asks.unmark(el) };
 }
 
 export function drag(el) {
