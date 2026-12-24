@@ -271,7 +271,8 @@ def extension_checks():
     package = os.path.join(bad, "cut-short.crx")
     with open(os.path.join(STORE_DIR, "crx", TEST_ID + "_1.0.crx"), "rb") as whole, open(package, "wb") as f:
         f.write(whole.read()[:-1000])
-    for what, path, button in [("a damaged package", package, ".pbx-heading .text-button:last-child"), ("a folder with no extension", bad, "#pbx-load-unpacked")]:
+    for what, path, button in [("a damaged package", package, ".pbx-heading .text-button:last-child"),
+                               ("a folder with no extension", bad, "#pbx-load-unpacked")]:
         app.cmd("choose", path)
         settings_click(app, button)
         settings_wait(app, "!!document.querySelector('[role=alert] .pbx-error')", 30)
@@ -523,7 +524,8 @@ def sites_checks():
     with open(os.path.join(folder, "background.js"), "w") as f:
         f.write("chrome.runtime.onMessage.addListener((m, s, answer) => { chrome.tabs.query({}, answer); return true; });\n")
     with open(os.path.join(folder, "content.js"), "w") as f:
-        f.write("chrome.runtime.sendMessage('tabs', (t) => (document.documentElement.dataset.pbTabs = JSON.stringify(t)));\n")
+        f.write("chrome.runtime.sendMessage('tabs', (t) => (document.documentElement.dataset.pbTabs = JSON.stringify(t)));\n"
+                "chrome.i18n.getAcceptLanguages().then((l) => (document.documentElement.dataset.pbLanguages = JSON.stringify(l)));\n")
     app = App(new_profile())
     open_extension_settings(app)
     app.cmd("choose", folder)
@@ -535,6 +537,9 @@ def sites_checks():
     app.wait("!!document.documentElement.dataset.pbTabs", 30, page=True)
     told = json.loads(app.js("document.documentElement.dataset.pbTabs", page=True))
     check("an extension with access to one site is told of its tab there", [t.get("title") for t in told if "its-own" in t.get("url", "")] == ["Ads"], told)
+    app.wait("!!document.documentElement.dataset.pbLanguages", 20, page=True)
+    languages = json.loads(app.js("document.documentElement.dataset.pbLanguages", page=True))
+    check("chrome.i18n.getAcceptLanguages answers", len(languages) > 0, languages)
     others = [t for t in told if "its-own" not in t.get("url", "")]
     check("and nothing of a tab on another site but that it is there", bool(others) and not any(t.get("url") or t.get("title") or t.get("favIconUrl") for t in others), others)
     app.close()
