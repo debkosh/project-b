@@ -151,6 +151,7 @@ func (a *App) suggestShellPart(e engine.Engine) shell.Part {
 				}
 			case suggest.KindAddress, suggest.KindSearch, suggest.KindHistory, suggest.KindBookmark:
 				load := func() {
+					now, _ := a.Tabs.Get(active)
 					switch {
 					case c.Row.URL == "":
 					case c.NewTab && c.Workspace != nil && a.Tabs.PageOf(c.Row.URL) == "":
@@ -160,6 +161,9 @@ func (a *App) suggestShellPart(e engine.Engine) shell.Part {
 						// ours the one it was opened from, or the first when that is gone or the
 						// window has no tab.
 						a.Tabs.OpenFrom(active, c.Row.URL, a.Tabs.NewTabWorkspace(w), true)
+					case c.Row.Typed && now.URL == c.Row.URL:
+						// The tab's own address typed reloads it, as Navigate does.
+						a.Tabs.ReloadTab(active, false)
 					default:
 						a.Tabs.Load(active, c.Row.URL)
 					}

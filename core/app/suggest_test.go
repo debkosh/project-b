@@ -100,6 +100,30 @@ func TestNothingTypedOffersClosedTabsAndReopensOne(t *testing.T) {
 	})
 }
 
+// The first row of the list for the tab's own address, typed again, reloads the page, in any
+// shell whose Enter takes that row; loaded as a new address, one with a #part only scrolled.
+// Forward tells the two apart here: the mock engine drops it at a load, not at a reload.
+// Another address still loads.
+func TestChoosingTheSameAddressReloads(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.visit("https://a.test/doc")
+	r.visit("https://b.test/")
+	at := func(u string, forward bool) {
+		r.t.Helper()
+		r.waitForTab(func(tab map[string]any) bool {
+			return tab["url"] == u && tab["loading"] == false && tab["canGoForward"] == forward
+		})
+	}
+	r.shell(`{"t":"back"}`)
+	at("https://a.test/doc", true)
+	r.shell(`{"t":"chooseSuggestion","row":{"kind":"address","url":"https://a.test/doc","typed":true}}`)
+	r.waitForTab(func(tab map[string]any) bool { return tab["loading"] == true })
+	at("https://a.test/doc", true)
+	r.shell(`{"t":"chooseSuggestion","row":{"kind":"address","url":"https://c.test/","typed":true}}`)
+	at("https://c.test/", false)
+}
+
 // An address typed and entered, or chosen from a list for typed text, is a typed one once it
 // loads; typed words, a link and a row of the list for nothing typed are not.
 func TestTypedAddressesAreRecorded(t *testing.T) {
