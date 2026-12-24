@@ -18,6 +18,7 @@ static inline void call_list_site_data(const PBEngineCalls* c, const char* works
 static inline void call_set_quit_erasure(const PBEngineCalls* c, const char* const* workspaces, size_t count, const PBErasure* erasure) { c->set_quit_erasure(workspaces, count, erasure); }
 static inline void call_close_tab(const PBEngineCalls* c, int64_t tab) { c->close_tab(tab); }
 static inline int call_ask_unsaved(const PBEngineCalls* c, int64_t tab) { return c->ask_unsaved(tab); }
+static inline void call_refuse_quit(const PBEngineCalls* c) { c->refuse_quit(); }
 static inline int call_ask_to_close_tab(const PBEngineCalls* c, int64_t tab) { return c->ask_to_close_tab(tab); }
 static inline void call_open_profile(const PBEngineCalls* c, const char* dir) { c->open_profile(dir); }
 static inline void call_set_block_rules(const PBEngineCalls* c, const char* hosts) { c->set_block_rules(hosts); }
@@ -232,6 +233,8 @@ func (e *nativeEngine) CloseTab(tab engine.TabID) { C.call_close_tab(e.calls, C.
 func (e *nativeEngine) AskUnsaved(tab engine.TabID) bool {
 	return C.call_ask_unsaved(e.calls, C.int64_t(tab)) != 0
 }
+
+func (e *nativeEngine) RefuseQuit() { C.call_refuse_quit(e.calls) }
 
 func (e *nativeEngine) AskToCloseTab(tab engine.TabID) bool {
 	return C.call_ask_to_close_tab(e.calls, C.int64_t(tab)) != 0

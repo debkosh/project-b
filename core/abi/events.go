@@ -106,7 +106,7 @@ func (e *Events) adapter(id Event, l engine.Listener, r *reader) (Value, bool) {
 	case WindowCloseAsked:
 		l.WindowCloseAsked(engine.WindowID(r.int()))
 	case QuitAsked:
-		l.QuitAsked()
+		l.QuitAsked(r.bool())
 	case WindowFocused:
 		l.WindowFocused(engine.WindowID(r.int()))
 	case MenuChosen:

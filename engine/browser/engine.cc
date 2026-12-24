@@ -232,6 +232,13 @@ int CallAskUnsaved(int64_t tab) {
   return g_engine->AskUnsaved(tab) ? 1 : 0;
 }
 
+void CallRefuseQuit() {
+  CheckMainThread();
+#if BUILDFLAG(IS_MAC)
+  RefuseSystemQuit();
+#endif
+}
+
 int CallAskToCloseTab(int64_t tab) {
   CheckMainThread();
   return g_engine->AskToCloseTab(tab) ? 1 : 0;
@@ -898,6 +905,7 @@ const PBEngineCalls* Engine::Calls() {
       .close_tab = CallCloseTab,
       .ask_to_close_tab = CallAskToCloseTab,
       .ask_unsaved = CallAskUnsaved,
+      .refuse_quit = CallRefuseQuit,
       .load_url = CallLoadURL,
       .load_url_from_app = CallLoadURLFromApp,
       .go_back = CallGoBack,

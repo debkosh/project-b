@@ -64,8 +64,10 @@ typedef enum PBEvent {
   PB_EVENT_WINDOW_FOCUSED = 14,         // i: window; it became the key window
   PB_EVENT_WINDOW_CLOSE_ASKED = 26,     // i: window; the person pressed its own close
                                         // button. It stays until Go closes it
-  PB_EVENT_QUIT_ASKED = 27,             // nothing; the OS asked for a quit, as the Dock's
-                                        // Quit does. The app goes on until Go quits
+  PB_EVENT_QUIT_ASKED = 27,             // i: 1 at a logout, a restart or a shutdown, which
+                                        // waits for the app to end or for refuse_quit; the OS
+                                        // asked for a quit, as the Dock's Quit does. The app
+                                        // goes on until Go quits
   PB_EVENT_MENU_LIST = 15,              // s: a menu list's name, as Go's menu names it;
                                         // answers s: json, Go's engine.Menu, its items
                                         // now. Asked each time a menu holding it opens
@@ -581,6 +583,9 @@ typedef struct PBEngineCalls {
   // counts as having nothing. None comes for a tab that closes first, or one whose
   // ask_to_close_tab is still waiting for the person.
   int (*ask_unsaved)(int64_t tab);
+  // The person stays: a logout, a restart or a shutdown that waits on PB_EVENT_QUIT_ASKED is
+  // told no, and macOS says what stopped it. Nothing with none waiting.
+  void (*refuse_quit)(void);
   void (*load_url)(int64_t tab, const char* url);
   // load_url for a link another app sent: on Android a page it loads may hand on to another
   // app as it loads, within 15 seconds, as Chrome lets a page an intent opened.

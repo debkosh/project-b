@@ -148,7 +148,7 @@ func (p *Picker) choose(id string) {
 
 // WindowCloseAsked is its close button, and QuitAsked the OS's quit: nothing here is lost.
 func (p *Picker) WindowCloseAsked(w engine.WindowID) { p.e.RequestWindow(w, engine.WindowClose) }
-func (p *Picker) QuitAsked()                         { p.quit() }
+func (p *Picker) QuitAsked(bool)                     { p.quit() }
 
 // WindowClosed is the picker window gone: the copy has nothing left to show.
 func (p *Picker) WindowClosed(w engine.WindowID) {

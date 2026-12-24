@@ -159,6 +159,7 @@ type Engine struct {
 	modes              []engine.WindowMode
 	closed             []engine.WindowID
 	quit               bool
+	refused            int // RefuseQuit
 	shownColor         string
 	menu               engine.Menu
 	edits              []engine.EditCommand
@@ -519,6 +520,20 @@ func (e *Engine) AskUnsaved(id engine.TabID) bool {
 		return false
 	}
 	return true
+}
+
+// RefuseQuit is counted, for Refused.
+func (e *Engine) RefuseQuit() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.refused++
+}
+
+// Refused is how many times the app refused the system's quit.
+func (e *Engine) Refused() int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.refused
 }
 
 // AskToCloseTab: the mock's pages have no beforeunload, so each may go at once.
