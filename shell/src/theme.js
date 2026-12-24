@@ -26,6 +26,11 @@ export function paintTheme(tones, theme) {
   for (const h of tones.hues || []) root.style.setProperty(`--hue-${h.hue}`, dark ? h.dark : h.light);
   setHues(tones.hues);
   root.style.colorScheme = dark ? 'dark' : 'light';
+  // The page's own icon, a line drawing its tab shows, is the theme's icon grey: the one it is
+  // written with was too dim on a dark tab.
+  const icon = document.querySelector('link[rel="icon"][href^="data:image/svg+xml"]');
+  const grey = (dark ? tones.dark : tones.light)['--icon'];
+  if (icon) icon.href = icon.href.replace(/stroke='%23[0-9a-f]{6}'/, `stroke='%23${grey.slice(1)}'`);
   // The colours made up for items follow.
   retint(dark ? tones.dark : tones.light, dark);
 }
