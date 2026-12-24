@@ -2775,6 +2775,24 @@ the item's partition list before and after the update.
 - **Guard:** core/app's TestAnExtensionSeesOnlyItsSitesTabs, with an extension of one site, of none
   and with `tabs`; and drive_extensions.py's `sites` part in the real app.
 
+## An extension that asked about disks ended the app, 2026-12-24
+
+- **Seen:** by calling every `chrome.*` function there is, after two crashes of the same kind. An
+  extension with the `system.storage` permission ended the app by `getInfo`, by `ejectDevice`, or
+  by listening for a disk.
+- **Cause:** `chrome.system.storage` asks Chromium's `StorageMonitor`, which Chrome makes as it
+  starts and we never did. Nothing there checks for null.
+- **Seam:** the services and prefs //extensions expects its embedder to have, as for the content
+  verifier and the languages.
+- **Fix:** `Extensions` makes one, and takes it down after the services that use it. It watches the
+  disks from the first extension that asks.
+- **Missed:** the two before were fixed one at a time, as real extensions met them, and nobody
+  looked for the rest.
+- **Guard:** drive_extensions.py's `every_function` part: an extension with every permission calls
+  every function and listens to every event (484 of them), in its page and its worker. It fails on
+  the app before this. A few functions refuse the arguments it guesses, so it can't speak for
+  what comes after those.
+
 ## A quit that crashed while it asked about an extension, 2026-12-24
 
 - **Seen:** a quit with "Add extension?" open over a store's page ended in a crash, exit -11, after

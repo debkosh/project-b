@@ -439,6 +439,7 @@ source_set("browser") {
       "//components/language/core/browser",
       "//components/pref_registry",
       "//components/prefs",
+      "//components/storage_monitor",
       "//components/update_client",
       "//components/user_prefs",
       "//components/value_store",

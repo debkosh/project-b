@@ -35,6 +35,7 @@
 #include "components/prefs/json_pref_store.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/pref_service_factory.h"
+#include "components/storage_monitor/storage_monitor.h"
 #include "components/update_client/update_query_params.h"
 #include "components/update_client/update_query_params_delegate.h"
 #include "components/user_prefs/user_prefs.h"
@@ -276,6 +277,9 @@ Extensions::Extensions(content::BrowserContext* browser_context)
 
   client_ = std::make_unique<ExtensionsBrowserClient>(browser_context);
   extensions::ExtensionsBrowserClient::Set(client_.get());
+  // chrome.system.storage asks this one, whose absence ends the app. It watches the disks from
+  // the first extension that asks.
+  storage_monitor::StorageMonitor::Create();
   extensions::EnsureBrowserContextKeyedServiceFactoriesBuilt();
   ExtensionSystemFactory::GetInstance();
 
@@ -348,6 +352,7 @@ Extensions::~Extensions() {
   client_->StopUsingContext();
   BrowserContextDependencyManager::GetInstance()->DestroyBrowserContextServices(
       browser_context_);
+  storage_monitor::StorageMonitor::Destroy();
   extensions::ExtensionsBrowserClient::Set(nullptr);
   g_extensions = nullptr;
 }

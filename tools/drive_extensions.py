@@ -17,6 +17,7 @@ for that and for the ad host uBlock Origin Lite is seen blocking. Run it from th
 Results go to build/real/, as tools/drive_first_app.py's do.
 """
 
+import base64
 import glob
 import gzip
 import hashlib
@@ -729,6 +730,61 @@ def update_checks():
         store.terminate()
 
 
+def every_function_checks():
+    """An extension with every permission calls every chrome.* function and listens to every event
+    (tools/extension-sweep). //extensions takes services and prefs of its embedder for granted,
+    and one we never made ends the app when some extension asks, so nothing here may."""
+    said, over = [], threading.Event()
+
+    class Say(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            said.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            if said[-1] == ["over", "worker"]:
+                over.set()
+            self.send_response(200)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Content-Length", "1")
+            self.end_headers()
+            self.wfile.write(b"1")
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Say)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    folder = os.path.join(tempfile.mkdtemp(prefix="pb-sweep-"), "extension")
+    shutil.copytree(os.path.join(ROOT, "tools/extension-sweep"), folder)
+    with open(os.path.join(folder, "sweep.js"), "r+") as f:
+        script = f.read()
+        f.seek(0)
+        f.write(f"const SERVER = 'http://127.0.0.1:{server.server_port}/';\n{script}")
+    # The server counts as a public one, so the extension's page isn't asked about this device.
+    app = App(new_profile(), [f"--ip-address-space-overrides=127.0.0.1:{server.server_port}=public"])
+    open_extension_settings(app)
+    app.cmd("choose", folder)
+    settings_click(app, ".pbx-heading .text-button")
+    settings_wait(app, f"({INSTALLED}).includes('Every function')", 30)
+    with open(os.path.join(folder, "manifest.json")) as f:
+        key = hashlib.sha256(base64.b64decode(json.load(f)["key"])).hexdigest()[:32]
+    extension = "".join(chr(ord("a") + int(c, 16)) for c in key)
+    close_settings(app)
+    try:
+        visit(app, f"chrome-extension://{extension}/page.html")
+    except (RuntimeError, TimeoutError) as e:
+        print(f"note the sweep's page: {e}", flush=True)  # It can end the app before it is loaded.
+    end = time.time() + 180
+    while not over.wait(0.3) and app.proc.poll() is None and time.time() < end:
+        pass
+    calls = [w[1:] for w in said if w[0] == "call"]
+    check("every chrome.* function and event, called with every permission, leaves the app running",
+          over.is_set() and app.proc.poll() is None and len(calls) > 400, (len(calls), "calls, the last:", calls[-1:]))
+    server.shutdown()
+    # It opened windows of its own, so the app quits as it does at a logout.
+    app.proc.terminate()
+    check("and it quits cleanly after them", app.proc.wait(timeout=30) == 0, app.proc.returncode)
+    App.running.remove(app)
+
+
 def packer():
     """tools/pack-test-extension.py, whose name no import can say."""
     spec = importlib.util.spec_from_file_location("pack_test_extension", os.path.join(ROOT, "tools/pack-test-extension.py"))
@@ -1084,7 +1140,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, sites_checks, internal_checks, extension_quit_checks, update_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, workspace_checks, sites_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         run_parts([p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])])
     finally:
         store.terminate()
