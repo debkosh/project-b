@@ -255,7 +255,7 @@ const { check, fire, out, regions, settle, until } = lib;
   await menuButton.click();
   const rows = ui.getByRole('menuitem');
   const actions = await rows.evaluateAll((els) => els.map((el) => el.dataset.action));
-  const known = ['tab.new', 'window.new', 'view.zoomIn', 'view.zoomOut', 'view.zoomReset', 'view.fullScreen', 'app.settings'];
+  const known = ['tab.new', 'window.new', 'view.zoomIn', 'view.zoomOut', 'view.zoomReset', 'view.fullScreen', 'app.settings', 'app.extensions'];
   const real = new Set(fs.readFileSync(path.join(lib.root, 'core/app/actions.go'), 'utf8').match(/add\("([a-zA-Z.]+)"/g).map((m) => m.slice(5, -1)));
   check('the menu lists its commands, each an action Go has', JSON.stringify(actions) === JSON.stringify(known) && actions.every((a) => real.has(a)), JSON.stringify(actions));
   check('a press on the menu reaches the shell, not the page', await pressReachesShell(rows.last()));
