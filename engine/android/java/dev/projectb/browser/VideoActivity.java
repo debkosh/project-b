@@ -27,11 +27,7 @@ public final class VideoActivity extends Activity {
             return;
         }
         setContentView(video.view());
-        if (getIntent().hasExtra(FloatingVideo.LAUNCHED)) {
-            setPictureInPictureParams(video.params());
-        } else {
-            enterPictureInPictureMode(video.params());
-        }
+        enterPictureInPictureMode(video.params());
     }
 
     @Override

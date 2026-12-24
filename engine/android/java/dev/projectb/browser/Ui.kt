@@ -211,6 +211,8 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
         }
         panel.elevation = dpf(8)
         panel.isClickable = true
+        // A floating video keeps off it (docs/popout-video.md).
+        if (android.os.Build.VERSION.SDK_INT >= 33) panel.setPreferKeepClear(true)
         panel.setPadding(0, 0, 0, dp(8))
         // A swipe down on the handle shows how far it has gone (docs/ux-guide.md, "Swipes and
         // drags"; the web shell's Sheet.svelte): the panel follows the finger down, and upward it

@@ -204,6 +204,8 @@ public final class BrowserActivity extends Activity {
     // This activity is the small window, or on its way there. Android's own answer,
     // isInPictureInPictureMode, still said so as the person came back, and the app hid itself.
     private boolean small;
+    // The window has shrunk: until then the video keeps its place and shape in the page.
+    private boolean shrunk;
 
     @Override
     protected void onUserLeaveHint() {
@@ -248,7 +250,7 @@ public final class BrowserActivity extends Activity {
                     new FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT,
                             FrameLayout.LayoutParams.MATCH_PARENT);
-            if (!isInPictureInPictureMode() && w > 0 && h > 0) {
+            if (!shrunk && w > 0 && h > 0) {
                 at = new FrameLayout.LayoutParams(w, h);
                 at.leftMargin = x;
                 at.topMargin = y;
@@ -264,6 +266,7 @@ public final class BrowserActivity extends Activity {
     public void onPictureInPictureModeChanged(boolean in, Configuration config) {
         super.onPictureInPictureModeChanged(in, config);
         Log.i(FloatingVideo.TAG, "the app in picture in picture " + in + ", stopped " + stopped);
+        shrunk = in;
         if (in) {
             if (video != null && video.view() != null) {
                 video.view()

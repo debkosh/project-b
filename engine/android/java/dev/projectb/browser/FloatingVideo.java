@@ -1,7 +1,6 @@
 package dev.projectb.browser;
 
 import android.app.Activity;
-import android.app.ActivityOptions;
 import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
 import android.app.RemoteAction;
@@ -10,10 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Color;
-import android.graphics.Rect;
 import android.graphics.drawable.Icon;
-import android.os.Build;
-import android.os.Bundle;
 import android.util.Log;
 import android.util.Rational;
 import android.view.SurfaceView;
@@ -43,7 +39,6 @@ import java.util.List;
 @JNINamespace("project_b")
 final class FloatingVideo {
     static final String TAG = "pb.video";
-    static final String LAUNCHED = "launched";
     private static final String PRESSED = "dev.projectb.browser.VIDEO_PRESSED";
 
     // What pressed takes (video_window_android.cc has the same numbers).
@@ -84,16 +79,10 @@ final class FloatingVideo {
         // Our own window opening isn't the person leaving the app.
         intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);
         if (from == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        Bundle options = null;
-        if (Build.VERSION.SDK_INT >= 33 && from != null) {
-            PictureInPictureParams.Builder params =
-                    new PictureInPictureParams.Builder().setAspectRatio(shapeOf(width, height));
-            if (w > 0 && h > 0) params.setSourceRectHint(new Rect(x, y, x + w, y + h));
-            options = ActivityOptions.makeLaunchIntoPip(params.build()).toBundle();
-            intent.putExtra(LAUNCHED, true);
-        }
+        // Not ActivityOptions.makeLaunchIntoPip: there Android's expand only stops the window, as its
+        // close does, and the two can't be told apart.
         try {
-            context.startActivity(intent, options);
+            context.startActivity(intent);
         } catch (RuntimeException e) {
             Log.w(TAG, "the window didn't open", e);
         }
