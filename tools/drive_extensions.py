@@ -511,6 +511,7 @@ def import_checks():
     close_settings(app)
     open_extension_settings(app)
     check("the extension manager lists both", sorted(settings(app, INSTALLED)) == sorted([TEST_NAME, UBOL_NAME]), settings(app, INSTALLED))
+    app.close()
 
 
 def workspace_checks():
