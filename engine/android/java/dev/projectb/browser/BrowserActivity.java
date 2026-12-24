@@ -182,6 +182,7 @@ public final class BrowserActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        FloatingVideo.resumed();
         OsKit.onResume();
     }
 
@@ -189,10 +190,23 @@ public final class BrowserActivity extends Activity {
     protected void onStart() {
         super.onStart();
         window.setActivityVisible(true);
+        FloatingVideo.screen(this, window);
         stopped = false;
     }
 
     private boolean stopped;
+
+    /**
+     * What opens in our own task is part of what the person does here, a share sheet, a file
+     * picker: they don't leave, and Android isn't to take it so (onUserLeaveHint).
+     */
+    @Override
+    public void startActivityForResult(Intent intent, int requestCode, Bundle options) {
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) == 0) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);
+        }
+        super.startActivityForResult(intent, requestCode, options);
+    }
 
     // Android calls this as something else takes the front, not as the screen locks.
     @Override
@@ -297,6 +311,7 @@ public final class BrowserActivity extends Activity {
     // the app as before (docs/daily-driver.md, Downloads).
     @Override
     protected void onDestroy() {
+        FloatingVideo.screen(null, null);
         if (!relaunch && started && Downloads.running()) {
             window.detach();
             windowAndroid.destroy();

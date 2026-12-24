@@ -6321,6 +6321,18 @@ def small_window():
     return (l, t, r, b) if r - l < wide * 0.9 else None
 
 
+def small_window_button(name):
+    """The middle of a button Android shows over the small window at a tap. From Android 11 it is
+    only in uiautomator's list of every window."""
+    node = system_node(**{"content-desc": name})
+    if node is not None:
+        return middle(node)
+    adb("shell", "uiautomator", "dump", "--windows", "/data/local/tmp/windows.xml")
+    said = adb("shell", "cat", "/data/local/tmp/windows.xml")
+    at = re.search(r'content-desc="%s"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(name), said)
+    return at and ((int(at[1]) + int(at[3])) // 2, (int(at[2]) + int(at[4])) // 2)
+
+
 def video_as_the_app_is_left():
     """A video playing aloud floats as the person leaves the app, in the small window Android
     gives us, plays on there, and is back in its page as they return; its Pause button and
@@ -6368,12 +6380,12 @@ def video_as_the_app_is_left():
     if place is not None:
         l, t, r, b = place
         tap(((l + r) // 2, (t + b) // 2))
-        pressed = until(lambda: system_node(**{"content-desc": "Pause"}), 5)
+        pressed = until(lambda: small_window_button("Pause"), 5)
         shot("72-video-buttons")
     check("its Pause button is there, by its name", pressed is not None, place)
     if pressed is not None:
         served.clear()
-        tap(middle(pressed))
+        tap(pressed)
         check("and pauses it", asked("/film-pause"), served[-3:])
     back()
     until(front, 15)

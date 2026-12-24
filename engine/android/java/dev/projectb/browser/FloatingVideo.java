@@ -2,6 +2,7 @@ package dev.projectb.browser;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.AppOpsManager;
 import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
 import android.app.RemoteAction;
@@ -14,6 +15,8 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.Icon;
+import android.os.Build;
+import android.os.Process;
 import android.util.Rational;
 import android.view.SurfaceView;
 import android.view.View;
@@ -59,6 +62,10 @@ final class FloatingVideo {
     private static Rect sPlace;
     private static Rational sShape;
 
+    // The app's screen, while there is one.
+    private static Activity sActivity;
+    private static BrowserWindow sWindow;
+
     // The app is the small window, or on its way there.
     private static FloatingVideo sCurrent;
 
@@ -81,9 +88,34 @@ final class FloatingVideo {
     @CalledByNative
     private static void setPlace(@JniType("std::vector<int32_t>") int[] place) {
         sPlace = null;
-        if (place.length != 6) return;
-        sPlace = new Rect(place[0], place[1], place[0] + place[2], place[1] + place[3]);
-        sShape = shapeOf(place[4], place[5]);
+        if (place.length == 6) {
+            sPlace = new Rect(place[0], place[1], place[0] + place[2], place[1] + place[3]);
+            sShape = shapeOf(place[4], place[5]);
+        }
+        tellAndroid();
+    }
+
+    /** The app's screen is there, or gone (null). */
+    static void screen(Activity activity, BrowserWindow window) {
+        sActivity = activity;
+        sWindow = window;
+        tellAndroid();
+    }
+
+    // From Android 12 the system starts the small window itself as the app is left, from what it
+    // was told before: only so does the video shrink alone from its place. Asked as the app goes,
+    // it had already begun to shrink the whole page into our icon.
+    private static boolean androidStarts() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
+    }
+
+    private static void tellAndroid() {
+        if (!androidStarts() || sActivity == null || sCurrent != null) return;
+        if (sActivity.isFinishing() || sActivity.isDestroyed()) return;
+        PictureInPictureParams.Builder params =
+                new PictureInPictureParams.Builder().setAutoEnterEnabled(sPlace != null);
+        if (sPlace != null) params.setAspectRatio(sShape).setSourceRectHint(hint(placeIn(sWindow)));
+        sActivity.setPictureInPictureParams(params.build());
     }
 
     // Android refuses a shape past 2.39 to 1, either way.
@@ -95,14 +127,26 @@ final class FloatingVideo {
 
     /** The person leaves for Home or another app, or a screen of ours opens over the activity. */
     static void leaving(Activity activity, BrowserWindow window) {
-        if (sCurrent != null || sPlace == null || opensOver(activity)) return;
-        if (!activity.getPackageManager()
-                .hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
-            return;
-        }
+        if (sCurrent != null || sPlace == null || opensOver(activity) || !allowed(activity)) return;
         FloatingVideo left = new FloatingVideo(activity, window);
-        // False when the person has turned it off for us in Android's settings.
-        if (!activity.enterPictureInPictureMode(left.params())) return;
+        if (!androidStarts() && !activity.enterPictureInPictureMode(left.params())) return;
+        left.start();
+    }
+
+    /** Whether the phone has small windows, and the person lets us have one, in its settings. */
+    private static boolean allowed(Activity activity) {
+        return activity.getPackageManager()
+                        .hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+                && activity.getSystemService(AppOpsManager.class)
+                                .checkOpNoThrow(
+                                        AppOpsManager.OPSTR_PICTURE_IN_PICTURE,
+                                        Process.myUid(),
+                                        activity.getPackageName())
+                        == AppOpsManager.MODE_ALLOWED;
+    }
+
+    private void start() {
+        FloatingVideo left = this;
         sCurrent = left;
         // The page keeps its size under the video, so nothing in it moves.
         window.setLayoutParams(new FrameLayout.LayoutParams(window.getWidth(), window.getHeight()));
@@ -137,22 +181,33 @@ final class FloatingVideo {
 
     /** Android has shrunk the app into the small window, or takes it out again. */
     static void changed(boolean small, boolean stopped) {
+        if (small && sCurrent == null && sPlace != null) {
+            new FloatingVideo(sActivity, sWindow).start();
+        }
         if (sCurrent == null) return;
         if (small) {
             sCurrent.shrunk = true;
             if (sCurrent.video != null) sCurrent.video.getView().setLayoutParams(whole());
             return;
         }
+        end(stopped ? CLOSED : BACK_TO_TAB);
+    }
+
+    /** The app's screen is in front. With no small window by now, Android never made one. */
+    static void resumed() {
+        if (sCurrent != null && !sCurrent.shrunk) end(BACK_TO_TAB);
+    }
+
+    // Closed when the activity is stopped, and the video waits. Else expanded, or the app opened:
+    // it carries on in its page.
+    private static void end(int how) {
         FloatingVideo was = sCurrent;
         sCurrent = null;
         FloatingVideoJni.get().returned();
         was.window.shrinkSurface(0, 0);
         was.window.setLayoutParams(whole());
-        // Closed when the activity is stopped, and the video waits. Else expanded, or the app
-        // opened: it carries on in its page.
-        if (was.nativeVideo != 0) {
-            FloatingVideoJni.get().pressed(was.nativeVideo, stopped ? CLOSED : BACK_TO_TAB);
-        }
+        if (was.nativeVideo != 0) FloatingVideoJni.get().pressed(was.nativeVideo, how);
+        tellAndroid();
     }
 
     private static FrameLayout.LayoutParams whole() {
@@ -266,16 +321,20 @@ final class FloatingVideo {
                             ? action(MUTE, R.drawable.video_muted, "Unmute")
                             : action(MUTE, R.drawable.video_sound, "Mute"));
         }
-        // Android's hint is in the activity's own window.
-        int[] at = new int[2];
-        window.getLocationInWindow(at);
-        Rect hint = new Rect(from);
-        hint.offset(at[0], at[1]);
         return new PictureInPictureParams.Builder()
                 .setAspectRatio(shape)
-                .setSourceRectHint(hint)
+                .setSourceRectHint(hint(from))
                 .setActions(actions)
                 .build();
+    }
+
+    // Android wants the place in the activity's own window.
+    private static Rect hint(Rect place) {
+        int[] at = new int[2];
+        sWindow.getLocationInWindow(at);
+        Rect hint = new Rect(place);
+        hint.offset(at[0], at[1]);
+        return hint;
     }
 
     private RemoteAction action(int what, int icon, String title) {
