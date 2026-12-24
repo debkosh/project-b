@@ -2,7 +2,11 @@
 import { computed } from 'vue';
 import { send, state, tabLabel } from '@/sdk/vue.js';
 import { drawing, rowOf } from '@/sdk/splits.js';
+import { soundWords } from '@/sdk/sound.js';
 import { vNamesTip } from '@/ui/namesTip.js';
+import { vNarrowPart } from '@/ui/narrowPart.js';
+import SoundBadge from '@/ui/SoundBadge.vue';
+import SoundMark from '@/ui/SoundMark.vue';
 import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
 import { waiting } from './state.js';
@@ -11,7 +15,8 @@ import SiteMark from './SiteMark.vue';
 // A split in the list of tabs (docs/split-view.md): one row, a small drawing of how its pages
 // lie and a part for each. Two keep their names; from three the active one does, or the first,
 // and the rest are icons, icons of them at most, the last then saying how many more. A tab with
-// no icon has its site's letter on its tile. A press on a part shows the split with that page
+// no icon has its site's letter on its tile. One that plays has the sound's mark after its name,
+// or a badge where it is an icon or narrow. A press on a part shows the split with that page
 // the active one. along is 'y' in the sidebar, 'x' in the strip.
 const props = defineProps({ split: Object, tabs: Array, along: String, icons: Number });
 
@@ -29,13 +34,14 @@ const activate = (t) => send({ t: 'activateTab', id: t.id });
     <div
       v-for="p in row.parts"
       :key="p.tab.id"
+      v-narrow-part
       class="part"
       :class="[{ active: p.tab.id === state.active, named: p.named }, dropClass(p.tab.id)]"
       role="tab"
       tabindex="0"
       :data-tab="p.tab.id"
       :aria-selected="p.tab.id === state.active"
-      :aria-label="`${tabLabel(p.tab)}, in a split${waiting(p.tab) ? ', waiting for an answer' : ''}`"
+      :aria-label="`${tabLabel(p.tab)}, in a split${soundWords(p.tab)}${waiting(p.tab) ? ', waiting for an answer' : ''}`"
       :title="tabLabel(p.tab)"
       draggable="true"
       @click="activate(p.tab)"
@@ -52,9 +58,11 @@ const activate = (t) => send({ t: 'activateTab', id: t.id });
       <span class="icon">
         <img v-if="p.tab.favicon" :src="p.tab.favicon" alt="" width="16" height="16" />
         <SiteMark v-else :url="p.tab.url" :letter="p.tab.url ? '' : tabLabel(p.tab).slice(0, 1).toUpperCase()" :on="p.tab.id === state.active ? 'surface' : 'bar'" />
+        <SoundBadge :tab="p.tab" :narrow="p.named" :inside="tabs.length > 4" />
         <span v-if="waiting(p.tab)" class="waiting" title="Waiting for an answer"></span>
       </span>
       <span v-if="p.named" class="name" :class="{ muted: !p.tab.title }">{{ tabLabel(p.tab) }}</span>
+      <SoundMark v-if="p.named" :tab="p.tab" />
       <button v-if="p.named" class="close" type="button" :aria-label="`Close ${tabLabel(p.tab)}`" @click.stop="send({ t: 'closeTab', id: p.tab.id })">
         <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68"/></svg>
       </button>
@@ -146,6 +154,15 @@ const activate = (t) => send({ t: 'activateTab', id: t.id });
   flex: none;
   width: 16px;
   height: 16px;
+}
+
+/* The badge for the mark's button. */
+.part[data-narrow] :deep(.sound-mark) {
+  display: none;
+}
+
+.part[data-narrow] :deep(.sound-badge.narrow) {
+  display: grid;
 }
 
 /* On the icon's corner, as an icon alone has no room beside it. */

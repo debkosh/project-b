@@ -1,7 +1,11 @@
 <script>
   import { send, state, tabLabel } from '@/sdk/svelte.svelte.js';
   import { drawing, rowOf } from '@/sdk/splits.js';
+  import { soundWords } from '@/sdk/sound.js';
   import { namesTip } from '@/ui/namesTip.js';
+  import { narrowPart } from '@/ui/narrowPart.js';
+  import SoundBadge from '@/ui/SoundBadge.svelte';
+  import SoundMark from '@/ui/SoundMark.svelte';
   import Favicon from './Favicon.svelte';
   import Icon from './Icon.svelte';
   import { tabMenu } from './menus.js';
@@ -10,7 +14,8 @@
   // A split in the sidebar (docs/split-view.md): one row, a small drawing of how its pages
   // lie and a part for each. Two keep their names; from three the active one does, or the
   // first, and the rest are icons, as many as the sidebar's width leaves room for, the last
-  // then saying how many more. A press on a part shows the split with that page the active
+  // then saying how many more. One that plays has the sound's mark after its name, or a badge
+  // where it is an icon or narrow. A press on a part shows the split with that page the active
   // one. depth indents it in a folder.
   let { split, tabs, depth = 0 } = $props();
   const on = $derived(tabs.some((t) => t.id === state.active));
@@ -34,6 +39,7 @@
   {#each row.parts as p (p.tab.id)}
     {@const label = tabLabel(p.tab)}
     <div
+      use:narrowPart
       class="part"
       class:named={p.named}
       class:active={p.tab.id === state.active}
@@ -41,16 +47,17 @@
       tabindex="0"
       data-tab={p.tab.id}
       aria-selected={p.tab.id === state.active}
-      aria-label="{label}, in a split"
+      aria-label="{label}, in a split{soundWords(p.tab)}"
       title={label}
       onclick={() => activate(p.tab)}
       onkeydown={(e) => e.key === 'Enter' && e.target === e.currentTarget && activate(p.tab)}
       onauxclick={(e) => e.button === 1 && g.closeTab(p.tab)}
       oncontextmenu={(e) => menu(e, p.tab)}
     >
-      <Favicon tab={p.tab} />
+      <span class="icon"><Favicon tab={p.tab} /><SoundBadge tab={p.tab} narrow={p.named} inside={tabs.length > 4} /></span>
       {#if p.named}
         <span class="label">{label}</span>
+        <SoundMark tab={p.tab} />
         <button class="g-icon x" aria-label="Close {label}" title="Close" onclick={(e) => (e.stopPropagation(), g.closeTab(p.tab))}><Icon name="close" size={12} /></button>
       {/if}
     </div>
@@ -111,6 +118,21 @@
   .part.active {
     background: var(--accent-soft);
     font-weight: 600;
+  }
+
+  .icon {
+    position: relative;
+    flex: none;
+    display: grid;
+  }
+
+  /* The badge for the mark's button. */
+  .part:global([data-narrow]) :global(.sound-mark) {
+    display: none;
+  }
+
+  .part:global([data-narrow]) :global(.sound-badge.narrow) {
+    display: grid;
   }
 
   .label {

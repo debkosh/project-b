@@ -8,7 +8,7 @@
 const path = require('path');
 const { chromium } = require('playwright');
 const lib = require('../lib.cjs');
-const { check, settle, until } = lib;
+const { check, fire, settle, until } = lib;
 
 const send = (m) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify(m) });
 const sites = ['docs', 'mail', 'news', 'maps', 'music'].map((s) => `https://${s}.example.com/`);
@@ -41,6 +41,17 @@ const near = (a, b) => Math.abs(a - b) <= 1;
     await page.mouse.move(at.x + at.width / 2 - 1, at.y + at.height / 2);
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
   };
+  // A page's sound in the row: its button, or the badge on its icon.
+  const sound = async (id) => ({
+    width: Math.round((await row(id).boundingBox()).width),
+    button: await row(id).locator('[data-sound]').isVisible(),
+    badge: await row(id).locator('.sound-badge').isVisible(),
+  });
+  const plays = async (id, on = 'on') => {
+    await fire('sound', on, { tab: id });
+    await until(async () => !!(await lib.regions()).tabs.find((t) => t.id === id).audible === (on === 'on'));
+    await settle(page);
+  };
   const shoot = async (name) => {
     for (const scheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: scheme });
@@ -61,6 +72,10 @@ const near = (a, b) => Math.abs(a - b) <= 1;
     return p[a] && p[b] && near(p[a].x + p[a].w + 8, p[b].x) && near(p[a].h, p[b].h);
   }), JSON.stringify(await pages()));
   await shoot('two');
+  await plays(a);
+  const mark = await sound(a);
+  check('a page that plays has the button from 96px, the badge under it', mark.width >= 96 ? mark.button && !mark.badge : mark.badge && !mark.button, JSON.stringify(mark));
+  await shoot('sound-two');
   await send({ t: 'splitTab', id: c, with: b, side: 'bottom' });
   check('a third goes under it', await until(async () => {
     const p = await pages();
@@ -69,6 +84,37 @@ const near = (a, b) => Math.abs(a - b) <= 1;
   await send({ t: 'splitTab', id: d, with: a, side: 'bottom' });
   check('four in one row, the active one named', await until(async () => (await split.locator('[role=tab]').count()) === 4 && (await split.locator('.label').count()) === 1));
   await shoot('four');
+  await plays(d);
+  const [icon, named] = [await sound(a), await sound(d)];
+  check('as an icon it has the badge, with its name the button', icon.badge && !icon.button && named.width >= 96 && named.button && !named.badge, JSON.stringify([icon, named]));
+  await row(b).click();
+  await until(async () => (await lib.regions()).active === b);
+  await send({ t: 'unsplitTab', id: c });
+  await send({ t: 'unsplitTab', id: d });
+  await until(async () => (await split.locator('.label').count()) === 2);
+  // Wide enough that both of two have the button.
+  const side = await ui.getByRole('separator', { name: 'Resize sidebar' }).boundingBox();
+  const drag = async (from, to) => {
+    await page.mouse.move(from - 1, 400);
+    await page.mouse.move(from, 400);
+    await page.mouse.down();
+    await page.mouse.move(to, 400, { steps: 5 });
+    await page.mouse.up();
+    await settle(page);
+  };
+  await drag(side.x + side.width / 2, 340);
+  await row(a).locator('[data-sound]').click();
+  check('a press on the button mutes that page alone, and leaves the active one', await until(async () => {
+    const now = await lib.regions();
+    return now.active === b && now.tabs.filter((t) => t.muted).map((t) => t.id).join() === String(a) && (await row(a).locator('[data-sound]').getAttribute('aria-label')).startsWith('Unmute');
+  }));
+  await send({ t: 'muteTab', id: a, on: false });
+  for (const id of [a, d]) await plays(id, '');
+  const now = await ui.getByRole('separator', { name: 'Resize sidebar' }).boundingBox();
+  await drag(now.x + now.width / 2, side.x + side.width / 2);
+  await send({ t: 'splitTab', id: c, with: b, side: 'bottom' });
+  await send({ t: 'splitTab', id: d, with: a, side: 'bottom' });
+  await until(async () => (await split.locator('[role=tab]').count()) === 4);
 
   const edge = await ui.getByRole('separator', { name: 'Resize sidebar' }).boundingBox();
   await page.mouse.move(edge.x + edge.width / 2, 400);

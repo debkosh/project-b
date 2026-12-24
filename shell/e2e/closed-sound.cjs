@@ -1,7 +1,7 @@
 // The sound of tabs in a closed folder or group (docs/popout-video.md), in Standard's sidebar
 // and strip and in Curve's sidebar, on the mock engine: its row has one speaker for the tabs it
 // hides, which mutes those heard and unmutes them, without opening it or going anywhere; the
-// active tab, which still shows, isn't counted; opened, the marks are the tabs' own. Then
+// active tab, which still shows, isn't counted, nor are those in a split with it; opened, the marks are the tabs' own. Then
 // folders of pinned tabs, one in another. Leaves pictures, light and dark, in build/e2e.
 // Run: node shell/e2e/closed-sound.cjs   (from the repo root, after `npm run build` in shell/)
 
@@ -101,7 +101,16 @@ const planted = [
     await post({ t: 'activateTab', id: a });
     check(say('the active tab, still shown, isn\'t counted'), await says(G, 'Mute Talk'), await now(G));
     check(say('and has a speaker of its own'), await until(async () => (await ui.locator(`[role=tab][data-tab="${a}"] [data-sound]`).count()) === 1));
+    // In a split with it, another shows as well, and hides with it.
+    await post({ t: 'splitTab', id: b, with: a, side: 'right' });
+    check(say('nor is one in a split with it, which still shows too'), await says(G, ''), await now(G));
+    await fire('sound', 'on', { tab: c });
+    check(say('one outside the split is'), await until(async () => /^Mute A long title/.test(await now(G))), await now(G));
+    await fire('sound', '', { tab: c });
     await post({ t: 'activateTab', id: away });
+    check(say('both count once another tab is active and the split hides'), await says(G, 'Mute 2 tabs'), await now(G));
+    await post({ t: 'unsplitTab', id: b });
+    await until(async () => !(await ui.locator(`[role=tab][data-tab="${b}"]`).count()));
     await says(G, 'Mute 2 tabs');
 
     await mark(G).click();

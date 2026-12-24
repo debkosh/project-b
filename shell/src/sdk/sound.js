@@ -8,6 +8,9 @@ export function soundOf(tab) {
   return tab.muted ? 'muted' : tab.audible ? 'sound' : '';
 }
 
+// soundWords is that in words, to follow a name a screen reader says.
+export const soundWords = (tab) => ({ muted: ', muted', sound: ', playing sound' })[soundOf(tab)] || '';
+
 // toggleMute mutes a tab, or unmutes it, whichever it isn't, without making it active.
 export function toggleMute(tab) {
   send({ t: 'muteTab', id: tab.id, on: !tab.muted });
