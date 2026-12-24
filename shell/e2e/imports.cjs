@@ -495,6 +495,40 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
     await w.page.close();
     await lib.stop();
   }
+  // Opened, a pin has its page's title and icon, and keeps them once its tab is closed and
+  // over a restart, in either shell; one never opened has its address still.
+  const dot = (color) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="${color}"/></svg>`)}`;
+  const icons = { 'www.example.com': dot('#0f8a6a'), 'museum.example.org': dot('#b3541e'), 'trains.example.net': dot('#2f5fd0') };
+  const pinAt = (site) => read('pins.json').find((p) => p.url.includes(site));
+  for (const shell of ['pbshell', 'arshell']) {
+    fs.writeFileSync(path.join(lib.profile, 'prefs.json'), JSON.stringify({ ...read('prefs.json'), shell }));
+    await lib.start(['-skip-welcome']);
+    w = await lib.openWindow(browser, { viewport: { width: 1000, height: 600 } });
+    await until(async () => (await lib.regions()).shell === shell);
+    await fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify({ t: 'newTab', workspace: travel, text: 'https://news.example.org/' }) });
+    const row = (site) => w.ui.locator(`.sidebar [data-pin="${pinAt(site).id}"]`);
+    if (shell === 'pbshell') {
+      for (const [site, icon] of Object.entries(icons)) {
+        const opened = async () => (await lib.regions()).tabs.find((t) => t.url.includes(site));
+        await row(site).first().click();
+        await until(async () => (await opened())?.title === `Mock ${site}`);
+        const { id } = await opened();
+        await lib.fire('favicon', icon, { tab: id });
+        await until(async () => (await opened()).favicon === icon);
+        await fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify({ t: 'closeTab', id }) });
+        await until(async () => !(await opened()));
+      }
+    }
+    for (const [site, icon] of Object.entries(icons)) {
+      const shown = async () => [await row(site).locator('.label, .title').innerText(), await row(site).locator('img').getAttribute('src')];
+      check(`${shell}: ${site}'s pin keeps its page's title and icon with no tab`, await until(async () => (await shown()).join() === `Mock ${site},${icon}`), (await shown().catch((e) => [String(e)])).join());
+    }
+    check(`${shell}: one never opened has its address and no icon`, (await row('example.com/plan').locator('.label, .title').innerText()) === 'example.com/plan' && (await row('example.com/plan').locator('img').count()) === 0);
+    await pictures(`pins-kept-${shell}`);
+    check(`${shell}: the pins logged no errors`, w.errors.length === 0, w.errors.join(' | '));
+    await w.page.close();
+    await lib.stop();
+  }
   await browser.close();
   await lib.done();
 })();
