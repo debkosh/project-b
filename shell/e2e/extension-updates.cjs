@@ -51,6 +51,19 @@ const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { m
     // By its name: Curve's Command Bar, a dialog too, is up over an empty tab at the start.
     const adding = w.ui.getByRole('dialog', { name: `Add ${name}` });
     await adding.waitFor();
+    // Its first half second takes no press (sdk/question.js), as another in its place takes none.
+    const add = adding.getByRole('button', { name: 'Add extension' });
+    const early = async () => {
+      const r = await add.boundingBox();
+      const waited = await adding.evaluate((el) => el.hasAttribute('data-waiting'));
+      await w.page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+      await w.page.waitForTimeout(100);
+      return waited && (await adding.isVisible());
+    };
+    is('a press on Add extension as the question comes up does nothing', await early());
+    await until(() => adding.evaluate((el) => !el.hasAttribute('data-waiting')));
+    await fire('install');
+    is('nor on another question that takes its place', (await until(() => adding.evaluate((el) => el.hasAttribute('data-waiting')))) && (await early()));
     is('Cancel has the focus, and shows it', await ringed('Cancel', adding));
     await dialog.getByRole('button', { name: 'Add extension' }).click();
     is('installed, the button is Extensions', (await until(() => button.isVisible())) && (await called('Extensions')));
