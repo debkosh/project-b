@@ -72,13 +72,23 @@ const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { m
     is('its question opens by itself as the person comes back to the window', await until(() => question.isVisible()));
     // It comes up when the page or the person is between two things, so its first half second
     // takes no press (sdk/question.js).
-    const early = async (words) => {
+    const at = async (words) => {
       const r = await question.getByRole('button', { name: words }).boundingBox();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    };
+    const early = async (words) => {
+      const { x, y } = await at(words);
+      // Pressed before the window knows the question covers that place, it is the page's.
+      await until(async () => (await regions({ x, y })).hit === 'shell');
       const waited = await question.evaluate((el) => el.hasAttribute('data-waiting'));
-      await w.page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+      await w.page.mouse.click(x, y);
       await w.page.waitForTimeout(100);
       return waited && (await question.isVisible());
     };
+    // At once, the press is the page's, and the keyboard with it, until the question takes it back.
+    const first = await at('Remove');
+    await w.page.mouse.click(first.x, first.y);
+    is('pressed for before the window knows it is there, it has the keyboard all the same', await until(() => question.evaluate(() => document.hasFocus())));
     is('a press as it comes up does nothing', await early('Remove'));
     is('it says why, and what it could read', (await question.innerText()).includes('The Chrome Web Store took it down as harmful. While it was on, it could read and change what\'s on every site.'), await question.innerText());
     is('with no way to turn it on', (await answers()) === 'Remove,Keep off', await answers());
