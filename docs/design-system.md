@@ -100,6 +100,10 @@ fg-3 and fg-4 carry no text (fg-3 is 3.0:1 on white and 4.3:1 on dark's surface-
   reads better by APCA. A colour that is lost on the page as a fill, as navy is in dark or yellow
   in light, or that neither label reads on, takes gulal's solid for it.
 
+`--accent-soft` and `--accent-tint` are the fill at 16% and 8%, 24% and 12% in dark (Sky's are of
+Sky itself): navy as picked left Slate's chosen row 1.06:1 on dark's bar, and its fill makes it
+1.38. In dark each preset's is 1.2 or more.
+
 They are two for amber: its words on white must be a dark amber, and a button of that is brown.
 So `--on-accent` goes on `--accent-fill`, never on `--accent`, which `core/tones`'s test checks in
 every shell's styles. It also holds the contrasts for every preset and 216 other colours, and

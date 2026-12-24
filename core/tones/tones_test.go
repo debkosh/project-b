@@ -65,9 +65,12 @@ func TestWordsOnAChosenOptionRead(t *testing.T) {
 	for _, c := range colours(t) {
 		for _, dark := range []bool{false, true} {
 			p := For(c, dark)
-			from, soft := c, map[bool]float64{false: 0.16, true: 0.24}[dark]
-			if c == None {
-				from, soft = p["--text"], soft*0.75
+			from, soft := p["--accent-fill"], map[bool]float64{false: 0.16, true: 0.24}[dark]
+			switch c {
+			case Brand:
+				from = Brand
+			case None:
+				soft *= 0.75
 			}
 			if p["--accent-soft"] != rgba(from, soft) || p["--accent-tint"] != rgba(from, soft/2) {
 				t.Fatalf("%q dark=%v: the washes are %s and %s", c, dark, p["--accent-soft"], p["--accent-tint"])
@@ -83,6 +86,26 @@ func TestWordsOnAChosenOptionRead(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+}
+
+// In dark the chosen row or tab is 1.2:1 or more on the bar, for every preset. Slate, navy over
+// near-black, was 1.06 and looked like the rows beside it (ux, 2026-12-24). In light it is the
+// tint's hue that shows.
+func TestAChosenRowShowsInDark(t *testing.T) {
+	for _, c := range append(presets(t), None) {
+		p := For(c, true)
+		from, soft := p["--accent-fill"], 0.24
+		switch c {
+		case Brand:
+			from = Brand
+		case None:
+			soft *= 0.75
+		}
+		under := washed(p["--bar"], from, soft)
+		if r := ratio(under, p["--bar"]); p["--accent-soft"] != rgba(from, soft) || r < 1.2 {
+			t.Errorf("%q: a chosen row, %s, is %.2f:1 on the bar", c, under, r)
 		}
 	}
 }
