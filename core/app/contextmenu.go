@@ -43,10 +43,12 @@ type menuAction struct {
 	Enabled bool         `json:"enabled"`
 	Actions []menuAction `json:"actions,omitempty"`
 	// Type is "checkbox", "radio" or "separator" for an extension's item that is one, with
-	// Checked for its state, and Icon an extension's own, a data: URL.
+	// Checked for its state. An extension's row has the extension's name in From and its icon, a
+	// data: URL, in Icon, as its title may be anything.
 	Type    string `json:"type,omitempty"`
 	Checked bool   `json:"checked,omitempty"`
 	Icon    string `json:"icon,omitempty"`
+	From    string `json:"from,omitempty"`
 }
 
 // quoteLimit is how much of a selection a title quotes.
