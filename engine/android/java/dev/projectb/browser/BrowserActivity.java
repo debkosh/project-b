@@ -189,11 +189,28 @@ public final class BrowserActivity extends Activity {
     protected void onStart() {
         super.onStart();
         window.setActivityVisible(true);
+        stopped = false;
+    }
+
+    private boolean stopped;
+
+    // Android calls this as something else takes the front, not as the screen locks.
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (started) FloatingVideo.leaving(this, window);
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean small, Configuration config) {
+        super.onPictureInPictureModeChanged(small, config);
+        FloatingVideo.changed(small, stopped);
     }
 
     @Override
     protected void onStop() {
         super.onStop();
+        stopped = true;
         window.setActivityVisible(false);
     }
 

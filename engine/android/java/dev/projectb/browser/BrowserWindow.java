@@ -578,6 +578,15 @@ final class BrowserWindow extends FrameLayout {
         }
     }
 
+    /** Where the pages are in the window. */
+    Rect pagePlace() {
+        return new Rect(
+                pageParams.leftMargin,
+                pageParams.topMargin,
+                getWidth() - pageParams.rightMargin,
+                getHeight() - pageParams.bottomMargin);
+    }
+
     /**
      * The frame colour, light and dark, our greys or an installed app's colour: the one for
      * the theme shows in the status bar and wherever a camera cutout keeps the window away. Our

@@ -5,7 +5,9 @@ import (
 	"slices"
 
 	"projectb/engine"
+	"projectb/prefs"
 	"projectb/shell"
+	"projectb/tabs"
 )
 
 // mute mutes a tab, or not: one of ours plays nothing.
@@ -67,4 +69,29 @@ func (a *App) startFloatingVideo(e engine.Engine) {
 			look(w)
 		}
 	})
+}
+
+// startLeaveVideo keeps a phone's engine told which tab's video floats if the person leaves the
+// app now: the one whose page is on screen, by the rules for a tab left. A shell that draws
+// over the page, as the tab switcher does, shows no tab, and a page of ours plays nothing.
+func (a *App) startLeaveVideo(e engine.Engine) {
+	var told engine.TabID
+	look := func() {
+		var now engine.TabID
+		for _, w := range a.Window.Windows() {
+			for _, id := range a.Window.Showing(w) {
+				if t, ok := a.Tabs.Get(id); ok && a.Prefs.All().FloatVideo && t.Page == "" && t.Audible && !t.Muted {
+					now = id
+				}
+			}
+		}
+		if now != told {
+			told = now
+			e.SetLeaveVideo(now)
+		}
+	}
+	a.Window.OnShowing(func(engine.WindowID, []engine.TabID, []engine.TabID) { look() })
+	a.Tabs.OnChanged(func(tabs.Tab) { look() })
+	a.Tabs.OnListChanged(look)
+	a.Prefs.OnChanged(func(prefs.Prefs) { look() })
 }

@@ -37,8 +37,8 @@ const where = {
   dnsProvider: () => !!state.prefs.secureDns && state.prefs.secureDns !== 'off',
   dnsCustom: () =>
     !!state.prefs.secureDns && state.prefs.secureDns !== 'off' && (state.prefs.dnsProvider === 'custom' || state.dnsCustomOpen),
-  // The Mac alone has the small window so far (docs/popout-video.md).
-  floatVideo: () => !phone && state.keyboard.platform === 'mac',
+  // Linux has no small window (docs/popout-video.md).
+  floatVideo: () => phone || state.keyboard.platform === 'mac',
   // The Mac has its own menu bar; a phone has none.
   menuBar: () => !phone && state.keyboard.platform !== 'mac',
   // Linux has one Flatpak branch, Stable, with no Dev to choose (docs/research/linux.md). A

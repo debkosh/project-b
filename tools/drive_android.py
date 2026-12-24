@@ -264,6 +264,15 @@ class Server(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
+        # Whole each time: a clip this short needs no ranges.
+        if path == "/film.webm":
+            data = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "media/film.webm"), "rb").read()
+            self.send_response(200)
+            self.send_header("Content-Type", "video/webm")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if path.startswith("/pic/"):
             data = PICTURE
             self.send_response(200)
@@ -422,6 +431,13 @@ PAGES["/tone"] = ("<title>Tone</title><button id=b style='display:block;width:10
                   "let c;b.onclick=async()=>{if(c){await c.close();c=null;b.textContent='play';return fetch('/tone-off')}"
                   "c=new AudioContext();const o=c.createOscillator(),g=c.createGain();g.gain.value=.1;"
                   "o.connect(g).connect(c.destination);o.start();await c.resume();b.textContent='stop';fetch('/tone-on')}</script>")
+# A video playing aloud at a tap on the page, which says twice a second that it plays on. A tap
+# below it asks for picture-in-picture by hand, and says how that ended.
+PAGES["/film"] = ("<title>Film</title><video id=v src=/film.webm loop playsinline style='width:100%;display:block'></video>"
+                  "<button id=b style='width:100%;height:20vh;font-size:40px'>play</button><button id=p style='width:100%;height:20vh;font-size:40px'>small</button><a href=/b style='display:block;height:12vh;font-size:40px'>A link</a><script>"
+                  "b.onclick=()=>v.paused?v.play():v.pause();v.onplay=()=>fetch('/film-play');v.onpause=()=>fetch('/film-pause');"
+                  "p.onclick=()=>v.requestPictureInPicture().then(()=>'ok',(e)=>e.name).then((w)=>fetch('/film-small-'+w));"
+                  "setInterval(()=>{if(!v.paused)fetch('/film-on?'+v.currentTime)},500)</script>")
 PAGES["/tone-two"] = PAGES["/tone"].replace("Tone", "Second tone", 1)
 # A page that says whether it hears it is online, as it loads and at each change.
 PAGES["/online"] = ("<title>Online</title><p>online</p><script>"
@@ -6291,6 +6307,115 @@ def tab_sound():
             use_shell("")
 
 
+def small_window():
+    """Whether our app is Android's small window (picture-in-picture)."""
+    return any("mode=pinned" in line.lower() and PACKAGE in line for line in adb("shell", "dumpsys", "activity", "activities").splitlines())
+
+
+def video_as_the_app_is_left():
+    """A video playing aloud floats as the person leaves the app, in the small window Android
+    gives us, plays on there, and is back in its page as they return; its Pause button and
+    closing it pause it. None floats that is paused or muted, from the tab switcher or under
+    Android's share sheet, for a sound with no video, or with Float videos off
+    (docs/popout-video.md)."""
+    home = lambda: adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    back = lambda: adb("shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-p", PACKAGE)
+    front = lambda: "BrowserActivity" in in_front_now() and not small_window()
+
+    def plays_on():
+        since = len(served)
+        return until(lambda: any(s.startswith("/film-on") for s in served[since:]), 6) is not None
+
+    def stays_out(what):
+        """Leaving the app now floats nothing; and the app comes back."""
+        home()
+        until(lambda: "BrowserActivity" not in in_front_now(), 10)
+        time.sleep(2)
+        check(what + " floats nothing", not small_window())
+        back()
+        until(front, 15)
+
+    launch()
+    go(BASE + "/film")
+    tap(middle(see_named("page", "small")))
+    check("a page's own request for the small window is refused, as there is none for a page", asked("/film-small-NotSupportedError") is True, served[-3:])
+    tap(middle(see_named("page", "play")))
+    check("the film plays", asked("/film-play"), served[-5:])
+    time.sleep(2)
+    home()
+    check("leaving the app floats its video", until(small_window, 10) is True, in_front_now())
+    check("it plays on in the small window", plays_on(), served[-3:])
+    shot("72-video-floats")
+    back()
+    check("opening the app puts it back", until(front, 15) is True, in_front_now())
+    check("still playing, in its page", plays_on(), served[-3:])
+    shot("72-video-back")
+
+    home()
+    until(small_window, 10)
+    time.sleep(3)
+    # The window's place: a tap on it shows Android's buttons and ours.
+    pinned = re.search(r"mode=pinned.*?(?:mBounds=Rect\(|bounds=\[)(\d+), ?(\d+) - (\d+), ?(\d+)|mode=pinned.*?bounds=\[(\d+),(\d+)\]\[(\d+),(\d+)\]",
+                       adb("shell", "dumpsys", "activity", "activities"), re.S)
+    pressed = None
+    if pinned is not None:
+        l, t, r, b = [int(n) for n in pinned.groups() if n is not None]
+        tap(((l + r) // 2, (t + b) // 2))
+        pressed = until(lambda: system_node(**{"content-desc": "Pause"}), 5)
+        shot("72-video-buttons")
+    check("its Pause button is there, by its name", pressed is not None, pinned and pinned.group(0)[-80:])
+    if pressed is not None:
+        served.clear()
+        tap(middle(pressed))
+        check("and pauses it", asked("/film-pause"), served[-3:])
+    back()
+    until(front, 15)
+    if not plays_on():
+        tap(middle(see_named("page", "play")))
+        asked("/film-play")
+
+    long_press(middle(see_named("page", "A link")))
+    tap(middle(see_named("shell", "Share")))
+    until(lambda: "BrowserActivity" not in in_front_now(), 10)
+    time.sleep(2)
+    check("Android's share sheet over the page floats nothing", not small_window(), in_front_now())
+    key(4)
+    until(front, 10)
+    press("Tabs")
+    see("shell", label="Close Film")
+    stays_out("the tab switcher")
+    press("Mute Film")
+    key(4)
+    stays_out("a muted video")
+    press("Tabs")
+    press("Unmute Film")
+    key(4)
+    time.sleep(2)
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", BASE + "/film", "-p", PACKAGE)
+    time.sleep(4)
+    stays_out("a page whose video is paused, with another playing behind it")
+    go(BASE + "/tone")
+    tap(middle(see_named("page", "play")))
+    asked("/tone-on")
+    time.sleep(2)
+    stays_out("a sound with no video")
+
+    adb("shell", "am", "force-stop", PACKAGE)
+    prefs = profile_json("prefs.json")
+    profile_file("prefs.json", {**prefs, "floatVideo": False})
+    try:
+        launch()
+        go(BASE + "/film")
+        served.clear()
+        tap(middle(see_named("page", "play")))
+        asked("/film-play")
+        time.sleep(2)
+        stays_out("with Float videos off, a playing video")
+    finally:
+        adb("shell", "am", "force-stop", PACKAGE)
+        profile_file("prefs.json", prefs)
+
+
 def sound_on_a_group():
     """The sound badge on a group's icons in both Mobile shells' switchers, one group with two
     tabs playing beside one with none (docs/popout-video.md). The badge is only an icon there,
@@ -7386,7 +7511,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, native_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, video_as_the_app_is_left, suggestions_from_top, native_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.

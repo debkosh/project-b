@@ -2,7 +2,7 @@
 
 A playing video floats in a small window when you leave its tab, and the tab that is playing
 carries a sound mark that mutes it. The sound mark is on every platform; the floating window is on
-the Mac (2026-12-24), with Android to come and Linux waiting on its desktops.
+the Mac (2026-12-24), on Android as the app is left, and Linux waits on its desktops.
 
 ## What Chromium gives us
 
@@ -119,7 +119,7 @@ Chromium's rule. First run in the real app, in a macOS VM, on 2026-12-24.
 
 `main_delegate.cc` turns the feature on. Go decides when a video floats (`core/app/video.go`),
 and calls `set_video_floating`; event 95 says what a tab plays; the pref is `floatVideo`, Settings'
-Float videos, shown on the Mac alone. The shells draw `ui/SoundMark` and `ui/SoundBadge`, on every
+Float videos, shown on the Mac and on a phone. The shells draw `ui/SoundMark` and `ui/SoundBadge`, on every
 platform (docs/shells.md, rule 39).
 
 The controls stay AppKit's: they work, in the agreed look, and a page of ours over the video would
@@ -137,9 +137,37 @@ cost a renderer while one floats.
   found no word of it for GNOME. Under X11 a window can ask to stay on top, and Chromium does
   that already, but it isn't worth a window of its own. Look again when Chromium takes the
   protocol up; until then `requestPictureInPicture()` is refused there, as before.
-- **Android:** the system's own picture-in-picture, an activity of ours that shows the surface.
-  Chrome's (`PictureInPictureActivity`, `overlay_window_android.cc`) is in `chrome/`, so we
-  write a small one. The sound mark is Go's and the shells', so it comes with the Mac's.
+- **Android:** the system's own small window, picture-in-picture, as the person leaves the app;
+  next section. The sound mark is Go's and the shells', so it came with the Mac's.
+
+## Leaving the app, on Android
+
+Going Home or to another app floats the video that plays aloud on the screen; coming back, by
+Android's expand button, our icon or a link, puts it in its page, still playing. Android draws
+the window with its own close and expand; Pause and Mute are ours. Closing it pauses the video.
+The rules are the Mac's: a muted or paused video floats nothing, nor does the tab switcher,
+Settings or a tab behind another. Locking the screen floats nothing, nor does what opens as part
+of the page's own work: Android's share sheet, its question about a permission. Float videos
+turns it off, as does Android's own switch for the app.
+
+Leaving a tab doesn't float its video there, and a site's own button is refused with
+NotSupportedError. Android's window can only be opened over our app by another activity of ours,
+and every way we tried on Android 14 showed: the app's icon or a black box over a stretched
+picture as it opened, or an expand that can't be told from a close (2026-12-24).
+
+How it fits together:
+
+- **Go says ahead which tab** (`startLeaveVideo` in `core/app/video.go`, `set_leave_video`):
+  Android asks as the app is going, with no time to ask anyone.
+- **The video's place and shape are known ahead too**, or Android stretches the page and lays the
+  app's icon over it as it shrinks. While that tab plays, `LeaveVideo` in
+  `engine/android/video_window_android.cc` asks its page four times a second, in our own isolated
+  world, for its one playing video; no such video, no window. It finds none in a shadow root.
+- **The browser's own activity becomes the small window** (`FloatingVideo.java`): Android lets an
+  app that is being left open no other. The page keeps its size underneath, and the video lies
+  where it was in the page until Android has shrunk the window, then over all of it.
+- **What opens on top of our own task** isn't leaving: that is how the share sheet and a permission
+  question are told from another app.
 
 ## Working with other features
 

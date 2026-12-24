@@ -150,7 +150,7 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
           handshake_client,
       WebSocketOptions options) override;
   std::string GetProduct() override;
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
   // The window a tab's video floats in.
   std::unique_ptr<content::VideoOverlayWindow> CreateWindowForVideoPictureInPicture(
       content::VideoPictureInPictureWindowController* controller) override;

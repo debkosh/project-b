@@ -1,0 +1,340 @@
+package dev.projectb.browser;
+
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.PendingIntent;
+import android.app.PictureInPictureParams;
+import android.app.RemoteAction;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.graphics.drawable.Icon;
+import android.util.Rational;
+import android.view.SurfaceView;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+
+import org.chromium.base.ContextUtils;
+import org.chromium.components.thinwebview.CompositorView;
+import org.chromium.components.thinwebview.CompositorViewFactory;
+import org.chromium.components.thinwebview.ThinWebViewConstraints;
+import org.chromium.ui.base.ActivityWindowAndroid;
+import org.chromium.ui.base.IntentRequestTracker;
+import org.jni_zero.CalledByNative;
+import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
+import org.jni_zero.NativeMethods;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The app as Android's own small window, with the video that plays on its screen, from the person
+ * leaving the app until they are back or close it (docs/popout-video.md, "Leaving the app").
+ * The engine draws the video (video_window_android.cc); Android draws the close and expand
+ * buttons, and ours beside them.
+ */
+@JNINamespace("project_b")
+final class FloatingVideo {
+    private static final String PRESSED = "dev.projectb.browser.VIDEO_PRESSED";
+    // Longer than a page takes to hand its video over. One that never does would leave a small
+    // window with our whole app in it.
+    private static final int PAGE_ANSWERS_MS = 1500;
+
+    // What pressed takes (video_window_android.cc has the same numbers).
+    private static final int PLAY_PAUSE = 0;
+    private static final int MUTE = 1;
+    private static final int BACK_TO_TAB = 2;
+    private static final int CLOSED = 3;
+
+    // The video that floats if the person leaves now: its place in its page's view, and its own
+    // size. Null for none.
+    private static Rect sPlace;
+    private static Rational sShape;
+
+    // The app is the small window, or on its way there.
+    private static FloatingVideo sCurrent;
+
+    private final Activity activity;
+    private final BrowserWindow window;
+    // Where the video is in the window until Android has shrunk it.
+    private final Rect from;
+    private final BroadcastReceiver presses;
+    private ActivityWindowAndroid windowAndroid;
+    private CompositorView video;
+    private long nativeVideo;
+    private boolean shrunk;
+    private Rational shape = sShape;
+    private boolean told;
+    private boolean playing;
+    private boolean canPause;
+    private boolean muted;
+
+    /** Go's choice of tab, and its page's answer: x, y, width, height, then the video's size. */
+    @CalledByNative
+    private static void setPlace(@JniType("std::vector<int32_t>") int[] place) {
+        sPlace = null;
+        if (place.length != 6) return;
+        sPlace = new Rect(place[0], place[1], place[0] + place[2], place[1] + place[3]);
+        sShape = shapeOf(place[4], place[5]);
+    }
+
+    // Android refuses a shape past 2.39 to 1, either way.
+    private static Rational shapeOf(int width, int height) {
+        if (width <= 0 || height <= 0) return new Rational(16, 9);
+        double ratio = Math.max(1 / 2.39, Math.min(2.39, (double) width / height));
+        return new Rational((int) Math.round(ratio * 1000), 1000);
+    }
+
+    /** The person leaves for Home or another app, or a screen of ours opens over the activity. */
+    static void leaving(Activity activity, BrowserWindow window) {
+        if (sCurrent != null || sPlace == null || opensOver(activity)) return;
+        if (!activity.getPackageManager()
+                .hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            return;
+        }
+        FloatingVideo left = new FloatingVideo(activity, window);
+        // False when the person has turned it off for us in Android's settings.
+        if (!activity.enterPictureInPictureMode(left.params())) return;
+        sCurrent = left;
+        // The page keeps its size under the video, so nothing in it moves.
+        window.setLayoutParams(new FrameLayout.LayoutParams(window.getWidth(), window.getHeight()));
+        if (!FloatingVideoJni.get().floatVideo()) {
+            left.giveUp();
+            return;
+        }
+        window.postDelayed(
+                () -> {
+                    if (sCurrent == left && left.nativeVideo == 0) left.giveUp();
+                },
+                PAGE_ANSWERS_MS);
+    }
+
+    /**
+     * Whether what opens is part of what the person does here: Android's share sheet, its question
+     * about a permission, our code scanner. Each is on top of our own task by now; Home and
+     * another app are tasks of their own.
+     */
+    private static boolean opensOver(Activity activity) {
+        List<ActivityManager.AppTask> tasks =
+                activity.getSystemService(ActivityManager.class).getAppTasks();
+        for (ActivityManager.AppTask task : tasks) {
+            ActivityManager.RecentTaskInfo info = task.getTaskInfo();
+            ComponentName top = info.topActivity;
+            if (info.taskId == activity.getTaskId()) {
+                return top != null && !top.equals(activity.getComponentName());
+            }
+        }
+        return false;
+    }
+
+    /** Android has shrunk the app into the small window, or takes it out again. */
+    static void changed(boolean small, boolean stopped) {
+        if (sCurrent == null) return;
+        if (small) {
+            sCurrent.shrunk = true;
+            if (sCurrent.video != null) sCurrent.video.getView().setLayoutParams(whole());
+            return;
+        }
+        FloatingVideo was = sCurrent;
+        sCurrent = null;
+        FloatingVideoJni.get().returned();
+        was.window.setLayoutParams(whole());
+        // Closed when the activity is stopped, and the video waits. Else expanded, or the app
+        // opened: it carries on in its page.
+        if (was.nativeVideo != 0) {
+            FloatingVideoJni.get().pressed(was.nativeVideo, stopped ? CLOSED : BACK_TO_TAB);
+        }
+    }
+
+    private static FrameLayout.LayoutParams whole() {
+        return new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+    }
+
+    private FloatingVideo(Activity activity, BrowserWindow window) {
+        this.activity = activity;
+        this.window = window;
+        from = placeIn(window);
+        presses =
+                new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        if (nativeVideo != 0) {
+                            FloatingVideoJni.get()
+                                    .pressed(nativeVideo, intent.getIntExtra("what", -1));
+                        }
+                    }
+                };
+    }
+
+    /**
+     * The video's place in the window: moved into the page's view when it is scrolled part or all
+     * of the way out, as Android shrinks from a place that is on screen.
+     */
+    private static Rect placeIn(BrowserWindow window) {
+        Rect page = window.pagePlace();
+        Rect place = new Rect(sPlace);
+        place.offset(page.left, page.top);
+        double fit =
+                Math.min(
+                        1,
+                        Math.min(
+                                (double) page.width() / place.width(),
+                                (double) page.height() / place.height()));
+        place.right = place.left + (int) (place.width() * fit);
+        place.bottom = place.top + (int) (place.height() * fit);
+        place.offsetTo(
+                Math.max(page.left, Math.min(place.left, page.right - place.width())),
+                Math.max(page.top, Math.min(place.top, page.bottom - place.height())));
+        return place;
+    }
+
+    /** The page's video is ready for the window. False when the person is back already. */
+    @CalledByNative
+    private static boolean open() {
+        if (sCurrent == null) return false;
+        sCurrent.show();
+        return true;
+    }
+
+    private void show() {
+        windowAndroid =
+                new ActivityWindowAndroid(
+                        activity,
+                        /* listenToActivityState= */ true,
+                        IntentRequestTracker.createFromActivity(activity),
+                        /* insetObserver= */ null,
+                        /* occlusionTrackingAllowed= */ true);
+        nativeVideo = FloatingVideoJni.get().attach(this, windowAndroid);
+        ContextUtils.registerNonExportedBroadcastReceiver(
+                activity, presses, new IntentFilter(PRESSED));
+        ThinWebViewConstraints constraints = new ThinWebViewConstraints();
+        constraints.backgroundColor = Color.BLACK;
+        video = CompositorViewFactory.create(activity, windowAndroid, constraints);
+        // Over the app's own surface.
+        if (video.getView() instanceof SurfaceView) {
+            ((SurfaceView) video.getView()).setZOrderMediaOverlay(true);
+        }
+        video.getView()
+                .addOnLayoutChangeListener(
+                        (v, l, t, r, b, ol, ot, or, ob) -> {
+                            if (nativeVideo == 0 || r <= l || b <= t) return;
+                            FloatingVideoJni.get().sizeChanged(nativeVideo, r - l, b - t);
+                        });
+        FloatingVideoJni.get().viewCreated(nativeVideo, video);
+        // Where it is in the page until the window is small, then all of the window.
+        FrameLayout.LayoutParams at = whole();
+        if (!shrunk) {
+            at = new FrameLayout.LayoutParams(from.width(), from.height());
+            at.leftMargin = from.left;
+            at.topMargin = from.top;
+        }
+        ((ViewGroup) window.getParent()).addView(video.getView(), at);
+    }
+
+    /** No video came for the window: the app goes behind, where the person sent it. */
+    private void giveUp() {
+        activity.moveTaskToBack(true);
+    }
+
+    private PictureInPictureParams params() {
+        List<RemoteAction> actions = new ArrayList<>();
+        if (told) {
+            if (canPause) {
+                actions.add(
+                        playing
+                                ? action(PLAY_PAUSE, R.drawable.video_pause, "Pause")
+                                : action(PLAY_PAUSE, R.drawable.video_play, "Play"));
+            }
+            actions.add(
+                    muted
+                            ? action(MUTE, R.drawable.video_muted, "Unmute")
+                            : action(MUTE, R.drawable.video_sound, "Mute"));
+        }
+        // Android's hint is in the activity's own window.
+        int[] at = new int[2];
+        window.getLocationInWindow(at);
+        Rect hint = new Rect(from);
+        hint.offset(at[0], at[1]);
+        return new PictureInPictureParams.Builder()
+                .setAspectRatio(shape)
+                .setSourceRectHint(hint)
+                .setActions(actions)
+                .build();
+    }
+
+    private RemoteAction action(int what, int icon, String title) {
+        Intent intent =
+                new Intent(PRESSED).setPackage(activity.getPackageName()).putExtra("what", what);
+        return new RemoteAction(
+                Icon.createWithResource(activity, icon),
+                title,
+                title,
+                PendingIntent.getBroadcast(
+                        activity,
+                        what,
+                        intent,
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+    }
+
+    @CalledByNative
+    private void update(int width, int height, boolean playing, boolean canPause, boolean muted) {
+        if (width > 0 && height > 0) shape = shapeOf(width, height);
+        told = true;
+        this.playing = playing;
+        this.canPause = canPause;
+        this.muted = muted;
+        keepScreenOn(playing);
+        if (!activity.isFinishing() && !activity.isDestroyed()) {
+            activity.setPictureInPictureParams(params());
+        }
+    }
+
+    private void keepScreenOn(boolean on) {
+        if (on) {
+            activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+    }
+
+    /** The engine has let the window go: it calls no more. */
+    @CalledByNative
+    private void close() {
+        nativeVideo = 0;
+        keepScreenOn(false);
+        if (video != null) {
+            View view = video.getView();
+            ((ViewGroup) view.getParent()).removeView(view);
+            activity.unregisterReceiver(presses);
+            video.destroy();
+            video = null;
+        }
+        windowAndroid.destroy();
+        // The page ended it, or its tab closed, with the window still small.
+        if (sCurrent == this) giveUp();
+    }
+
+    @NativeMethods
+    interface Natives {
+        boolean floatVideo();
+
+        void returned();
+
+        long attach(FloatingVideo window, ActivityWindowAndroid windowAndroid);
+
+        void viewCreated(long nativeVideoWindowAndroid, CompositorView view);
+
+        void sizeChanged(long nativeVideoWindowAndroid, int width, int height);
+
+        void pressed(long nativeVideoWindowAndroid, int what);
+    }
+}

@@ -1,0 +1,386 @@
+// A phone's floating video: Android's own small window, as the app is left (docs/popout-video.md).
+// FloatingVideo is the window; this gives it the video's surface and takes its buttons' presses.
+
+#include "project_b/engine/browser/video_window.h"
+
+#include <memory>
+#include <vector>
+
+#include "base/android/jni_android.h"
+#include "base/android/jni_array.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/no_destructor.h"
+#include "base/numerics/safe_conversions.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/timer/timer.h"
+#include "base/values.h"
+#include "cc/slim/surface_layer.h"
+#include "components/thin_webview/compositor_view.h"
+#include "components/viz/common/surfaces/surface_id.h"
+#include "content/public/browser/overlay_window.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/video_picture_in_picture_window_controller.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
+#include "project_b/engine/android/jni_headers/FloatingVideo_jni.h"
+#include "project_b/engine/browser/engine.h"
+#include "project_b/engine/browser/page_tab.h"
+#include "project_b/engine/common/worlds.h"
+#include "ui/android/window_android.h"
+#include "ui/android/window_android_compositor.h"
+#include "ui/android/window_android_observer.h"
+
+namespace project_b {
+namespace {
+
+using base::android::AttachCurrentThread;
+using base::android::JavaRef;
+using base::android::ScopedJavaLocalRef;
+
+class VideoWindowAndroid;
+// The window that floats, or that is on its way: one at a time.
+VideoWindowAndroid* g_window = nullptr;
+bool g_app_left = false;
+
+// Where the page's one playing video is, in pixels of its view, and the video's own size: x, y,
+// width, height, width, height. Null when there is no one video that floats, by Chromium's rules
+// (docs/popout-video.md, "When a video floats"). The page's own picture in its box, without the
+// black beside it, is what the small window grows from.
+constexpr char16_t kPlace[] = uR"((() => {
+  const playing = [...document.querySelectorAll('video, audio')].filter((m) => !m.paused && !m.ended && !m.muted && m.volume > 0);
+  const [video] = playing;
+  if (playing.length !== 1 || !video.videoWidth || video.disablePictureInPicture) return null;
+  const box = video.getBoundingClientRect();
+  if (box.width < 100 || box.height < 100) return null;
+  let { width, height } = box;
+  if (getComputedStyle(video).objectFit === 'contain') {
+    const scale = Math.min(width / video.videoWidth, height / video.videoHeight);
+    width = video.videoWidth * scale;
+    height = video.videoHeight * scale;
+  }
+  const view = window.visualViewport;
+  const px = devicePixelRatio * view.scale;
+  return [(box.x + (box.width - width) / 2 - view.offsetLeft) * px, (box.y + (box.height - height) / 2 - view.offsetTop) * px,
+    width * px, height * px, video.videoWidth, video.videoHeight];
+})())";
+
+// The tab whose video floats if the app is left. Android wants the video's place and shape as
+// the app starts to shrink, before there is time to ask the page, so while the tab plays on
+// screen its page is asked four times a second, and FloatingVideo keeps the last answer.
+class LeaveVideo : public content::WebContentsObserver {
+ public:
+  static LeaveVideo& Get() {
+    static base::NoDestructor<LeaveVideo> leave_video;
+    return *leave_video;
+  }
+
+  int64_t tab() const { return tab_; }
+
+  void Set(int64_t id) {
+    PageTab* tab = Engine::Get()->tab(id);
+    tab_ = tab ? id : 0;
+    Observe(tab ? tab->contents() : nullptr);
+    answers_.InvalidateWeakPtrs();
+    Tell({});
+    AskWhileSeen();
+  }
+
+  // content::WebContentsObserver:
+  void OnVisibilityChanged(content::Visibility visibility) override { AskWhileSeen(); }
+  void WebContentsDestroyed() override { Set(0); }
+
+ private:
+  void AskWhileSeen() {
+    if (web_contents() && web_contents()->GetVisibility() == content::Visibility::VISIBLE) {
+      Ask();
+      timer_.Start(FROM_HERE, base::Milliseconds(250), this, &LeaveVideo::Ask);
+    } else {
+      timer_.Stop();
+    }
+  }
+
+  void Ask() {
+    content::RenderFrameHost* frame = web_contents()->GetPrimaryMainFrame();
+    if (!frame->IsRenderFrameLive()) {
+      Tell({});
+      return;
+    }
+    frame->ExecuteJavaScriptInIsolatedWorld(
+        kPlace, base::BindOnce(&LeaveVideo::Answered, answers_.GetWeakPtr()), kFormsWorld);
+  }
+
+  void Answered(base::Value answer) {
+    std::vector<int> place;
+    if (answer.is_list() && answer.GetList().size() == 6) {
+      for (const base::Value& number : answer.GetList()) {
+        place.push_back(
+            base::ClampRound(number.is_double() || number.is_int() ? number.GetDouble() : 0));
+      }
+    }
+    Tell(place);
+  }
+
+  // No numbers for no video.
+  void Tell(const std::vector<int>& place) {
+    if (place != told_) {
+      told_ = place;
+      Java_FloatingVideo_setPlace(AttachCurrentThread(), place);
+    }
+  }
+
+  int64_t tab_ = 0;
+  std::vector<int> told_;
+  base::RepeatingTimer timer_;
+  base::WeakPtrFactory<LeaveVideo> answers_{this};
+};
+
+// What the window reports (FloatingVideo.java has the same numbers).
+enum Press { kPlayPause = 0, kMute = 1, kBackToTab = 2, kClosed = 3 };
+
+class VideoWindowAndroid : public content::VideoOverlayWindow,
+                           public content::WebContentsObserver,
+                           public ui::WindowAndroidObserver {
+ public:
+  explicit VideoWindowAndroid(content::VideoPictureInPictureWindowController* controller)
+      : content::WebContentsObserver(controller->GetWebContents()),
+        controller_(controller),
+        video_(cc::slim::SurfaceLayer::Create()) {
+    video_->SetIsDrawable(true);
+    video_->SetStretchContentToFillBounds(true);
+    video_->SetBackgroundColor(SkColors::kBlack);
+    g_window = this;
+  }
+
+  ~VideoWindowAndroid() override {
+    if (g_window == this) {
+      g_window = nullptr;
+    }
+    Detach();
+  }
+
+  // The activity is up: from here it is the window.
+  void Attach(JNIEnv* env, const JavaRef<jobject>& activity, ui::WindowAndroid* window) {
+    activity_.Reset(env, activity);
+    window_ = window;
+    window_->AddObserver(this);
+    Tell();
+  }
+
+  // FloatingVideo's natives.
+  void ViewCreated(JNIEnv* env, const JavaRef<jobject>& view) {
+    thin_webview::android::CompositorView::FromJavaObject(view)->SetRootLayer(video_);
+  }
+  void SizeChanged(JNIEnv* env, int32_t width, int32_t height) {
+    size_ = gfx::Size(width, height);
+    video_->SetBounds(size_);
+    // The page sizes the video it draws to the window.
+    controller_->UpdateLayerBounds();
+  }
+  void Pressed(JNIEnv* env, int32_t what) {
+    switch (what) {
+      case kPlayPause:
+        controller_->TogglePlayPause();
+        break;
+      case kMute:
+        SetMute(!Muted());
+        break;
+      case kBackToTab:
+        // Deletes this.
+        controller_->CloseAndFocusInitiator();
+        break;
+      case kClosed:
+        // Deletes this. Not the controller's Close, whose Hide would leave the video playing.
+        Close();
+        break;
+    }
+  }
+
+  // content::VideoOverlayWindow:
+  bool IsActive() const override { return false; }
+  void Close() override {
+    Detach();
+    // Deletes this.
+    controller_->OnWindowDestroyed(/*should_pause_video=*/true);
+  }
+  void ShowInactive() override {
+    if (shown_) {
+      return;
+    }
+    shown_ = true;
+    if (!Java_FloatingVideo_open(AttachCurrentThread())) {
+      // The person was back before the page answered: the video stays in it. Not from in here,
+      // as content is showing this.
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(&VideoWindowAndroid::Hide, weak_.GetWeakPtr()));
+    }
+  }
+  void Hide() override {
+    Detach();
+    // Deletes this.
+    controller_->OnWindowDestroyed(/*should_pause_video=*/false);
+  }
+  bool IsVisible() const override { return true; }
+  gfx::Rect GetBounds() override { return gfx::Rect(size_.IsEmpty() ? natural_ : size_); }
+  void UpdateNaturalSize(const gfx::Size& size) override {
+    natural_ = size;
+    Tell();
+  }
+  void SetPlaybackState(PlaybackState state) override {
+    playing_ = state == kPlaying;
+    Tell();
+  }
+  void SetPlayPauseButtonVisibility(bool visible) override {
+    can_pause_ = visible;
+    Tell();
+  }
+  void SetMediaMuted(bool muted) override {
+    video_muted_ = muted;
+    Tell();
+  }
+  void SetSurfaceId(const viz::SurfaceId& surface_id) override {
+    // The new sink first: Android needs it there before the old one goes.
+    ui::WindowAndroidCompositor* sinks = window_ ? window_->GetCompositor() : nullptr;
+    const viz::SurfaceId old = video_->surface_id();
+    if (sinks && old.frame_sink_id() != surface_id.frame_sink_id()) {
+      sinks->AddChildFrameSink(surface_id.frame_sink_id());
+      if (old.is_valid()) {
+        sinks->RemoveChildFrameSink(old.frame_sink_id());
+      }
+    }
+    video_->SetSurfaceId(surface_id, cc::DeadlinePolicy::UseDefaultDeadline());
+  }
+  // Not drawn: the agreed window has no buttons for these.
+  void SetSkipAdButtonVisibility(bool visible) override {}
+  void SetNextTrackButtonVisibility(bool visible) override {}
+  void SetPreviousTrackButtonVisibility(bool visible) override {}
+  void SetHidePictureInPictureButtonVisibility(bool visible) override {}
+  void SetMicrophoneMuted(bool muted) override {}
+  void SetCameraState(bool turned_on) override {}
+  void SetToggleMicrophoneButtonVisibility(bool visible) override {}
+  void SetToggleCameraButtonVisibility(bool visible) override {}
+  void SetHangUpButtonVisibility(bool visible) override {}
+  void SetNextSlideButtonVisibility(bool visible) override {}
+  void SetPreviousSlideButtonVisibility(bool visible) override {}
+  void SetMediaPosition(const media_session::MediaPosition& position) override {}
+  void SetSourceTitle(const std::u16string& title) override {}
+  void SetFaviconImages(const std::vector<media_session::MediaImage>& images) override {}
+  void SetPlaybackControlsVisibility(bool visible) override {}
+  void SetImmersiveVideoOptions(const content::ImmersiveOptions& options) override {}
+
+  // content::WebContentsObserver:
+  void DidUpdateAudioMutingState(bool muted) override { Tell(); }
+
+  // ui::WindowAndroidObserver:
+  void OnRootWindowVisibilityChanged(bool visible) override {}
+  void OnAttachCompositor() override {
+    if (video_->surface_id().is_valid()) {
+      window_->GetCompositor()->AddChildFrameSink(video_->surface_id().frame_sink_id());
+    }
+  }
+  void OnDetachCompositor() override {
+    if (video_->surface_id().is_valid()) {
+      window_->GetCompositor()->RemoveChildFrameSink(video_->surface_id().frame_sink_id());
+    }
+  }
+  void OnAnimate(base::TimeTicks frame_begin_time) override {}
+  void OnActivityStopped() override {}
+  void OnActivityStarted() override {}
+
+ private:
+  bool Muted() const {
+    return video_muted_ || (web_contents() && web_contents()->IsAudioMuted());
+  }
+  // The button is the tab's own mute, as on the Mac.
+  void SetMute(bool muted) {
+    if (!muted && video_muted_) {
+      controller_->RequestMute(false);
+    }
+    if (web_contents()) {
+      web_contents()->SetAudioMuted(muted);
+    }
+  }
+
+  void Tell() {
+    if (activity_) {
+      Java_FloatingVideo_update(AttachCurrentThread(), activity_, natural_.width(),
+                                natural_.height(), playing_, can_pause_, Muted());
+    }
+  }
+
+  // The activity goes, and calls no more. The window first: closing the app's own video frees it.
+  void Detach() {
+    if (window_) {
+      window_->RemoveObserver(this);
+      window_ = nullptr;
+    }
+    if (activity_) {
+      ScopedJavaLocalRef<jobject> activity(activity_);
+      activity_.Reset();
+      Java_FloatingVideo_close(AttachCurrentThread(), activity);
+    }
+  }
+
+  const raw_ptr<content::VideoPictureInPictureWindowController> controller_;
+  scoped_refptr<cc::slim::SurfaceLayer> video_;
+  base::android::ScopedJavaGlobalRef<jobject> activity_;
+  raw_ptr<ui::WindowAndroid> window_ = nullptr;
+  gfx::Size natural_;
+  gfx::Size size_;
+  bool shown_ = false;
+  bool playing_ = true;
+  bool can_pause_ = false;
+  bool video_muted_ = false;
+  base::WeakPtrFactory<VideoWindowAndroid> weak_{this};
+};
+
+}  // namespace
+
+std::unique_ptr<content::VideoOverlayWindow> CreateVideoWindow(
+    content::VideoPictureInPictureWindowController* controller) {
+  return std::make_unique<VideoWindowAndroid>(controller);
+}
+
+bool PointerOverVideoWindow() {
+  return false;
+}
+
+void SetLeaveVideo(int64_t tab) {
+  LeaveVideo::Get().Set(tab);
+}
+
+bool AppLeft() {
+  return g_app_left;
+}
+
+// 0 when the video went back, or its tab closed, before the window came.
+static int64_t JNI_FloatingVideo_Attach(JNIEnv* env,
+                                        const JavaRef<jobject>& activity,
+                                        const JavaRef<jobject>& jwindow) {
+  if (g_window) {
+    g_window->Attach(env, activity, ui::WindowAndroid::FromJavaWindowAndroid(jwindow));
+  }
+  return reinterpret_cast<intptr_t>(g_window);
+}
+
+// The app was left and Android made it the small window: its video floats into it. False when
+// the tab named has gone.
+static jboolean JNI_FloatingVideo_FloatVideo(JNIEnv* env) {
+  PageTab* tab = Engine::Get()->tab(LeaveVideo::Get().tab());
+  g_app_left = tab != nullptr;
+  if (tab) {
+    tab->FloatVideo();
+  }
+  return g_app_left;
+}
+
+// The app is a whole window again, or has gone behind others with no video.
+static void JNI_FloatingVideo_Returned(JNIEnv* env) {
+  g_app_left = false;
+}
+
+}  // namespace project_b
+
+DEFINE_JNI(FloatingVideo)
