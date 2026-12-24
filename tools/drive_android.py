@@ -422,6 +422,7 @@ PAGES["/tone"] = ("<title>Tone</title><button id=b style='display:block;width:10
                   "let c;b.onclick=async()=>{if(c){await c.close();c=null;b.textContent='play';return fetch('/tone-off')}"
                   "c=new AudioContext();const o=c.createOscillator(),g=c.createGain();g.gain.value=.1;"
                   "o.connect(g).connect(c.destination);o.start();await c.resume();b.textContent='stop';fetch('/tone-on')}</script>")
+PAGES["/tone-two"] = PAGES["/tone"].replace("Tone", "Second tone", 1)
 # A page that says whether it hears it is online, as it loads and at each change.
 PAGES["/online"] = ("<title>Online</title><p>online</p><script>"
                     "const say = (w) => fetch('/said?' + w + '=' + navigator.onLine);"
@@ -6260,6 +6261,10 @@ def tab_sound():
             tap(middle(see_named("shell", "List")))
             check(shell + ": the list's row has it too, beside the ×", until(in_line) is True, shown_words("shell")[:300])
             shot("71-sound-list-" + shell)
+            small = small_targets()
+            check(shell + ": and every control there is 48dp or more each way", not small, ", ".join(small))
+            m, x = box(mark("Mute")), box(find("shell", label="Close Tone"))
+            check(shell + ": the speaker and the × don't lie over each other", m[2] <= x[0] or x[2] <= m[0], (m, x))
             tap(middle(see_named("shell", "Grid")))
             left, top, right, bottom = box(see("shell", label="Close Tone"))
             # The card's title, beside its ×.
@@ -6280,6 +6285,40 @@ def tab_sound():
                   until(lambda: mark("Mute") is None and mark("Unmute") is None and find("shell", label="Close Tone") is not None) is True, shown_words("shell")[:300])
         except TimeoutError:
             stopped_here("tab_sound", "tab_sound-" + shell)
+            raise
+        finally:
+            adb("shell", "am", "force-stop", PACKAGE)
+            use_shell("")
+
+
+def sound_on_a_group():
+    """The sound badge on a group's icons in both Mobile shells' switchers, one group with two
+    tabs playing beside one with none (docs/popout-video.md). The badge is only an icon there,
+    so the picture shows it, for ux."""
+    for shell in ("mwshell", "mkshell"):
+        clear_data()
+        use_shell(shell)
+        try:
+            launch()
+            for i, page in enumerate(("/tone", "/tone-two", "/a", "/b")):
+                if i:
+                    menu("New Tab")
+                go(BASE + page)
+                asked(page)
+                if page.startswith("/tone"):
+                    since = len(served)
+                    tap(middle(see_named("page", "play")))
+                    until(lambda: "/tone-on" in served[since:])
+            press("Tabs")
+            tap(middle(see_named("shell", "Grid")))
+            groups = lambda: [n for n in screen_parts()["shell"].iter("node") if (n.get("content-desc") or "").startswith("Group ")]
+            drag_card("Page A", "Page B")()
+            check(shell + ": a group of the silent two", until(lambda: len(groups()) >= 1 or None) is not None, shown_words("shell")[:300])
+            drag_card("Tone", "Second tone")()
+            check(shell + ": and one of the playing two", until(lambda: find("shell", label="Mute Tone") is None) is True, shown_words("shell")[:300])
+            shot("72-sound-groups-" + shell)
+        except TimeoutError:
+            stopped_here("sound_on_a_group", "sound_on_a_group-" + shell)
             raise
         finally:
             adb("shell", "am", "force-stop", PACKAGE)
@@ -6607,6 +6646,25 @@ def download_bar_swipe():
                 delete_shared(stale)
 
 
+def drag_card(title, onto):
+    """A tab's card held and dragged onto another's in the switcher, by a finger as a person's
+    goes: down, still a moment, across. Returns what lifts the finger there."""
+    # The native card is labelled with its tab's title; the web shell's rows and cards carry it
+    # as text only.
+    card = lambda name: until(lambda: first(lambda: find("shell", label=lambda l: (l or "").startswith(name)),
+                                            lambda: find("shell", text=lambda t: (t or "").startswith(name))))
+    a, b = card(title), card(onto)
+    if a is None or b is None:
+        raise TimeoutError("never showed in the shell: the cards of %s and %s" % (title, onto))
+    a, b = middle(a), middle(b)
+    adb("shell", "input", "motionevent", "DOWN", str(a[0]), str(a[1]))
+    time.sleep(0.8)
+    for i in range(1, 7):
+        adb("shell", "input", "motionevent", "MOVE", str(a[0] + (b[0] - a[0]) * i // 6), str(a[1] + (b[1] - a[1]) * i // 6))
+    time.sleep(0.4)
+    return lambda: adb("shell", "input", "motionevent", "UP", str(b[0]), str(b[1]))
+
+
 def card_dropped_on_another():
     """In both Mobile shells' switchers, a tab's card held and dragged onto another tab's makes
     a group of the two, by a finger as a person's goes: down, still a moment, across, up. The
@@ -6623,21 +6681,9 @@ def card_dropped_on_another():
             menu("New Tab")
             go(BASE + "/b")
             press("Tabs")
-            # The native card is labelled with its tab's title; the web shell's rows and cards
-            # carry it as text only.
-            card = lambda title: until(lambda: first(lambda: find("shell", label=lambda l: (l or "").startswith(title)),
-                                                     lambda: find("shell", text=lambda t: (t or "").startswith(title))))
-            a, b = card("Page A"), card("Page B")
-            if a is None or b is None:
-                raise TimeoutError("never showed in the shell: the cards of Page A and Page B")
-            a, b = middle(a), middle(b)
-            adb("shell", "input", "motionevent", "DOWN", str(a[0]), str(a[1]))
-            time.sleep(0.8)
-            for i in range(1, 7):
-                adb("shell", "input", "motionevent", "MOVE", str(a[0] + (b[0] - a[0]) * i // 6), str(a[1] + (b[1] - a[1]) * i // 6))
-            time.sleep(0.4)
+            lift = drag_card("Page A", "Page B")
             shot("67-card-over-another-" + shell)
-            adb("shell", "input", "motionevent", "UP", str(b[0]), str(b[1]))
+            lift()
             check(shell + ": a tab's card held and dropped on another tab's makes a group of the two",
                   until(lambda: find("shell", label=lambda l: (l or "").startswith("Group "))) is not None)
             shot("68-card-grouped-" + shell)
@@ -7340,7 +7386,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, suggestions_from_top, native_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, native_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
