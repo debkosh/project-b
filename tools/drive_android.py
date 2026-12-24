@@ -2881,10 +2881,16 @@ def page_notifications():
 def settings_back():
     """The back key inside Settings goes back to where it was, not out of Settings
     (docs/fragility.md, "The back key out of Settings"): from the Sites list to Privacy and
-    sites, the section it was opened from, then to the list of sections, and only from there out."""
+    sites, the section it was opened from, then to the list of sections, and only from there out.
+    The list has nothing of importing from another browser."""
     launch()
     menu("Settings")
     see("settings", text=SETTINGS_LIST)
+    # Import is in Profile, the first section, above Appearance: a phone can't read another
+    # app's data, so with no profile named it has neither.
+    check("a phone's Settings has no Profile section, so no Import from another browser",
+          find("settings", text=starts("Profile")) is None and find("settings", text=starts("Import")) is None)
+    shot("settings-no-import")
     # Privacy and sites has Sites, which opens as a list of its own. A row that opens a list is named by
     # its label.
     settings_section("Privacy and sites", lambda t: t == "Clear browsing data…" or t == "Block ads")
