@@ -418,6 +418,15 @@
     font-size: calc(20rem / 16);
   }
 
+  /* The line under it introduces the list, so it sits by the list. */
+  .who + p {
+    margin-top: 16px;
+  }
+
+  p + ul {
+    margin-top: 6px;
+  }
+
   .file {
     color: var(--text);
   }
@@ -428,7 +437,7 @@
 
   ul {
     max-height: 160px;
-    margin: 12px 0 0;
+    margin: 0;
     padding: 4px 0;
     list-style: none;
     overflow: auto;
