@@ -507,6 +507,14 @@ PAGES["/asks"] = ("<title>Asks</title><button id=c style='position:fixed;inset:0
                   "if (q.endsWith('-hidden')) document.addEventListener('visibilitychange', () => setTimeout(() => { fetch('/asking?' + q); c.onclick(); }, 3000), {once: true});</script>")
 
 
+# A field being typed in as the page asks for the camera, 2 s after the field is tapped. Its text
+# and where the caret stands go to the server at each letter, and the answer as it comes.
+PAGES["/typing-asks"] = ("<title>Typing</title><input id=c value=hello style='position:fixed;inset:0;width:100%;height:100%;font-size:40px'><script>"
+                         "c.addEventListener('click', () => { c.setSelectionRange(2, 2); setTimeout(() => navigator.mediaDevices.getUserMedia({video: true})"
+                         ".then(() => 'ok', (e) => e.name).then((v) => fetch('/said?typing-answer=' + v)), 2000); }, {once: true});"
+                         "c.oninput = () => fetch('/said?typed=' + c.value + '-' + c.selectionStart);</script>")
+
+
 # A page's notifications (docs/daily-driver.md, Notifications): a tap asks for them, its
 # service worker shows one, and a click on that opens /note-opened, as a chat's does.
 PAGES["/notify"] = ("<title>Alerts</title><button id=c style='position:fixed;inset:0;width:100%;height:100%;font-size:40px'>alerts</button><script>"
@@ -647,7 +655,7 @@ PARTS = {
     # label only it has: the Custom colour sheet by its Deepest shade, as Settings' frame
     # colours also have a "Custom colour" swatch.
     # A passkey request's card is a page dialog too, titled by its step.
-    "shell": lambda labels: "Menu" in labels or "Deepest" in labels or any(l.endswith(" says") or l == "Sign in" or l in PASSKEY_TITLES or l.startswith("Sign in to ") for l in labels),
+    "shell": lambda labels: "Menu" in labels or "Deepest" in labels or any(l.endswith(" says") or " says. " in l or l == "Sign in" or l in PASSKEY_TITLES or l.startswith("Sign in to ") for l in labels),
     "page": lambda labels: "Menu" not in labels,
 }
 # A WebView's own text is its document's title. Every shell's is "Project B"
@@ -3881,6 +3889,114 @@ def talkback(on):
         adb("shell", "settings", "put", "secure", "accessibility_enabled", "0")
 
 
+TALKBACK_PREFS = "/data/user_de/0/com.google.android.marvin.talkback/shared_prefs/com.google.android.marvin.talkback_preferences.xml"
+
+
+def talkback_says(do, wait=8):
+    """What TalkBack says from do() on, for wait seconds, from its own log. Nothing reads the
+    screen meanwhile, as uiautomator suspends every accessibility service. The whole log is read:
+    the tag has a colon of its own ("talkback: SpeechControllerImpl"), so logcat can't pick it."""
+    adb("logcat", "-c")
+    do()
+    time.sleep(wait)
+    return re.findall(r'Speaking fragment text "?(.+?)"?(?: with spans| with speech|, |$)', adb("logcat", "-d", "-v", "raw"), re.M)
+
+
+def talkback_questions():
+    """With TalkBack on, what opens over the page is heard as it opens, with no swipe, in both
+    Mobile shells: a site's question in its own words, and the native shell's menu. Nothing was
+    said once, so nobody who can't see the screen knew they were asked (docs/fragility.md, "A
+    sheet opened in silence"). `input tap` goes round TalkBack, as a finger wouldn't."""
+    if "package:com.google.android.marvin.talkback\n" not in adb("shell", "pm", "list", "packages", "com.google.android.marvin.talkback") + "\n":
+        print("note: talkback_questions not checked: this emulator has no TalkBack", flush=True)
+        return
+    was = adb("shell", "cat", TALKBACK_PREFS)
+
+    def prefs(text):
+        adb_run(["shell", "cat > " + TALKBACK_PREFS], input=text, text=True)
+
+    # Its log says what it speaks only at the lowest level, "2".
+    prefs(re.sub(r'\s*<string name="pref_log_level">.*?</string>', "", was).replace("</map>", '    <string name="pref_log_level">2</string>\n</map>'))
+    try:
+        for shell, name in (("mkshell", "native"), ("mwshell", "web")):
+            use_shell(shell)
+            # The site never answered, so it is asked about.
+            adb("shell", "am", "force-stop", PACKAGE)
+            kept = profile_json("sites.json")
+            if kept.pop("http://" + BASE, None) is not None:
+                profile_file("sites.json", kept)
+            launch()
+            tag = "video-heard-" + shell
+            go(BASE + "/asks?" + tag)
+            asked("/asks?" + tag)
+            page, menu_at = middle(screen_parts().get("page")), middle(see_named("shell", "Menu"))
+            talkback(True)
+            time.sleep(8)
+            heard = talkback_says(lambda: tap(page))
+            shot("talkback-question-" + shell)
+            check("%s: a site's question is heard as it opens" % name, any("wants to use your camera" in t for t in heard), str(heard))
+            talkback(False)
+            key(4)
+            check("%s: the back key still tells the page no" % name, asked("/said?asks=%s-NotAllowedError" % tag), str(served[-5:]))
+            if shell != "mkshell":
+                continue
+            talkback(True)
+            time.sleep(8)
+            heard = talkback_says(lambda: tap(menu_at))
+            shot("talkback-menu")
+            check("native: the menu is heard as it opens", any("Menu" in t for t in heard), str(heard))
+            talkback(False)
+            key(4)
+        for shell, name in (("mkshell", "native"), ("mwshell", "web")):
+            use_shell(shell)
+            launch()
+            go(BASE + "/dialogs")
+            at = middle(see("page", text="confirm"))
+            talkback(True)
+            time.sleep(8)
+            heard = talkback_says(lambda: tap(at))
+            shot("talkback-dialog-" + shell)
+            check("%s: a page's dialog is heard with the page's own words" % name, any(" says" in t and "Go on?" in t for t in heard), str(heard))
+            talkback(False)
+            key(4)
+    finally:
+        talkback(False)
+        prefs(was)
+        use_shell("")
+
+
+def typing_as_a_site_asks():
+    """Web Mobile's question takes the keyboard from the page as it opens. What was being typed
+    then never answers it, and the page's field has its text and caret back after."""
+    use_shell("mwshell")
+    try:
+        adb("shell", "am", "force-stop", PACKAGE)
+        kept = profile_json("sites.json")
+        if kept.pop("http://" + BASE, None) is not None:
+            profile_file("sites.json", kept)
+        launch()
+        go(BASE + "/typing-asks")
+        asked("/typing-asks")
+        tap(middle(screen_parts().get("page")))
+        words = lambda t: "wants to use your camera" in (t or "")
+        check("web: a page asks while its field is typed in", see("shell", text=words) is not None)
+        answers = lambda: [s for s in served if s.startswith("/said?typing-answer=")]
+        type_text("ab")
+        for code in (62, 66):  # Space and Enter
+            key(code)
+        time.sleep(2)
+        shot("typing-as-asked")
+        check("web: letters, Space and Enter don't answer it", find("shell", text=words) is not None and not answers(), str(served[-5:]))
+        check("web: nor do they reach the page", not any(s.startswith("/said?typed=") for s in served), str(served[-5:]))
+        key(4)
+        check("web: the back key does", asked("/said?typing-answer=NotAllowedError"), str(served[-5:]))
+        time.sleep(1)
+        type_text("Z")
+        check("web: the field has its text and caret again", asked("/said?typed=heZllo-3"), str(served[-5:]))
+    finally:
+        use_shell("")
+
+
 def talkback_states():
     """With TalkBack on, a page's switch and checkbox read named, checkable and as they are:
     Chromium gives a page the screen reader's tree only once it hears TalkBack runs, and the
@@ -4342,7 +4458,7 @@ def passkeys_on_the_phone():
         served.clear()
         tap(middle(see("page", text="use")))
         row = until(lambda: first(lambda: find("shell", text=lambda t: t.startswith("Ada")), lambda: find("shell", label=lambda l: l.startswith("Ada"))), 20)
-        check("signing in shows the passkey here as a row, under the site", row is not None and first(lambda: find("shell", text="Sign in to localhost"), lambda: find("shell", label="Sign in to localhost")) is not None)
+        check("signing in shows the passkey here as a row, under the site", row is not None and first(lambda: find("shell", text="Sign in to localhost"), lambda: find("shell", label=starts("Sign in to localhost"))) is not None)
         shot("passkey-own")
         tap(middle(row))
         check("a tap on it brings the check, named for using", check_person("Use your passkey"))
@@ -7749,7 +7865,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, question_wait, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, question_wait, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:

@@ -44,6 +44,7 @@ class ComputerSheet(context: Context, private val palette: Palette, private val 
         fun place(v: View, above: Int) = c.addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(above) })
         if (step?.optBoolean("busy") == true) c.addView(WaitBar(context, palette), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(3)).apply { bottomMargin = dp(8) })
         place(label(context, 17f, palette.text, bold = true).apply {
+            sheet.title = this
             text = dialog.optString("title")
             setSingleLine(false)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE

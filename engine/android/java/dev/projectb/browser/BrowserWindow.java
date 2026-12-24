@@ -382,6 +382,21 @@ final class BrowserWindow extends FrameLayout {
         return false;
     }
 
+    // The web shell has all of this place to itself. A native one's sheets see to it themselves
+    // (Ui.kt, Over).
+    private boolean covers(double x, double y, double w, double h) {
+        for (int i = 0; shellView != null && i + 4 < regions.length; i += 5) {
+            if (regions[i + 4] != AREA_PAGE
+                    && regions[i] <= x
+                    && regions[i + 1] <= y
+                    && regions[i] + regions[i + 2] >= x + w
+                    && regions[i + 1] + regions[i + 3] >= y + h) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * After the GPU process died: Android destroys a hidden SurfaceView's surface and makes
      * another when it shows again, and the compositor takes that one in surfaceChanged.
@@ -562,6 +577,11 @@ final class BrowserWindow extends FrameLayout {
         boolean none = w <= 0 || h <= 0;
         if (shownView != null) {
             shownView.setVisibility(none ? View.INVISIBLE : View.VISIBLE);
+            // Under a sheet's backdrop, a screen reader can't reach the page either.
+            shownView.setImportantForAccessibility(
+                    covers(x, y, w, h)
+                            ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                            : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         }
         if (none) {
             return;

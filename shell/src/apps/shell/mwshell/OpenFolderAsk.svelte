@@ -1,15 +1,13 @@
 <script>
+  import { over } from './over.js';
+
   // Go's question before a big folder's Open all (docs/bookmark-folders.md, Open all): a
   // small dialog over the shell in Go's words, as a held folder's Delete asks, with Cancel
   // and Go's Open all. The back key and Escape are Cancel. onanswer gets true or false.
   let { ask, onanswer } = $props();
-
-  function modal(dialog) {
-    dialog.showModal();
-  }
 </script>
 
-<dialog use:modal aria-label={ask.title} oncancel={(e) => { e.preventDefault(); onanswer(false); }}>
+<dialog use:over aria-label={ask.title} oncancel={(e) => { e.preventDefault(); onanswer(false); }}>
   <h2>{ask.title}</h2>
   <p>{ask.line}</p>
   <div class="ask">
@@ -20,6 +18,7 @@
 
 <style>
   dialog {
+    outline: none;
     width: min(320px, calc(100% - 32px));
     padding: 20px;
     border: 1px solid var(--line);

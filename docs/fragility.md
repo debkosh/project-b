@@ -2842,3 +2842,25 @@ the item's partition list before and after the update.
 - **Guard:** core/shells' TestEveryShellDrawsEveryQuestionGoAsks holds Go's kinds, the web
   shells' words and the native shell's to one list. drive_android's native_site_questions asks
   for each on native: Block, back, allow, and Android's yes and no.
+
+## A sheet opened in silence, 2026-12-24
+
+- **Seen:** by a test written to hear it. On a phone with TalkBack on, a site's question opened
+  and TalkBack said nothing, in both Mobile layouts. It stayed on the page behind. In the native
+  layout the question was the next swipe or two away; in the web one it was eight, past every
+  button of the bars. The other sheets and dialogs open the same way.
+- **Cause:** our sheets are views in the window, or elements in the shell's page, not windows of
+  Android's own, whose opening TalkBack hears of. Nothing moved it to them, and nothing kept it
+  out of what they cover. Chromium does send Android an event for a web dialog that appears, and
+  TalkBack made no sound of it.
+- **Seam:** shell layers: what a platform's own dialog does for a screen reader, one we draw has to
+  do itself.
+- **Fix:** while a sheet or a dialog is up, the topmost is all that can be reached. As it opens
+  TalkBack goes to its title, and as the last closes, back to where it was: `Over` in Ui.kt for the
+  native layout, ui/over.js for the web one, where it goes with the keyboard. The page under a web
+  sheet is another view, which BrowserWindow hides from a screen reader while the shell covers it.
+- **Missed:** the checks with a screen reader read a page's own controls. Those of the shells asked
+  whether each thing has a name, never whether a person would come to hear it.
+- **Guard:** drive_android's talkback_questions reads what TalkBack speaks as a question opens, in
+  both layouts, with no swipe. mwshell.cjs checks that a sheet has the keyboard, that nothing
+  behind it can be reached, that Tab stays in it, and that what had the keyboard has it again.
