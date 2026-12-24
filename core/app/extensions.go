@@ -123,7 +123,7 @@ func extensionActions(rows []chromeapi.ExtensionRow) []menuAction {
 			return out
 		}
 		top := action(r.MenuRow, r.Title, r.Enabled)
-		top.Icon = r.Extension.Icon
+		top.Icon, top.From = r.Extension.Icon, r.Extension.Name
 		top.Actions = under(r.Rows, "", true)
 		out = append(out, top)
 	}

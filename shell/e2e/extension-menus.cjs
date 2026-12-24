@@ -62,6 +62,8 @@ const clicks = async () => (await (await fetch(`${lib.base}/mock/extensions`)).j
     await create({ id: 'link', title: 'Save link for later', contexts: ['link'] });
     await press({ link: 'https://b.example/' });
     is("an extension's only item is its row, last", (await texts()).at(-1) === 'Save link for later', (await texts()).join());
+    is('which says whose it is, to the eye, a resting pointer and a screen reader', (await row('Save link for later').getAttribute('aria-label')) === `Save link for later, ${name}` &&
+      (await row('Save link for later').getAttribute('title')) === name && (await row('Save link for later').locator('img').isVisible()));
     await pictures('one');
     await row('Save link for later').click();
     is('its choice reaches the extension', (await closed()) && (await until(async () => (await clicks()).length === 1)) && (await clicks())[0].linkUrl === 'https://b.example/');
@@ -82,6 +84,10 @@ const clicks = async () => (await (await fetch(`${lib.base}/mock/extensions`)).j
     is('its items show', await until(async () => (await texts()).some((t) => /Fill in a login\s+Personal/.test(t))), (await texts()).join());
     is('the checkbox and the first radio item are on', (await row('Show icons').getAttribute('aria-checked')) === 'true' && (await row('Short').getAttribute('aria-checked')) === 'true' && (await row('Long').getAttribute('aria-checked')) === 'false');
     is('one that is off can\'t be chosen', await row('Work').evaluate((el) => el.disabled || el.getAttribute('aria-disabled') === 'true'));
+    // The pointer rests where the extension's row was: the only lit row is the one under it, if any,
+    // beside the row whose submenu is open.
+    const lit = () => rows.evaluateAll((all) => all.filter((e) => e.getAttribute('aria-expanded') !== 'true' && getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)').map((e) => e.textContent.trim()));
+    is('no more than one row is lit', await until(async () => (await lit()).length <= 1), (await lit()).join());
     await pictures('under');
     await row('Long').click();
     is('a choice under it reaches the extension', (await closed()) && (await until(async () => (await clicks()).length === 2)) && (await clicks())[1].menuItemId === 'long');
@@ -95,6 +101,20 @@ const clicks = async () => (await (await fetch(`${lib.base}/mock/extensions`)).j
     await until(async () => !(await texts()).some((t) => t.includes('Personal')));
     if (await rows.count()) await w.page.keyboard.press('Escape');
     is('Escape leaves it with nothing chosen', (await closed()) && (await clicks()).length === 2);
+
+    // Longer than the window, and wider than a menu gets: it scrolls, and our own rows are first.
+    for (let i = 0; i < 40; i++) await create({ id: `many${i}`, title: `Number ${i} ${'has a very long name '.repeat(8)}`, contexts: ['link'] });
+    await press({ link: 'https://b.example/' });
+    if (!(await texts()).some((t) => t.startsWith('Number'))) await row(name).click();
+    await until(async () => (await texts()).some((t) => t.startsWith('Number')));
+    const box = await row('Number 39').evaluate((e) => {
+      const menu = e.closest('[role=menu]');
+      const r = menu.getBoundingClientRect();
+      return { width: r.width, top: r.top, bottom: r.bottom, window: innerHeight, scrolls: menu.scrollHeight > menu.clientHeight, row: e.getBoundingClientRect().height };
+    });
+    is('a long menu stays in the window and scrolls, its names cut on one line', box.width <= 320 && box.top >= 0 && box.bottom <= box.window && box.scrolls && box.row <= 32, JSON.stringify(box));
+    await row('Number 39').click();
+    is('and its last item can be chosen', (await closed()) && (await until(async () => (await clicks()).length === 3)) && (await clicks())[2].menuItemId === 'many39');
 
     is('no errors', w.errors.length === 0, w.errors.join(' | '));
     await w.page.close();

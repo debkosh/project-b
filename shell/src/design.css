@@ -528,6 +528,8 @@ input[type='checkbox'] {
   z-index: 101;
   min-width: 220px;
   max-width: 320px;
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
   outline: none;
 }
 
@@ -594,6 +596,21 @@ input[type='checkbox'] {
   width: 10px;
   height: 10px;
   border-radius: 50%;
+}
+
+/* An extension's first letter, where it has no icon. */
+.ui-menu-letter {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: calc(10rem / 16);
+  font-weight: 600;
+  line-height: 1;
 }
 
 .ui-menu-label {

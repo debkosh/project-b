@@ -13,9 +13,9 @@ import (
 
 // menuRow is an action of a menu sent to a shell.
 type menuRow struct {
-	ID, Title, Group, Type, Icon string
-	Enabled, Checked             bool
-	Actions                      []menuRow
+	ID, Title, Group, Type, Icon, From string
+	Enabled, Checked                   bool
+	Actions                            []menuRow
 }
 
 // extensionRows are the extensions' rows of the menu a right-click on what spec says opens.
@@ -216,5 +216,24 @@ func TestAnExtensionHearsWhichItemWasChosen(t *testing.T) {
 	r.show(1)
 	if _, rows := r.extensionRows(press); menuWords(rows) != "Project B test extension[Loud*, Red, Blue*]" {
 		t.Errorf("after a restart the menu shows %q", menuWords(rows))
+	}
+}
+
+// A row says which extension it is from, whatever its title, and one whose background didn't start
+// has none.
+func TestAnExtensionsRowSaysWhoseItIs(t *testing.T) {
+	r := startExtensions(t, t.TempDir())
+	defer r.stop()
+	r.install()
+	r.visit("https://a.test/")
+	r.show(1)
+	r.create(`{"id":"copy","title":"Copy Link"}`)
+	if _, rows := r.extensionRows(`{}`); len(rows) != 1 || rows[0].Title != "Copy Link" || rows[0].From != "Project B test extension" {
+		t.Errorf("the rows are %+v", rows)
+	}
+	r.x.FireExtension("failed", testExtensionID, "1")
+	r.e.Settle()
+	if _, rows := r.extensionRows(`{}`); len(rows) != 0 {
+		t.Errorf("one that didn't start has %+v", rows)
 	}
 }

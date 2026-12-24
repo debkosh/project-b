@@ -43,6 +43,8 @@
     if (a.type === 'separator') return { separator: true };
     return {
       label: a.title,
+      icon: a.icon,
+      from: a.from,
       disabled: !a.enabled,
       checked: a.type ? !!a.checked : undefined,
       items: a.actions?.map((s) => item(m, s)),

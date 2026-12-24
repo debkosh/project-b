@@ -64,6 +64,7 @@ function item(m, a) {
     label: a.title,
     icon: a.checked ? tick : icons[a.id],
     image: a.icon,
+    from: a.from,
     checked: a.type ? !!a.checked : undefined,
     key: a.id.startsWith('edit.') ? keyLabel(a.id) : keys[a.id] ? keyLabel(keys[a.id]) : '',
     disabled: !a.enabled,
