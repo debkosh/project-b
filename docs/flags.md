@@ -60,7 +60,7 @@ shell. From the same file:
 - **The shell**: `@<id>` is `src/<id>`, or `src/<id>-off` when left out.
 - **The tests**: `tools/test.sh` takes `WITHOUT` too, and runs Go's tests with the tags built in.
 
-Android builds with `project_b_without = "extensions"`.
+Android builds with `project_b_without = "extensions"`, and so does Linux unless `WITHOUT` is given.
 
 ## How a flag reaches the engine
 

@@ -9,7 +9,8 @@
 #   tools/linux/headless.sh --script tools/linux/check_one_binary.py   runs that script instead
 #   tools/linux/headless.sh --extensions [part]   runs drive_extensions.py, with this checkout's
 # mock store (.tools/extensions, docs/status.md) and the store's server, built for the container
-# here as the container has no Go.
+# here as the container has no Go. It needs an app built with extensions, which Linux's builds
+# leave out unless WITHOUT is given (tools/build.sh).
 # A container gives no user namespaces, so the app runs with --no-sandbox; the sandbox is the
 # Flatpak's, tested in the VMs. It holds /work/.android-build.lock while it runs, so a build
 # doesn't replace the app under it. Ask the tester for a slot first.
