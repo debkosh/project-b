@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.drawable.Icon;
 import android.util.Log;
 import android.util.Rational;
@@ -60,6 +61,7 @@ final class FloatingVideo {
     private boolean playing = true;
     private boolean canPause;
     private boolean muted;
+    private Rect from;
 
     /** The person leaves the app, or is back: whether a video of the shown tab floats for it. */
     static boolean appLeft(boolean left) {
@@ -79,6 +81,11 @@ final class FloatingVideo {
         // Our own window opening isn't the person leaving the app.
         intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);
         if (from == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (from instanceof BrowserActivity && w > 0 && h > 0) {
+            int[] corner = ((BrowserActivity) from).corner();
+            intent.setSourceBounds(
+                    new Rect(corner[0] + x, corner[1] + y, corner[0] + x + w, corner[1] + y + h));
+        }
         // Not ActivityOptions.makeLaunchIntoPip: there Android's expand only stops the window, as its
         // close does, and the two can't be told apart.
         try {
@@ -140,6 +147,11 @@ final class FloatingVideo {
         return view == null ? null : view.getView();
     }
 
+    /** The video's place in the window, which Android shrinks into the small one. */
+    void from(Rect place) {
+        from = place;
+    }
+
     void press(int what) {
         Log.i(TAG, "press " + what);
         if (nativeVideo != 0) FloatingVideoJni.get().pressed(nativeVideo, what);
@@ -168,7 +180,11 @@ final class FloatingVideo {
                 muted
                         ? action(MUTE, android.R.drawable.ic_lock_silent_mode, "Unmute")
                         : action(MUTE, android.R.drawable.ic_lock_silent_mode_off, "Mute"));
-        return new PictureInPictureParams.Builder().setAspectRatio(shape).setActions(actions).build();
+        return new PictureInPictureParams.Builder()
+                .setAspectRatio(shape)
+                .setSourceRectHint(from)
+                .setActions(actions)
+                .build();
     }
 
     private RemoteAction action(int what, int icon, String title) {

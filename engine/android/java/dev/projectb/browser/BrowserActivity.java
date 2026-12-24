@@ -229,6 +229,13 @@ public final class BrowserActivity extends Activity {
         if (!floats) FloatingVideo.left = null;
     }
 
+    /** Where the app's own views start on the screen. */
+    int[] corner() {
+        int[] at = new int[2];
+        window.getLocationOnScreen(at);
+        return at;
+    }
+
     /** The video is ready for this window (FloatingVideo.open). */
     void showVideo(int x, int y, int w, int h) {
         video =
