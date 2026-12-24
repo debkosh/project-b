@@ -6398,7 +6398,8 @@ def video_as_the_app_is_left():
         tap(middle(see_named("page", "play")))
         asked("/film-play")
 
-    tap(middle(see_named("page", "Comment")))
+    # By its kind: Android gives a field's name as its hint, which uiautomator shows from Android 16.
+    tap(middle(see("page", kind=FIELD)))
     typing = until(lambda: "mInputShown=true" in adb("shell", "dumpsys", "input_method"), 10) is True
     home()
     check("it floats too as someone writing under it leaves", typing and until(small_window, 10) is not None, "keyboard %s, %s" % (typing, in_front_now()))
