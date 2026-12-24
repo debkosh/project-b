@@ -264,7 +264,8 @@ and built in its simplest form; what goes further is listed at the end.
   ([shells.md](shells.md#the-messages)). No contract rule holds a shell to drawing them:
   Curve draws them ([arshell.md](arshell.md)). The standard shell lists them first, in the
   sidebar or the strip, with a rule after them: a pin with its tab here as that tab, one
-  without as a place like it (muted in the strip), a press opening its tab and its × unpinning it. Its tab menu has Pin Tab,
+  without as a place like it (muted in the strip), a press opening its tab and its × unpinning it.
+  One with no icon has its site's letter on its tile, as a bookmark has. Its tab menu has Pin Tab,
   off on a tab of ours or one with nothing in it, and Unpin Tab on a pinned tab, which
   offers no group.
 
