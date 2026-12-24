@@ -128,7 +128,11 @@ func (e *Events) adapter(id Event, l engine.Listener, r *reader) (Value, bool) {
 		return devTools(l, r)
 	case DownloadTarget:
 		// The answer is where it goes, as JSON; none refuses it.
-		t := l.DownloadTarget(engine.DownloadRequest{ID: engine.DownloadID(r.int()), Tab: engine.TabID(r.int()), URL: r.str(), Name: r.str(), Mime: r.str(), SaveAs: r.bool()})
+		d := engine.DownloadRequest{ID: engine.DownloadID(r.int()), Tab: engine.TabID(r.int()), URL: r.str(), Name: r.str(), Mime: r.str(), SaveAs: r.bool()}
+		if through := r.str(); through != "" {
+			d.Through = strings.Split(through, "\n")
+		}
+		t := l.DownloadTarget(d)
 		b, _ := json.Marshal(t)
 		return Value{S: string(b)}, true
 	case DownloadUpdated:

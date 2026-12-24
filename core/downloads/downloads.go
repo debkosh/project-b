@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,6 +50,11 @@ type Item struct {
 	// can't be saved, streams.Reason's: "live", "protected", "format", "refused" or "empty",
 	// and "expired" for one whose server answered 403 or 410, its address's token spent.
 	Reason string `json:"reason,omitempty"`
+	// Stopped is set on one refused, with its State failed, as a dangerous site's
+	// (docs/blocking.md), and says why: "malware.example may harm your device". Via is that
+	// site's address when the one asked for, URL, was redirected to it or through it.
+	Stopped string `json:"stopped,omitempty"`
+	Via     string `json:"via,omitempty"`
 	// NoRetry says trying a failed one again can't help, so it has no Retry: a protected
 	// stream, one of a format the app can't repack, or one whose address has expired.
 	NoRetry bool `json:"noRetry,omitempty"`
@@ -427,6 +433,47 @@ func (m *Manager) Target(r engine.DownloadRequest) engine.DownloadTarget {
 	return engine.DownloadTarget{Path: place(name), Prompt: prompt}
 }
 
+// Refuse lists a download that isn't let, as a dangerous site's: via is that site's address and
+// why what it may do. Nothing of it is saved. The row a Retry or an extension waits in is its
+// row, or the one of the same address refused before, first in the list again. It returns its
+// id in the list.
+func (m *Manager) Refuse(r engine.DownloadRequest, via, why string) int {
+	address := r.Asked()
+	it := m.claim(r)
+	for _, x := range m.list {
+		if it == nil && x.URL == address && (x.Stopped != "" || r.Tab == 0 && x.retrying) {
+			it = x
+		}
+	}
+	if it == nil {
+		it = &Item{ID: m.next}
+		m.next++
+	} else {
+		delete(m.byEngine, it.engine)
+		m.list = slices.DeleteFunc(m.list, func(x *Item) bool { return x == it })
+	}
+	if via == address {
+		via = ""
+	}
+	*it = Item{ID: it.ID, Name: cleanName(r.Name), URL: address, State: "failed", Total: -1, Stopped: why, Via: via, NoRetry: true, Started: time.Now().Unix()}
+	m.list = append([]*Item{it}, m.list...)
+	m.save()
+	m.pumpLater()
+	m.changed()
+	return it.ID
+}
+
+// PageOfRow is the page the row a download with no tab goes on in came from, as a Retry says
+// it again, "" for none.
+func (m *Manager) PageOfRow(r engine.DownloadRequest) string {
+	for _, it := range m.list {
+		if r.Tab == 0 && (it.retrying || m.byEngine[r.ID] == it) && it.URL == r.Asked() {
+			return it.Referrer
+		}
+	}
+	return ""
+}
+
 // Earlier is the download in the list that a page's new one repeats, so the person is
 // asked before a second copy (docs/daily-driver.md, "Downloaded already"): the newest of
 // the same address, its fragment aside, that is running, or done with its file still there: a
@@ -787,7 +834,7 @@ func (m *Manager) Act(id int, action string) {
 	case "retry":
 		// Only one that failed or was cancelled: a running one has Pause and Cancel, and the
 		// engine's silence watch fails one that is stuck.
-		if it.URL == "" || it.State != "failed" && it.State != "cancelled" {
+		if it.URL == "" || it.Stopped != "" || it.State != "failed" && it.State != "cancelled" {
 			return
 		}
 		// One this run still has resumes from where it got to, or starts over when it

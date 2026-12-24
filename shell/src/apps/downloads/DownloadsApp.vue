@@ -93,7 +93,11 @@ const share = (d) => (d.total > 0 ? Math.min(1, d.received / d.total) : 0);
           </button>
           <dl v-if="opened.has(d.id)" :id="`details-${d.id}`" class="details">
             <!-- A failed one: why, in words, and Report, which opens the Report page. -->
-            <div v-if="d.state === 'failed'">
+            <div v-if="d.stopped">
+              <dt>Stopped</dt>
+              <dd><span class="value">{{ d.stopped }}</span></dd>
+            </div>
+            <div v-else-if="d.state === 'failed'">
               <dt>Failed</dt>
               <dd><span v-if="status(d) !== 'Failed'" class="value">{{ status(d).replace(/^Failed: /, '') }}</span>
                 <button type="button" class="text-button quiet" @click="act(d.id, 'report')">Report</button>
@@ -105,6 +109,11 @@ const share = (d) => (d.total > 0 ? Math.min(1, d.received / d.total) : 0);
                 <button type="button" class="text-button quiet" @click="copyLink(d)">{{ copied.id === d.id ? 'Copied' : 'Copy link' }}</button>
               </dd>
               <dd v-else><span class="value">{{ d.from || 'This app' }}</span></dd>
+            </div>
+            <!-- A stopped one that was redirected: the dangerous site's own address. -->
+            <div v-if="d.via">
+              <dt>Through</dt>
+              <dd><span class="value">{{ d.via }}</span></dd>
             </div>
             <!-- One named after its page keeps the name its server gave it. -->
             <div v-if="d.original">

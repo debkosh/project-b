@@ -79,7 +79,8 @@ function status(d) {
     case 'cancelled':
       return 'Cancelled';
     default:
-      return failedWords[d.reason] || 'Failed';
+      // A dangerous site's, which Go refused, says so in its words (docs/blocking.md).
+      return d.stopped ? `Stopped: ${d.stopped}` : failedWords[d.reason] || 'Failed';
   }
 }
 
@@ -307,7 +308,11 @@ onUnmounted(() => {
             </div>
             <dl v-if="opened.has(d.id)" :id="`download-details-${d.id}`" class="details">
               <!-- A failed one: why, in words, and Report, which opens the Report page. -->
-              <template v-if="d.state === 'failed'">
+              <template v-if="d.stopped">
+                <dt>Stopped</dt>
+                <dd><span class="value">{{ d.stopped }}</span></dd>
+              </template>
+              <template v-else-if="d.state === 'failed'">
                 <dt>Failed</dt>
                 <dd>
                   <span v-if="status(d) !== 'Failed'" class="value">{{ status(d).replace(/^Failed: /, '') }}</span>
@@ -320,6 +325,11 @@ onUnmounted(() => {
                 <button type="button" class="text-button quiet copy" @click="copyLink(d)">{{ copied === d.id ? 'Copied' : 'Copy link' }}</button>
               </dd>
               <dd v-else><span class="value">{{ d.from || 'This app' }}</span></dd>
+              <!-- A stopped one that was redirected: the dangerous site's own address. -->
+              <template v-if="d.via">
+                <dt>Through</dt>
+                <dd><span class="value">{{ d.via }}</span></dd>
+              </template>
               <!-- One named after its page keeps the name its server gave it. -->
               <template v-if="d.original">
                 <dt>Named</dt>

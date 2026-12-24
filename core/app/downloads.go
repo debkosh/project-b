@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"projectb/downloads"
 	"projectb/engine"
@@ -65,14 +66,14 @@ func (a *App) downloadsShellPart(e engine.Engine) shell.Part {
 // the app is showing, an end while it shows or the bar does, and nothing while a sheet or
 // the Downloads page is open.
 type downloadNews struct {
-	// seen is each download's state as last told; the ones there at start are not told.
+	// seen is each download's newsKey as last told; the ones there at start are not told.
 	seen map[int]string
 }
 
 func newDownloadNews(list []downloads.Item) *downloadNews {
 	n := &downloadNews{seen: map[int]string{}}
 	for _, d := range list {
-		n.seen[d.ID] = newsState(d)
+		n.seen[d.ID] = newsKey(d)
 	}
 	return n
 }
@@ -102,9 +103,9 @@ func (n *downloadNews) changed(list []downloads.Item, offer bool) []map[string]a
 	for i := len(list) - 1; i >= 0; i-- {
 		d := list[i]
 		was, known := n.seen[d.ID]
-		state := newsState(d)
-		n.seen[d.ID] = state
-		if known && was == state {
+		state, tell := newsState(d), newsKey(d)
+		n.seen[d.ID] = tell
+		if known && was == tell {
 			continue
 		}
 		// Its network going, and its going on again, are news only to a bar that shows it
@@ -158,6 +159,12 @@ func (n *downloadNews) changed(list []downloads.Item, offer bool) []map[string]a
 			}
 			m["actions"] = []act{{"open", "Open"}}
 			m["lasts"] = 2000
+		case "stopped":
+			// A dangerous site's, refused (docs/blocking.md): its row in the list says which.
+			m["words"] = "Download stopped: dangerous site"
+			m["mark"] = "warn"
+			m["actions"] = []act{}
+			m["lasts"] = 2000
 		case "failed":
 			m["words"] = "Couldn't download " + d.Name
 			if why := whyFailed[d.Reason]; why != "" {
@@ -208,7 +215,7 @@ func (a *App) DownloadNotificationCommand(id int, c engine.DownloadCommand) {
 var waitingWords = map[string]string{"wifi": "Waiting for Wi-Fi", "network": "Waiting for network"}
 
 // newsState is a download's state as news tells it: a queued one's is its own, so its start,
-// later, is news, and so is a waiting one's.
+// later, is news, and so are a waiting one's and a stopped one's.
 func newsState(d downloads.Item) string {
 	if d.Queued {
 		return "queued"
@@ -216,5 +223,17 @@ func newsState(d downloads.Item) string {
 	if d.WaitsFor != "" {
 		return "waiting"
 	}
+	if d.Stopped != "" {
+		return "stopped"
+	}
 	return d.State
+}
+
+// newsKey is what makes a download's news new: its state, and for a stopped one when it was
+// stopped, as the same file asked for again is refused in the same row and must say so again.
+func newsKey(d downloads.Item) string {
+	if state := newsState(d); state != "stopped" {
+		return state
+	}
+	return fmt.Sprintf("stopped %d", d.Started)
 }
