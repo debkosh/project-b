@@ -149,9 +149,11 @@ const lines = computed(() => {
   const all = asked.value.flatMap((k) => stepLines(k, run.value?.steps[k], ended.value, props.platform));
   return [...all.filter((l) => !l.last), ...all.filter((l) => l.last)];
 });
+// It ran to its end, and every kind asked for failed.
+const nothing = computed(() => !!run.value?.done && !ended.value && lines.value.every((l) => l.state === 'problem'));
 const importingTitle = computed(() => {
   if (!run.value?.done) return `Importing from ${profileTitle.value}`;
-  return { cancelled: `Cancelled importing from ${profileTitle.value}`, failed: `Couldn't finish importing from ${profileTitle.value}` }[run.value.how] || 'Your things are here';
+  return { cancelled: `Cancelled importing from ${profileTitle.value}`, failed: `Couldn't finish importing from ${profileTitle.value}` }[nothing.value ? 'failed' : run.value.how] || 'Your things are here';
 });
 
 // Another of the browser's profiles, one not brought yet if there is one.
@@ -268,6 +270,7 @@ function again() {
       </div>
       <ImportChoices v-if="profile && choicesOf(profile).length" v-model="what" :profile="profile" :title="profileTitle" :platform="platform" />
       <p v-else-if="browser.profiles.length > 1" class="sub">Nothing to bring over</p>
+      <p v-if="profile?.counts.spacesUnread" class="sub" role="note">Your Spaces and tabs can't come over: we couldn't read all of Arc's sidebar.</p>
       <label v-if="profile?.primaryPassword && what.includes('passwords')" class="primary">
         <span class="label">{{ browser.name }}'s primary password</span>
         <span class="state">Its passwords are behind it. It is used once, and kept nowhere.</span>
@@ -294,7 +297,7 @@ function again() {
     <template v-else>
       <component :is="heading" ref="title" tabindex="-1">{{ importingTitle }}</component>
       <p v-if="!run?.done" class="sub">Each is ticked as it lands.</p>
-      <p v-else-if="!ended" class="sub">From {{ profileTitle }}<template v-if="run.steps.bookmarks?.result?.bookmarks">. Bookmarks are on the Bookmarks page, in their own folder.</template></p>
+      <p v-else-if="!ended && !nothing" class="sub">From {{ profileTitle }}<template v-if="run.steps.bookmarks?.result?.bookmarks">. Bookmarks are on the Bookmarks page, in their own folder.</template></p>
       <ul class="list steps" :aria-label="`From ${profileTitle}`" :aria-busy="String(!run?.done)">
         <li v-for="(l, i) in lines" :key="i" class="item" :class="[l.state, { left: l.left }]">
           <span class="mark" aria-hidden="true">
@@ -307,7 +310,7 @@ function again() {
           </span>
         </li>
       </ul>
-      <p v-if="run?.done && !ended" class="sub">You will sign in to your sites again, as sign-ins don't come over.</p>
+      <p v-if="run?.done && !ended && !nothing" class="sub">You will sign in to your sites again, as sign-ins don't come over.</p>
       <div v-if="!run?.done" class="buttons">
         <button type="button" class="text-button quiet" @click="retry">Retry</button>
         <button type="button" class="text-button quiet" @click="cancel">Cancel</button>

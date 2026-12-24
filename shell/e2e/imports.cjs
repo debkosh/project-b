@@ -333,7 +333,7 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await arc.getByRole('button', { name: 'From Arc' }).click();
   const spacesBox = arc.getByRole('checkbox', { name: /^Spaces/ });
   check('Arc offers its Spaces, ticked, by name, with what is in them', await until(() => spacesBox.isChecked()) &&
-    (await arc.getByText('Home and Work, in their colours').isVisible()) && (await arc.getByText('2 Favorites · 4 pinned tabs · 3 open tabs').isVisible()));
+    (await arc.getByText('Home and Work, in their colours').isVisible()) && (await arc.getByText('2 Favorites · 4 pinned tabs · 3 open tabs').isVisible()) && (await arc.getByText("2 items can't come over").isVisible()));
   // Where the dots are in the welcome's page: from its middle and its foot. The page itself
   // grows by the frame's band as the style goes to Curve, which shows it without one.
   const dots = async () => {
@@ -347,7 +347,7 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await arc.getByRole('button', { name: 'Bring over', exact: true }).click();
   check('its Spaces come over, and what can\'t is said last', await until(async () => {
     const t = await said(arc, 'Arc · Personal');
-    return t.includes('2 Spaces: Home and Work') && t.includes('2 Favorites · 4 pinned tabs') && t.includes('3 open tabs') && t.trim().endsWith("Easels, notes and Arc's own pages can't come over");
+    return t.includes('2 Spaces: Home and Work') && t.includes('2 Favorites · 4 pinned tabs') && t.includes('3 open tabs') && t.includes('2 items left in Arc') && t.trim().endsWith("Such as easels, notes and Arc's own pages");
   }), await said(arc, 'Arc · Personal'));
   const after2 = await dots();
   check('the dots stay where they were as Continue comes', (await arc.getByRole('button', { name: 'Continue' }).isVisible()) && Math.abs(before2.x - after2.x) < 1 && Math.abs(before2.y - after2.y) < 1, JSON.stringify([before2, after2]));
@@ -402,7 +402,9 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await w.page.close();
   await lib.stop();
   fs.writeFileSync(path.join(lib.profile, 'prefs.json'), JSON.stringify({ ...read('prefs.json'), shell: 'pbshell' }));
-  await lib.start(['-skip-welcome', `-browsers=${path.join(lib.root, 'browserdata/testdata/arc')}`]);
+  const arcHome = path.join(lib.profile, '..', 'arc');
+  fs.cpSync(path.join(lib.root, 'browserdata/testdata/arc'), arcHome, { recursive: true });
+  await lib.start(['-skip-welcome', `-browsers=${arcHome}`]);
   w = await lib.openWindow(browser, { viewport: { width: 1280, height: 800 } });
   await lib.fire('menu', 'app.settings');
   await w.settings.locator('.nav [data-parts~="import"]').click();
@@ -412,6 +414,26 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await second.getByRole('button', { name: 'Bring over', exact: true }).click();
   check('Settings brings another profile\'s Spaces, and leaves the shell', await until(async () => (await said(second, 'Arc · Studio')).includes('1 Space: Space 1')) && list().length === 3 && read('prefs.json').shell === 'pbshell', JSON.stringify(list()));
   check('those of one Arc profile share sign-ins, the other\'s have their own', list()[1].storage === 'main' && !list()[2].storage, JSON.stringify(list()));
+  // An Arc's sidebar that can't be read: one that turned so after it was listed says that
+  // nothing came, and listed so it offers no Spaces and says why.
+  const sidebar = path.join(arcHome, 'Library/Application Support/Arc/StorableSidebar.json');
+  const had = JSON.stringify([list(), read('pins.json')]);
+  await second.getByRole('button', { name: 'Bring another profile' }).click();
+  await until(() => second.getByRole('checkbox', { name: /^Spaces/ }).isChecked());
+  fs.writeFileSync(sidebar, fs.readFileSync(sidebar, 'utf8').replaceAll('"savedURL"', '"address"'));
+  await second.getByRole('button', { name: 'Bring over', exact: true }).click();
+  const why = "We couldn't read all of Arc's sidebar, so we brought none of it";
+  check('an Arc\'s sidebar that can\'t be read brings nothing, and says so', await until(async () => {
+    const t = await second.getByRole('list').innerText();
+    return t.includes("Spaces didn't come") && t.includes(why);
+  }) && (await second.getByRole('heading', { name: "Couldn't finish importing from Arc · Personal" }).isVisible()) && (await second.getByText('You will sign in').count()) === 0 && JSON.stringify([list(), read('pins.json')]) === had, await second.innerText());
+  await w.page.screenshot({ path: path.join(lib.out, 'arc-unread-brought.png') });
+  await w.settings.locator('.nav [data-parts~="workspaces"]').click();
+  await w.settings.locator('.nav [data-parts~="import"]').click();
+  await second.getByRole('button', { name: 'From Arc' }).click();
+  check('and listed so, offers no Spaces and says why', await until(() => second.getByText("Your Spaces and tabs can't come over: we couldn't read all of Arc's sidebar.").isVisible()) &&
+    (await second.getByRole('checkbox', { name: /^Spaces/ }).count()) === 0, await second.innerText());
+  await w.page.screenshot({ path: path.join(lib.out, 'arc-unread-listed.png') });
   // Deleting one of the two that share says the other keeps the sites' data.
   await w.settings.locator('.nav [data-parts~="workspaces"]').click();
   await w.settings.getByRole('button', { name: /Work/ }).last().click();
