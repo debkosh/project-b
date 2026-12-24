@@ -95,4 +95,6 @@ an open tab not loaded has the sleeping look. No emoji on a Space yet.
 4. Bringing it over: `core/app/import_spaces.go`, the wizard's Spaces row and the welcome's changes. Built.
 5. `Arc Data Export.md` in Settings' From a file.
 
-Checking it on a real Arc's file, his with his yes or a volunteer's, comes before release.
+No Stable has the import until it has read a real Arc's file, his with his yes or a
+volunteer's (the orchestrator, 2026-12-24). `tools/drive_first_app.py arc` runs it all in the
+real Mac app on a made-up one.
