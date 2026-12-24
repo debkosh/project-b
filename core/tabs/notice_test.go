@@ -1,6 +1,7 @@
 package tabs
 
 import (
+	"strings"
 	"testing"
 
 	"projectb/engine"
@@ -206,6 +207,64 @@ func TestUnsafeNoticeWithNothingBehind(t *testing.T) {
 	m.NoticeAction(id, "close")
 	if _, ok := m.Get(id); ok {
 		t.Fatal("Close tab left the tab open")
+	}
+}
+
+// A dangerous site is stopped in a frame of any page, the tab left as it was; opened anyway in a
+// tab, it is let in the frames of its own pages, and of no other's.
+func TestADangerousSiteIsStoppedInAFrame(t *testing.T) {
+	m := oneWindow(&loadsEngine{})
+	id := m.Create(1)
+	const page, harm, steal = "https://good.test/", "https://harm.test/framed", "https://steal.test/?a=<b>"
+	if got := m.HandleFrameStarting(id, page, harm); got != "" {
+		t.Fatalf("with no lists: %q", got)
+	}
+	m.SetDanger(func(u string) (Danger, bool) {
+		kind, ok := map[string]string{"harm.test": "malware", "steal.test": "phishing", "odd.test": "other"}[hostOf(u)]
+		return Danger{Kind: kind, List: "a list"}, ok
+	})
+	m.HandleNavigationStarting(id, 1, page)
+	m.HandleNavigationFinished(id, 1, page)
+	for u, title := range map[string]string{
+		harm: "harm.test may harm your device", steal: "steal.test may be trying to steal your information",
+		"https://odd.test/": "odd.test may harm your device",
+	} {
+		got := m.HandleFrameStarting(id, page, u)
+		if !strings.Contains(got, ">"+title+". ") || !strings.Contains(got, "Project B stopped it from loading here.") || strings.Contains(got, "<b>") {
+			t.Fatalf("%s: %q", u, got)
+		}
+		for _, left := range []string{"TITLE", "SURFACE", "TEXT", "MUTED", "LINE", "DANGER", "TALL", "LOW", "light-dark(,"} {
+			if strings.Contains(got, left) {
+				t.Fatalf("%s left in %q", left, got)
+			}
+		}
+	}
+	if tab, _ := m.Get(id); tab.Notice != nil || tab.Danger != nil {
+		t.Fatalf("the tab around the frame: notice %+v, danger %+v", tab.Notice, tab.Danger)
+	}
+	if got := m.HandleFrameStarting(id, page, "https://fine.test/"); got != "" {
+		t.Fatalf("a site no list names: %q", got)
+	}
+	m.HandleNavigationStarting(id, 2, harm)
+	m.NoticeAction(id, "proceed")
+	if got := m.HandleFrameStarting(id, "https://harm.test/", harm); got != "" {
+		t.Fatalf("opened anyway, in its own page: %q", got)
+	}
+	if m.HandleFrameStarting(id, page, harm) == "" || m.HandleFrameStarting(id, "https://harm.test/", steal) == "" {
+		t.Fatal("opened anyway, it is let in another site's page, or lets another dangerous site in its own")
+	}
+}
+
+// A long name loses its start, never the end that says whose it is.
+func TestALongNameKeepsItsEnd(t *testing.T) {
+	for name, want := range map[string]string{
+		"phishing.example":                    "phishing.example",
+		"a-rather-long-name.phishing.example": "…-name.phishing.example",
+		strings.Repeat("a", 40) + ".example":  "…" + strings.Repeat("a", 15) + ".example",
+	} {
+		if got := nameEnd(name, 24); got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
 	}
 }
 

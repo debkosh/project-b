@@ -332,5 +332,3 @@ What a browser needs to be used all day ([daily-driver.md](daily-driver.md)).
   why: none can be picked (`SelectClientCertificate` goes on without one).
 - **An extension that asks for more access while it runs.** `chrome.permissions.request` fails
   and the person sees nothing ([extensions.md](extensions.md#checks-to-discuss)).
-- **Dangerous sites in a frame.** A site the dangerous sites' lists name loads in a frame of
-  another page with no warning ([blocking.md](blocking.md#3-safe-browsing)).

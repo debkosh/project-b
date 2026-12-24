@@ -217,11 +217,26 @@ remembered, plus the check:
   the app quits, kept nowhere, as the certificate warning does. Refused or opened anyway, the
   address says Dangerous with the warning (a bad certificate's, Not secure), never Failed:
   nothing failed, and Failed would read as the network's fault (`siteMark` and `refused` in
-  `shell/src/sdk/sites.js`, and the native shell's pill). **The engine changes not at all for
-  this.**
-- **Not checked:** frames inside a page and a page's requests. The dangerous sites' lists are
-  the safe blocker's alone (`Catalogue.BlockerOf`), and a frame is asked of the network
-  blocker, so a site only they name loads in a frame with no warning, Block ads on or off.
+  `shell/src/sdk/sites.js`, and the native shell's pill). The engine needed no change for a
+  tab's own page.
+- **In a frame.** Every http or https navigation of a frame inside a tab's page, a frame's
+  frame too, and each of its redirects, asks Go as well (`PB_EVENT_FRAME_STARTING`, the same
+  gate), whatever Block ads and the site's own switch say. A dangerous site's is refused before
+  anything is asked of it, and the frame alone shows a page of ours in its place: the warning's
+  mark, the notice's title, and "Project B stopped it from loading here." The page around it
+  stays, as it is not the site the lists name and may only carry a bad advert; the address
+  doesn't say Dangerous. The page has nothing to press: the page around it could lay its own
+  over the frame and win the press. Open anyway, in a tab, lets the site's frames load in its
+  own pages, never in another site's: it was accepted there alone. A frame shows less as it gets
+  smaller, down to the mark and then nothing, and a screen reader has the words at every size
+  (`framePage`, `core/tabs/notice.go`). Chrome doesn't check frames: Chromium's
+  `docs/security/safe_browsing/safe_browsing_navigation.md` says Safe Browsing leaves out
+  subresources, iframes and websockets. Ours is one lookup on the device, so a frame can ask.
+- **Not checked:** a page's scripts and images, and anything else it asks for besides its
+  frames. The dangerous sites' lists are the safe blocker's alone (`Catalogue.BlockerOf`), so the
+  network rules stop such a request only where an ad or tracker list names the site too. Nor is a
+  file itself ever looked at: a page's script can fetch a file's contents and hand them over as
+  its own, and then no address of the site they came from is downloaded.
 - **What it can't do.** Lists are hours old, and many phishing pages live for hours. It
   catches what the public lists know, which is less than a service that asks about every
   address as it opens. It sends nothing anywhere: the whole check is on the device.
@@ -555,7 +570,7 @@ site known for malware or phishing, checked on your device".
   request blocked and counted, an element hidden, a scriptlet run, a generic class hidden,
   an unsafe-site notice with Go back and Open anyway; the per-site switch and Block ads off
   for each. Desktop drivers and `drive_android`. On the desktop, `tools/check_basics.py`
-  28 and 42 to 48: each starts with a `prefs.json` that turns the test group's lists on and
+  28, 42 to 48, 51 and 52 (a dangerous site in frames, with Block ads on and off): each starts with a `prefs.json` that turns the test group's lists on and
   every other list off, maps `*.blocking.test` to its own server, and waits up to 90 s for
   the timeline to say each test unit compiled.
 - **The workflow:** a run on a branch publishes to a draft release, twice, so the second

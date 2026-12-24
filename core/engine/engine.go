@@ -591,6 +591,10 @@ type Listener interface {
 	// and its answer says what becomes of it. nav is the engine's id for the navigation,
 	// larger for one started later; its finish or failure carries the same.
 	NavigationStarting(tab TabID, nav int64, url string) Navigation
+	// FrameStarting fires as an http or https navigation of a frame inside a tab's page starts
+	// and on each redirect; page is the address of the page the tab shows. "" lets it go on; anything else is a page, whole, as HTML, that the
+	// frame shows instead, nothing being asked of the address.
+	FrameStarting(tab TabID, page, url string) string
 	NavigationFinished(tab TabID, nav int64, url string)
 	// AppLink says a press in a tab's own page went to a link no page loads: one of the
 	// app's own, project-b:, or another app's, whose scheme the engine doesn't load (tel:,

@@ -266,6 +266,11 @@ typedef enum PBEvent {
   PB_EVENT_TAB_SOUND = 95,              // i: tab, i: 1 while its page makes sound, muted or
                                         // not, i: 1 while the tab is muted, i: 1 while a
                                         // video of its page floats; told when any changes
+  PB_EVENT_FRAME_STARTING = 96,         // i: tab, s: the address of the tab's page, s: url;
+                                        // answers s: "" and it goes on, or the page,
+                                        // whole, as HTML, to show in its place.
+                                        // Asked as an http or https navigation of a frame
+                                        // inside a tab's page starts and on each redirect
   PB_EVENT_PAGE_MESSAGE = 23,           // i: tab, s: the page's name ("settings",
                                         // "history", "bookmarks", "downloads", "report",
                                         // "welcome"), s: json, from the page of ours

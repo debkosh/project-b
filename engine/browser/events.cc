@@ -1,15 +1,20 @@
 #include "project_b/engine/browser/events.h"
 
+#include <string>
+#include <utility>
+
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "project_b/engine/browser/hooks.h"
 #include "project_b/engine/browser/https_first.h"
 #include "project_b/engine/browser/page_tab.h"
 #include "project_b/engine/common/block_rules.h"
+#include "net/base/net_errors.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/base/page_transition_types.h"
 #include "url/url_constants.h"
@@ -164,7 +169,26 @@ content::NavigationThrottle::ThrottleCheckResult Gate::Ask(bool redirect) {
     return PROCEED;
   }
   if (!handle->IsInPrimaryMainFrame()) {
-    return block_rules::Blocks(handle->GetURL()) ? BLOCK_REQUEST : PROCEED;
+    if (block_rules::Blocks(handle->GetURL())) {
+      return BLOCK_REQUEST;
+    }
+    if (!handle->GetURL().SchemeIsHTTPOrHTTPS()) {
+      return PROCEED;
+    }
+    // Go refuses a frame by the page it gives to show there, in the frame alone.
+    hooks::Args frame;
+    frame.Int(tab);
+    frame.Str(handle->GetWebContents()->GetPrimaryMainFrame()->GetLastCommittedURL().spec());
+    frame.Str(handle->GetURL().spec());
+    PBValue refused;
+    if (!hooks::Ask(PB_EVENT_FRAME_STARTING, frame, &refused)) {
+      return PROCEED;
+    }
+    std::string page = hooks::TakeString(refused);
+    if (page.empty()) {
+      return PROCEED;
+    }
+    return {BLOCK_REQUEST, net::ERR_BLOCKED_BY_CLIENT, std::move(page)};
   }
   content::WebContents* contents = handle->GetWebContents();
   // A failed https try back at its http address: Go says whether it loads over http, or
