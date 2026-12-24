@@ -3440,3 +3440,27 @@ the item's partition list before and after the update.
   have failed when the page took it later than the driver looked.
 - **Guard:** pbshell.cjs: a press on the field, a field gone to by key, and a download that begins
   while someone types. Each time what is typed stays there, and the page isn't given the keyboard.
+
+## What a press on an extension's button is over, 2026-12-25
+
+- **Seen:** a review of the large set of extension fixes, before it reached main.
+- **Rule:** a press lets an extension see one tab: the one shown in the window its button is in,
+  while both the tab's address and the page it shows are on the site it was pressed on. Go's
+  `Tab.URL` is where a tab is going, set as a load starts; the page shown is the engine's to say.
+- **Seam:** Go and the engine: each knows half of where a tab is.
+- **Fix:** the engine asks Go with the address it has (`SeesPressedTab`), and a click carries its
+  window and tab.
+- **Why it was missed:** the tests had one window, and looked only once a page had loaded.
+- **Guard:** `TestAPressIsOverItsOwnWindowsTab`, and drive_extensions' press part, which has two
+  windows side by side.
+
+## The browser asks, too, whether a page may read the clipboard, 2026-12-25
+
+- **Seen:** the same review.
+- **Rule:** content asks its embedder at each read (`IsClipboardPasteAllowed`), and its own answer is
+  yes. Ours is Chrome's: just after the person did something in the tab, a paste included, or an
+  extension with `clipboardRead`. No site can be let read it on its own, so none is asked about.
+- **Seam:** engine: a content default that an embedder is meant to replace.
+- **Why it was missed:** the renderer's half was written for extensions, and pasting worked.
+- **Guard:** `tools/check_clipboard.py` pastes in the address bar and in a page, by the keys and by
+  its menu, after a long wait too; drive_extensions' clipboard part has the extensions.
