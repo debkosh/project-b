@@ -374,6 +374,7 @@
 
   .folder > :global(svg) {
     grid-column: 1 / -1;
+    justify-self: center;
   }
 
   .tile.open .folder {
