@@ -2,6 +2,7 @@
 // the id whose key the item shows, or {separator: true}. Curve's Menu draws them.
 
 import { activeTab, openPin, pinFolderItems, pinItems, pinTab, send, state, unpin } from '@/sdk/svelte.svelte.js';
+import { soundOf, toggleMute } from '@/sdk/sound.js';
 import { next } from '@/ui/hues.js';
 import * as g from './arshell.svelte.js';
 
@@ -14,6 +15,7 @@ export function tabMenu(tab) {
   // (fitSplits).
   if (pinned) items.push(...pinChoices(state.pins.find((p) => p.id === tab.pin)), { label: 'Unpin Tab', run: () => unpin(tab.pin), action: 'tab.pin' });
   else if (tab.url && !tab.page) items.push({ label: 'Pin Tab', run: () => pinTab(tab.id), action: 'tab.pin' });
+  if (soundOf(tab)) items.push({ label: tab.muted ? 'Unmute Tab' : 'Mute Tab', run: () => toggleMute(tab), action: 'tab.mute' });
   if (tab.url) {
     items.push(
       g.isFavorite(tab)
