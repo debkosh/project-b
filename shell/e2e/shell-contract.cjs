@@ -48,6 +48,7 @@ const rules = {
   32: 'A page that failed to load, has a bad certificate or is a dangerous site\'s is covered by an alert with Go\'s sentence and its actions as buttons; Try again loads it again, Turn off HTTP/3 for this site on a QUIC failure does so and loads it again, Go back leaves a dangerous site, and Open anyway opens it, a dangerous one with a control named Dangerous · Site settings, or, in a shell with no site control yet, an address field named Dangerous; a site with only http brings Go\'s http alert, Go back first, and Continue to site opens it over http, its site panel then saying it is Allowed without HTTPS until a day, with Remove, which forgets it',
   37: 'On a desktop, the active tab is whole in view in its list whenever it becomes active, is moved, or the list is first drawn; a resize keeps it in view if it was; nothing else scrolls the list',
   38: 'On a desktop, a new tab opens at the end of the list nearest New Tab: first, after the pinned tabs, where New Tab is over the tabs, and last where it is after them',
+  39: 'A tab whose page plays sound has a control named "Mute" and its label (on a phone, in the switcher), which mutes that tab and makes no other active, then reads "Unmute"; while muted it stays when the sound stops; with no sound and no mute there is none',
 };
 
 // The desktop shells that don't draw the right-click menu yet, and who brings it to each
@@ -1433,6 +1434,36 @@ const noNoticeYet = {
       for (const t of (await regions()).tabs) if (!before.includes(t.id)) await lib.closeTab(t.id);
       await page.setViewportSize({ width: 1100, height: 700 });
       await until(async () => (await regions()).window.W === 1100 && (await tabCount(before.length)) && (await up()));
+    }
+
+    // 39. A tab's sound: its mark mutes it, whichever tab is active (docs/popout-video.md).
+    try {
+      const tab = (await regions()).active;
+      const goTab = async () => (await regions()).tabs.find((t) => t.id === tab) || {};
+      const mark = (word) => ui.getByRole('button', { name: new RegExp(`^${word} `) });
+      // Only what shows: looking behind each opener would press Hide sidebar too, and leave the
+      // tabs, with their marks, under the page. The last check looks again where the mark was.
+      rule(39, 'a silent tab has no sound mark', (await mark('Mute').filter({ visible: true }).count()) === 0);
+      await fire('sound', 'on', { tab });
+      await until(async () => (await goTab()).audible);
+      const mute = await reach(mark('Mute'));
+      if (rule(39, 'a playing tab has a control named Mute and its label', !!mute)) {
+        await mute.click();
+        rule(39, 'a press mutes the tab', await until(async () => (await goTab()).muted === true), JSON.stringify(await goTab()));
+        rule(39, 'and leaves the active tab as it was', (await regions()).active === tab);
+        await fire('sound', '', { tab });
+        await until(async () => !(await goTab()).audible);
+        const unmute = await reach(mark('Unmute'));
+        if (rule(39, 'muted, it reads Unmute, the sound stopped too', !!unmute)) {
+          await unmute.click();
+          rule(39, 'a press unmutes it, and with no sound the mark goes', await until(async () => !(await goTab()).muted && (await mark('Unmute').or(mark('Mute')).filter({ visible: true }).count()) === 0));
+        }
+      }
+      // A phone's switcher, where the mark is, closes as Escape closes it.
+      await page.keyboard.press('Escape');
+    } catch (e) {
+      const over = e.message.split('\n').find((line) => line.includes('intercepts pointer events'));
+      rule(39, 'its checks ran to their end', false, `${e.message.split('\n')[0]} ${over || ''}`);
     }
 
     // 19. One of our tabs: the settings tab, with its title where the address goes, no
