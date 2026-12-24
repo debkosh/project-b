@@ -34,20 +34,59 @@ The engine's `AllowCertificateError` asks Go about each certificate error
 
 | Reason | The notice says | Its answers |
 |---|---|---|
-| `expired` | example.com's certificate has expired | Go back, Open anyway |
-| `not-yet-valid` | example.com's certificate isn't valid yet | Go back, Open anyway |
-| `clock-behind`, `clock-ahead` | Your clock is behind (ahead). "This device says it's 3 January 2025, so example.com's secure connection can't be checked. Set the right date and time, then try again." A clock for its mark | **Set date and time**, Try again; never Open anyway |
-| `untrusted` | example.com's certificate isn't from an authority this device trusts | Go back, Open anyway |
-| `wrong-host` | example.com's certificate is for another site; with a www. match, "It's for www.example.com. This could be a mistake by the site, or someone pretending to be it." | **Go to www.example.com**, Go back, Open anyway |
-| `revoked` | example.com's certificate was revoked | Go back |
-| `weak` | example.com's certificate uses weak security | Go back, Open anyway |
-| `interception` | Software on this device is reading your secure connections | Go back |
-| `invalid` | example.com's certificate isn't valid | Go back, Open anyway |
+| `expired` | example.com's certificate has expired | Go back, Details |
+| `not-yet-valid` | example.com's certificate isn't valid yet | Go back, Details |
+| `clock-behind`, `clock-ahead` | Your clock is behind (ahead). "This device says it's 3 January 2025, so example.com's secure connection can't be checked. Set the right date and time, then try again." A clock for its mark | **Set date and time**, Try again; no Details, never Open anyway |
+| `untrusted` | example.com's certificate isn't from an authority this device trusts | Go back, Details |
+| `wrong-host` | example.com's certificate is for another site; with a www. match, "It's for www.example.com. This could be a mistake by the site, or someone pretending to be it." | **Go to www.example.com**, Go back, Details |
+| `revoked` | example.com's certificate was revoked | Go back, Details |
+| `weak` | example.com's certificate uses weak security | Go back, Details |
+| `interception` | Software on this device is reading your secure connections | Go back, Details |
+| `invalid` | example.com's certificate isn't valid | Go back, Details |
+
+### Details
+
+One press never opens the site. The first page has the safe answer and **Details**, a quiet
+button, and nothing else: Go back, or Close tab where there is no page to go back to, or Go to
+www. first. Details opens in place, under a line: what is wrong in a sentence, then View
+certificate, then Open anyway, last and quietest. Pressed again, it closes. Chrome, Safari and
+Firefox keep the way past behind such a step too. Go sends it as the notice's `more`, `{text,
+actions}`, and sends Open anyway nowhere else, so a shell that doesn't draw `more` has no way
+past rather than one on the first page.
+
+- Its room is kept while it is closed, so Go back and Details don't move and Open anyway never
+  comes where Details was pressed, at any text size. A notice too tall for its place scrolls,
+  and what Details opened past the edge comes into view at once, no further than it needs, with
+  Details still in sight.
+- Its words, answers and links all grow by the same amount with the person's text size, so Open
+  anyway is never larger than the title.
+- What it opens takes no press in its first half second (`sdk/question.js`, `Wait.kt`).
+- The focus stays on Details; Tab goes on to what it opened. It closes when the tab's notice or
+  address changes.
+
+| Reason | Details says first |
+|---|---|
+| `expired` | It expired on 12 April 2015. Ended in the last two days, also "If this device's date is wrong, put it right first.", as a clock a little ahead reads as an expired certificate |
+| `not-yet-valid` | It isn't valid until 12 April 2027. If this device's date is wrong, put it right first. |
+| `untrusted` | It was issued by Example Root, which this device doesn't know. |
+| `wrong-host` | It was issued for other.example.com, not example.com. With a www. match nothing, as the first page says it |
+| `revoked` | Whoever issued it has cancelled it. |
+| `weak` | It's signed in an old way that can be forged. |
+| `interception` | Sites can't be opened securely until that software is removed or put right. |
+| `invalid` | It has a mistake in it, so it can't be checked. |
+
+Then, with a way past, "If you open the site, don't type a password or a card number there.",
+and with none, "This site can't be opened until its certificate is put right." A name from the
+certificate is the site's own words: shown as plain text, with nothing in it that isn't seen,
+and cut to 40 characters, the end of a host kept (`core/tabs/certificate.go`).
+
+A dangerous site's warning has the same step, with no certificate ([blocking.md](blocking.md)). A
+site with only http keeps its one press, Continue to site, after the same half second.
 
 Open anyway is offered only where content allows it (not for HSTS or pinned sites), and never
 for a revoked certificate, interception software's, or a wrong clock, where passing would only
 move the failure to the next site. Passed, a host's errors pass until the app quits, kept
-nowhere, as before. Go back is there when the tab has a page to go back to.
+nowhere, as before.
 
 A wrong clock's notice shows for an address typed without https too: HTTPS first's try
 over https doesn't fall back to http on a clock's failure (docs/https-first.md, The
@@ -57,12 +96,12 @@ Set date and time opens System Settings' Date & Time on the Mac and Android's Da
 (`oskit/open`'s `OpenDateSettings`). Linux desktops keep the date in settings of their own, so
 there Try again is the only answer.
 
-A certificate's notice has **View certificate** under its answers, a shell's own link, which
-shows the certificate that failed.
+A certificate's Details has **View certificate**, a shell's own link, which shows the certificate
+that failed.
 
-The answers follow ux's rule for a warning (docs/ux-guide.md): the safe one filled, Open
-anyway the quietest and last, in muted words. On a phone they stand one under another: the
-safe one, the others and View certificate in accent words, then Open anyway.
+The answers follow ux's rule for a warning (docs/ux-guide.md): the safe one filled, Details
+quiet and last, and in it Open anyway the quietest and last, in muted words. On a phone they
+stand one under another, the others and View certificate in accent words.
 
 ## The certificate
 
@@ -115,13 +154,13 @@ notice; a wrong clock's notice says Not secure in the address field, as a certif
 never Failed.
 
 - Terminal draws the desktop's notice, and its view.
-- Curve and Minimal: a quiet link under the answers, in the shell's muted words, never a
+- Curve and Minimal: a quiet link in Details, in the shell's muted words, never a
   button's weight. It opens the certificate as a card over the notice, a dialog no wider
   than the notice that scrolls inside itself (`ui/CertificateCard.svelte`, the same content
   as the desktop's view, in each shell's own tokens). Back and Escape close it, and the
   keyboard goes back to the link. Minimal keeps it: it strips chrome, not ways of knowing
   why a page stopped.
-- Mobile (native): View certificate in accent words after the answers, before Open anyway,
+- Mobile (native): View certificate in accent words in Details, before Open anyway,
   as Mobile's. It opens a sheet laid out as Mobile's (`Certificate.kt`): the status, the
   chain as rows to choose from, the chosen one's fields in place, hex wrapping between pairs
   and never cut short, Copy and Copy all. Its Back, the sheet's close and the phone's back

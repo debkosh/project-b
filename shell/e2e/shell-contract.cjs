@@ -965,6 +965,8 @@ const noNoticeYet = {
         const warning = alert("old.test's certificate has expired");
         rule(32, 'a bad certificate brings an alert that says what is wrong with it', await until(() => warning.isVisible()));
         rule(32, 'and meanwhile the address says Not secure, not Failed', (await until(() => markOf('Not secure', 'old.test').first().isVisible())) && !(await saysFailed()));
+        rule(32, 'with Details, which alone has Open anyway', (await warning.getByRole('button', { name: 'Open anyway' }).count()) === 0);
+        await warning.getByRole('button', { name: 'Details' }).click();
         await warning.getByRole('button', { name: 'Open anyway' }).click();
         rule(32, 'Open anyway opens the page, which is then not secure', (await loaded('https://old.test/')) && (await tabNow()).connection === 'insecure' && (await until(async () => (await ui.getByRole('alert').count()) === 0)));
         // HTTPS first (docs/https-first.md): a site with only http stops on Go's http notice,
@@ -1013,8 +1015,11 @@ const noNoticeYet = {
           (await until(() => unsafe.isVisible())) && (await unsafe.textContent()).includes('Project B test: phishing lists it as a phishing site.'));
         const goBack = unsafe.getByRole('button', { name: 'Go back' });
         const openAnyway = unsafe.getByRole('button', { name: 'Open anyway' });
-        rule(32, 'with Go back first, then Open anyway', (await goBack.isVisible()) && (await openAnyway.isVisible()) &&
-          (await unsafe.getByRole('button').evaluateAll((bs) => bs.map((b) => b.textContent.trim()))).join(',') === 'Go back,Open anyway');
+        const answersNow = () => unsafe.getByRole('button').evaluateAll((bs) => bs.map((b) => b.textContent.trim()).join(','));
+        rule(32, 'with Go back first, then Details', (await goBack.isVisible()) && (await answersNow()) === 'Go back,Details');
+        await unsafe.getByRole('button', { name: 'Details' }).click();
+        rule(32, 'which says what to be careful of, with Open anyway last', (await until(() => openAnyway.isVisible())) && (await answersNow()) === 'Go back,Details,Open anyway' &&
+          (await unsafe.innerText()).includes("don't type anything there"));
         rule(32, 'and meanwhile the address says Dangerous, not Failed', (await until(() => markOf('Dangerous', 'phishing.blocking.test').first().isVisible())) && !(await saysFailed()));
         await goBack.click();
         rule(32, 'Go back leaves it, and the alert goes', await until(async () => {
@@ -1023,6 +1028,7 @@ const noNoticeYet = {
         }));
         await fire('navigate', 'https://phishing.blocking.test/login', { tab });
         await until(() => unsafe.isVisible());
+        await unsafe.getByRole('button', { name: 'Details' }).click();
         await unsafe.getByRole('button', { name: 'Open anyway' }).click();
         rule(32, 'Open anyway opens a dangerous site', (await loaded('https://phishing.blocking.test/login')) && (await until(async () => (await ui.getByRole('alert').count()) === 0)));
         // Opened anyway, the site's control says Dangerous, as Not secure stays after a

@@ -213,7 +213,9 @@ remembered, plus the check:
   address matches (a cgo call, microseconds, on the main thread). On a match Go refuses the
   navigation and shows the tab's notice, as for a bad certificate: kind `unsafe`, "example.com
   may harm your device" or "example.com may be trying to steal your information", which list
-  said so, and Go back (primary) and Open anyway. Open anyway lets that host through until
+  said so, and Go back (primary) and Details, which says what such a site does and has Open
+  anyway, the same step as a bad certificate's
+  ([cert-error-page.md](cert-error-page.md#details)). Open anyway lets that host through until
   the app quits, kept nowhere, as the certificate warning does. Refused or opened anyway, the
   address says Dangerous with the warning (a bad certificate's, Not secure), never Failed:
   nothing failed, and Failed would read as the network's fault (`siteMark` and `refused` in
@@ -577,7 +579,7 @@ site known for malware or phishing, checked on your device".
   swap.
 - **The real app:** a test page under our own test list's addresses, for each hook: a
   request blocked and counted, an element hidden, a scriptlet run, a generic class hidden,
-  an unsafe-site notice with Go back and Open anyway; the per-site switch and Block ads off
+  an unsafe-site notice with Go back and Details, and Open anyway in it; the per-site switch and Block ads off
   for each. Desktop drivers and `drive_android`. On the desktop, `tools/check_basics.py`
   28, 42 to 48, 51 to 53 (a dangerous site in frames, with Block ads on and off, and its files): each starts with a `prefs.json` that turns the test group's lists on and
   every other list off, maps `*.blocking.test` to its own server, and waits up to 90 s for

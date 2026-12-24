@@ -102,17 +102,19 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await w.page.keyboard.press('Escape');
   await until(async () => (await panel.count()) === 0);
 
-  // An expired certificate: its notice has View certificate, which shows the one that failed.
+  // An expired certificate: its notice's Details has View certificate, which shows the one that
+  // failed (more of Details in notice-details.cjs).
   await fire('certificate', 'https://old.example.com/');
   const warning = ui.getByRole('alert');
   check('an expired certificate brings its notice', await until(async () => (await text(warning)).includes("old.example.com's certificate has expired")));
   const viewIt = warning.getByRole('button', { name: 'View certificate' });
-  check('with View certificate, after Go\'s actions', await until(() => viewIt.isVisible()));
+  await warning.getByRole('button', { name: 'Details' }).click();
+  check('with View certificate, in its Details', await until(() => viewIt.isVisible()));
   // The way past is the quietest answer, and the last: muted words, as the detail's, with no
   // line or fill (docs/ux-guide.md).
-  const past = await warning.locator('.ui-notice-actions button').evaluateAll((bs) => {
+  const past = await warning.locator('.ui-notice-ways button').evaluateAll((bs) => {
     const b = bs[bs.length - 1], s = getComputedStyle(b);
-    return [b.textContent.trim(), s.color === getComputedStyle(document.querySelector('.ui-notice-detail')).color, s.borderTopColor === 'rgba(0, 0, 0, 0)', s.backgroundColor === 'rgba(0, 0, 0, 0)'];
+    return [b.textContent.trim(), s.color === getComputedStyle(document.querySelector('.ui-notice-detail')).color, s.borderTopWidth === '0px', s.backgroundColor === 'rgba(0, 0, 0, 0)'];
   });
   check('Open anyway last, in muted words with no line or fill', JSON.stringify(past) === JSON.stringify(['Open anyway', true, true, true]), JSON.stringify(past));
   await shoot('notice-expired');
@@ -150,7 +152,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await fire('certificate', 'wrong-host https://shop.example.com/cart?item=4');
   check('a wrong host says whose the certificate is', await until(async () => (await text(warning)).includes("It's for www.shop.example.com.")), await text(warning));
   const hostButtons = await warning.locator('.ui-notice-actions button').evaluateAll((bs) => bs.map((b) => [b.textContent.trim(), b.classList.contains('primary')]));
-  check('Go to www. first and primary, then Go back, then Open anyway', JSON.stringify(hostButtons) === JSON.stringify([['Go to www.shop.example.com', true], ['Go back', false], ['Open anyway', false]]), JSON.stringify(hostButtons));
+  check('Go to www. first and primary, then Go back, then Details', JSON.stringify(hostButtons) === JSON.stringify([['Go to www.shop.example.com', true], ['Go back', false], ['Details', false]]), JSON.stringify(hostButtons));
   await shoot('notice-wrong-host');
   await warning.getByRole('button', { name: 'Go to www.shop.example.com' }).click();
   check('which loads the same page there', await until(async () => (await active()).url === 'https://www.shop.example.com/cart?item=4' && !(await active()).notice), (await active()).url);

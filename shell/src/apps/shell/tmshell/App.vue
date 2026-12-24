@@ -92,6 +92,11 @@ connect({
   transition: opacity var(--motion) var(--ease);
 }
 
+/* A notice's answers are this shell's size, and grow as its words do. */
+.app .ui-notice-actions .text-button {
+  font-size: calc(12 * var(--capped-rem) / 16);
+}
+
 /* The UI fades in as it is made, as the splash fades out. */
 @starting-style {
   .app {

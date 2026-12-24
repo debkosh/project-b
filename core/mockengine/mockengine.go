@@ -1485,7 +1485,7 @@ func (e *Engine) load(id engine.TabID, u string, commit func(t *tab, at string))
 			// reload asks again.
 			insecure := false
 			if reason := e.badCerts[hostOf(u)]; reason != "" && strings.HasPrefix(u, "https://") {
-				ce := engine.CertificateError{URL: u, Reason: reason, MainFrame: true, Passable: true, Chain: mockChain(hostOf(u), reason)}
+				ce := engine.CertificateError{URL: u, Reason: reason, MainFrame: true, Passable: reason != "revoked" && reason != "interception", Chain: mockChain(hostOf(u), reason)}
 				if reason == "wrong-host" {
 					ce.OtherHost = otherName(hostOf(u))
 				}

@@ -137,7 +137,9 @@ guide has the rules every feature follows.
 - **A warning's way past is its quietest answer, and its last.** On a notice (a certificate,
   a site without HTTPS), the safe answer is filled; Go back and Try again are outlined on the
   desktop and accent text on a phone; Open anyway and Continue to site are text in --muted,
-  never accent, never filled. View certificate is accent link text. On a phone they stack full
+  never accent, never filled. A bad certificate's and a dangerous site's Open anyway is behind
+  Details, which opens in place and moves nothing
+  ([cert-error-page.md](cert-error-page.md#details)). View certificate is accent link text. On a phone they stack full
   width in that order, the way past at the foot. Its slot names one state: Not secure, not
   Failed beside it. ux 2026-12-07, over the built certificate notices.
 

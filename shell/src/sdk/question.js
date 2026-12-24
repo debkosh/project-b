@@ -152,10 +152,13 @@ class Guard {
 
 export const question = {
   mark(el, options) {
-    guards.set(el, new Guard(el, options));
+    if (options) guards.set(el, new Guard(el, options));
   },
+  // With no options the element asks nothing for now.
   update(el, options) {
-    guards.get(el)?.update(options);
+    if (!options) question.unmark(el);
+    else if (guards.has(el)) guards.get(el).update(options);
+    else question.mark(el, options);
   },
   unmark(el) {
     guards.get(el)?.stop();
