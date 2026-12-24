@@ -49,6 +49,8 @@ class Palette(json: JSONObject?, hueList: org.json.JSONArray? = null, dark: Bool
 
     operator fun get(name: String): Int = tokens[name] ?: Color.TRANSPARENT
 
+    fun sameAs(other: Palette) = tokens == other.tokens
+
     /** A workspace's or group's colour: one of the hues, as Go drew it for this theme, or a picked #rrggbb as it is. */
     fun item(color: String): Int = if (color.isNotEmpty() && color.all { it.isDigit() }) this["--hue-$color"] else parseCss(color)
 
