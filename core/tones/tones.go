@@ -1,14 +1,12 @@
-// Package tones makes every colour of our pages and shells from the one frame colour Go
-// owns, light or dark, so any frame colour looks coherent in both. Light: the bar and
-// surfaces are the frame mixed far toward white, icons a little toward black. Dark: the bar
-// and surfaces are a near-black with a trace of the frame, icons and the accent the frame
-// lifted toward white. The frame itself stays the colour the user picked, as the window
-// paints it.
+// Package tones makes every colour of our pages and shells: one set of neutral greys, light and
+// dark, and the accent, the one colour the user picks. The greys are the same whatever is
+// picked, so every colour looks as clean as the next: the accent shows only on what is chosen
+// or on, on a main button, and on a link (docs/design-system.md).
 //
-// Go sends both palettes with the frame colour (docs/native-shell.md), and each page or
-// shell picks light or dark as the theme pref and its own system say, so a web shell and a
-// native one paint the same tones from one place. Each palette is the design system's
-// tokens by their CSS names (docs/design-system.md).
+// Go sends both palettes with the accent (docs/native-shell.md), and each page or shell picks
+// light or dark as the theme pref and its own system say, so a web shell and a native one
+// paint the same tones from one place. Each palette is the design system's tokens by their
+// CSS names.
 package tones
 
 import (
@@ -22,196 +20,93 @@ import (
 // Palette is one theme's tokens, by name: "--accent" and so on.
 type Palette map[string]string
 
-// Both is the light and the dark palette of one frame colour, and the seven hues a
-// workspace or group is offered, drawn for each (hues.go).
+// Both is the light and the dark palette of one accent, and the seven hues a workspace or
+// group is offered, drawn for each (hues.go).
 type Both struct {
 	Light Palette `json:"light"`
 	Dark  Palette `json:"dark"`
 	Hues  []Hue   `json:"hues"`
 }
 
-// Brand is Sky, the family's look and the frame a profile starts with (docs/onboarding.md):
-// not a palette made from a frame colour but the family's own tokens (brand), its neutral
-// greys and ink with sky for the accent. As a colour, it is the sky of the mark's bar.
+// Brand is Sky, the family's look and the accent a profile starts with (docs/onboarding.md):
+// the sky of the mark's bar.
 const Brand = "#0ea5e9"
 
-// None is no colour picked: a light grey frame,
-// or a dark grey one in dark, and ink for the accent, the frame being too pale, or too
-// dark, to read as one.
+// None is no colour picked: ink for the accent, or the light text in dark.
 const None = ""
 
-// The frames of None, light and dark.
-const (
-	noneLight = "#dcdee2"
-	noneDark  = "#3a3f4a"
-)
-
-// The frames of Brand, light and dark: the family's neutral greys.
-const (
-	brandLight = "#eceff4"
-	brandDark  = "#0a0a0a"
-)
-
-// Frame is the colour the window paints for frame, light or dark: frame itself, or one of
-// None's greys or Brand's.
-func Frame(frame string, dark bool) string {
-	switch {
-	case frame == Brand && dark:
-		return brandDark
-	case frame == Brand:
-		return brandLight
-	case frame != None:
-		return frame
-	case dark:
-		return noneDark
-	}
-	return noneLight
-}
-
-// Of is both palettes of frame, "#rrggbb" or None. A frame that is neither gives nil, as
-// there is nothing to paint.
-func Of(frame string) *Both {
-	if _, ok := parse(frame); !ok && frame != None {
+// Of is both palettes of c, the colour picked, "#rrggbb" or None. A colour that is neither gives
+// nil, as there is nothing to paint.
+func Of(c string) *Both {
+	if c != None && !picked.MatchString(c) {
 		return nil
 	}
-	light, dark := For(frame, false), For(frame, true)
-	return &Both{Light: light, Dark: dark, Hues: hues(light, dark, frame)}
+	return &Both{Light: For(c, false), Dark: For(c, true), Hues: hues}
 }
 
-// For is one palette of frame, "#rrggbb" or None: dark's, or light's.
-func For(frame string, dark bool) Palette {
-	switch frame {
+// For is one palette of the picked colour, "#rrggbb" or None: dark's, or light's.
+//
+// --accent is for words, icons and lines: the colour as an ink, which reads on every
+// background they have. --accent-fill, with --on-accent on it, is a main button, a switch that
+// is on or a badge: the colour as picked. They are two because amber words on white must be a
+// dark amber, which as a button would be brown.
+func For(picked string, dark bool) Palette {
+	p := Neutral(dark)
+	soft := map[bool]float64{false: 0.16, true: 0.24}[dark]
+	wash, accent, fill, on := picked, "", "", white
+	switch picked {
 	case None:
-		return none(dark)
+		wash, accent = p["--text"], p["--text"]
+		if dark {
+			on = ink
+		}
+		fill, soft = accent, soft*0.75
 	case Brand:
-		return brand(dark)
-	}
-	c, _ := parse(frame)
-	toward := func(target [3]float64, t float64) string { return hex(mix(c, target, t)) }
-	faint := func(a string) string {
-		return fmt.Sprintf("rgba(%d, %d, %d, %s)", int(c[0]), int(c[1]), int(c[2]), a)
-	}
-	base := c
-	if dark {
-		base = mix(c, all(255), 0.2)
-	}
-	accent, onAccent := labelled(base)
-	onFrame, onFrameHover := hex(inkOn(c)), frameHover(c, inkOn(c))
-	if dark {
-		bar := mix(c, [3]float64{27, 28, 30}, 0.88)
-		open := bar
-		// A dark frame lies near the dark bar, so the pointed-at tab would look more open than
-		// the open one: there they are Sky's, 8% and 16% of the label's colour (ux).
-		if label := inkOn(c); apart(c, bar) <= apart(c, washed(c, onFrameHover)) {
-			onFrameHover = fmt.Sprintf("rgba(%d, %d, %d, 0.08)", int(label[0]), int(label[1]), int(label[2]))
-			open = mix(c, label, 0.16)
+		// The family's own tokens (debkosh.com's assets/css/tokens.css): sky-700 with white on it
+		// in light, sky-400 with the ink on it in dark.
+		accent = "#0369a1"
+		if dark {
+			accent, on = "#38bdf8", "#0f1419"
 		}
-		return Palette{
-			"--frame":       frame,
-			"--on-frame":    onFrame,
-			"--frame-hover": onFrameHover,
-			"--accent":      hex(accent),
-			"--on-accent":   hex(onAccent),
-			"--frame-open":  hex(open),
-			"--bar":         hex(bar),
-			"--surface":     toward([3]float64{40, 42, 45}, 0.9),
-			"--icon":        toward(all(255), 0.55),
-			"--accent-soft": faint("0.34"),
-			"--accent-tint": faint("0.2"),
-			"--text":        "#e8eaed",
-			"--muted":       "#9aa0a6",
-			"--line":        "rgba(255, 255, 255, 0.12)",
-			"--hover":       "rgba(255, 255, 255, 0.08)",
-			"--press":       "rgba(255, 255, 255, 0.14)",
-			"--danger":      danger[true],
-			"--on-danger":   "#1f1f1f",
-		}
+		fill = accent
+	default:
+		accent = inkOf(picked, p, soft, dark)
+		fill, on = fillOf(picked, p, dark)
 	}
-	return Palette{
-		"--frame":       frame,
-		"--on-frame":    onFrame,
-		"--frame-hover": onFrameHover,
-		"--accent":      hex(accent),
-		"--on-accent":   hex(onAccent),
-		"--frame-open":  toward(all(255), 0.87),
-		"--bar":         toward(all(255), 0.87),
-		"--surface":     "#ffffff",
-		"--icon":        toward(all(0), 0.16),
-		"--accent-soft": faint("0.18"),
-		"--accent-tint": faint("0.1"),
-		"--text":        "#1f1f1f",
-		"--muted":       "#5c6270",
-		"--line":        "rgba(15, 20, 25, 0.1)",
-		"--hover":       "rgba(255, 255, 255, 0.6)",
-		"--press":       "rgba(0, 0, 0, 0.08)",
-		"--danger":      danger[false],
-		"--on-danger":   "#ffffff",
-	}
-}
-
-// none is None's palette: its grey's, with ink for the accent and its washes in light, and
-// in dark the light text's, as a grey accent would not read.
-func none(dark bool) Palette {
-	p := For(Frame(None, dark), dark)
-	f, _ := parse(Frame(None, dark))
-	text, _ := parse(p["--text"])
-	p["--frame"], p["--on-frame"] = hex(f), p["--text"]
-	// Half a picked frame's: on a grey, 16% outdoes the active tab (ux, 2026-12-23).
-	p["--frame-hover"] = fmt.Sprintf("rgba(%d, %d, %d, 0.08)", int(text[0]), int(text[1]), int(text[2]))
-	if dark {
-		p["--accent"], p["--on-accent"] = "#e7eaf2", "#1f1f1f"
-		p["--accent-soft"], p["--accent-tint"] = "rgba(231, 234, 242, 0.16)", "rgba(231, 234, 242, 0.08)"
-		return p
-	}
-	p["--accent"], p["--on-accent"] = "#23272f", "#ffffff"
-	p["--icon"] = "#4a4f58"
-	p["--accent-soft"], p["--accent-tint"] = "rgba(35, 39, 47, 0.12)", "rgba(35, 39, 47, 0.06)"
+	p["--accent"], p["--accent-fill"], p["--on-accent"] = accent, fill, on
+	p["--accent-soft"], p["--accent-tint"] = rgba(wash, soft), rgba(wash, soft/2)
 	return p
 }
 
-// brand is Brand's palette: the family's tokens (debkosh.com's assets/css/tokens.css), its
-// greys for the frame, bar and surfaces, its ink and fg-2 for text, and for the accent the
-// sky its text reads in. Sky itself, #0ea5e9, is 2.8:1 on white, too pale for text or a
-// control's edge, so light's accent is sky-700, 5.9:1 with white on it, and dark's the
-// family's sky-400 with the ink on it, 8.6:1. Its fg-3 and fg-4 carry no text: they read
-// below 4.5:1 (docs/design-system.md).
-func brand(dark bool) Palette {
+// Neutral is the family's greys and ink (debkosh.com's assets/css/tokens.css), without an
+// accent: what the window paints itself with, whatever is picked. Its fg-3 and fg-4 carry no text: they read below 4.5:1 (docs/design-system.md).
+func Neutral(dark bool) Palette {
 	if dark {
 		return Palette{
-			"--frame":       brandDark,
-			"--on-frame":    "#fafafa",
+			"--frame":       "#0a0a0a",
 			"--frame-hover": "rgba(250, 250, 250, 0.08)",
-			"--accent":      "#38bdf8",
-			"--on-accent":   "#0f1419",
 			// The open tab on the frame: 16% of the text over it, twice the hover. The bar is
 			// so near the frame that a pointed-at tab outdid it (ux, 2026-12-23).
-			"--frame-open":  "#303030",
-			"--bar":         "#141414",
-			"--surface":     "#1f1f1f",
-			"--icon":        "#bfbfbf",
-			"--accent-soft": "rgba(14, 165, 233, 0.24)",
-			"--accent-tint": "rgba(14, 165, 233, 0.12)",
-			"--text":        "#fafafa",
-			"--muted":       "#bfbfbf",
-			"--line":        "rgba(255, 255, 255, 0.1)",
-			"--hover":       "rgba(255, 255, 255, 0.08)",
-			"--press":       "rgba(255, 255, 255, 0.14)",
-			"--danger":      danger[true],
-			"--on-danger":   "#1f1f1f",
+			"--frame-open": "#303030",
+			"--bar":        "#141414",
+			"--surface":    "#1f1f1f",
+			"--icon":       "#bfbfbf",
+			"--text":       "#fafafa",
+			"--muted":      "#bfbfbf",
+			"--line":       "rgba(255, 255, 255, 0.1)",
+			"--hover":      "rgba(255, 255, 255, 0.08)",
+			"--press":      "rgba(255, 255, 255, 0.14)",
+			"--danger":     danger[true],
+			"--on-danger":  "#1f1f1f",
 		}
 	}
 	return Palette{
-		"--frame":       brandLight,
-		"--on-frame":    "#0f1419",
+		"--frame":       "#eceff4",
 		"--frame-hover": "rgba(15, 20, 25, 0.08)",
-		"--accent":      "#0369a1",
-		"--on-accent":   "#ffffff",
 		"--frame-open":  "#f6f8fa",
 		"--bar":         "#f6f8fa",
 		"--surface":     "#ffffff",
 		"--icon":        "#4a5567",
-		"--accent-soft": "rgba(14, 165, 233, 0.16)",
-		"--accent-tint": "rgba(14, 165, 233, 0.08)",
 		"--text":        "#0f1419",
 		"--muted":       "#4a5567",
 		"--line":        "rgba(15, 20, 25, 0.1)",
@@ -222,150 +117,70 @@ func brand(dark bool) Palette {
 	}
 }
 
-func parse(frame string) ([3]float64, bool) {
-	var c [3]float64
-	if len(frame) != 7 || frame[0] != '#' {
-		return c, false
+// on is gulal for colours on one of our backgrounds, light or dark, its labels white or the ink.
+// Its inks reach Lc 64, a little over readable, which is 4.5:1 for every hue too.
+func on(background string, dark bool) *gulal.Env {
+	scheme := "light"
+	if dark {
+		scheme = "dark"
 	}
-	for i := range c {
-		v, err := strconv.ParseUint(frame[1+2*i:3+2*i], 16, 8)
-		if err != nil {
-			return c, false
-		}
-		c[i] = float64(v)
-	}
-	return c, true
+	return gulal.New(gulal.Options{Scheme: scheme, Background: background, Text: readable + 4, Inks: []string{white, ink}})
 }
 
-func all(v float64) [3]float64 { return [3]float64{v, v, v} }
-
-func hex(c [3]float64) string {
-	return fmt.Sprintf("#%02x%02x%02x", int(c[0]), int(c[1]), int(c[2]))
-}
-
-// mix is a colour moved a fraction t of the way to target, rounded as JavaScript's
-// Math.round does, half up. The product is rounded on its own, as JavaScript rounds it: Go
-// may otherwise fuse the multiply and the add (an FMA on arm64), and a value that lands on
-// a half then rounds the other way.
-func mix(from, target [3]float64, t float64) [3]float64 {
-	var out [3]float64
-	for i := range from {
-		step := float64((target[i] - from[i]) * t)
-		out[i] = math.Floor(from[i] + step + 0.5)
+// inkOf is the picked colour as words: gulal's ink for a chosen option as it is painted, the
+// colour's own soft wash over whichever of the bar and the surface leaves it less room. So it
+// reads there, Lc 60, and all the more on the two themselves.
+func inkOf(picked string, p Palette, soft float64, dark bool) string {
+	under := p["--bar"]
+	if dark {
+		under = p["--surface"]
 	}
-	return out
+	return on(washed(under, picked, soft), dark).Adapt(picked, gulal.AdaptOptions{Keep: true}).Ink()
 }
 
-var (
-	white = all(255)
-	ink   = [3]float64{31, 31, 31}
+// fillOf is the picked colour as a button, and the label on it: the colour itself where it
+// shows on the surface and its label reads. One that is lost there, as navy is in dark and
+// yellow in light, or sits where neither label reads, is gulal's solid for it.
+func fillOf(picked string, p Palette, dark bool) (fill, label string) {
+	g := on(p["--surface"], dark)
+	label = g.Swatch(picked, gulal.SwatchOptions{}).Ink
+	if g.Contrast(picked, p["--surface"]) >= shows && g.Contrast(label, picked) >= readable {
+		return picked, label
+	}
+	s := g.Adapt(picked, gulal.AdaptOptions{Keep: true}).Solid()
+	return s.Background, s.Ink
+}
+
+const (
+	white = "#ffffff"
+	ink   = "#1f1f1f"
+	// readable is the APCA lightness contrast a label must reach: Lc 60, the level we hold
+	// every label to (docs/design-system.md).
+	readable = 60
+	// shows is APCA's least for anything to be seen at all, Lc 15.
+	shows = 15
 )
 
-// inkOn is what reads on bg: white or the ink, whichever gulal picks by APCA
-// (docs/design-system.md). WCAG 2's ratio picks the ink on mid tones such as a teal or a mid
-// blue, where white reads better to the eye.
-func inkOn(bg [3]float64) [3]float64 {
-	if inks.Swatch(hex(bg), gulal.SwatchOptions{Inks: []string{hex(white), hex(ink)}}).Ink == hex(white) {
-		return white
+func channels(css string) (c [3]float64) {
+	for i := range c {
+		v, _ := strconv.ParseUint(css[1+2*i:3+2*i], 16, 8)
+		c[i] = float64(v)
 	}
-	return ink
+	return c
 }
 
-// labelled is the accent and what goes on it, a primary button's words or a badge's count,
-// by inkOn. The label must reach readable, Lc 60. A few colours sit where neither
-// does: those move away from the label, in small steps, until it reads. The rest keep the
-// accent they had.
-func labelled(base [3]float64) (accent, onAccent [3]float64) {
-	onAccent = inkOn(base)
-	away := all(255)
-	if onAccent == white {
-		away = all(0)
+// rgba is a "#rrggbb" colour at an alpha, as CSS.
+func rgba(css string, alpha float64) string {
+	c := channels(css)
+	return fmt.Sprintf("rgba(%d, %d, %d, %s)", int(c[0]), int(c[1]), int(c[2]), strconv.FormatFloat(alpha, 'g', 3, 64))
+}
+
+// washed is what a colour at an alpha makes of the one under it.
+func washed(under, over string, alpha float64) string {
+	u, o := channels(under), channels(over)
+	var c [3]int
+	for i := range c {
+		c[i] = int(math.Round(u[i] + (o[i]-u[i])*alpha))
 	}
-	accent = base
-	for t := 0.02; lightness(onAccent, accent) < readable; t += 0.02 {
-		accent = mix(base, away, t)
-	}
-	return accent, onAccent
-}
-
-// frameHover is the wash under what is pointed at on a picked frame: 16% of its label's
-// colour. Where that would take the label under Lc 50, as it brings the frame nearer the
-// label, it goes as far the other way: white under the ink, black under white
-// (docs/design-system.md).
-func frameHover(frame, label [3]float64) string {
-	wash := label
-	if lightness(label, mix(frame, label, 0.16)) < readableHovered {
-		wash = all(255)
-		if label == white {
-			wash = all(0)
-		}
-	}
-	return fmt.Sprintf("rgba(%d, %d, %d, 0.16)", int(wash[0]), int(wash[1]), int(wash[2]))
-}
-
-// washed is what a wash, "rgba(r, g, b, a)", makes of the colour under it.
-func washed(under [3]float64, wash string) [3]float64 {
-	var c [3]float64
-	var a float64
-	fmt.Sscanf(wash, "rgba(%f, %f, %f, %f)", &c[0], &c[1], &c[2], &a)
-	return mix(under, c, a)
-}
-
-// apart is how far two colours are from each other to the eye: their distance in OKLab.
-func apart(a, b [3]float64) float64 {
-	p, q := oklab(a), oklab(b)
-	return math.Hypot(p[0]-q[0], math.Hypot(p[1]-q[1], p[2]-q[2]))
-}
-
-func oklab(c [3]float64) [3]float64 {
-	v := linear(c)
-	l := math.Cbrt(0.4122214708*v[0] + 0.5363325363*v[1] + 0.0514459929*v[2])
-	m := math.Cbrt(0.2119034982*v[0] + 0.6806995451*v[1] + 0.1073969566*v[2])
-	s := math.Cbrt(0.0883024619*v[0] + 0.2817188376*v[1] + 0.6299787005*v[2])
-	return [3]float64{
-		0.2104542553*l + 0.7936177850*m - 0.0040720468*s,
-		1.9779984951*l - 2.4285922050*m + 0.4505937099*s,
-		0.0259040371*l + 0.7827717662*m - 0.8086757660*s,
-	}
-}
-
-// readableHovered is what a label on the frame must reach while pointed at.
-const readableHovered = 50
-
-// readable is the APCA lightness contrast a label must reach: Lc 60, the level we hold
-// every label to (docs/design-system.md).
-const readable = 60
-
-// inks is gulal with its defaults, APCA, used only to pick and measure a label.
-var inks = gulal.New(gulal.Options{})
-
-// lightness is APCA's lightness contrast, Lc, of text on bg, as gulal measures it.
-func lightness(text, bg [3]float64) float64 { return inks.Contrast(hex(text), hex(bg)) }
-
-// contrast is WCAG 2's contrast ratio of two colours, from their relative luminance.
-func contrast(a, b [3]float64) float64 {
-	hi, lo := luminance(a), luminance(b)
-	if lo > hi {
-		hi, lo = lo, hi
-	}
-	return (hi + 0.05) / (lo + 0.05)
-}
-
-func luminance(c [3]float64) float64 {
-	l := linear(c)
-	return 0.2126*l[0] + 0.7152*l[1] + 0.0722*l[2]
-}
-
-// linear is a colour's red, green and blue as amounts of light, each 0 to 1.
-func linear(c [3]float64) [3]float64 {
-	var l [3]float64
-	for i, v := range c {
-		s := v / 255
-		if s <= 0.03928 {
-			l[i] = s / 12.92
-		} else {
-			l[i] = math.Pow((s+0.055)/1.055, 2.4)
-		}
-	}
-	return l
+	return fmt.Sprintf("#%02x%02x%02x", c[0], c[1], c[2])
 }

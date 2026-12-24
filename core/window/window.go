@@ -60,7 +60,7 @@ type window struct {
 }
 
 // New returns a manager with no windows. Every window it opens is covered by page and
-// has the frame colour, color, "#rrggbb", and the theme. front says which window is in
+// has the accent, color, "#rrggbb", and the theme. front says which window is in
 // front.
 func New(eng engine.Engine, page engine.Page, color string, theme engine.Theme, front func() engine.WindowID) *Manager {
 	return &Manager{eng: eng, page: page, color: color, theme: theme, windows: map[engine.WindowID]*window{}, front: front}
@@ -103,14 +103,15 @@ func (m *Manager) Windows() []engine.WindowID {
 // shell's, then the drag areas, then the rest of the shell's, and the pages under
 // everything else. In full screen there is no window to move, so nothing drags.
 func (m *Manager) layout(w *window) engine.WindowLayout {
+	light, dark := tones.Neutral(false), tones.Neutral(true)
 	l := engine.WindowLayout{
 		ViewW:      w.shell.ViewW,
 		ViewH:      w.shell.ViewH,
 		Tabs:       w.shell.Tabs,
-		FrameColor: tones.Frame(m.color, false),
-		FrameDark:  tones.Frame(m.color, true),
-		PageColor:  tones.For(m.color, false)["--bar"],
-		PageDark:   tones.For(m.color, true)["--bar"],
+		FrameColor: light["--frame"],
+		FrameDark:  dark["--frame"],
+		PageColor:  light["--bar"],
+		PageDark:   dark["--bar"],
 		FrameWidth: w.shell.Frame,
 		Theme:      m.theme,
 	}
@@ -118,7 +119,7 @@ func (m *Manager) layout(w *window) engine.WindowLayout {
 		l.FrameBars = true
 		l.FrameColor, l.FrameDark = m.app.color, m.app.color
 		if m.app.color == tones.None {
-			l.FrameColor, l.FrameDark = tones.For(tones.None, false)["--bar"], tones.For(tones.None, true)["--bar"]
+			l.FrameColor, l.FrameDark = l.PageColor, l.PageDark
 		}
 	}
 	for _, r := range w.shell.Controls {
@@ -273,21 +274,19 @@ func (m *Manager) FullScreen(id engine.WindowID) bool {
 // The engine reports what came of it.
 func (m *Manager) Request(id engine.WindowID, r engine.WindowRequest) { m.eng.RequestWindow(id, r) }
 
-// Color is the one colour every window paints natively and the shell paints its frame
-// with, "#rrggbb", or tones.None, which each paints in its grey for light or dark.
+// Color is the accent the shells and our pages paint with, "#rrggbb", or tones.None. The
+// windows themselves are neutral.
 func (m *Manager) Color() string { return m.color }
 
-// OnColorChanged subscribes to the frame colour changing.
+// OnColorChanged subscribes to the accent changing.
 func (m *Manager) OnColorChanged(f func(string)) { m.onColor = append(m.onColor, f) }
 
-// SetColor repaints every window's frame in color, and tells whoever subscribed, so the
-// windows and the shells change together.
+// SetColor changes the accent, and tells whoever subscribed.
 func (m *Manager) SetColor(color string) {
 	if color == m.color {
 		return
 	}
 	m.color = color
-	m.updateAll()
 	for _, f := range m.onColor {
 		f(color)
 	}

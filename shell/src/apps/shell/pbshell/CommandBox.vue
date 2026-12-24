@@ -292,7 +292,7 @@ input {
   margin-left: -6px;
   padding: 0 10px 0 8px;
   border-radius: 6px;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--on-accent);
   font-size: calc(13rem / 16);
   font-weight: 500;

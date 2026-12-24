@@ -135,7 +135,7 @@ const positions = [
   { value: 'bottom', label: 'Bottom' },
 ];
 
-// The colours the hello's window turns through while it waits: the presets with a colour.
+// The accents the hello's window turns through while it waits: the presets with a colour.
 const cycle = framePresets.filter((p) => p.color).map((p) => p.color);
 const turn = ref(0);
 if (!reduced) setInterval(() => (turn.value = (turn.value + 1) % cycle.length), 2400);
@@ -163,7 +163,7 @@ onMounted(() => heading.value?.focus());
           <button type="button" class="text-button primary" @click="go(1)">Get started</button>
           <button type="button" class="text-button quiet" @click="finish">Skip setup</button>
         </div>
-        <div class="waiting" aria-hidden="true" :style="{ '--frame': cycle[turn], '--accent-soft': 'var(--line)' }">
+        <div class="waiting" aria-hidden="true" :style="{ '--accent-soft': `color-mix(in srgb, ${cycle[turn]} 32%, transparent)`, '--accent-tint': `color-mix(in srgb, ${cycle[turn]} 20%, transparent)` }">
           <Preview :platform="state.platform" :new-tab="newTabKey" :layout="state.phone ? 'phone' : 'side'" />
         </div>
       </section>
@@ -770,7 +770,7 @@ h1 {
 }
 
 .starter input[type='checkbox'] {
-  accent-color: var(--accent);
+  accent-color: var(--accent-fill);
 }
 
 .starter .what {

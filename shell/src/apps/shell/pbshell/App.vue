@@ -74,11 +74,8 @@ watchEffect(() => {
 </template>
 
 <style>
-/* Colours from the browser design. The frame's colour and width come from Go with the
-   snapshot, the same values the window paints natively, and the frame colour's tones
-   (--frame, --accent, --bar, --icon, --accent-soft, --accent-tint), which Go makes from it
-   (core/tones), are set on the root by the SDK. Icons and the sidebar's New Tab take a deeper ink, so the frame is the one
-   thing in the full accent. The root has no background: the page shows through wherever
+/* The frame's width comes from Go with the snapshot, and the tones (core/tones), our greys and
+   the accent, are set on the root by the SDK; --frame is what the window paints natively. The root has no background: the page shows through wherever
    nothing is painted. */
 .app {
   position: relative;
