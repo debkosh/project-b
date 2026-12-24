@@ -331,6 +331,7 @@ func (m *Manager) CreateSplit(with engine.TabID, side Side, u string, foreground
 	}
 	id := m.create(w, m.HomeOf(with), u == "")
 	m.tabs[id].unseen = true
+	m.bound(id, u)
 	m.putBeside(id, with, side)
 	m.shown(id, foreground)
 	if u != "" {
