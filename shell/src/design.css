@@ -602,6 +602,75 @@ input[type='checkbox'] {
   color: var(--icon, var(--muted));
 }
 
+/* The handle of a page in a split (ui/splitHandle.js): a strip of the page's top edge, and
+   while it is open the room its card takes, 8px down. */
+.split-handle {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 50%;
+  width: 92px;
+  height: 6px;
+  transform: translateX(-50%);
+}
+
+.split-handle.open {
+  height: 42px;
+}
+
+.split-handle .tools {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--icon, var(--muted));
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-float);
+  opacity: 0;
+  visibility: hidden;
+}
+
+.split-handle.open .tools {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 120ms ease-out;
+}
+
+.split-handle .tools > * {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+}
+
+.split-handle .grip {
+  cursor: grab;
+}
+
+/* Its dots are lines of no length, as wide as their stroke. */
+.split-handle .grip path {
+  stroke-width: 2.4;
+}
+
+.split-handle button:hover {
+  background: var(--accent-tint);
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .split-handle.open .tools {
+    transition: none;
+  }
+}
+
 /* The names behind a button that stands for several (ui/namesTip.js). */
 .names-tip {
   position: fixed;

@@ -29,7 +29,7 @@ const near = (a, b) => Math.abs(a - b) <= 1;
   }
   const all = ui.locator('.list [role=tab]');
   await until(async () => (await all.count()) === sites.length, 10000);
-  const [a, b, c, d] = await w.shell().evaluate(() => [...document.querySelectorAll('.list [role=tab]')].map((e) => +e.dataset.tab));
+  const [a, b, c, d, e] = await w.shell().evaluate(() => [...document.querySelectorAll('.list [role=tab]')].map((e) => +e.dataset.tab));
   const row = (id) => ui.locator(`.list [role=tab][data-tab="${id}"]`);
   const item = (name) => ui.getByRole('menuitem', { name: new RegExp(`^${name}`) });
   const split = ui.locator('.list [data-split]');
@@ -113,6 +113,29 @@ const near = (a, b) => Math.abs(a - b) <= 1;
   const now = await ui.getByRole('separator', { name: 'Resize sidebar' }).boundingBox();
   await drag(now.x + now.width / 2, side.x + side.width / 2);
   await send({ t: 'splitTab', id: c, with: b, side: 'bottom' });
+  await send({ t: 'splitTab', id: d, with: a, side: 'bottom' });
+  await until(async () => (await split.locator('[role=tab]').count()) === 4);
+
+  // The handle at a page's top edge: Take Out of Split, and Close Tab on another.
+  // Its page is laid out a moment after its row is drawn.
+  const press = async (id, name) => {
+    await until(async () => !!(await pages())[id]);
+    await settle(page);
+    const at = (await pages())[id];
+    await page.mouse.move(at.x + at.w / 2 - 1, at.y + 3);
+    await page.mouse.move(at.x + at.w / 2, at.y + 3);
+    const button = ui.locator(`.card[data-page="${id}"]`).getByRole('button', { name });
+    await button.waitFor();
+    if (name === 'Close Tab') await shoot('handle');
+    await button.click();
+  };
+  await press(d, 'Take Out of Split');
+  check("a page's handle takes it out of the split, its tab staying", await until(async () => (await split.locator('[role=tab]').count()) === 3 && (await row(d).count()) === 1));
+  const before = await all.count();
+  await send({ t: 'splitTab', id: e, with: a, side: 'bottom' });
+  await until(async () => !!(await pages())[e]);
+  await press(e, 'Close Tab');
+  check('and closes another', await until(async () => (await all.count()) === before - 1 && !(await pages())[e]));
   await send({ t: 'splitTab', id: d, with: a, side: 'bottom' });
   await until(async () => (await split.locator('[role=tab]').count()) === 4);
 

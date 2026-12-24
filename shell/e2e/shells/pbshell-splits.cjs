@@ -109,6 +109,35 @@ const near = (a, b) => Math.abs(a - b) <= 1;
   named = await sound(c);
   check('and nothing once it stops', !named.button && !named.badge && !(await sound(a)).badge);
 
+  // The handle at a page's top edge: the strip alone is the shell's until it is pointed at.
+  const handle = ui.locator(`.pane[data-page="${b}"] .split-handle`);
+  const top = (await pages())[b];
+  const hitAt = async (x, y) => (await lib.regions({ x, y })).hit;
+  const [midX, stripY] = [top.x + top.w / 2, top.y + 3];
+  check("a page in a split gives the shell a strip of its top edge, and no more", await until(async () => (await hitAt(midX, stripY)) === 'shell') && (await hitAt(midX, top.y + 24)) === 'page' && (await hitAt(top.x + 20, stripY)) === 'page');
+  await page.mouse.move(midX - 1, stripY);
+  await page.mouse.move(midX, stripY);
+  check('pointing at it brings up its handle', await until(() => handle.getByRole('button', { name: 'Take Out of Split' }).isVisible()));
+  check('which is the shell\'s', await until(async () => (await hitAt(midX, top.y + 24)) === 'shell'));
+  await shoot('handle');
+  // Off it and back at once, in the shell itself, as a slow machine would make a slow hand of it.
+  const kept = await handle.evaluate(async (el) => {
+    el.dispatchEvent(new PointerEvent('pointerleave'));
+    const still = el.classList.contains('open');
+    el.dispatchEvent(new PointerEvent('pointerenter'));
+    await new Promise((done) => setTimeout(done, 500));
+    return still && el.classList.contains('open');
+  });
+  check('slipping off it and back keeps it', kept);
+  await handle.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  check('Escape takes it away', await until(async () => !(await handle.getByRole('button', { name: 'Close Tab' }).isVisible())));
+  await page.mouse.move(top.x + 20, top.y + top.h - 20);
+  await page.mouse.move(midX - 1, stripY);
+  await page.mouse.move(midX, stripY);
+  await handle.getByRole('button', { name: 'Close Tab' }).waitFor();
+  await page.mouse.move(top.x + 20, top.y + top.h - 20);
+  check('and leaving takes it away', await until(async () => !(await handle.getByRole('button', { name: 'Close Tab' }).isVisible()) && (await hitAt(midX, top.y + 24)) === 'page'));
+
   // The divider between the left page and the right two, 100px to the left.
   const was = await pages();
   const x = was[a].x + was[a].w + 2;
