@@ -3,6 +3,7 @@
 #include "project_b/engine/common/worlds.h"
 #include "project_b/engine/extensions/renderer/api_provider.h"
 
+#include "base/command_line.h"
 #include "base/memory/raw_ptr.h"
 #include "content/public/common/isolated_world_ids.h"
 #include "content/public/renderer/render_frame.h"
@@ -10,6 +11,7 @@
 #include "extensions/common/constants.h"
 #include "extensions/common/mojom/api_permission_id.mojom-shared.h"
 #include "extensions/common/mojom/context_type.mojom-shared.h"
+#include "extensions/common/switches.h"
 #include "extensions/renderer/api/core_extensions_renderer_api_provider.h"
 #include "extensions/renderer/dispatcher.h"
 #include "extensions/renderer/extensions_renderer_client.h"
@@ -19,6 +21,7 @@
 #include "url/gurl.h"
 #include "third_party/blink/public/platform/web_content_settings_client.h"
 #include "third_party/blink/public/platform/web_string.h"
+#include "third_party/blink/public/platform/web_runtime_features.h"
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_security_policy.h"
@@ -112,6 +115,16 @@ class ClipboardAccess : public content::RenderFrameObserver,
 
 ContentRendererClient::ContentRendererClient() = default;
 ContentRendererClient::~ContentRendererClient() = default;
+
+// An extension's service worker has navigator.clipboard, to copy with, as in Chrome.
+void ContentRendererClient::
+    SetRuntimeFeaturesDefaultsBeforeBlinkInitialization() {
+  RendererClient::SetRuntimeFeaturesDefaultsBeforeBlinkInitialization();
+  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+          extensions::switches::kExtensionProcess)) {
+    blink::WebRuntimeFeatures::EnableClipboardOnExtensionServiceWorker(true);
+  }
+}
 
 void ContentRendererClient::RenderThreadStarted() {
   RendererClient::RenderThreadStarted();
