@@ -190,11 +190,26 @@ def close_settings(app):
         time.sleep(0.05)
 
 
+def press_too_soon(app, what):
+    """Presses the prompt's answer as it comes up, in the first half second, in which it takes no
+    press (sdk/question.js). The shell says whether the press came that soon: one that came later
+    is an answer, and tests nothing."""
+    app.wait("!!document.querySelector('.pbx-prompt')", 60)
+    app.js("(window.tooSoon=null,addEventListener('pointerdown',()=>{window.tooSoon=document.querySelector('.pbx-prompt').hasAttribute('data-waiting')},{capture:true,once:true}),1)")
+    menu_click(app, ".pbx-prompt-buttons button:last-child")
+    app.wait("window.tooSoon!==null", 5)
+    if not app.js("window.tooSoon"):
+        raise RuntimeError(f"{what}: the press came after the half second, so it answered")
+    time.sleep(1)
+    check(f"{what}: a press as the question comes up does nothing", app.js("!!document.querySelector('.pbx-prompt')"))
+
+
 def answer_prompt(app, yes=True):
-    """Waits for the prompt the shell shows over the page, answers it, and returns what
-    it said."""
+    """Waits for the prompt the shell shows over the page, answers it once it takes presses, and
+    returns what it said."""
     app.wait("!!document.querySelector('.pbx-prompt')", 60)
     app.wait("document.hasFocus()", 5)  # The page had the keyboard; the question takes it.
+    app.wait("!document.querySelector('.pbx-prompt[data-waiting]')", 5)
     text = app.js("document.querySelector('.pbx-prompt').innerText")
     # The answer is the last button, Add or Remove, however it is drawn; Cancel the first.
     menu_click(app, ".pbx-prompt-buttons button:" + ("last-child" if yes else "first-child"))
@@ -995,6 +1010,7 @@ def web_store_checks():
     check("the store's button says Add to Project B", "Add to Project B" in button_words(app, "add"), button_words(app, "add"))
     check("the store's banner asking to switch to Chrome is hidden", app.js("!document.querySelector('button[jsname=oGfC5c]')?.checkVisibility()", page=True))
     click_store_button(app, "add")
+    press_too_soon(app, "Add to Chrome")
     prompt = answer_prompt(app)
     check("Add to Chrome asks through our prompt, with the store's manifest", UBOL_NAME in prompt and "Read and change what's on every site" in prompt, prompt)
     app.wait(f"!!({store_button('remove')})", 120, page=True)
@@ -1027,6 +1043,7 @@ def web_store_checks():
     time.sleep(1)
     check("and Cancel keeps it", buttons(app) == [UBOL_NAME] and app.js(f"!!({store_button('remove')})", page=True), buttons(app))
     click_store_button(app, "remove")
+    press_too_soon(app, "Remove from Chrome")
     answer_prompt(app)
     app.wait(f"!!({store_button('add')})", 30, page=True)
     check("Remove removes it, and the store's page sees it", buttons(app) == [], buttons(app))
