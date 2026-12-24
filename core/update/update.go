@@ -122,6 +122,8 @@ type Manager struct {
 	u    *appupdate.Updater
 	src  appupdate.Source
 	made bool
+	// onRelaunch is what a relaunch goes through first (OnRelaunch).
+	onRelaunch func(do func())
 
 	mu    sync.Mutex
 	state State
@@ -136,7 +138,7 @@ type Manager struct {
 
 // New returns a manager. post runs a function on the main thread; quit ends the app.
 func New(cfg Config, post func(func()), quit func()) *Manager {
-	m := &Manager{cfg: cfg, post: post, quit: quit}
+	m := &Manager{cfg: cfg, post: post, quit: quit, onRelaunch: func(do func()) { do() }}
 	// The client keeps the settings every copy shares, a development build's too; only a
 	// release with an installer checks and installs.
 	// A development build has no version: its client keeps the settings and never checks.
@@ -427,12 +429,20 @@ func (m *Manager) Cancel() {
 // Relaunch installs the ready release. Its notification goes first, so it doesn't outlive the
 // update it announced.
 func (m *Manager) Relaunch() {
-	if m.u != nil {
-		if m.cfg.Notes != nil {
-			m.cfg.Notes.RemoveNotification(NoteID)
-		}
-		m.u.Relaunch()
+	if m.u != nil && m.State().Phase == Ready {
+		m.onRelaunch(m.relaunch)
 	}
+}
+
+// OnRelaunch names what a relaunch goes through first, which runs it or doesn't: the app
+// asks when it would lose something.
+func (m *Manager) OnRelaunch(f func(do func())) { m.onRelaunch = f }
+
+func (m *Manager) relaunch() {
+	if m.cfg.Notes != nil {
+		m.cfg.Notes.RemoveNotification(NoteID)
+	}
+	m.u.Relaunch()
 }
 
 // SetAuto turns automatic checks on or off, and SetChannel picks the channel, for every

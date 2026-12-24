@@ -338,12 +338,15 @@ NSColor* Hex(uint32_t rgb) {
 @property(nonatomic) base::RepeatingClosure onStateMayHaveChanged;
 // Runs once the window has left full screen.
 @property(nonatomic) base::RepeatingClosure onLeftFullScreen;
-- (instancetype)initWithOnClose:(base::OnceClosure)onClose
-                          onKey:(base::RepeatingClosure)onKey
-                    onMinimised:(base::RepeatingCallback<void(bool)>)onMinimised;
+- (instancetype)initWithOnCloseAsked:(base::RepeatingClosure)onCloseAsked
+                             onClose:(base::OnceClosure)onClose
+                               onKey:(base::RepeatingClosure)onKey
+                         onMinimised:
+                             (base::RepeatingCallback<void(bool)>)onMinimised;
 @end
 
 @implementation PBWindowDelegate {
+  base::RepeatingClosure _onCloseAsked;
   base::OnceClosure _onClose;
   base::RepeatingClosure _onKey;
   base::RepeatingCallback<void(bool)> _onMinimised;
@@ -352,15 +355,26 @@ NSColor* Hex(uint32_t rgb) {
 @synthesize onStateMayHaveChanged = _onStateMayHaveChanged;
 @synthesize onLeftFullScreen = _onLeftFullScreen;
 
-- (instancetype)initWithOnClose:(base::OnceClosure)onClose
-                          onKey:(base::RepeatingClosure)onKey
-                    onMinimised:(base::RepeatingCallback<void(bool)>)onMinimised {
+- (instancetype)initWithOnCloseAsked:(base::RepeatingClosure)onCloseAsked
+                             onClose:(base::OnceClosure)onClose
+                               onKey:(base::RepeatingClosure)onKey
+                         onMinimised:
+                             (base::RepeatingCallback<void(bool)>)onMinimised {
   if ((self = [super init])) {
+    _onCloseAsked = std::move(onCloseAsked);
     _onClose = std::move(onClose);
     _onKey = std::move(onKey);
     _onMinimised = std::move(onMinimised);
   }
   return self;
+}
+
+// The close button, performClose:, and never Window::Close, whose -close doesn't come here.
+// Go hears a turn later, so a close with nothing to ask isn't inside AppKit's own.
+- (BOOL)windowShouldClose:(NSWindow*)sender {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE,
+                                                           _onCloseAsked);
+  return NO;
 }
 
 - (void)windowWillClose:(NSNotification*)notification {
@@ -588,7 +602,8 @@ struct Window::Impl {
   }
 };
 
-Window::Window(base::OnceClosure on_close,
+Window::Window(base::RepeatingClosure on_close_asked,
+               base::OnceClosure on_close,
                base::RepeatingClosure on_key,
                base::RepeatingCallback<void(bool)> on_minimised)
     : impl_(std::make_unique<Impl>()) {
@@ -611,9 +626,10 @@ Window::Window(base::OnceClosure on_close,
   impl_->window.toolbarStyle = NSWindowToolbarStyleUnified;
   impl_->window.acceptsMouseMovedEvents = YES;
   impl_->delegate =
-      [[PBWindowDelegate alloc] initWithOnClose:std::move(on_close)
-                                          onKey:std::move(on_key)
-                                    onMinimised:std::move(on_minimised)];
+      [[PBWindowDelegate alloc] initWithOnCloseAsked:std::move(on_close_asked)
+                                             onClose:std::move(on_close)
+                                               onKey:std::move(on_key)
+                                         onMinimised:std::move(on_minimised)];
   impl_->delegate.onLeftFullScreen = base::BindRepeating(
       [](Window* self) {
         const int mode = std::exchange(self->impl_->after_full_screen, -1);

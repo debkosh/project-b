@@ -80,6 +80,7 @@ func (r *recorder) FolderChosen(w engine.WindowID, path string) {
 func (r *recorder) AppLink(tab engine.TabID, url string)      { r.note("app link %d %s", tab, url) }
 func (r *recorder) Fetched(f engine.Fetched)                  { r.note("fetched %d %d", f.ID, f.Outcome) }
 func (r *recorder) BadgeSet(b engine.Badge)                   { r.badges = append(r.badges, b) }
+func (r *recorder) UnsavedAnswered(tab engine.TabID, on bool) { r.note("unsaved %d %v", tab, on) }
 func (r *recorder) TabSound(tab engine.TabID, s engine.Sound) { r.note("sound %d %+v", tab, s) }
 func (r *recorder) SilentPushes(origin string)                { r.silent = append(r.silent, origin) }
 func (r *recorder) ManifestChanged(tab engine.TabID, m engine.Manifest) {
@@ -130,6 +131,7 @@ func TestEachEventReachesTheListener(t *testing.T) {
 		{TabFocused, []Value{i(5)}, "focused 5"},
 		{PageCrashed, []Value{i(5)}, "crashed 5"},
 		{CloseRequested, []Value{i(4)}, "close 4"},
+		{UnsavedAnswered, []Value{i(4), i(1)}, "unsaved 4 true"},
 		{ActivateRequested, []Value{i(5)}, "activate 5"},
 		{FindReply, []Value{i(2), i(7), i(12), i(3), i(1)}, "find 2 7 3/12 true"},
 		{PageFullScreen, []Value{i(2), i(1)}, "full screen 2 true"},

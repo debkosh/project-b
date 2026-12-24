@@ -3,6 +3,10 @@
 package relaunch
 
 import (
+	"slices"
+	"sync"
+	"time"
+
 	amarit "github.com/debkosh/amarit/relaunch"
 
 	"projectb/instance"
@@ -17,6 +21,32 @@ import (
 type Copies struct {
 	List    *profiles.Manager
 	Profile string
+}
+
+// Losses asks each other running copy, all at once, what quitting it would lose, before
+// QuitOthers. One that doesn't answer within a second and a half has nothing to lose: it
+// mustn't hold up the relaunch.
+func (c Copies) Losses() []Loss {
+	list, err := c.List.List()
+	if err != nil {
+		timeline.Errorf("relaunch: %v", err)
+	}
+	found := make([]Loss, len(list))
+	var wg sync.WaitGroup
+	for i, p := range list {
+		if p.ID == c.Profile {
+			continue
+		}
+		wg.Go(func() {
+			l, err := instance.LossOf(c.List.Dir(p.ID), 1500*time.Millisecond)
+			if err != nil {
+				timeline.Errorf("relaunch: the copy on %s: %v", p.ID, err)
+			}
+			found[i] = Loss{Name: p.Name, Pages: l.Pages, Downloads: l.Downloads}
+		})
+	}
+	wg.Wait()
+	return slices.DeleteFunc(found, func(l Loss) bool { return l.Pages == 0 && l.Downloads == 0 })
 }
 
 // QuitOthers asks each other running copy to quit, and returns once their processes have

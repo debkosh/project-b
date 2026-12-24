@@ -254,9 +254,10 @@ const { check, fire, regions, settle, until } = lib;
   check('Escape dismisses it', await until(async () => (await ask.count()) === 0 && (await regions()).dialogAnswers?.length === 2));
   await fire('beforeunload', '');
   await until(() => ask.isVisible());
-  check('leaving asks with Leave and Cancel', (await ask.getByRole('button', { name: 'Leave' }).count()) === 1 && (await ask.getByRole('button', { name: 'Cancel' }).count()) === 1);
-  await ask.getByRole('button', { name: 'Cancel' }).click();
-  check('Cancel answers no', await until(async () => (await regions()).dialogAnswers?.[2]?.ok === false));
+  check('leaving asks with Stay and Leave', (await ask.getByRole('button', { name: 'Leave' }).count()) === 1 && (await ask.getByRole('button', { name: 'Stay' }).count()) === 1);
+  check('and Stay has the keyboard', await until(() => ask.getByRole('button', { name: 'Stay' }).evaluate((b) => b === document.activeElement)));
+  await page.keyboard.press('Enter');
+  check('so Return answers no', await until(async () => (await regions()).dialogAnswers?.[2]?.ok === false));
 
   // Find in page: the find key opens the bar with the keyboard in it.
   const finder = ui.getByRole('textbox', { name: 'Find in page' });

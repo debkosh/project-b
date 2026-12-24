@@ -20,6 +20,7 @@
   let card = $state();
   let field = $state();
   let ok = $state();
+  let stay = $state();
 
   // Each dialog starts afresh, takes the keyboard, and answers no to Escape.
   $effect(() => {
@@ -34,7 +35,8 @@
         field.focus();
         field.select();
       } else {
-        ok.focus();
+        // Staying loses nothing, so a stray Return stays.
+        (untrack(() => dialog.kind) === 'beforeunload' ? stay : ok).focus();
       }
     });
     return pushEscape(() => answer(false));
@@ -92,7 +94,7 @@
           {#if dialog.insecure}<p class="insecure">This connection isn't secure: your password will be sent as plain text.</p>{/if}
         {/if}
         <div class="ui-dialog-buttons">
-          {#if dialog.cancel}<button type="button" class="text-button" onclick={() => answer(false)}>{dialog.cancel}</button>{/if}
+          {#if dialog.cancel}<button bind:this={stay} type="button" class="text-button" class:stay={dialog.kind === 'beforeunload'} onclick={() => answer(false)}>{dialog.cancel}</button>{/if}
           <button bind:this={ok} type="button" class="text-button primary" onclick={() => answer(true)}>{dialog.ok}</button>
         </div>
       </div>
@@ -121,6 +123,12 @@
     outline: none;
     line-height: 1.4;
   }
+
+/* Its ring shows however the question came. */
+.stay:focus {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
 
   .message {
     white-space: pre-wrap;

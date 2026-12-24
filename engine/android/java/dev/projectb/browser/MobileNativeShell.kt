@@ -123,7 +123,6 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     // open, and whether it opens asking to close it; the tab whose card menu is open.
     private var pressed: JSONObject? = null
     private var sheetGroup = ""
-    private var askClose = false
     private var cardTab = 0L
     // Where the card's menu was opened from: the switcher, which it goes back to, or the strip.
     private var cardFrom = "switcher"
@@ -387,6 +386,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 snapshotted = true
                 ask()
                 draw()
+                askLeaving(m.optJSONObject("leaving"))
             }
             // A site's question, come or gone; and another tab made active, whose own shows.
             "permissionPrompts" -> {
@@ -395,6 +395,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             }
             "tabs" -> {
                 take(m)
+                // A group's sheet goes with its group.
+                if (sheet == "group" && groups.none { it.getString("id") == sheetGroup }) open("")
                 ask()
                 draw()
             }
@@ -449,6 +451,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 marked = it
                 open("bookmark")
             }
+            "leaving" -> askLeaving(m.optJSONObject("leaving"))
             "openFolderAsk" -> m.optJSONObject("openFolderAsk")?.let { askOpenFolder(it) }
             "downloadNews" -> news(m)
             "siteTiles" -> SiteTiles.take(m)
@@ -470,6 +473,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                 report()
             }
             "backKey" -> when {
+                leavingShown != null -> leavingShown!!.end(false)
                 confirmShown != null -> confirmShown!!.end(false)
                 dialogShown != null -> answerNo()
                 sheet.isNotEmpty() -> open("")
@@ -1121,7 +1125,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     }
 
     private fun backClosesNow() {
-        val on = sheet.isNotEmpty() || editing || dialogShown != null || confirmShown != null || finding()
+        val on = sheet.isNotEmpty() || editing || dialogShown != null || confirmShown != null || leavingShown != null || finding()
         if (on != backCloses) {
             backCloses = on
             send(JSONObject().put("t", "backCloses").put("on", on))
@@ -1282,8 +1286,12 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             cardFrom = "switcher"
             open("card")
         }
-        override fun group(id: String) = openGroup(id, false)
-        override fun closeGroup(id: String) = openGroup(id, true)
+        override fun group(id: String) = openGroup(id)
+        override fun closeGroup(id: String) {
+            val g = groups.firstOrNull { it.getString("id") == id } ?: return
+            if (Switcher.memberTabs(g, tabs).size > 1) openGroup(id)
+            this@MobileNativeShell.closeGroup(g)
+        }
         override fun workspace(id: String) {
             workspace = id
             draw()
@@ -1301,7 +1309,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     }
 
     private inner class StripActions : Strip.Actions {
-        override fun groupSheet() = openGroup(activeGroup()?.getString("id") ?: "", false)
+        override fun groupSheet() = openGroup(activeGroup()?.getString("id") ?: "")
         override fun pick(id: Long) = this@MobileNativeShell.pick(id)
         override fun closeTab(id: Long) = closeTabs(listOf(id))
         override fun newTabInGroup() = newTab(active)
@@ -1312,9 +1320,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
     }
 
-    private fun openGroup(id: String, ask: Boolean) {
+    private fun openGroup(id: String) {
         sheetGroup = id
-        askClose = ask
         open("group")
     }
 
@@ -1323,19 +1330,22 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         val g = groups.firstOrNull { it.getString("id") == sheetGroup } ?: return null
         val members = Switcher.memberTabs(g, tabs)
         val s = Sheet(context, "Group", palette) { open("") }
-        groupSheet(s, palette, g, members, askClose, switcherView == "grid",
+        groupSheet(s, palette, g, members, switcherView == "grid",
             change = { fields -> fields.put("t", "editGroup").put("group", sheetGroup); send(fields) },
             pick = { pick(it) },
             closeTab = { closeTabs(listOf(it)) },
             newTab = { newTab(members.lastOrNull()?.getLong("id") ?: active) },
             ungroup = { send(JSONObject().put("t", "ungroup").put("group", sheetGroup)); open("") },
-            closeGroup = {
-                open("")
-                if (members.size >= tabs.size) send(JSONObject().put("t", "newTab").put("workspace", workspace))
-                send(JSONObject().put("t", "closeGroup").put("group", g.getString("id")))
-            })
+            closeGroup = { closeGroup(g) })
         return s
     }
+
+    // Closes a group's tabs, Go asking first over whatever shows (askLeaving), but for a group
+    // of one with nothing to lose: that is closing its tab. With the last tabs Go opens a new
+    // one first, as closing the last tab does. The sheet goes with the group.
+    private fun closeGroup(g: JSONObject) =
+        send(JSONObject().put("t", "closeGroup").put("group", g.getString("id"))
+            .put("ask", Switcher.memberTabs(g, tabs).size > 1).put("spare", workspace))
 
     private fun mute(tab: JSONObject) =
         send(JSONObject().put("t", "muteTab").put("id", tab.getLong("id")).put("on", !tab.optBoolean("muted")))
@@ -1532,7 +1542,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
                     }) }
                 },
                 HeldRow("tab", "Ungroup") { back("switcher"); send(JSONObject().put("t", "ungroup").put("group", id)) },
-                HeldRow("close", "Close group", danger = true) { openGroup(id, true) },
+                HeldRow("close", "Close group", danger = true) { openGroup(id); closeGroup(g) },
             ))
         }
     }
@@ -1591,6 +1601,30 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         confirmShown = v
         // Over everything, a page's dialog too, which is drawn anew as dialogs come and go.
         addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        backClosesNow()
+        report()
+    }
+
+    // Go's one question before pages close together (docs/leave-site.md), as closing a group,
+    // or null once it is answered or gone. The back key and a tap outside change nothing.
+    private var leavingShown: Confirm? = null
+    private fun askLeaving(ask: JSONObject?) {
+        leavingShown?.let { leavingShown = null; it.end(false) }
+        if (ask != null) {
+            val lists = ask.optJSONArray("lists") ?: JSONArray()
+            val v = Confirm(context, palette, ask.optString("title"), "", ask.optString("leave"), danger = false,
+                no = ask.optString("stay"), body = if (lists.length() > 0) leavingLists(context, palette, lists) else null,
+                said = lists.optJSONObject(0)?.optString("line") ?: "") { leave ->
+                if (leavingShown != null) {
+                    leavingShown = null
+                    send(JSONObject().put("t", "answerLeaving").put("id", ask.optInt("id")).put("leave", leave))
+                    backClosesNow()
+                    report()
+                }
+            }
+            leavingShown = v
+            addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        }
         backClosesNow()
         report()
     }
@@ -2030,7 +2064,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         // A sheet covers the window, the switcher all but the bars; the bars are always the
         // shell's, and the suggestions and a page's notice while they show.
         // A page's dialog covers the whole window too, and the shell's own question.
-        if (sheet.isNotEmpty() || dialogShown != null || confirmShown != null) {
+        if (sheet.isNotEmpty() || dialogShown != null || confirmShown != null || leavingShown != null) {
             shell.put(rect(0.0, 0.0, w, h))
         } else {
             if (topH > 0) shell.put(rect(0.0, 0.0, w, topH))

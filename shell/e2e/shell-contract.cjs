@@ -49,6 +49,7 @@ const rules = {
   37: 'On a desktop, the active tab is whole in view in its list whenever it becomes active, is moved, or the list is first drawn; a resize keeps it in view if it was; nothing else scrolls the list',
   38: 'On a desktop, a new tab opens at the end of the list nearest New Tab: first, after the pinned tabs, where New Tab is over the tabs, and last where it is after them',
   39: 'A tab whose page plays sound has a control named "Mute" and its label (on a phone, in the switcher), which mutes that tab and makes no other active, then reads "Unmute"; while muted it stays when the sound stops; with no sound and no mute there is none',
+  40: 'Go\'s question before pages with unsaved work close together shows once, over the pages, as an alertdialog with Go\'s words; Stay has the keyboard, and it, Escape and a press outside change nothing; the other answer does it',
 };
 
 // The desktop shells that don't draw the right-click menu yet, and who brings it to each
@@ -1464,6 +1465,54 @@ const noNoticeYet = {
     } catch (e) {
       const over = e.message.split('\n').find((line) => line.includes('intercepts pointer events'));
       rule(39, 'its checks ran to their end', false, `${e.message.split('\n')[0]} ${over || ''}`);
+    }
+
+    // 40. The one question before pages with unsaved work close together, or the app ends
+    // (docs/leave-site.md).
+    try {
+      const tell = (msg) => fetch(`${lib.base}/shell/send`, { method: 'POST', body: JSON.stringify(msg) });
+      const home = (await regions()).active;
+      const count = (await regions()).tabs.length;
+      await openTab();
+      await until(async () => (await regions()).active !== home);
+      const other = (await regions()).active;
+      await fire('unsaved', 'yes', { tab: other });
+      const ask = ui.getByRole('alertdialog');
+      const up = () => until(() => ask.isVisible());
+      const gone = () => until(async () => (await ask.count()) === 0);
+      const kept = async () => (await regions()).tabs.length === count + 1 && !(await regions()).closed;
+      await tell({ t: 'window', text: 'close' });
+      rule(40, 'closing the last window with a page that has unsaved work asks, in Go\'s words', await up() && /Quit Project B\?/.test(await ask.innerText()) && /Changes on this page may not be saved:/.test(await ask.innerText()), await ask.innerText().catch(() => 'no question'));
+      const stay = ask.getByRole('button', { name: 'Stay', exact: true });
+      rule(40, 'with Stay and Quit', (await stay.count()) === 1 && (await ask.getByRole('button', { name: 'Quit', exact: true }).count()) === 1);
+      if (!registry.find((s) => s.id === id).phone) {
+        rule(40, 'and Stay has the keyboard', await until(() => stay.evaluate((b) => b === b.ownerDocument.activeElement)));
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        rule(40, 'which Tab brings back to it, round the two', await stay.evaluate((b) => b === b.ownerDocument.activeElement));
+        await page.keyboard.press('Enter');
+        rule(40, 'so Return stays', await gone() && await kept());
+        await tell({ t: 'window', text: 'close' });
+        await up();
+      }
+      await page.keyboard.press('Escape');
+      rule(40, 'Escape stays', await gone() && await kept());
+      await tell({ t: 'window', text: 'close' });
+      await up();
+      const at = await ask.boundingBox();
+      const beside = { x: at.x + at.width / 2, y: at.y + at.height + 24 };
+      rule(40, 'a press beside the question is the shell\'s, not the page\'s under it', await until(async () => (await regions(beside)).hit === 'shell'));
+      // The window follows its layout a moment after Go has it.
+      await lib.settle(page);
+      await page.mouse.click(beside.x, beside.y);
+      rule(40, 'a press outside stays', await gone() && await kept());
+      await tell({ t: 'closeTabs', ids: [other] });
+      await up();
+      await ask.getByRole('button', { name: 'Close tab', exact: true }).click();
+      rule(40, 'the other answer does it', await gone() && await until(async () => (await regions()).tabs.length === count));
+    } catch (e) {
+      await page.screenshot({ path: path.join(__dirname, `../../build/e2e/contract-40-failed-${id}.png`) }).catch(() => {});
+      rule(40, 'its checks ran to their end', false, e.message.split('\n')[0]);
     }
 
     // 19. One of our tabs: the settings tab, with its title where the address goes, no

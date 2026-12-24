@@ -90,6 +90,9 @@ type Config struct {
 	// (docs/web-apps.md).
 	Push   bool
 	Update update.Config
+	// OtherCopies asks each running copy of another profile what quitting it would lose, as an
+	// update relaunches them all; nil for a copy that relaunches alone. Not the main thread.
+	OtherCopies func() []relaunch.Loss
 	// Blocking is the block lists' library, catalogue, languages and release
 	// (docs/blocking.md): the real app's libpbblock and the release's address, Plain and
 	// no downloads when left zero, as in the tests and the mock. The app fills in the rest.
@@ -229,6 +232,10 @@ type App struct {
 	lastFolder string
 	// dialogs are the pages' dialogs waiting for an answer.
 	dialogs *pageDialogs
+	// leavings asks before pages with unsaved work close together (leaving.go).
+	leavings *leavings
+	// otherCopies asks the running copies of the other profiles (Config.OtherCopies).
+	otherCopies func() []relaunch.Loss
 	// finds are the tabs' open searches.
 	finds *pageFinds
 	// fulls are the windows whose page fills the screen.
@@ -406,6 +413,12 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.dialogs = &pageDialogs{a: a, e: e, list: []pageDialog{}}
 	a.dialogs.passkeys = &passkeyCards{p: a.dialogs, waiting: map[engine.DialogID]pageDialog{}, own: map[engine.DialogID]*ownPasskey{}}
 	a.Shell.AddPart(a.dialogs.shellPart())
+	a.leavings = &leavings{a: a, e: e, probes: map[*probe]bool{}}
+	a.otherCopies = cfg.OtherCopies
+	a.Shell.AddPart(a.leavings.shellPart())
+	a.Shell.OnCloseWindow(a.CloseWindow)
+	a.Shell.HoldsKeyboard(a.leavings.up)
+	a.Update.OnRelaunch(a.AskUpdate)
 	a.finds = newPageFinds(a, e)
 	a.Shell.AddPart(a.finds.shellPart())
 	a.fulls = newPageFulls(a, e)
@@ -426,7 +439,7 @@ func Start(e engine.Engine, cfg Config) *App {
 		Handle:   func(engine.WindowID, string, []byte) bool { return false },
 	})
 	a.Settings = settings.New(e, a.Tabs, a.Window, a.Prefs, a.Flags, a.Update, a.Commands)
-	a.Settings.OnRelaunch(func() { relaunch.Self(); a.quit() })
+	a.Settings.OnRelaunch(func() { a.askRelaunch(func() { relaunch.Self(); a.quit() }) })
 	a.Settings.AddPart(a.workspaceSettingsPart(e))
 	a.Settings.AddPart(a.WebApps.settingsPart())
 	a.startSites(e, cfg.ProfileDir)
@@ -449,8 +462,7 @@ func Start(e engine.Engine, cfg Config) *App {
 			if t != "welcomeAgain" {
 				return false
 			}
-			a.welcome.again()
-			a.quit()
+			a.askRelaunch(func() { a.welcome.again(); a.quit() })
 			return true
 		},
 	})
@@ -1046,6 +1058,7 @@ func (a *App) ShellCrashed(w engine.WindowID) {
 // WindowClosed forgets the window and closes its tabs. Closing the last window quits.
 func (a *App) WindowClosed(w engine.WindowID) {
 	a.windowClosing(w)
+	a.leavings.windowGone(w)
 	a.Shell.WindowClosed(w)
 	a.Window.Close(w)
 	a.Tabs.RemoveWindow(w)

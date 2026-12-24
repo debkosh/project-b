@@ -1,9 +1,9 @@
 # Closing many pages at once, and quitting
 
-Status: a spec for review, 2026-12-24. Nothing here is built. The orchestrator asked for it; the
-owner hasn't seen it.
+Status: built on a branch, 2026-12-24, and not yet run in the real app. The orchestrator asked
+for it; the owner has the pictures and hasn't answered.
 
-## What is wrong today
+## What was wrong
 
 Closing one tab asks its page, and one with unsaved work shows "Leave site?". Closing a window, a
 group or a workspace, and quitting, ask nothing: the work is gone. A download still running when
@@ -27,7 +27,9 @@ are read in the code only.
   other answer** does all of it, and no page asks again. Escape, Back and a press outside are Stay.
   Cmd+Q or the red button again, with the question up, does nothing.
 - **Stay has the keyboard**, with its ring showing, so a stray Return loses nothing. The one-tab
-  "Leave site?" follows: its Cancel becomes Stay, and has the keyboard.
+  "Leave site?" follows: its Cancel becomes Stay, and has the keyboard. A tab that opens under the
+  question, as a link from another app does, doesn't take it: Go keeps the keyboard in the shell
+  while the question is up (`HoldsKeyboard`, core/shell).
 
 | Action | Title | Answers |
 |---|---|---|
@@ -50,24 +52,37 @@ its own window (ux, 2026-12-24).
 
 ## How
 
-- **The engine asks each page silently.** Content's `DispatchBeforeUnload(auto_cancel=true)` runs
-  a page's own check and says whether it would have asked, with no dialog. One new call and one
-  new event carry that; the pages are asked together, before anything closes.
+- **The engine asks each page silently.** `ask_unsaved` runs a page's own check through content's
+  `DispatchBeforeUnload(auto_cancel=true)`, as Chrome asks a tab it may discard, and
+  `PB_EVENT_UNSAVED_ANSWERED` says whether it would have asked. No dialog shows, and the engine
+  never goes on to the page's unload: content would otherwise close a page with nothing to lose
+  while the person is still being asked about the others. The answer reaches Go a turn later, as
+  Go may close the tab as it hears.
 - **A page that hangs can't hold it up.** Content gives a page 500 ms, then takes it as nothing to
   lose. Go keeps a limit of its own over them all, 2 s, and goes on with what it knows.
-- **Go owns the question.** It keeps the action, the answers and the words, and each shell draws
-  one more dialog, with a contract rule: five desktop shells, Mobile, and Mobile Native.
-- **Every quit goes through it once:** Cmd+Q, the Dock, the last window, Settings' Relaunch. The
-  engine's own quit, and the fixes for crashes in it, stay as they are and start after the answer.
-- **An update that relaunches other profiles too** asks each running copy before any of them
-  quits. If one has something to lose, the question counts its pages under its name.
+- **Go owns the question** (core/app/leaving.go): the action, the pages, the words and the
+  answers. One action at a time. A shell draws `state.leaving` and answers `answerLeaving`; the
+  contract's rule 40 holds each to it, and Mobile Native is checked on a phone. The one-tab
+  "Leave site?" stays the page's own dialog.
+- **Every close goes through it first.** The engine no longer closes a window for its own close
+  button, nor quits for the Dock: it says so (`PB_EVENT_WINDOW_CLOSE_ASKED`,
+  `PB_EVENT_QUIT_ASKED`), and Go closes or quits once it may. The engine's own quit starts after
+  the answer and is as it was.
+- **A relaunch asks before anything ends:** for an update, for Settings' flags and for the welcome.
+  An update ends every profile's copy, so each running copy is asked over its socket what a quit
+  would lose, and has a second and a half to say. Another profile's downloads are counted as its
+  pages are, "1 download in Work". On Android an update asks "Install the update?".
+- **An extension closing a window** asks as the person's close does.
+- **On a phone at a large text size** a page's site goes under its title, as beside it the title
+  would have no room.
 
 ## When the system is ending
 
-- **Logout, restart or shutdown on a Mac** asks too, as apps with unsaved documents do. Stay must
-  tell macOS that the quit was refused. How macOS treats our quit then isn't known, as we replace
-  its `terminate:`; to be tried in the macOS VM first.
-- **SIGTERM** (Linux at a shutdown, an installer) asks nothing and quits at once, as today: the
+- **Logout, restart or shutdown on a Mac** quits at once, as before, and asks nothing. The quit's
+  reason tells it from the Dock's, and only the app's delegate hears of it (engine/browser/mac_app.mm):
+  AppKit takes the quit event before it calls `-terminate:`, where none is current. It is to ask, as
+  apps with unsaved documents do: a change of its own, once the macOS VM has shown it right.
+- **SIGTERM** (Linux at a shutdown, an installer) asks nothing and quits at once, as before: the
   system kills what is slow to go.
 - **Android** can't ask when the app is swiped away. Closing a group there does.
 
@@ -82,11 +97,15 @@ By the orchestrator, 2026-12-24:
 
 ## To settle
 
-The pictures, with ux and then the owner. In the VM: what macOS does with our quit at a logout.
+The owner's answer to the pictures. In the VM: what macOS does with our quit at a logout.
 
 ## Tests
 
-Go, with the mock engine's pages given unsaved work: each action with none, one and several
-pages, Stay, Leave, a page that never answers, downloads alone, and a second quit while the
-question is up. The shell contract holds each shell to the dialog. In the real app: a window, a
-quit and a relaunch with a page that has unsaved work, and one that hangs. In the VM: a logout.
+`core/app/leaving_test.go`, with the mock engine's pages given unsaved work (`unsaved`, fired as
+the mock's other page events are): each way to quit with nothing to lose and with unsaved pages,
+Stay, the other answer, a stale answer, a page that never answers, one window of two, several
+tabs, a phone's group, a download, another profile's copy, and a workspace. The shell contract's
+rule 40. In the real app `drive_first_app.py leave`: the red button, Cmd+Q and the Dock's Quit with
+a page that has unsaved work, a page that hangs, and one window of two.
+Its `relaunch`, a packed Mac app's: an update asks about another profile's page, Stay keeps every
+copy, and Relaunch goes on though a page there hangs.

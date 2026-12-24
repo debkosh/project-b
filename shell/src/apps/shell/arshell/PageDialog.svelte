@@ -14,6 +14,7 @@
   let card = $state();
   let field = $state();
   let ok = $state();
+  let stay = $state();
   // Where the host asking sits in a sign-in's words, set in bold; -1 for none.
   const hostAt = $derived(dialog?.host ? dialog.message.indexOf(dialog.host) : -1);
 
@@ -33,7 +34,10 @@
       if (field) {
         field.focus();
         field.select();
-      } else ok?.focus();
+      } else {
+        // Staying loses nothing, so a stray Return stays.
+        (d.kind === 'beforeunload' ? stay : ok)?.focus();
+      }
     });
     return pop;
   });
@@ -92,7 +96,7 @@
           {#if dialog.insecure}<p class="insecure">This connection isn't secure: your password will be sent as plain text.</p>{/if}
         {/if}
         <div class="buttons">
-          {#if dialog.cancel}<button type="button" class="text-button" onclick={() => answer(false)}>{dialog.cancel}</button>{/if}
+          {#if dialog.cancel}<button bind:this={stay} type="button" class="text-button" class:stay={dialog.kind === 'beforeunload'} onclick={() => answer(false)}>{dialog.cancel}</button>{/if}
           <button bind:this={ok} type="button" class="text-button primary" onclick={() => answer(true)}>{dialog.ok}</button>
         </div>
       </div>
@@ -132,6 +136,12 @@
     margin: 0 0 16px;
     font-size: 15px;
     font-weight: 600;
+  }
+
+  /* Its ring shows however the question came. */
+  .stay:focus {
+    outline: none;
+    box-shadow: var(--focus-ring);
   }
 
   .words {

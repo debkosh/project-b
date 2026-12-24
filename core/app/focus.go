@@ -8,7 +8,8 @@ import (
 // or the shell for a tab with nothing loaded, whose command box takes it there. Go decides
 // it in the same turn that changed the tab, and the engine holds it in the shell until
 // the window shows the tab, so no key, a second Cmd+W among them, goes to no one while the
-// shell is still drawing the change (docs/windows.md#focus-is-gos-decided-2026-12-04).
+// shell is still drawing the change; and while a question of Go's is up, a tab that opens
+// under it, as a link from another app, leaves the keyboard with the question (docs/windows.md#focus-is-gos-decided-2026-12-04).
 func (a *App) followActive(e engine.Engine) {
 	active := map[engine.WindowID]engine.TabID{}
 	a.Tabs.OnListChanged(func() {
@@ -22,7 +23,7 @@ func (a *App) followActive(e engine.Engine) {
 			active[w] = id
 			switch {
 			case id == 0:
-			case a.Tabs.Blank(id):
+			case a.Tabs.Blank(id), a.leavings.up(w):
 				e.FocusShell(w)
 			default:
 				e.FocusTab(w, id)

@@ -110,8 +110,11 @@ type Engine struct {
 	// first is the workspace the app last said is first; erased are the erases it asked
 	// for, in order. The mock makes no tab on its own, so only tests read them, as they do
 	// the profile folders the app opened.
-	first  string
-	erased []Erase
+	// unsaved is the tabs whose pages a test gave unsaved work: "yes", or "silent" for one
+	// that never answers. Main thread.
+	unsaved map[engine.TabID]string
+	first   string
+	erased  []Erase
 	// siteData is what each workspace's storage holds, by host, and what a quit would
 	// erase (sitedata.go).
 	siteData       map[string][]engine.SiteData
@@ -505,6 +508,18 @@ func (e *Engine) EraseWorkspace(workspace string, r engine.Erasure) {
 
 // Erased are the erases the app asked for, in order. Main thread.
 func (e *Engine) Erased() []Erase { return slices.Clone(e.erased) }
+
+// AskUnsaved: a page answers on a later turn, as the real one's process does.
+func (e *Engine) AskUnsaved(id engine.TabID) bool {
+	switch e.unsaved[id] {
+	case "yes":
+		e.Post(func() { e.listener.UnsavedAnswered(id, true) })
+	case "silent":
+	default:
+		return false
+	}
+	return true
+}
 
 // AskToCloseTab: the mock's pages have no beforeunload, so each may go at once.
 func (e *Engine) AskToCloseTab(engine.TabID) bool { return false }
@@ -1197,6 +1212,13 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 			e.navigate(shown, value)
 		case "title":
 			e.listener.TitleChanged(shown, value)
+		case "unsaved":
+			// The page has unsaved work from now on, with value "yes"; "silent" never answers
+			// when asked, and "" has none again.
+			if e.unsaved == nil {
+				e.unsaved = map[engine.TabID]string{}
+			}
+			e.unsaved[shown] = value
 		case "keyboard":
 			// The phone's soft keyboard, up or down, as Android's window reports it.
 			e.listener.ShellMessage(w, []byte(`{"t":"keyboard","on":`+strconv.FormatBool(value == "up")+`}`))

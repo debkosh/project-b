@@ -9491,8 +9491,43 @@
    }
   ],
   "shows": {
-   "role": "dialog",
-   "name": "Close group"
+   "role": "alertdialog",
+   "name": "/^Close .+ tabs/"
+  }
+ },
+ {
+  "id": "dialog.leaving",
+  "kind": "dialog",
+  "name": "Quit Project B?",
+  "when": "Closing a window, quitting, relaunching, or closing a group or the other tabs, with a page that has unsaved work, or a quit with a download running, asks once for all of them.",
+  "doc": "docs/leave-site.md",
+  "covers": [],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "unsaved",
+     "yes"
+    ]
+   },
+   {
+    "send": {
+     "t": "window",
+     "text": "close"
+    }
+   }
+  ],
+  "shows": {
+   "role": "alertdialog",
+   "name": "Quit Project B?"
   }
  },
  {

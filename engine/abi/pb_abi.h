@@ -62,6 +62,10 @@ typedef enum PBEvent {
   PB_EVENT_WINDOW_CLOSED = 13,          // i: window; it closed, asked by Go or by its own
                                         // close button, and its pages went with it
   PB_EVENT_WINDOW_FOCUSED = 14,         // i: window; it became the key window
+  PB_EVENT_WINDOW_CLOSE_ASKED = 26,     // i: window; the person pressed its own close
+                                        // button. It stays until Go closes it
+  PB_EVENT_QUIT_ASKED = 27,             // nothing; the OS asked for a quit, as the Dock's
+                                        // Quit does. The app goes on until Go quits
   PB_EVENT_MENU_LIST = 15,              // s: a menu list's name, as Go's menu names it;
                                         // answers s: json, Go's engine.Menu, its items
                                         // now. Asked each time a menu holding it opens
@@ -266,6 +270,8 @@ typedef enum PBEvent {
   PB_EVENT_TAB_SOUND = 95,              // i: tab, i: 1 while its page makes sound, muted or
                                         // not, i: 1 while the tab is muted, i: 1 while a
                                         // video of its page floats; told when any changes
+  PB_EVENT_UNSAVED_ANSWERED = 96,       // i: tab, i: 1 when its page would lose something
+                                        // (ask_unsaved)
   PB_EVENT_PAGE_MESSAGE = 23,           // i: tab, s: the page's name ("settings",
                                         // "history", "bookmarks", "downloads", "report",
                                         // "welcome"), s: json, from the page of ours
@@ -561,6 +567,13 @@ typedef struct PBEngineCalls {
   // unload, and PB_EVENT_CLOSE_REQUESTED comes once the tab may go; nothing comes when the
   // person stays.
   int (*ask_to_close_tab)(int64_t tab);
+  // Whether closing a tab would lose something its page has: its beforeunload runs and
+  // nothing shows, whatever it says, and the tab stays as it was. A page with no
+  // beforeunload handler has nothing to lose: it returns 0. Otherwise it returns 1, and
+  // PB_EVENT_UNSAVED_ANSWERED comes, in half a second for a page that hangs, which then
+  // counts as having nothing. None comes for a tab that closes first, or one whose
+  // ask_to_close_tab is still waiting for the person.
+  int (*ask_unsaved)(int64_t tab);
   void (*load_url)(int64_t tab, const char* url);
   // load_url for a link another app sent: on Android a page it loads may hand on to another
   // app as it loads, within 15 seconds, as Chrome lets a page an intent opened.

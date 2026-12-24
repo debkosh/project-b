@@ -98,6 +98,8 @@ type Manager struct {
 	keys           func() map[string]string
 	os             string
 	parts          []Part
+	onCloseWindow  func(engine.WindowID)
+	holdsKeyboard  func(engine.WindowID) bool
 	// The windows whose shell page has said it's ready. Until then nothing reaches it:
 	// its script isn't there to take a message, and the snapshot it asks for has it all,
 	// a new window's first tab included.
@@ -138,6 +140,13 @@ func (m *Manager) AddPart(p Part) { m.parts = append(m.parts, p) }
 func New(eng engine.Engine, t *tabs.Manager, s *suggest.Manager, w *window.Manager, p *prefs.Manager, u *update.Manager, c *crash.Manager, run func(action string), keys func() map[string]string, os string) *Manager {
 	return &Manager{eng: eng, tabs: t, suggest: s, window: w, prefs: p, update: u, crash: c, run: run, keys: keys, os: os, heard: map[engine.WindowID]bool{}, without: map[engine.WindowID]map[string]bool{}, data: map[engine.WindowID]json.RawMessage{}, listed: map[engine.WindowID]map[engine.TabID]bool{}}
 }
+
+// OnCloseWindow names what a shell's own close button does.
+func (m *Manager) OnCloseWindow(f func(engine.WindowID)) { m.onCloseWindow = f }
+
+// HoldsKeyboard names when a window's shell keeps the keyboard from its page, as over a
+// question of Go's.
+func (m *Manager) HoldsKeyboard(f func(engine.WindowID) bool) { m.holdsKeyboard = f }
 
 // Interaction runs what one thing the user asked for in window w does, as a span on the
 // timeline: it begins here unless the shell began it at the click, and ends once w's
@@ -345,8 +354,6 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 		m.tabs.MoveGroup(c.Group, engine.TabID(c.ID))
 	case "ungroup":
 		m.tabs.Ungroup(c.Group)
-	case "closeGroup":
-		m.Interaction(w, "tab.close", func() { m.tabs.CloseGroup(c.Group) })
 	// A shell is privileged: it may set any of Go's prefs, by name, as the settings page
 	// does, through the same setters and so with the same checks.
 	case "setPref":
@@ -419,7 +426,9 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 			m.moving = ""
 		}
 	case "window":
-		if r, ok := requests[c.Text]; ok {
+		if r, ok := requests[c.Text]; ok && r == engine.WindowClose {
+			m.onCloseWindow(w)
+		} else if ok {
 			m.window.Request(w, r)
 		} else {
 			timeline.Warnf("shell: unknown window request %q", c.Text)
@@ -429,7 +438,7 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 		// the address typed for it to another tab while the request was on its way, would
 		// take the keyboard back to a page about to be hidden, and with it make that tab
 		// active again.
-		if id := engine.TabID(c.ID); m.tabs.ActiveIn(w) == id {
+		if id := engine.TabID(c.ID); m.tabs.ActiveIn(w) == id && !(m.holdsKeyboard != nil && m.holdsKeyboard(w)) {
 			m.eng.FocusTab(w, id)
 		}
 	case "focusShell":

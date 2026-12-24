@@ -18,6 +18,7 @@ const text = ref('');
 const password = ref('');
 const field = ref(null);
 const ok = ref(null);
+const stay = ref(null);
 const card = ref(null);
 let pop = null;
 
@@ -38,7 +39,8 @@ watch(
       field.value.focus();
       field.value.select();
     } else {
-      ok.value?.focus();
+      // Staying loses nothing, so a stray Return stays.
+      (dialog.value?.kind === 'beforeunload' ? stay : ok).value?.focus();
     }
   },
   { immediate: true },
@@ -96,7 +98,7 @@ function answer(yes) {
         <p v-if="dialog.insecure" class="insecure">This connection isn't secure: your password will be sent as plain text.</p>
       </template>
       <div class="ui-dialog-buttons">
-        <button v-if="dialog.cancel" type="button" class="text-button" @click="answer(false)">{{ dialog.cancel }}</button>
+        <button v-if="dialog.cancel" ref="stay" type="button" class="text-button" :class="{ stay: dialog.kind === 'beforeunload' }" @click="answer(false)">{{ dialog.cancel }}</button>
         <button ref="ok" type="button" class="text-button primary" @click="answer(true)">{{ dialog.ok }}</button>
       </div>
     </div>
@@ -118,6 +120,12 @@ function answer(yes) {
 
 .card {
   display: block;
+}
+
+/* Its ring shows however the question came. */
+.stay:focus {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .words {

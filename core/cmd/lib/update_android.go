@@ -16,6 +16,7 @@ import (
 
 	"projectb/links"
 	"projectb/profiles"
+	"projectb/relaunch"
 	"projectb/update"
 )
 
@@ -64,3 +65,6 @@ func updateConfig(c profiles.Choice) update.Config {
 		},
 	}
 }
+
+// otherCopies: a phone runs one copy.
+func otherCopies(profiles.Choice) func() []relaunch.Loss { return nil }

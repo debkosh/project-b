@@ -1037,6 +1037,14 @@ func (m *Manager) CountByWorkspace() map[string]int {
 	return counts
 }
 
+// IDsIn is the tabs of window w, an installed app's page included.
+func (m *Manager) IDsIn(w engine.WindowID) []engine.TabID {
+	if win := m.windows[w]; win != nil {
+		return append(slices.Clone(win.order), win.apps...)
+	}
+	return nil
+}
+
 // AllIn returns copies of window w's tabs, in order, without the apps' pages it holds.
 func (m *Manager) AllIn(w engine.WindowID) []Tab {
 	order := m.windows[w].order

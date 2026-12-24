@@ -15,7 +15,7 @@ session (tools/check_full_screen.py, tools/check_clipboard.py). This needs no di
     python3 tools/drive_first_app.py visible    # only the tabs a window shows
     python3 tools/drive_first_app.py windows    # only several windows
     python3 tools/drive_first_app.py empty      # only the new tab a window opens on, and its last tab
-    python3 tools/drive_first_app.py leave      # only closing a tab whose page has unsaved work: Leave site? first
+    python3 tools/drive_first_app.py leave      # only closing with unsaved work: a tab's Leave site?, and the one question for a window or a quit
     python3 tools/drive_first_app.py strip      # only more tabs on top than fit: scrolling, clicks and dragging the window
     python3 tools/drive_first_app.py pins       # only pinned tabs closed, in Standard and Curve, and pins in the strip
     python3 tools/drive_first_app.py move       # only moving a tab between windows
@@ -670,7 +670,13 @@ class App:
         if isinstance(sys.exc_info()[1], STOPS):
             keep_stopped(self)
         self.cmd("close")
-        code = self.proc.wait(timeout=30)
+        # A part may leave a download running or a page with unsaved work, which the app asks
+        # about: it is told to go.
+        try:
+            code = self.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.send("eval", LEAVE)
+            code = self.proc.wait(timeout=30)
         App.running.remove(self)
         # Said only when it's bad: a crash as the app quits comes after everything a part looks
         # at, and Bitwarden's went by every run until 2026-12-24 (docs/fragility.md).
@@ -678,6 +684,10 @@ class App:
             check("the app closed cleanly", False, f"exit {code}, in {PART}")
 
 
+# The one question before pages close together, or the app ends (docs/leave-site.md): its title,
+# and a press on the answer that isn't Stay.
+LEAVING = "document.querySelector('.leaving [role=alertdialog]')"
+LEAVE = f"({LEAVING}?.querySelector('.primary')?.click(),1)"
 INPUT = "document.querySelector('input')"
 VALUE = INPUT + ".value"
 OPTIONS = "document.querySelectorAll('[role=option]').length"
@@ -2314,7 +2324,7 @@ def popup_checks():
 
 def leave_checks():
     """Closing a tab whose page has unsaved work asks first, as Chrome does: the page's
-    "Leave site?" shows, Cancel keeps the tab, and Leave closes it. The close went straight
+    "Leave site?" shows, Stay keeps the tab, and Leave closes it. The close went straight
     to the engine, so the tab and its work went without a word."""
     app = App(tempfile.mkdtemp(prefix="pb-profile-"))
     card = "document.querySelector('[role=alertdialog]')"
@@ -2359,6 +2369,113 @@ def leave_checks():
     except TimeoutError:
         left = False
     check("and Leave closes it", left and app.js(ROWS) == n - 1, f"{app.js(ROWS)} of {n} tabs")
+    app.close()
+
+
+def leaving_checks():
+    """Closing a window and quitting ask once when pages have unsaved work (docs/leave-site.md):
+    the red button, Cmd+Q, and on the Mac the Dock's Quit. Each went at once and lost it. Stay
+    keeps the pages as they were; the other answer goes, and no page asks again. A page that
+    hangs can't hold a quit up, and with nothing to lose there is no question."""
+    title = f"({LEAVING}?.getAttribute('aria-label')||'')"
+    words = f"({LEAVING}?.innerText||'')"
+
+    def asks(app, want):
+        try:
+            app.wait(f"{title}==={json.dumps(want)}", 10)
+            return True
+        except (TimeoutError, RuntimeError):
+            return False
+
+    def button(app, word):
+        at = app.js(f"(()=>{{const b=[...({LEAVING}?.querySelectorAll('button')||[])].find(b=>b.textContent.trim()==={json.dumps(word)});"
+                    "const r=b&&b.getBoundingClientRect();return r?[r.x+r.width/2,r.y+r.height/2]:null})()")
+        if at:
+            click_at(app, *at, word)
+        return bool(at)
+
+    def ends(app, wait=20):
+        try:
+            code = app.proc.wait(timeout=wait)
+        except subprocess.TimeoutExpired:
+            return "still running"
+        App.running.remove(app)
+        return code
+
+    def used(app, path="unsaved"):
+        # A page's beforeunload asks only once a person has used it.
+        page_click(app, "body")
+        app.wait("document.title==='clicked'", 10, page=True)
+
+    ways = {"the close button": lambda app: app.cmd("close"), "Cmd+Q": lambda app: app.send("key", "cmd+q" if MAC else "ctrl+shift+q")}
+    if MAC:
+        ways["the Dock's Quit"] = lambda app: subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", TERMINATE % app.pid], capture_output=True, timeout=20)
+    for name, go in ways.items():
+        app = App(tempfile.mkdtemp(prefix="pb-profile-"))
+        visit(app, PAGES + "unsaved")
+        used(app)
+        new_tab(app, PAGES + "store")
+        n = app.js(ROWS)
+        go(app)
+        shown = asks(app, "Quit Project B?")
+        said = app.js(words) if shown else ""
+        check(f"{name} with unsaved work in a tab behind asks, naming the page", shown and "Changes on this page may not be saved:" in said and "clicked" in said, said)
+        if not shown:
+            if app.proc.poll() is None:
+                app.close()
+            else:
+                App.running.remove(app)
+            continue
+        print(app.cmd("capture", os.path.join(OUT, f"leaving-{name.replace(' ', '-').replace(chr(39), '')}.png")), flush=True)
+        ring = app.js(f"document.activeElement?.textContent.trim()")
+        check(f"{name}: Stay has the keyboard", ring == "Stay", ring)
+        app.cmd("key", "enter")
+        try:
+            app.wait(f"!{LEAVING}", 10)
+        except TimeoutError:
+            pass
+        time.sleep(1)
+        there = app.proc.poll() is None and app.js(ROWS) == n and app.js("document.title", page=True) == "clicked"
+        check(f"{name}: Return stays, every tab there and the page with the work shown, as it was", there, app.proc.poll())
+        go(app)
+        again = asks(app, "Quit Project B?") and button(app, "Quit")
+        code = ends(app)
+        check(f"{name}: Quit ends the app, and no page asks again", again and code == 0, code)
+        if code == "still running":
+            app.close()
+
+    # A page that hangs in its beforeunload: the quit goes on without it.
+    app = App(tempfile.mkdtemp(prefix="pb-profile-"))
+    visit(app, PAGES + "unsaved")
+    used(app)
+    app.js("(onbeforeunload=()=>{for(;;);},1)", page=True)
+    start = time.time()
+    app.send("key", "cmd+q" if MAC else "ctrl+shift+q")
+    code = ends(app)
+    check("a page that hangs doesn't hold a quit up", code == 0 and time.time() - start < 15, (code, round(time.time() - start, 1)))
+    if code == "still running":
+        app.close()
+
+    # Two windows: closing one asks about its own page alone.
+    app = App(tempfile.mkdtemp(prefix="pb-profile-"))
+    visit(app, PAGES + "unsaved")
+    used(app)
+    app.cmd("key", "cmd+n" if MAC else "ctrl+n")
+    windows = lambda: json.loads(app.cmd("windows"))
+    deadline = time.time() + 10
+    while len(windows()) != 2 and time.time() < deadline:
+        time.sleep(0.1)
+    app.cmd("window", 1)
+    app.cmd("close")
+    shown = asks(app, "Close this window?")
+    check("closing one of two windows asks about its page", shown, app.js(title))
+    if shown:
+        button(app, "Close window")
+    deadline = time.time() + 10
+    while len(windows()) != 1 and time.time() < deadline:
+        time.sleep(0.1)
+    check("Close window closes it, and the app goes on", len(windows()) == 1 and app.proc.poll() is None, windows())
+    app.cmd("window", 2)
     app.close()
 
 
@@ -2880,7 +2997,31 @@ def relaunch_checks():
     # A ready release's one-time notice (docs/updates.md), whose Relaunch is the bubble's.
     offer = "!!document.querySelector('.update-notice')?.textContent.includes('99.0.0 is ready')"
     check("each profile's copy offers the release staged in the root's update folder", bool(a.wait(offer, 20)) and bool(b.wait(offer, 20)))
+    # The other profile has a page with unsaved work, and one of another site,
+    # so in a process of its own, that hangs as it is asked: the restart must not wait for it
+    # (docs/leave-site.md).
+    visit(b, PAGES + "unsaved")
+    page_click(b, "body")
+    b.wait("document.title==='clicked'", 10, page=True)
+    new_tab(b, PAGES.replace("127.0.0.1", "localhost") + "unsaved")
+    page_click(b, "body")
+    b.wait("document.title==='clicked'", 10, page=True)
+    b.js("(onbeforeunload=()=>{for(;;);},1)", page=True)
+    title = f"({LEAVING}?.getAttribute('aria-label')||'')"
     a.js("document.querySelector('.update-notice .primary').click(), 1")
+    try:
+        a.wait(f"{title}==='Relaunch Project B?'", 10)
+        said = a.js(f"{LEAVING}.innerText")
+    except (TimeoutError, RuntimeError):
+        said = ""
+    check("a relaunch asks first about the other profile's page with unsaved work, by its profile", "1 page in Work" in said, said)
+    if said:
+        a.js(f"([...{LEAVING}.querySelectorAll('button')].find(b=>b.textContent.trim()==='Stay').click(),1)")
+        time.sleep(2)
+        check("and Stay keeps every copy running", all(app.proc.poll() is None for app in (a, b, picker)), [app.proc.poll() for app in (a, b, picker)])
+        a.js("(chrome.send('shell',[JSON.stringify({t:'relaunch'})]),1)")
+        a.wait(f"{title}==='Relaunch Project B?'", 10)
+        a.js(LEAVE)
     check("relaunching one tells the other profile's copy to quit", b.proc.wait(timeout=30) == 0)
     check("and the picker copy", picker.proc.wait(timeout=30) == 0)
     check("and the copy asked quits once they have ended", a.proc.wait(timeout=30) == 0)
@@ -5909,12 +6050,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks, leaving_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_question_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, leaving_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_question_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)

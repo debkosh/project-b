@@ -400,7 +400,9 @@ words, a prompt's text, the asking frame's origin, and whether a leave-page ques
 reload) and holds the page until Go answers (`answer_dialog`). Go keeps them in
 `state.dialogs`, oldest first, each with the title and the buttons' words every shell shows:
 "example.com says" with OK and Cancel (OK alone for an alert), or "Leave site?" with Leave and
-Cancel ("Reload site?" with Reload). When content gives up on one, as when its tab navigates or
+Stay ("Reload site?" with Reload), where Stay has the keyboard, so a stray Return loses nothing.
+Closing many pages at once, and quitting, ask one question for them all
+([leave-site.md](leave-site.md)). When content gives up on one, as when its tab navigates or
 closes, the engine says so (`PB_EVENT_DIALOG_CLOSED`) and it leaves the list unanswered.
 
 A shell shows its active tab's, over that page only, so the tabs and the toolbar still work;

@@ -36,6 +36,15 @@
     : NSApplication <CrAppProtocol, CrAppControlProtocol, NativeEventProcessor>
 @end
 
+namespace {
+
+// The quit that comes is a logout's, a restart's or a shutdown's.
+bool g_system_ends = false;
+// PBAppDelegate heard of the quit that comes.
+bool g_delegate_asked = false;
+
+}  // namespace
+
 @implementation PBApplication {
   base::ObserverList<content::NativeEventProcessorObserver>::Unchecked
       _observers;
@@ -45,14 +54,25 @@
 // A quit from outside the app, the Dock's Quit, logout, restart, shutdown or an
 // AppleScript quit, comes here as -terminate:. AppKit's own would call exit() from
 // inside the run loop, so Go never stops: the crash marker stays and the next start
-// says the app crashed. It quits the way Cmd+Q does instead, by ending the run loop.
+// says the app crashed. The Dock's and a script's quit goes to Go instead, as Cmd+Q does.
+// Logout, restart and shutdown quit at once: PBAppDelegate, asked first, knows them.
 - (void)terminate:(id)sender {
   project_b::Engine* engine = project_b::Engine::Get();
   if (!engine) {
     [super terminate:sender];
     return;
   }
-  engine->Quit();
+  if (!g_delegate_asked) {
+    // Another delegate took NSApp's, as the receiver of links once did.
+    LOG(ERROR) << "quit: the app's delegate wasn't asked, so a logout looks "
+                  "like the Dock's Quit";
+  }
+  g_delegate_asked = false;
+  if (g_system_ends) {
+    engine->Quit();
+    return;
+  }
+  project_b::hooks::Fire(PB_EVENT_QUIT_ASKED, project_b::hooks::Args());
 }
 
 - (BOOL)isHandlingSendEvent {
@@ -99,6 +119,24 @@
 - (void)removeNativeEventProcessorObserver:
     (content::NativeEventProcessorObserver*)observer {
   _observers.RemoveObserver(observer);
+}
+
+@end
+
+// Logout, restart and shutdown say so in the quit event's reason, which only this sees: by
+// -terminate: AppKit has taken the event, and none is current.
+@interface PBAppDelegate : NSObject <NSApplicationDelegate>
+@end
+
+@implementation PBAppDelegate
+
+- (NSApplicationTerminateReply)applicationShouldTerminate:
+    (NSApplication*)sender {
+  NSAppleEventDescriptor* event =
+      [NSAppleEventManager sharedAppleEventManager].currentAppleEvent;
+  g_delegate_asked = true;
+  g_system_ends = [event attributeDescriptorForKeyword:kAEQuitReason] != nil;
+  return NSTerminateNow;
 }
 
 @end
@@ -305,6 +343,9 @@ base::OnceClosure& QuitAtLaunch() {
 void InitMacApp() {
   CHECK_EQ(NSApp, nil);
   [PBApplication sharedApplication];
+  // NSApp doesn't keep its delegate.
+  static PBAppDelegate* delegate = [[PBAppDelegate alloc] init];
+  NSApp.delegate = delegate;
   [NSNotificationCenter.defaultCenter
       addObserverForName:NSApplicationDidFinishLaunchingNotification
                   object:NSApp

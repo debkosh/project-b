@@ -2058,7 +2058,6 @@ by themselves (docs/ux-guide.md, "The phone").
 - **Guard:** drive_first_app.py duplicate: three duplicates of a loaded tab each load
   their page, with no error.
 
-
 ## A download named as a file already in Downloads, 2026-11-19
 
 - **Seen:** on Android 16, a 60 MB big.bin downloaded to its end, and the app closed at
@@ -2908,3 +2907,48 @@ the item's partition list before and after the update.
 - **Why it was missed:** two changes that each passed. No test listened for the words.
 - **Guard:** `Wait` can't be made without saying which view speaks. No test hears it: TalkBack takes
   longer than the half second to reach an answer, so a test's double tap comes too late.
+
+## Closing a window or quitting lost unsaved work, 2026-12-24
+
+- **Seen:** in the Mac app, in a test. With text typed in a page that says it has unsaved work, the
+  window's red button, Cmd+Q and the menu's Quit each closed it without a word, and the text was
+  gone when the page came back. Closing that one tab asked, as it should.
+- **Cause:** only a tab's own close ran the page's check. A window, a group, a workspace and a quit
+  closed their tabs straight in the engine, and the Mac's red button and the Dock's Quit never
+  reached Go before it was done.
+- **Seam:** many ways to close a page, and one of them asking.
+- **Fix:** the leave-site branch ([leave-site.md](leave-site.md)). Every one of them goes through one
+  place in Go, which asks the pages silently first and the person once, when something would be lost.
+- **Why it was missed:** the tab's "Leave site?" was built and tested as a tab's close, and nobody
+  asked what else closes a tab. No test closed a window or quit with unsaved work.
+- **Guard:** core/app's leaving_test.go takes each way to close; the contract's rule 40 holds every
+  shell to the question; `drive_first_app.py leave` presses the real red button, Cmd+Q and the
+  Dock's Quit.
+
+## A Mac's logout looked like the Dock's Quit, 2026-12-24
+
+- **Seen:** in a macOS VM, with a build that was to ask at a logout. The app took the logout for a
+  quit from the Dock, and never answered macOS.
+- **Cause:** a Mac app has one delegate, and only the delegate hears why the app is asked to quit.
+  The receiver of links from other apps (oskit/open) made itself the delegate shortly after the
+  start, and the one of ours that answers a quit was never asked.
+- **Seam:** a place that holds one, taken by two parts that don't know of each other.
+- **Fix:** the receiver keeps the delegate that was there before it, and passes on to it whatever it
+  doesn't answer itself.
+- **Why it was missed:** the way to hear of a logout was tried in a small app of its own, which had
+  no receiver of links. It passed there.
+- **Guard:** a quit that reaches the app without its delegate having been asked is an error in the
+  log, and `drive_first_app.py leave` fails on it after the Dock's Quit.
+
+## A link from another app took the keyboard from a question, 2026-12-24
+
+- **Seen:** in a macOS VM. With "Quit Project B?" up, a link opened from another app. Its tab opened
+  behind the question and its page took the keyboard, so a Return meant for Stay went to the page.
+- **Cause:** Go gives a new active tab's page the keyboard, and so does the shell's `focusTab`.
+  Neither knew of the question.
+- **Seam:** the keyboard follows the active tab, and a question is no tab.
+- **Fix:** while the question is up in a window, both leave the keyboard with the shell.
+- **Why it was missed:** the tests pressed keys on the question as it opened, and none changed the
+  tabs under it.
+- **Guard:** core/app's TestALinkFromOutsideLeavesTheKeyboardToTheQuestion. It fails without the fix.
+

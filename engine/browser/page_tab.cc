@@ -18,6 +18,8 @@
 #include "build/build_config.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
+#include "content/public/browser/browser_task_traits.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
 #include "content/public/browser/media_session.h"
@@ -974,13 +976,67 @@ content::Referrer PageTab::MenuReferrer(const GURL& url) const {
   return content::Referrer::SanitizeForRequest(url, menu_referrer_);
 }
 
+bool PageTab::AskToClose() {
+  if (!contents_->NeedToFireBeforeUnloadOrUnloadEvents()) {
+    return false;
+  }
+  asking_to_close_ = true;
+  // Content sends a page one question at a time: with the silent one still out, this one
+  // follows its answer (BeforeUnloadFired).
+  if (asking_unsaved_) {
+    return true;
+  }
+  contents_->DispatchBeforeUnload(/*auto_cancel=*/false);
+  return true;
+}
+
+// As Chrome asks a tab it may discard: with auto_cancel, content answers for the person that
+// they stay, so a page that would ask says so and no dialog shows.
+bool PageTab::AskUnsaved() {
+  if (!contents_->NeedToFireBeforeUnload()) {
+    return false;
+  }
+  // One question at a time, as content sends the page one: a second waits for the first's
+  // answer, and the person's own close keeps its own.
+  if (asking_unsaved_ || asking_to_close_) {
+    return true;
+  }
+  asking_unsaved_ = true;
+  contents_->DispatchBeforeUnload(/*auto_cancel=*/true);
+  return true;
+}
+
 // A person's close ran the page's beforeunload (Engine::AskToCloseTab): its unload runs,
 // and then CloseContents, only when they chose to leave. Content's default goes on either
 // way, so Stay closed the tab too.
+//
+// AskUnsaved's answer comes here too. It never goes on to the unload: a page with nothing
+// to lose would close there, while the person is still being asked about the others.
 void PageTab::BeforeUnloadFired(content::WebContents* tab,
                                 bool proceed,
                                 bool* proceed_to_fire_unload) {
+  if (asking_unsaved_) {
+    asking_unsaved_ = false;
+    *proceed_to_fire_unload = false;
+    // A turn later: Go may close the tab as it hears, and content isn't done with it here.
+    content::GetUIThreadTaskRunner({})->PostTask(
+        FROM_HERE, base::BindOnce(&PageTab::UnsavedAnswered,
+                                  weak_factory_.GetWeakPtr(), !proceed));
+    return;
+  }
+  asking_to_close_ = false;
   *proceed_to_fire_unload = proceed;
+}
+
+void PageTab::UnsavedAnswered(bool unsaved) {
+  if (asking_to_close_) {
+    contents_->DispatchBeforeUnload(/*auto_cancel=*/false);
+  }
+  // Last: it may close the tab.
+  hooks::Args args;
+  args.Int(id_);
+  args.Bool(unsaved);
+  hooks::Fire(PB_EVENT_UNSAVED_ANSWERED, args);
 }
 
 // Content asks the tab's delegate to close or show it; Go decides.

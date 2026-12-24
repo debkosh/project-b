@@ -151,6 +151,11 @@ Take an item off when it lands or is dropped.
 
 ## Small fixes
 
+- **Native Mobile: keys go to the page while a sheet is open.** On a phone with a keyboard,
+  letters typed as a question opens reach the page behind it, and nobody has tried whether Tab
+  stays inside a native sheet. Web Mobile's sheets keep both (mwshell.cjs,
+  `drive_android.py typing_as_a_site_asks`).
+
 - Mobile (native)'s Tabs page has no Search tabs, which the web Mobile shell's has: a search
   button, and with four or more tabs a field, filtering the cards by title or address
   (ux, 2026-12-08). A Notes line.

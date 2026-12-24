@@ -21,6 +21,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import org.json.JSONArray
 import org.json.JSONObject
 
 // The native Mobile shell's daily-driver parts (docs/daily-driver.md), each the web Mobile
@@ -305,14 +306,15 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
  * The shell's own question before something that can't be taken back or opens a lot: a held
  * row's Delete, Close group, Go's question before a big folder's Open all. The web Mobile
  * shell's small dialog, drawn by us as a page's dialog is: over the dimmed window, the title,
- * a line under it when there is one, then Cancel and the answer, filled with the accent, or
+ * a line or a body under it when there is one, then Cancel, or no, and the answer, filled with the accent, or
  * with the danger colour when it removes. It lies over what it is added to, a sheet or the
  * shell. A tap outside it is Cancel; so is the back key, which its owner sends to end(false).
- * answer gets true or false, once.
+ * said is what a screen reader hears after the title, where a body says it. answer gets true or
+ * false, once.
  */
 @SuppressLint("ViewConstructor")
 class Confirm(context: Context, palette: Palette, title: String, line: String, yes: String, danger: Boolean,
-              private val answer: (Boolean) -> Unit) : FrameLayout(context) {
+              no: String = "Cancel", body: View? = null, said: String = line, private val answer: (Boolean) -> Unit) : FrameLayout(context) {
     private var done = false
     private val card = LinearLayout(context)
     private var over: Over? = null
@@ -329,16 +331,19 @@ class Confirm(context: Context, palette: Palette, title: String, line: String, y
             background = rounded(palette.surface, dpf(16), palette.line, dp(1))
             elevation = dpf(8)
             isClickable = true
-            contentDescription = Over.words(title, line)
+            contentDescription = Over.words(title, said)
         }
         // The card says it all, where a screen reader goes as it opens.
         card.addView(label(context, 16f, palette.text, bold = true).apply { text = title; setSingleLine(false); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) })
         if (line.isNotEmpty()) card.addView(label(context, 14f, palette.muted).apply { text = line; setSingleLine(false) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8); marginEnd = dp(8) })
+        // It scrolls where the card has less room than it wants, at a large text size.
+        if (body != null) card.addView(android.widget.ScrollView(context).apply { addView(body) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8); marginEnd = dp(8); height = LinearLayout.LayoutParams.WRAP_CONTENT })
         val buttons = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
         // Cancel is outlined, as the web Mobile shell's: the border's colour, no fill.
-        buttons.addView(textButton(context, palette, "Cancel", color = palette.text) { end(false) }.apply {
+        buttons.addView(textButton(context, palette, no, color = palette.text) { end(false) }.apply {
             background = android.graphics.drawable.StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_pressed), rounded(palette.press, dpf(8), palette.line, dp(1)))
                 addState(intArrayOf(), rounded(Color.TRANSPARENT, dpf(8), palette.line, dp(1)))
@@ -381,6 +386,48 @@ class Confirm(context: Context, palette: Palette, title: String, line: String, y
     }
 }
 
+
+/**
+ * What would be lost, in Go's words, as the web shells' LeavingLists (docs/leave-site.md): a
+ * line over each list, then its rows. A page's is its icon, its title, which gives way first,
+ * and its site; a file's its name, cut in the middle so its ending shows, and how far it is.
+ */
+fun leavingLists(context: Context, palette: Palette, lists: JSONArray): View = LinearLayout(context).apply {
+    orientation = LinearLayout.VERTICAL
+    val wide = LinearLayout.LayoutParams.MATCH_PARENT
+    val fit = LinearLayout.LayoutParams.WRAP_CONTENT
+    for (i in 0 until lists.length()) {
+        val l = lists.getJSONObject(i)
+        val pages = l.optString("kind") == "pages"
+        addView(label(context, 14f, palette.muted).apply { text = l.optString("line"); setSingleLine(false) },
+            LinearLayout.LayoutParams(wide, fit).apply { topMargin = dp(if (i > 0) 12 else 0); bottomMargin = dp(6) })
+        val items = l.optJSONArray("items") ?: JSONArray()
+        for (j in 0 until items.length()) {
+            val row = items.getJSONObject(j)
+            val note = row.optString("note")
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(36)
+                val icon = if (pages) FaviconView(context, palette, 16f).apply {
+                    set(JSONObject().put("favicon", row.optString("icon")).put("url", "https://$note").put("title", row.optString("name")))
+                } else IconView(context, "download", palette.icon)
+                addView(icon, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(8) })
+                addView(label(context, 14f, palette.text).apply {
+                    text = row.optString("name")
+                    if (!pages) ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+                }, LinearLayout.LayoutParams(0, fit, 1f))
+                if (note.isNotEmpty()) addView(label(context, 14f, palette.muted).apply { text = note; maxWidth = dp(140) },
+                    LinearLayout.LayoutParams(fit, fit).apply { marginStart = dp(8) })
+            }, LinearLayout.LayoutParams(wide, fit))
+        }
+        if (l.optString("more").isNotEmpty()) addView(label(context, 14f, palette.muted).apply {
+            text = l.optString("more")
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(36)
+        }, LinearLayout.LayoutParams(wide, fit).apply { marginStart = dp(24) })
+    }
+}
 
 /**
  * The download bar, as the web Mobile shell's DownloadBar.svelte: floating over the foot of

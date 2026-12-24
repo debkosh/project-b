@@ -187,6 +187,14 @@ func (m *Manager) Ungroup(group string) {
 	}
 }
 
+// GroupTabs is a group's tabs, in its order; none for no group.
+func (m *Manager) GroupTabs(group string) []engine.TabID {
+	if g, _ := m.group(group); g != nil {
+		return slices.Clone(g.Tabs)
+	}
+	return nil
+}
+
 // CloseGroup closes a group's tabs.
 func (m *Manager) CloseGroup(group string) {
 	if g, win := m.group(group); g != nil {

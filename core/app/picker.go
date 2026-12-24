@@ -146,6 +146,10 @@ func (p *Picker) choose(id string) {
 	p.quit()
 }
 
+// WindowCloseAsked is its close button, and QuitAsked the OS's quit: nothing here is lost.
+func (p *Picker) WindowCloseAsked(w engine.WindowID) { p.e.RequestWindow(w, engine.WindowClose) }
+func (p *Picker) QuitAsked()                         { p.quit() }
+
 // WindowClosed is the picker window gone: the copy has nothing left to show.
 func (p *Picker) WindowClosed(w engine.WindowID) {
 	p.window.Close(w)
@@ -199,6 +203,7 @@ func (p *Picker) DesktopSite(engine.TabID, bool)                                
 func (p *Picker) FaviconChanged(engine.TabID, string)                                    {}
 func (p *Picker) TabOpened(engine.TabID, engine.TabID, string, string, bool, bool, bool) {}
 func (p *Picker) TabFocused(engine.TabID)                                                {}
+func (p *Picker) UnsavedAnswered(engine.TabID, bool)                                     {}
 func (p *Picker) CloseRequested(engine.TabID)                                            {}
 func (p *Picker) ActivateRequested(engine.TabID)                                         {}
 func (p *Picker) ProcessCrashed(engine.ProcessCrash)                                     {}

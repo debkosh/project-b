@@ -1,6 +1,7 @@
 <script setup>
 import { computed, inject, nextTick, ref, watch } from 'vue';
 import Dialog from '@/ui/Dialog.vue';
+import LeavingLists from '@/ui/LeavingLists.vue';
 import RowMenu from '@/ui/RowMenu.vue';
 import Swatches from '@/ui/Swatches.vue';
 import { next, paint, swatches } from '@/ui/hues.js';
@@ -39,12 +40,18 @@ function items(w, i) {
     { label: 'Move up', run: () => move(w, -1), disabled: i === 0 },
     { label: 'Move down', run: () => move(w, 1), disabled: i === state.workspaces.length - 1 },
     { separator: true },
-    { label: 'Delete…', danger: true, run: () => (deleting.value = w), disabled: state.workspaces.length === 1 },
+    { label: 'Delete…', danger: true, run: () => send({ t: 'askWorkspace', id: w.id }), disabled: state.workspaces.length === 1 },
   ];
 }
 
-// The workspace being asked about before it is deleted.
+// The workspace being asked about before it is deleted. Delete… asks Go first which of its
+// pages have unsaved work, and the question opens with the answer: at once, or in half a
+// second for a page that hangs.
 const deleting = ref(null);
+watch(
+  () => state.workspaceLoss,
+  (loss) => (deleting.value = state.workspaces.find((w) => w.id === loss?.id) || null),
+);
 const list = ref(null);
 
 // What deleting a workspace takes, in the confirm.
@@ -206,6 +213,7 @@ const title = computed(() => (editing.value ? 'Edit workspace' : 'New workspace'
     </Dialog>
     <Dialog v-if="deleting" :title="`Delete ${deleting.name}?`" @close="deleting = null">
       <p>{{ lost(deleting) }}</p>
+      <div v-if="state.workspaceLoss.lists.length" class="loss"><LeavingLists :lists="state.workspaceLoss.lists" /></div>
       <template #buttons>
         <button type="button" class="text-button" @click="deleting = null">Cancel</button>
         <button type="button" class="text-button danger" @click="remove">Delete</button>
@@ -226,6 +234,10 @@ const title = computed(() => (editing.value ? 'Edit workspace' : 'New workspace'
 
 .heading > .text-button {
   margin-left: auto;
+}
+
+.loss {
+  margin-top: 12px;
 }
 
 .dot {
