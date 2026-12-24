@@ -6312,7 +6312,8 @@ def small_window():
     bottom, or None. Read from the window itself: each Android lists its tasks its own way."""
     said = adb("shell", "dumpsys", "window", "windows")
     at = said.find("BrowserActivity}")
-    said = said[at:at + 6000] if at >= 0 else ""
+    # Up to the next window, whose being visible says nothing of ours.
+    said = said[at:].split("\n  Window #", 1)[0] if at >= 0 else ""
     frame = re.search(r"(?:mFrame|frame)=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", said)
     if frame is None or "isVisible=true" not in said:
         return None
@@ -6366,6 +6367,9 @@ def video_as_the_app_is_left():
     home()
     check("leaving the app floats its video", until(small_window, 10) is not None, in_front_now())
     check("it plays on in the small window", plays_on(), served[-3:])
+    # The app gives the window up when the page hands it no video in time.
+    time.sleep(3)
+    check("and stays there", small_window() is not None, in_front_now())
     shot("72-video-floats")
     back()
     check("opening the app puts it back", until(front, 15) is True, in_front_now())
