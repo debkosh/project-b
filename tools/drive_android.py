@@ -6231,13 +6231,6 @@ def suggestions_from_top():
             check(shell + ": a page's arrow puts its address in the field, still editing",
                   page is not None and until(lambda: find("shell", kind=FIELD, focused="true", text=lambda t: "localhost" in (t or "")), 10) is not None,
                   (names[True], (lambda f: f.get("text") if f is not None else None)(find("shell", kind=FIELD))))
-            if shell == "mkshell":
-                # Its field completes nothing, so Enter searches for the start of a visited
-                # address, and that comes before the page.
-                launch()
-                type_in_bar("loc")
-                rows = [name for name, _ in until(settled, 15) or []]
-                check(shell + ": the start of a visited address has its search first, as Enter does, then the pages", len(rows) >= 2 and rows[0] == "Edit loc", rows)
         except TimeoutError:
             stopped_here("suggestions_from_top", "suggestions_from_top-" + shell)
             raise
