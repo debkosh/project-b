@@ -104,6 +104,50 @@ const send = (m) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', b
   const drawn = () => tabs.evaluateAll((els) => els.map((e) => Number(e.dataset.tab)));
   check('a new tab in a folder is its first', await until(async () => (await drawn()).indexOf(inFolder) === (await drawn()).indexOf(ids[3]) - 1), JSON.stringify(await drawn()));
 
+  // A menu that crosses New Tab lies over it: the item there takes the press, and beside the
+  // menu its cover does, which closes it and opens no tab. Last, as the items do their work.
+  const overNewTab = async (what, open) => {
+    await open();
+    await ui.locator('.menu').waitFor();
+    await settle(page);
+    const at = await w.shell().evaluate(() => {
+      const add = document.querySelector('.list .new').getBoundingClientRect();
+      const over = [...document.querySelectorAll('.menu [role=menuitem]')].map((e) => {
+        const r = e.getBoundingClientRect();
+        const top = Math.max(add.top, r.top);
+        const bottom = Math.min(add.bottom, r.bottom);
+        return { name: e.querySelector('span').textContent, x: (Math.max(add.left, r.left) + Math.min(add.right, r.right)) / 2, y: (top + bottom) / 2, high: bottom - top };
+      }).sort((a, b) => b.high - a.high)[0];
+      window.pressed = null;
+      document.addEventListener('click', (e) => (window.pressed = e.target.closest('[role=menuitem]')?.querySelector('span').textContent || 'not the menu'), { capture: true, once: true });
+      return over;
+    });
+    await page.screenshot({ path: path.join(lib.out, `arshell-tabs-menu-${what.replace(/\W+/g, '-')}.png`) });
+    if (at.high >= 4) await page.mouse.click(at.x, at.y);
+    const pressed = await w.shell().evaluate(() => window.pressed);
+    check(`${what} menu lies over New Tab, and its item there takes the press`, at.high >= 4 && pressed === at.name && (await until(async () => (await ui.locator('.menu').count()) === 0)), JSON.stringify({ at, pressed }));
+  };
+  const rightClick = async (row) => {
+    const r = await row.boundingBox();
+    await row.click({ button: 'right', position: { x: r.width / 2, y: r.height / 2 } });
+  };
+  await activate(pin);
+  await rightClick(tabs.first());
+  await ui.locator('.menu').waitFor();
+  const count = (await regions()).tabs.length;
+  const add = await newTab.boundingBox();
+  await page.mouse.click(add.x + 12, add.y + add.height / 2);
+  check('with a menu open, a press on New Tab beside it closes the menu and opens no tab', (await until(async () => (await ui.locator('.menu').count()) === 0)) && (await regions()).tabs.length === count);
+  await overNewTab("a pinned tab's", () => rightClick(tabs.first()));
+  await activate(ids[many - 1]);
+  await overNewTab("the Space's", () => ui.getByRole('button', { name: 'Space menu' }).click());
+  await page.keyboard.press('Escape');
+  // A tab under New Tab: in a low window its menu is moved up, across New Tab.
+  await page.setViewportSize({ width: 1000, height: 340 });
+  await activate(ids[many - 2]);
+  await activate(ids[many - 1]);
+  await overNewTab("a tab's", () => rightClick(ui.locator(`[role=tab][data-tab="${ids[many - 1]}"]`)));
+
   check('no errors in the pages', w.errors.length === 0, w.errors.join(' | '));
   await browser.close();
   await lib.done();
