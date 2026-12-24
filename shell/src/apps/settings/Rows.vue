@@ -368,6 +368,19 @@ const layouts = [
     />
   </Row>
 
+  <!-- docs/popout-video.md. -->
+  <Row v-else-if="part === 'floatVideo'" v-slot="{ named }" tag="label" label="Float videos" hint="A video playing with sound moves to a small window when you leave its tab" words="picture in picture pip pop out popout mini player">
+    <input
+      v-bind="named"
+      type="checkbox"
+      role="switch"
+      class="switch"
+      :checked="!!state.prefs.floatVideo"
+      :aria-checked="String(!!state.prefs.floatVideo)"
+      @change="setPref('floatVideo', $event.target.checked)"
+    />
+  </Row>
+
   <Row v-else-if="part === 'askWhereToSave'" v-slot="{ named }" tag="label" label="Ask where to save each file" hint="Each download opens the Save panel, as Save Link As does; off, files go straight to the Save to folder">
     <input
       v-bind="named"
