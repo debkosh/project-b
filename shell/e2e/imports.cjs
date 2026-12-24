@@ -496,7 +496,8 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
     await lib.stop();
   }
   // Opened, a pin has its page's title and icon, and keeps them once its tab is closed and
-  // over a restart, in either shell; one never opened has its address still.
+  // over a restart, in either shell; one never opened has its address still, and its site's
+  // letter.
   const dot = (color) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="${color}"/></svg>`)}`;
   const icons = { 'www.example.com': dot('#0f8a6a'), 'museum.example.org': dot('#b3541e'), 'trains.example.net': dot('#2f5fd0') };
   const pinAt = (site) => read('pins.json').find((p) => p.url.includes(site));
@@ -523,8 +524,14 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
       const shown = async () => [await row(site).locator('.label, .title').innerText(), await row(site).locator('img').getAttribute('src')];
       check(`${shell}: ${site}'s pin keeps its page's title and icon with no tab`, await until(async () => (await shown()).join() === `Mock ${site},${icon}`), (await shown().catch((e) => [String(e)])).join());
     }
-    check(`${shell}: one never opened has its address and no icon`, (await row('example.com/plan').locator('.label, .title').innerText()) === 'example.com/plan' && (await row('example.com/plan').locator('img').count()) === 0);
+    check(`${shell}: one never opened has its address and a letter`, (await row('example.com/plan').locator('.label, .title').innerText()) === 'example.com/plan' && (await row('example.com/plan').locator('img').count()) === 0 && (await row('example.com/plan').locator('.letter').innerText()) === 'E');
     await pictures(`pins-kept-${shell}`);
+    if (shell === 'pbshell') {
+      await lib.fire('menu', 'view.tabsTop');
+      check('and on top the strip has them too, each with a mark', await until(async () => (await w.ui.locator('.strip [data-pin] .icon > *').count()) === (await w.ui.locator('.strip [data-pin]').count()) && (await w.ui.locator('.strip [data-pin] img').count()) === 3));
+      await pictures('pins-kept-strip');
+      await lib.fire('menu', 'view.tabsSide');
+    }
     check(`${shell}: the pins logged no errors`, w.errors.length === 0, w.errors.join(' | '));
     await w.page.close();
     await lib.stop();
