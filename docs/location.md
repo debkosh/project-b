@@ -85,7 +85,17 @@ approximate only, and content then keeps every precise position from it
 - **The way round:** `ContentBrowserClient::OverrideSystemLocationProvider` lets us give a provider of
   our own, on Android's location service, that makes the position coarse itself and says so in
   `is_precise`. To try on a phone.
-- **Two sites at once:** while one site with approximate is being told, one with precise gets the
-  approximate position too, and approximate ones come at most every 15 minutes.
+- **Two sites at once:** while a site with approximate is being told, one with precise gets the
+  approximate position too. A page out of sight isn't told (`Geolocation::PageVisibilityChanged` ends
+  its connection, and we hide a tab that isn't shown), so it needs both on the screen together, as in
+  split view on a tablet. It lasts as long as both are and the one with approximate watches.
+- Approximate positions come at most every 15 minutes.
+
+**How our reader makes a position coarse.** Rounded to a grid, with no height, speed or direction, and
+the grid's size as its accuracy; if it fails the site gets an error, never the precise position (ux,
+2026-12-24). A fixed grid alone tells more than it seems: a site that sees the position step from one
+square to the next knows the person is on the line between them. Android's own (`LocationFudger` in
+its framework) therefore shifts the grid by a random offset, kept, and moved 3% an hour: many readings
+can't be averaged to the real spot, and the lines aren't known. To do the same.
 
 The order, if it is offered: Mac, Android, Linux.
