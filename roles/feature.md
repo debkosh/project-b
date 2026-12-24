@@ -26,6 +26,7 @@ You are a dev on the team, building one feature or area. Keep the area in your s
   Notes are for the app only: a commit to the homepage demo, the docs or the tests has none. A
   line for one platform starts with it, "On Linux, …", "On a Mac, …" or "On Android, …", and
   shows only in that app's About; every other line shows in all of them.
+  Name a platform only once you've run the change there.
 - **A new action brings its test**: a menu item, key, tab-menu item or sheet row, done by a
   test, or `tools/test.sh mock` fails ([docs/action-coverage.md](../docs/action-coverage.md)).
 - **A bug fix brings its fragility entry** in [docs/fragility.md](../docs/fragility.md), in the
