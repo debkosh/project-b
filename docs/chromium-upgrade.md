@@ -123,9 +123,9 @@ TwelveConnectionsPerSite; docs/daily-driver.md, "Queued"). A bump that renames i
 `HttpNetworkSession::SocketPoolType` stops the build there: find what sets
 `g_max_sockets_per_group` now.
 
-One to a build tool, in `tools/chromium-patches`, which
-`tools/build.sh` puts in on the Mac before every build, because a fetch or a gclient sync puts
-Chromium's files back. A patch that no longer applies stops the build, naming it; then
+Two to a build tool, in `tools/chromium-patches`, which its `apply.sh` puts in before every
+build, on the Mac and in container pb, because a fetch or a gclient sync puts Chromium's files
+back. A patch that no longer applies stops the build, naming it; then
 remake it against the new tree, or drop it if Chromium no longer needs it.
 
 - `grit-files-not-pipes.patch` (from 160): grit hands each resource to zstd or brotli in a
@@ -135,6 +135,10 @@ remake it against the new tree, or drop it if Chromium no longer needs it.
   never got past its resources. Temporary files passed every run (docs/fragility.md, "The
   first Chromium 160 build sat still"). The two security agents this Mac runs may be why;
   that isn't shown.
+- `rosetta/grit-no-threads.patch` (from 160), in container pb alone: grit compresses its
+  resources one after another, not on eight threads. Under Rosetta those threads hang on a
+  lock now and then, even with the files (docs/fragility.md, "A Linux build sat still on one
+  grit step").
 
 ### What it does, for mac
 

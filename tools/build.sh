@@ -57,7 +57,7 @@ if [ "$PLATFORM" = linux ]; then
 
   echo "=== $(date '+%F %T') copy the tree in"
   docker exec pb sh -c 'rm -rf /work/linux-release && mkdir /work/linux-release'
-  { git ls-files -z core browserdata oskit engine tools/linux/engine-build.sh VERSION CHROMIUM_VERSION; find shell/dist -type f -print0; } |
+  { git ls-files -z core browserdata oskit engine tools/chromium-patches tools/linux/engine-build.sh VERSION CHROMIUM_VERSION; find shell/dist -type f -print0; } |
     COPYFILE_DISABLE=1 tar -c --no-xattrs --no-mac-metadata --null -T - |
     docker exec -i pb tar -x -C /work/linux-release
 
@@ -114,7 +114,7 @@ if [ "$PLATFORM" = android ]; then
 
   echo "=== $(date '+%F %T') copy the tree in"
   docker exec pb sh -c 'rm -rf /work/release && mkdir /work/release'
-  { git ls-files -z core browserdata oskit engine tools/android-content-build.sh VERSION CHROMIUM_VERSION; find shell/dist -type f -print0; } |
+  { git ls-files -z core browserdata oskit engine tools/chromium-patches tools/android-content-build.sh VERSION CHROMIUM_VERSION; find shell/dist -type f -print0; } |
     COPYFILE_DISABLE=1 tar -c --no-xattrs --no-mac-metadata --null -T - |
     docker exec -i pb tar -x -C /work/release
 
@@ -294,11 +294,7 @@ ln -sfn "$ROOT/shell" "$SRC/project_b/shell"
 # Our patches to Chromium, each with its reason in docs/chromium-upgrade.md ("Our patches").
 # A fetch or gclient sync puts Chromium's own files back, so every build puts them in again.
 echo "=== $(date '+%F %T') Chromium patches (tools/chromium-patches)"
-for P in "$ROOT"/tools/chromium-patches/*.patch; do
-  if git -C "$SRC" apply --reverse --check "$P" 2>/dev/null; then echo "  in   ${P##*/}"
-  elif git -C "$SRC" apply "$P"; then echo "  put  ${P##*/}"
-  else echo "RESULT=failed patch ${P##*/} no longer applies: docs/chromium-upgrade.md, \"Our patches\""; exit 1; fi
-done
+"$ROOT/tools/chromium-patches/apply.sh" "$SRC" || exit 1
 
 cd "$SRC" || exit 1
 mkdir -p "$OUT"

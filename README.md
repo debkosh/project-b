@@ -182,8 +182,8 @@ settings page over them, unchanged.
        sudo xcode-select -s /Applications/Xcode.app
        brew install go node python
 
-2. Chromium, about 60 GB, with no patches to the browser itself (on a Mac, `tools/build.sh` puts
-   in one fix to a build tool, `tools/chromium-patches`):
+2. Chromium, about 60 GB, with no patches to the browser itself (`tools/build.sh` puts in
+   its fixes to a build tool, `tools/chromium-patches`):
 
        tools/fetch-chromium.sh
 

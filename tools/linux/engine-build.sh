@@ -18,6 +18,8 @@ WITHOUT=${WITHOUT:-extensions}
 
 export PATH=$WORK/depot_tools:/usr/local/go/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export GODEBUG=asyncpreemptoff=1 PYTHONUNBUFFERED=1 DEPOT_TOOLS_UPDATE=0
+# grit's forked workers can wait for ever on a lock their parent held (tools/build.sh).
+export GRIT_DISABLE_MULTIPROCESSING=1
 
 exec 9>"$WORK/.android-build.lock"
 if ! flock -n 9; then
@@ -29,6 +31,9 @@ fi
 TREE_HAVE=$(sed -n 's/^[A-Z]*=//p' "$SRC/chrome/VERSION" | paste -sd. -)
 TREE_WANT=$(tr -d '[:space:]' < "$REPO/CHROMIUM_VERSION")
 [ "$TREE_HAVE" = "$TREE_WANT" ] || { echo "RESULT=failed /work/chromium is $TREE_HAVE, CHROMIUM_VERSION is $TREE_WANT: tools/chromium-upgrade.sh android"; exit 1; }
+
+echo "=== $(date '+%F %T') Chromium patches (tools/chromium-patches)"
+bash "$REPO/tools/chromium-patches/apply.sh" "$SRC" rosetta || exit 1
 
 echo "=== $(date '+%F %T') copy $REPO to $TREE by content"
 python3 - "$REPO" "$TREE" <<'PY' || { echo "RESULT=failed copy"; exit 1; }
