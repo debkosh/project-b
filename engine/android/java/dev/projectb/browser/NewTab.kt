@@ -156,7 +156,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
         val closedRows = (0 until closed.length()).map { closed.getJSONObject(it) }.filter { seen.add(it.optString("url")) }
         if (closedRows.isNotEmpty()) {
             val box = surfaceBox(palette)
-            val fold = line(palette, null, "Recently closed", closedRows.size.toString(), chevron = true) {
+            val fold = line(palette, null, "Recently closed", closedRows.size.toString(), chevron = true, open = closedOpen) {
                 closedOpen = !closedOpen
                 drawn?.invoke()
             }
@@ -283,9 +283,10 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
             addView(IconView(context, "folder", palette.icon, if (square > 40) 24f else 18f), FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         } else FaviconView(context, palette, square, onBar = true).apply { set(JSONObject().put("url", item.url).put("title", item.name)) }
 
-    // A one-line row of 48dp: a mark, the name, then the end words in --muted, and a chevron.
+    // A one-line row of 48dp: a mark, the name, then the end words in --muted, and a chevron,
+    // which points down on a row whose own rows are open under it.
     private fun line(palette: Palette, site: JSONObject?, name: String, end: String, chevron: Boolean = false,
-                     folder: Boolean = false, onClick: () -> Unit): LinearLayout {
+                     folder: Boolean = false, open: Boolean = false, onClick: () -> Unit): LinearLayout {
         val r = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -302,7 +303,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
         r.addView(label(context, 13f, palette.text).apply { text = name }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         if (end.isNotEmpty()) r.addView(label(context, 13f, palette.muted).apply { text = end; maxWidth = dp(170) },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
-        if (chevron) r.addView(IconView(context, "chevron", palette.muted, 16f), LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginStart = dp(4) })
+        if (chevron) r.addView(IconView(context, "chevron", palette.muted, 16f).apply { if (open) rotation = 90f }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginStart = dp(4) })
         asButton(r, name)
         r.layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48))
         return r
@@ -320,7 +321,8 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
     }
 
     // The Bookmarks heading: the folders down to the one shown, each above it a tap back to it,
-    // in --muted as All is; All opens the bookmark pages.
+    // in --muted as All is, and so is Bookmarks alone, a heading like the others; All opens
+    // the bookmark pages.
     private fun trail(palette: Palette, bookmarks: List<JSONObject>): View {
         val h = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val path = ArrayList<Pair<String, String>>()
@@ -335,7 +337,7 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
         for ((i, f) in path.withIndex()) {
             if (i > 0) crumbs.addView(label(context, 13f, palette.muted).apply { text = " › " })
             val last = i == path.size - 1
-            val c: TextView = label(context, 13f, if (last) palette.text else palette.muted).apply { text = f.second }
+            val c: TextView = label(context, 13f, if (last && i > 0) palette.text else palette.muted).apply { text = f.second }
             if (!last) {
                 c.isClickable = true
                 c.minHeight = dp(48)
