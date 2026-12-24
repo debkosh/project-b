@@ -256,12 +256,12 @@ def extension_checks():
 
     # The store is a page to visit. Its buttons install as the Chrome Web Store's do.
     prompt = install_from_store(app, TEST_ID)
-    check("the install prompt names the extension and its permissions", TEST_NAME in prompt and "tabs" in prompt and "storage" in prompt, prompt)
+    check("the install prompt names the extension and says what it can do", TEST_NAME in prompt and "Read and change what's on every site" in prompt and "storage" not in prompt, prompt)
     check("the test extension installs from the mock store's page", True)
     app.wait(HAS_BUTTON, 10)
     check("and the toolbar has the Extensions button", True)
     prompt = install_from_store(app, UBOL_ID)
-    check("uBlock Origin Lite installs from the mock store's page", "declarativeNetRequest" in prompt, prompt)
+    check("uBlock Origin Lite installs from the mock store's page", "Read and change what's on every site" in prompt, prompt)
 
     open_extension_settings(app)
     check("the extension manager opens from the toolbar's menu", True)
@@ -284,7 +284,7 @@ def extension_checks():
     settings_click(app, "[aria-label='Actions for Scripts alone']")
     settings_click_found(app, "[...document.querySelectorAll('[role=menuitem]')].find(b=>b.textContent.trim()==='Details')")
     said = settings_wait(app, "document.querySelector('.pbx-details')?.innerText")
-    check("the sites an extension's scripts run in are among those it reaches", "https://a.example/*" in said, said)
+    check("the sites an extension's scripts run in are among those it reaches", "Read and change what's on a.example" in said, said)
     remove_in_settings(app, "Scripts alone")
     settings_wait(app, f"!({INSTALLED}).includes('Scripts alone')", 20)
 
@@ -667,7 +667,7 @@ def update_checks():
         app.wait("!!document.querySelector('.pbx-asking')")
         menu_click(app, ".pbx-asking")
         said = answer_prompt(app)
-        check("the question has only what is new", "nativeMessaging" in said and "storage" not in said and "all_urls" not in said, said)
+        check("the question has only what is new", "Talk to other apps on this computer" in said and "every site" not in said, said)
         app.wait("document.querySelectorAll('.pbx-action').length===1", 20)
         check("allowed, it is on again", app.js(HAS_BUTTON))
         last = pages_seen(app)
@@ -875,7 +875,7 @@ def web_store_checks():
     check("the store's banner asking to switch to Chrome is hidden", app.js("!document.querySelector('button[jsname=oGfC5c]')?.checkVisibility()", page=True))
     click_store_button(app, "add")
     prompt = answer_prompt(app)
-    check("Add to Chrome asks through our prompt, with the store's manifest", UBOL_NAME in prompt and "declarativeNetRequest" in prompt, prompt)
+    check("Add to Chrome asks through our prompt, with the store's manifest", UBOL_NAME in prompt and "Read and change what's on every site" in prompt, prompt)
     app.wait(f"!!({store_button('remove')})", 120, page=True)
     check("the package downloads and installs, and the store's page sees it", True)
     check("the store's button then says Remove from Project B", "Remove from Project B" in button_words(app, "remove"), button_words(app, "remove"))
