@@ -4,12 +4,13 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import '@/ui/Dialog.vue';
 import { checkPin, codePath, codeSize, firstControl, trapTab } from '@/ui/passkey.js';
 import { takeKeyboard } from '@/sdk/keyboard.js';
-import { answerPasskey, focusPage } from '@/sdk/vue.js';
+import { answerPasskey, focusPage, vQuestion } from '@/sdk/vue.js';
 
 // One step of a page's passkey request (docs/passkeys.md), as Go words it: the card of a
 // page dialog of kind passkey. Its parent makes a new one for each step, so each starts
 // with empty fields and the keyboard on its first control. The card stays after an
-// answer: Go sends the next step, or takes the dialog away.
+// answer: Go sends the next step, or takes the dialog away. Each takes no press in its first
+// half second (sdk/question.js).
 const props = defineProps({ dialog: Object });
 
 const step = computed(() => props.dialog.passkey);
@@ -44,7 +45,7 @@ function primary() {
 </script>
 
 <template>
-  <div ref="card" class="ui-dialog card" :class="{ wide: step.wide }" role="alertdialog" aria-modal="true" :aria-label="dialog.title" @keydown="trapTab(card, $event)">
+  <div ref="card" v-question="{ key: `${dialog.id}:${step.seq}` }" class="ui-dialog card" :class="{ wide: step.wide }" role="alertdialog" aria-modal="true" :aria-label="dialog.title" @keydown="trapTab(card, $event)">
     <h2 class="ui-dialog-title">{{ dialog.title }}</h2>
     <p v-if="dialog.message" class="words">
       <template v-if="hostAt >= 0">{{ dialog.message.slice(0, hostAt) }}<b>{{ dialog.host }}</b>{{ dialog.message.slice(hostAt + dialog.host.length) }}</template>

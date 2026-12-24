@@ -40,6 +40,12 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     check('comes up with a tab', await until(up, 10000), JSON.stringify(await regions()).slice(0, 600));
 
     const card = ui.getByRole('alertdialog');
+    // A step takes no press in its first half second (sdk/question.js), which a change of its
+    // size starts again a frame later, as fill's of a field that had words under it.
+    const ready = async () => {
+      await settle(page);
+      return until(async () => (await ui.locator('[data-waiting]').count()) === 0);
+    };
     const button = (name) => card.getByRole('button', { name, exact: true });
     const buttons = () => card.locator('.buttons button').allInnerTexts();
     const answers = async () => (await regions()).passkeyAnswers || [];
@@ -84,6 +90,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     check('and the keyboard stays in the field', (await focused()) === 'field PIN');
     await pin.fill('1234');
     check('typing takes the words away', (await card.locator('.text-field-error').count()) === 0);
+    await ready();
     await page.keyboard.press('Enter');
     check('Enter sends the PIN', await until(async () => JSON.stringify(await last()).includes('"action":"pin","text":"1234"')), JSON.stringify(await last()));
 
@@ -91,6 +98,11 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await step('pin', { reason: 'enter', error: 'wrong', attempts: 3, minLength: 4 });
     check('a wrong PIN says so under the field, which is empty again with the keyboard', (await until(async () => (await card.locator('.text-field-error').count()) === 1 && (await card.getByLabel('PIN', { exact: true }).inputValue()) === '')) && (await card.locator('.text-field-error').innerText()) === 'Wrong PIN. 3 tries left.' && (await until(async () => (await focused()) === 'field PIN')), await focused());
     await shoot('pin-wrong');
+    await ready();
+    const sent = (await answers()).length;
+    await page.keyboard.type('4321');
+    await page.keyboard.press('Enter');
+    check('typed fast, with Enter, it is sent, though the words under the field went with the first digit', await until(async () => (await answers()).length === sent + 1 && (await last()).text === '4321'), JSON.stringify(await last()));
 
     // Setting a PIN: two fields, and the two must agree.
     await step('pin', { reason: 'set', error: '', minLength: 4 });
@@ -100,6 +112,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await button('Set PIN').click();
     check('two that differ say so under Confirm PIN, with the keyboard there', (await until(async () => (await card.locator('.text-field-error').count()) === 1)) && (await card.locator('.text-field-error').innerText()) === 'The PINs don\'t match' && (await focused()) === 'field Confirm PIN', await focused());
     await card.getByLabel('Confirm PIN', { exact: true }).fill('123456');
+    await ready();
     await page.keyboard.press('Enter');
     check('two that agree are sent', await until(async () => (await last()).text === '123456'));
     await step('pin', { reason: 'change', error: '', minLength: 4 });
@@ -261,6 +274,10 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await named('Create a passkey');
     const asked = (await checks()).length;
     await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    check('Enter as the card comes up saves nothing', (await card.count()) === 1 && (await checks()).length === asked && (await heard('own')).length === 0);
+    await ready();
+    await page.keyboard.press('Enter');
     check('Enter saves: the card goes while the OS checks the person', (await until(async () => (await card.count()) === 0 && (await checks()).length === asked + 1)) && (await heard('own')).length === 1, JSON.stringify(await checks()));
     check('the OS is asked for this site, by name', JSON.stringify((await checks()).at(-1)) === '{"Reason":"save a passkey for example.com","Title":"Save your passkey","Subtitle":"example.com"}', JSON.stringify((await checks()).at(-1)));
     check('nothing is made until the person is checked', (await heard('made')).length === 0);
@@ -283,6 +300,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await page.mouse.move(1, 1);
     await shoot('own');
     const uses = (await checks()).length;
+    await ready();
     await page.keyboard.press('Enter');
     check('Enter chooses it: the OS checks, and the engine has the signature', await until(async () => (await heard('signed')).length === 1 && (await checks()).length === uses + 1 && (await card.count()) === 0), JSON.stringify(await last()));
     check('the OS is asked to use it', (await checks()).at(-1).Reason === 'use a passkey for example.com');
@@ -351,6 +369,12 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       return r.visible.length === 1 && r.visible[0].tab === r.active && !!r.tabs.find((t) => t.id === r.active)?.title.includes('start.test');
     }, 10000);
     const card = ui.getByRole('alertdialog');
+    // A step takes no press in its first half second (sdk/question.js), which a change of its
+    // size starts again a frame later, as fill's of a field that had words under it.
+    const ready = async () => {
+      await settle(page);
+      return until(async () => (await ui.locator('[data-waiting]').count()) === 0);
+    };
     const named = (title) => until(async () => (await card.count()) === 1 && (await card.getAttribute('aria-label')) === title && (await card.isVisible()));
     const heard = async (action) => ((await regions()).passkeyAnswers || []).filter((a) => a.action === action);
     const checks = async () => ((await regions()).personChecks || []).length;
@@ -366,6 +390,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       check('Save saves the passkey, with nothing asked of the person', await until(async () => (await heard('made')).length === 1 && (await checks()) === 0 && (await card.count()) === 0), await card.innerText().catch(() => ''));
       await fire('passkey', 'get own');
       await named('Sign in to example.com');
+      await ready();
       await page.keyboard.press('Enter');
       check('and a passkey here signs in, with nothing asked', await until(async () => (await heard('signed')).length === 1 && (await checks()) === 0 && (await card.count()) === 0), JSON.stringify((await regions()).passkeyAnswers));
     }

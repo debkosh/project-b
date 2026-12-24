@@ -67,6 +67,8 @@ const named = (stem) => (shell === 'pbshell' ? stem : `${stem}-${shell}`);
   const colours = await key.evaluate((k) => { const probe = document.createElement('i'); probe.style.color = 'var(--accent)'; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove(); return [getComputedStyle(k).color, accent]; });
   check('the key is in the accent colour while its offer waits', colours[0] === colours[1], JSON.stringify(colours));
   check('the panel names the site, the username in its field, the password as dots, and Never for this site, Not now, Save', text === 'Save password? For shop.example Username Password •••••••• Show Never for this site Not now Save', text);
+  // It takes no press in its first half second (sdk/question.js).
+  const ready = () => until(async () => (await w.ui.locator('[data-waiting]').count()) === 0);
   const name = (panel) => panel.getByRole('textbox', { name: 'Username' });
   const field = await name(save).evaluate((i) => ({ value: i.value, spell: i.spellcheck, caps: i.getAttribute('autocapitalize'), correct: i.getAttribute('autocorrect') }));
   check('the username is a field labelled Username, holding what was found, with spellcheck, autocapitalise and autocorrect off', field.value === 'work' && !field.spell && field.caps === 'off' && field.correct === 'off', JSON.stringify(field));
@@ -146,8 +148,12 @@ const named = (stem) => (shell === 'pbshell' ? stem : `${stem}-${shell}`);
   await signIn('third', 'third-one');
   await go('https://shop.example/account?third-again');
   check('and the next sign-in is offered again', await until(() => save.isVisible(), 6000));
+  await w.page.keyboard.press('Enter');
+  await w.page.waitForTimeout(150);
+  check('Enter as the panel comes up saves nothing', await save.isVisible());
   // Enter in the field saves, under the name typed there.
   await name(save).fill('third.person');
+  await ready();
   await name(save).press('Enter');
   check('Enter in the username field saves, and takes the panel and the key away', await until(async () => (await save.count()) === 0 && (await key.count()) === 0));
   await signIn('fourth', 'fourth-one');

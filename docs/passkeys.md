@@ -156,6 +156,9 @@ that only wait (`key`, `touch`, `phone`, `phoneBusy`, `account`) have none, and 
 the right. The way to the other kind of key (Use a phone, Use a security key) is a quiet text
 button on the left. Escape is Cancel.
 
+Each step takes no press in its first half second (`sdk/question.js`, `Wait.kt`), as a site's
+other questions. Escape and the back key work at once.
+
 | Step | Title | Words | Controls |
 |---|---|---|---|
 | `key`, create | Create a passkey | **example.com** wants to save a passkey on your security key. Plug it in and touch it. | Use a phone (when there); Cancel |

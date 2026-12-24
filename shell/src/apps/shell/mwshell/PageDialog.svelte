@@ -1,5 +1,5 @@
 <script>
-  import { answerDialog, answerPasskey, dialogFor, focusPage, send, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { answerDialog, answerPasskey, dialogFor, focusPage, question, send, shell, state as go } from '@/sdk/svelte.svelte.js';
   import { over } from './over.js';
 
   // A page's alert, confirm, prompt, leave-page question or sign-in (docs/daily-driver.md),
@@ -12,6 +12,8 @@
   // A passkey request of ours (docs/passkeys.md) is drawn as any dialog: its step's words and
   // its primary button, which Go takes as the step's own; and for a sign-in the site's
   // passkeys here, a row each, a tap choosing one. Go sends a new step as the same dialog.
+  // Each step takes no press in its first half second (sdk/question.js); a page's own dialog
+  // takes one at once.
   const dialog = $derived(dialogFor(go, go.active));
   let text = $state('');
   let password = $state('');
@@ -52,7 +54,7 @@
 {#if dialog}
   <div class="scrim" use:shell>
     {#key dialog.id}
-      <div class="card" use:over role="alertdialog" aria-modal="true" aria-label={dialog.title}>
+      <div class="card" use:over use:question={dialog.passkey && { key: `${dialog.id}:${dialog.passkey.seq}` }} role="alertdialog" aria-modal="true" aria-label={dialog.title}>
         <h2>{dialog.title}</h2>
         <div class="body">
         {#if dialog.message}

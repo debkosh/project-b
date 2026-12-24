@@ -23,7 +23,7 @@
   }
 </script>
 
-<Sheet label={title} onclose={() => answer('dismiss')}>
+<Sheet label={title} asks={offer.id} onclose={() => answer('dismiss')}>
   <form
     onsubmit={(e) => {
       e.preventDefault();
