@@ -322,6 +322,7 @@ func TestATabMadeToLoadAnAddressHasItBeforeItsLoadStarts(t *testing.T) {
 		"a tab at the end":       func() engine.TabID { return m.Add(1, "", u, true) },
 		"a tab in a tab's group": func() engine.TabID { return m.CreateWith(first, u, true) },
 		"a link":                 func() engine.TabID { return m.OpenIn(u, true) },
+		"a tab in a split":       func() engine.TabID { return m.CreateSplit(first, Right, u, true) },
 	} {
 		told = nil
 		id := open()
