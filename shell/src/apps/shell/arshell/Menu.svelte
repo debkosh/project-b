@@ -6,7 +6,9 @@
   // A menu at a point, over a cover that takes every other press and closes it: {x, y,
   // label, items}, or {anchor, ...} to open under or over an element. Up and Down move,
   // Enter chooses, Escape closes. An item with items of its own shows them in the menu's place,
-  // under a row that goes back, as Escape does then. One with checked, true or false, is on or off. A press on a page goes to the page, not the cover, so the
+  // under a row that goes back, as Escape does then. One with checked, true or false, is on or off, and
+  // one with from, the name of the extension it is from, shows its icon, or its first letter,
+  // at the end. A press on a page goes to the page, not the cover, so the
   // shell losing the keyboard closes it too.
   let { menu } = $props();
   let box = $state();
@@ -70,9 +72,10 @@
       <div class="sep" role="separator"></div>
     {:else}
       {@const key = item.action ? keyLabel(go, item.action) : ''}
-      <button role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} class="item" disabled={item.disabled} aria-disabled={item.disabled ? 'true' : undefined} aria-haspopup={item.items ? 'menu' : undefined} onclick={() => choose(item)}>
+      <button role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} class="item" disabled={item.disabled} aria-disabled={item.disabled ? 'true' : undefined} aria-haspopup={item.items ? 'menu' : undefined} title={item.from} aria-label={item.from && item.from !== item.label ? `${item.label}, ${item.from}` : undefined} onclick={() => choose(item)}>
         {#if item.back}<Icon name="back" size={14} />{/if}
         <span>{item.label}</span>
+        {#if item.icon}<img src={item.icon} alt="" width="16" height="16" />{:else if item.from}<span class="letter" aria-hidden="true">{item.from.slice(0, 1).toUpperCase()}</span>{/if}
         {#if key}<span class="key">{key}</span>{:else if item.items}<Icon name="chevronRight" size={14} />{:else if item.checked}<Icon name="check" size={14} />{/if}
       </button>
     {/if}
@@ -117,7 +120,7 @@
     white-space: nowrap;
   }
 
-  .item span:not(.key) {
+  .item span:not(.key, .letter) {
     flex: 1;
     min-width: 0;
     overflow: hidden;
@@ -133,6 +136,19 @@
   .key {
     color: var(--muted);
     font-size: 12px;
+  }
+
+  .letter {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--accent-fill);
+    color: var(--on-accent);
+    font-size: 10px;
+    font-weight: 600;
   }
 
   .sep {
