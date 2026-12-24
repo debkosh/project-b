@@ -6,12 +6,13 @@ import { vNamesTip } from '@/ui/namesTip.js';
 import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
 import { waiting } from './state.js';
+import SiteMark from './SiteMark.vue';
 
 // A split in the list of tabs (docs/split-view.md): one row, a small drawing of how its pages
 // lie and a part for each. Two keep their names; from three the active one does, or the first,
-// and the rest are icons, icons of them at most, the last then saying how many more. A press on
-// a part shows the split with that page the active one. along is 'y' in the sidebar, 'x' in
-// the strip.
+// and the rest are icons, icons of them at most, the last then saying how many more. A tab with
+// no icon has its site's letter on its tile. A press on a part shows the split with that page
+// the active one. along is 'y' in the sidebar, 'x' in the strip.
 const props = defineProps({ split: Object, tabs: Array, along: String, icons: Number });
 
 const on = computed(() => props.tabs.some((t) => t.id === state.active));
@@ -50,7 +51,7 @@ const activate = (t) => send({ t: 'activateTab', id: t.id });
     >
       <span class="icon">
         <img v-if="p.tab.favicon" :src="p.tab.favicon" alt="" width="16" height="16" />
-        <span v-else-if="!p.named" class="letter" aria-hidden="true">{{ tabLabel(p.tab).slice(0, 1).toUpperCase() }}</span>
+        <SiteMark v-else :url="p.tab.url" :letter="p.tab.url ? '' : tabLabel(p.tab).slice(0, 1).toUpperCase()" :on="p.tab.id === state.active ? 'surface' : 'bar'" />
         <span v-if="waiting(p.tab)" class="waiting" title="Waiting for an answer"></span>
       </span>
       <span v-if="p.named" class="name" :class="{ muted: !p.tab.title }">{{ tabLabel(p.tab) }}</span>
@@ -110,6 +111,11 @@ const activate = (t) => send({ t: 'activateTab', id: t.id });
   padding: 0 4px;
 }
 
+/* From three on, room for 72px of the name after its icon; the icons give way. */
+.split:not(.two) .part.named {
+  min-width: 102px;
+}
+
 .part:hover {
   background: var(--accent-tint);
 }
@@ -140,11 +146,6 @@ const activate = (t) => send({ t: 'activateTab', id: t.id });
   flex: none;
   width: 16px;
   height: 16px;
-}
-
-.letter {
-  color: var(--muted);
-  font-size: calc(12 * var(--capped-rem) / 16);
 }
 
 /* On the icon's corner, as an icon alone has no room beside it. */

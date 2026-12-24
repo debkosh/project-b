@@ -142,7 +142,7 @@ watch(() => view.sidebar, (on) => on && opened.value++);
           :split="r.split"
           :tabs="r.tabs"
           along="y"
-          :icons="r.group ? 3 : 4"
+          :icons="2"
         />
         <div
           v-else

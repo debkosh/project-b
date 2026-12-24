@@ -6,7 +6,8 @@ import { useTints } from '@/ui/useTints.js';
 
 // A bookmark's mark, size pixels square: its open tab's favicon, else its site's letter on
 // its site's tile (tint.js), made for the background it sits on, on: 'surface' or 'bar'.
-const props = defineProps({ url: String, size: { type: Number, default: 16 }, on: { type: String, default: 'surface' } });
+// letter stands in for the site's, for a tab with no address.
+const props = defineProps({ url: String, size: { type: Number, default: 16 }, on: { type: String, default: 'surface' }, letter: String });
 const m = computed(() => mark(props.url));
 const tints = useTints();
 const tile = computed(() => (tints.value, siteTile(props.url, props.on, props.size)));
@@ -27,7 +28,7 @@ const tile = computed(() => (tints.value, siteTile(props.url, props.on, props.si
       fontSize: Math.round(size * 0.55) + 'px',
       borderRadius: (size >= 32 ? 8 : 4) + 'px',
     }"
-    >{{ m.letter }}</span
+    >{{ letter || m.letter }}</span
   >
 </template>
 

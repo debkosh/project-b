@@ -14,8 +14,9 @@
   // one. depth indents it in a folder.
   let { split, tabs, depth = 0 } = $props();
   const on = $derived(tabs.some((t) => t.id === state.active));
-  // The row's own room, less its drawing and a short name, at 26px an icon.
-  const icons = $derived(Math.max(1, Math.floor((g.win.width - 16 - depth * 20 - 32 - 64) / 26)));
+  // The row's own room, less its drawing and 72px of the name after its icon, at 26px an icon;
+  // one icon and how many more at the least.
+  const icons = $derived(Math.max(2, Math.floor((g.sidebarWidth() - 16 - depth * 20 - 32 - 100) / 26)));
   const row = $derived(rowOf(tabs, state.active, icons));
   const panes = $derived(drawing(split.root, 14, 12, 1.5));
   const activate = (t) => send({ t: 'activateTab', id: t.id });
