@@ -9,6 +9,10 @@ export function promptFor(state, tab) {
   return state.permissionPrompts.find((p) => p.tab === tab) || null;
 }
 
+// promptKey tells one question from the next drawn in its place, for question.js: a request
+// that waited behind another, or the OS's refusal after the site's own question.
+export const promptKey = (prompt) => `${prompt.again ? 'again' : prompt.os ? 'os' : 'site'} ${prompt.id}`;
+
 // answerPermission answers a prompt: 'allow', 'once' (offered when prompt.once), 'block',
 // or 'dismiss' when it was closed without an answer. A download asked about again
 // (prompt.again) answers 'open', 'show', 'again' or 'dismiss'.

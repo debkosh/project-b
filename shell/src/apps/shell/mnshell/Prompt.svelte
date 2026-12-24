@@ -1,6 +1,6 @@
 <script>
-  import { activeTab, shell, state } from '@/sdk/svelte.svelte.js';
-  import { againButtons, answerPermission, promptFor, promptQuestion } from '@/sdk/sites.js';
+  import { activeTab, question as asks, shell, state } from '@/sdk/svelte.svelte.js';
+  import { againButtons, answerPermission, promptFor, promptKey, promptQuestion } from '@/sdk/sites.js';
   import { pushEscape } from '@/ui/escape.js';
 
   // A site asking to use its camera, microphone or notifications, in one line under the
@@ -19,7 +19,7 @@
 </script>
 
 {#if prompt}
-  <div class="prompt" use:shell role="dialog" aria-label={question}>
+  <div class="prompt" use:shell use:asks={{ key: promptKey(prompt) }} role="dialog" aria-label={question}>
     <span class="question">{question}</span>
     {#if prompt.again}
       {#each againButtons(prompt) as b, i (b.choice)}

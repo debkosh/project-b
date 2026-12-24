@@ -1,6 +1,6 @@
 <script>
-  import { shell, state as go } from '@/sdk/svelte.svelte.js';
-  import { againButtons, againTitle, answerPermission, osLine, osTitle, permissionAsk, permissionGlyph, permissionHost, promptFor, promptQuestion } from '@/sdk/sites.js';
+  import { question as asks, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { againButtons, againTitle, answerPermission, osLine, osTitle, permissionAsk, permissionGlyph, permissionHost, promptFor, promptKey, promptQuestion } from '@/sdk/sites.js';
   import { pushEscape } from '@/ui/escape.js';
 
   // A site asking to use its camera, microphone or notifications (docs/daily-driver.md), over
@@ -24,7 +24,7 @@
 </script>
 
 {#if prompt}
-  <div class="prompt" use:shell role="dialog" aria-label={question}>
+  <div class="prompt" use:shell use:asks={{ key: promptKey(prompt) }} role="dialog" aria-label={question}>
     <p class="question">
       <svg class="glyph" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         {#if glyph === 'camera'}
