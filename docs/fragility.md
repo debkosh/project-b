@@ -2896,3 +2896,16 @@ the item's partition list before and after the update.
 - **Why it was missed:** our test extension's script is in the top folder, where both are the same,
   and the refusal went to the extension alone.
 - **Guard:** drive_extensions' own_module part sets an icon in each way.
+
+## A harmful extension's question didn't open with the next page, 2026-12-24
+
+- **Seen:** drive_extensions' mark part: off and with the button's dot, but no question on the next
+  page.
+- **Cause:** the good moments were taken from `OnListChanged`, which tells of tabs opening, closing
+  and coming to the front, not of a tab going to another page.
+- **Seam:** Go's own events: one named for the list, used for the page.
+- **Fix:** `OnNavigationFinished` too, for the tab in front, when its navigation is one
+  that started: a move within the page starts none. Its loading state doesn't tell, as Blink
+  shows such a move as a short load.
+- **Why it was missed:** the Go test and the browser's opened a new tab or came back to the window.
+- **Guard:** `TestAHarmfulExtensionIsAskedAboutAtAGoodMoment`, and the mark part.
