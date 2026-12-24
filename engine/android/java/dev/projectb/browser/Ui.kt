@@ -234,6 +234,17 @@ class Over private constructor() {
         if (reads(v)) v.postDelayed({ if (up.lastOrNull() === v) title()?.let { go(it) } }, Motion.ms(v.context) + 100)
     }
 
+    /** v is up in place of old, the same drawn again: the reader goes to at, and then old can go. */
+    fun replaced(old: View, v: View, at: View?, gone: () -> Unit) {
+        up.remove(old)
+        up.add(v)
+        v.post {
+            if (up.lastOrNull() === v) at?.let { go(it) }
+            gone()
+            reach()
+        }
+    }
+
     fun closed(v: View) {
         up.remove(v)
         reach()
@@ -266,17 +277,18 @@ class Over private constructor() {
 
     private fun go(v: View) = v.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
 
-    private fun focused(v: View): View? = when {
-        v.isAccessibilityFocused -> v
-        v is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { focused(v.getChildAt(it)) }
-        else -> null
-    }
-
     companion object {
         private val windows = java.util.WeakHashMap<View, Over>()
 
         /** The window's that v is in. */
         fun of(v: View): Over = windows.getOrPut(v.rootView) { Over() }
+
+        /** What a screen reader is on, in v or v itself, or null. */
+        fun focused(v: View): View? = when {
+            v.isAccessibilityFocused -> v
+            v is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { focused(v.getChildAt(it)) }
+            else -> null
+        }
 
         /** A dialog's title and what it says, as one to hear. */
         fun words(title: String, line: String): String = if (line.isEmpty()) title else title.trimEnd('.') + ". " + line
@@ -321,6 +333,10 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
     var title: View? = null
     private val sheetName = name
     private var over: Over? = null
+    // The same sheet in the colours before, which this one takes the place of.
+    private var before: Sheet? = null
+    /** Holds what drawing it again would lose: a name being typed, or a question or a menu over its panel. */
+    val busy get() = findFocus() is EditText || childCount > 1
 
     init {
         setBackgroundColor(Palette.alpha(palette.bar, 0.7f))
@@ -394,11 +410,43 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
         over = null
     }
 
+    /**
+     * This is old drawn again, and is added over it: it doesn't slide up a second time, nor is
+     * it said again. A screen reader goes to where it was in old, and then old goes.
+     */
+    fun replaces(old: Sheet) {
+        before = old
+        old.background = null
+    }
+
+    // Where in it a screen reader is, as child numbers from the sheet down, or null when it isn't in it.
+    private fun place(): List<Int>? {
+        var v = Over.focused(this) ?: return null
+        val way = ArrayList<Int>()
+        while (v !== this) {
+            val parent = v.parent as ViewGroup
+            way.add(0, parent.indexOfChild(v))
+            v = parent
+        }
+        return way
+    }
+
+    private fun at(place: List<Int>): View? = place.fold<Int, View?>(this) { v, i -> (v as? ViewGroup)?.getChildAt(i) }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        // A question drawn again waits again: it is new under the finger.
         wait?.start()
+        over = Over.of(this)
+        val old = before
+        if (old != null) {
+            before = null
+            val was = old.place()?.let(::at)
+            over?.replaced(old, this, was) { (old.parent as? ViewGroup)?.removeView(old) }
+            return
+        }
         if (title == null) panel.accessibilityPaneTitle = sheetName
-        over = Over.of(this).also { it.opened(this) { title ?: firstControl(content) } }
+        over?.opened(this) { title ?: firstControl(content) }
         if (Motion.ms(context) == 0L) return
         panel.translationY = 10000f
         panel.post {
