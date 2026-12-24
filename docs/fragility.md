@@ -2871,3 +2871,16 @@ the item's partition list before and after the update.
 - **Why it was missed:** the sweep had run only on builds with no DCHECKs, and on the first one with
   them it ended earlier, at `clipboardRead`.
 - **Guard:** the sweep, run on a build with DCHECKs, which is every build but an official one.
+
+## A harmful extension's question didn't open with the next page, 2026-12-24
+
+- **Seen:** drive_extensions' mark part: off and with the button's dot, but no question on the next
+  page.
+- **Cause:** the good moments were taken from `OnListChanged`, which tells of tabs opening, closing
+  and coming to the front, not of a tab going to another page.
+- **Seam:** Go's own events: one named for the list, used for the page.
+- **Fix:** `OnNavigationFinished` too, for the tab in front, when its navigation is one
+  that started: a move within the page starts none. Its loading state doesn't tell, as Blink
+  shows such a move as a short load.
+- **Why it was missed:** the Go test and the browser's opened a new tab or came back to the window.
+- **Guard:** `TestAHarmfulExtensionIsAskedAboutAtAGoodMoment`, and the mark part.
