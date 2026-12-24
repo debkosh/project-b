@@ -32,7 +32,7 @@ func main() {
 			main = h.Light
 		}
 	}
-	out := map[string]any{"frame": both.Light["--accent"], "light": both.Light, "dark": both.Dark, "main": main}
+	out := map[string]any{"light": both.Light, "dark": both.Dark, "main": main}
 	if err := json.NewEncoder(os.Stdout).Encode(out); err != nil {
 		log.Fatal(err)
 	}

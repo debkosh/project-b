@@ -44,10 +44,11 @@ def _tones():
                          capture_output=True, text=True, check=True).stdout
     palette = json.loads(out)
     rgb = lambda h: tuple(int(h.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
-    return rgb(palette["frame"]), rgb(palette["light"]["--bar"]), rgb(palette["light"]["--surface"]), rgb(palette["light"]["--icon"]), rgb(palette["main"])
+    light = palette["light"]
+    return [rgb(light[name]) for name in ("--frame", "--accent", "--bar", "--surface", "--icon")] + [rgb(palette["main"])]
 
 
-FRAME, BAR, WHITE, ICON, MAIN_DOT = _tones()  # --frame, --bar, --surface, --icon (the toolbar's buttons), and Main's dot
+FRAME, ACCENT, BAR, WHITE, ICON, MAIN_DOT = _tones()  # --frame, --accent, --bar, --surface, --icon (the toolbar's buttons), and Main's dot
 # Standard's command box fills the page area with the bar's colour mixed 60% into --surface
 # (shell/src/apps/shell/pbshell/CommandBox.vue), on a new tab. A window opens on a new tab,
 # with this box in the page area; Standard takes New Tab: Cmd+T goes to the window's new tab,
@@ -2349,9 +2350,9 @@ def address():
 
 
 def field_focused():
-    """Whether the address field shows its focus ring, in the frame colour."""
+    """Whether the address field shows its focus ring, in the accent."""
     f = V["field"]
-    return int(near(crop(desk.image(), PX + f[0], PY + f[1], f[2], f[3]), FRAME, 40).sum()) > 300
+    return int(near(crop(desk.image(), PX + f[0], PY + f[1], f[2], f[3]), ACCENT, 40).sum()) > 300
 
 
 def type_address(text):
