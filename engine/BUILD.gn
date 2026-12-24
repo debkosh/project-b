@@ -363,6 +363,7 @@ source_set("browser") {
     "//ui/native_theme",
     "//third_party/blink/public/mojom:mojom_platform",
     "//third_party/inspector_protocol:crdtp",
+    "//ui/accessibility:ax_base",
     "//ui/base",
     "//ui/base/clipboard",
     "//ui/display",

@@ -11,6 +11,7 @@
 #   tools/vm/run.sh <path or URL of a DMG> push       # only a push's notification and a click on it
 #   tools/vm/run.sh <path or URL of a DMG> regions    # only the Show window regions flag
 #   tools/vm/run.sh <path or URL of a DMG> shells     # only the terminal and fox shells
+#   tools/vm/run.sh <path or URL of a DMG> voiceover  # only what VoiceOver finds in the app
 #   PB_VM=<a VM of its own> tools/vm/run.sh <path or URL of a DMG> passkeys # only our own passkeys
 #   PB_VM=<a VM of its own> tools/vm/run.sh <path or URL of a DMG> passwords # only saved passwords
 #   PB_VM=<a VM of its own> PB_UPGRADE_TO=<a later DMG> tools/vm/run.sh <DMG> upgrade # a listed profile's

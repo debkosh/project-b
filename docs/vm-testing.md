@@ -248,6 +248,20 @@ release. Run it with the older release's DMG:
 
     tools/vm/run.sh <DMG of the release to update from> update
 
+### VoiceOver
+
+What a screen reader finds, in Standard and Curve: with VoiceOver off Chromium keeps no
+accessibility tree; turned on with the app open, the shell, a page and a site's question are
+there to find; off again, what it needed is dropped; and the app started with it on has it from
+the start. It is turned on by macOS's own starter, as Cmd+F5 is dropped in a VM where it is
+off, and its welcome is answered. Whether Chromium keeps anything is asked of the app's driver
+(`stats`, "accessibility") before the window is read, as reading it is itself an ask Chromium
+answers. What VoiceOver says is not heard. It is part of a whole run, and alone it is
+
+    tools/vm/run.sh <DMG path or URL> voiceover
+
+Only in a VM: never turn VoiceOver on on a Mac someone uses.
+
 ### The regions flag
 
 The Show window regions flag ([windows.md](windows.md#seeing-the-regions)) gets a run of its

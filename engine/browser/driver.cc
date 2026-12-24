@@ -29,6 +29,7 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
+#include "content/public/browser/browser_accessibility_state.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/common/referrer.h"
 #include "content/public/browser/render_frame_host.h"
@@ -52,6 +53,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkImage.h"
 #include "third_party/skia/include/core/SkRect.h"
+#include "ui/accessibility/ax_mode.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
@@ -233,9 +235,14 @@ void Stats(const std::string& id) {
   Reply(id, base::StringPrintf(
                 "{\"cgoCallNs\":%.1f,\"hookOffNs\":%.1f,\"hookOnNs\":%.1f,"
                 "\"go\":%s,%s,"
-                "\"ignoredStaleBounds\":%zu}",
+                "\"accessibility\":\"%s\",\"ignoredStaleBounds\":%zu}",
                 ns, hook_off_ns, hook_on_ns, go_stats.c_str(),
                 driver::Flags(TheWindow()).c_str(),
+                // What Chromium keeps for a screen reader or another tool, "" for nothing.
+                content::BrowserAccessibilityState::GetInstance()
+                    ->GetAccessibilityMode()
+                    .ToString()
+                    .c_str(),
                 Current()->window->ignored_stale_bounds()));
 }
 
