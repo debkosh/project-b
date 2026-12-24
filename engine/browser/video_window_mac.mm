@@ -4,6 +4,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <optional>
 
@@ -21,6 +22,9 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/accelerated_widget_mac/accelerated_widget_mac.h"
 #include "ui/accelerated_widget_mac/display_ca_layer_tree.h"
+#include "ui/base/cocoa/cursor_utils.h"
+#include "ui/base/cursor/cursor.h"
+#include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
 #include "ui/compositor/compositor.h"
 #include "ui/compositor/layer_surface.h"
 #include "ui/compositor/recyclable_compositor_mac.h"
@@ -39,6 +43,16 @@ namespace {
 constexpr CGFloat kMargin = 16;
 constexpr CGFloat kFirstWidth = 400;
 constexpr CGFloat kMinWidth = 240;
+// Where a press resizes the window: this far in from an edge, and from both edges at a corner.
+constexpr CGFloat kEdge = 6;
+constexpr CGFloat kCorner = 16;
+// The shade behind the controls: light over the whole video, and dark over the rows they are
+// in at the top and bottom, then fading. White under both dark parts comes to #737373, on
+// which white words have 4.7 to 1.
+constexpr CGFloat kShade = 0.12;
+constexpr CGFloat kRowShade = 0.489;
+constexpr CGFloat kRow = 44;
+constexpr CGFloat kFade = 40;
 constexpr CGFloat kButton = 28;
 constexpr CGFloat kBigButton = 48;
 // Under this there is no room for the time played beside mute.
@@ -142,8 +156,9 @@ NSString* Clock(double seconds) {
 - (BOOL)acceptsFirstMouse:(NSEvent*)event {
   return YES;
 }
-- (BOOL)mouseDownCanMoveWindow {
-  return YES;
+// A press where no control is moves the window: the controls' own view passes it here.
+- (void)mouseDown:(NSEvent*)event {
+  [self.window performWindowDragWithEvent:event];
 }
 @end
 
@@ -272,27 +287,152 @@ NSString* Clock(double seconds) {
 }
 @end
 
-// The buttons' own view: a light shade over the video, darker at the top and bottom, where the
-// buttons are, so they show on a bright one.
+// The controls' own view, with their shade.
 @interface PBVideoControls : NSView
 @end
 
-@implementation PBVideoControls
-- (CALayer*)makeBackingLayer {
-  CAGradientLayer* shade = [CAGradientLayer layer];
-  shade.colors = @[
-    (id)[NSColor colorWithWhite:0 alpha:0.58].CGColor,
-    (id)[NSColor colorWithWhite:0 alpha:0.12].CGColor,
-    (id)[NSColor colorWithWhite:0 alpha:0.12].CGColor,
-    (id)[NSColor colorWithWhite:0 alpha:0.5].CGColor
-  ];
-  shade.locations = @[ @0, @0.38, @0.68, @1 ];
-  shade.startPoint = CGPointMake(0.5, 0);
-  shade.endPoint = CGPointMake(0.5, 1);
-  return shade;
+@implementation PBVideoControls {
+  CAGradientLayer* __strong _top;
+  CAGradientLayer* __strong _bottom;
 }
-- (BOOL)mouseDownCanMoveWindow {
+- (instancetype)initWithFrame:(NSRect)frame {
+  if ((self = [super initWithFrame:frame])) {
+    self.wantsLayer = YES;
+    self.layer.backgroundColor = [NSColor colorWithWhite:0 alpha:kShade].CGColor;
+    _bottom = [self rowFrom:0 to:1];
+    _top = [self rowFrom:1 to:0];
+    [self placeRows];
+  }
+  return self;
+}
+// The shade of a row of controls, from its edge of the window, at start, inwards.
+- (CAGradientLayer*)rowFrom:(CGFloat)start to:(CGFloat)end {
+  CAGradientLayer* row = [CAGradientLayer layer];
+  id dark = (id)[NSColor colorWithWhite:0 alpha:kRowShade].CGColor;
+  row.colors = @[ dark, dark, (id)[NSColor colorWithWhite:0 alpha:0].CGColor ];
+  row.locations = @[ @0, @(kRow / (kRow + kFade)), @1 ];
+  row.startPoint = CGPointMake(0.5, start);
+  row.endPoint = CGPointMake(0.5, end);
+  row.zPosition = -1;  // Under the controls.
+  [self.layer addSublayer:row];
+  return row;
+}
+- (void)placeRows {
+  [CATransaction begin];
+  CATransaction.disableActions = YES;
+  const CGFloat height = kRow + kFade;
+  _bottom.frame = CGRectMake(0, 0, NSWidth(self.bounds), height);
+  _top.frame = CGRectMake(0, NSHeight(self.bounds) - height, NSWidth(self.bounds), height);
+  [CATransaction commit];
+}
+- (void)setFrameSize:(NSSize)size {
+  [super setFrameSize:size];
+  [self placeRows];
+}
+- (BOOL)acceptsFirstMouse:(NSEvent*)event {
   return YES;
+}
+@end
+
+// The window's edges, over everything in it: a drag on one resizes the window, keeping the
+// video's shape. A window with no title bar has edges of macOS's a point wide, which nobody
+// hits on purpose. The line to drag wins where the two meet.
+@interface PBVideoEdges : NSView
+@property(nonatomic, weak) NSView* line;
+@end
+
+@implementation PBVideoEdges {
+  NSRect _from;
+  NSPoint _pressed;
+  NSPoint _side;
+}
+@synthesize line = _line;
+// Which sides p is at: x -1 for the left, 1 for the right; y -1 for the bottom, 1 for the top.
+- (NSPoint)sideAt:(NSPoint)p {
+  if (!NSPointInRect(p, self.bounds) ||
+      (!self.line.hidden && NSPointInRect([self convertPoint:p toView:self.line], self.line.bounds))) {
+    return NSZeroPoint;
+  }
+  const CGFloat left = p.x, right = NSWidth(self.bounds) - p.x;
+  const CGFloat bottom = p.y, top = NSHeight(self.bounds) - p.y;
+  const bool corner = std::min(left, right) < kCorner && std::min(bottom, top) < kCorner;
+  const CGFloat reach = corner ? kCorner : kEdge;
+  return NSMakePoint(left < reach ? -1 : right < reach ? 1 : 0,
+                     bottom < reach ? -1 : top < reach ? 1 : 0);
+}
+- (NSView*)hitTest:(NSPoint)point {
+  const NSPoint side = [self sideAt:[self convertPoint:point fromView:self.superview]];
+  return side.x || side.y ? self : nil;
+}
+- (void)updateTrackingAreas {
+  [super updateTrackingAreas];
+  for (NSTrackingArea* area in [self.trackingAreas copy]) {
+    [self removeTrackingArea:area];
+  }
+  [self addTrackingArea:[[NSTrackingArea alloc]
+                            initWithRect:NSZeroRect
+                                 options:NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited |
+                                         NSTrackingCursorUpdate | NSTrackingActiveAlways |
+                                         NSTrackingInVisibleRect
+                                   owner:self
+                                userInfo:nil]];
+}
+- (void)showPointer:(NSEvent*)event {
+  const NSPoint side = [self sideAt:[self convertPoint:event.locationInWindow fromView:nil]];
+  ui::mojom::CursorType type = ui::mojom::CursorType::kPointer;
+  if (side.x && side.y) {
+    type = side.x == side.y ? ui::mojom::CursorType::kNorthEastSouthWestResize
+                            : ui::mojom::CursorType::kNorthWestSouthEastResize;
+  } else if (side.x) {
+    type = ui::mojom::CursorType::kEastWestResize;
+  } else if (side.y) {
+    type = ui::mojom::CursorType::kNorthSouthResize;
+  }
+  [ui::GetNativeCursor(ui::Cursor(type)) set];
+}
+- (void)mouseMoved:(NSEvent*)event {
+  [self showPointer:event];
+}
+- (void)mouseEntered:(NSEvent*)event {
+  [self showPointer:event];
+}
+- (void)cursorUpdate:(NSEvent*)event {
+  [self showPointer:event];
+}
+- (void)mouseExited:(NSEvent*)event {
+  [NSCursor.arrowCursor set];
+}
+- (void)mouseDown:(NSEvent*)event {
+  _from = self.window.frame;
+  _pressed = NSEvent.mouseLocation;
+  _side = [self sideAt:[self convertPoint:event.locationInWindow fromView:nil]];
+}
+- (void)mouseDragged:(NSEvent*)event {
+  const NSPoint now = NSEvent.mouseLocation;
+  const NSSize ratio = self.window.contentAspectRatio;
+  const CGFloat shape = ratio.width > 0 ? ratio.height / ratio.width : 9.0 / 16;
+  const CGFloat wider = _side.x * (now.x - _pressed.x);
+  const CGFloat taller = _side.y * (now.y - _pressed.y) / shape;
+  // At a corner, whichever way the drag went further.
+  const CGFloat more = std::abs(wider) > std::abs(taller) ? wider : taller;
+  const NSSize room = (self.window.screen ?: NSScreen.mainScreen).visibleFrame.size;
+  const CGFloat most = std::max(kMinWidth, std::min(room.width, room.height / shape));
+  const CGFloat width = std::round(std::clamp(NSWidth(_from) + more, kMinWidth, most));
+  NSRect frame = NSMakeRect(NSMinX(_from), NSMinY(_from), width, std::round(width * shape));
+  // The side across from the dragged one stays; with neither dragged, the right and bottom.
+  if (_side.x <= 0) {
+    frame.origin.x = NSMaxX(_from) - NSWidth(frame);
+  }
+  if (_side.y < 0) {
+    frame.origin.y = NSMaxY(_from) - NSHeight(frame);
+  }
+  [self.window setFrame:frame display:YES];
+}
+- (BOOL)acceptsFirstMouse:(NSEvent*)event {
+  return YES;
+}
+- (BOOL)isAccessibilityElement {
+  return NO;
 }
 @end
 
@@ -331,8 +471,7 @@ class VideoWindowMac : public content::VideoOverlayWindow,
       : content::WebContentsObserver(controller->GetWebContents()), controller_(controller) {
     panel_ = [[PBVideoPanel alloc]
         initWithContentRect:NSMakeRect(0, 0, kFirstWidth, kFirstWidth * 9 / 16)
-                  styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskResizable |
-                            NSWindowStyleMaskNonactivatingPanel
+                  styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
                     backing:NSBackingStoreBuffered
                       defer:NO];
     panel_.releasedWhenClosed = NO;
@@ -340,7 +479,6 @@ class VideoWindowMac : public content::VideoOverlayWindow,
     panel_.level = NSFloatingWindowLevel;
     panel_.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
                                 NSWindowCollectionBehaviorFullScreenAuxiliary;
-    panel_.movableByWindowBackground = YES;
     panel_.opaque = NO;
     panel_.backgroundColor = NSColor.clearColor;
     panel_.hasShadow = YES;
@@ -501,7 +639,6 @@ class VideoWindowMac : public content::VideoOverlayWindow,
   void AddButtons() {
     const NSRect all = view_.bounds;
     controls_ = [[PBVideoControls alloc] initWithFrame:all];
-    controls_.wantsLayer = YES;
     controls_.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     controls_.alphaValue = 0;
     [view_ addSubview:controls_];
@@ -515,18 +652,22 @@ class VideoWindowMac : public content::VideoOverlayWindow,
                 NSMakePoint((NSWidth(all) - kBigButton) / 2, (NSHeight(all) - kBigButton) / 2),
                 NSViewMinXMargin | NSViewMaxXMargin | NSViewMinYMargin | NSViewMaxYMargin);
     [play_ setSymbol:@"pause" label:@"Pause"];
-    mute_ = Add(kButton, NSMakePoint(right, 18), NSViewMinXMargin | NSViewMaxYMargin);
+    mute_ = Add(kButton, NSMakePoint(right, 20), NSViewMinXMargin | NSViewMaxYMargin);
     ShowMute();
 
     time_ = [NSTextField labelWithString:@""];
     time_.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightMedium];
     time_.textColor = NSColor.whiteColor;
-    time_.frame = NSMakeRect(10, 24, 160, 16);
+    time_.frame = NSMakeRect(10, 26, 160, 16);
     time_.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin;
     [controls_ addSubview:time_];
-    line_ = [[PBVideoLine alloc] initWithFrame:NSMakeRect(7, 1, NSWidth(all) - 14, 15)];
+    line_ = [[PBVideoLine alloc] initWithFrame:NSMakeRect(7, kEdge, NSWidth(all) - 14, 14)];
     line_.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
     [controls_ addSubview:line_];
+    PBVideoEdges* edges = [[PBVideoEdges alloc] initWithFrame:all];
+    edges.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    edges.line = line_;
+    [view_ addSubview:edges];
     ShowTime();
 
     close_.onPress = ^{

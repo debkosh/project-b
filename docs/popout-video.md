@@ -113,17 +113,19 @@ top frame would pass all of these, so what stops one is to be settled with the r
 The window (`engine/browser/video_window_mac.mm`) is an NSPanel, with the page's video surface
 drawn by a compositor of its own, as content's `unbounded_surface_window_mac.mm` draws one, and
 AppKit controls in the agreed look: the scrim, play on its ringed disc, the time played (none under
-300 wide) and the line to drag, a slider to VoiceOver. A live stream says Live and has no line. It
-compiles against 160; it has not been run.
+300 wide) and the line to drag, a slider to VoiceOver. The shade is dark enough across the
+controls' rows for them to read over a white video, and the window resizes from 6 points inside
+any edge and 16 at a corner (`tools/video_window_test.py`). Its mute is the tab's own. A live stream says
+Live and has no line, and no pause button unless the site handles play and pause, which is
+Chromium's rule. First run in the real app, in a macOS VM, on 2026-12-24.
 
 `main_delegate.cc` turns the feature on. Go decides when a video floats (`core/app/video.go`),
 and calls `set_video_floating`; event 95 says what a tab plays; the pref is `floatVideo`, Settings'
 Float videos, shown on the Mac alone. The shells draw `ui/SoundMark` and `ui/SoundBadge`, on every
 platform (docs/shells.md, rule 39).
 
-To settle from the spike: whether the buttons are AppKit's, or a page of ours over the video.
-A page is one design for the Mac and Linux, in our own tokens, and testable in the mock, but
-costs a renderer while a video floats. Measure that before choosing.
+The controls stay AppKit's: they work, in the agreed look, and a page of ours over the video would
+cost a renderer while one floats.
 
 ## Linux and Android, from reading, not yet tried
 
