@@ -2,11 +2,17 @@
 // where its first tab is in the window's order, holding its tabs in the group's own order.
 // A collapsed group shows only its active tab, if it holds the active one.
 
-import { pinRows } from '@/sdk/vue.js';
+import { pinRows, tabLabel } from '@/sdk/vue.js';
 
 // groupLabel is what a group's header says: its name, or how many tabs it has.
 export function groupLabel(g) {
   return g.name || `${g.tabs.length} ${g.tabs.length === 1 ? 'tab' : 'tabs'}`;
+}
+
+// hiddenTabs is the tabs a collapsed group hides, each {tab, label} for its sound mark: all
+// but the active one, which shows after its header.
+export function hiddenTabs(state, g) {
+  return state.tabs.filter((t) => g.tabs.includes(t.id) && t.id !== state.active).map((tab) => ({ tab, label: tabLabel(tab) }));
 }
 
 // entries turns the window's tabs into what the list draws, in order. First Go's pins

@@ -125,7 +125,7 @@ const { check, fire, regions, settle, until } = lib;
   await field.fill('two.test');
   await field.press('Enter');
   await at('https://two.test');
-  check('both tabs are in the folder', await until(async () => (await ui.locator('.folder ~ [role=tab]').count()) >= 2));
+  check('both tabs are in the folder', await until(async () => (await ui.locator('.folded ~ [role=tab]').count()) >= 2));
   await ui.locator('.folder').click();
   check('a closed folder still shows its active tab', await until(async () => (await tab(t4).isVisible()) && !(await tab(t3).isVisible())));
   await ui.locator('.folder').click();
