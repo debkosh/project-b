@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -79,6 +80,9 @@ class Extensions : public extensions::ExtensionRegistryObserver,
       const std::string& id,
       const std::optional<extensions::CrxInstallError>& error);
   void LoadUnpacked(const base::FilePath& dir);
+  // An extension's background threw as it was registered, which each load of the extension
+  // does again: it answers nothing until a load where it doesn't.
+  void OnBackgroundFailed(const std::string& id);
   void Uninstall(const std::string& id);
   // Turning on one whose update wants more than the user agreed to asks first.
   void SetEnabled(const std::string& id, bool on);
@@ -220,6 +224,8 @@ class Extensions : public extensions::ExtensionRegistryObserver,
   std::unique_ptr<extensions::InstallVerifier> install_verifier_;
   std::unique_ptr<extensions::SharedModuleService> shared_modules_;
   std::map<std::string, Icons> icons_;
+  // The loaded extensions whose background couldn't start.
+  std::set<std::string> failed_;
   // The prompts Go hasn't answered yet.
   std::map<int64_t, base::OnceCallback<void(bool)>> prompts_;
   int64_t next_prompt_ = 1;

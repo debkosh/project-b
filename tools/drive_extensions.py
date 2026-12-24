@@ -635,6 +635,12 @@ def extension_quit_checks():
     app.cmd("choose", folder)
     settings_click(app, ".pbx-heading .text-button")
     settings_wait(app, f"({INSTALLED}).includes('Never starts')", 30)
+    line = "document.querySelector('.pbx-extension[aria-label=\"Never starts\"] .pbx-line').textContent"
+    try:
+        said = settings_wait(app, f"{line}.includes(\"Doesn't fully work in Project B yet\")", 30)
+    except TimeoutError:
+        said = False
+    check("Settings says an extension whose background can't start doesn't fully work", bool(said), settings(app, line))
     close_settings(app)
     visit(app, PAGE + "plain")
     app.wait("document.documentElement.dataset.pbNeverStarts==='asked'", 30, page=True)
@@ -643,10 +649,17 @@ def extension_quit_checks():
     time.sleep(1)
     app.close()
     check("the app quits cleanly while a message waits for an extension that never started", app.proc.returncode == 0, f"exit {app.proc.returncode}")
+    with open(os.path.join(folder, "background.js"), "w") as f:
+        f.write("chrome.runtime.onConnect.addListener(() => {});\n")
     app = App(profile)
     visit(app, PAGE + "plain")
     kept = app.js("document.cookie", page=True)
     check("and a cookie set just before the quit is there at the next start", "kept=yes" in kept, kept)
+    # Its background starts now, and the page above opened a port to it.
+    open_extension_settings(app)
+    settings_wait(app, f"({INSTALLED}).includes('Never starts')", 30)
+    time.sleep(2)  # As long as a failed start had to be told.
+    check("and one whose background starts has its usual row", "fully work" not in settings(app, line), settings(app, line))
     app.close()
 
 

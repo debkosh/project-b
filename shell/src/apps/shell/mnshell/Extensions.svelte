@@ -1,5 +1,5 @@
 <script>
-  import { allowExtension, answerExtensionPrompt, dismissExtensionPrompt, dismissRefused, manageExtensions, pinExtension, pressExtension, takeKeyboard } from '@/sdk/extensions.js';
+  import { allowExtension, answerExtensionPrompt, dismissExtensionPrompt, dismissPartly, dismissRefused, isTyping, manageExtensions, partlyDetails, pinExtension, pressExtension, takeKeyboard } from '@/sdk/extensions.js';
   import { focusPage, shell } from '@/sdk/svelte.svelte.js';
   import CanWords from '@/ui/CanWords.svelte';
 
@@ -42,6 +42,18 @@
   function modal(dialog) {
     dialog.showModal();
     takeKeyboard(dialog.querySelector('.answers button'));
+    return { destroy: focusPage };
+  }
+
+  // The word on one just added that doesn't fully work: its OK has the keyboard. Not to someone
+  // typing, as Settings' row says it too.
+  function word(dialog) {
+    if (isTyping()) {
+      dismissPartly();
+      return;
+    }
+    dialog.showModal();
+    takeKeyboard(dialog.querySelector('.primary'));
     return { destroy: focusPage };
   }
 
@@ -139,6 +151,18 @@
       <p>{r.why}</p>
       <div class="answers">
         <button class="words primary" onclick={dismissRefused}>OK</button>
+      </div>
+    </dialog>
+  </div>
+{:else if extensions?.partly}
+  {@const p = extensions.partly}
+  <div class="pbx-cover" use:shell>
+    <dialog class="pbx-prompt" use:word oncancel={(e) => { e.preventDefault(); dismissPartly(); }} aria-label={`Added ${p.name}`}>
+      <h2>Added "{p.name}"</h2>
+      <p>It doesn't fully work in Project B yet.</p>
+      <div class="answers">
+        <button class="words" onclick={() => partlyDetails(p.id)}>Details</button>
+        <button class="words primary" onclick={dismissPartly}>OK</button>
       </div>
     </dialog>
   </div>

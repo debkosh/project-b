@@ -46,3 +46,12 @@ export function takeKeyboard(answer) {
 
 // dismissRefused closes the word on an install a store's page began that failed.
 export const dismissRefused = () => send({ t: 'extensionDismissRefused' });
+
+// isTyping is whether a field of the shell's has the keyboard, which a word nobody asked for
+// doesn't take from it.
+export const isTyping = () => document.hasFocus() && !!document.activeElement?.matches('input, textarea, [contenteditable]');
+
+// dismissPartly closes the word on an extension just added that doesn't fully work, and
+// partlyDetails opens Settings at its row, its details open.
+export const dismissPartly = () => send({ t: 'extensionDismissPartly' });
+export const partlyDetails = (id) => send({ t: 'extensionDetails', extension: id });

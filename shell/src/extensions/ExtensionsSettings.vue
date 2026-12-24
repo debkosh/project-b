@@ -6,7 +6,7 @@ import RowMenu from '@/ui/RowMenu.vue';
 import { pushEscape } from '@/ui/escape.js';
 import CanWords from './CanWords.vue';
 import ExtensionIcon from './ExtensionIcon.vue';
-import { extensions } from './state.js';
+import { details, extensions } from './state.js';
 
 // The extension manager: what is installed, the ways to add one from this machine, and the
 // way to the store. Go owns all of it; the page shows it and sends the user's changes back. A
@@ -23,6 +23,19 @@ watch(open, (id) => {
   popDetails = id ? pushEscape(() => (open.value = '')) : null;
 });
 onUnmounted(() => popDetails?.());
+
+// The shell's word on one just added that doesn't fully work leads to its details.
+watch(
+  details,
+  async (id) => {
+    if (!id) return;
+    details.value = '';
+    open.value = id;
+    await nextTick();
+    list.value?.querySelector('.pbx-details')?.scrollIntoView({ block: 'nearest' });
+  },
+  { immediate: true },
+);
 
 // Each row's menu, by extension, so a right-click on the row opens it.
 const menus = {};
@@ -94,6 +107,11 @@ function remove() {
             <span class="label">
               <span class="pbx-name" :title="e.name">{{ e.name }}</span>
               <span v-if="e.asks?.length" class="secondary pbx-line">Off: its update asks for more permissions</span>
+              <span v-else-if="e.failed" class="secondary pbx-line pbx-partly">
+                {{ e.version }} ·
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5" /><path d="M8 4.75v3.75M8 11.25v.01" /></svg>
+                Doesn't fully work in Project B yet
+              </span>
               <span v-else class="secondary pbx-line" :title="e.description">{{ e.version }}<template v-if="e.description"> · {{ e.description }}</template></span>
             </span>
             <input
@@ -108,6 +126,10 @@ function remove() {
             <RowMenu :ref="(m) => (menus[e.id] = m)" :label="`Actions for ${e.name}`" :items="items(e)" />
           </div>
           <dl v-if="open === e.id" class="pbx-details" :aria-label="`Details of ${e.name}`">
+            <template v-if="e.failed">
+              <dt>Problem</dt>
+              <dd>Part of it couldn't start. It probably needs something Project B doesn't have yet, so some or all of it won't work. An update may fix that.</dd>
+            </template>
             <dt>ID</dt>
             <dd>{{ e.id }}</dd>
             <dt>Version</dt>
@@ -185,6 +207,15 @@ function remove() {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* The words in the text's own ink: nothing here is the person's to mend. */
+.pbx-partly {
+  color: var(--text);
+}
+
+.pbx-partly svg {
+  vertical-align: -2px;
 }
 
 /* A switched-off extension's icon and name fade, as its button does on the toolbar. */

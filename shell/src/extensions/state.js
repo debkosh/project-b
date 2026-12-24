@@ -6,7 +6,11 @@ import { ref } from 'vue';
 
 export const extensions = ref(null);
 
+// The extension whose details the shell asked for, until its row has opened them.
+export const details = ref('');
+
 // extensionsMessage takes what a page's message has about extensions.
 export function extensionsMessage(m) {
+  if (m.t === 'extensionDetails') details.value = m.extension;
   if (m.t === 'snapshot' || m.t === 'extensions') extensions.value = m.extensions;
 }

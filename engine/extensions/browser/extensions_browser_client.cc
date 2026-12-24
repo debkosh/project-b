@@ -18,6 +18,7 @@
 #include "extensions/browser/api/runtime/runtime_api_delegate.h"
 #include "extensions/browser/crx_installer.h"
 #include "extensions/browser/event_router.h"
+#include "extensions/browser/extension_error.h"
 #include "extensions/browser/extension_host_delegate.h"
 #include "extensions/browser/extension_install_prompt_client.h"
 #include "extensions/browser/extension_management_client.h"
@@ -34,6 +35,7 @@
 #include "extensions/browser/webstore_installer.h"
 #include "extensions/common/api/runtime.h"
 #include "extensions/common/features/feature_channel.h"
+#include "extensions/common/manifest_constants.h"
 #include "extensions/common/manifest_handlers/options_page_info.h"
 #include "extensions/common/url_pattern_set.h"
 #include "net/http/http_response_headers.h"
@@ -516,6 +518,22 @@ bool ExtensionsBrowserClient::IsBackgroundUpdateAllowed() {
 bool ExtensionsBrowserClient::IsMinBrowserVersionSupported(
     const std::string& min_version) {
   return true;
+}
+
+// Logged, as //extensions does by itself. The one about the manifest's background is a
+// service worker that couldn't be registered, once //extensions has given up trying.
+void ExtensionsBrowserClient::ReportError(
+    content::BrowserContext* context,
+    std::unique_ptr<extensions::ExtensionError> error) {
+  const bool background =
+      error->type() == extensions::ExtensionError::Type::kManifestError &&
+      static_cast<extensions::ManifestError*>(error.get())->manifest_key() ==
+          extensions::manifest_keys::kBackground;
+  const std::string id = error->extension_id();
+  extensions::ExtensionsBrowserClient::ReportError(context, std::move(error));
+  if (background) {
+    Extensions::Get()->OnBackgroundFailed(id);
+  }
 }
 
 void ExtensionsBrowserClient::CreateExtensionWebContentsObserver(

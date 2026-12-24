@@ -4,6 +4,7 @@ import { allowExtension, manageExtensions, pinExtension, pressExtension } from '
 import ExtensionIcon from './ExtensionIcon.vue';
 import InstallPrompt from './InstallPrompt.vue';
 import PinIcon from './PinIcon.vue';
+import PartlyNotice from './PartlyNotice.vue';
 import RefusedNotice from './RefusedNotice.vue';
 
 // The toolbar's extensions, as Chrome has them: a button for each pinned one, then the
@@ -144,6 +145,9 @@ watch(menu, (on) => {
   </div>
   <div v-else-if="extensions?.refused" v-shell class="pbx-cover">
     <RefusedNotice :refused="extensions.refused" :focus-page="focusPage" />
+  </div>
+  <div v-else-if="extensions?.partly" v-shell class="pbx-cover">
+    <PartlyNotice :partly="extensions.partly" :focus-page="focusPage" />
   </div>
 </template>
 
