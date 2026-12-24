@@ -202,16 +202,16 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
     }
   }
 
-  // The activity goes, and calls no more.
+  // The activity goes, and calls no more. The window first: closing the app's own video frees it.
   void Detach() {
+    if (window_) {
+      window_->RemoveObserver(this);
+      window_ = nullptr;
+    }
     if (activity_) {
       ScopedJavaLocalRef<jobject> activity(activity_);
       activity_.Reset();
       Java_FloatingVideo_close(AttachCurrentThread(), activity);
-    }
-    if (window_) {
-      window_->RemoveObserver(this);
-      window_ = nullptr;
     }
   }
 
