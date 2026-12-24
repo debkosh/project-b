@@ -75,7 +75,7 @@ It says less than Arc's own files, so it is for someone who no longer has those:
 
 - Favorites, pinned tabs in no folder and open tabs are one list. They all come as pinned
   tabs, before the folders.
-- It has no titles, so a pin is named by its address, and by its page while that is open.
+- It has no titles, so a pin is named by its address until its page is first opened.
 - It has no colours, so each Space takes the next of ours. It doesn't say which Spaces shared
   an Arc profile, so each has its own sign-ins.
 - A Space is known again by its name in the file.

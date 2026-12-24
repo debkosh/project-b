@@ -227,7 +227,9 @@ and built in its simplest form; what goes further is listed at the end.
 - **A pin is a saved place in a workspace,** kept by Go for the profile in its own file,
   `pins.json` beside `workspaces.json` (`core/pins`): `[{id, workspace, url, title,
   favicon}]`, in the order pinned, a new pin after the others of its workspace, with the
-  title and icon its tab had then. Pins survive a restart; tabs don't, so after one a pin
+  title and icon its tab had then. A pin keeps its page's title when its tab closes: one with
+  none, as an import's, takes it as its page first shows, any other as its tab closes. Only
+  the pin's own address counts, so no sign-in page names it, and a name the person gave stays. Pins survive a restart; tabs don't, so after one a pin
   has no tab until it is opened.
 - **A tab open for a pin carries its id,** `pin`, and a window has one tab for a pin at most
   (`tabs.Tab.Pin`). Go keeps a window's pinned tabs first in its order, in the pins' order,
@@ -267,7 +269,7 @@ and built in its simplest form; what goes further is listed at the end.
 
 Later steps, not built:
 - Dragging pins and folders in a shell's list; Go has the move (`movePin`).
-- A pin that follows its tab: its title and icon are its tab's when it was pinned, and a
+- A pin that follows its tab: its icon is its tab's when it was pinned, and a
   pinned tab that goes elsewhere stays bound, the pin keeping its address.
 - Extensions see `pinned: false` on every tab; `chrome.tabs` could report and set it from
   the pins.
