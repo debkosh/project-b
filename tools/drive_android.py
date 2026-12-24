@@ -6385,6 +6385,11 @@ def video_as_the_app_is_left():
     check("its Pause button is there, by its name", pressed is not None, place)
     if pressed is not None:
         served.clear()
+        # Finding it takes longer than the buttons stay, and a tap in the middle of the window
+        # while they show is Expand: gone first, then shown again and pressed at once.
+        time.sleep(4)
+        tap(((l + r) // 2, (t + b) // 2))
+        time.sleep(0.7)
         tap(pressed)
         check("and pauses it", asked("/film-pause"), served[-3:])
     back()
