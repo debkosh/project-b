@@ -89,6 +89,25 @@ guide has the rules every feature follows.
   only the site's name" to show the host alone on every shell. 2026-12-07: "yes whole and an
   option to show only the domain"; the look, ux.
 
+## Completing an address
+
+- **What is typed completes to an address** visited before, the rest of it shown after the
+  caret as if selected, and Enter goes there
+  ([daily-driver.md](daily-driver.md#what-the-address-field-suggests-and-when)). In the web
+  shells the rest is in the field, selected.
+- **Native Mobile draws the rest, and never puts it in the field.** A phone's keyboard keeps
+  the word it composes as its own, so web Mobile completes nothing while one does, which on
+  Android 14 and before is every word; and Android 17's edits a completion it finds in the
+  field, which has cost letters ([fragility.md](fragility.md)). Drawn, the keyboard has
+  nothing to fight, and it works on every Android. Don't make it the field's text to match web.
+- So in native Mobile: the drawn part is in --text on --accent-soft, and gives way at the
+  field's edge, what is typed and the caret staying in view. A tap on it takes it, the caret at
+  its end. With the caret elsewhere or text selected, nothing is drawn. Copy and Cut take what
+  was typed. TalkBack hears the whole address.
+- **Backspace there takes the last letter too, and declines that address** until the field is
+  emptied or left, so "exam" can be searched for with example.com visited. While an address
+  completes, the search is the second row, a tap away. ux, 2026-12-24.
+
 ## Panels, sheets and confirming
 
 - **A panel from a button in the address field** (the star's, the key's) hangs from that
