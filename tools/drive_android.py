@@ -472,6 +472,15 @@ PAGES["/create-account"] = ("<title>Create an account</title><style>input{displa
 
 # A page's camera (docs/media-permissions.md): a tap asks for it, and the page tells the server
 # how it ended, the stream's track or the error's name.
+# Asks for the camera at the first touch, before the finger is up, as a page that wants the
+# second tap to land on Allow would (question_wait).
+PAGES["/quick"] = ("<title>Quick</title><body style='margin:0;height:100vh'>press<script>"
+                   "let asked; addEventListener('pointerdown', () => { if (asked) return; asked = 1; fetch('/said?quick=asked');"
+                   "navigator.mediaDevices.getUserMedia({video: true}).then("
+                   "(s) => { s.getTracks().forEach((t) => t.stop()); return 'ok'; }, (e) => e.name)"
+                   ".then((v) => fetch('/said?quick=' + encodeURIComponent(v))); });</script>")
+
+
 PAGES["/camera"] = ("<title>Camera</title><button id=c style='position:fixed;inset:0;width:100%;height:100%;font-size:40px'>camera</button><script>"
                     "c.onclick = () => navigator.mediaDevices.getUserMedia({video: true}).then("
                     "(s) => { s.getTracks().forEach((t) => t.stop()); return 'ok'; }, (e) => e.name)"
@@ -713,6 +722,19 @@ def middle(node):
 
 def tap(point):
     adb("shell", "input", "tap", str(point[0]), str(point[1]))
+
+
+# A question's answers take no press in its first half second, once its sheet has slid up
+# (sdk/question.js, Wait.kt).
+QUESTION_WAIT = 0.5
+
+
+def answer(node):
+    """Taps an answer of a question, as someone who has read it does: when it takes presses. The
+    node shows once the sheet is at rest or nearly, so the wait is counted from now, the last of
+    the slide on top."""
+    time.sleep(QUESTION_WAIT + 0.4)
+    tap(middle(node))
 
 
 def finger(point, ms=150):
@@ -1433,7 +1455,7 @@ def again_if_asked():
     copy always counts as still there."""
     node = named("shell", "Download again")
     if node is not None:
-        tap(middle(node))
+        answer(node)
     return None
 
 
@@ -2088,7 +2110,7 @@ def page_downloads_ask():
                   asks is not None and not has(two), asked())
             shot("28-downloads-ask-" + shell)
             if asks is not None:
-                tap(middle(see_named("shell", "Allow")))
+                answer(see_named("shell", "Allow"))
             second = until(lambda: has(two) or None, 20)
             check(shell + ": Allow lets it go, and the sheet goes",
                   second is not None and until(lambda: find("shell", text=lambda t: "wants to download several files" in (t or "")) is None, 10) is not None, asked())
@@ -2136,7 +2158,7 @@ def download_again():
             check(shell + ": and saves nothing while it asks", len(copies()) == 1, copies())
             shot("29-download-again-" + shell)
             if asks is not None:
-                tap(middle(see_named("shell", "Download again")))
+                answer(see_named("shell", "Download again"))
             check(shell + ": Download again saves a second copy, and the sheet goes",
                   until(lambda: len(copies()) == 2 or None, 20) is not None and
                   until(lambda: find("shell", text=lambda t: title in (t or "")) is None, 10) is not None, copies())
@@ -2387,7 +2409,7 @@ def downloads():
         question = until(lambda: find("shell", text=lambda t: title in (t or "")) or find("shell", label=lambda t: title in (t or "")), 20)
         check("the same address again asks first", question is not None)
         if question is not None:
-            tap(middle(see_named("shell", "Download again")))
+            answer(see_named("shell", "Download again"))
         stored = until(lambda: again in adb("shell", "ls", "/sdcard/Download/"), 20)
         check("the same name again reaches the phone's Downloads as name (1), and the app keeps running",
               stored is not None and alive(), adb("shell", "ls", "/sdcard/Download/")[-200:])
@@ -2440,7 +2462,7 @@ def page_camera():
     shot("50-camera-site")
     if site is None:
         return
-    tap(middle(site))
+    answer(site)
     allow_ids = ["com.android.permissioncontroller:id/permission_allow_foreground_only_button",
                  "com.android.permissioncontroller:id/permission_allow_button"]
     question = until(lambda: next((n for n in (system_node(**{"resource-id": i}) for i in allow_ids) if n is not None), None), 15)
@@ -2466,7 +2488,7 @@ def page_camera():
               said is not None and find("shell", text="Open settings") is not None and find("shell", text="Not now") is not None)
         shot("52-camera-refused")
         if said is not None:
-            tap(middle(find("shell", text="Not now")))
+            answer(find("shell", text="Not now"))
         check("and Not now denies the page", asked("/said?camera=NotAllowedError", 15), str(served[-5:]))
     except TimeoutError:
         stopped_here("page_camera")
@@ -2601,7 +2623,7 @@ def pushes():
         tap(middle(screen_parts().get("page")))
         site = until(lambda: find("shell", text="Allow"), 15)
         if site is not None:
-            tap(middle(site))
+            answer(site)
         question = until(lambda: system_node(**{"resource-id": "com.android.permissioncontroller:id/permission_allow_button"}), 15)
         if question is not None:
             tap(middle(question))
@@ -2762,7 +2784,7 @@ def page_notifications():
         shot("53-alerts-site")
         if site is None:
             return
-        tap(middle(site))
+        answer(site)
         if asks:
             question = until(lambda: system_node(**{"resource-id": "com.android.permissioncontroller:id/permission_allow_button"}), 15)
             check("allowed there, Android asks for the app's own notifications", question is not None, in_front_now())
@@ -2801,7 +2823,7 @@ def page_notifications():
               said is not None and find("shell", text="Open settings") is not None and find("shell", text="Not now") is not None)
         shot("56-alerts-refused")
         if said is not None:
-            tap(middle(find("shell", text="Not now")))
+            answer(find("shell", text="Not now"))
         check("and Not now denies the page", asked("/said?alerts=denied", 15), str(served[-5:]))
     except TimeoutError:
         stopped_here("page_notifications")
@@ -2813,6 +2835,88 @@ def page_notifications():
         kept = profile_json("sites.json")
         if kept.pop("http://" + BASE, None) is not None:
             profile_file("sites.json", kept)
+
+
+def question_wait():
+    """A double tap on a page that asks at its first touch doesn't answer the question that comes
+    up under the finger, in web Mobile, which asks for the camera (sdk/question.js): two taps at
+    one place, where Always allow comes up, from a double tap's gap to half a second apart, and
+    three in a row; then a calm tap answers, every time. Before it had its half second, 11 of 14
+    gave the site the camera."""
+    rounds = int(os.environ.get("QUESTION_ROUNDS", "1"))
+    for shell in ("mwshell",):
+        adb("shell", "pm", "grant", PACKAGE, "android.permission.CAMERA")
+        # Once revoked, as page_camera does, Android 10 leaves this at ignore after the grant,
+        # and refuses the camera itself.
+        adb("shell", "cmd", "appops", "set", "--uid", PACKAGE, "CAMERA", "foreground")
+        kept = profile_json("sites.json")
+        if kept.pop("http://" + BASE, None) is not None:
+            profile_file("sites.json", kept)
+        use_shell(shell)
+        try:
+            launch()
+
+            def page():
+                """The page, loaded anew, so its first touch asks."""
+                go(BASE + "/quick")
+                see("page", text="press")
+                time.sleep(1.5)
+                del served[:]
+
+            page()
+            left, top, right, _ = box(screen_parts()["page"])
+            tap(((left + right) // 2, top + 200))
+            place = middle(see_named("shell", "Always allow"))
+            key(4)
+            until(lambda: named("shell", "Always allow") is None)
+            gone, slow, gaps = [], [], (0, 0.05, 0.1, 0.1, 0.15, 0.15, 0.2, 0.2, 0.25, 0.25, 0.3, 0.3, 0.35, 0.35)
+            tries = (gaps + ("three",)) * rounds
+            for n, gap in enumerate(tries):
+                page()
+                one = "input tap %d %d; date +%%s%%N; " % place
+                ends = adb("shell", one + "sleep 0.1; " + one + "sleep 0.2; " + one if gap == "three" else one + "sleep %s; " % gap + one).split()
+                # How far apart they really were: starting input takes a while of its own, and
+                # took a 0.45 s gap to 645 ms on Android 10, which is no double tap.
+                apart = max((int(b) - int(a)) // 1000000 for a, b in zip(ends, ends[1:]))
+                time.sleep(1.5)
+                said = [p for p in served if p.startswith("/said?quick=") and p != "/said?quick=asked"]
+                up = named("shell", "Always allow") is not None
+                answered = said or "/said?quick=asked" not in served or not up
+                if apart > 500:
+                    slow.append((apart, bool(answered)))
+                elif answered:
+                    gone.append((gap, apart, served[:]))
+                    shot("55-question-wait-%s-%d" % (shell, n))
+                # With no question, Back would close the tab, and the app with it.
+                if up:
+                    key(4)
+                    until(lambda: named("shell", "Always allow") is None)
+                else:
+                    # Always allow is kept, and the site wouldn't ask again.
+                    adb("shell", "am", "force-stop", PACKAGE)
+                    kept = profile_json("sites.json")
+                    kept.pop("http://" + BASE, None)
+                    profile_file("sites.json", kept)
+                    launch()
+            judged = len(tries) - len(slow)
+            check("%s: %d double or triple taps, half a second apart at most, on a page that asks at the first touch leave the question unanswered" % (shell, judged),
+                  not gone and judged >= len(tries) * 2 // 3, "answered %s; too slow to be one, in ms, and whether it answered: %s" % (gone, slow))
+            missed = []
+            for n in range(3):
+                # Allowed this time lasts while the app runs: each starts it anew.
+                launch()
+                page()
+                tap(place)
+                answer(see_named("shell", "Allow this time"))
+                if not asked("/said?quick=ok", 8):
+                    missed.append((n, served[:]))
+            check(shell + ": a calm tap on an answer works the first time, 3 of 3", not missed, missed)
+        except TimeoutError:
+            stopped_here("question_wait", "question_wait-" + shell)
+            raise
+        finally:
+            use_shell("")
+            adb("shell", "pm", "revoke", PACKAGE, "android.permission.CAMERA")
 
 
 def settings_back():
@@ -3027,7 +3131,7 @@ def groups_in_the_shade():
         tap(middle(screen_parts().get("page")))
         allow = until(lambda: find("shell", text="Allow"), 15)
         if allow is not None:
-            tap(middle(allow))
+            answer(allow)
         check("a site shows two notifications", asked("/said?alerts=shown", 20), str(served[-5:]))
         swipe_away()
         check("swiped away, the app has ended", until(lambda: not adb("shell", "pidof", PACKAGE).strip(), 30) is not None)
@@ -5465,7 +5569,7 @@ def local_network_sheets(open_page, asking, reached, words, theme):
             check(shell + ": its buttons are Block and Allow, with no Allow this time",
                   named("shell", "Block") is not None and named("shell", "Allow") is not None and named("shell", "Allow this time") is None, shown_words("shell")[:300])
             if ask is not None:
-                tap(middle(see_named("shell", "Allow")))
+                answer(see_named("shell", "Allow"))
             check(shell + ": Allow lets the fetch through, and the sheet goes",
                   until(lambda: reached(host, tag), 20) and until(lambda: asking() is None, 10), str(served[-5:]))
             again = tag + "-again"
@@ -5494,7 +5598,7 @@ def local_network_sheets(open_page, asking, reached, words, theme):
             ask = until(asking, 30)
             shot("lna-ask-dark-" + shell)
             if ask is not None:
-                tap(middle(see_named("shell", "Block")))
+                answer(see_named("shell", "Block"))
             time.sleep(3)
             check(shell + ": in dark, another site asks, and Block keeps the fetch out",
                   ask is not None and not reached(host, tag) and asking() is None, "the shell says %s" % shown_words("shell")[:300])
@@ -6838,7 +6942,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, page_camera, question_wait, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
