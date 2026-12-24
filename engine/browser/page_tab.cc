@@ -994,6 +994,26 @@ void PageTab::ActivateContents(content::WebContents* contents) {
   WebContentsDelegateHooks::ActivateContents(contents);
 }
 
+// One video floats at a time, as in Chrome: another's takes its place.
+content::PictureInPictureResult PageTab::EnterPictureInPicture(
+    content::WebContents* web_contents) {
+#if BUILDFLAG(IS_MAC)
+  for (const auto& [id, other] : Engine::Get()->tabs()) {
+    if (id != id_) {
+      other->ReturnVideo();
+    }
+  }
+  return content::PictureInPictureResult::kSuccess;
+#else
+  return WebContentsDelegateHooks::EnterPictureInPicture(web_contents);
+#endif
+}
+
+void PageTab::ExitPictureInPicture() {
+  ReturnVideo();
+  WebContentsDelegateHooks::ExitPictureInPicture();
+}
+
 void PageTab::FloatVideo() {
   // A site's own handler for this answers first, else content asks the page's one video
   // (BrowserInitiatedAutomaticPictureInPicture). Go said the tab plays, unmuted; it is asked
