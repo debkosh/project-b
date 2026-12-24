@@ -241,10 +241,16 @@ const sectionList = () => [
     label: shown('extensions') ? 'Extensions' : 'Sparks',
     icon: 'extensions',
     cards: ['extensions', 'sparks'],
-    // A line under every section's name, as the others have: how many sparks are on.
-    summary: () => lists.sparks.summary() || 'None yet',
+    // A line under every section's name, as the others have: how many are on, sparks named
+    // apart from extensions where there are both.
+    summary: () => {
+      const on = shown('extensions') ? extensionsSection.on() : 0;
+      const sparks = lists.sparks.summary();
+      if (!on) return sparks ? (shown('extensions') ? `Sparks, ${sparks}` : sparks) : 'None yet';
+      return [`${on} on`, sparks && `Sparks, ${sparks}`].filter((x) => x).join(' · ');
+    },
   },
-  { id: 'keyboard', label: 'Keyboard', icon: 'keyboard', cards: [['keys'], 'keyboard'], summary: () => '' },
+  { id: 'keyboard', label: 'Keyboard', icon: 'keyboard', cards: [['keys'], 'keyboard'], summary: keysSummary },
   { id: 'about', label: 'About Project B', icon: 'about', cards: [['version', 'autoUpdate', 'channel'], 'releaseNotes', ['runSetup']], summary: aboutSummary },
   { id: 'flags', label: 'Flags', icon: 'flags', below: true, cards: ['flags'], summary: () => '' },
   { id: 'webFeatures', label: 'Web features', icon: 'webFeatures', below: true, cards: ['webFeatures'], summary: () => '' },
@@ -252,7 +258,19 @@ const sectionList = () => [
 
 export const sections = computed(() => arranged(sectionList()));
 
-// About's line in a phone's list of sections: the version, and a release ready to apply.
+// A keymap template's name. One named for a shell, such as Curve's, is called by that
+// shell's name, as the registry gives it.
+const templateNames = { 'project-b': 'Project B', chrome: 'Chrome', firefox: 'Firefox' };
+export const templateName = (name) => templateNames[name] || state.profile?.shells?.find((s) => s.id === name)?.name || name;
+// How many shortcuts differ from the template: what a reset or another template loses.
+export const keysChanged = () => state.keyboard.groups.reduce((n, g) => n + g.actions.filter((a) => a.changed).length, 0);
+
+function keysSummary() {
+  const n = keysChanged();
+  return [`${templateName(state.keyboard.template)}'s shortcuts`, n ? `${n} changed` : ''].filter((x) => x).join(' · ');
+}
+
+// About's line in the list of sections alone: the version, and a release ready to apply.
 function aboutSummary() {
   const v = state.running || 'Development build';
   return state.update.phase === 'ready' ? `${v} · Update ready` : v;

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, inject, nextTick, provide, ref, watch, watchEffect } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch, watchEffect } from 'vue';
 import { upTo } from '@/ui/escape.js';
 import { phone } from '@/phone.js';
 import Cards from './Cards.vue';
@@ -13,29 +13,37 @@ import { hits, searching } from './search.js';
 import { state } from './state.js';
 
 // The settings in sections (docs/settings.md), as Chrome's: on a desktop the list at the
-// left, with icons, and one section beside it; on a phone the list alone, each section with
-// a line saying what it is set to, a press going in and the back button out again. Search,
+// left, with icons, and one section beside it; on a phone, or with less room than NARROW, the
+// list alone, each section with a line saying what it is set to, a press going in and the
+// back button out again. Search,
 // at the top of the list, shows the rows that match from every section, under each
 // section's name, and the list counts them; emptying it goes back to the section.
 
 const go = inject('settingsGo');
-// A phone's section has a heading of its own, over the section, which names it.
-provide('settingsTitled', phone);
+
+// The room that is Settings' own, its document's, however the window, a split or the sidebar
+// gives it, in rem, so larger text counts as less. 0 is a page not on the screen yet.
+const NARROW = 40;
+const tight = () => innerWidth > 0 && innerWidth < NARROW * parseFloat(getComputedStyle(document.documentElement).fontSize);
+// Whether the list shows alone, and a section in its place.
+const alone = ref(phone || tight());
+// A section shown so has a heading of its own, over it, which names it.
+provide('settingsTitled', alone);
 const jumps = inject('settingsJumps');
 const content = ref(null);
 const navList = ref(null);
 
-// The section showing. A desktop shows the first when the address names none; a phone
-// shows its list of sections.
+// The section showing. With the list beside it, the first when the address names none; with
+// the list alone, the list.
 const shown = computed(() => {
   const r = resolve(state.section, sections.value);
-  if (!r.section && !phone) return { list: '', section: sections.value[0] };
+  if (!r.section && !alone.value) return { list: '', section: sections.value[0] };
   return r;
 });
 
 watchEffect(() => {
   const { list, section } = shown.value;
-  if (phone) document.title = 'Settings';
+  if (phone || !(list || section)) document.title = 'Settings';
   else document.title = `Settings › ${list ? lists[list].label : section.label}`;
 });
 
@@ -57,8 +65,63 @@ watch(
 watch(
   () => [state.section, jumps.value],
   async () => {
+    if (crossing) return;
+    searchStays.value = false;
     await nextTick();
     if (content.value) content.value.scrollTop = 0;
+  },
+  { flush: 'post' },
+);
+
+// The width crossing NARROW changes how the page is arranged and nothing else: the section
+// stays, at the row that was at its top, and what is typed or chosen in it, as its cards are
+// the same ones.
+let crossing = false;
+// A search under way as the list went keeps its field, emptied too, until the page goes on.
+const searchStays = ref(false);
+
+async function resized() {
+  if (phone || innerWidth === 0 || tight() === alone.value) return;
+  crossing = true;
+  const box = content.value;
+  const top = box.getBoundingClientRect().top;
+  const first = [...box.querySelectorAll('.row, h2')].find((e) => e.getBoundingClientRect().bottom > top);
+  const was = box.scrollTop > 0 && first ? first.getBoundingClientRect().top : null;
+  const had = document.activeElement;
+  const typing = had?.closest('.search-box') ? [had.selectionStart, had.selectionEnd] : null;
+
+  alone.value = !alone.value;
+  searchStays.value = alone.value && searching.value;
+  // The first section shows with no address beside the list; alone, that address is the list's.
+  if (alone.value && !searching.value && !state.section) state.section = sections.value[0].id;
+  await nextTick();
+
+  if (was !== null && first.isConnected) box.scrollTop += first.getBoundingClientRect().top - was;
+  if (had && had !== document.body && !had.isConnected) {
+    const field = typing && document.querySelector('.search-box input');
+    (field || box).focus({ preventScroll: true });
+    field?.setSelectionRange(...typing);
+  }
+  crossing = false;
+}
+
+const opened = ref(false);
+onMounted(() => {
+  opened.value = true;
+  window.addEventListener('resize', resized);
+  resized();
+});
+onBeforeUnmount(() => window.removeEventListener('resize', resized));
+
+// With the list alone, what was pressed goes as the page moves on, so the keyboard goes to
+// the way back, or in the list to the section it came from. A phone has no keyboard to lose.
+watch(
+  () => [shown.value.list, shown.value.section?.id],
+  async ([list, id], [, from]) => {
+    if (phone || !alone.value || crossing) return;
+    await nextTick();
+    if (document.activeElement && document.activeElement !== document.body) return;
+    content.value?.querySelector(list || id ? '.list-head .back' : `[data-section="${from}"]`)?.focus();
   },
   { flush: 'post' },
 );
@@ -66,8 +129,8 @@ watch(
 
 <template>
   <div class="body">
-    <nav v-if="!phone" class="nav sections-nav" aria-label="Settings sections">
-      <SearchBox class="nav-search" focus />
+    <nav v-if="!alone" class="nav sections-nav" aria-label="Settings sections">
+      <SearchBox class="nav-search" :focus="!opened" />
       <!-- The sections scroll under the search in a window too short for them. -->
       <div ref="navList" class="nav-list">
         <template v-for="(group, i) in [above, below]" :key="i">
@@ -90,13 +153,13 @@ watch(
         </template>
       </div>
     </nav>
-    <main ref="content" class="content" :class="{ phone, searching }">
+    <main ref="content" class="content" :class="{ alone, searching }" tabindex="-1">
       <div class="column">
         <!-- Search's results: every section's rows that match, under the section's name. -->
-        <!-- A phone searches from its list of sections; the field stays as the results come. -->
-        <SearchBox v-if="phone && (searching || !shown.section)" class="phone-search" />
-        <!-- The status line tops a desktop's every section, and a phone's list. -->
-        <StatusLine v-if="!searching && (phone ? !shown.section : !shown.list)" />
+        <!-- Alone, the list is searched from its top; the field stays as the results come. -->
+        <SearchBox v-if="alone && (searching || searchStays || !shown.section)" class="list-search" :focus="!phone && !opened" />
+        <!-- The status line tops every section beside the list, and the list alone. -->
+        <StatusLine v-if="!searching && (alone ? !shown.section : !shown.list)" />
         <template v-if="searching">
           <Results />
           <section v-for="s in sections" v-show="hits.by[s.id]" :key="s.id" class="found" :aria-label="s.label">
@@ -106,7 +169,7 @@ watch(
         </template>
         <ListPage v-else-if="shown.list" :list="shown.list" :back="shown.section" />
         <template v-else-if="shown.section">
-          <div v-if="phone" class="list-head">
+          <div v-if="alone" class="list-head">
             <button type="button" class="icon-button back" aria-label="Back to Settings" @click="upTo('', go)">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
             </button>
@@ -114,7 +177,7 @@ watch(
           </div>
           <Cards :key="shown.section.id" :section="shown.section" />
         </template>
-        <!-- A phone's list of sections, each saying what it is set to. -->
+        <!-- The list alone, each section saying what it is set to. -->
         <template v-else>
           <div v-for="(group, i) in [above, below]" :key="i" class="card section-list" :class="{ below: i === 1 }">
             <button v-for="s in group" :key="s.id" type="button" class="row section-row" :data-section="s.id" :data-parts="partsOf(s).join(' ')" @click="go(s.id)">
@@ -142,11 +205,11 @@ watch(
   margin-bottom: 12px;
 }
 
-.phone-search {
+.list-search {
   margin-bottom: 16px;
 }
 
-.searching .phone-search {
+.searching .list-search {
   margin-bottom: 0;
 }
 
