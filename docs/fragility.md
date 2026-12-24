@@ -450,6 +450,20 @@ The seams:
   when the patch no longer applies to a new Chromium (docs/chromium-upgrade.md, "Our
   patches").
 
+## A phone's address bar read as a line, under a fake cutout, 2026-12-24
+
+- **Seen:** on Android 10 with the emulator's fake cutout on, the drive's tap on web Mobile's
+  address field focused nothing, and the suggestions part never started.
+- **Cause:** there Android 10's uiautomator cuts every box it reads at the screen's height less
+  the bars, with the cutout taken off twice: on a 2400-pixel screen everything ended at 2148,
+  not 2274, in Android's own Settings and launcher too. The address bar read as a line one pixel
+  tall, and a tap on its middle fell on its edge. The app draws and takes touches in the right
+  place.
+- **Seam:** tooling and test machines.
+- **Fix:** the drive taps the field where it is drawn (`type_in_bar`).
+- **Guard:** the same part run with the cutout on. Before calling a wrong box ours, read
+  Android's own apps the same way.
+
 ## A Linux build sat still on one grit step, 2026-12-24
 
 - **Seen:** the first Linux build on 160.0.8195.60 stopped at step 13,690 of 30,301, with nothing
