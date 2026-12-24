@@ -187,6 +187,16 @@ answered no. What was allowed is in the engine's list of the extension from then
 and Settings go by it, and is there after a restart. An extension turned off while it waits gets
 nothing.
 
+**The clipboard.** By Chrome's rules, in three places. `permission_features.json` has a rule for
+`clipboardRead` and `clipboardWrite`: a permission with none is dropped without a word. In a page's
+process, `ClipboardAccess` (`engine/extensions/renderer/content_renderer_client.cc`) says whether the
+script running now may paste, or copy with no press. In the browser, `AllowWorkerWriteToClipboard`
+lets a service worker copy with `clipboardWrite`; none can paste, as in Chrome.
+The extension's process turns `navigator.clipboard` on for its worker.
+
+**`chrome.extension`.** Its part in a page is Chrome's own file, built as it is
+(`engine/BUILD.gn`), and the engine answers whether files and private windows are allowed.
+
 **Whose tabs an extension sees.** A tab's address, title and icon go to an extension that has
 the `tabs` permission, and to any other only while the tab is at one of its own pages or on a
 site its `host_permissions` name, whatever path they give, as in Chromium: in every answer and

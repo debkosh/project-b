@@ -1151,6 +1151,63 @@ document.hasFocus() ? run() : addEventListener('focus', run, { once: true });
         app.close()
 
 
+def own_module_checks():
+    """chrome.extension, which Dark Reader and Tampermonkey start with, chrome.runtime.getContexts
+    with a page of the extension's in a tab, and action.setIcon with a path from the script's own
+    folder, as Dark Reader gives, and with a whole address, as React Developer Tools does."""
+    folder = tempfile.mkdtemp(prefix="pb-module-")
+    os.makedirs(os.path.join(folder, "background"))
+    os.makedirs(os.path.join(folder, "icons"))
+    shutil.copy(os.path.join(ROOT, "tools/test-extension/icon.png"), os.path.join(folder, "icons/a.png"))
+    with open(os.path.join(folder, "manifest.json"), "w") as f:
+        json.dump({"manifest_version": 3, "name": "Module", "version": "1.0", "action": {"default_popup": "page.html"}, "background": {"service_worker": "background/worker.js"},
+                   "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}]}, f)
+    with open(os.path.join(folder, "background/worker.js"), "w") as f:
+        f.write("""const icon = (path) => chrome.action.setIcon({ path }).then(() => 'set', (e) => e.message);
+chrome.runtime.onMessage.addListener((m, s, answer) => { (async () => ({
+  own: await icon('../icons/a.png'), address: await icon({ 16: chrome.runtime.getURL('icons/a.png') }), other: await icon('https://example.com/a.png'),
+  files: await chrome.extension.isAllowedFileSchemeAccess(), private: await chrome.extension.isAllowedIncognitoAccess(), incognito: chrome.extension.inIncognitoContext, views: typeof chrome.extension.getViews,
+}))().then(answer, (e) => answer(e.message)); return true; });
+""")
+    with open(os.path.join(folder, "content.js"), "w") as f:
+        f.write("document.documentElement.dataset.pbIncognito = chrome.extension.inIncognitoContext;\n")
+    with open(os.path.join(folder, "page.html"), "w") as f:
+        f.write("<!doctype html><title>Module</title><body style='width:200px;height:100px'>Module<script src=page.js></script>")
+    with open(os.path.join(folder, "page.js"), "w") as f:
+        f.write("""(async () => ({ worker: await chrome.runtime.sendMessage('ask'), tabs: chrome.extension.getViews({ type: 'tab' }).length, popups: chrome.extension.getViews({ type: 'popup' }).length, background: chrome.extension.getBackgroundPage(),
+  contexts: (await chrome.runtime.getContexts({})).map((c) => c.contextType).sort() }))().catch((e) => e.message).then((r) => (document.body.dataset.said = JSON.stringify(r)));
+""")
+    app = App(new_profile())
+    open_extension_settings(app)
+    app.cmd("choose", folder)
+    settings_click(app, ".pbx-heading .text-button")
+    settings_wait(app, f"({INSTALLED}).includes('Module')", 30)
+    close_settings(app)
+    pin(app, "Module", True)
+    visit(app, PAGE + "plain")
+    app.wait("!!document.documentElement.dataset.pbIncognito", 20, page=True)
+    check("a script in a page knows it isn't in a private window", app.js("document.documentElement.dataset.pbIncognito", page=True) == "false")
+    open_popup(app)
+    deadline, said = time.time() + 20, None
+    while not said and time.time() < deadline:
+        said = json.loads(app.cmd("evalpopup", "document.body.dataset.said||''") or '""')
+        time.sleep(0.2)
+    said = json.loads(said or "{}")
+    worker = said.get("worker") or {}
+    check("an icon by its path from the script's folder is set", worker.get("own") == "set", said)
+    check("and one by its whole address", worker.get("address") == "set", said)
+    check("one from elsewhere is refused", worker.get("other") == "The icon is not a file of the extension's.", said)
+    check("chrome.extension says it may read files, being loaded unpacked, and sees no private window", (worker.get("files"), worker.get("private"), worker.get("incognito")) == (True, False, False), said)
+    check("getViews finds its popup, and there is no background page", (said.get("tabs"), said.get("popups"), "background" in said) == (0, 1, False), said)
+    address = json.loads(app.cmd("evalpopup", "location.href"))
+    app.cmd("key", "escape")
+    visit(app, address)
+    app.wait("!!document.body.dataset.said", 20, page=True)
+    said = json.loads(app.js("document.body.dataset.said", page=True))
+    check("its page open in a tab is among its views and contexts, as a tab", said.get("tabs") == 1 and "TAB" in said.get("contexts", []) and "BACKGROUND" in said.get("contexts", []), said)
+    app.close()
+
+
 def page_dialogs_checks():
     """alert, confirm, prompt and the question before a page is left, from an extension's popup and
     from its offscreen page, where nothing is shown and each is answered at once: alert returns,
@@ -1767,7 +1824,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, clipboard_checks, own_module_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         parts = [p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])]
         app = App(new_profile())
         official = app.cmd("official") == "1"
