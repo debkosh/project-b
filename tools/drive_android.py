@@ -428,6 +428,13 @@ PAGES["/press"] = ("<title>Press</title><style>body{margin:0;font-size:32px}a,im
                    "<div id=p contenteditable>paste here</div><script>"
                    "p.onpaste=e=>{const f=[...e.clipboardData.items].find(i=>i.kind=='file')?.getAsFile();"
                    "fetch('/pasted?type='+(f?f.type:'none')+'&size='+(f?f.size:0))}</script>")
+# A field that says what text is pasted in it, and a button that reads the clipboard by script.
+PAGES["/paste-here"] = ("<title>Paste here</title><style>body{margin:0;font-size:32px}a,button{display:block;height:20vh;width:100%;font-size:32px}"
+                        "#p{height:20vh;border:2px solid #888}</style>"
+                        "<a href=/b>Words to copy</a><div id=p contenteditable role=textbox aria-label='Paste field'></div>"
+                        "<button id=read>Read it</button><script>"
+                        "p.onpaste=e=>{fetch('/pasted-text?'+encodeURIComponent(e.clipboardData.getData('text/plain')))};"
+                        "read.onclick=()=>navigator.clipboard.readText().then(t=>fetch('/read-text?'+encodeURIComponent(t)),e=>fetch('/read-text?'+e.name))</script>")
 
 # A page that asks each of its dialogs from a tap, and says what it got back.
 # A checked switch and a checked checkbox, for what a screen reader hears of them.
@@ -7445,6 +7452,83 @@ def long_press_menu():
             "\"_data LIKE '/storage/emulated/0/Download/pb-press-%'\"")
 
 
+def in_any_window(text, package=None):
+    """The node with this text in any window, or in one of package's: Android's own bar over a
+    field, and the keyboard, are windows beside the app's, which a plain reading leaves out."""
+    out = adb("exec-out", "uiautomator", "dump", "--windows", "/dev/tty")
+    for tree in re.findall(r"<(?:displays|hierarchy).*</(?:displays|hierarchy)>", out, re.S):
+        for node in ET.fromstring(tree).iter("node"):
+            if text in (node.get("text"), node.get("content-desc")) and package in (None, node.get("package")):
+                return node
+    return None
+
+
+def paste_in_a_page():
+    """Pasting copied text in a page by the bar Android shows over a held field, also once the bar
+    has been open for 7 seconds, by the keyboard's key, and by the copied words the keyboard
+    offers in its strip; a page's own button, whose script can't read the clipboard; and the
+    address field's Paste, in both Mobile shells."""
+    launch()
+    go(BASE + "/paste-here")
+    long_press(middle(see("page", text="Words to copy")))
+    tap(middle(see_named("shell", "Copy link text")))
+    until(lambda: named("shell", "Copy link text") is None, 5)
+    field = lambda: middle(see_named("page", "Paste field"))
+    pasted = lambda before: until(lambda: "/pasted-text?Words%20to%20copy" in served[before:], 10) is not None
+    for wait, how in ((0, "the bar over a held field"), (7, "the same bar, open for 7 seconds")):
+        before = len(served)
+        tap(field())
+        time.sleep(1)
+        long_press(field())
+        bar = until(lambda: in_any_window("Paste"), 10)
+        if wait:
+            time.sleep(wait)
+        shot("50-paste-bar-%d" % wait)
+        if bar is not None:
+            tap(middle(bar))
+        check("copied text is pasted in a page by " + how, bar is not None and pasted(before),
+              "no bar with Paste" if bar is None else str(served[before:]))
+    before = len(served)
+    tap(field())
+    time.sleep(1)
+    key(279)
+    check("and by the keyboard's Paste", pasted(before), str(served[before:]))
+    # The keyboard offers what was just copied, for a while, in the strip over its keys.
+    keyboard = adb("shell", "settings", "get", "secure", "default_input_method").strip().split("/")[0]
+    offer = until(lambda: in_any_window("Words to copy", keyboard), 5)
+    if offer is None:
+        print("SKIP the keyboard's own strip pastes in a page -> %s offers no copied words here" % keyboard, flush=True)
+    else:
+        before = len(served)
+        tap(middle(offer))
+        # A keyboard may put its words in as typed text, with no paste for the page to hear of.
+        check("the copied words the keyboard offers go in the page",
+              until(lambda: (see_named("page", "Paste field").get("text") or "").count("Words to copy") >= 4, 10) is not None,
+              repr(see_named("page", "Paste field").get("text")))
+    key(4)  # The keyboard.
+    before = len(served)
+    tap(middle(see("page", text="Read it")))
+    until(lambda: any(x.startswith("/read-text") for x in served[before:]), 10)
+    read = [x for x in served[before:] if x.startswith("/read-text")]
+    check("a page's own button can't read the clipboard by script", read == ["/read-text?NotAllowedError"], str(read))
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        try:
+            launch()
+            bar = middle(type_in_bar("x"))
+            key(67)
+            long_press(bar)
+            paste = until(lambda: in_any_window("Paste"), 10)
+            shot("50-paste-address-" + shell)
+            if paste is not None:
+                tap(middle(paste))
+            check(shell + ": copied text is pasted in the address field by the bar over it",
+                  paste is not None and until(lambda: find("shell", kind=FIELD, text="Words to copy") is not None, 10) is not None,
+                  "no bar with Paste" if paste is None else repr(see("shell", kind=FIELD).get("text")))
+        finally:
+            use_shell("")
+
+
 def holds():
     """What a hold and a swipe give in both Mobile shells, the web one and the native one
     (docs/shells.md, What a hold gives): the tab count's New tab and Close this tab; the
@@ -9001,7 +9085,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
