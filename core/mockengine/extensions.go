@@ -319,9 +319,9 @@ func (e *Engine) PressExtension(id string, tab engine.TabID) {
 	}
 }
 
-func (e *Engine) SeesPressedTab(id string, tab engine.TabID) bool {
+func (e *Engine) SeesPressedTab(id string, tab engine.TabID, u string) bool {
 	site := e.extensions.pressed[fmt.Sprint(id, tab)]
-	return site != "" && site == e.siteShown(tab)
+	return site != "" && site == e.siteShown(tab) && site == siteOf(u)
 }
 
 // siteShown is the scheme and host of the page a tab shows.
@@ -330,7 +330,11 @@ func (e *Engine) siteShown(tab engine.TabID) string {
 	if t == nil || t.pos < 0 {
 		return ""
 	}
-	u, err := url.Parse(t.history[t.pos])
+	return siteOf(t.history[t.pos])
+}
+
+func siteOf(address string) string {
+	u, err := url.Parse(address)
 	if err != nil {
 		return ""
 	}

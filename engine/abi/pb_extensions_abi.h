@@ -51,8 +51,8 @@ typedef struct PBExtensionCalls {
                          int64_t pressed);
   // The person pressed something of the extension's over the tab: activeTab.
   void (*press)(const char* id, int64_t tab);
-  // 1 while that lets the extension see the tab at the address it is at.
-  int (*sees_pressed_tab)(const char* id, int64_t tab);
+  // 1 while that lets the extension see the tab, at the page it shows and at url.
+  int (*sees_pressed_tab)(const char* id, int64_t tab, const char* url);
   // Over a window, under the anchor in its shell's coordinates, y measured down from
   // the top.
   void (*open_popup)(int64_t window,

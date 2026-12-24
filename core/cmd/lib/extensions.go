@@ -18,7 +18,7 @@ static inline char* ext_list(const PBEngineCalls* c) { return c->extensions()->l
 static inline void ext_free_string(const PBEngineCalls* c, char* s) { c->free_string(s); }
 static inline void ext_dispatch_event(const PBEngineCalls* c, const char* id, const char* event, const char* args, int64_t pressed) { c->extensions()->dispatch_event(id, event, args, pressed); }
 static inline void ext_press(const PBEngineCalls* c, const char* id, int64_t tab) { c->extensions()->press(id, tab); }
-static inline int ext_sees_pressed_tab(const PBEngineCalls* c, const char* id, int64_t tab) { return c->extensions()->sees_pressed_tab(id, tab); }
+static inline int ext_sees_pressed_tab(const PBEngineCalls* c, const char* id, int64_t tab, const char* url) { return c->extensions()->sees_pressed_tab(id, tab, url); }
 static inline void ext_open_popup(const PBEngineCalls* c, int64_t window, const char* id, const char* url, double x, double y, double w, double h) { c->extensions()->open_popup(window, id, url, x, y, w, h); }
 static inline void ext_close_popup(const PBEngineCalls* c) { c->extensions()->close_popup(); }
 static inline void ext_choose_path(const PBEngineCalls* c, int64_t window, int32_t kind) { c->extensions()->choose_path(window, kind); }
@@ -116,10 +116,12 @@ func (e *nativeEngine) PressExtension(id string, tab engine.TabID) {
 	C.ext_press(e.calls, c, C.int64_t(tab))
 }
 
-func (e *nativeEngine) SeesPressedTab(id string, tab engine.TabID) bool {
+func (e *nativeEngine) SeesPressedTab(id string, tab engine.TabID, url string) bool {
 	c, free := cstr(id)
 	defer free()
-	return C.ext_sees_pressed_tab(e.calls, c, C.int64_t(tab)) != 0
+	u, freeURL := cstr(url)
+	defer freeURL()
+	return C.ext_sees_pressed_tab(e.calls, c, C.int64_t(tab), u) != 0
 }
 
 func (e *nativeEngine) OpenExtensionPopup(w engine.WindowID, id, url string, anchor engine.Rect) {

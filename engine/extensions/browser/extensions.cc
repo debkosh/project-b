@@ -901,7 +901,9 @@ void Extensions::Press(const std::string& id, int64_t tab) {
 
 // The address counts too: the tab may have just gone to another site, and Go be told of it
 // before the granter is, which takes the grant back.
-bool Extensions::SeesPressedTab(const std::string& id, int64_t tab) {
+bool Extensions::SeesPressedTab(const std::string& id,
+                                int64_t tab,
+                                const GURL& url) {
   content::WebContents* contents = Engine::Get()->WebTabContents(tab);
   const extensions::Extension* extension = EnabledExtension(browser_context_, id);
   if (!contents || !extension) {
@@ -910,7 +912,9 @@ bool Extensions::SeesPressedTab(const std::string& id, int64_t tab) {
   const auto& granted = extension->permissions_data()->tab_specific_permissions();
   const auto it = granted.find(tab);
   return it != granted.end() &&
-         it->second->HasExplicitAccessToOrigin(contents->GetLastCommittedURL());
+         it->second->HasExplicitAccessToOrigin(
+             contents->GetLastCommittedURL()) &&
+         it->second->HasExplicitAccessToOrigin(url);
 }
 
 // //extensions counts every event it sends under a number of its own, and refuses one
@@ -1208,8 +1212,8 @@ const PBExtensionCalls* Extensions::Calls() {
           },
       .press = [](const char* id, int64_t tab) { Get()->Press(id, tab); },
       .sees_pressed_tab =
-          [](const char* id, int64_t tab) {
-            return Get()->SeesPressedTab(id, tab) ? 1 : 0;
+          [](const char* id, int64_t tab, const char* url) {
+            return Get()->SeesPressedTab(id, tab, GURL(url)) ? 1 : 0;
           },
       .open_popup =
           [](int64_t window, const char* id, const char* url, double x,
