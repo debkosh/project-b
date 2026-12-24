@@ -3,6 +3,7 @@ package tabs
 import (
 	"html"
 	"net/url"
+	"slices"
 	"strings"
 
 	"projectb/engine"
@@ -143,10 +144,11 @@ func (m *Manager) dangerOf(u string) (Danger, bool) {
 
 // HandleFrameStarting answers the engine about a frame that goes to u inside tab id's page, whose
 // address is page: "" lets it, and a dangerous site gets the page the frame shows instead, the
-// page around it staying as it is. A site the person opened anyway in a tab was accepted there
+// page around it staying as it is; the tab counts it, for the site panel. A site the person opened anyway in a tab was accepted there
 // alone: its frames load in its own pages, and stay stopped in any other's.
 func (m *Manager) HandleFrameStarting(id engine.TabID, page, u string) string {
-	if m.tabs[id] == nil || m.danger == nil {
+	t := m.tabs[id]
+	if t == nil || m.danger == nil {
 		return ""
 	}
 	host := hostOf(u)
@@ -157,7 +159,13 @@ func (m *Manager) HandleFrameStarting(id engine.TabID, page, u string) string {
 	if !ok {
 		return ""
 	}
-	return framePage(sites.Name(host), unsafeTitles[d.Kind])
+	name := sites.Name(host)
+	t.FramesStopped++
+	if short := nameEnd(name, 30); !slices.Contains(t.StoppedSites, short) {
+		t.StoppedSites = append(slices.Clone(t.StoppedSites), short)
+	}
+	m.changed(t)
+	return framePage(name, unsafeTitles[d.Kind])
 }
 
 // DangerousFile says whether a download of these addresses, its own and those it was redirected
