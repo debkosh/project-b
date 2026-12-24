@@ -127,7 +127,7 @@ func (e *Engine) installPackage(file, asked string) {
 	e.extensions.prompts[e.extensions.nextID] = install{path, ext}
 	e.extensions.listener.ExtensionInstallPrompt(engine.InstallPrompt{
 		ID: e.extensions.nextID, Extension: ext.ID, Name: ext.Name, Version: ext.Version, Icon: ext.Icon,
-		Permissions: append(slices.Clone(ext.Permissions), ext.Hosts...),
+		Permissions: append(slices.Clone(ext.Permissions), ext.Sites...),
 	})
 }
 
@@ -349,8 +349,11 @@ type manifest struct {
 	Icons         map[string]string `json:"icons"`
 	Permissions   []string          `json:"permissions"`
 	Hosts         []string          `json:"host_permissions"`
-	OptionsPage   string            `json:"options_page"`
-	Action        *struct {
+	Scripts       []struct {
+		Matches []string `json:"matches"`
+	} `json:"content_scripts"`
+	OptionsPage string `json:"options_page"`
+	Action      *struct {
 		Title string `json:"default_title"`
 		Popup string `json:"default_popup"`
 		Icon  any    `json:"default_icon"`
@@ -382,6 +385,12 @@ func read(files fs.FS, id string) (engine.Extension, error) {
 		Icon: image(files, biggest(m.Icons)), Permissions: m.Permissions, Hosts: m.Hosts,
 		OptionsPage: page(m.OptionsPage),
 	}
+	sites := slices.Clone(m.Hosts)
+	for _, s := range m.Scripts {
+		sites = append(sites, s.Matches...)
+	}
+	slices.Sort(sites)
+	ext.Sites = slices.Compact(sites)
 	if a := m.Action; a != nil {
 		ext.HasAction, ext.ActionTitle, ext.ActionPopup = true, text(a.Title), page(a.Popup)
 		switch icon := a.Icon.(type) {

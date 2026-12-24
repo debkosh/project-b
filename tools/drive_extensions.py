@@ -264,6 +264,21 @@ def extension_checks():
     settings_wait(app, f"({INSTALLED}).filter(n=>n==={json.dumps(TEST_NAME)}).length===2", 30)
     check("Load unpacked adds the folder's extension beside the packaged one", True)
 
+    # One that names no site, but runs a script in every page, says it reaches them.
+    scripts = tempfile.mkdtemp(prefix="pb-scripts-")
+    with open(os.path.join(scripts, "manifest.json"), "w") as f:
+        json.dump({"manifest_version": 3, "name": "Scripts alone", "version": "1.0", "content_scripts": [{"matches": ["https://a.example/*"], "js": ["a.js"]}]}, f)
+    open(os.path.join(scripts, "a.js"), "w").close()
+    app.cmd("choose", scripts)
+    settings_click(app, "#pbx-load-unpacked")
+    settings_wait(app, f"({INSTALLED}).includes('Scripts alone')", 30)
+    settings_click(app, "[aria-label='Actions for Scripts alone']")
+    settings_click_found(app, "[...document.querySelectorAll('[role=menuitem]')].find(b=>b.textContent.trim()==='Details')")
+    said = settings_wait(app, "document.querySelector('.pbx-details')?.innerText")
+    check("the sites an extension's scripts run in are among those it reaches", "https://a.example/*" in said, said)
+    remove_in_settings(app, "Scripts alone")
+    settings_wait(app, f"!({INSTALLED}).includes('Scripts alone')", 20)
+
     # Adding one that can't be added, both ways: Settings says so, and the app runs on. A
     # package's end is cut off, and a folder has no extension in it.
     bad = tempfile.mkdtemp(prefix="pb-bad-")

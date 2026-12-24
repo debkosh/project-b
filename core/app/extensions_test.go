@@ -261,6 +261,25 @@ func TestClosingTheTabThatAskedAnswersNo(t *testing.T) {
 	}
 }
 
+// An extension that names no site reaches those its scripts run in: the question and Settings
+// say so, and it still may not read tabs by them.
+func TestTheSitesOfAnExtensionsScriptsAreSaid(t *testing.T) {
+	r := startExtensions(t, t.TempDir())
+	dir := t.TempDir()
+	manifest := `{"manifest_version": 3, "name": "Scripts alone", "version": "1.0",
+		"content_scripts": [{"matches": ["https://a.example/*"], "js": ["a.js"]}, {"matches": ["https://a.example/*", "https://b.example/*"], "js": ["a.js"]}]}`
+	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.x.FireExtension("load", "", dir)
+	r.until("the extension", func() bool { return len(r.m.Installed()) == 1 })
+	r.on(func() {
+		if e := r.m.Installed()[0]; strings.Join(e.Sites, " ") != "https://a.example/* https://b.example/*" || len(e.Hosts) != 0 {
+			t.Fatalf("sites %q, hosts %q", e.Sites, e.Hosts)
+		}
+	})
+}
+
 func TestDecliningThePromptInstallsNothing(t *testing.T) {
 	r := startExtensions(t, t.TempDir())
 	r.beginInstall()
