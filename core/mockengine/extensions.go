@@ -67,6 +67,8 @@ type install struct {
 	store bool
 	// allow marks the question an update's new permissions ask, for an extension installed.
 	allow bool
+	// more is what the extension asks for itself, while it runs.
+	more []string
 }
 
 // Event is one event the app fired in an extension.
@@ -177,7 +179,7 @@ func (e *Engine) ask(in install, permissions []string) {
 	e.extensions.prompts[e.extensions.nextID] = in
 	e.extensions.listener.ExtensionInstallPrompt(engine.InstallPrompt{
 		ID: e.extensions.nextID, Extension: in.ext.ID, Name: in.ext.Name, Version: in.ext.Version, Icon: in.ext.Icon,
-		Permissions: permissions, Update: in.allow, File: !in.store && !in.allow,
+		Permissions: permissions, Update: in.allow, More: in.more != nil, File: !in.store && !in.allow && in.more == nil,
 	})
 }
 
@@ -197,6 +199,19 @@ func (e *Engine) AnswerInstallPrompt(prompt int64, accept bool) {
 		return
 	}
 	delete(e.extensions.prompts, prompt)
+	if in.more != nil {
+		if i := slices.IndexFunc(e.extensions.list, func(x engine.Extension) bool { return x.ID == in.ext.ID }); accept && i >= 0 {
+			for _, p := range in.more {
+				if x := &e.extensions.list[i]; strings.Contains(p, "://") {
+					x.Hosts, x.Sites = append(x.Hosts, p), append(x.Sites, p)
+				} else {
+					x.Permissions = append(x.Permissions, p)
+				}
+			}
+			e.extensions.listener.ExtensionsChanged()
+		}
+		return
+	}
 	if in.allow {
 		if accept {
 			e.extensions.agreed[in.ext.ID] = asked(in.ext)
@@ -381,6 +396,7 @@ func (e *Engine) Call(extension, name, args string, tab engine.TabID) Answer {
 //	refuse      the install extension's page in the store began fails, for the reason value
 //	update      the time to check for updates has come
 //	closePopup  the user clicked outside the popup
+//	more        extension asks for more itself: value is a JSON list of permissions and sites
 //	mark        the store's answer marks extension as value, or takes its mark back
 //	blocked     extension's rules have blocked value requests in the tab window 1 shows
 func (e *Engine) FireExtension(kind, extension, value string) {
@@ -407,6 +423,16 @@ func (e *Engine) FireExtension(kind, extension, value string) {
 			}
 		}
 		e.extensions.listener.ExtensionsChanged()
+	case "more": // It asks for the JSON list value, as chrome.permissions.request does.
+		e.Post(func() {
+			for _, x := range e.extensions.list {
+				if x.ID == extension {
+					in := install{ext: x}
+					json.Unmarshal([]byte(value), &in.more)
+					e.ask(in, in.more)
+				}
+			}
+		})
 	case "mark": // The store marks it as value: "malware", "policy", "unwanted", or "" to take it back.
 		e.Post(func() { e.mark(extension, value) })
 	case "closePopup":

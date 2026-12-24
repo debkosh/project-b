@@ -333,11 +333,20 @@ func (m *Manager) Prompt() *Question { return m.prompt }
 // HandlePrompt shows the engine's question, in the shell, over the window. An install an
 // import asked for was answered when the person ticked Extensions, so it goes on.
 func (m *Manager) HandlePrompt(p engine.InstallPrompt) {
-	if len(m.queue) > 0 && m.queue[0].id == p.Extension {
+	if len(m.queue) > 0 && m.queue[0].id == p.Extension && !p.More {
 		m.eng.AnswerInstallPrompt(p.ID, true)
 		return
 	}
-	m.prompt, m.over = &Question{InstallPrompt: p, Can: Words(p.Permissions, p.Update)}, m.activeTab()
+	// An extension can ask at any moment, so it never takes the place of a question the person may
+	// be pressing a button of.
+	if p.More && m.prompt != nil {
+		m.eng.AnswerInstallPrompt(p.ID, false)
+		return
+	}
+	if p.More {
+		m.eng.CloseExtensionPopup() // It would cover the question, which it asked.
+	}
+	m.prompt, m.over = &Question{InstallPrompt: p, Can: Words(p.Permissions, p.Update || p.More)}, m.activeTab()
 	m.changed()
 }
 
@@ -375,7 +384,7 @@ func (m *Manager) AnswerPrompt(accept bool) {
 		m.changed()
 		return
 	}
-	if accept && !p.Update && !p.Remove {
+	if accept && !p.Update && !p.Remove && !p.More {
 		m.accepted = p.InstallPrompt
 	}
 	if p.Update && !accept {

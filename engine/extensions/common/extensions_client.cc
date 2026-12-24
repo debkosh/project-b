@@ -4,6 +4,7 @@
 #include <string_view>
 
 #include "base/command_line.h"
+#include "base/strings/utf_string_conversions.h"
 #include "extensions/common/alias.h"
 #include "extensions/common/core_extensions_api_provider.h"
 #include "extensions/common/extension_urls.h"
@@ -11,6 +12,7 @@
 #include "extensions/common/features/feature_provider.h"
 #include "extensions/common/mojom/api_permission_id.mojom-shared.h"
 #include "extensions/common/permissions/api_permission.h"
+#include "extensions/common/permissions/permission_set.h"
 #include "extensions/common/permissions/permissions_info.h"
 #include "extensions/common/switches.h"
 #include "extensions/common/url_pattern_set.h"
@@ -86,22 +88,32 @@ ExtensionsClient::ExtensionsClient() {
 
 ExtensionsClient::~ExtensionsClient() = default;
 
-extensions::PermissionMessages ExtensionsClient::NoMessages::GetPermissionMessages(
+extensions::PermissionMessages ExtensionsClient::Messages::GetPermissionMessages(
     const extensions::PermissionIDSet& permissions) const {
-  return {};
+  extensions::PermissionMessages messages;
+  for (const extensions::PermissionID& permission : permissions) {
+    messages.emplace_back(permission.parameter(), extensions::PermissionIDSet());
+  }
+  return messages;
 }
 
-bool ExtensionsClient::NoMessages::IsPrivilegeIncrease(
+bool ExtensionsClient::Messages::IsPrivilegeIncrease(
     const extensions::PermissionSet& granted_permissions,
     const extensions::PermissionSet& requested_permissions,
     extensions::Manifest::Type extension_type) const {
   return !NewPermissions(granted_permissions, requested_permissions).empty();
 }
 
-extensions::PermissionIDSet ExtensionsClient::NoMessages::GetAllPermissionIDs(
+extensions::PermissionIDSet ExtensionsClient::Messages::GetAllPermissionIDs(
     const extensions::PermissionSet& permissions,
     extensions::Manifest::Type extension_type) const {
-  return {};
+  extensions::PermissionIDSet ids;
+  for (const std::string& name :
+       NewPermissions(extensions::PermissionSet(), permissions)) {
+    ids.insert(extensions::mojom::APIPermissionID::kUnknown,
+               base::UTF8ToUTF16(name));
+  }
+  return ids;
 }
 
 void ExtensionsClient::Initialize() {

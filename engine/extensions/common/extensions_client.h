@@ -19,8 +19,10 @@ class ExtensionsClient : public extensions::ExtensionsClient {
   ~ExtensionsClient() override;
 
  private:
-  // No warning sentences: the install prompt shows the manifest's permission names.
-  class NoMessages : public extensions::PermissionMessageProvider {
+  // What a person is to agree to, by the names the manifest has: core/extensions/words.go has
+  // the sentences. Chromium asks only when there is a message, and an extension's own
+  // chrome.permissions.request is granted unasked without one.
+  class Messages : public extensions::PermissionMessageProvider {
     extensions::PermissionMessages GetPermissionMessages(
         const extensions::PermissionIDSet& permissions) const override;
     bool IsPrivilegeIncrease(
@@ -52,7 +54,7 @@ class ExtensionsClient : public extensions::ExtensionsClient {
   const GURL& GetWebstoreUpdateURL() const override;
   bool IsBlocklistUpdateURL(const GURL& url) const override;
 
-  const NoMessages no_messages_;
+  const Messages no_messages_;
   ScriptingAllowlist scripting_allowlist_;
   // The store is the Chrome Web Store, or the one --apps-gallery-url names.
   GURL webstore_base_url_;

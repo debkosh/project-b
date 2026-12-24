@@ -14,6 +14,7 @@
 #include "extensions/browser/extension_install_prompt_client.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry_observer.h"
+#include "extensions/browser/permissions_manager.h"
 #include "project_b/engine/abi/pb_extensions_abi.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "url/gurl.h"
@@ -60,6 +61,7 @@ void OpenTab(const GURL& url);
 // installs. What is installed is kept in the profile by //extensions itself
 // (extension-prefs.json and the Extensions folder), and loaded again here at start.
 class Extensions : public extensions::ExtensionRegistryObserver,
+                   public extensions::PermissionsManager::Observer,
                    public extensions::ExtensionRegistrar::Delegate {
  public:
   explicit Extensions(content::BrowserContext* browser_context);
@@ -138,6 +140,9 @@ class Extensions : public extensions::ExtensionRegistryObserver,
   void AskToRemove(const extensions::Extension* extension,
                    base::OnceCallback<void(bool)> done);
   // What an extension's update wants beyond what the user agreed to, asked the same way.
+  void AskForMore(const extensions::Extension* extension,
+                  const extensions::PermissionSet& wanted,
+                  extensions::ExtensionInstallPromptClient::DoneCallback done);
   void AskToAllow(const extensions::Extension* extension,
                   base::OnceCallback<void(bool)> done);
   // A prompt for an install that begins somewhere other than Install: a store's page.
@@ -185,6 +190,12 @@ class Extensions : public extensions::ExtensionRegistryObserver,
                               extensions::UninstallReason reason) override;
   // The observer has a notice of the same name as the registrar's question below.
   using extensions::ExtensionRegistryObserver::OnExtensionInstalled;
+
+  // extensions::PermissionsManager::Observer:
+  void OnExtensionPermissionsUpdated(
+      const extensions::Extension& extension,
+      const extensions::PermissionSet& permissions,
+      extensions::PermissionsManager::UpdateReason reason) override;
 
   // extensions::ExtensionRegistrar::Delegate:
   void PreAddExtension(const extensions::Extension* extension,
