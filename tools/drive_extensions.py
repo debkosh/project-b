@@ -967,8 +967,10 @@ def start_store(folder):
     checkout or another, found the first's store there and used it, until the first ended and
     took its store with it."""
     # Built first, so the process started is the store itself and stops when told to.
-    store_bin = os.path.join(ROOT, "build/e2e/extstore")
-    subprocess.check_call(["go", "build", "-o", store_bin, "./cmd/extstore"], cwd=os.path.join(ROOT, "core"))
+    # Linux's headless container has no Go, and gets it built (tools/linux/headless.sh).
+    store_bin = os.environ.get("PB_EXTSTORE") or os.path.join(ROOT, "build/e2e/extstore")
+    if "PB_EXTSTORE" not in os.environ:
+        subprocess.check_call(["go", "build", "-o", store_bin, "./cmd/extstore"], cwd=os.path.join(ROOT, "core"))
     store = subprocess.Popen([store_bin, "-dir", folder, "-addr", "127.0.0.1:0"], stdout=subprocess.PIPE, text=True)
     listening = store.stdout.readline()
     if " at http://" not in listening:
