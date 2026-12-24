@@ -38,9 +38,9 @@ and Android, in the web-features registry: [web-features.md](web-features.md).
 | Feature | Status | Plan |
 |---|---|---|
 | Safe Browsing warnings | works on the Mac: the test malware and phishing pages are refused with a warning, Go back and Open anyway (basics 28 and 42), from our open lists checked on the device; Linux and Android until their runs pass | done ([blocking.md](blocking.md#3-safe-browsing)) |
-| "Not secure" on http pages | Standard writes it in words at the address field's start, in `--danger`; the phone shells don't yet (basics 9) | approved (UX comparison item 7); the phone's next |
-| The address bar hides a password in a URL | missing: it shows it (basics 8) | needs discussion |
-| Popup blocking | missing: `window.open` without a click opens a tab (basics 6) | needs discussion |
+| "Not secure" on http pages | Standard writes it in words at the address field's start, in `--danger`; so do the phone shells, and Curve shows the warning mark with the words in its tooltip (basics 9) | done |
+| The address bar hides a password in a URL | works: a user name and password are left out of the address, history, bookmarks and sync (`address` in `core/tabs/tabs.go`) | done |
+| Popup blocking | works: one a page opens without a click is blocked and counted, unless its site is allowed (`core/tabs/pagenav.go`) | done ([site-features.md](site-features.md)) |
 | Blocked hosts' images and scripts | missing: only navigations are blocked (basics 27) | needs discussion (URL policy, in [todo.md](todo.md)) |
 
 ## Less often needed

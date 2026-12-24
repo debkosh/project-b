@@ -137,8 +137,8 @@ Take an item off when it lands or is dropped.
 - **Pinned tabs, later steps** ([windows.md](windows.md#pinned-tabs)): reordering pins, a pin
   that follows its tab, extensions seeing `pinned`, and a contract rule (40 to 49 are free for
   it), once more shells draw pins.
-- **Rules not yet met:** rule 19 (our tab's title) by Curve and mobile-native; rule 30's
-  prompt by Curve, Mobile and mobile-native; the lists in `shell/e2e/shell-contract.cjs` name who
+- **Rules not yet met:** rule 19 (our tab's title) and rule 31's Site settings control by
+  Curve and mobile-native; the lists in `shell/e2e/shell-contract.cjs` name who
   brings each.
 - **Minimal's Svelte parts are ports** of the shared Vue ones (`PageDialog`, `PageMenu`,
   `Downloads`, `FindBar`): a change to one is made to the other, or both become shared Svelte
@@ -319,5 +319,18 @@ What a browser needs to be used all day ([daily-driver.md](daily-driver.md)).
 - **Printing, later.** Headers and footers (the date, title, address and page numbers, as
   Chrome's option prints them) need Chromium's template page in our pak; backgrounds and a
   page's selection alone are the system panel's to offer, which it can't for a PDF.
-- **Error pages in Curve and the native Mobile shell.** Rule 32 exempts both until they draw
-  Go's notice.
+- **Error pages in the native Mobile shell.** It draws a notice of its own; rule 32 exempts it
+  until it draws Go's.
+- **Printing on Linux.** Print… and a page's own print do nothing, and only the log says so
+  (`engine/browser/printing_linux.cc`). It needs a dialog; until then the person should be told.
+- **Passwords and translation in the native Mobile shell.** It never offers to save or fill a
+  password, or to translate a page, and says nothing about it: its Kotlin handles none of Go's
+  `passwordSave`, `passwordOffer` and translate messages. The web Mobile shell does all three.
+- **Colour fields on the Mac and Linux.** A press on an `<input type=color>` opens nothing
+  (`PageTab::OpenColorChooser` is Android's alone).
+- **Client certificates.** A site that needs one can't be used, and its error page doesn't say
+  why: none can be picked (`SelectClientCertificate` goes on without one).
+- **An extension that asks for more access while it runs.** `chrome.permissions.request` fails
+  and the person sees nothing ([extensions.md](extensions.md#checks-to-discuss)).
+- **Dangerous sites in a frame.** A site the dangerous sites' lists name loads in a frame of
+  another page with no warning ([blocking.md](blocking.md#3-safe-browsing)).
