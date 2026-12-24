@@ -339,7 +339,9 @@ Extensions::Extensions(content::BrowserContext* browser_context)
                  << " is on: the store's signature is not checked on any "
                     "package. This is for tests.";
   }
-  updates_ = std::make_unique<ExtensionUpdates>(browser_context);
+  updates_ = std::make_unique<ExtensionUpdates>(
+      browser_context,
+      base::BindRepeating(&Extensions::Changed, base::Unretained(this)));
   LoadInstalled();
   static_cast<ExtensionSystem*>(system)->SetReady();
 }
@@ -592,9 +594,9 @@ Extensions::CreateInstallPrompt() {
 void Extensions::AskToInstall(
     const extensions::Extension* extension,
     const std::string& icon,
+    bool from_file,
     extensions::ExtensionInstallPromptClient::DoneCallback done) {
   const int64_t prompt = next_prompt_++;
-    bool from_file,
   prompts_[prompt] = base::BindOnce(
       [](extensions::ExtensionInstallPromptClient::DoneCallback done,
          bool accept) {
@@ -609,9 +611,9 @@ void Extensions::AskToInstall(
   details.Set("id", extension->id());
   details.Set("name", extension->name());
   details.Set("version", extension->VersionString());
+  details.Set("file", from_file);
   base::ListValue permissions;
   AppendStrings(extension, "permissions", &permissions);
-  details.Set("file", from_file);
   AppendSites(extension, &permissions);
   details.Set("permissions", std::move(permissions));
 
@@ -714,6 +716,11 @@ void Extensions::SetEnabled(const std::string& id, bool on) {
   const extensions::Extension* extension =
       extensions::ExtensionRegistry::Get(browser_context_)
           ->GetInstalledExtension(id);
+  if (on) {
+    // Go has asked about the store's mark.
+    extensions::ExtensionPrefs::Get(browser_context_)
+        ->RemoveDisableReason(id, extensions::disable_reason::DISABLE_GREYLIST);
+  }
   if (on && extension &&
       extensions::ExtensionPrefs::Get(browser_context_)
           ->DidExtensionEscalatePermissions(id)) {
@@ -739,6 +746,8 @@ void Extensions::SetEnabled(const std::string& id, bool on) {
   } else {
     registrar->DisableExtension(
         id, {extensions::disable_reason::DISABLE_USER_ACTION});
+    // One already off is off for one reason more, which the registry tells nobody.
+    Changed();
   }
 }
 
@@ -778,6 +787,14 @@ std::string Extensions::List() {
     }
     e.Set("optionsPage",
           extensions::OptionsPageInfo::GetOptionsPage(extension.get()).spec());
+    e.Set("mark", StoreMark(browser_context_, extension->id()));
+    auto* prefs = extensions::ExtensionPrefs::Get(browser_context_);
+    e.Set("markedOff",
+          prefs->HasDisableReason(
+              extension->id(), extensions::disable_reason::DISABLE_GREYLIST) &&
+              !prefs->HasDisableReason(
+                  extension->id(),
+                  extensions::disable_reason::DISABLE_USER_ACTION));
     base::ListValue asks;
     if (extensions::ExtensionPrefs::Get(browser_context_)
             ->HasDisableReason(

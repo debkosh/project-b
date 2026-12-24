@@ -55,3 +55,27 @@ export const isTyping = () => document.hasFocus() && !!document.activeElement?.m
 // partlyDetails opens Settings at its row, its details open.
 export const dismissPartly = () => send({ t: 'extensionDismissPartly' });
 export const partlyDetails = (id) => send({ t: 'extensionDetails', extension: id });
+
+// An extension the store took down, or warns of, is off until the person says otherwise. mark is
+// "malware", "policy" or "unwanted", as Go sends it, and these are its words (ux, 2026-12-24):
+// offFor the line under its name while it is off, onFor while it is on all the same, and
+// markWords the question's, sites being what it could read, "all", "some" or "".
+const marks = {
+  malware: ["the store says it's harmful", "The store says it's harmful", 'The Chrome Web Store took it down as harmful.'],
+  policy: ["it broke the store's rules", "The store says it broke its rules", 'The Chrome Web Store took it down for breaking its rules.'],
+  unwanted: ['the store says it may be unwanted', 'The store says it may be unwanted', "The Chrome Web Store says it may do things you didn't ask for."],
+};
+export const offFor = (mark) => `Turned off: ${marks[mark][0]}`;
+export const onFor = (mark) => marks[mark][1];
+export function markWords({ mark, sites }) {
+  const read = mark === 'malware' && sites ? ` While it was on, it could read and change what's on ${sites === 'some' ? 'some sites' : 'every site'}.` : '';
+  return marks[mark][2] + read;
+}
+
+// The answers to that question. dismissMarked is none, as Escape is, and laterMarked puts off
+// one that opened by itself over someone typing.
+export const keepOff = () => send({ t: 'extensionKeepOff' });
+export const turnOnAnyway = () => send({ t: 'extensionTurnOnAnyway' });
+export const askRemove = () => send({ t: 'extensionAskRemove' });
+export const dismissMarked = () => send({ t: 'extensionDismissMarked' });
+export const laterMarked = () => send({ t: 'extensionLaterMarked' });

@@ -136,6 +136,8 @@ func (a *App) refreshMenu() {
 
 // App holds the managers and is the engine's listener: each function only forwards.
 type App struct {
+	// onWindowFocused hears of each window coming to the front, or nil.
+	onWindowFocused func()
 	// menuRead is what the menu last read of the front window's active tab.
 	menuRead menuRead
 	// siteData is what each workspace's storage held when the engine last counted it, by
@@ -1068,6 +1070,9 @@ func (a *App) WindowFocused(w engine.WindowID) {
 	a.Tabs.Focus(w)
 	a.refreshMenu()
 	a.defaultBrowserChanged()
+	if a.onWindowFocused != nil {
+		a.onWindowFocused()
+	}
 }
 
 func (a *App) ProcessCrashed(p engine.ProcessCrash) { a.Crash.ProcessCrashed(p) }

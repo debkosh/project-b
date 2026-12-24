@@ -48,10 +48,15 @@ ManagementDelegate::SetEnabledFunctionDelegate(
   return nullptr;
 }
 
-// Asked above by now, where there was something to ask.
+// Asked above by now, where there was something to ask. One the store took down is only ever
+// turned on by the person, in Settings.
 void ManagementDelegate::EnableExtension(
     content::BrowserContext* context,
     const extensions::ExtensionId& extension_id) const {
+  if (extensions::ExtensionPrefs::Get(context)->HasDisableReason(
+          extension_id, extensions::disable_reason::DISABLE_GREYLIST)) {
+    return;
+  }
   if (const extensions::Extension* extension =
           extensions::ExtensionRegistry::Get(context)
               ->disabled_extensions()

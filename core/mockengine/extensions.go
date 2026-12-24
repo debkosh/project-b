@@ -239,12 +239,36 @@ func (e *Engine) SetExtensionEnabled(id string, on bool) {
 	for i := range e.extensions.list {
 		if e.extensions.list[i].ID == id {
 			if ext := e.extensions.list[i]; on && len(ext.Asks) > 0 {
+				e.extensions.list[i].MarkedOff = false
+				ext.MarkedOff = false
 				e.ask(install{ext: ext, allow: true}, ext.Asks)
 				return
 			}
-			e.extensions.list[i].Enabled = on
+			e.extensions.list[i].Enabled, e.extensions.list[i].MarkedOff = on, false
 			e.extensions.list[i].Failed = on && e.extensions.failing[id]
 		}
+	}
+	e.extensions.listener.ExtensionsChanged()
+}
+
+// mark takes the store's mark on an extension as the real engine does: a worse one than it had
+// turns it off, and one taken back turns it on again when that was all that kept it off.
+func (e *Engine) mark(id, mark string) {
+	weight := []string{"", "unwanted", "policy", "malware"}
+	for i := range e.extensions.list {
+		x := &e.extensions.list[i]
+		if x.ID != id {
+			continue
+		}
+		worse := slices.Index(weight, mark) > slices.Index(weight, x.Mark)
+		x.Mark = mark
+		switch {
+		case mark == "" && x.MarkedOff:
+			x.MarkedOff, x.Enabled = false, len(x.Asks) == 0
+		case worse && (x.Enabled || len(x.Asks) > 0):
+			x.MarkedOff, x.Enabled = true, false
+		}
+		x.Failed = x.Enabled && e.extensions.failing[id]
 	}
 	e.extensions.listener.ExtensionsChanged()
 }
@@ -327,6 +351,7 @@ func (e *Engine) Call(extension, name, args string, tab engine.TabID) Answer {
 //	refuse      the install extension's page in the store began fails, for the reason value
 //	update      the time to check for updates has come
 //	closePopup  the user clicked outside the popup
+//	mark        the store's answer marks extension as value, or takes its mark back
 //	blocked     extension's rules have blocked value requests in the tab window 1 shows
 func (e *Engine) FireExtension(kind, extension, value string) {
 	switch kind {
@@ -352,6 +377,8 @@ func (e *Engine) FireExtension(kind, extension, value string) {
 			}
 		}
 		e.extensions.listener.ExtensionsChanged()
+	case "mark": // The store marks it as value: "malware", "policy", "unwanted", or "" to take it back.
+		e.Post(func() { e.mark(extension, value) })
 	case "closePopup":
 		e.Post(e.CloseExtensionPopup)
 	case "blocked":
