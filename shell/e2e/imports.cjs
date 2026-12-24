@@ -107,7 +107,7 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await welcome.getByRole('button', { name: 'Bring over', exact: true }).click();
   check('Import ticks each kind as it lands, then says what came', await until(async () => {
     const t = await said(welcome, 'Chrome · Personal');
-    return t.includes('4 bookmarks, in 5 folders') && t.includes('under From Chrome · Personal') && t.includes('3 pages of history') && (await welcome.getByRole('heading', { name: 'Your things are here' }).isVisible());
+    return t.includes('4 bookmarks, 5 folders') && t.includes('under From Chrome · Personal') && t.includes('3 pages of history') && (await welcome.getByRole('heading', { name: 'Your things are here' }).isVisible());
   }), await said(welcome, 'Chrome · Personal'));
   check('the bookmarks are in From Chrome · Personal', folders().includes('From Chrome · Personal'), JSON.stringify(folders()));
   check('nothing about the import is kept', read('imports.json') === null);
@@ -360,7 +360,7 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await arc.getByRole('button', { name: 'Bring over', exact: true }).click();
   check('its Spaces come over, and what can\'t is said last', await until(async () => {
     const t = await said(arc, 'Arc · Personal');
-    return t.includes('2 Spaces: Home and Work') && t.includes('2 Favorites · 4 pinned tabs in 2 folders') && t.includes('3 open tabs') && t.includes('2 items left out') && t.trim().endsWith("Such as easels, notes and Arc's own pages");
+    return t.includes('2 Spaces: Home and Work') && t.includes('2 Favorites · 4 pinned tabs, 2 folders') && t.includes('3 open tabs') && t.includes('2 items left out') && t.trim().endsWith("Such as easels, notes and Arc's own pages");
   }), await said(arc, 'Arc · Personal'));
   const after2 = await dots();
   check('the dots stay where they were as Continue comes', (await arc.getByRole('button', { name: 'Continue' }).isVisible()) && Math.abs(before2.x - after2.x) < 1 && Math.abs(before2.y - after2.y) < 1, JSON.stringify([before2, after2]));
@@ -465,7 +465,7 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   await second.getByRole('button', { name: 'Import another' }).click();
   await picks(exported);
   check('Arc\'s export brings its Spaces, everything pinned, and says what can\'t come', await until(() => second.getByRole('heading', { name: 'Imported from Arc Data Export.md' }).isVisible()) &&
-    /1 Space: Travel\s+4 pinned tabs in 1 folder\s+1 item left out\s+It isn't a web page/.test(await said(second, 'Arc Data Export.md')) && (await second.getByText('All your tabs are pinned').isVisible()) &&
+    /1 Space: Travel\s+4 pinned tabs, 1 folder\s+1 item left out\s+It isn't a web page/.test(await said(second, 'Arc Data Export.md')) && (await second.getByText('All your tabs are pinned').isVisible()) &&
     !opens.test(await second.innerText()), await second.innerText());
   check('as a workspace with its own sign-ins, its pins named by their addresses', await until(() => list().some((x) => x.name === 'Travel' && !x.storage)) &&
     JSON.stringify(read('pins.json')).includes('"example.com/map"'), JSON.stringify(list()));
