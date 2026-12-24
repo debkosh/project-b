@@ -2629,6 +2629,8 @@ the item's partition list before and after the update.
 - **Guard:** the wait itself, in the one function every part presses pages through.
 - **After it, the same day:** leave_checks stopped with "the page never painted". Its page was
   empty, and an empty page paints nothing, so the wait could never end. The page has words now.
+  app_link_checks stopped the same way: its page held only a frame, whose paint is the frame's
+  own. It has words too. The rest of `app` and basics ran past the wait on next-b6.
   Missed as only the parts that had lost a press ran again with the wait, not every part that
   presses a page. Guard: a change to page_click runs the whole of `app` before it is handed over.
 

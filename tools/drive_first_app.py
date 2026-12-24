@@ -252,7 +252,7 @@ class Pages(http.server.BaseHTTPRequestHandler):
             body = {
                 "/applink": "<!doctype html><title>App links</title>" + a("sync", APP_LINK, "Sync") + a("counted", Pages.counted_link, "Sync, counted")
                             + a("other", "project-b://elsewhere?address=https%3A%2F%2Fsync.example.test%2Fsync%2Fabc", "Other") + a("redirect", "/applink-redirect", "Redirected"),
-                "/applink-frame": '<!doctype html><title>Frame</title><iframe id=frame src="/applink-inner" style="width:400px;height:200px;border:0"></iframe>',
+                "/applink-frame": '<!doctype html><title>Frame</title><iframe id=frame src="/applink-inner" style="width:400px;height:200px;border:0"></iframe><p>A frame</p>',
                 "/applink-inner": f'<!doctype html><a href="{APP_LINK}" onclick="parent.document.title=\'pressed\'" style="display:block;height:200px">Sync</a>',
                 "/applink-script": f'<!doctype html><title>Script</title><script>setTimeout(() => {{ location.href = "{APP_LINK}"; document.title = "went" }}, 300)</script>',
             }.get(self.path, "").encode()
@@ -937,7 +937,8 @@ def page_click(app, selector):
     """A real click on an element of the shown page: its middle, moved into the window by
     where the page view sits. Once the page has painted, as a person presses what they see:
     a press sent 249 to 746 ms before the first paint was lost (2026-12-24, in a VM, which
-    paints later). A page that never paints stops the part, by name."""
+    paints later). A page that never paints stops the part, by name: give
+    it words of its own, as an empty page paints nothing and a frame's paint isn't its page's."""
     try:
         app.wait("performance.getEntriesByType('paint').length>0", 10, page=True)
     except TimeoutError as e:
