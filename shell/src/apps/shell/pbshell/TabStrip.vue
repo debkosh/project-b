@@ -8,7 +8,6 @@ import { vTabInView } from '@/ui/tabInView.js';
 import { entries, groupLabel, hiddenTabs } from './groups.js';
 import { joined } from './splits.js';
 import SplitRow from './SplitRow.vue';
-import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
 import { openMenu } from './menu.js';
 import { toNewTab, view, waiting, workspaces } from './state.js';
 import PinMark from './PinMark.vue';
@@ -95,7 +94,7 @@ function wheel(e) {
     <div
       v-else
       class="tab"
-      :class="[{ active: it.tab.id === state.active, grouped: it.group, pinned: it.pin }, dropClass(it.tab.id)]"
+      :class="{ active: it.tab.id === state.active, grouped: it.group, pinned: it.pin }"
       :style="it.group ? { '--group': paint(it.group.color) } : null"
       role="tab"
       :data-tab="it.tab.id"
@@ -108,12 +107,6 @@ function wheel(e) {
       @keydown.shift.f10="openMenu('tab', it.tab.id, $event)"
       @auxclick.middle="send({ t: 'closeTab', id: it.tab.id })"
       @contextmenu="openMenu('tab', it.tab.id, $event)"
-      draggable="true"
-      @dragstart="dragStart($event, it.tab.id)"
-      @dragover="dragOver($event, it.tab.id, 'x')"
-      @dragleave="dragLeave($event, it.tab.id)"
-      @drop="drop"
-      @dragend="dragEnd"
     >
       <span v-if="it.pin" class="icon"><PinMark :pin="it.pin" :tab="it.tab" /><SoundBadge :tab="it.tab" /><span v-if="waiting(it.tab)" class="waiting"></span></span>
       <template v-else>
@@ -259,15 +252,6 @@ function wheel(e) {
 .split-item + .tab,
 .split-item + .split-item {
   margin-left: 2px;
-}
-
-/* Where a dragged tab would land: a line in the accent on that side of the tab. */
-.tab.drop-before {
-  box-shadow: -2px 0 0 var(--accent);
-}
-
-.tab.drop-after {
-  box-shadow: 2px 0 0 var(--accent);
 }
 
 /* A group's chip: its colour and name; a press folds or opens it. */

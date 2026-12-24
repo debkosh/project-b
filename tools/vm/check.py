@@ -65,8 +65,6 @@ os.environ["TART_HOME"] = VM_HOME + "/tart-home"
 KNOWN = {
     "a live resize keeps the page against the frame in every frame":
         "during a live resize the page runs past the frame in some frames (docs/vm-testing.md, bug 7)",
-    "pbshell: a tab let go outside the window gets a window of its own":
-        "macOS says the drag was taken, so the shell leaves the tab; 0.3.17 too (docs/todo.md)",
 }
 
 # The test pages, served inside the VM so no check waits on the internet. Each is one colour,
@@ -949,7 +947,7 @@ def page_drag_checks(shell="pbshell"):
         if frame[0] > 100:  # The shells with a sidebar.
             dropped("a card taken over our own controls and back lands once", ["a card"], at("card"), side, at("zone"))
             dropped("a card let go over our own controls lands nowhere", [], at("card"), side)
-        if shell == "pbshell":  # Its tabs move by the system's drag, with their number as text.
+        if shell == "pbshell":  # Its tabs moved by the system's drag once, with their number as text.
             row = lambda t: js(f"{RECT}(document.querySelector('[role=tab][data-tab=\"{t}\"]'))")
             on = lambda t: (win[0] + middle(row(t))[0], win[1] + middle(row(t))[1])
             order = lambda: js("[...document.querySelectorAll('[role=tab]')].map(e=>e.dataset.tab)")

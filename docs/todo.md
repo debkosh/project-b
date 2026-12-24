@@ -48,12 +48,8 @@ Take an item off when it lands or is dropped.
   the UI thread gains nothing: they are read on the ThreadPool already. What could gain is
   making Go's start asynchronous, so the request is served while Go builds its managers and
   window: a change to how Go and the engine start, with at most those 90 ms to win.
-- **A tab let go outside the window, on a Mac.** In Standard it should get a window of its own, and
-  stays where it was: macOS reports the system's drag as taken ("move") wherever it ends, and
-  `dragEnd` (`pbshell/drag.js`) waits for "none". Seen on 0.3.17 on 2026-12-25. Split view's own tab
-  dragging doesn't use the system's drag, and takes this away.
-- **Dragging tabs** between workspaces (Spaces), onto groups, and in a sidebar: not designed
-  yet. The Mobile shell's switcher drags a card onto another within one workspace only.
+- **Dragging tabs** between workspaces (Spaces), and pinned tabs into folders: next, in
+  `split-view.md`. The Mobile shell's switcher drags a card onto another within one workspace only.
 - **URL policy on every request.** Each request is allowed or blocked by policy. The options so
   far: a proxy in the browser process, or rules in content's network layer, before each
   request is sent. Not discussed yet; nothing to build until it is.

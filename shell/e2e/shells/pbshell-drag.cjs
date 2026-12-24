@@ -42,7 +42,7 @@ const send = (m) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', b
   await dragTo('.sidebar', d, b, true);
   check('and on its bottom half, after it', await is('.sidebar', [a, b, d, c]), JSON.stringify(await order('.sidebar')));
   check('the active tab stays as it was, the last one opened', (await ui.locator('.sidebar [role=tab][aria-selected=true]').getAttribute('data-tab')) === String(d));
-  check('no row keeps its landing mark', (await ui.locator('.sidebar .drop-before, .sidebar .drop-after').count()) === 0);
+  check('no row keeps its landing mark', (await ui.locator('[data-dragged], .tab-drag').count()) === 0);
 
   // Among a group's tabs, it joins the group.
   await send({ t: 'createGroup', ids: [a, b] });

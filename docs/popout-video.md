@@ -96,6 +96,11 @@ float; that isn't tried yet.
   switches windows.
 - A tab moved to another window drops out of the old layout before the new one lists it. It
   hasn't been left either: `tabs.Manager.WindowOf` already names its new window.
+- No tab has been left, or come back to, while a tab is dragged (docs/split-view.md): resting on
+  one opens it, and its video's window would lie over the boxes. The shell says `dragTab` as it
+  starts and once it has sent what the drop does, and each window is looked at again when the
+  pages it shows are its active tab's, or its split's: until then its layout is from before. A
+  shell that loads anew, or its window closing, ends the drag too.
 
 ## Checks
 

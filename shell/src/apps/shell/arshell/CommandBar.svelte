@@ -112,6 +112,9 @@
     input?.select();
   }
 
+  // The keyboard again, after a drag had it, with the caret where it was.
+  export const back = () => input?.focus();
+
   export function suggestions(m) {
     if (m.id === asked) list = m.items || [];
   }
@@ -122,8 +125,9 @@
   const mac = $derived(go.platform === 'mac');
 </script>
 
-<!-- Over the pages only: the sidebar stays in reach, and a press there closes the bar. So does
-     the bar that stands for it, as high as TopBar.svelte has it. -->
+<!-- Over the pages only: the sidebar stays in reach, and a press there closes the bar, or a
+     click where the press may lift a tab. So does the bar that stands for it, as high as
+     TopBar.svelte has it. -->
 <div class="scrim" use:shell role="presentation" style:left={g.win.hidden ? 0 : g.sidebarWidth() + 4 + 'px'} style:top={g.win.hidden ? (mac ? '48px' : '36px') : 0} onpointerdown={(e) => e.target === e.currentTarget && close()}>
   <div class="bar" role="dialog" aria-label="Command Bar" use:edge>
     <div class="input">
@@ -169,6 +173,13 @@
     position: fixed;
     inset: 0;
     background: var(--g-scrim);
+  }
+
+  /* Out of sight while a tab is dragged, for the boxes over the page alone. Not closed, and
+     still laid out, so that what is typed, the caret and the chosen row are kept. */
+  :global([data-tab-drag]) .scrim {
+    opacity: 0;
+    pointer-events: none;
   }
 
   .bar {

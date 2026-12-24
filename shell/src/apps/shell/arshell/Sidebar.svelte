@@ -106,6 +106,7 @@
     <div class="folded">
       <button
         class="g-row folder"
+        data-group={group.id}
         style:padding-left="{4 + depth * 20}px"
         aria-expanded={!group.collapsed}
         title={group.name || 'Folder'}
@@ -127,7 +128,7 @@
   {/if}
 {/snippet}
 
-<aside class="sidebar" use:shell style:width="{g.sidebarWidth()}px" onpointerdowncapture={() => g.ui.bar && onclosebar()}>
+<aside class="sidebar" use:shell style:width="{g.sidebarWidth()}px" onpointerdowncapture={(e) => g.ui.bar && !(e.button === 0 && e.target.closest('[data-tab], [data-split]')) && onclosebar()} onclickcapture={() => g.ui.bar && onclosebar()}>
   <div class="top" class:mac={state.platform === 'mac'} use:drag style:padding-left={controlSpace(state).left}>
     <span class="gap"></span>
     <button class="g-icon" aria-label="Hide Sidebar" title={hint('Hide Sidebar', 'arshell.sidebar')} onclick={() => g.showSidebar(false)}><Icon name="sidebar" /></button>
