@@ -1436,7 +1436,9 @@ const noNoticeYet = {
       const tab = (await regions()).active;
       const goTab = async () => (await regions()).tabs.find((t) => t.id === tab) || {};
       const mark = (word) => ui.getByRole('button', { name: new RegExp(`^${word} `) });
-      rule(39, 'a silent tab has no sound mark', (await reach(mark('Mute'))) === null);
+      // Only what shows: looking behind each opener would leave one open over the mark. The
+      // last check looks again where the mark was.
+      rule(39, 'a silent tab has no sound mark', (await mark('Mute').filter({ visible: true }).count()) === 0);
       await fire('sound', 'on', { tab });
       await until(async () => (await goTab()).audible);
       const mute = await reach(mark('Mute'));
@@ -1455,7 +1457,8 @@ const noNoticeYet = {
       // A phone's switcher, where the mark is, closes as Escape closes it.
       await page.keyboard.press('Escape');
     } catch (e) {
-      rule(39, 'its checks ran to their end', false, e.message.split('\n')[0]);
+      const over = e.message.split('\n').find((line) => line.includes('intercepts pointer events'));
+      rule(39, 'its checks ran to their end', false, `${e.message.split('\n')[0]} ${over || ''}`);
     }
 
     // 19. One of our tabs: the settings tab, with its title where the address goes, no
