@@ -79,10 +79,20 @@ void oskit_open_ask_default_browser(void) {
 
 // The links and files macOS opens with the app, as its default browser or from a file opened
 // with it (Info.plist's URL and document types), and its being opened while it runs.
+// NSApp has one delegate, so the one the app set before this still answers everything else.
 @interface OskitLinkReceiver : NSObject <NSApplicationDelegate>
+@property(strong) id<NSApplicationDelegate> before;
 @end
 
 @implementation OskitLinkReceiver
+- (BOOL)respondsToSelector:(SEL)selector {
+  return [super respondsToSelector:selector] || [self.before respondsToSelector:selector];
+}
+
+- (id)forwardingTargetForSelector:(SEL)selector {
+  return self.before;
+}
+
 - (void)application:(NSApplication*)application openURLs:(NSArray<NSURL*>*)urls {
   NSMutableArray<NSString*>* lines = [NSMutableArray array];
   for (NSURL* url in urls) {
@@ -105,6 +115,7 @@ void oskit_open_receive_links(void) {
     static OskitLinkReceiver* receiver;
     if (!receiver) {
       receiver = [[OskitLinkReceiver alloc] init];
+      receiver.before = NSApp.delegate;
     }
     NSApp.delegate = receiver;
   });
