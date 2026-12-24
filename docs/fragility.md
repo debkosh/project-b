@@ -9,7 +9,7 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Twenty-two so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Twenty-three so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
@@ -20,7 +20,8 @@ The seams:
   a resumed download taken for a new one, page scripts heard as extensions changed, a list of one empty id taken
   for no list, every page on a phone told it was offline,
   a quit that ended macOS's question and not the app,
-  a quit that crashed on a message to an extension that never started.
+  a quit that crashed on a message to an extension that never started,
+  a question about an extension that lost the keyboard to a press just as it opened.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -126,6 +127,27 @@ The seams:
   still there after the app has ended, and a press on it starts the app again: what it needs
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
+
+## A question about an extension that Escape didn't close, 2026-12-25
+
+- **Seen:** by extension-marked.cjs, on the day it began to press as a question comes up, before
+  the build with that question was out. Then in the real app, on purpose: pressed in the first
+  12 ms or so after a question about an extension is drawn, it stayed open, and Escape no longer
+  closed it. Each of the eight presses that fell there did that.
+- **Cause:** a question takes the keyboard as it opens, and the window hears a frame later which
+  part of it the question covers. A press between the two goes to the page, though the question
+  is drawn there already, and the page takes the keyboard with it.
+- **Seam:** the order in which each side hears of a thing.
+- **Fix:** takeKeyboard in sdk/extensions.js asks for the keyboard a second time, behind the
+  layout that has the question in it. A press after that is the question's. The button that has
+  the keyboard is focused again too if it lost its ring by the press.
+- **Why it was missed:** the driver's presses wait until the window says the place is the
+  shell's, and so did we when we thought of a press that comes too soon: we took it to land on
+  the question. The first browser test that didn't wait had an empty tab behind it, which is the
+  shell's too.
+- **Guard:** extension-marked.cjs presses at once, before that wait, over Settings, in all five
+  desktop shells, and looks for the keyboard; then it waits, and presses on the question itself.
+  extension-updates.cjs waits too, so its presses are known to be on the question.
 
 ## Cmd+Q while macOS asked about reopening windows left the app for good, 2026-12-24
 

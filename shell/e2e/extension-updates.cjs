@@ -55,6 +55,7 @@ const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { m
     const add = adding.getByRole('button', { name: 'Add extension' });
     const early = async () => {
       const r = await add.boundingBox();
+      await until(async () => (await regions({ x: r.x + r.width / 2, y: r.y + r.height / 2 })).hit === 'shell');
       const waited = await adding.evaluate((el) => el.hasAttribute('data-waiting'));
       await w.page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
       await w.page.waitForTimeout(100);
