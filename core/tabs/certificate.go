@@ -4,8 +4,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"projectb/engine"
+	"projectb/sites"
 )
 
 // A tab's certificate (docs/cert-error-page.md): what the site panel and a phone's site sheet
@@ -104,6 +106,118 @@ func problemOf(reason string, leaf CertView) string {
 		return p
 	}
 	return certificateProblems["invalid"]
+}
+
+// What a certificate warning's Details says of the site, after what is wrong with it: with a way
+// past, and with none.
+const (
+	certificateAdvice = "If you open the site, don't type a password or a card number there."
+	certificateNoWay  = "This site can't be opened until its certificate is put right."
+)
+
+// checkDate is for a certificate whose dates may be right and this device's wrong.
+const checkDate = " If this device's date is wrong, put it right first."
+
+// more is what the Details of c's warning has, for the site at host.
+func (c *certificate) more(host string) *NoticeMore {
+	m := &NoticeMore{Actions: []NoticeAction{}}
+	says := []string{c.wrong(host)}
+	switch {
+	case c.passable:
+		says = append(says, certificateAdvice)
+		m.Actions = append(m.Actions, openAnyway)
+	case c.reason != "interception":
+		says = append(says, certificateNoWay)
+	}
+	m.Text = strings.TrimSpace(strings.Join(says, " "))
+	return m
+}
+
+// wrong is what is wrong with the certificate, in a sentence, "" when the engine gave no
+// certificate to read it from.
+func (c *certificate) wrong(host string) string {
+	var leaf engine.Cert
+	if len(c.chain) > 0 {
+		leaf = c.chain[0]
+	}
+	switch c.reason {
+	case "expired":
+		if leaf.NotAfter == 0 {
+			return ""
+		}
+		until := unix(leaf.NotAfter)
+		said := "It expired on " + day(until) + "."
+		// A clock a little ahead reads as an expired certificate, not as a wrong clock.
+		if timeNow().Sub(until) < 48*time.Hour {
+			said += checkDate
+		}
+		return said
+	case "not-yet-valid":
+		if leaf.NotBefore == 0 {
+			return ""
+		}
+		return "It isn't valid until " + day(unix(leaf.NotBefore)) + "." + checkDate
+	case "wrong-host":
+		if c.otherHost != "" {
+			return "" // the first page names it, and offers it
+		}
+		name := leaf.Subject
+		if len(leaf.Names) > 0 {
+			name = leaf.Names[0]
+		}
+		if name = plain(sites.Name(name)); name == "" {
+			return "It was issued for another site."
+		}
+		return "It was issued for " + cutStart(name) + ", not " + cutStart(sites.Name(host)) + "."
+	case "untrusted":
+		name := leaf.Issuer
+		if name == "" {
+			name = leaf.IssuerOrg
+		}
+		if name = plain(name); name == "" {
+			return "This device doesn't know who issued it."
+		}
+		return "It was issued by " + cutEnd(name) + ", which this device doesn't know."
+	case "weak":
+		return "It's signed in an old way that can be forged."
+	case "revoked":
+		return "Whoever issued it has cancelled it."
+	case "interception":
+		return "Sites can't be opened securely until that software is removed or put right."
+	}
+	return "It has a mistake in it, so it can't be checked."
+}
+
+// nameLength is how much of a name from a certificate a sentence shows.
+const nameLength = 40
+
+// plain is a name from a certificate with nothing in it that isn't seen, as a mark that turns
+// the text around: the certificate is the site's, and says what it likes.
+func plain(name string) string {
+	return strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		if !unicode.IsPrint(r) {
+			return -1
+		}
+		return r
+	}, name)), " ")
+}
+
+// cutEnd cuts a long name's end, and cutStart a host's start, whose end says whose it is.
+func cutEnd(name string) string {
+	if r := []rune(name); len(r) > nameLength {
+		return strings.TrimSpace(string(r[:nameLength-1])) + "…"
+	}
+	return name
+}
+
+func cutStart(host string) string {
+	if r := []rune(host); len(r) > nameLength {
+		return "…" + string(r[len(r)-nameLength+1:])
+	}
+	return host
 }
 
 func unix(s float64) time.Time { return time.Unix(int64(s), 0) }

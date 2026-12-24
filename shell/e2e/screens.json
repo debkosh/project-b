@@ -2841,7 +2841,7 @@
   "id": "address.dangerous",
   "kind": "bar",
   "name": "Address field: Dangerous",
-  "when": "Someone opens a site that the dangerous-sites lists name, using Open anyway: the site control at the start of the address field says Dangerous.",
+  "when": "Someone opens a site that the dangerous-sites lists name, using Open anyway in the warning's Details: the site control at the start of the address field says Dangerous.",
   "doc": "docs/blocking.md#3-safe-browsing",
   "covers": [],
   "steps": [
@@ -2858,6 +2858,12 @@
     "wait": {
      "role": "alert",
      "name": "/phishing\\.blocking\\.test may be trying to steal your information/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Details"
     }
    },
    {
@@ -6712,6 +6718,12 @@
    {
     "click": {
      "role": "button",
+     "name": "Details"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
      "name": "Open anyway"
     }
    },
@@ -6751,6 +6763,12 @@
     "wait": {
      "role": "alert",
      "name": "/old\\.test's certificate has expired/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Details"
     }
    },
    {
@@ -10877,7 +10895,7 @@
   "id": "notice.certificate.view",
   "kind": "notice",
   "name": "Certificate warning: View certificate",
-  "when": "View certificate on a certificate warning: the certificate that failed, over the notice on a desktop, in its own sheet on a phone.",
+  "when": "View certificate in a certificate warning's Details: the certificate that failed, over the notice on a desktop, in its own sheet on a phone.",
   "doc": "docs/cert-error-page.md#the-warning",
   "covers": [],
   "steps": [
@@ -10891,6 +10909,12 @@
     "wait": {
      "role": "alert",
      "name": "/old\\.test's certificate has expired/"
+    }
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Details"
     }
    },
    {
@@ -10933,7 +10957,7 @@
   "id": "notice.certificate.wrongHost",
   "kind": "notice",
   "name": "Certificate for the www. name",
-  "when": "A site's certificate is for its www. name: Go to that name first, then Go back, then Open anyway.",
+  "when": "A site's certificate is for its www. name: Go to that name first, then Go back, then Details.",
   "doc": "docs/cert-error-page.md#the-warning",
   "covers": [
    "certReason:wrong-host"

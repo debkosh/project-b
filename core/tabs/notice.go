@@ -25,6 +25,17 @@ type Notice struct {
 	Title   string         `json:"title"`
 	Detail  string         `json:"detail,omitempty"`
 	Actions []NoticeAction `json:"actions"`
+	// More is what a warning's Details opens, nil for a notice with none. The way past a
+	// certificate's or a dangerous site's warning is in it and nowhere else, so nobody opens
+	// the site with one press (docs/cert-error-page.md).
+	More *NoticeMore `json:"more,omitempty"`
+}
+
+// NoticeMore is a warning's Details: what is wrong in one or two sentences, and the way past,
+// "proceed", when there is one. A certificate's has View certificate too, which is the shell's.
+type NoticeMore struct {
+	Text    string         `json:"text"`
+	Actions []NoticeAction `json:"actions"`
 }
 
 // NoticeAction is one thing the person can do: "reload", "back", "close", "proceed",
@@ -107,6 +118,15 @@ var unsafeTitles = map[string]string{
 	"malware":  " may harm your device",
 	"phishing": " may be trying to steal your information",
 }
+
+// unsafeMore is what a dangerous site's Details says, by kind.
+var unsafeMore = map[string]string{
+	"malware":  "Sites like this can put harmful software on your device. If you open it, don't download anything from it.",
+	"phishing": "Sites like this copy a real one to collect passwords and card numbers. If you open it, don't type anything there.",
+}
+
+// openAnyway is the way past a warning.
+var openAnyway = NoticeAction{ID: "proceed", Title: "Open anyway"}
 
 // SetDanger gives the tabs the question each web tab's navigation asks, after the policy's
 // gates: whether its address is a dangerous site's. One is refused, and the tab's notice
@@ -310,13 +330,16 @@ func (m *Manager) noticeOf(t *Tab) *Notice {
 	}
 	if t.CanGoBack {
 		n.Actions = append(n.Actions, back)
-	} else if n.Kind == "unsafe" {
-		// A dangerous site's notice always has a safe answer first: with nothing to go back
-		// to, as in a tab a link opened, the tab closes, as Chrome's Back to safety does.
-		n.Actions = append(n.Actions, NoticeAction{ID: "close", Title: "Close tab", Primary: true})
+	} else if n.Kind == "unsafe" || n.Kind == "certificate" {
+		// A warning always has a safe answer first: with nothing to go back to, as in a tab a
+		// link opened, the tab closes, as Chrome's Back to safety does.
+		n.Actions = append(n.Actions, NoticeAction{ID: "close", Title: "Close tab", Primary: len(n.Actions) == 0})
 	}
-	if n.Kind == "certificate" && c.passable || n.Kind == "unsafe" {
-		n.Actions = append(n.Actions, NoticeAction{ID: "proceed", Title: "Open anyway"})
+	switch n.Kind {
+	case "unsafe":
+		n.More = &NoticeMore{Text: unsafeMore[u.Kind], Actions: []NoticeAction{openAnyway}}
+	case "certificate":
+		n.More = c.more(hostOf(t.URL))
 	}
 	if n.Kind == "http" {
 		n.Actions = append(n.Actions, NoticeAction{ID: "proceed", Title: "Continue to site"})
@@ -356,7 +379,7 @@ func (m *Manager) HandleCertificateError(id engine.TabID, e engine.CertificateEr
 // is ignored.
 func (m *Manager) NoticeAction(id engine.TabID, action string) {
 	t := m.tabs[id]
-	if t == nil || t.Notice == nil || !slicesHas(t.Notice.Actions, action) {
+	if t == nil || t.Notice == nil || !t.Notice.offers(action) {
 		return
 	}
 	switch action {
@@ -433,11 +456,8 @@ func withHost(u, host string) string {
 // failure's notice. Without it, no notice offers it.
 func (m *Manager) OnHTTP3Off(f func(url string)) { m.onHTTP3Off = f }
 
-func slicesHas(actions []NoticeAction, id string) bool {
-	for _, a := range actions {
-		if a.ID == id {
-			return true
-		}
-	}
-	return false
+// offers says whether the notice has an action, on its page or in its Details.
+func (n *Notice) offers(id string) bool {
+	has := func(a NoticeAction) bool { return a.ID == id }
+	return slices.ContainsFunc(n.Actions, has) || n.More != nil && slices.ContainsFunc(n.More.Actions, has)
 }

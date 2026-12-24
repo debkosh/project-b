@@ -4458,11 +4458,12 @@ def certificate_checks():
             time.sleep(5)
 
     def expired_checks():
-        check("with View certificate", holds(app, "!!document.querySelector('[data-notice-certificate]')"))
+        click(app, "[data-notice-details]")
+        check("with View certificate in its Details", holds(app, "getComputedStyle(document.querySelector('[data-notice-certificate]')).visibility==='visible'&&!document.querySelector('[role=alert] [data-waiting]')"))
         click(app, "[data-notice-certificate]")
         check("which shows the certificate that failed, expired on 12 April 2015", holds(app, f"{view_text}.includes('Not valid: Expired on 12 April 2015')"), app.js(view_text))
         app.cmd("key", "escape")
-        proceed = "[...document.querySelectorAll('.ui-notice-actions button')].find(b=>b.textContent.trim()==='Open anyway')"
+        proceed = "[...document.querySelectorAll('.ui-notice-ways button')].find(b=>b.textContent.trim()==='Open anyway')"
         x, y = app.js(f"(()=>{{const r={proceed}.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()")
         click_at(app, x, y, "Open anyway")
         check("Open anyway opens it", holds(app, f"!{notice}", 20))
@@ -5210,7 +5211,7 @@ def web_server_kinds_checks():
                 # once read the tab before (0.3.10's run).
                 elif want == "error" and words.lower() in shell.lower():
                     got = "error"
-                elif want == "page" and ("Open anyway" in shell or re.search(r"\bFailed\b|ERR_[A-Z_]+", shell)):
+                elif want == "page" and ("'s certificate " in shell or re.search(r"\bFailed\b|ERR_[A-Z_]+", shell)):
                     got = "error"
                 else:
                     time.sleep(0.5)

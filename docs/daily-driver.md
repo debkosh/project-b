@@ -807,17 +807,20 @@ A page that fails to load, crashes or is blocked, or has a bad certificate, has 
 show. Go says what the tab shows instead, a notice, and every shell draws it: Standard since
 0.2.65, the Mobile web shell from its own notice to Go's after 0.2.74.
 
-**The notice.** `tab.notice` is absent, or `{kind, title, detail, actions}` while the tab's
+**The notice.** `tab.notice` is absent, or `{kind, title, detail, actions, more}` while the tab's
 page has nothing to show: `kind` is `failed`, `crashed`, `blocked` or `certificate`; `title`
 one plain sentence ("Can't reach example.com", "This page crashed", "example.com's
 certificate has expired"); `detail` a second line where there is one, the error's own name
 or what a certificate warning means; and `actions`, each `{id, title, primary}`, what the
 person can do: `reload` (Try again, or Reload after a crash), `back` (Go back, when there
-is a page to go back to), `proceed` (Open anyway) and, last, on a failed or crashed page,
+is a page to go back to), `close` (Close tab, on a warning with no page to go back to),
+`proceed` (Continue to site, over http) and, last, on a failed or crashed page,
 `details` (Details), which opens its report in the Report tab
 ([crash-and-error-reports.md](crash-and-error-reports.md)). The shell draws it over the tab's
 page and sends `noticeAction {id, action}`, the tab's id; Go does it. The notice goes when
-the tab loads anything.
+the tab loads anything. `more`, `{text, actions}`, is what a warning's own Details button
+opens, and Open anyway (`proceed`) is there alone
+([cert-error-page.md](cert-error-page.md#details)).
 
 **A bad certificate.** The engine asks Go about each certificate error, in our own terms
 (`PB_EVENT_CERTIFICATE_ERROR`, 45: the tab, the address, why, whether it may be passed, the
@@ -828,7 +831,7 @@ a date error's clock is judged against the build's date, on the device, so a clo
 isn't called the site's fault ([cert-error-page.md](cert-error-page.md)).
 Go refuses, so the page doesn't load, and the tab's notice is the warning. Where the error
 may be passed (content says not for a site that demands a valid certificate, as HSTS sites
-do, nor for a revoked one or interception software's), the notice offers Open anyway: Go
+do, nor for a revoked one or interception software's), the notice's Details offers Open anyway: Go
 then allows that host's certificate errors until the app quits, kept nowhere, and loads the
 page again. A wrong clock's notice, kind `clock`, offers Set date and time and Try again and
 never Open anyway; a wrong host's offers Go to the www. name first. A page opened anyway is
@@ -839,7 +842,7 @@ and the site's view say so for as long as it shows, and its certificate says why
 the title, the detail in the muted colour, and the actions as buttons, the primary one
 first. It is an `alert`, its buttons by Go's titles. The contract's rule 32 checks it on the
 mock: a load that fails brings an alert with Try again, which loads the page again, and a bad
-certificate one with Open anyway. In the Mobile web shell it is the same, sized for a thumb:
+certificate one with Details, which has Open anyway. In the Mobile web shell it is the same, sized for a thumb:
 48 px buttons in a row, the others quiet. Curve
 and the native Mobile shell are still to take it.
 

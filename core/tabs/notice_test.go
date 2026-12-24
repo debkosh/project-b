@@ -1,6 +1,7 @@
 package tabs
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -63,6 +64,12 @@ func TestACrashedPageAndABlockedOneGetTheirNotices(t *testing.T) {
 	}
 }
 
+// passes is whether a notice's Details, which it must have, has the way past, Open anyway.
+func passes(n *Notice) bool {
+	return n.More != nil && len(n.More.Actions) == 1 && n.More.Actions[0] == NoticeAction{ID: "proceed", Title: "Open anyway"}
+}
+
+// Open anyway is in the warning's Details alone, so one press never opens the site.
 func TestABadCertificateIsRefusedUntilThePersonPassesItsHost(t *testing.T) {
 	m := oneWindow(&fakeEngine{})
 	id := m.Create(1)
@@ -81,7 +88,8 @@ func TestABadCertificateIsRefusedUntilThePersonPassesItsHost(t *testing.T) {
 	}
 	tab, _ := m.Get(id)
 	n := tab.Notice
-	if n == nil || n.Kind != "certificate" || n.Title != "old.test's certificate has expired" || n.Detail == "" || actionIDs(n)[len(n.Actions)-1] != "proceed" {
+	if n == nil || n.Kind != "certificate" || n.Title != "old.test's certificate has expired" || n.Detail == "" ||
+		!slices.Equal(actionIDs(n), []string{"close"}) || !passes(n) {
 		t.Fatalf("notice %+v", n)
 	}
 	// A subresource of another host with a bad certificate is refused, with no notice.
@@ -101,10 +109,12 @@ func TestABadCertificateIsRefusedUntilThePersonPassesItsHost(t *testing.T) {
 		t.Fatal("a strict site's bad certificate was let through")
 	}
 	tab, _ = m.Get(id)
-	for _, a := range tab.Notice.Actions {
-		if a.ID == "proceed" {
-			t.Fatal("a strict site offers Open anyway")
-		}
+	if n := tab.Notice; slices.Contains(actionIDs(n), "proceed") || passes(n) {
+		t.Fatalf("a strict site offers Open anyway: %+v, %+v", n, n.More)
+	}
+	m.NoticeAction(id, "proceed")
+	if load(strict) {
+		t.Fatal("Open anyway, which a strict site doesn't offer, let it through")
 	}
 }
 
@@ -146,8 +156,9 @@ func TestADangerousSiteIsRefusedUntilThePersonOpensItAnyway(t *testing.T) {
 		n.Detail != "Phishing URL Blocklist lists it as a phishing site." {
 		t.Fatalf("notice %+v", n)
 	}
-	if ids := actionIDs(n); len(ids) != 2 || ids[0] != "back" || !n.Actions[0].Primary || n.Actions[0].Title != "Go back" || ids[1] != "proceed" || n.Actions[1].Title != "Open anyway" {
-		t.Fatalf("actions %+v", n.Actions)
+	if ids := actionIDs(n); len(ids) != 1 || ids[0] != "back" || !n.Actions[0].Primary || n.Actions[0].Title != "Go back" || !passes(n) ||
+		n.More.Text != "Sites like this copy a real one to collect passwords and card numbers. If you open it, don't type anything there." {
+		t.Fatalf("actions %+v, %+v", n.Actions, n.More)
 	}
 	if tab.Blocked {
 		t.Fatal("a dangerous site is a blocked one")
@@ -156,7 +167,8 @@ func TestADangerousSiteIsRefusedUntilThePersonOpensItAnyway(t *testing.T) {
 		t.Fatalf("the refused tab's danger %+v", d)
 	}
 	m.HandleNavigationStarting(id, 3, "https://harm.test/")
-	if tab, _ := m.Get(id); tab.Notice == nil || tab.Notice.Title != "harm.test may harm your device" {
+	if tab, _ := m.Get(id); tab.Notice == nil || tab.Notice.Title != "harm.test may harm your device" ||
+		tab.Notice.More.Text != "Sites like this can put harmful software on your device. If you open it, don't download anything from it." {
 		t.Fatalf("malware: %+v", tab.Notice)
 	}
 
@@ -201,7 +213,7 @@ func TestUnsafeNoticeWithNothingBehind(t *testing.T) {
 	}
 	tab, _ := m.Get(id)
 	n := tab.Notice
-	if ids := actionIDs(n); n == nil || len(ids) != 2 || ids[0] != "close" || !n.Actions[0].Primary || n.Actions[0].Title != "Close tab" || ids[1] != "proceed" {
+	if ids := actionIDs(n); n == nil || len(ids) != 1 || ids[0] != "close" || !n.Actions[0].Primary || n.Actions[0].Title != "Close tab" || !passes(n) {
 		t.Fatalf("actions %+v", n)
 	}
 	m.NoticeAction(id, "close")

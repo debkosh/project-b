@@ -43,11 +43,12 @@ const shell = process.argv[2] || 'arshell';
   const notice = ui.getByRole('alert');
   check(`${shell}: an expired certificate brings its notice`, await until(async () => (await text(notice)).includes("old.example.com's certificate has expired")), await text(notice));
   const link = notice.getByRole('button', { name: 'View certificate' });
-  check(`${shell}: with View certificate`, await until(() => link.isVisible()));
+  await notice.getByRole('button', { name: 'Details' }).click();
+  check(`${shell}: with View certificate, in its Details`, await until(() => link.isVisible()));
   // A way to look, not to go on: under the answers, muted words, no fill or line.
   const look = await link.evaluate((b) => {
     const s = getComputedStyle(b);
-    const answers = [...b.closest('[role=alert]').querySelectorAll('button')].filter((x) => x !== b);
+    const answers = [...b.closest('[role=alert]').querySelectorAll('.actions button')];
     const below = answers.every((a) => a.getBoundingClientRect().bottom <= b.getBoundingClientRect().top + 1);
     return [s.backgroundColor === 'rgba(0, 0, 0, 0)', s.borderTopWidth === '0px', below];
   });

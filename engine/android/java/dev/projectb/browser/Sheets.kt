@@ -538,40 +538,78 @@ private fun hairline(context: Context, palette: Palette) = View(context).apply {
  * a bad certificate or is a dangerous site's: Go's notice (docs/daily-driver.md,
  * docs/blocking.md), its sentence, its second line under it, and its actions as buttons, the
  * primary one first and filled. act runs one by its id; a failed or crashed page's Details is
- * one of Go's actions too, opening its report (docs/crash-and-error-reports.md). A
- * certificate's notice has View certificate in accent words, after its answers and before
- * the way past, Open anyway, which opens the certificate that failed (viewCertificate,
- * docs/cert-error-page.md).
+ * one of Go's actions too, opening its report (docs/crash-and-error-reports.md).
+ *
+ * A warning's own Details, last, opens in place what is wrong, View certificate, which opens
+ * the certificate that failed (viewCertificate, docs/cert-error-page.md), and last Open anyway,
+ * the way past. Its room is kept while it is closed, so nothing moves, and what it opens takes
+ * no press in its first half second (Wait). One too tall for its place scrolls.
  */
-class PageNotice(context: Context, private val act: (String) -> Unit, private val viewCertificate: () -> Unit) : LinearLayout(context) {
+class PageNotice(context: Context, private val act: (String) -> Unit, private val viewCertificate: () -> Unit) : android.widget.ScrollView(context) {
+    private val inner = LinearLayout(context)
     private val mark = IconView(context, "warn", 0, 32f)
     private val said = TextView(context)
     private val detail = TextView(context)
     // The primary action on a line of its own, the quiet ones in a row under it that wraps,
-    // as the web Mobile shell's notice has them.
-    private val actions = LinearLayout(context)
+    // as the web Mobile shell's notice has them; a warning's stand one under another.
+    private val actions = Asking(context)
     private val quiet = WrapRow(context, dp(8))
+    private val more = Asking(context)
+    // What is drawn, and the tab and address it is of: the shell shows it again at each change
+    // of anything, and a button drawn anew under a finger would lose its press.
+    private var drawn = ""
+    private var of = ""
+    private var open = false
+
+    /** Answers that take no press in their first half second, while wait is set. */
+    private class Asking(context: Context) : LinearLayout(context) {
+        var wait: Wait? = null
+        override fun dispatchTouchEvent(e: android.view.MotionEvent) = wait?.touch(e) == true || super.dispatchTouchEvent(e)
+        override fun dispatchKeyEvent(e: android.view.KeyEvent) = wait?.key(e) == true || super.dispatchKeyEvent(e)
+        override fun onWindowFocusChanged(on: Boolean) {
+            super.onWindowFocusChanged(on)
+            wait?.windowFocus(on)
+        }
+    }
 
     init {
-        orientation = VERTICAL
-        gravity = Gravity.CENTER
+        isFillViewport = true
         isClickable = true
-        setPadding(dp(24), 0, dp(24), 0)
-        addView(mark, LayoutParams(dp(48), dp(48)))
+        inner.orientation = LinearLayout.VERTICAL
+        inner.gravity = Gravity.CENTER
+        inner.setPadding(dp(24), dp(16), dp(24), dp(16))
+        addView(inner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        inner.addView(mark, LinearLayout.LayoutParams(dp(48), dp(48)))
         said.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
         said.typeface = semiBold
         said.gravity = Gravity.CENTER
-        addView(said, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        inner.addView(said, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(12) })
         detail.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
         detail.gravity = Gravity.CENTER
-        addView(detail, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
-        actions.orientation = VERTICAL
-        actions.gravity = Gravity.CENTER_HORIZONTAL
-        addView(actions, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })
+        inner.addView(detail, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4) })
+        for ((v, top) in listOf(actions to 20, more to 12)) {
+            v.orientation = LinearLayout.VERTICAL
+            v.gravity = Gravity.CENTER_HORIZONTAL
+            inner.addView(v, LinearLayout.LayoutParams(FILL, WRAP).apply { topMargin = dp(top) })
+        }
     }
 
-    /** Draws notice, the tab's, as Go sends it: {kind, title, detail, actions}; certificate: the tab has the one that failed. */
-    fun show(palette: Palette, notice: JSONObject, certificate: Boolean = false) {
+    /**
+     * Draws notice, the tab's, as Go sends it: {kind, title, detail, actions, more};
+     * certificate: the tab has the one that failed; tab: which tab and address it is of, whose
+     * change closes Details.
+     */
+    fun show(palette: Palette, notice: JSONObject, certificate: Boolean, tab: String) {
+        val now = "$tab ${notice.optString("title")}"
+        val look = "$now $notice $certificate ${palette.bar} ${palette.text} ${palette.accent} ${palette.accentFill} ${palette.danger}"
+        if (look == drawn) return
+        drawn = look
+        val another = now != of
+        if (another) {
+            of = now
+            open = false
+            scrollTo(0, 0)
+        }
         setBackgroundColor(palette.bar)
         val kind = notice.optString("kind")
         val crashed = kind == "crashed"
@@ -585,61 +623,130 @@ class PageNotice(context: Context, private val act: (String) -> Unit, private va
         detail.visibility = if (detail.text.isNotEmpty()) VISIBLE else GONE
         actions.removeAllViews()
         quiet.removeAllViews()
+        more.removeAllViews()
+        val under = notice.optJSONObject("more")
         val list = notice.optJSONArray("actions")
-        val viewing = kind == "certificate" && certificate
-        fun view() {
-            val b = TextView(context).apply {
-                text = "View certificate"
-                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
-                typeface = medium
-                gravity = Gravity.CENTER
-                setPadding(dp(12), 0, dp(12), 0)
-                isClickable = true
-                setTextColor(palette.accent)
-                background = android.graphics.drawable.StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_pressed), rounded(palette.press, dpf(8)))
-                }
-                setOnClickListener { viewCertificate() }
-            }
-            asButton(b, "View certificate")
-            quiet.addView(b, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
-        }
-        var viewed = false
+        var past = false
         for (i in 0 until (list?.length() ?: 0)) {
             val a = list!!.getJSONObject(i)
             val primary = a.optBoolean("primary")
-            if (viewing && !viewed && a.optString("id") == "proceed") {
-                view()
-                viewed = true
+            val id = a.optString("id")
+            past = past || id == "proceed"
+            val b = button(a.optString("title"), if (primary) palette.onAccent else if (under != null) palette.accent else palette.muted, palette) {
+                // The way past on the page itself, Continue to site, waits as a question's answers do.
+                if (actions.wait?.early() != true) act(id)
             }
-            val b = TextView(context).apply {
-                text = a.optString("title")
-                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
-                // Medium, primary and quiet alike, as the web Mobile shell's .text-button.
-                typeface = medium
-                gravity = Gravity.CENTER
-                setPadding(dp(12), 0, dp(12), 0)
-                isClickable = true
-                setTextColor(if (primary) palette.onAccent else palette.muted)
-                background = if (primary) rounded(palette.accentFill, dpf(8)) else android.graphics.drawable.StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_pressed), rounded(palette.press, dpf(8)))
-                }
-                val id = a.optString("id")
-                setOnClickListener { act(id) }
-            }
-            asButton(b, b.text.toString())
-            if (primary) actions.addView(b, LayoutParams(LayoutParams.MATCH_PARENT, dp(48)).apply { bottomMargin = dp(8) })
-            else quiet.addView(b, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
+            if (primary) {
+                b.background = rounded(palette.accentFill, dpf(8))
+                actions.addView(b, LinearLayout.LayoutParams(FILL, dp(48)).apply { bottomMargin = dp(8) })
+            } else if (under != null) actions.addView(b, LinearLayout.LayoutParams(FILL, dp(48)))
+            else quiet.addView(b, ViewGroup.LayoutParams(WRAP, dp(48)))
         }
-        if (viewing && !viewed) view()
-        if (quiet.childCount > 0) actions.addView(quiet, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        if (quiet.childCount > 0) actions.addView(quiet, LinearLayout.LayoutParams(FILL, WRAP))
+        if (!past) actions.wait = null
+        else if (another || actions.wait == null) actions.wait = Wait(actions)
+        more.visibility = if (under == null) GONE else if (open) VISIBLE else INVISIBLE
+        if (under != null) details(palette, under, kind == "certificate" && certificate)
+    }
+
+    /** A warning's Details button, after its answers, and what it opens. */
+    private fun details(palette: Palette, under: JSONObject, certificate: Boolean) {
+        val words = TextView(context).apply {
+            text = "Details"
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+            typeface = medium
+        }
+        val arrow = IconView(context, "chevron", palette.muted, 14f)
+        val b = LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = true
+            addView(words)
+            addView(arrow, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginStart = dp(4) })
+        }
+        fun turned() {
+            words.setTextColor(if (open) palette.text else palette.muted)
+            arrow.color = if (open) palette.text else palette.muted
+            arrow.rotation = if (open) -90f else 90f
+            b.background = if (open) rounded(palette.accentTint, dpf(8)) else pressed(palette)
+            more.visibility = if (open) VISIBLE else INVISIBLE
+        }
+        b.setOnClickListener {
+            open = !open
+            turned()
+            if (open) showOpened(b)
+            // Its half second runs from here.
+            more.wait = Wait(more)
+        }
+        b.contentDescription = "Details"
+        b.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = "android.widget.Button"
+                // A screen reader says Expanded or Collapsed from the one it can do.
+                info.addAction(if (open) android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_COLLAPSE else android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_EXPAND)
+            }
+            override fun performAccessibilityAction(host: View, action: Int, args: android.os.Bundle?): Boolean {
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_EXPAND || action == android.view.accessibility.AccessibilityNodeInfo.ACTION_COLLAPSE) return host.performClick()
+                return super.performAccessibilityAction(host, action, args)
+            }
+        }
+        actions.addView(b, LinearLayout.LayoutParams(FILL, dp(48)))
+        more.addView(View(context).apply { setBackgroundColor(palette.line) }, LinearLayout.LayoutParams(FILL, 1))
+        more.addView(TextView(context).apply {
+            text = under.optString("text")
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f)
+            setTextColor(palette.muted)
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(12); bottomMargin = dp(4) })
+        if (certificate) more.addView(button("View certificate", palette.accent, palette) { if (more.wait?.early() != true) viewCertificate() }, LinearLayout.LayoutParams(FILL, dp(48)))
+        val ways = under.optJSONArray("actions")
+        for (i in 0 until (ways?.length() ?: 0)) {
+            val a = ways!!.getJSONObject(i)
+            more.addView(button(a.optString("title"), palette.muted, palette) { if (more.wait?.early() != true) act(a.optString("id")) }, LinearLayout.LayoutParams(FILL, dp(48)))
+        }
+        turned()
+    }
+
+    // What Details opened, brought into view where it lies past the edge: at once, no further
+    // than it needs, with Details still in sight (sdk/notice.js).
+    private fun showOpened(details: View) {
+        val at = android.graphics.Rect(0, 0, details.width, details.height)
+        offsetDescendantRectToMyCoords(details, at)
+        val past = more.bottom + inner.paddingBottom - scrollY - height
+        val room = at.top - dp(8) - scrollY
+        scrollBy(0, minOf(past, room).coerceAtLeast(0))
+    }
+
+    // Medium, primary and quiet alike, as the web Mobile shell's .text-button.
+    private fun button(title: String, color: Int, palette: Palette, press: () -> Unit) = TextView(context).apply {
+        text = title
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+        typeface = medium
+        gravity = Gravity.CENTER
+        setPadding(dp(12), 0, dp(12), 0)
+        isClickable = true
+        setTextColor(color)
+        background = pressed(palette)
+        setOnClickListener { press() }
+        asButton(this, title)
+    }
+
+    private fun pressed(palette: Palette) = android.graphics.drawable.StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_pressed), rounded(palette.press, dpf(8)))
     }
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         // The actions no wider than a phone's, on a tablet too.
         val most = dp(360)
-        (actions.layoutParams as LayoutParams).width = if (MeasureSpec.getSize(widthSpec) - paddingLeft - paddingRight > most) most else LayoutParams.MATCH_PARENT
+        val width = if (MeasureSpec.getSize(widthSpec) - inner.paddingLeft - inner.paddingRight > most) most else FILL
+        for (v in listOf(actions, more)) (v.layoutParams as LinearLayout.LayoutParams).width = width
         super.onMeasure(widthSpec, heightSpec)
+    }
+
+    private companion object {
+        const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+        const val FILL = ViewGroup.LayoutParams.MATCH_PARENT
     }
 }
 

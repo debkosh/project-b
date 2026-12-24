@@ -391,6 +391,22 @@ NOTICE = "(document.querySelector('[role=alert]')||{innerText:''}).innerText"
 PRESS = """(() => {{ const b = [...document.querySelectorAll('[role=alert] button')].find((b) => b.textContent.trim() === {name}); if (b) b.click(); return !!b; }})()"""
 
 
+# Whether a warning's Open anyway shows: it is behind Details, whose room is kept while closed.
+WAY = """[...document.querySelectorAll('[role=alert] button')].some((b) => b.textContent.trim() === 'Open anyway' && getComputedStyle(b).visibility === 'visible')"""
+
+
+def way_past(app):
+    """Opens the shown warning's Details and presses Open anyway in it; what is wrong, or ""."""
+    if app.js(WAY):
+        return "the warning shows Open anyway before its Details is opened"
+    if not app.js(PRESS.format(name=json.dumps("Details"))):
+        return "the warning offers no Details"
+    if not wait_for(lambda: app.js(WAY), 5):
+        return "the warning's Details offers no Open anyway"
+    app.js(PRESS.format(name=json.dumps("Open anyway")))
+    return ""
+
+
 def a07(app):
     go(app, f"http://127.0.0.1:{closed_port()}/", wait=False)
     time.sleep(1.5)
@@ -416,8 +432,9 @@ def a10(app):
     said = app.js(NOTICE)
     if "certificate" not in said:
         return False, f"a self-signed certificate shows {said!r} over an empty page"
-    if not app.js(PRESS.format(name=json.dumps("Open anyway"))):
-        return False, "the warning offers no Open anyway"
+    offered = way_past(app)
+    if offered:
+        return False, offered
     for _ in range(30):
         if title(app) == "A":
             return app.js(NOTICE) == "", "the warning stayed over the page"
@@ -610,8 +627,8 @@ def a27(app):
 def unsafe_site(app, kind, says):
     """A page our test list for kind names: Go refuses it before any request and the tab's
     notice is unsafe, "<host> <says>", with Go back, or Close tab where there is nothing to go
-    back to, first, and Open anyway; the shell shows it, and
-    its Open anyway loads the page. Nothing is sent anywhere: the lists are on the device."""
+    back to; the shell shows it, and
+    the Open anyway in its Details loads the page. Nothing is sent anywhere: the lists are on the device."""
     lists_arrived(app)
     go(app, P + "/a")
     host = f"{kind}.{LISTED}"
@@ -624,13 +641,14 @@ def unsafe_site(app, kind, says):
     if asked:
         return False, f"the warning came after the page's server was asked for {asked}"
     actions = [(a["id"], bool(a.get("primary"))) for a in notice["actions"]]
-    if not (notice["title"].startswith(host) and notice["title"].endswith(says)) or actions not in ([("back", True), ("proceed", False)], [("close", True), ("proceed", False)]):
+    if not (notice["title"].startswith(host) and notice["title"].endswith(says)) or actions not in ([("back", True)], [("close", True)]) or [a["id"] for a in (notice.get("more") or {}).get("actions", [])] != ["proceed"]:
         return False, f"the notice is {notice['title']!r} with {actions}"
     said = wait_for(lambda: app.js(NOTICE), 5)
     if notice["title"] not in said:
         return False, f"Go's notice is {notice['title']!r}, the shell shows {said!r}"
-    if not app.js(PRESS.format(name=json.dumps("Open anyway"))):
-        return False, f"the shell's warning offers no Open anyway: {said!r}"
+    offered = way_past(app)
+    if offered:
+        return False, f"{offered}: {said!r}"
     opened = wait_for(lambda: title(app) == "Unsafe" and not active_tab(app).get("notice"), 15)
     return opened and any(h.startswith(host) for h, _ in seen), f"Open anyway left {title(app)!r}, notice {active_tab(app).get('notice')}"
 

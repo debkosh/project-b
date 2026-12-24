@@ -189,8 +189,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `alert Saved.`; wait for the alertdialog **mock.test says**; the shell sends `{"t": "newTab", "text": "https://example.org/"}`; wait for the page to load.
 - **Address field: Not secure** `address.notSecure` ([doc](design-system.md)): Someone opens a plain http page: the site control at the start of the address field becomes a warning sign followed by the words Not secure.
   on a desktop; the shell sends `{"t": "navigate", "text": "http://example.com/"}`; wait for the page to load; fire `focusTab`.
-- **Address field: Dangerous** `address.dangerous` ([doc](blocking.md#3-safe-browsing)): Someone opens a site that the dangerous-sites lists name, using Open anyway: the site control at the start of the address field says Dangerous.
-  on a desktop; the shell sends `{"t": "navigate", "text": "https://phishing.blocking.test/login"}`; wait for the alert **/phishing\.blocking\.test may be trying to steal your information/**; click the button **Open anyway**; wait for the page to load; fire `focusTab`.
+- **Address field: Dangerous** `address.dangerous` ([doc](blocking.md#3-safe-browsing)): Someone opens a site that the dangerous-sites lists name, using Open anyway in the warning's Details: the site control at the start of the address field says Dangerous.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://phishing.blocking.test/login"}`; wait for the alert **/phishing\.blocking\.test may be trying to steal your information/**; click the button **Details**; click the button **Open anyway**; wait for the page to load; fire `focusTab`.
 - **Address field: the whole address** `address.whole` ([doc](ux-guide.md#the-address-at-rest)): At rest the bar shows the page's whole address: its host in full ink, the path after it muted and cut at its end, https:// left out.
   click the combobox **Address** or the textbox **Address** or the button **/^Address bar, /**; type `https://www.example.com/docs/guides/getting-started/installing-on-every-platform?step=3&lang=en#requirements`; press Enter; wait for the page to load; wait 500 ms.
 - **Address field: a host wider than the bar** `address.whole.wideHost` ([doc](ux-guide.md#the-address-at-rest)): A host too long for the bar is cut from its start, so its end, which names who owns it, shows; the path is hidden.
@@ -344,7 +344,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Site settings: a certificate** `sheet.site.certificate` ([doc](cert-error-page.md#the-certificate)): On a phone, a tap on the site sheet's Certificate row: the certificate's own sheet, with Back to the site sheet.
   on a phone; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**; click the button **Certificate**.
 - **Site settings: Certificate not valid** `sheet.site.certificateNotValid` ([doc](cert-error-page.md#the-certificate)): On a phone, the site sheet of a site opened anyway past a certificate warning: the row says Certificate not valid, with why.
-  on a phone; fire `certificate https://old.test/`; wait for the alert **/old\.test's certificate has expired/**; click the button **Open anyway**; wait for the page to load; click the button **/Site settings/**.
+  on a phone; fire `certificate https://old.test/`; wait for the alert **/old\.test's certificate has expired/**; click the button **Details**; click the button **Open anyway**; wait for the page to load; click the button **/Site settings/**.
 - **Connecting to your computer** `passkey.computer.connecting` ([doc](passkeys.md#the-sheet)): On a phone, someone scanned a computer's passkey QR code and pressed its button.
   start with `-platform=android`; on a phone; fire `scanner …`; the shell sends `{"t": "run", "text": "scan.code"}`; wait 300 ms; fire `scanPress main`.
 - **Sign in on your computer** `passkey.computer.own` ([doc](passkeys.md#the-sheet)): The computer is reached and asks for a passkey this phone has.
@@ -421,7 +421,7 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
 - **Site panel: a certificate** `popup.site.certificate` ([doc](cert-error-page.md#the-certificate)): The Certificate row of an https site's panel: the certificate in the panel's place, whether it is valid, the chain from the root down to the site, and the chosen one's fields with Copy.
   on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**; click the button **Certificate**.
 - **Site panel: Certificate not valid** `popup.site.certificateNotValid` ([doc](cert-error-page.md#the-certificate)): The panel of a site opened anyway past a certificate warning: the row says Certificate not valid, in --danger, with why under it.
-  on a desktop; fire `certificate https://old.test/`; wait for the alert **/old\.test's certificate has expired/**; click the button **Open anyway**; wait for the page to load; click the button **/Site settings/**.
+  on a desktop; fire `certificate https://old.test/`; wait for the alert **/old\.test's certificate has expired/**; click the button **Details**; click the button **Open anyway**; wait for the page to load; click the button **/Site settings/**.
 - **Site settings panel: HTTP/3** `popup.site.http3` ([doc](http3.md)): An https site's panel, at its foot under a rule: Use HTTP/3, on unless turned off for the site, then saying it loads without.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; click the button **Site settings**.
 - **Site panel after a blocked pop-up** `popup.site.popups` ([doc](site-features.md#pop-ups)): A page opens a pop-up without a click, it's blocked, and someone clicks the address field's '1 pop-up blocked' count.
@@ -691,11 +691,11 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   fire `certificate https://old.test/`.
 - **Certificate untrusted / revoked / invalid** `notice.certificate.other` ([doc](cert-error-page.md#the-warning)): A site's certificate isn't from a trusted authority, was revoked, uses weak security or is otherwise invalid.
   fire `certificate untrusted https://self.test/`.
-- **Certificate warning: View certificate** `notice.certificate.view` ([doc](cert-error-page.md#the-warning)): View certificate on a certificate warning: the certificate that failed, over the notice on a desktop, in its own sheet on a phone.
-  fire `certificate https://old.test/`; wait for the alert **/old\.test's certificate has expired/**; click the button **View certificate**.
+- **Certificate warning: View certificate** `notice.certificate.view` ([doc](cert-error-page.md#the-warning)): View certificate in a certificate warning's Details: the certificate that failed, over the notice on a desktop, in its own sheet on a phone.
+  fire `certificate https://old.test/`; wait for the alert **/old\.test's certificate has expired/**; click the button **Details**; click the button **View certificate**.
 - **Your clock is behind** `notice.certificate.clock` ([doc](cert-error-page.md#the-warning)): A certificate's dates fail because this device's clock is wrong: Set date and time and Try again, and no Open anyway.
   fire `certificate clock-behind https://late.test/`.
-- **Certificate for the www. name** `notice.certificate.wrongHost` ([doc](cert-error-page.md#the-warning)): A site's certificate is for its www. name: Go to that name first, then Go back, then Open anyway.
+- **Certificate for the www. name** `notice.certificate.wrongHost` ([doc](cert-error-page.md#the-warning)): A site's certificate is for its www. name: Go to that name first, then Go back, then Details.
   fire `certificate wrong-host https://shop.test/`.
 - **Dangerous site: phishing** `notice.unsafe.phishing` ([doc](blocking.md#3-safe-browsing)): Safe Browsing lists the site as phishing.
   the shell sends `{"t": "navigate", "text": "https://phishing.blocking.test/login"}`.

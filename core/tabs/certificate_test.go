@@ -2,6 +2,7 @@ package tabs
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -150,8 +151,11 @@ func TestAWrongHostOffersTheNameItsCertificateIsFor(t *testing.T) {
 	n := tab.Notice
 	if n == nil || n.Title != "example.test's certificate is for another site" ||
 		n.Detail != "It's for www.example.test. This could be a mistake by the site, or someone pretending to be it." ||
-		!slices.Equal(actionIDs(n), []string{"www", "back", "proceed"}) || n.Actions[0].Title != "Go to www.example.test" || !n.Actions[0].Primary || n.Actions[1].Primary {
+		!slices.Equal(actionIDs(n), []string{"www", "back"}) || !passes(n) || n.Actions[0].Title != "Go to www.example.test" || !n.Actions[0].Primary || n.Actions[1].Primary {
 		t.Fatalf("notice %+v", n)
+	}
+	if n.More.Text != certificateAdvice {
+		t.Errorf("its Details says %q, which the first page says already", n.More.Text)
 	}
 	m.NoticeAction(id, "www")
 	if len(e.loaded) == 0 || e.loaded[len(e.loaded)-1] != "https://www.example.test/a?b=1" {
@@ -176,9 +180,68 @@ func TestChromiumsReasonsAreWorded(t *testing.T) {
 		if tab.Notice == nil || tab.Notice.Kind != "certificate" || tab.Notice.Title != title {
 			t.Errorf("%s: %+v", reason, tab.Notice)
 		}
-		if reason == "interception" && slices.Contains(actionIDs(tab.Notice), "proceed") {
+		if reason == "interception" && passes(tab.Notice) {
 			t.Errorf("interception offers Open anyway")
 		}
+	}
+}
+
+// The Details of a certificate's warning say what is wrong with it, by reason, from the
+// certificate, then what to be careful of; with no way past, that the site can't be opened.
+func TestTheDetailsSayWhatIsWrong(t *testing.T) {
+	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	at(t, now)
+	const care = " If you open the site, don't type a password or a card number there."
+	const never = " This site can't be opened until its certificate is put right."
+	const check = " If this device's date is wrong, put it right first."
+	cert := func(from, until time.Time) engine.Cert {
+		return engine.Cert{NotBefore: float64(from.Unix()), NotAfter: float64(until.Unix())}
+	}
+	named := func(names ...string) engine.Cert { return engine.Cert{Subject: "Common Name", Names: names} }
+	long := strings.Repeat("a", 30) + ".shop.example.com"
+	for _, c := range []struct {
+		name, reason string
+		leaf         engine.Cert
+		strict       bool
+		want         string
+	}{
+		{"expired", "expired", cert(now.AddDate(-12, 0, 0), time.Date(2015, 4, 12, 23, 59, 59, 0, time.UTC)), false, "It expired on 12 April 2015." + care},
+		{"just expired", "expired", cert(now.AddDate(-1, 0, 0), now.Add(-30*time.Hour)), false, "It expired on 23 December 2026." + check + care},
+		{"expired three days ago", "expired", cert(now.AddDate(-1, 0, 0), now.Add(-72*time.Hour)), false, "It expired on 21 December 2026." + care},
+		{"early", "not-yet-valid", cert(time.Date(2027, 4, 12, 0, 0, 0, 0, time.UTC), now.AddDate(2, 0, 0)), false, "It isn't valid until 12 April 2027." + check + care},
+		{"wrong host", "wrong-host", named("other.example.com", "third.example.com"), false, "It was issued for other.example.com, not site.test." + care},
+		{"wrong host, one old name", "wrong-host", named(), false, "It was issued for Common Name, not site.test." + care},
+		{"wrong host, no name", "wrong-host", engine.Cert{SHA256: "00"}, false, "It was issued for another site." + care},
+		{"wrong host, a long name", "wrong-host", named(long), false, "It was issued for …" + long[len(long)-39:] + ", not site.test." + care},
+		{"wrong host, strict", "wrong-host", named("other.example.com"), true, "It was issued for other.example.com, not site.test." + never},
+		{"untrusted", "untrusted", engine.Cert{Issuer: "Example Root"}, false, "It was issued by Example Root, which this device doesn't know." + care},
+		{"untrusted, no name", "untrusted", engine.Cert{SHA256: "00"}, false, "This device doesn't know who issued it." + care},
+		{"untrusted, a long name", "untrusted", engine.Cert{Issuer: strings.Repeat("b", 60)}, false, "It was issued by " + strings.Repeat("b", 39) + "…, which this device doesn't know." + care},
+		{"untrusted, a name that turns the text", "untrusted", engine.Cert{Issuer: "Good\u202e \nRoot\x07"}, false, "It was issued by Good Root, which this device doesn't know." + care},
+		{"weak", "weak", engine.Cert{}, false, "It's signed in an old way that can be forged." + care},
+		{"invalid", "invalid", engine.Cert{}, false, "It has a mistake in it, so it can't be checked." + care},
+		{"revoked", "revoked", engine.Cert{}, true, "Whoever issued it has cancelled it." + never},
+		{"interception", "interception", engine.Cert{}, true, "Sites can't be opened securely until that software is removed or put right."},
+	} {
+		m := oneWindow(&fakeEngine{})
+		id := m.Create(1)
+		loadBad(m, id, engine.CertificateError{URL: "https://site.test/", Reason: c.reason, MainFrame: true, Passable: !c.strict, Chain: []engine.Cert{c.leaf}})
+		tab, _ := m.Get(id)
+		if n := tab.Notice; n == nil || n.More == nil || n.More.Text != c.want || passes(n) == c.strict {
+			t.Errorf("%s: %+v, more %+v", c.name, n, n.More)
+		}
+	}
+	// With no certificate to read, only what to be careful of.
+	m := oneWindow(&fakeEngine{})
+	id := m.Create(1)
+	loadBad(m, id, engine.CertificateError{URL: "https://site.test/", Reason: "expired", MainFrame: true, Passable: true})
+	if tab, _ := m.Get(id); tab.Notice.More.Text != care[1:] {
+		t.Errorf("no certificate: %+v", tab.Notice.More)
+	}
+	// A wrong clock has no Details: its page says what to do.
+	loadBad(m, id, engine.CertificateError{URL: "https://site.test/", Reason: "clock-behind", MainFrame: true, Passable: true})
+	if tab, _ := m.Get(id); tab.Notice.Kind != "clock" || tab.Notice.More != nil {
+		t.Errorf("a wrong clock: %+v", tab.Notice)
 	}
 }
 

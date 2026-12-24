@@ -765,6 +765,17 @@ def answer(node):
     tap(middle(node))
 
 
+def open_details(timeout=10):
+    """Opens a warning's Details (docs/cert-error-page.md), where alone its View certificate and
+    Open anyway are, and waits until they take presses; answers whether it had one."""
+    details = until(lambda: named("shell", "Details"), timeout)
+    if details is None:
+        return False
+    tap(middle(details))
+    time.sleep(QUESTION_WAIT + 0.4)
+    return True
+
+
 def finger(point, ms=150):
     """A tap as a finger makes it, down for a moment before it is up. `input tap` is up at
     once, before anything the touch set off has moved what is under it: it filled from a chip
@@ -5881,10 +5892,13 @@ def an_untrusted_root():
             launch()
             go(UNTRUSTED)
             said = until(untrusted_warning, 30)
-            anyway = named("shell", "Open anyway")
+            straight = named("shell", "Open anyway")
             shot("untrusted-root-notice")
-            check("an untrusted root's warning comes within 30 seconds, with Open anyway",
-                  said is not None and anyway is not None, "the shell says %s" % shown_words("shell")[:300])
+            open_details()
+            anyway = until(lambda: named("shell", "Open anyway"), 10)
+            shot("untrusted-root-details")
+            check("an untrusted root's warning comes within 30 seconds, with Open anyway in its Details alone",
+                  said is not None and straight is None and anyway is not None, "the shell says %s" % shown_words("shell")[:300])
         go("https://untrusted-root.badssl.com/")
         public = until(lambda: find("shell", text=lambda t: bool(t) and "untrusted-root.badssl.com's certificate isn't" in t), 45)
         print("info: badssl.com's untrusted root, the public smoke check: %s" %
@@ -6083,7 +6097,8 @@ def local_network_asks():
 
     def open_page(host, tag):
         go("https://%s/lna?%s" % (host, tag))
-        anyway = until(lambda: named("shell", "Open anyway"), 30)
+        open_details(30)
+        anyway = named("shell", "Open anyway")
         if anyway is not None:
             tap(middle(anyway))
         return anyway
@@ -6183,8 +6198,9 @@ def certificate_sheets():
             launch()
             go(UNTRUSTED)
             until(warned, 30)
+            open_details()
             view = until(lambda: named("shell", "View certificate"), 10)
-            check(shell + ": an untrusted root's warning has View certificate", view is not None, shown_words("shell")[:300])
+            check(shell + ": an untrusted root's warning has View certificate in its Details", view is not None, shown_words("shell")[:300])
             if view is None:
                 continue
             tap(middle(view))
@@ -6258,18 +6274,22 @@ def unsafe_in_native():
         unsafe = "malware.%s" % LISTED
         go("http://%s/unsafe" % unsafe)
         said = until(lambda: find("shell", text=lambda t: bool(t) and (unsafe + " may harm your device") in t), 15)
-        back, anyway = named("shell", "Go back"), named("shell", "Open anyway")
+        back, details, straight = named("shell", "Go back"), named("shell", "Details"), named("shell", "Open anyway")
         # Refused for its site, the page failed at nothing: the address says why, Dangerous,
         # never Failed.
         refused_mark = until(lambda: named("shell", "Dangerous"), 10)
         shot("native-unsafe-notice")
         reached = [s for s in seen if s.startswith(unsafe)]
         words = shown_words("shell")
-        check("in the native shell, %s is refused before it is asked, under Go's notice with Go back and Open anyway, the address saying Dangerous, not Failed" % unsafe,
-              said is not None and back is not None and anyway is not None and not reached and refused_mark is not None and "Failed" not in words.split(" | "),
-              "notice %s, Go back %s, Open anyway %s, Dangerous %s, the server was asked for %s; the shell says %s"
-              % (said is not None, back is not None, anyway is not None, refused_mark is not None, reached, words[:240]))
+        check("in the native shell, %s is refused before it is asked, under Go's notice with Go back and Details, the address saying Dangerous, not Failed" % unsafe,
+              said is not None and back is not None and details is not None and straight is None and not reached and refused_mark is not None and "Failed" not in words.split(" | "),
+              "notice %s, Go back %s, Details %s, Open anyway %s, Dangerous %s, the server was asked for %s; the shell says %s"
+              % (said is not None, back is not None, details is not None, straight is not None, refused_mark is not None, reached, words[:240]))
+        open_details()
+        anyway = named("shell", "Open anyway")
+        shot("native-unsafe-details")
         if anyway is None:
+            check("in the native shell, the warning's Details has Open anyway", False, shown_words("shell")[:240])
             return
         tap(middle(anyway))
         opened = until(lambda: any(s.startswith(unsafe + "/unsafe") for s in seen) and named("shell", "Open anyway") is None
@@ -6437,17 +6457,21 @@ def test_lists_on_the_phone():
     unsafe = "malware.%s" % LISTED
     go("http://%s/unsafe" % unsafe)
     said = until(lambda: find("shell", text=lambda t: bool(t) and (unsafe + " may harm your device") in t), 15)
-    back, anyway = named("shell", "Go back"), named("shell", "Open anyway")
+    back, details, straight = named("shell", "Go back"), named("shell", "Details"), named("shell", "Open anyway")
     # Refused for its site, the page failed at nothing: the address says Dangerous, never Failed.
     refused_mark = until(lambda: named("shell", "Dangerous · Site settings"), 10)
     shot("blocking-unsafe-notice")
     reached = [s for s in seen if s.startswith(unsafe)]
     words = shown_words("shell")
-    check("%s is refused before it is asked, with the unsafe notice, Go back and Open anyway, the address saying Dangerous, not Failed" % unsafe,
-          said is not None and back is not None and anyway is not None and not reached and refused_mark is not None and "Failed" not in words.split(" | "),
-          "notice %s, Go back %s, Open anyway %s, Dangerous %s, the server was asked for %s; the shell says %s"
-          % (said is not None, back is not None, anyway is not None, refused_mark is not None, reached, words[:240]))
+    check("%s is refused before it is asked, with the unsafe notice, Go back and Details, the address saying Dangerous, not Failed" % unsafe,
+          said is not None and back is not None and details is not None and straight is None and not reached and refused_mark is not None and "Failed" not in words.split(" | "),
+          "notice %s, Go back %s, Details %s, Open anyway %s, Dangerous %s, the server was asked for %s; the shell says %s"
+          % (said is not None, back is not None, details is not None, straight is not None, refused_mark is not None, reached, words[:240]))
+    open_details()
+    anyway = named("shell", "Open anyway")
+    shot("blocking-unsafe-details")
     if anyway is None:
+        check("the warning's Details has Open anyway", False, shown_words("shell")[:240])
         return
     tap(middle(anyway))
     opened = until(lambda: any(s.startswith(unsafe + "/unsafe") for s in seen) and named("shell", "Open anyway") is None
@@ -7849,7 +7873,7 @@ def web_server_kinds():
                 # a moment before the title does (drive_first_app's, 0.3.10's run).
                 if want == "error" and words.lower() in shell.lower():
                     return "error"
-                if want == "page" and ("Failed" in shell.split(" | ") or "Open anyway" in shell):
+                if want == "page" and ("Failed" in shell.split(" | ") or "'s certificate " in shell):
                     return "error"
                 return None
             got = until(outcome, 45)

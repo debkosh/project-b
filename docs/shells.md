@@ -213,7 +213,8 @@ shows it. `notice` is what to draw over its page while it has nothing to show, `
 title, detail, actions}`, absent otherwise
 ([daily-driver.md](daily-driver.md#error-pages-and-certificate-warnings)); its `kind` is
 `failed`, `crashed`, `blocked`, `certificate` or `unsafe`, the last a site the dangerous
-sites' lists name, with Go back first and Open anyway ([blocking.md](blocking.md)).
+sites' lists name, with Go back first. A `certificate` or `unsafe` one has `more`, what its Details
+opens, with Open anyway ([cert-error-page.md](cert-error-page.md#details), [blocking.md](blocking.md)).
 `danger` is what those lists say of its page's site, `{kind, list}`, `kind` `malware` or
 `phishing` and `list` the title of the list that named it, while its page is that site's,
 refused or opened anyway (as Not secure stays after a certificate is passed); absent for a
@@ -349,7 +350,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `sitePasswordSave` | `tab`, `login`, `username`, `password` | Gives a login of the tab's site the username and password typed, while the check holds for the window's panel (where the OS checks nobody, with none); answered with `sitePasswordSaved`. It syncs as an updated password does |
 | `sitePasswordsClosed` | | The key's panel closed: the device's check held for it ends |
 | `openSiteSettings` | | Opens settings at the site of the window's active tab |
-| `noticeAction` | `id`: the tab, `action`: one of its notice's actions' ids | Does what the person chose on a tab's notice: `reload`, `back` or `proceed` |
+| `noticeAction` | `id`: the tab, `action`: one of its notice's actions' ids | Does what the person chose on a tab's notice: `reload`, `back`, `close` or `proceed`, among others |
 | `timeline` | `kind`, `name`, `text`, `at` | An entry on the app's timeline ([logging.md](logging.md)): `kind` is `mark`, `begin`, `end`, `info`, `warn` or `error`, and `at` the page's `performance.now()`. The SDK sends them |
 
 **The layout.** Each rectangle is `{x, y, w, h}` in CSS pixels of the shell's page, which
@@ -592,7 +593,9 @@ it there; a phone shell may be left out of a rule for a desktop feature.
 32. **A page with nothing to show says why:** while the active tab has a `notice`, the
     shell covers its page with an `alert` holding Go's title, its detail, and a button for
     each of its actions, by Go's titles, which sends `noticeAction`. A dangerous site's
-    notice (`unsafe`) has Go back, which leaves it, and Open anyway; opened anyway, the
+    notice (`unsafe`) has Go back, which leaves it. Its and a bad certificate's `more` is
+    behind a Details button, opened in place, moving nothing, and taking no press in its first
+    half second (`sdk/question.js`): Open anyway is there alone. Opened anyway, the
     site control in the address field is named "Dangerous · Site settings" and shows the
     word with the warning mark in `--danger`, where Not secure shows (`siteMark`).
     Every shell has it but Mobile Native, which draws a notice of its own until it moves to

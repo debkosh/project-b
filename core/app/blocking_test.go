@@ -58,14 +58,16 @@ func TestADangerousSiteGetsTheUnsafeNotice(t *testing.T) {
 	tab := r.waitForTab(func(tab map[string]any) bool { return notice(tab) != nil && tab["canGoBack"] == true })
 	n := notice(tab)
 	actions := n["actions"].([]any)
-	if n["kind"] != "unsafe" || n["title"] != "harm.test may harm your device" || n["detail"] != "URLhaus filter lists it as a malware site." || len(actions) != 2 {
+	if n["kind"] != "unsafe" || n["title"] != "harm.test may harm your device" || n["detail"] != "URLhaus filter lists it as a malware site." || len(actions) != 1 {
 		t.Fatalf("notice %v", n)
 	}
 	if back := actions[0].(map[string]any); back["id"] != "back" || back["title"] != "Go back" || back["primary"] != true {
 		t.Fatalf("first action %v", back)
 	}
-	if open := actions[1].(map[string]any); open["id"] != "proceed" || open["title"] != "Open anyway" {
-		t.Fatalf("second action %v", open)
+	// The way past is in its Details, and not beside Go back.
+	more := n["more"].(map[string]any)
+	if open := more["actions"].([]any)[0].(map[string]any); open["id"] != "proceed" || open["title"] != "Open anyway" || more["text"] == "" {
+		t.Fatalf("details %v", more)
 	}
 	r.shell(`{"t":"noticeAction","id":1,"action":"proceed"}`)
 	r.waitForTab(func(tab map[string]any) bool {
@@ -89,7 +91,7 @@ func TestADangerousSiteGetsTheUnsafeNotice(t *testing.T) {
 	r.main(func() { r.a.Tabs.Activate(1) })
 
 	r.shell(`{"t":"navigate","text":"https://steal.test/login"}`)
-	tab = r.waitForTab(func(tab map[string]any) bool { return notice(tab) != nil && len(notice(tab)["actions"].([]any)) == 2 })
+	tab = r.waitForTab(func(tab map[string]any) bool { return notice(tab) != nil && tab["canGoBack"] == true })
 	if n := notice(tab); n["title"] != "steal.test may be trying to steal your information" || n["detail"] != "Phishing URL Blocklist lists it as a phishing site." {
 		t.Fatalf("phishing notice %v", n)
 	}

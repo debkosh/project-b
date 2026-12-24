@@ -74,16 +74,18 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   await fire('certificate', 'https://old.example.com/');
   const notice = ui.getByRole('alert');
   const viewIt = notice.getByRole('button', { name: 'View certificate' });
-  check('an expired certificate\'s notice has View certificate', await until(() => viewIt.isVisible()));
+  const details = notice.getByRole('button', { name: 'Details' });
+  await details.tap();
+  check('an expired certificate\'s notice has View certificate, in its Details', await until(() => viewIt.isVisible()));
   check('every button on it is a finger\'s size', (await small(notice)).length === 0, JSON.stringify(await small(notice)));
-  // Each answer's weight: the safe one filled, then View certificate in accent words, and
-  // the way past last, in muted words (docs/ux-guide.md).
+  // Each answer's weight: the safe one filled, then Details, open; in it View certificate in
+  // accent words, and the way past last, in muted words (docs/ux-guide.md).
   // And each answer a finger's height, under the words, whatever its weight.
-  const sized = () => notice.locator('.actions button').evaluateAll((bs) => {
-    const words = Math.max(...[...document.querySelectorAll('.notice p')].map((p) => p.getBoundingClientRect().bottom));
+  const sized = () => notice.locator('.stack button').evaluateAll((bs) => {
+    const words = Math.max(...[...document.querySelectorAll('.notice .said, .notice .said ~ p')].map((p) => p.getBoundingClientRect().bottom));
     return bs.map((b) => [b.textContent.trim(), Math.round(b.getBoundingClientRect().height), b.getBoundingClientRect().top >= words]).filter(([, h, below]) => h !== 48 || !below);
   });
-  const weights = () => notice.locator('.actions button').evaluateAll((bs) => {
+  const weights = () => notice.locator('.stack button').evaluateAll((bs) => {
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
     const muted = getComputedStyle(document.querySelector('.notice .code')).color;
     const probe = document.createElement('span');
@@ -97,7 +99,7 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
       return [b.textContent.trim(), filled ? 'filled' : s.color === accentRGB ? 'accent' : s.color === muted ? 'muted' : s.color];
     });
   });
-  check('Go back filled, View certificate in accent, Open anyway last and muted', JSON.stringify(await weights()) === JSON.stringify([['Go back', 'filled'], ['View certificate', 'accent'], ['Open anyway', 'muted']]), JSON.stringify(await weights()));
+  check('Go back filled, View certificate in accent, Open anyway last and muted', JSON.stringify((await weights()).filter(([n]) => n !== 'Details')) === JSON.stringify([['Go back', 'filled'], ['View certificate', 'accent'], ['Open anyway', 'muted']]), JSON.stringify(await weights()));
   check('each answer 48px high, under the words', (await sized()).length === 0, JSON.stringify(await sized()));
   await shoot('notice-expired');
   await viewIt.tap();
@@ -173,9 +175,9 @@ const check = (name, ok, detail) => lib.check(name, ok, detail);
   // A wrong host: three answers, each a line of its own.
   await fire('certificate', 'wrong-host https://shop.example.com/');
   check('a wrong host offers its www. name', await until(() => notice.getByRole('button', { name: 'Go to www.shop.example.com' }).isVisible()));
-  check('Go to www. filled, Go back and View certificate in accent, Open anyway last and muted', JSON.stringify(await weights()) ===
-    JSON.stringify([['Go to www.shop.example.com', 'filled'], ['Go back', 'accent'], ['View certificate', 'accent'], ['Open anyway', 'muted']]), JSON.stringify(await weights()));
-  const ys = await notice.locator('.actions button').evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().y)));
+  check('Go to www. filled, Go back in accent, Details muted, and in it View certificate in accent and Open anyway muted', JSON.stringify(await weights()) ===
+    JSON.stringify([['Go to www.shop.example.com', 'filled'], ['Go back', 'accent'], ['Details', 'muted'], ['View certificate', 'accent'], ['Open anyway', 'muted']]), JSON.stringify(await weights()));
+  const ys = await notice.locator('.stack button').evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().y)));
   check('each a line of its own', ys.every((y, i) => i === 0 || y > ys[i - 1]), JSON.stringify(ys));
   check('each answer 48px high, under the words', (await sized()).length === 0, JSON.stringify(await sized()));
   await shoot('notice-wrong-host');

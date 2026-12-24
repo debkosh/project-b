@@ -684,7 +684,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         // Go's notice, over a page that has nothing to show.
         val said = if (full()) null else tab?.optJSONObject("notice")
         notice.visibility = if (said != null) VISIBLE else GONE
-        if (said != null) notice.show(palette, said, tab?.optJSONObject("certificate") != null)
+        if (said != null) notice.show(palette, said, tab?.optJSONObject("certificate") != null, "$active $url")
         // The certificate's sheet shows only over its notice: gone with it, or with the tab.
         if (sheet == "certificate" && (said?.optString("kind") != "certificate" || tab?.optJSONObject("certificate") == null)) {
             open("")
