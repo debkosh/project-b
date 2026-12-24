@@ -340,7 +340,8 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
 
     init {
         setBackgroundColor(Palette.alpha(palette.bar, 0.7f))
-        setOnClickListener { onClose() }
+        // The way out by the backdrop waits too, as a screen reader's press on it is a press like another.
+        setOnClickListener { if (wait?.early() != true) onClose() }
         contentDescription = name
         // The backdrop is no button to a screen reader, which has the back gesture.
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
