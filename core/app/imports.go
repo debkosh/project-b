@@ -283,7 +283,7 @@ func (im *importer) look() {
 // importMessage is what a page sends: the profile to bring over, by key, and which of its
 // things, of importSteps, with Firefox's primary password for its passwords, used once and
 // kept nowhere, and the keychain's item the person chose for its passwords' key, by its
-// service. A file's: its kind, bookmarks or passwords, its name and what it holds.
+// service. A file's: its kind, bookmarks, passwords or arc, its name and what it holds.
 type importMessage struct {
 	Key             string   `json:"key"`
 	What            []string `json:"what"`
@@ -506,7 +506,7 @@ func (im *importer) bring(key string, what []string, primaryPassword, keychain s
 					done(nil, errSpacesUnread)
 					return
 				}
-				done(im.addSpaces(filepath.Base(p.Dir), sb), nil)
+				done(im.addSpaces("arc/"+filepath.Base(p.Dir)+"/", true, sb), nil)
 			}, im.e)
 		case "bookmarks":
 			read(p.Bookmarks, func(bs []browserdata.Bookmark, err error) {
@@ -733,6 +733,17 @@ func (im *importer) bringFile(kind, name, text string) {
 			}
 			title := strings.TrimSuffix(name, filepath.Ext(name))
 			reply(im.addBookmarks(shownFrom{browser: title}, "From "+title, bs), nil)
+		}, im.e)
+	case "arc":
+		read(func() (browserdata.Sidebar, error) { return browserdata.ReadArcExport(strings.NewReader(text)) }, func(s browserdata.Sidebar, err error) {
+			if errors.Is(err, browserdata.ErrNotAFile) {
+				err = errors.New("This doesn't look like Arc's export, so nothing was imported.")
+			}
+			if err != nil {
+				reply(nil, err)
+				return
+			}
+			reply(im.addSpaces(fromArcFile, false, s), nil)
 		}, im.e)
 	case "passwords":
 		if im.passwords == nil {

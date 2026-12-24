@@ -65,6 +65,15 @@ const another = async (frame) => {
 };
 
 // What the importing list says now.
+let w; // the window open now
+const pictures = async (name) => {
+  for (const scheme of ['light', 'dark']) {
+    await w.page.emulateMedia({ colorScheme: scheme });
+    await settle(w.page);
+    await w.page.screenshot({ path: path.join(lib.out, `${name}-${scheme}.png`) });
+  }
+  await w.page.emulateMedia({ colorScheme: 'light' });
+};
 const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).innerText().catch(() => '');
 
 (async () => {
@@ -74,7 +83,7 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   flags({ showWelcome: 'on' });
   lock();
   await lib.start(['-use=pbshell', `-browsers=${home}`]);
-  let w = await lib.openWindow(browser, { viewport: { width: 1280, height: 800 } });
+  w = await lib.openWindow(browser, { viewport: { width: 1280, height: 800 } });
   const welcome = w.page.frameLocator('iframe.our-page[data-page="welcome"]');
   await welcome.getByRole('button', { name: 'Get started' }).click();
   check('Get started asks which browser you come from', await until(() => welcome.getByRole('heading', { name: 'Which browser do you come from?' }).isVisible()));
@@ -342,13 +351,16 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
     const at = await arc.getByRole('list', { name: 'Steps' }).boundingBox();
     return { x: at.x + at.width / 2 - page.x - page.width / 2, y: page.y + page.height - at.y };
   };
+  // Arc has closed, and may be gone from the computer: nothing asks for it to be opened.
+  const opens = /\b(open|quit|launch|start) arc\b/i;
+  check('and nothing says to open Arc', !opens.test(await arc.locator('body').innerText()));
   const before2 = await dots();
   await settle(w.page);
   await w.page.screenshot({ path: path.join(lib.out, 'welcome-arc-bring.png') });
   await arc.getByRole('button', { name: 'Bring over', exact: true }).click();
   check('its Spaces come over, and what can\'t is said last', await until(async () => {
     const t = await said(arc, 'Arc · Personal');
-    return t.includes('2 Spaces: Home and Work') && t.includes('2 Favorites · 4 pinned tabs in 2 folders') && t.includes('3 open tabs') && t.includes('2 items left in Arc') && t.trim().endsWith("Such as easels, notes and Arc's own pages");
+    return t.includes('2 Spaces: Home and Work') && t.includes('2 Favorites · 4 pinned tabs in 2 folders') && t.includes('3 open tabs') && t.includes('2 items left out') && t.trim().endsWith("Such as easels, notes and Arc's own pages");
   }), await said(arc, 'Arc · Personal'));
   const after2 = await dots();
   check('the dots stay where they were as Continue comes', (await arc.getByRole('button', { name: 'Continue' }).isVisible()) && Math.abs(before2.x - after2.x) < 1 && Math.abs(before2.y - after2.y) < 1, JSON.stringify([before2, after2]));
@@ -436,6 +448,28 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   check('and listed so, offers no Spaces and says why', await until(() => second.getByText("Your Spaces and tabs can't come over: we couldn't read all of Arc's sidebar.").isVisible()) &&
     (await second.getByRole('checkbox', { name: /^Spaces/ }).count()) === 0, await second.innerText());
   await w.page.screenshot({ path: path.join(lib.out, 'arc-unread-listed.png') });
+  // Arc's own export, for someone without Arc's folder: its Spaces come with everything
+  // pinned, and a file that isn't written as Arc's brings nothing.
+  await w.settings.locator('.nav [data-parts~="workspaces"]').click();
+  await w.settings.locator('.nav [data-parts~="import"]').click();
+  const picks = (text) => second.getByLabel("Arc's export").setInputFiles({ name: 'Arc Data Export.md', mimeType: 'text/markdown', buffer: Buffer.from(text) });
+  const exported = '# Travel\n\n## Favorites\n- https://www.example.com/map\n- https://museum.example.org/visit/opening-hours-and-tickets?lang=en&from=map\n- arc://boosts\n\n## Plans\n- https://example.com/plan\n- https://trains.example.net/\n';
+  await until(() => second.getByText('From a file').isVisible());
+  const held = JSON.stringify([list(), read('pins.json')]);
+  await second.getByText('From a file').scrollIntoViewIfNeeded();
+  await pictures('arc-export-row');
+  await picks('# Arc Data Export\n\n' + exported);
+  check('a file that isn\'t Arc\'s export brings nothing, and says so', await until(() => second.getByRole('heading', { name: "Couldn't import from Arc Data Export.md" }).isVisible()) &&
+    (await said(second, 'Arc Data Export.md')).includes("This doesn't look like Arc's export, so nothing was imported.") && JSON.stringify([list(), read('pins.json')]) === held, await second.innerText());
+  await pictures('arc-export-unread');
+  await second.getByRole('button', { name: 'Import another' }).click();
+  await picks(exported);
+  check('Arc\'s export brings its Spaces, everything pinned, and says what can\'t come', await until(() => second.getByRole('heading', { name: 'Imported from Arc Data Export.md' }).isVisible()) &&
+    /1 Space: Travel\s+4 pinned tabs in 1 folder\s+1 item left out\s+It isn't a web page/.test(await said(second, 'Arc Data Export.md')) && (await second.getByText('All your tabs are pinned').isVisible()) &&
+    !opens.test(await second.innerText()), await second.innerText());
+  check('as a workspace with its own sign-ins, its pins named by their addresses', await until(() => list().some((x) => x.name === 'Travel' && !x.storage)) &&
+    JSON.stringify(read('pins.json')).includes('"example.com/map"'), JSON.stringify(list()));
+  await pictures('arc-export-came');
   // Deleting one of the two that share says the other keeps the sites' data.
   await w.settings.locator('.nav [data-parts~="workspaces"]').click();
   await w.settings.getByRole('button', { name: /Work/ }).last().click();
@@ -443,6 +477,24 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   check('deleting one that shares names the other', await until(() => w.settings.getByText('Its cookies and site data stay, as Home uses them too.').isVisible()), await w.settings.getByRole('dialog').innerText().catch(() => ''));
   check('coming from Arc logged no errors', w.errors.length === 0, w.errors.join(' | '));
   await w.page.close();
+  await lib.stop();
+  // What the export brought, in Standard's sidebar and in Curve's: a tab with no title goes
+  // by its address, its end cut off when it is long.
+  const travel = list().find((x) => x.name === 'Travel').id;
+  for (const shell of ['pbshell', 'arshell']) {
+    fs.writeFileSync(path.join(lib.profile, 'prefs.json'), JSON.stringify({ ...read('prefs.json'), shell }));
+    await lib.start(['-skip-welcome']);
+    w = await lib.openWindow(browser, { viewport: { width: 1000, height: 600 } });
+    await until(async () => (await lib.regions()).shell === shell);
+    await fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify({ t: 'newTab', workspace: travel, text: 'https://news.example.org/' }) });
+    const long = w.ui.locator('.sidebar [data-pin]').filter({ hasText: 'museum.example.org' }).locator('.label, .title');
+    check(`${shell}: a long address starts with its site and is cut at its end`, await until(() => long.isVisible()) &&
+      (await long.evaluate((e) => e.innerText.startsWith('museum.example.org/visit') && e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis')), await long.innerText().catch(() => ''));
+    await pictures(`arc-export-${shell}`);
+    check(`${shell}: the export's tabs logged no errors`, w.errors.length === 0, w.errors.join(' | '));
+    await w.page.close();
+    await lib.stop();
+  }
   await browser.close();
   await lib.done();
 })();

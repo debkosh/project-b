@@ -58,7 +58,8 @@ exports. Passwords stay in memory and go straight into the passwords store; only
 count is shown.
 
 **From a file.** Settings also takes a bookmarks file, the HTML every browser exports, and
-a passwords file, the CSV a browser or the Passwords app exports.
+a passwords file, the CSV a browser or the Passwords app exports, and
+Arc's own export ([moving-from-arc.md](moving-from-arc.md)).
 
 **Importing twice.** An address already bookmarked isn't added again, and a second import
 reuses the folders the first made. History keeps the larger visit count and the later

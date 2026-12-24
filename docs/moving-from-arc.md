@@ -15,7 +15,7 @@ their Favorites, pinned tabs, folders and open tabs, are here in Curve.
   undocumented. `browserdata` reads it (`Profile.Sidebar`, built, tested on made-up data
   only). **No real Arc's file has been tried.**
 - Arc's own Export Data made `Arc Data Export.md`: a heading per Space and folder, addresses
-  with no titles. Someone who removed Arc may have only that.
+  with no titles. Someone who removed Arc may have only that ("Arc's export", below).
 
 ## What becomes what
 
@@ -64,6 +64,22 @@ The format is undocumented, so Arc may have written something the reader doesn't
 
 What could be either is taken as broken.
 
+## Arc's export
+
+Settings' Import takes `Arc Data Export.md`, under From a file. No sample of a real one is
+public. The format is as the Cra browser's author measured it on Arc 1.176.1, on 4 December
+2026 (github.com/crabrowser/cra, `ArcDataExport.swift`), and `browserdata/arc_export.go` has it.
+A file that differs from it anywhere brings nothing, and the page says so.
+
+It says less than Arc's own files, so it is for someone who no longer has those:
+
+- Favorites, pinned tabs in no folder and open tabs are one list. They all come as pinned
+  tabs, before the folders.
+- It has no titles, so a pin is named by its address, and by its page while that is open.
+- It has no colours, so each Space takes the next of ours. It doesn't say which Spaces shared
+  an Arc profile, so each has its own sign-ins.
+- A Space is known again by its name in the file.
+
 ## Importing twice
 
 A Space goes into the workspace it came to before, by Arc's own id for it, whatever either
@@ -93,7 +109,7 @@ an open tab not loaded has the sleeping look. No emoji on a Space yet.
 2. Pins in folders (`core/pins`), drawn by Curve and Standard. Built, but for dragging.
 3. A workspace that can use another's storage. Built ([workspaces.md](workspaces.md)).
 4. Bringing it over: `core/app/import_spaces.go`, the wizard's Spaces row and the welcome's changes. Built.
-5. `Arc Data Export.md` in Settings' From a file.
+5. `Arc Data Export.md` in Settings' From a file (`browserdata/arc_export.go`). Built.
 
 No Stable has the import until it has read a real Arc's file, his with his yes or a
 volunteer's (the orchestrator, 2026-12-24). `tools/drive_first_app.py arc` runs it all in the

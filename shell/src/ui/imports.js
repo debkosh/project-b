@@ -112,6 +112,16 @@ export function aboutBrowser(b) {
   return plural(b.profiles.length, 'profile', 'profiles');
 }
 
+// arcFileLines is what Arc's export file brought, as stepLines': its Spaces, all their tabs
+// pinned, as the file doesn't say which were.
+export function arcFileLines(r) {
+  if (!r.spaces.length) return [{ text: 'No Spaces', state: 'done' }];
+  const note = [r.pinned && plural(r.pinned, 'pinned tab', 'pinned tabs') + (r.folders ? ` in ${plural(r.folders, 'folder', 'folders')}` : ''), r.already && `${number(r.already)} here already`];
+  const lines = [{ text: `${plural(r.spaces.length, 'Space', 'Spaces')}: ${listed(r.spaces)}`, note: note.filter(Boolean).join(' · '), state: 'done' }];
+  if (r.skipped) lines.push({ text: `${plural(r.skipped, 'item', 'items')} left out`, note: r.skipped === 1 ? "It isn't a web page" : "They aren't web pages", state: 'done', left: true });
+  return lines;
+}
+
 // stepLines is one kind's lines while it comes and once it has, on platform: {text, note,
 // state, left, last}, state "doing", "done", "waiting" or "problem"; left is a line of something left out,
 // which isn't a problem and didn't come, and last puts it after every kind's.
@@ -134,7 +144,7 @@ export function stepLines(kind, step, ended = false, platform = 'mac') {
       lines.push({ text: `${plural(r.spaces.length, 'Space', 'Spaces')}: ${listed(r.spaces)}`, note: note.filter(Boolean).join(' · '), state: 'done' });
     } else lines.push({ text: 'No Spaces', state: 'done' });
     if (r?.open) lines.push({ text: plural(r.open, 'open tab', 'open tabs'), note: r.open === 1 ? 'It loads when you open it' : 'Each loads when you open it', state: 'done' });
-    if (r?.skipped) lines.push({ text: `${plural(r.skipped, 'item', 'items')} left in Arc`, note: "Such as easels, notes and Arc's own pages", state: 'done', left: true, last: true });
+    if (r?.skipped) lines.push({ text: `${plural(r.skipped, 'item', 'items')} left out`, note: "Such as easels, notes and Arc's own pages", state: 'done', left: true, last: true });
   } else if (kind === 'bookmarks') {
     if (r?.bookmarks) {
       lines.push({
