@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The Mac's floating video's own views (engine/browser/video_window_mac.mm), compiled by
-themselves with no engine and no window on screen, at its smallest, first and a larger size
-(docs/popout-video.md):
+themselves with no engine and no window on screen, from its smallest size to a large one, and
+at each side of the size its shade changes at (docs/popout-video.md):
 
-- over a white video, the time has 4.5 to 1 and the buttons and the line 3 to 1;
+- over a white video, the time has 4.5 to 1 and the buttons and the line 3 to 1, and in a
+  window under 168 high the shade is even, with no paler stripe across the middle;
 - a press within 6 points of an edge, or 16 of a corner, resizes the window, the line to drag
   wins where the two meet, and anywhere else is the video's.
 
@@ -29,7 +30,7 @@ struct Cursor{Cursor(mojom::CursorType t):t(t){}mojom::CursorType t;}; NSCursor*
 MAIN = r"""
 static double lum(double v){v/=255;return v<=.04045?v/12.92:std::pow((v+.055)/1.055,2.4);}
 int main(){@autoreleasepool{[NSApplication sharedApplication]; int bad=0;
- for(NSNumber* w in @[@240,@400,@640]){ const CGFloat W=w.doubleValue,H=std::round(W*9/16);
+ for(NSNumber* w in @[@240,@296,@300,@400,@640]){ const CGFloat W=w.doubleValue,H=std::round(W*9/16);
   PBVideoControls* c=[[PBVideoControls alloc]initWithFrame:NSMakeRect(0,0,400,225)]; [c setFrameSize:NSMakeSize(W,H)];
   NSBitmapImageRep* b=[[NSBitmapImageRep alloc]initWithBitmapDataPlanes:nil pixelsWide:W pixelsHigh:H bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
   CGContextRef g=[NSGraphicsContext graphicsContextWithBitmapImageRep:b].CGContext; CGContextSetRGBFillColor(g,1,1,1,1);CGContextFillRect(g,CGRectMake(0,0,W,H)); [c.layer renderInContext:g];CGContextFlush(g);
@@ -37,6 +38,8 @@ int main(){@autoreleasepool{[NSApplication sharedApplication]; int bad=0;
   printf("%dx%d:",(int)W,(int)H);
   struct{const char*n;CGFloat y;double want;}rows[]={{"line",13,3},{"time bottom",27,4.5},{"time top",41,4.5},{"mute top",42,3},{"close low",H-30,3},{"close high",H-14,3},{"middle",std::round(H/2),0}};
   for(auto&r:rows){int v=at(r.y);double k=1.05/(lum(v)+.05);if(k<r.want)bad++;printf("  %s #%02x %.1f%s",r.n,v,k,k<r.want?" FAIL":"");}
+  int middle=at(std::round(H/2)),row=at(27); bool even=H<168;
+  if(even?middle!=row:middle<0xc0){bad++;printf("  FAIL the middle is #%02x, the row #%02x",middle,row);}
   printf("\n");
   NSWindow* win=[[PBVideoPanel alloc]initWithContentRect:NSMakeRect(300,300,W,H) styleMask:NSWindowStyleMaskBorderless|NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:YES];
   win.contentAspectRatio=NSMakeSize(1280,720); PBVideoView* v=[[PBVideoView alloc]initWithFrame:NSMakeRect(0,0,W,H)]; win.contentView=v;

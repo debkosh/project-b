@@ -114,7 +114,8 @@ The window (`engine/browser/video_window_mac.mm`) is an NSPanel, with the page's
 drawn by a compositor of its own, as content's `unbounded_surface_window_mac.mm` draws one, and
 AppKit controls in the agreed look: the scrim, play on its ringed disc, the time played (none under
 300 wide) and the line to drag, a slider to VoiceOver. The shade is dark enough across the
-controls' rows for them to read over a white video, and the window resizes from 6 points inside
+controls' rows for them to read over a white video, and even all over in a window under 168
+high, and the window resizes from 6 points inside
 any edge and 16 at a corner (`tools/video_window_test.py`). Its mute is the tab's own. A live stream says
 Live and has no line, and no pause button unless the site handles play and pause, which is
 Chromium's rule. First run in the real app, in a macOS VM, on 2026-12-24.

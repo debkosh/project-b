@@ -53,6 +53,9 @@ constexpr CGFloat kShade = 0.12;
 constexpr CGFloat kRowShade = 0.489;
 constexpr CGFloat kRow = 44;
 constexpr CGFloat kFade = 40;
+// In a window too short for both rows to fade, one even shade as dark as theirs: a paler
+// stripe left between them looks like a fault in the video.
+constexpr CGFloat kEvenShade = 0.55;
 constexpr CGFloat kButton = 28;
 constexpr CGFloat kBigButton = 48;
 // Under this there is no room for the time played beside mute.
@@ -298,7 +301,6 @@ NSString* Clock(double seconds) {
 - (instancetype)initWithFrame:(NSRect)frame {
   if ((self = [super initWithFrame:frame])) {
     self.wantsLayer = YES;
-    self.layer.backgroundColor = [NSColor colorWithWhite:0 alpha:kShade].CGColor;
     _bottom = [self rowFrom:0 to:1];
     _top = [self rowFrom:1 to:0];
     [self placeRows];
@@ -321,6 +323,11 @@ NSString* Clock(double seconds) {
   [CATransaction begin];
   CATransaction.disableActions = YES;
   const CGFloat height = kRow + kFade;
+  const bool even = NSHeight(self.bounds) < 2 * height;
+  self.layer.backgroundColor =
+      [NSColor colorWithWhite:0 alpha:even ? kEvenShade : kShade].CGColor;
+  _top.hidden = even;
+  _bottom.hidden = even;
   _bottom.frame = CGRectMake(0, 0, NSWidth(self.bounds), height);
   _top.frame = CGRectMake(0, NSHeight(self.bounds) - height, NSWidth(self.bounds), height);
   [CATransaction commit];
@@ -817,6 +824,17 @@ class VideoWindowMac : public content::VideoOverlayWindow,
 std::unique_ptr<content::VideoOverlayWindow> CreateVideoWindow(
     content::VideoPictureInPictureWindowController* controller) {
   return std::make_unique<VideoWindowMac>(controller);
+}
+
+bool PointerOverVideoWindow() {
+  for (NSWindow* window in NSApp.windows) {
+    if ([window isKindOfClass:[PBVideoPanel class]] && window.visible &&
+        window.windowNumber == [NSWindow windowNumberAtPoint:NSEvent.mouseLocation
+                                  belowWindowWithWindowNumber:0]) {
+      return true;
+    }
+  }
+  return false;
 }
 
 }  // namespace project_b

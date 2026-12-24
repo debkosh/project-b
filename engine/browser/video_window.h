@@ -16,6 +16,9 @@ namespace project_b {
 std::unique_ptr<content::VideoOverlayWindow> CreateVideoWindow(
     content::VideoPictureInPictureWindowController* controller);
 
+// Whether the pointer is over a floating video, with nothing over it there.
+bool PointerOverVideoWindow();
+
 }  // namespace project_b
 
 #endif  // PROJECT_B_ENGINE_BROWSER_VIDEO_WINDOW_H_
