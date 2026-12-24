@@ -4,7 +4,8 @@ import { pushEscape } from '@/ui/escape.js';
 // The design system's dialog styles: .ui-dialog, its title and its buttons.
 import '@/ui/Dialog.vue';
 import PasskeyCard from '@/ui/PasskeyCard.vue';
-import { answerDialog, dialogFor, focusPage, send, state } from '@/sdk/vue.js';
+import { takeKeyboard } from '@/sdk/keyboard.js';
+import { answerDialog, dialogFor, focusPage, state } from '@/sdk/vue.js';
 
 // The active tab's page asks something (docs/daily-driver.md): the design system's dialog
 // over that page only, so the tabs and the toolbar still work, with Go's title, words and
@@ -33,16 +34,11 @@ watch(
     text.value = dialog.value.defaultText || '';
     password.value = '';
     pop = pushEscape(() => answer(false));
-    send({ t: 'focusShell' });
     await nextTick();
     // A passkey's card takes the keyboard itself, at each step.
-    if (dialog.value?.kind === 'passkey') return;
-    if (field.value) {
-      field.value.focus();
-      field.value.select();
-    } else {
-      ok.value?.focus();
-    }
+    if (!dialog.value || dialog.value.kind === 'passkey') return;
+    takeKeyboard(field.value || ok.value);
+    field.value?.select();
   },
   { immediate: true },
 );

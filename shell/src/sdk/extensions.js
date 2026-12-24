@@ -33,27 +33,6 @@ export const allowExtension = (id) => send({ t: 'extensionAllow', extension: id 
 // dismissExtensionPrompt closes the prompt with no answer, as Escape does.
 export const dismissExtensionPrompt = () => send({ t: 'extensionDismissPrompt' });
 
-// takeKeyboard gives the shell the keyboard for a question about an extension. The page had
-// it, and gets it back by the shell's own focusPage once the question is gone: importing that
-// here would bring shell.js, which reports a layout, into the settings page (channel.js).
-// answer, the safe one of a question's, is the button that has it, and shows that it has: a
-// question opened with the mouse has no ring else, nor does a button showModal focused already.
-//
-// It asks again behind the layout that says the question covers the window, which regions.js
-// sends in the next frame: until the window has it, a press where the question is drawn goes to
-// the page, and the keyboard with it, and Escape would no longer close the question. The button
-// is focused again only if it lost its ring by that, so a screen reader hears it once.
-export function takeKeyboard(answer) {
-  const take = () => {
-    send({ t: 'focusShell' });
-    if (!answer || answer.matches(':focus-visible')) return;
-    answer.blur();
-    answer.focus({ focusVisible: true });
-  };
-  take();
-  requestAnimationFrame(() => setTimeout(() => (!answer || answer.isConnected) && take()));
-}
-
 // dismissRefused closes the word on an install a store's page began that failed.
 export const dismissRefused = () => send({ t: 'extensionDismissRefused' });
 

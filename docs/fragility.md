@@ -140,7 +140,7 @@ The seams:
   part of it the question covers. A press between the two goes to the page, though the question
   is drawn there already, and the page takes the keyboard with it.
 - **Seam:** the order in which each side hears of a thing.
-- **Fix:** takeKeyboard in sdk/extensions.js asks for the keyboard a second time, behind the
+- **Fix:** takeKeyboard in sdk/keyboard.js asks for the keyboard a second time, behind the
   layout that has the question in it. A press after that is the question's. The button that has
   the keyboard is focused again too if it lost its ring by the press.
 - **Why it was missed:** the driver's presses wait until the window says the place is the
@@ -150,6 +150,10 @@ The seams:
 - **Guard:** extension-marked.cjs presses at once, before that wait, over Settings, in all five
   desktop shells, and looks for the keyboard; then it waits, and presses on the question itself.
   extension-updates.cjs waits too, so its presses are known to be on the question.
+- **The same elsewhere:** a page's own dialog (an alert, a sign-in, a leave question) and a
+  passkey's card took the keyboard once as they opened too. Found by reading, and they use
+  takeKeyboard as well. page-dialog-keys.cjs holds the shell's next frame back, so its press
+  surely comes first. A site's permission question never takes the keyboard, so has none to lose.
 
 ## A page opened from Standard's new tab didn't have the keyboard, 2026-12-25
 
@@ -2736,7 +2740,7 @@ the item's partition list before and after the update.
   as the shell's never took the keyboard: over a store's page, keys went on to the page.
 - **Seam:** a question drawn by the shell, and the page under it that has the keyboard.
 - **Fix:** the shell alone draws it, takes the keyboard while it is up and gives it back
-  (`takeKeyboard`, sdk/extensions.js), in each desktop shell. Closing the page that asked
+  (`takeKeyboard`, sdk/keyboard.js), in each desktop shell. Closing the page that asked
   answers no.
 - **Its first try broke more:** `takeKeyboard` imported `focusPage` from shell.js. Settings'
   build shares the toolbar's module, so shell.js came into it, and Settings told the window

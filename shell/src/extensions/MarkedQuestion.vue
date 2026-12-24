@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue';
-import { askRemove, dismissMarked, isTyping, keepOff, laterMarked, markWords, takeKeyboard, turnOnAnyway } from '@/sdk/extensions.js';
+import { askRemove, dismissMarked, isTyping, keepOff, laterMarked, markWords, turnOnAnyway } from '@/sdk/extensions.js';
+import { takeKeyboard } from '@/sdk/keyboard.js';
 import { vQuestion } from '@/sdk/question.js';
 import Dialog from '@/ui/Dialog.vue';
 

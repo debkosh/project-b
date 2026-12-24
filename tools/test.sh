@@ -189,6 +189,7 @@ mock() {
     run "the Video downloader spark finds a page's streams (docs/video-streams.md)" node shell/e2e/video-downloader.cjs
     run "a page's camera and microphone when the OS says no, in Standard, Curve and a phone" node shell/e2e/media-permissions.cjs
     run "a site's question takes no press in its first half second, in every shell" node shell/e2e/question-wait.cjs
+    run "a page's dialog and a passkey's card keep the keyboard when the page is pressed as they open, in every desktop shell" node shell/e2e/page-dialog-keys.cjs
     run "a warning's Details: Open anyway behind it, in place, after its half second, in every shell" node shell/e2e/notice-details.cjs
     run "translating a page on the desktop: the 文A button, its panel, the page menu, the site row and Settings' Languages (docs/translate.md)" node shell/e2e/translate.cjs
     run "translating a page on a phone: the card, the menu sheet and the site sheet (docs/translate.md)" node shell/e2e/translate-mobile.cjs

@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue';
-import { dismissPartly, isTyping, partlyDetails, takeKeyboard } from '@/sdk/extensions.js';
+import { dismissPartly, isTyping, partlyDetails } from '@/sdk/extensions.js';
+import { takeKeyboard } from '@/sdk/keyboard.js';
 import Dialog from '@/ui/Dialog.vue';
 
 // An extension just added whose background couldn't start, said once, over the page, and not

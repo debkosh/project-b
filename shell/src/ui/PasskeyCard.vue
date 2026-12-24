@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 // The design system's dialog styles: .ui-dialog, its title and its buttons.
 import '@/ui/Dialog.vue';
 import { checkPin, codePath, codeSize, firstControl, trapTab } from '@/ui/passkey.js';
+import { takeKeyboard } from '@/sdk/keyboard.js';
 import { answerPasskey, focusPage } from '@/sdk/vue.js';
 
 // One step of a page's passkey request (docs/passkeys.md), as Go words it: the card of a
@@ -18,7 +19,7 @@ const values = ref(['', '']);
 // The words under each PIN field: the key's, of the PIN it refused, then our own.
 const errors = ref([step.value.pin?.error || '', '']);
 
-onMounted(() => nextTick(() => firstControl(card.value)?.focus()));
+onMounted(() => nextTick(() => card.value && takeKeyboard(firstControl(card.value))));
 
 function act(action, text = '') {
   answerPasskey(props.dialog.id, action, text);

@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, onUnmounted } from 'vue';
-import { dismissRefused, takeKeyboard } from '@/sdk/extensions.js';
+import { dismissRefused } from '@/sdk/extensions.js';
+import { takeKeyboard } from '@/sdk/keyboard.js';
 import Dialog from '@/ui/Dialog.vue';
 
 // An extension a store's page began to install that wasn't, and why, over the page until the

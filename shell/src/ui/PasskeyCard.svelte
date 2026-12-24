@@ -3,6 +3,7 @@
   // The design system's dialog styles: .ui-dialog, its title and its buttons.
   import '@/ui/Dialog.vue';
   import { checkPin, codePath, codeSize, firstControl, trapTab } from '@/ui/passkey.js';
+  import { takeKeyboard } from '@/sdk/keyboard.js';
   import { answerPasskey, focusPage } from '@/sdk/svelte.svelte.js';
 
   // One step of a page's passkey request (docs/passkeys.md), as Go words it: the card of a
@@ -21,7 +22,7 @@
   let errors = $state([dialog.passkey.pin?.error || '', '']);
 
   $effect(() => {
-    if (active) tick().then(() => firstControl(card)?.focus());
+    if (active) tick().then(() => card && takeKeyboard(firstControl(card)));
   });
 
   function act(action, text = '') {
