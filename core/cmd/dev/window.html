@@ -229,10 +229,17 @@
     }
   }
 
+  // Light or dark as the theme pref (engine.Theme) or the system says, as the app's window
+  // paints it.
+  const night = window.matchMedia('(prefers-color-scheme: dark)');
+  let drawn = null;
+  night.addEventListener('change', () => drawn && drawFrame(drawn));
   function drawFrame(s) {
-    band.style.borderColor = s.frameColor;
+    drawn = s;
+    const color = s.theme === 2 || (s.theme === 0 && night.matches) ? s.frameDark : s.frameColor;
+    band.style.borderColor = color;
     band.style.borderWidth = `${s.frameWidth}px`;
-    win.style.background = s.frameColor;
+    win.style.background = color;
     win.style.borderRadius = band.style.borderRadius = `${s.cornerRadius}px`;
     const c = s.controls;
     controls.style.display = c ? 'flex' : 'none';
