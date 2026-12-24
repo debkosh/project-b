@@ -66,6 +66,10 @@ type Counts struct {
 	Favorites int      `json:"favorites,omitempty"`
 	Pinned    int      `json:"pinned,omitempty"`
 	Open      int      `json:"open,omitempty"`
+	// LeftOut is how many items of the sidebar stay in Arc (Sidebar.Skipped).
+	LeftOut int `json:"leftOut,omitempty"`
+	// SpacesUnread says an Arc's sidebar couldn't be read, so none of it counts.
+	SpacesUnread bool `json:"spacesUnread,omitempty"`
 }
 
 // goos is the system whose folders and keys are read: this one. The tests read a Mac's
@@ -275,7 +279,8 @@ func (p Profile) Counts() (Counts, error) {
 	var lerr error
 	c.Passwords, lerr = countLogins(p)
 	s, serr := p.Sidebar()
-	c.Favorites = len(s.Favorites)
+	c.SpacesUnread = serr != nil
+	c.Favorites, c.LeftOut = len(s.Favorites), s.Skipped
 	for _, sp := range s.Spaces {
 		c.Spaces = append(c.Spaces, sp.Name)
 		c.Pinned += len(Tabs(sp.Pinned))

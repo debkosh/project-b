@@ -18,8 +18,8 @@ import (
 // first shown. A pin is in no folder yet, so a folder's come one after another in its place.
 
 // broughtSpaces is what Spaces brought: their workspaces' names, how many Favorites, pins
-// and open tabs, how many of those were here already, and how many of Arc's rows aren't web
-// pages, which stay there.
+// and open tabs, how many of those were here already, and how many items stay in
+// Arc (browserdata.Sidebar).
 type broughtSpaces struct {
 	Spaces    []string `json:"spaces"`
 	Favorites int      `json:"favorites"`

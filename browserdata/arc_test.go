@@ -1,6 +1,8 @@
 package browserdata
 
 import (
+	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -51,7 +53,7 @@ func TestArcSidebar(t *testing.T) {
 			t.Fatal(err)
 		}
 		c, err := p.Counts()
-		if want := []Counts{{Spaces: []string{"Home", "Work"}, Favorites: 2, Pinned: 4, Open: 3}, {Spaces: []string{"Space 1"}, Favorites: 1, Pinned: 1, Open: 1}}[i]; err != nil || !reflect.DeepEqual(c, want) {
+		if want := []Counts{{Spaces: []string{"Home", "Work"}, Favorites: 2, Pinned: 4, Open: 3, LeftOut: 2}, {Spaces: []string{"Space 1"}, Favorites: 1, Pinned: 1, Open: 1}}[i]; err != nil || !reflect.DeepEqual(c, want) {
 			t.Errorf("%s holds %+v, %v; want %+v", p.Name, c, err, want)
 		}
 		if !reflect.DeepEqual(got, want[i]) {
@@ -63,7 +65,7 @@ func TestArcSidebar(t *testing.T) {
 // A sidebar whose folders hold each other ends, and a file that isn't one says so.
 func TestArcSidebarOddFiles(t *testing.T) {
 	loop := `{"sidebar":{"containers":[{"global":{}},{"spaces":["S",{"title":"S","containerIDs":["pinned","A"]}],
-		"items":["A",{"id":"A","childrenIds":["B","B"],"data":{"list":{}}},
+		"topAppsContainerIDs":[],"items":["A",{"id":"A","childrenIds":["B","B"],"data":{"list":{}}},
 		"B",{"id":"B","title":"B","childrenIds":["A","T"],"data":{"list":{}}},
 		"T",{"id":"T","childrenIds":[],"data":{"tab":{"savedURL":"https://example.com/","savedTitle":"T"}}}]}]}}`
 	s, err := arcSidebar([]byte(loop), "Default")
@@ -73,6 +75,109 @@ func TestArcSidebarOddFiles(t *testing.T) {
 	for _, bad := range []string{``, `[]`, `{}`, `{"sidebar":{"containers":[]}}`} {
 		if s, err := arcSidebar([]byte(bad), "Default"); err == nil {
 			t.Errorf("%q gave %+v, want an error", bad, s)
+		}
+	}
+}
+
+// A sidebar that isn't built as the reader expects gives an error and none of it, and the
+// profile's counts say so. One that is, with an item of an unknown kind or a tab with no
+// address among the others, gives the others and counts what stays. The made-up file is
+// changed one way at a time.
+func TestArcSidebarDamaged(t *testing.T) {
+	const file = "Library/Application Support/Arc/StorableSidebar.json"
+	whole, err := os.ReadFile(filepath.Join("testdata/arc", file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	type object = map[string]any
+	// at is the value of key in a list as Swift writes a dictionary.
+	at := func(list any, key string) object {
+		l := list.([]any)
+		for i := 0; i < len(l); i += 2 {
+			if l[i] == key {
+				return l[i+1].(object)
+			}
+		}
+		t.Fatalf("no %s in the made-up file", key)
+		return nil
+	}
+	tab := func(c object, id string) object { return at(c["items"], id)["data"].(object)["tab"].(object) }
+	damage := map[string]func(c object){
+		"no tab with an address": func(c object) {
+			for _, it := range c["items"].([]any) {
+				if o, ok := it.(object); ok && o["data"].(object)["tab"] != nil {
+					delete(o["data"].(object)["tab"].(object), "savedURL")
+				}
+			}
+		},
+		"a row that isn't there":            func(c object) { at(c["items"], "d2")["childrenIds"] = []any{"p3", "gone"} },
+		"a row of no kind":                  func(c object) { at(c["items"], "p3")["data"] = object{} },
+		"a tab of another shape":            func(c object) { at(c["items"], "p3")["data"] = object{"tab": "https://hotel.example.com/"} },
+		"a folder that doesn't say of what": func(c object) { delete(at(c["items"], "d2"), "childrenIds") },
+		"rows under another name":           func(c object) { c["rows"] = c["items"]; delete(c, "items") },
+		"a Space of another shape":          func(c object) { at(c["spaces"], "S2")["containerIDs"] = "S2" },
+		"a Space with its tabs unnamed":     func(c object) { at(c["spaces"], "S2")["containerIDs"] = []any{} },
+		"a list cut short":                  func(c object) { l := c["spaces"].([]any); c["spaces"] = l[:len(l)-1] },
+		"Favorites of nobody known":         func(c object) { c["topAppsContainerIDs"].([]any)[0] = "default" },
+	}
+	// Each of these leaves Hotel, in the folder Lisbon, in Arc: that many more stay.
+	odd := map[string]struct {
+		do   func(c object)
+		more int
+	}{
+		"a tab with no address":          {func(c object) { delete(tab(c, "p3"), "savedURL") }, 1},
+		"an address that isn't text":     {func(c object) { tab(c, "p3")["savedURL"] = object{"url": "https://hotel.example.com/"} }, 1},
+		"an unknown kind":                {func(c object) { at(c["items"], "p3")["data"] = object{"hologram": object{"a": 1}} }, 1},
+		"an unknown kind with one in it": {func(c object) { at(c["items"], "d2")["data"] = object{"hologram": object{}} }, 2},
+	}
+	files := map[string][]byte{"half a file": whole[:len(whole)/2], "an empty file": {}}
+	change := func(do func(c object)) []byte {
+		var f object
+		if err := json.Unmarshal(whole, &f); err != nil {
+			t.Fatal(err)
+		}
+		l := f["sidebar"].(object)["containers"].([]any)
+		do(l[len(l)-1].(object))
+		b, err := json.Marshal(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	for name, do := range damage {
+		files[name] = change(do)
+	}
+	home := t.TempDir()
+	if err := os.CopyFS(home, os.DirFS("testdata/arc")); err != nil {
+		t.Fatal(err)
+	}
+	p := arcs(t, home)[0]
+	for name, b := range files {
+		if err := os.WriteFile(filepath.Join(home, file), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if s, err := p.Sidebar(); !errors.Is(err, ErrArcSidebar) || !reflect.DeepEqual(s, Sidebar{}) {
+			t.Errorf("%s gave %+v, %v; want nothing and ErrArcSidebar", name, s, err)
+		}
+		if c, _ := p.Counts(); !reflect.DeepEqual(c, Counts{SpacesUnread: true}) {
+			t.Errorf("%s counts %+v", name, c)
+		}
+	}
+
+	for name, o := range odd {
+		if err := os.WriteFile(filepath.Join(home, file), change(o.do), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		s, err := p.Sidebar()
+		if err != nil || s.Skipped != 2+o.more || len(s.Spaces) != 2 {
+			t.Errorf("%s gave %+v, %v", name, s, err)
+			continue
+		}
+		if got := Tabs(s.Spaces[0].Pinned); len(got) != 2 || got[1].Title != "Maps" || len(s.Spaces[0].Open) != 3 || len(s.Spaces[1].Pinned) != 1 || len(s.Favorites) != 2 {
+			t.Errorf("%s lost others too: %+v", name, s)
+		}
+		if c, err := p.Counts(); err != nil || !reflect.DeepEqual(c, Counts{Spaces: []string{"Home", "Work"}, Favorites: 2, Pinned: 3, Open: 3, LeftOut: 2 + o.more}) {
+			t.Errorf("%s counts %+v, %v", name, c, err)
 		}
 	}
 }

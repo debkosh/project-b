@@ -28,7 +28,8 @@ their Favorites, pinned tabs, folders and open tabs, are here in Curve.
 | Folder of pinned tabs, folders inside | a folder of pins | to build: a pin is in no folder yet |
 | Open tab | a tab that loads when first shown | there, as a restored session's |
 | Split view | its tabs, one after another | |
-| Easels, Notes, Boosts, archived tabs | not brought; the wizard says they can't come over | |
+| Easels, Notes, Arc's own pages | not brought; the wizard says how many | |
+| Boosts, archived tabs | not brought | |
 | Spaces of one Arc profile share sign-ins | they share them here too | there |
 
 Cookies don't come over, so everyone signs in again once.
@@ -48,6 +49,20 @@ Cookies don't come over, so everyone signs in again once.
 5. Start browsing opens on their first Space.
 
 Settings' Import offers the same Spaces choice, and changes neither shell nor keys.
+
+## A sidebar we can't read
+
+The format is undocumented, so Arc may have written something the reader doesn't know.
+
+- **Broken, or not built as we expect:** it doesn't parse, a list is missing, a row it names
+  isn't there or is of no kind, or no tab has an address. Nothing comes over. The profile's
+  page says so and offers the rest; one that turned so after it was listed ends its step with
+  "Spaces didn't come" and why.
+- **Sound, with an item of a kind we don't know,** or a tab with no web address: that item
+  stays, with what is in it, and everything else comes over. The page says how many stay,
+  before the import and after it, together with the Easels, Notes and Arc's own pages.
+
+What could be either is taken as broken.
 
 ## Importing twice
 
