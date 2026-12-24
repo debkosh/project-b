@@ -8,8 +8,10 @@ their Favorites, pinned tabs, folders and open tabs, are here in Curve.
 
 ## What is left of Arc
 
-- Reports say the app no longer opens. They say the files on the Mac stay; Arc's own help
-  pages couldn't be read to confirm it. We read files, so Arc needn't open.
+- Its makers' farewell page (arc.net/#farewell, read 2026-12-24) says "Arc is no longer
+  available" on macOS and Windows, since 22 December 2026, and that data stored on the device
+  stays there. An installed Arc still opens, to a signed-out screen, where Export Data works.
+  We read files, so Arc needn't open.
 - Arc's import already brings history, passwords and extensions, as any Chromium browser's.
 - The sidebar is one file, `StorableSidebar.json`, for all of Arc's profiles. It is
   undocumented. `browserdata` reads it (`Profile.Sidebar`, built). **No real Arc's file has been
