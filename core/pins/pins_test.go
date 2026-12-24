@@ -140,3 +140,40 @@ func TestFoldersOfPins(t *testing.T) {
 	do(m.RemoveFolder(trips.ID))
 	is("A\nb\nc\nw\n")
 }
+
+// A pin with no title takes its page's as it shows, and a later one as its tab closes; never
+// another page's, an address, or in place of a name the person gave.
+func TestAPinTakesItsPagesTitle(t *testing.T) {
+	m := New(t.TempDir())
+	p := m.Add("", "https://www.example.com/map", "example.com/map", "")
+	told := 0
+	m.OnChanged(func() { told++ })
+	for _, c := range []struct {
+		address, title string
+		left           bool
+		want           string
+	}{
+		{"https://login.example.com/", "Sign in", false, "example.com/map"},
+		{"https://login.example.com/", "Sign in", true, "example.com/map"},
+		{"https://www.example.com/map", "", true, "example.com/map"},
+		{"https://www.example.com/map", "www.example.com/map", false, "example.com/map"},
+		{"https://www.example.com/map", "example.com", true, "example.com/map"},
+		{"https://example.com/map/", "The map", false, "The map"},
+		{"https://example.com/map/", "(1) The map", false, "The map"},
+		{"https://example.com/map/", "Maps", true, "Maps"},
+		{"https://login.example.com/", "Sign in", true, "Maps"},
+	} {
+		m.Titled(p.ID, c.address, c.title, c.left)
+		if got := m.List()[0].Title; got != c.want {
+			t.Errorf("%s titled %q, closing %v: the pin is %q, want %q", c.address, c.title, c.left, got, c.want)
+		}
+	}
+	if told != 2 {
+		t.Errorf("told %d times, want 2", told)
+	}
+	m.Rename(p.ID, "Mine")
+	m.Titled(p.ID, p.URL, "Maps", true)
+	if got := m.List()[0]; got.Title != "Mine" || !got.Named {
+		t.Errorf("a named pin is %+v", got)
+	}
+}

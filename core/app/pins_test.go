@@ -194,3 +194,37 @@ func TestAShellPutsPinsInFolders(t *testing.T) {
 		t.Fatalf("what was in the folder: %v", l)
 	}
 }
+
+// A pin that came with no title, as an import's, has its page's once it has been opened, and
+// keeps it when the tab closes. One left on another page keeps what it had.
+func TestAPinKeepsItsPagesTitle(t *testing.T) {
+	dir := t.TempDir()
+	r := start(t, dir)
+	defer r.stop()
+	r.waitFor(func(m map[string]any) bool { return m["t"] == "snapshot" })
+	var id string
+	r.e.Post(func() { id = r.a.Pins.Add("", "https://a.test/", "a.test", "").ID })
+	r.waitFor(isPins(1))
+	title := func() string { return pins.New(dir).List()[0].Title }
+	r.shell(`{"t":"openPin","pin":"` + id + `"}`)
+	r.waitForTab(func(t map[string]any) bool { return t["pin"] == id && t["title"] == "Mock a.test" })
+	r.e.Settle()
+	if got := title(); got != "Mock a.test" {
+		t.Fatalf("opened, the pin is %q", got)
+	}
+	r.visit("https://login.test/")
+	r.e.Settle()
+	var tab engine.TabID
+	for _, x := range r.tabsNow(1) {
+		if x.Pin == id {
+			if tab = x.ID; x.Title != "Mock login.test" {
+				t.Fatalf("the pin's tab went to %q", x.Title)
+			}
+		}
+	}
+	r.shell(fmt.Sprintf(`{"t":"closeTab","id":%d}`, tab))
+	r.waitFor(isTabs(1))
+	if got := title(); got != "Mock a.test" {
+		t.Fatalf("closed on another page, the pin is %q", got)
+	}
+}
