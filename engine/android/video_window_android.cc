@@ -22,6 +22,7 @@
 #include "components/viz/common/surfaces/surface_id.h"
 #include "content/public/browser/overlay_window.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/video_picture_in_picture_window_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -32,6 +33,8 @@
 #include "ui/android/window_android.h"
 #include "ui/android/window_android_compositor.h"
 #include "ui/android/window_android_observer.h"
+#include "ui/gfx/android/java_bitmap.h"
+#include "ui/gfx/geometry/size_conversions.h"
 
 namespace project_b {
 namespace {
@@ -44,6 +47,8 @@ class VideoWindowAndroid;
 // The window that floats, or that is on its way: one at a time.
 VideoWindowAndroid* g_window = nullptr;
 bool g_app_left = false;
+// Android has shrunk the app in about a third of a second.
+constexpr base::TimeDelta kStillWait = base::Milliseconds(150);
 
 // Where the page's one playing video is, in pixels of its view, and the video's own size: x, y,
 // width, height, width, height. Null when there is no one video that floats, by Chromium's rules
@@ -178,6 +183,14 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
     video_->SetBounds(size_);
     // The page sizes the video it draws to the window.
     controller_->UpdateLayerBounds();
+  }
+  // Only this part of the video shows, over all of the view, as its page crops it: in shares of
+  // the video. The view keeps one size of picture, which Android stretches to it.
+  void ShowPart(JNIEnv* env, float left, float top, float width, float height) {
+    const float across = size_.width() / width;
+    const float down = size_.height() / height;
+    video_->SetBounds(gfx::ToRoundedSize(gfx::SizeF(across, down)));
+    video_->SetPosition(gfx::PointF(-left * across, -top * down));
   }
   void Pressed(JNIEnv* env, int32_t what) {
     switch (what) {
@@ -365,15 +378,42 @@ static int64_t JNI_FloatingVideo_Attach(JNIEnv* env,
   return reinterpret_cast<intptr_t>(g_window);
 }
 
-// The app was left and Android made it the small window: its video floats into it. False when
-// the tab named has gone.
-static jboolean JNI_FloatingVideo_FloatVideo(JNIEnv* env) {
-  PageTab* tab = Engine::Get()->tab(LeaveVideo::Get().tab());
+// The app was left and Android made it the small window: its video floats into it, after a picture
+// of its place in the page, given in pixels of the view, or none if that takes too long. False
+// when the tab named has gone.
+static jboolean JNI_FloatingVideo_FloatVideo(JNIEnv* env,
+                                             int32_t left,
+                                             int32_t top,
+                                             int32_t width,
+                                             int32_t height) {
+  const int64_t id = LeaveVideo::Get().tab();
+  PageTab* tab = Engine::Get()->tab(id);
   g_app_left = tab != nullptr;
-  if (tab) {
-    tab->FloatVideo();
+  if (!tab) {
+    return false;
   }
-  return g_app_left;
+  content::RenderWidgetHostView* view = tab->contents()->GetRenderWidgetHostView();
+  if (!view || width <= 0 || height <= 0) {
+    tab->FloatVideo();
+    return true;
+  }
+  view->CopyFromSurface(
+      gfx::Rect(left, top, width, height), gfx::Size(), kStillWait,
+      base::BindOnce(
+          [](int64_t id, const content::CopyFromSurfaceResult& result) {
+            PageTab* tab = Engine::Get()->tab(id);
+            // The person may be back already.
+            if (!g_app_left || !tab) {
+              return;
+            }
+            if (result.has_value() && !result->bitmap.drawsNothing()) {
+              Java_FloatingVideo_setStill(AttachCurrentThread(),
+                                          gfx::ConvertToJavaBitmap(result->bitmap));
+            }
+            tab->FloatVideo();
+          },
+          id));
+  return true;
 }
 
 // The app is a whole window again, or has gone behind others with no video.

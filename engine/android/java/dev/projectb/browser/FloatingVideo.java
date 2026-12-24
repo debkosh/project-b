@@ -13,6 +13,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.Icon;
@@ -25,6 +26,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.components.thinwebview.CompositorView;
@@ -52,8 +54,6 @@ final class FloatingVideo {
     // Longer than a page takes to hand its video over. One that never does would leave a small
     // window with our whole app in it.
     private static final int PAGE_ANSWERS_MS = 1500;
-    // A new surface is a hole in the window until something is drawn in it.
-    private static final int VIDEO_DRAWN_MS = 100;
     // Coming back: Android grows the window, then the page fades from the black box it shows in
     // the video's place to its video. Ours stays over that place meanwhile.
     private static final int WINDOW_GROWS_MS = 500;
@@ -83,6 +83,10 @@ final class FloatingVideo {
     private final BrowserWindow window;
     // Where the video is in the window until Android has shrunk it.
     private final Rect from;
+    // The part of the video's place in the page that shows, where it goes back to.
+    private final Rect seen;
+    // The page's last picture of that part: the page stops drawing the video before ours is there.
+    private Bitmap still;
     private final BroadcastReceiver presses;
     private ActivityWindowAndroid windowAndroid;
     private CompositorView video;
@@ -182,7 +186,10 @@ final class FloatingVideo {
         sCurrent = left;
         // The page keeps its size under the video, so nothing in it moves.
         window.setLayoutParams(new FrameLayout.LayoutParams(window.getWidth(), window.getHeight()));
-        if (!FloatingVideoJni.get().floatVideo()) {
+        Rect page = window.pagePlace();
+        if (!FloatingVideoJni.get()
+                .floatVideo(
+                        seen.left - page.left, seen.top - page.top, seen.width(), seen.height())) {
             left.giveUp();
             return;
         }
@@ -239,7 +246,7 @@ final class FloatingVideo {
         was.window.shrinkSurface(0, 0);
         was.window.setLayoutParams(whole());
         if (was.nativeVideo != 0) {
-            if (how == BACK_TO_TAB && was.shrunk && sPlace != null) {
+            if (how == BACK_TO_TAB && was.shrunk && sPlace != null && !was.seen.isEmpty()) {
                 was.overPage();
             } else {
                 FloatingVideoJni.get().pressed(was.nativeVideo, how);
@@ -251,6 +258,14 @@ final class FloatingVideo {
     // Over the video's place in the page, still playing, while the window grows.
     private void overPage() {
         sReturning = this;
+        Rect all = pictureIn(window);
+        FloatingVideoJni.get()
+                .showPart(
+                        nativeVideo,
+                        (float) (seen.left - all.left) / all.width(),
+                        (float) (seen.top - all.top) / all.height(),
+                        (float) seen.width() / all.width(),
+                        (float) seen.height() / all.height());
         window.postDelayed(
                 () -> {
                     if (sReturning != this) return;
@@ -275,15 +290,34 @@ final class FloatingVideo {
     }
 
     /**
-     * Holds the video: at its place in the page while the window is whole, and over all of the
-     * window while it is small. Decided as the window is laid out, so the two change in one frame.
+     * Holds the video: where Android shrinks from while the window is whole, over all of the
+     * window while it is small, and over what shows of its place in the page once it is back.
+     * Decided as the window is laid out, so the two change in one frame.
      */
     private final class VideoFrame extends FrameLayout {
         private final int wholeWidth = window.getWidth();
 
         VideoFrame(View video) {
             super(activity);
-            addView(video, new LayoutParams(from.width(), from.height()));
+            addView(video, new LayoutParams(0, 0));
+            if (still == null) return;
+            ImageView picture = new ImageView(activity);
+            picture.setScaleType(ImageView.ScaleType.FIT_XY);
+            picture.setImageBitmap(still);
+            addView(picture, new LayoutParams(0, 0));
+            still = null;
+        }
+
+        void dropStill() {
+            if (getChildCount() > 1) removeViewAt(1);
+        }
+
+        private void put(View child, Rect place) {
+            LayoutParams at = (LayoutParams) child.getLayoutParams();
+            at.width = place.width();
+            at.height = place.height();
+            at.leftMargin = place.left;
+            at.topMargin = place.top;
         }
 
         @Override
@@ -291,11 +325,8 @@ final class FloatingVideo {
             int wide = MeasureSpec.getSize(width);
             int high = MeasureSpec.getSize(height);
             boolean small = wide < wholeWidth;
-            LayoutParams at = (LayoutParams) getChildAt(0).getLayoutParams();
-            at.width = small ? wide : from.width();
-            at.height = small ? high : from.height();
-            at.leftMargin = small ? 0 : from.left;
-            at.topMargin = small ? 0 : from.top;
+            put(getChildAt(0), small ? new Rect(0, 0, wide, high) : shrunk ? seen : from);
+            if (getChildCount() > 1) put(getChildAt(1), small ? new Rect() : seen);
             super.onMeasure(width, height);
         }
 
@@ -316,6 +347,7 @@ final class FloatingVideo {
         this.activity = activity;
         this.window = window;
         from = placeIn(window);
+        seen = seenIn(window);
         presses =
                 new BroadcastReceiver() {
                     @Override
@@ -329,15 +361,19 @@ final class FloatingVideo {
     }
 
     /**
-     * The video's place in the window, in the video's own shape, from the middle of the place when
-     * the page crops it: Android takes no other shape and lays our icon over it. Moved into the page's view when it is scrolled part or all
-     * of the way out, as Android shrinks from a place that is on screen.
+     * Where Android shrinks from: the middle of what shows of the video, when the page crops it or
+     * it is scrolled part of the way out, in the video's own shape. Android takes no other shape
+     * and lays our icon over it. When little or none of it shows, its place moved into the page's
+     * view, as Android shrinks from a place that is on screen.
      */
     private static Rect placeIn(BrowserWindow window) {
         Rect page = window.pagePlace();
-        Rect place = new Rect(sPlace);
-        place.offset(page.left, page.top);
         double ratio = sShape.doubleValue();
+        Rect place = seenIn(window);
+        if (Math.min(place.width(), place.height() * ratio) < page.width() / 4) {
+            place = new Rect(sPlace);
+            place.offset(page.left, page.top);
+        }
         int wide = (int) Math.min(place.width(), place.height() * ratio);
         int high = (int) Math.min(place.height(), place.width() / ratio);
         place.inset((place.width() - wide) / 2, (place.height() - high) / 2);
@@ -353,6 +389,32 @@ final class FloatingVideo {
                 Math.max(page.left, Math.min(place.left, page.right - place.width())),
                 Math.max(page.top, Math.min(place.top, page.bottom - place.height())));
         return place;
+    }
+
+    /** What shows of the video's place in the page, in the window. Empty when it's scrolled out. */
+    private static Rect seenIn(BrowserWindow window) {
+        Rect page = window.pagePlace();
+        Rect seen = new Rect(sPlace);
+        seen.offset(page.left, page.top);
+        return seen.intersect(page) ? seen : new Rect();
+    }
+
+    /** The whole picture in the window, of which the page shows its place alone. */
+    private static Rect pictureIn(BrowserWindow window) {
+        Rect page = window.pagePlace();
+        Rect all = new Rect(sPlace);
+        all.offset(page.left, page.top);
+        double ratio = sShape.doubleValue();
+        int wide = (int) Math.max(all.width(), Math.round(all.height() * ratio));
+        int high = (int) Math.max(all.height(), Math.round(all.width() / ratio));
+        all.inset((all.width() - wide) / 2, (all.height() - high) / 2);
+        return all;
+    }
+
+    /** The page's picture where its video is, before it hands the video over. */
+    @CalledByNative
+    private static void setStill(Bitmap still) {
+        if (sCurrent != null) sCurrent.still = still;
     }
 
     /** The page's video is ready for the window. False when the person is back already. */
@@ -384,9 +446,8 @@ final class FloatingVideo {
         sizePicture();
         frame = new VideoFrame(surface);
         ((ViewGroup) window.getParent()).addView(frame, whole());
-        // Beside the window until it has a picture, with the page's own video in its place.
-        surface.setTranslationX(window.getWidth());
-        surface.postDelayed(() -> surface.setTranslationX(0), VIDEO_DRAWN_MS);
+        // Until ours is on the screen: a new surface is a hole in the window before that.
+        video.runOnNextFrame(frame::dropStill);
     }
 
     // One size of picture, the window's width, that Android fits into the view: drawn anew at each
@@ -503,7 +564,7 @@ final class FloatingVideo {
 
     @NativeMethods
     interface Natives {
-        boolean floatVideo();
+        boolean floatVideo(int left, int top, int width, int height);
 
         void returned();
 
@@ -512,6 +573,9 @@ final class FloatingVideo {
         void viewCreated(long nativeVideoWindowAndroid, CompositorView view);
 
         void sizeChanged(long nativeVideoWindowAndroid, int width, int height);
+
+        void showPart(
+                long nativeVideoWindowAndroid, float left, float top, float width, float height);
 
         void pressed(long nativeVideoWindowAndroid, int what);
     }

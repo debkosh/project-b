@@ -1,8 +1,13 @@
 #include "project_b/engine/common/content_client.h"
 
 #include "base/memory/ref_counted_memory.h"
+#include "build/build_config.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/resource_bundle.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "third_party/blink/public/strings/grit/blink_strings.h"  // nogncheck: engine/android has it
+#endif
 
 #if BUILDFLAG(PB_EXTENSIONS)
 #include "extensions/common/constants.h"
@@ -35,6 +40,13 @@ std::string_view ContentClient::GetDataResource(
 }
 
 std::u16string ContentClient::GetLocalizedString(int message_id) {
+#if BUILDFLAG(IS_ANDROID)
+  // "Playing in picture-in-picture", in the video's place in its page: on a phone the page is only
+  // seen again as the video comes back to it.
+  if (message_id == IDS_MEDIA_PICTURE_IN_PICTURE_INTERSTITIAL_TEXT) {
+    return std::u16string();
+  }
+#endif
   return l10n_util::GetStringUTF16(message_id);
 }
 

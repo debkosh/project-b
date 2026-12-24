@@ -434,7 +434,7 @@ PAGES["/tone"] = ("<title>Tone</title><button id=b style='display:block;width:10
 # A video playing aloud at a tap on the page, which says twice a second that it plays on. A tap
 # below it asks for picture-in-picture by hand, and says how that ended.
 PAGES["/film"] = ("<title>Film</title><video id=v src=/film.webm loop playsinline style='width:100%;display:block'></video>"
-                  "<button id=b style='width:100%;height:20vh;font-size:40px'>play</button><button id=p style='width:100%;height:20vh;font-size:40px'>small</button><a href=/b style='display:block;height:12vh;font-size:40px'>A link</a><script>"
+                  "<button id=b style='width:100%;height:20vh;font-size:40px'>play</button><button id=p style='width:100%;height:20vh;font-size:40px'>small</button><a href=/b style='display:block;height:12vh;font-size:40px'>A link</a><input aria-label=Comment style='width:100%;height:8vh;font-size:40px'><script>"
                   "b.onclick=()=>v.paused?v.play():v.pause();v.onplay=()=>fetch('/film-play');v.onpause=()=>fetch('/film-pause');"
                   "p.onclick=()=>v.requestPictureInPicture().then(()=>'ok',(e)=>e.name).then((w)=>fetch('/film-small-'+w));"
                   "setInterval(()=>{if(!v.paused)fetch('/film-on?'+v.currentTime)},500)</script>")
@@ -6335,9 +6335,9 @@ def small_window_button(name):
 
 def video_as_the_app_is_left():
     """A video playing aloud floats as the person leaves the app, in the small window Android
-    gives us, plays on there, and is back in its page as they return; its Pause button and
-    closing it pause it. None floats that is paused or muted, from the tab switcher or under
-    Android's share sheet, for a sound with no video, or with Float videos off
+    gives us, plays on there, and is back in its page as they return, with the keyboard up too;
+    its Pause button and closing it pause it. None floats that is paused or muted, from the tab
+    switcher or under Android's share sheet, for a sound with no video, or with Float videos off
     (docs/popout-video.md)."""
     home = lambda: adb("shell", "input", "keyevent", "KEYCODE_HOME")
     back = lambda: adb("shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", PACKAGE + "/" + ACTIVITY)
@@ -6397,6 +6397,17 @@ def video_as_the_app_is_left():
     if not plays_on():
         tap(middle(see_named("page", "play")))
         asked("/film-play")
+
+    tap(middle(see_named("page", "Comment")))
+    typing = until(lambda: "mInputShown=true" in adb("shell", "dumpsys", "input_method"), 10) is True
+    home()
+    check("it floats too as someone writing under it leaves", typing and until(small_window, 10) is not None, "keyboard %s, %s" % (typing, in_front_now()))
+    back()
+    until(front, 15)
+    check("and plays on in its page after that", plays_on(), served[-3:])
+    if "mInputShown=true" in adb("shell", "dumpsys", "input_method"):
+        key(4)
+        time.sleep(1)
 
     long_press(middle(see_named("page", "A link")))
     tap(middle(see_named("shell", "Share")))

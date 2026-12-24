@@ -171,8 +171,16 @@ How it fits together:
   and shape it was last told. Asked only as the app goes, it had by then begun to shrink the whole
   page into our icon, and the video's window faded in after it (Android 17, 2026-12-24). It tells
   us the app is small once it is, so ours starts at the pause that comes first.
-- **On the way back** our video stays over its place while the window grows and the page fades from
-  its own black "Playing in picture-in-picture" box, under a second in all.
+- **The page's last picture covers the change of hands** (`setStill`): the page stops drawing the
+  video before ours is on the screen, and its place was blank for a twentieth of a second.
+- **A video its page crops, or one scrolled part of the way out**, shrinks whole from the middle of
+  what shows: Android takes no place of another shape, and lays the app's icon over it.
+- **Nothing new is told to Android while it shrinks the app**, for the same reason; the buttons
+  come once it is small.
+- **On the way back** our video covers what shows of its place, cropped as the page crops it
+  (`showPart`), while the window grows and the page fades to its own video, under a second in all.
+  Chromium's words there, "Playing in picture-in-picture", are left out on a phone
+  (`ContentClient::GetLocalizedString`): they are untrue by the time anyone sees them.
 - **The app's surface is drawn at the small window's size** then (`shrinkSurface`): on Android 10
   a strip of the page showed past the window's right and lower edges.
 - **What opens on top of our own task** isn't leaving: that is how the share sheet and a permission
