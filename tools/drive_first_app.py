@@ -3574,9 +3574,8 @@ def arc_folder_checks():
 def arc_export_checks():
     """Arc's own export file, for someone with no Arc on the computer: Settings brings its
     Spaces, their tabs pinned and named by their addresses, and a restart keeps them. A file
-    that isn't written as Arc's brings nothing."""
-    if LINUX:
-        return  # As above.
+    that isn't written as Arc's brings nothing. On Linux too, where Arc never ran: its owner
+    comes from a Mac or Windows with the file."""
     home, profile = tempfile.mkdtemp(prefix="pb-no-arc-home-"), tempfile.mkdtemp(prefix="pb-profile-")
     app = arc_app(home, profile)
     open_settings(app)
