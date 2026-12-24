@@ -898,6 +898,8 @@ fun bookmarkSheet(s: Sheet, palette: Palette, bookmark: JSONObject, added: Boole
  */
 fun questionSheet(s: Sheet, palette: Palette, question: String, bold: Int, choices: List<Pair<String, String>>, icon: String, line: String, answer: (String) -> Unit) {
     val context = s.context
+    val wait = Wait(s)
+    s.wait = wait
     val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
     head.setPadding(head.dp(20), head.dp(4), head.dp(20), head.dp(8))
     head.addView(IconView(context, icon, palette.icon), LinearLayout.LayoutParams(head.dp(24), head.dp(24)).apply { marginEnd = head.dp(12) })
@@ -927,7 +929,7 @@ fun questionSheet(s: Sheet, palette: Palette, question: String, bold: Int, choic
             this.text = text
             gravity = Gravity.CENTER
             isClickable = true
-            setOnClickListener { answer(choice) }
+            setOnClickListener { if (!wait.early()) answer(choice) }
             background = android.graphics.drawable.StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_pressed), rounded(if (primary) Palette.alpha(palette.accentFill, 0.85f) else palette.press, dpf(10)))
                 addState(intArrayOf(), rounded(if (primary) palette.accentFill else android.graphics.Color.TRANSPARENT, dpf(10)))
