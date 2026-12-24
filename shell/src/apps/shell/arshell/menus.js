@@ -5,7 +5,7 @@
 import { activeTab, openPin, pinFolderItems, pinItems, pinTab, send, state, unpin } from '@/sdk/svelte.svelte.js';
 import { soundOf, toggleMute } from '@/sdk/sound.js';
 import { next } from '@/ui/hues.js';
-import { moveInSplit } from '@/ui/moveInSplit.js';
+import { moveInSplit, takeOut } from '@/ui/splitActions.js';
 import * as g from './arshell.svelte.js';
 
 const sep = { separator: true };
@@ -30,7 +30,7 @@ export function tabMenu(tab) {
     const active = activeTab(state);
     if (split) {
       items.push(...moveInSplit(split, tab.id, document.querySelector('.panes .room'), g.gap));
-      items.push({ label: 'Take Out of Split', run: () => g.takeOut(tab.id) });
+      items.push({ label: 'Take Out of Split', run: () => takeOut(tab.id) });
       items.push({ label: 'Separate All', run: () => g.separate(tab.id), action: 'arshell.splitRemove' });
     } else if (active.id && tab.id !== active.id && !g.isPinned(active)) {
       items.push({ label: 'Open in Split', run: () => g.addToSplit(tab) });

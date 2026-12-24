@@ -9,8 +9,8 @@
 
 import { send } from '@/sdk/channel.js';
 import { shell } from '@/sdk/regions.js';
-import { unsplitTab } from '@/sdk/splits.js';
 import { pushEscape } from './escape.js';
+import { takeOut } from './splitActions.js';
 
 // How long the pointer rests on the strip first, so one on its way into the page passes.
 const rest = 120;
@@ -84,7 +84,7 @@ export function splitHandle(el, tab) {
     const what = e.target.closest('[data-do]')?.dataset.do;
     if (!what) return;
     close();
-    if (what === 'out') unsplitTab(tab);
+    if (what === 'out') takeOut(tab);
     else send({ t: 'closeTab', id: tab });
   };
   const events = { pointerenter: enter, pointerleave: leave, click };

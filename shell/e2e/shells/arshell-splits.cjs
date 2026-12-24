@@ -172,6 +172,10 @@ const near = (a, b) => Math.abs(a - b) <= 1;
   check('Left closes it, the menu staying', (await until(async () => (await ways.count()) === 0)) && await item('Move in Split').evaluate((el) => el === document.activeElement));
   await page.keyboard.press('ArrowRight');
   await ways.first().waitFor();
+  await page.keyboard.press('Escape');
+  check('Escape closes it alone too', (await until(async () => (await ways.count()) === 0)) && await item('Move in Split').evaluate((el) => el === document.activeElement));
+  await page.keyboard.press('ArrowRight');
+  await ways.first().waitFor();
   await page.keyboard.press('Enter');
   check('Enter moves the page, with all four still there and it the active one', await until(async () => {
     const p = await pages();

@@ -4,14 +4,14 @@ import { computed } from 'vue';
 import { soundOf, toggleMute } from '@/sdk/sound.js';
 import { soundPaths } from '@/ui/soundPaths.js';
 import ContextMenu from '@/ui/ContextMenu.vue';
-import { moveInSplit } from '@/ui/moveInSplit.js';
+import { moveInSplit, separate, takeOut } from '@/ui/splitActions.js';
 import { keyLabel, openPin, pinTab, send, state, unpin } from '@/sdk/vue.js';
 import { groupLabel } from './groups.js';
 import { closeMenu, menu } from './menu.js';
 import { choices, folderChoices } from './pins.js';
 import { view } from './state.js';
 import { gap, roomBeside, splitWithActive } from './splits.js';
-import { endSplit, splitOf, unsplitTab } from '@/sdk/splits.js';
+import { splitOf } from '@/sdk/splits.js';
 
 // A tab's own menu, a pin's with no tab here, or a folder's of pins, by a right-click on it
 // or Shift+F10: the design system's context menu (docs/design-system.md, Context menus).
@@ -59,8 +59,8 @@ const items = computed(() => {
     ...(split
       ? [
           ...moveInSplit(split, t.id, document.querySelector('.stage'), gap),
-          { label: 'Take Out of Split', icon: icons.split, run: () => unsplitTab(t.id) },
-          { label: 'Separate All', run: () => endSplit(split.id) },
+          { label: 'Take Out of Split', icon: icons.split, run: () => takeOut(t.id) },
+          { label: 'Separate All', run: () => separate(split.id) },
           { separator: true },
         ]
       : side
