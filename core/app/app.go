@@ -5,6 +5,7 @@ package app
 import (
 	"encoding/json"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/debkosh/project-b/browserdata"
@@ -1075,8 +1076,20 @@ func (a *App) ProcessCrashed(p engine.ProcessCrash) { a.Crash.ProcessCrashed(p) 
 // the rest go, through the Save panel when Settings' Ask where to save is on. One a tab of
 // the window in front began is noted, so that window's shell hears it start.
 // A page's download of a file the list already has waits while the person is asked.
+// A dangerous site's is refused, and says so in the list (docs/blocking.md).
 func (a *App) DownloadTarget(r engine.DownloadRequest) engine.DownloadTarget {
 	if !a.Policy.IsAllowedURL(r.URL) {
+		return engine.DownloadTarget{}
+	}
+	page, _ := a.Tabs.Shown(r.Tab)
+	if r.Tab == 0 {
+		page = a.Downloads.PageOfRow(r)
+	}
+	if via, why, bad := a.Tabs.DangerousFile(r.Tab, page, append(slices.Clone(r.Through), r.URL)...); bad {
+		id := a.Downloads.Refuse(r, via, why)
+		if w := a.Tabs.WindowOf(r.Tab); w != 0 && w == a.Tabs.Front() {
+			a.Shell.SendTo(w, map[string]any{"t": "downloadStarted", "id": id})
+		}
 		return engine.DownloadTarget{}
 	}
 	// One the engine resumes goes on in its own file: it repeats nothing.

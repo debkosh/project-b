@@ -163,7 +163,9 @@ marked `stream`, has reasons of its own, `live`, `protected`, `format`, `refused
 the connection or at a busy server fails as `connection` or `server`, and its Retry goes on
 where it stopped, keeping the pieces already in, until the app restarts
 (docs/video-streams.md, When pieces fail). One marked `noRetry`, a protected video,
-a format the app can't repack or a link that has expired, has no Retry: trying again can't help. A file the app made itself and kept as a finished download, a saved crash report,
+a format the app can't repack or a link that has expired, has no Retry: trying again can't help. One of a dangerous
+site, refused before any of it was saved, says "Stopped: malware.example may harm your device"
+(docs/blocking.md), and Mobile's bar "Download stopped: dangerous site". A file the app made itself and kept as a finished download, a saved crash report,
 has no `url` and says what it is in `from` instead. Go keeps the finished ones in the profile's `downloads.json`, the last 100, so the
 list is there after a restart; one still running when the app quit comes back `failed`.
 The shell asks for one action at a time, `downloadAction {id, action}`: `open` the file,
@@ -194,7 +196,9 @@ role and name.
 **Details** (owner, 2026-11-18). Each row of every desktop shell's list and of the Downloads
 page opens out at its Details control (`aria-expanded`): From, the whole address with Copy link
 (`copyLink`), or for a file the app kept itself what it is (`from`, as Crash report); and
-Saved in, the folder on the Mac or Downloads on a phone, where the file is. A closed row is
+Saved in, the folder on the Mac or Downloads on a phone, where the file is. A dangerous site's,
+stopped after a redirect, has two addresses: Asked for and Came from, or From and Through where
+that site was only on the way to the file. A closed row is
 as it was, so the list stays short. The Vue shells draw it in ui/Downloads.vue, Curve and
 Minimal in ui/DownloadDetails.svelte, and the contract's rule 17 holds every shell to it.
 
