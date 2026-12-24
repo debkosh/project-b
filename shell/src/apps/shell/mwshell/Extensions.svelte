@@ -48,10 +48,11 @@
 {#if extensions.prompt}
   {@const p = extensions.prompt}
   <div class="cover" use:shell>
-    <dialog class="pbx-prompt" use:modal use:question={{ key: p.number }} oncancel={(e) => { e.preventDefault(); answerExtensionPrompt(p, false); }} aria-label="{p.remove ? 'Remove' : 'Add'} {p.name}">
-      <h2>{p.remove ? 'Remove' : 'Add'} "{p.name}"?</h2>
+    <dialog class="pbx-prompt" use:modal use:question={{ key: p.number }} oncancel={(e) => { e.preventDefault(); answerExtensionPrompt(p, false); }} aria-label={p.update || p.more ? `${p.name} asks for more${p.more ? ' permissions' : ''}` : `${p.remove ? 'Remove' : 'Add'} ${p.name}`}>
+      <h2>{#if p.update || p.more}"{p.name}" asks for more{p.more ? ' permissions' : ''}{:else}{p.remove ? 'Remove' : 'Add'} "{p.name}"?{/if}</h2>
       {#if !p.remove}
-        <p class="secondary">Version {p.version}</p>
+        <p class="secondary">{p.more ? 'It also wants to:' : p.update ? `Version ${p.version} also wants:` : `Version ${p.version}`}</p>
+        {#if p.file}<p class="secondary">From a file, not from the store</p>{/if}
         {#if p.can.length}
           <ul>{#each p.can as can (can.words)}<li><CanWords {can} /></li>{/each}</ul>
         {:else}
@@ -59,8 +60,8 @@
         {/if}
       {/if}
       <div class="answers">
-        <button class="text-button" onclick={() => answerExtensionPrompt(p, false)}>Cancel</button>
-        <button class="text-button primary" onclick={() => answerExtensionPrompt(p, true)}>{p.remove ? 'Remove' : 'Add extension'}</button>
+        <button class="text-button" onclick={() => answerExtensionPrompt(p, false)}>{p.more ? "Don't allow" : p.update ? 'Keep off' : 'Cancel'}</button>
+        <button class="text-button primary" onclick={() => answerExtensionPrompt(p, true)}>{p.update || p.more ? 'Allow' : p.remove ? 'Remove' : 'Add extension'}</button>
       </div>
     </dialog>
   </div>
