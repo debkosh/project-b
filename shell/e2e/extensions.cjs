@@ -172,7 +172,7 @@ const same = (a, b) => !!a && !!b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(
   await pick();
   check('Install package asks first, with what it can do', await until(async () => (await dialog.count()) === 1 && (await dialog.textContent()).includes(`Add "${name}"?`)));
   const asked = await dialog.locator('li').allTextContents();
-  check('the prompt lists the permissions', asked.includes('storage') && asked.includes('tabs'), asked.join(', '));
+  check('the prompt says what it can do in words, the widest first, each thing once', asked.join() === "Read and change what's on every site,See, start and remove your downloads", asked.join(', '));
   check('and Settings draws no second one', (await page.getByRole('dialog').count()) === 0);
   check('the question has the keyboard', await until(shellFocused));
   said.length = 0;
