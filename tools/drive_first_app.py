@@ -3392,7 +3392,7 @@ def arc_welcome_checks():
     check("no Continue before something is brought", app.js(f"!{ARC_BUTTON % json.dumps('Continue')}", tab=page))
     press("Bring over")
     heading("Your things are here")
-    check("its Spaces, pins and tabs came, and what stays is counted", bool(on("['2 Spaces: Home and Work','2 Favorites','4 pinned tabs','3 open tabs','2 items left in Arc'].every(x=>document.querySelector('.ui-import-wizard').innerText.includes(x))", 60)))
+    check("its Spaces, pins and tabs came, and what stays is counted", bool(on("['2 Spaces: Home and Work','2 Favorites','4 pinned tabs','3 open tabs','2 items left out'].every(x=>document.querySelector('.ui-import-wizard').innerText.includes(x))", 60)))
     press("Continue")
     heading("Pick your style")
     check("the style is on Curve, with Curve's keys", bool(comes_true(lambda: read("prefs.json").get("shell") == "arshell" and read("keymap.json").get("follows") == "arshell")))
