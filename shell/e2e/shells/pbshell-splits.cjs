@@ -45,6 +45,17 @@ const near = (a, b) => Math.abs(a - b) <= 1;
     await page.mouse.move(at.x + at.width / 2 - 1, at.y + at.height / 2);
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
   };
+  // A page's sound in the row: its button, or the badge on its icon.
+  const sound = async (id) => ({
+    width: Math.round((await row(id).boundingBox()).width),
+    button: await row(id).locator('[data-sound]').isVisible(),
+    badge: await row(id).locator('.sound-badge').isVisible(),
+  });
+  const plays = async (id, on = 'on') => {
+    await fire('sound', on, { tab: id });
+    await until(async () => !!(await lib.regions()).tabs.find((t) => t.id === id).audible === (on === 'on'));
+    await settle(page);
+  };
   const shoot = async (name) => {
     for (const scheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: scheme });
@@ -73,6 +84,11 @@ const near = (a, b) => Math.abs(a - b) <= 1;
     return each.length === 2 && each.every(([site, letter]) => site === letter);
   }));
   check('and the tab dropped in is the active one', (await lib.regions()).active === b);
+  await plays(a);
+  const slim = await sound(a);
+  check('one of two that plays, its part under 96px, has the badge', slim.width < 96 && slim.badge && !slim.button, JSON.stringify(slim));
+  await shoot('sound-two');
+  await plays(a, '');
 
   await send({ t: 'splitTab', id: c, with: b, side: 'bottom' });
   check('a third goes under it, as wide', await until(async () => {
@@ -80,6 +96,18 @@ const near = (a, b) => Math.abs(a - b) <= 1;
     return p[c] && near(p[b].x, p[c].x) && near(p[b].w, p[c].w) && near(p[b].y + p[b].h + 4, p[c].y) && near(p[a].h, p[b].h + p[c].h + 4);
   }), JSON.stringify(await pages()));
   check('from three, only the active page keeps its name', await until(async () => (await split.locator('.name').count()) === 1 && (await row(c).locator('.name').count()) === 1));
+
+  await plays(a);
+  await plays(c);
+  let [icon, named] = [await sound(a), await sound(c)];
+  check('a page that plays has the badge as an icon, the button with its name', icon.badge && !icon.button && named.width >= 96 && named.button && !named.badge, JSON.stringify([icon, named]));
+  check('and the row still holds them', await split.evaluate((s) => s.scrollWidth <= s.clientWidth));
+  check('a screen reader hears it', (await row(a).getAttribute('aria-label')).endsWith(', in a split, playing sound'), await row(a).getAttribute('aria-label'));
+  await shoot('sound');
+  await plays(a, '');
+  await plays(c, '');
+  named = await sound(c);
+  check('and nothing once it stops', !named.button && !named.badge && !(await sound(a)).badge);
 
   // The divider between the left page and the right two, 100px to the left.
   const was = await pages();
