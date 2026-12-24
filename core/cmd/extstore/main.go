@@ -61,6 +61,8 @@ type updateCheck struct {
 	Size     int64  `xml:"size,attr,omitempty"`
 	Version  string `xml:"version,attr,omitempty"`
 	Status   string `xml:"status,attr"`
+	// Marks are the store's words against the extension (marks).
+	Marks []xml.Attr `xml:",any,attr"`
 }
 
 //go:embed store.html
@@ -148,7 +150,7 @@ func main() {
 		// Each x is one extension: "id=<id>&v=<the version the browser has>&uc".
 		for _, x := range r.URL.Query()["x"] {
 			asked, _ := url.ParseQuery(x)
-			answer.Apps = append(answer.Apps, check(catalogue, asked.Get("id"), asked.Get("v"), "http://"+r.Host+"/"))
+			answer.Apps = append(answer.Apps, check(*dir, catalogue, asked.Get("id"), asked.Get("v"), "http://"+r.Host+"/"))
 		}
 		w.Header().Set("Content-Type", "text/xml; charset=UTF-8")
 		w.Write([]byte(xml.Header))
@@ -165,15 +167,29 @@ func main() {
 	log.Fatal(http.Serve(listener, mux))
 }
 
-func check(catalogue []entry, id, have, base string) app {
+// marks is what the store says against an extension, from marks.json in its folder, as
+// {"<id>": "_malware"}: the Web Store's answer has such an attribute, set to "true", on one it
+// took down.
+func marks(dir, id string) []xml.Attr {
+	var all map[string]string
+	if b, err := os.ReadFile(filepath.Join(dir, "marks.json")); err == nil {
+		json.Unmarshal(b, &all)
+	}
+	if all[id] == "" {
+		return nil
+	}
+	return []xml.Attr{{Name: xml.Name{Local: all[id]}, Value: "true"}}
+}
+
+func check(dir string, catalogue []entry, id, have, base string) app {
 	for _, e := range catalogue {
 		if e.ID != id {
 			continue
 		}
 		if e.Version == have {
-			return app{ID: id, Status: "ok", Check: &updateCheck{Status: "noupdate"}}
+			return app{ID: id, Status: "ok", Check: &updateCheck{Status: "noupdate", Marks: marks(dir, id)}}
 		}
-		return app{ID: id, Status: "ok", Check: &updateCheck{Codebase: base + e.Crx, Size: e.Size, Version: e.Version, Status: "ok"}}
+		return app{ID: id, Status: "ok", Check: &updateCheck{Marks: marks(dir, id), Codebase: base + e.Crx, Size: e.Size, Version: e.Version, Status: "ok"}}
 	}
 	return app{ID: id, Status: "error-unknownApplication"}
 }

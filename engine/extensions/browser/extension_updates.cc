@@ -9,13 +9,17 @@
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/values.h"
 #include "base/version_info/version_info.h"
 #include "components/update_client/update_query_params.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
 #include "extensions/browser/crx_file_info.h"
 #include "extensions/browser/crx_installer.h"
+#include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_file_task_runner.h"
+#include "extensions/browser/extension_prefs.h"
+#include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/install/crx_install_error.h"
 #include "extensions/browser/updater/safe_manifest_parser.h"
@@ -27,6 +31,8 @@
 #include "net/base/net_errors.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "project_b/engine/extensions/browser/store_package.h"
+#include "services/data_decoder/public/cpp/data_decoder.h"
+#include "services/data_decoder/public/cpp/safe_xml_parser.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/simple_url_loader.h"
 
@@ -53,10 +59,41 @@ GURL UpdateURL(const std::string& id, const std::string& version) {
            base::StrCat({"id=", id, "&v=", version, "&uc"}), true)}));
 }
 
+// Where an extension's prefs keep the store's mark.
+constexpr char kStoreMark[] = "project_b_store_mark";
+
+// The store's marks as its answer names them, the worst first.
+constexpr std::pair<const char*, const char*> kMarks[] = {
+    {"_malware", "malware"},
+    {"_policy_violation", "policy"},
+    {"_potentially_uws", "unwanted"},
+};
+
+// How bad a mark is, 0 for none.
+int Weight(const std::string& mark) {
+  int weight = std::size(kMarks);
+  for (const auto& [attribute, name] : kMarks) {
+    if (mark == name) {
+      return weight;
+    }
+    weight--;
+  }
+  return 0;
+}
+
 }  // namespace
 
-ExtensionUpdates::ExtensionUpdates(content::BrowserContext* browser_context)
-    : browser_context_(browser_context) {}
+std::string StoreMark(content::BrowserContext* browser_context,
+                      const std::string& id) {
+  std::string mark;
+  extensions::ExtensionPrefs::Get(browser_context)
+      ->ReadPrefAsString(id, kStoreMark, &mark);
+  return mark;
+}
+
+ExtensionUpdates::ExtensionUpdates(content::BrowserContext* browser_context,
+                                   base::RepeatingClosure changed)
+    : browser_context_(browser_context), changed_(std::move(changed)) {}
 
 ExtensionUpdates::~ExtensionUpdates() = default;
 
@@ -116,9 +153,62 @@ void ExtensionUpdates::OnAnswer(const std::string& id,
     return;
   }
   busy_[id].reset();
+  data_decoder::DataDecoder::ParseXmlIsolated(
+      *xml, data_decoder::mojom::XmlParser::WhitespaceBehavior::kIgnore,
+      base::BindOnce(&ExtensionUpdates::OnMarkRead, weak_factory_.GetWeakPtr(),
+                     id));
   extensions::ParseUpdateManifest(
       *xml, base::BindOnce(&ExtensionUpdates::OnParsed,
                            weak_factory_.GetWeakPtr(), id));
+}
+
+// //extensions' own reader of the answer drops the store's marks. One newly marked, or marked
+// worse, is turned off with its data kept, for the reason Chromium gives its grey list. The
+// mark is kept, so one the person turned on again stays on. A mark taken back brings it on
+// again when nothing else keeps it off.
+void ExtensionUpdates::OnMarkRead(
+    const std::string& id,
+    base::expected<base::Value, std::string> answer) {
+  if (!answer.has_value() ||
+      !extensions::ExtensionRegistry::Get(browser_context_)
+           ->GetInstalledExtension(id)) {
+    return;
+  }
+  const base::Value* app =
+      data_decoder::GetXmlElementChildWithTag(*answer, "app");
+  const base::Value* check =
+      app && data_decoder::GetXmlElementAttribute(*app, "appid") == id
+          ? data_decoder::GetXmlElementChildWithTag(*app, "updatecheck")
+          : nullptr;
+  if (!check) {
+    return;
+  }
+  std::string mark;
+  for (const auto& [attribute, name] : kMarks) {
+    if (data_decoder::GetXmlElementAttribute(*check, attribute) == "true") {
+      mark = name;
+      break;
+    }
+  }
+  const std::string had = StoreMark(browser_context_, id);
+  if (mark == had) {
+    return;
+  }
+  extensions::ExtensionPrefs::Get(browser_context_)
+      ->UpdateExtensionPref(
+          id, kStoreMark,
+          mark.empty() ? std::nullopt : std::make_optional(base::Value(mark)));
+  auto* registrar = extensions::ExtensionRegistrar::Get(browser_context_);
+  if (mark.empty()) {
+    registrar->RemoveDisableReasonAndMaybeEnable(
+        id, extensions::disable_reason::DISABLE_GREYLIST);
+  } else if (Weight(mark) > Weight(had)) {
+    LOG(WARNING) << "extensions: the store marks " << id << " as " << mark
+                 << "; it is turned off";
+    registrar->DisableExtension(
+        id, {extensions::disable_reason::DISABLE_GREYLIST});
+  }
+  changed_.Run();
 }
 
 void ExtensionUpdates::OnParsed(

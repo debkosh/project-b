@@ -1,8 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { allowExtension, manageExtensions, pinExtension, pressExtension } from '@/sdk/extensions.js';
+import { allowExtension, manageExtensions, offFor, pinExtension, pressExtension } from '@/sdk/extensions.js';
 import ExtensionIcon from './ExtensionIcon.vue';
 import InstallPrompt from './InstallPrompt.vue';
+import MarkedQuestion from './MarkedQuestion.vue';
 import PinIcon from './PinIcon.vue';
 import PartlyNotice from './PartlyNotice.vue';
 import RefusedNotice from './RefusedNotice.vue';
@@ -16,7 +17,7 @@ import RefusedNotice from './RefusedNotice.vue';
 // focusPage is the shell's too, given as this is in the settings page's build as well.
 const props = defineProps({ extensions: Object, focusPage: Function });
 const pinned = computed(() => props.extensions.buttons.filter((b) => b.pinned));
-// The updates whose question the person hasn't answered. One they said no to keeps its row in
+// Those whose question, an update's or the store's mark's, the person hasn't answered. One they said no to keeps its row in
 // the menu, and calls for nothing.
 const waiting = computed(() => props.extensions.asking.filter((a) => !a.answered).length);
 // What the puzzle piece is called: with how many updates wait for an answer, which its dot
@@ -35,7 +36,7 @@ function openFromMenu(id) {
   pressExtension(id, puzzle.value);
 }
 
-// The question an update's new permissions ask, over the window.
+// The question of one that is off for its update or the store's word, over the window.
 function allow(id) {
   menu.value = false;
   allowExtension(id);
@@ -129,7 +130,7 @@ watch(menu, (on) => {
           <ExtensionIcon :src="a.icon" :name="a.name" />
           <span class="pbx-lines">
             <span class="pbx-name">{{ a.name }}</span>
-            <span class="pbx-asks">Asks for more permissions</span>
+            <span class="pbx-asks">{{ a.mark ? offFor(a.mark) : 'Asks for more permissions' }}</span>
           </span>
         </button>
         <p v-if="!extensions.buttons.length && !extensions.asking.length" class="pbx-empty">All extensions are off</p>
@@ -145,6 +146,9 @@ watch(menu, (on) => {
   </div>
   <div v-else-if="extensions?.refused" v-shell class="pbx-cover">
     <RefusedNotice :refused="extensions.refused" :focus-page="focusPage" />
+  </div>
+  <div v-else-if="extensions?.marked" v-shell class="pbx-cover">
+    <MarkedQuestion :key="extensions.marked.id" :marked="extensions.marked" :focus-page="focusPage" />
   </div>
   <div v-else-if="extensions?.partly" v-shell class="pbx-cover">
     <PartlyNotice :partly="extensions.partly" :focus-page="focusPage" />
