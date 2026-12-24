@@ -10,6 +10,7 @@ import { openMenu } from './menu.js';
 import { named, naming } from './pins.js';
 import { toNewTab, view, waiting, workspaces } from './state.js';
 import SidebarBookmarks from './SidebarBookmarks.vue';
+import SoundMark from '@/ui/SoundMark.vue';
 import WorkspaceButton from './WorkspaceButton.vue';
 
 // The list, flat: the pins with their folders and a rule under them, then a group's header and its tabs,
@@ -145,6 +146,7 @@ watch(() => view.sidebar, (on) => on && opened.value++);
           <span class="title" :class="{ muted: !r.tab.title && !r.pin?.named }">{{ r.pin?.named ? r.pin.title : tabLabel(r.tab) }}</span>
           <span v-if="waiting(r.tab)" class="waiting" role="img" aria-label="Waiting for an answer" title="Waiting for an answer"></span>
           <span v-else-if="workspaceOf(r.tab)" class="workspace" role="img" :aria-label="`In ${workspaceOf(r.tab).name}`" :title="workspaceOf(r.tab).name" :style="{ background: paint(workspaceOf(r.tab).color) }"></span>
+          <SoundMark :tab="r.tab" />
           <button class="close" type="button" :aria-label="`Close ${tabLabel(r.tab)}`" @click.stop="send({ t: 'closeTab', id: r.tab.id })">
             <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68"/></svg>
           </button>
