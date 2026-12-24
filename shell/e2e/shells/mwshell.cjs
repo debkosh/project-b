@@ -2301,8 +2301,11 @@ const H = 915;
   await dense.locator('.tile.small').filter({ hasText: 'Recipes' }).tap();
   check('a folder opens in place, its path in the heading', await until(async () => (await dense.locator('.path').innerText()).replace(/\s+/g, ' ').includes('Bookmarks › Recipes')),
     await dense.locator('.path').innerText());
+  const inkOf = (l) => l.evaluate((el) => getComputedStyle(el).color);
+  check('an open folder\'s name is darker than the steps above it', (await inkOf(dense.locator('.path > span').last())) !== (await inkOf(dense.locator('.path > .sep').first())));
   await dense.locator('.path').getByRole('button', { name: 'Bookmarks' }).tap();
   check('and Bookmarks in it goes back to the top', await until(async () => !(await dense.locator('.path').innerText()).includes('Recipes')));
+  check('where Bookmarks, alone, is in a quiet heading\'s colour, as All is', (await inkOf(dense.locator('.path > span').last())) === (await inkOf(dense.locator('.heading .all'))));
   await dense.getByRole('button', { name: 'Density' }).first().tap();
   const densitySheet = ui.getByRole('dialog', { name: 'Density' });
   check('a section\'s ⋯ opens Density, Compact chosen', await until(() => densitySheet.isVisible()) &&
