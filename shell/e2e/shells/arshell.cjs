@@ -258,7 +258,7 @@ const { check, fire, regions, settle, until } = lib;
     return { text: el.textContent.trim(), tip: el.title, icon: !!el.querySelector('svg'), color: getComputedStyle(el).color, danger };
   });
   check('and its warning is in --danger, alone, with Not secure as its tooltip', look.text === '' && look.icon && look.tip === 'Not secure' && look.color === look.danger, JSON.stringify(look));
-  // At the sidebar's narrowest, 184px, a host is never cut at its end, the end that names who
+  // At the sidebar's narrowest, 216px, a host is never cut at its end, the end that names who
   // owns it: the path gives way, then http://, and a host still too wide is cut at its start.
   const edge = ui.getByRole('separator', { name: 'Resize sidebar' });
   const grip = await edge.boundingBox();
@@ -276,9 +276,22 @@ const { check, fire, regions, settle, until } = lib;
     const host = new URL(url).host;
     check(`at the sidebar's narrowest, ${host} is never cut at its end`, await until(async () => {
       const e = await endShown().catch(() => null);
-      return e && e.sidebar === 184 && e.text === host && e.end;
+      return e && e.sidebar === 216 && e.text === host && e.end;
     }), JSON.stringify(await endShown().catch((x) => String(x))));
   }
+  // Everything in the top row lies wholly inside the sidebar: Reload ran under the page at 184px,
+  // and off the Mac the window's own Close button, over the edge at 240px.
+  let inside = '';
+  const rowInside = (width, last) => async () => {
+    const r = await ui.locator('.sidebar .top').evaluate((top) => {
+      const s = top.closest('.sidebar').getBoundingClientRect();
+      const all = [...top.querySelectorAll('button')].map((e) => ({ name: e.getAttribute('aria-label'), left: e.getBoundingClientRect().left, right: e.getBoundingClientRect().right }));
+      return { width: s.width, all, out: all.filter((b) => b.left < s.left || b.right > s.right).map((b) => b.name) };
+    });
+    inside = JSON.stringify(r);
+    return r.width === width && r.out.length === 0 && r.all[r.all.length - 1].name === last;
+  };
+  check('and the whole top row is inside the sidebar there', await until(rowInside(216, 'Reload')), inside);
   await edge.dblclick();
 
   // A new tab loads nothing, so no page shows on its card: the shell draws a backdrop in
@@ -296,6 +309,19 @@ const { check, fire, regions, settle, until } = lib;
   check('the new tab\'s card shows the sites visited most', await until(async () => (await blank.getByRole('region', { name: 'Frequently visited' }).getByRole('button').count()) > 0));
 
   check('it logged no errors', w.errors.length === 0, w.errors.join(' | '));
+  // Off the Mac the window's own buttons end the row. A sidebar saved narrower than it needs is
+  // drawn wide enough, and what was saved stays.
+  await page.close();
+  await lib.stop();
+  await lib.start(['-use=arshell', '-platform=linux']);
+  w = await lib.openWindow(browser);
+  ({ page, ui } = w);
+  check('off the Mac the window\'s Close button is wholly inside the sidebar', await until(rowInside(244, 'Close')), inside);
+  await fetch(`${lib.base}/shell/send`, { method: 'POST', body: JSON.stringify({ t: 'data', data: { width: 184 } }) });
+  await page.reload();
+  check('and so it is when the sidebar was saved narrower', await until(async () => (await w.shell().evaluate(() => !!document.querySelector('.sidebar .top'))) && (await rowInside(244, 'Close')())), inside);
+
+  check('it logged no errors there', w.errors.length === 0, w.errors.join(' | '));
   await browser.close();
   await lib.done();
 })();

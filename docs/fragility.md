@@ -2842,3 +2842,19 @@ the item's partition list before and after the update.
 - **Guard:** core/shells' TestEveryShellDrawsEveryQuestionGoAsks holds Go's kinds, the web
   shells' words and the native shell's to one list. drive_android's native_site_questions asks
   for each on native: Block, back, allow, and Android's yes and no.
+
+## Curve's sidebar cut off its own buttons, 2026-12-24
+
+- **Seen:** measuring every shell's top row for ux. On Linux the window's Close button hung 2px
+  over the edge of a sidebar of the usual width, and in a narrower one it was cut off. On a Mac
+  with the sidebar at its narrowest, Reload was hidden under the page.
+- **Cause:** the least width, 184px, and the usual one, 240px, were chosen before the row's
+  buttons were counted. Past the Mac's window buttons the row needs 215px. Off the Mac our own
+  three buttons are in it too, and it needs 242px.
+- **Seam:** a size chosen by eye and never held against what it has to hold.
+- **Fix:** the curve-top-row branch. The least is 216px on a Mac and 244px elsewhere. One saved
+  narrower is drawn at the least, and what was saved stays.
+- **Why it was missed:** Curve on Linux was looked at in pictures and never measured, and the
+  test of the narrowest sidebar looked only at its address.
+- **Guard:** arshell.cjs checks that every button in the row lies wholly inside the sidebar, on
+  the Mac at its narrowest, and on Linux as it opens and with a narrower width saved.

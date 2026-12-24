@@ -67,15 +67,16 @@
     send({ t: 'editGroup', group: group.id, collapsed: !group.collapsed });
   }
 
-  // The edge: a drag sets the width, 184 to 400; a double press puts it back to 240.
+  // The edge: a drag sets the width, from the least to 400; a double press puts it back to 240,
+  // or the least.
   let resizing = null;
   function grab(e) {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    resizing = { from: e.clientX, width: g.win.width };
+    resizing = { from: e.clientX, width: g.sidebarWidth() };
   }
   function move(e) {
-    if (resizing) g.win.width = Math.round(Math.min(400, Math.max(184, resizing.width + e.clientX - resizing.from)));
+    if (resizing) g.win.width = Math.round(Math.min(400, Math.max(g.leastWidth(), resizing.width + e.clientX - resizing.from)));
   }
   function release() {
     if (!resizing) return;
@@ -133,7 +134,7 @@
   {/if}
 {/snippet}
 
-<aside class="sidebar" use:shell style:width="{g.win.width}px" onpointerdowncapture={() => g.ui.bar && onclosebar()}>
+<aside class="sidebar" use:shell style:width="{g.sidebarWidth()}px" onpointerdowncapture={() => g.ui.bar && onclosebar()}>
   <div class="top" use:drag style:padding-left={controlSpace(state).left}>
     <span class="gap"></span>
     <button class="g-icon" aria-label="Hide Sidebar" title={hint('Hide Sidebar', 'arshell.sidebar')} onclick={() => g.showSidebar(false)}><Icon name="sidebar" /></button>
