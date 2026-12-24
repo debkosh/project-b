@@ -2,6 +2,7 @@
 
 #import <Cocoa/Cocoa.h>
 
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -14,18 +15,22 @@
 #include "base/strings/sys_string_conversions.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "content/public/browser/browser_accessibility_state.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/scoped_accessibility_mode.h"
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/browser/engine.h"
 #include "project_b/engine/browser/hooks.h"
 #include "project_b/engine/browser/timeline.h"
 #include "project_b/engine/browser/window.h"
+#include "ui/accessibility/ax_mode.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_code_conversion_mac.h"
 #include "ui/gfx/geometry/point_f.h"
 
+#import "base/apple/foundation_util.h"
 #import "base/mac/scoped_sending_event.h"
 #import "base/message_loop/message_pump_apple.h"
 #import "ui/base/accelerators/platform_accelerator_cocoa.h"
@@ -40,6 +45,13 @@
   base::ObserverList<content::NativeEventProcessorObserver>::Unchecked
       _observers;
   BOOL _handlingSendEvent;
+  // What a screen reader needs, held while one runs, and the lighter set, held once another
+  // tool has asked. Chromium builds no accessibility tree while nothing holds either.
+  std::unique_ptr<content::ScopedAccessibilityMode> _forScreenReader;
+  std::unique_ptr<content::ScopedAccessibilityMode> _forOtherTools;
+  BOOL _voiceOverOn;
+  // Asks to turn on, less those to turn off, not acted on yet.
+  int _screenReaderAsks;
 }
 
 // A quit from outside the app, the Dock's Quit, logout, restart, shutdown or an
@@ -99,6 +111,83 @@
 - (void)removeNativeEventProcessorObserver:
     (content::NativeEventProcessorObserver*)observer {
   _observers.RemoveObserver(observer);
+}
+
+// Content leaves turning accessibility on to the app object, and Chrome's does it in
+// chrome/browser/chrome_browser_application_mac.mm, which content doesn't have. What follows
+// is as there: without it VoiceOver finds a window's three buttons and nothing else.
+
+- (void)setForScreenReader:(BOOL)on {
+  if (!on) {
+    _forScreenReader.reset();
+  } else if (!_forScreenReader) {
+    _forScreenReader = content::BrowserAccessibilityState::GetInstance()
+                           ->CreateScopedModeForProcess(
+                               ui::kAXModeComplete | ui::AXMode::kFromPlatform |
+                               ui::AXMode::kScreenReader);
+  }
+}
+
+// Content has the app object watch whether VoiceOver runs, from the start and on every
+// change, with its accessibility state as the context (BrowserAccessibilityStateImplMac).
+- (void)observeValueForKeyPath:(NSString*)keyPath
+                      ofObject:(id)object
+                        change:(NSDictionary*)change
+                       context:(void*)context {
+  if ([keyPath isEqualToString:@"voiceOverEnabled"] &&
+      context == content::BrowserAccessibilityState::GetInstance()) {
+    if (NSNumber* on = base::apple::ObjCCast<NSNumber>(
+            change[NSKeyValueChangeNewKey])) {
+      _voiceOverOn = on.boolValue;
+      [self setForScreenReader:_voiceOverOn];
+    }
+    return;
+  }
+  [super observeValueForKeyPath:keyPath
+                       ofObject:object
+                         change:change
+                        context:context];
+}
+
+- (void)screenReaderAsksSettled {
+  _screenReaderAsks = 0;
+  [self setForScreenReader:YES];
+}
+
+// Another screen reader says it is there by setting this attribute, which Apple doesn't
+// document. macOS sets it on and off again in passing too, so on waits for two seconds
+// with no change. VoiceOver sets it as well, and is watched above instead.
+- (void)accessibilitySetValue:(id)value forAttribute:(NSString*)attribute {
+  if ([attribute isEqualToString:@"AXEnhancedUserInterface"] && !_voiceOverOn) {
+    const BOOL on = [value boolValue];
+    if (!on && _screenReaderAsks == 0) {
+      [self setForScreenReader:NO];
+    } else {
+      _screenReaderAsks += on ? 1 : -1;
+      [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                               selector:@selector
+                                               (screenReaderAsksSettled)
+                                                 object:nil];
+      if (_screenReaderAsks > 0) {
+        [self performSelector:@selector(screenReaderAsksSettled)
+                   withObject:nil
+                   afterDelay:2];
+      }
+    }
+  }
+  [super accessibilitySetValue:value forAttribute:attribute];
+}
+
+// Voice Control and other tools that aren't screen readers only read the app, and Apple's
+// advice is to take the app's role being read as the ask.
+- (NSAccessibilityRole)accessibilityRole {
+  if (!_forScreenReader && !_forOtherTools) {
+    _forOtherTools =
+        content::BrowserAccessibilityState::GetInstance()
+            ->CreateScopedModeForProcess(ui::kAXModeBasic |
+                                         ui::AXMode::kFromPlatform);
+  }
+  return [super accessibilityRole];
 }
 
 @end

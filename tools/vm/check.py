@@ -2065,14 +2065,14 @@ def region_checks():
 SHELLS = "/tmp/pb-shells"  # In the guest: the driver's pipe and output, and a profile, for shell_checks.
 
 
-def on_shell(shell):
-    """Opens the app with its driver on a fresh profile whose shell pref names shell. Returns
+def on_shell(shell, *args):
+    """Opens the app with its driver on a fresh profile whose shell pref names shell, with args. Returns
     the driver's ask and js, which evaluates in the shell and decodes the answer."""
     guest("/usr/bin/killall", "project_b")
     profile = f"{SHELLS}-profile"  # Beside SHELLS, which driven() empties.
     fresh_profile(profile, profile)
     guest("/bin/sh", "-c", f"printf '%s' \"$1\" > {profile}/prefs.json", "sh", json.dumps({"shell": shell}))
-    ask = driven(SHELLS, profile, [f"--user-data-dir={profile}"])
+    ask = driven(SHELLS, profile, [f"--user-data-dir={profile}", *args])
     return ask, lambda expr: json.loads(ask("eval", expr) or "null")
 
 
@@ -2190,6 +2190,111 @@ def basic_shell_checks(shell):
         zooms(*place, win)
     quit_app()
 
+
+# Every name, text and value in the app's front window, as a screen reader finds them.
+FOUND_BY_AX = """
+const p = Application("System Events").processes.whose({bundleIdentifier: "%s"})[0];
+const all = p.windows[0].entireContents(), said = [];
+for (const e of all) {
+  const one = [];
+  for (const what of ["role", "title", "description", "value"]) {
+    try { const v = e[what](); if (typeof v === "string" && v) one.push(v); } catch (x) {}
+  }
+  said.push(one.join(" | "));
+}
+JSON.stringify(said);
+""" % BUNDLE_ID
+
+
+# Presses Use VoiceOver in the welcome, if it is there, and says so.
+USE_VOICEOVER = """
+tell application "System Events"
+  repeat with p in (every process whose name contains "VoiceOver")
+    repeat with w in windows of p
+      if exists button "Use VoiceOver" of w then
+        click button "Use VoiceOver" of w
+        return "pressed"
+      end if
+    end repeat
+  end repeat
+end tell
+return ""
+"""
+
+
+def voiceover_checks():
+    """VoiceOver finds the shell, a page and a site's question, turned on with the app already
+    open and running before the app starts, and with it off Chromium keeps nothing for it.
+    The mode is asked of the app's driver first: reading the window through accessibility, as
+    System Events does, is itself an ask Chromium answers (engine/browser/mac_app.mm)."""
+    running = lambda: guest("/usr/bin/pgrep", "-x", "VoiceOver") != ""
+
+    def voiceover(on):
+        """Turns it on or off. Cmd+F5 is dropped in a VM where it is off, so it is started by
+        macOS's own starter, which needs the setting. The first time in a VM it opens on a
+        welcome, over everything, which is answered as a person does."""
+        setting = ["/usr/bin/defaults", "write", "com.apple.universalaccess", "voiceOverOnOffKey", "-bool"]
+        if on and not running():
+            guest(*setting, "true")
+            subprocess.run(["deskrig", "run", "--", "/System/Library/CoreServices/VoiceOver.app/Contents/MacOS/VoiceOverStarter"],
+                           capture_output=True, timeout=60)
+            until(running, bool, 20)
+            welcomed = until(lambda: guest("/usr/bin/osascript", "-e", USE_VOICEOVER), bool, 8)
+            if welcomed:
+                print("note: VoiceOver's welcome was answered", flush=True)
+        elif not on and running():
+            guest("/usr/bin/pkill", "-x", "VoiceOver")
+            guest(*setting, "false")
+        return until(running, lambda now: now == on, 20) == on
+
+    def found(wanted):
+        """Those of wanted that the front window doesn't have, and how much it has."""
+        def missing():
+            said = json.loads(guest("/usr/bin/osascript", "-l", "JavaScript", "-e", FOUND_BY_AX) or "[]")
+            return [w for w in wanted if not any(re.search(w, s) for s in said)], len(said)
+        return until(missing, lambda m: not m[0], 20)
+
+    if not voiceover(False):
+        sys.exit("VoiceOver is on in the VM and doesn't go off")
+    try:
+        for shell in ("pbshell", "arshell"):
+            ask, js = on_shell(shell, "--use-fake-device-for-media-stream")  # A VM has no camera to ask for.
+            mode = lambda: json.loads(ask("stats"))["accessibility"]
+            window_or_stop(f"{shell}: the app starts with VoiceOver off")
+            tab = ask("opentab", "", ALPHA)  # Its answer is Go's id for the tab.
+            time.sleep(PAGE_LOAD)  # Asked while its page is being replaced, a tab never answers.
+            off = mode()
+            check(f"{shell}: with VoiceOver off Chromium keeps no accessibility tree", off == "", off)
+            check(f"{shell}: VoiceOver comes on with the app open", voiceover(True))
+            on = until(mode, lambda m: "kScreenReader" in m, 10)
+            check(f"{shell}: and Chromium turns to a screen reader's needs", "kScreenReader" in on, on)
+            missing, count = found(["AXButton.*New Tab", "\\| Address", "AXWebArea", "AXStaticText.*Alpha"])
+            check(f"{shell}: it finds New Tab, the address field and the page's words", not missing,
+                  f"not found: {missing}, of {count} things")
+            ask("evaltab", tab, "navigator.mediaDevices.getUserMedia({video:true}).catch(()=>0);1")
+            missing, count = found(["AXButton.*(Block|Never allow)"])
+            shot(f"voiceover-{shell}")
+            check(f"{shell}: it finds a site's question", not missing, f"not found: {missing}, of {count} things")
+            voiceover(False)
+            after = until(mode, lambda m: "kScreenReader" not in m, 10)
+            check(f"{shell}: Chromium drops a screen reader's needs once VoiceOver is off", "kScreenReader" not in after, after)
+            quit_app()
+        voiceover(True)
+        ask, js = on_shell("pbshell")
+        ask("opentab", "", ALPHA)  # The driver's stats are of a page.
+        time.sleep(PAGE_LOAD)
+        started = json.loads(ask("stats"))["accessibility"]
+        check("the app started with VoiceOver on has its needs from the start", "kScreenReader" in started, started)
+        quit_app()
+    finally:
+        voiceover(False)
+
+
+# "check.py voiceover" runs only the checks of what VoiceOver finds.
+if sys.argv[1:] == ["voiceover"]:
+    voiceover_checks()
+    finished = True
+    sys.exit(1 if counts()["FAIL"] else 0)
 
 # "check.py shells" runs only the checks of the shells besides the standard one.
 if sys.argv[1:] == ["shells"]:
@@ -2769,5 +2874,6 @@ picker_checks()
 workspace_checks()
 workspace_delete_checks()
 shell_checks()
+voiceover_checks()
 finished = True
 sys.exit(1 if counts()["FAIL"] else 0)

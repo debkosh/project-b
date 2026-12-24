@@ -21,7 +21,8 @@ The seams:
   for no list, every page on a phone told it was offline,
   a quit that ended macOS's question and not the app,
   a quit that crashed on a message to an extension that never started,
-  a question about an extension that lost the keyboard to a press just as it opened.
+  a question about an extension that lost the keyboard to a press just as it opened,
+  a Mac app VoiceOver found nothing in.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -3000,3 +3001,21 @@ the item's partition list before and after the update.
 - **Guard:** mwshell.cjs and mwshell-holds.cjs look at every screen they take a picture of: no control
   on top may be inert, or outside the modal element that has the keyboard (`unheard`, lib.cjs).
   drive_android's talkback_questions opens the menu and hears its first row.
+
+## VoiceOver found nothing in the Mac app, 2026-12-25
+
+- **Seen:** by testing, in every version tried. With VoiceOver on, the window had its three
+  round buttons and nothing else: no tabs, address field, page or question. With Chromium's
+  --force-renderer-accessibility all of it was there and was read out.
+- **Cause:** Chromium builds its accessibility tree only once something asks for it. On a Mac
+  content sees VoiceOver start and tells the app object, and turning the tree on is left to
+  that object. Chrome's does it in its own class, in chrome/, which we don't have, and ours
+  did nothing with what it was told.
+- **Seam:** engine and adapter: a duty content leaves to its embedder, with no word when it
+  isn't done.
+- **Fix:** the mac-voiceover branch. PBApplication does what Chrome's does: all a screen reader
+  needs while VoiceOver runs or another one says it is there, and the lighter set once any other
+  tool reads the app's role. With none of them nothing is kept.
+- **Why it was missed:** the app had never been used with VoiceOver on, and the checks of names
+  and roles read the shell's page in a browser, where they are right.
+- **Guard:** the VM's voiceover checks (docs/vm-testing.md), in Standard and Curve.
