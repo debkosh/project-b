@@ -70,8 +70,10 @@ func For(picked string, dark bool) Palette {
 		}
 		fill = accent
 	default:
-		accent = inkOf(picked, p, soft, dark)
 		fill, on = fillOf(picked, p, dark)
+		// The wash is the button's colour: navy as picked can't be seen over the dark greys.
+		wash = fill
+		accent = inkOf(picked, wash, p, soft, dark)
 	}
 	p["--accent"], p["--accent-fill"], p["--on-accent"] = accent, fill, on
 	p["--accent-soft"], p["--accent-tint"] = rgba(wash, soft), rgba(wash, soft/2)
@@ -128,14 +130,14 @@ func on(background string, dark bool) *gulal.Env {
 }
 
 // inkOf is the picked colour as words: gulal's ink for a chosen option as it is painted, the
-// colour's own soft wash over whichever of the bar and the surface leaves it less room. So it
+// soft wash over whichever of the bar and the surface leaves it less room. So it
 // reads there, Lc 60, and all the more on the two themselves.
-func inkOf(picked string, p Palette, soft float64, dark bool) string {
+func inkOf(picked, wash string, p Palette, soft float64, dark bool) string {
 	under := p["--bar"]
 	if dark {
 		under = p["--surface"]
 	}
-	return on(washed(under, picked, soft), dark).Adapt(picked, gulal.AdaptOptions{Keep: true}).Ink()
+	return on(washed(under, wash, soft), dark).Adapt(picked, gulal.AdaptOptions{Keep: true}).Ink()
 }
 
 // fillOf is the picked colour as a button, and the label on it: the colour itself where it
