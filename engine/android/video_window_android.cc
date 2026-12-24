@@ -8,6 +8,7 @@
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
+#include "base/cancelable_callback.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
@@ -16,6 +17,7 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/timer/timer.h"
+#include "base/types/expected.h"
 #include "base/values.h"
 #include "cc/slim/surface_layer.h"
 #include "components/thin_webview/compositor_view.h"
@@ -378,6 +380,18 @@ static int64_t JNI_FloatingVideo_Attach(JNIEnv* env,
   return reinterpret_cast<intptr_t>(g_window);
 }
 
+static void FloatWithStill(int64_t id, const content::CopyFromSurfaceResult& still) {
+  PageTab* tab = Engine::Get()->tab(id);
+  // The person may be back already.
+  if (!g_app_left || !tab) {
+    return;
+  }
+  if (still.has_value() && !still->bitmap.drawsNothing()) {
+    Java_FloatingVideo_setStill(AttachCurrentThread(), gfx::ConvertToJavaBitmap(still->bitmap));
+  }
+  tab->FloatVideo();
+}
+
 // The app was left and Android made it the small window: its video floats into it, after a picture
 // of its place in the page, given in pixels of the view, or none if that takes too long. False
 // when the tab named has gone.
@@ -397,22 +411,19 @@ static jboolean JNI_FloatingVideo_FloatVideo(JNIEnv* env,
     tab->FloatVideo();
     return true;
   }
-  view->CopyFromSurface(
-      gfx::Rect(left, top, width, height), gfx::Size(), kStillWait,
-      base::BindOnce(
-          [](int64_t id, const content::CopyFromSurfaceResult& result) {
-            PageTab* tab = Engine::Get()->tab(id);
-            // The person may be back already.
-            if (!g_app_left || !tab) {
-              return;
-            }
-            if (result.has_value() && !result->bitmap.drawsNothing()) {
-              Java_FloatingVideo_setStill(AttachCurrentThread(),
-                                          gfx::ConvertToJavaBitmap(result->bitmap));
-            }
-            tab->FloatVideo();
-          },
-          id));
+  // With the picture or when the wait is over, whichever is first: that cancels the other. Counted
+  // here, as the copy's own limit is kept by the process that draws, which may stand still.
+  static base::NoDestructor<base::CancelableOnceCallback<void(const content::CopyFromSurfaceResult&)>>
+      asks;
+  asks->Reset(base::BindOnce(&FloatWithStill, id));
+  // The wait first: the copy may answer at once.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE,
+      base::BindOnce(asks->callback(),
+                     base::unexpected(content::CopyFromSurfaceError::kTimeout)),
+      kStillWait);
+  view->CopyFromSurface(gfx::Rect(left, top, width, height), gfx::Size(), kStillWait,
+                        asks->callback());
   return true;
 }
 
