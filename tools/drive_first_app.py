@@ -3434,7 +3434,7 @@ def arc_folder_checks():
     arc_alone(app, app.js(ARC_FROM, tab=page), ["From Arc", "From another browser"])
     app.js("document.querySelector('[aria-label=\"From Arc\"]').click(),1", tab=page)
     on(f"(b=>b&&!b.disabled&&(b.click(),1))({ARC_BUTTON % json.dumps('Bring over')})")
-    check("the pinned tabs came in their folders", bool(on("(document.querySelector('[aria-label=\"From Arc · Personal\"]')?.innerText||'').includes('4 pinned tabs in 2 folders')", 60)))
+    check("the pinned tabs came in their folders", bool(on("(document.querySelector('[aria-label=\"From Arc · Personal\"]')?.innerText||'').includes('4 pinned tabs, 2 folders')", 60)))
     app.close()
 
     def use(shell):
@@ -3509,7 +3509,7 @@ def arc_export_checks():
     on(f"(b=>b&&(b.click(),1))({ARC_BUTTON % json.dumps('Import another')})")
     on("!!document.querySelector('input[aria-label=\"Arc\\'s export\"]')")
     pick(export)
-    check("a whole one brings its Spaces, pinned, and counts what is left out", says(["Imported from", "2 Spaces: Work and Home", "3 pinned tabs in 1 folder", "1 item left out"]))
+    check("a whole one brings its Spaces, pinned, and counts what is left out", says(["Imported from", "2 Spaces: Work and Home", "3 pinned tabs, 1 folder", "1 item left out"]))
     app.close()
     app = arc_app(home, profile)
     want = "example.com/map Plans/ example.com/plan"
