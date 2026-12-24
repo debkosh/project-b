@@ -1,7 +1,9 @@
 // A tab's sound mark where room is short (docs/popout-video.md): in tabs on top, the button
 // while the tab is wide, and once it is too narrow for a second button the badge on its icon,
-// never both and never neither, playing or muted. Rule 39 of shell-contract.cjs has what the
-// mark does. Leaves pictures of each width, light and dark, in build/e2e.
+// never both and never neither, playing or muted; and in a wide window the tabs keep their
+// usual width, which asking after a tab's own width can take away. Rule 39 of
+// shell-contract.cjs has what the mark does. Leaves pictures of each width, light and dark,
+// in build/e2e.
 // Run: node shell/e2e/sound-mark.cjs   (from the repo root, after `npm run build` in shell/)
 
 const path = require('path');
@@ -47,6 +49,10 @@ const post = (m) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', b
       await page.setViewportSize({ width, height: 500 });
       await until(async () => (await regions()).window.W === width);
       await settle(page);
+      if (width === 1400) {
+        const got = await tabs.evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().width)));
+        check(`${id}: six tabs in a wide window keep their usual width, far from the least`, got.length === 6 && got.every((v) => v >= 150), got.join(' '));
+      }
       for (const [what, tab] of [['playing', playing], ['muted', muted]]) {
         const s = await seen(tab);
         if (s.button) wide++;
