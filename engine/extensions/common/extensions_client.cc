@@ -59,6 +59,8 @@ class APIProvider : public extensions::ExtensionsAPIProvider {
          APIPermissionInfo::kFlagRequiresManagementUIWarning},
         {APIPermissionID::kTab, "tabs",
          APIPermissionInfo::kFlagRequiresManagementUIWarning},
+        {APIPermissionID::kWebNavigation, "webNavigation",
+         APIPermissionInfo::kFlagRequiresManagementUIWarning},
     };
     // "windows" has always meant "tabs".
     static constexpr extensions::Alias aliases[] = {

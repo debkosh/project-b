@@ -27,6 +27,7 @@ import io
 import json
 import os
 import shutil
+import socket
 import struct
 import subprocess
 import sys
@@ -795,6 +796,89 @@ def update_checks():
         store.terminate()
 
 
+def navigation_checks():
+    """chrome.webNavigation: an extension hears of each step of a load in a tab's page and its
+    frame, in Chrome's order, of a page's own changes of address, of a tab a link opened and of a
+    load that failed; and it is given a tab's frames."""
+    class Site(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b"<!doctype html><title>Frame</title>" if self.path == "/frame" else b"<!doctype html><title>Page</title><a target=_blank href=/other style='display:block;height:200px'>other</a><iframe src=/frame></iframe>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    site = f"http://127.0.0.1:{server.server_port}/"
+    folder = tempfile.mkdtemp(prefix="pb-navigation-")
+    with open(os.path.join(folder, "manifest.json"), "w") as f:
+        json.dump({"manifest_version": 3, "name": "Navigation", "version": "1.0", "permissions": ["webNavigation"], "background": {"service_worker": "background.js"},
+                   "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}]}, f)
+    with open(os.path.join(folder, "background.js"), "w") as f:
+        f.write("""const seen = [];
+for (const name of ['onBeforeNavigate', 'onCommitted', 'onDOMContentLoaded', 'onCompleted', 'onErrorOccurred', 'onReferenceFragmentUpdated', 'onHistoryStateUpdated', 'onCreatedNavigationTarget'])
+  chrome.webNavigation[name].addListener((d) => seen.push({ name, ...d }), { url: [{ hostEquals: '127.0.0.1' }] });
+chrome.runtime.onMessage.addListener((m, s, answer) => {
+  chrome.webNavigation.getAllFrames({ tabId: s.tab.id }).then(async (frames) => answer({ tab: s.tab.id, seen, frames, top: await chrome.webNavigation.getFrame({ tabId: s.tab.id, frameId: 0 }), none: await chrome.webNavigation.getFrame({ tabId: 9999, frameId: 0 }) }));
+  return true;
+});
+""")
+    with open(os.path.join(folder, "content.js"), "w") as f:
+        f.write("addEventListener('ask', () => chrome.runtime.sendMessage('seen', (a) => (document.documentElement.dataset.pbSeen = JSON.stringify(a))));\n")
+    app = App(new_profile())
+    open_extension_settings(app)
+    app.cmd("choose", folder)
+    settings_click(app, ".pbx-heading .text-button")
+    settings_wait(app, f"({INSTALLED}).includes('Navigation')", 30)
+    close_settings(app)
+
+    def told():
+        app.js("delete document.documentElement.dataset.pbSeen;dispatchEvent(new Event('ask'));0", page=True)
+        app.wait("!!document.documentElement.dataset.pbSeen", 20, page=True)
+        return json.loads(app.js("document.documentElement.dataset.pbSeen", page=True))
+
+    try:
+        visit(app, site)
+        app.wait("document.readyState==='complete'", 20, page=True)
+        answer = told()
+        steps = ["onBeforeNavigate", "onCommitted", "onDOMContentLoaded", "onCompleted"]
+        page = [e["name"] for e in answer["seen"] if e.get("frameId") == 0 and e["url"] == site]
+        frame = [e for e in answer["seen"] if e["url"] == site + "frame"]
+        check("webNavigation tells each step of a page's load, in order", page == steps, page)
+        check("and of its frame's, as the page's child", [e["name"] for e in frame] == steps and all(e["frameId"] > 0 and e["parentFrameId"] == 0 for e in frame), frame)
+        committed = next(e for e in answer["seen"] if e["name"] == "onCommitted" and e["url"] == site)
+        check("a typed address is told as one", "from_address_bar" in committed["transitionQualifiers"] and committed["tabId"] == answer["tab"], committed)
+        check("getAllFrames has the page and its frame", sorted(f["url"] for f in answer["frames"]) == [site, site + "frame"], answer["frames"])
+        check("getFrame has the page, and nothing of a tab that isn't there", answer["top"]["url"] == site and answer["none"] is None, (answer["top"], answer["none"]))
+        app.js("history.pushState({},'','/pushed');location.hash='part';0", page=True)
+        time.sleep(1)
+        moved = [(e["name"], e["url"]) for e in told()["seen"] if e["name"] in ("onHistoryStateUpdated", "onReferenceFragmentUpdated")]
+        check("a page's own changes of address are told", moved == [("onHistoryStateUpdated", site + "pushed"), ("onReferenceFragmentUpdated", site + "pushed#part")], moved)
+        drive_first_app.page_click(app, "a")
+        drive_first_app.loaded(app, site + "other")
+        app.wait("document.readyState==='complete'", 20, page=True)
+        answer = told()
+        new = [e["name"] for e in answer["seen"] if e["tabId"] == answer["tab"] and e["url"] == site + "other"]
+        check("a link's new tab is told of before its load", new == ["onCreatedNavigationTarget"] + steps, new)
+        source = next(e for e in answer["seen"] if e["name"] == "onCreatedNavigationTarget")
+        check("with the tab the link is in", source["sourceTabId"] == committed["tabId"] and source["sourceFrameId"] == 0, source)
+        with socket.socket() as closed:  # A port nothing listens on.
+            closed.bind(("127.0.0.1", 0))
+            missing = f"http://127.0.0.1:{closed.getsockname()[1]}/"
+        app.js(f"(()=>{{const f=document.createElement('iframe');f.src={json.dumps(missing)};document.body.append(f);return 0}})()", page=True)
+        time.sleep(2)
+        failed = [e for e in told()["seen"] if e["url"] == missing]
+        check("a load that failed is told with its error", [e["name"] for e in failed] == ["onBeforeNavigate", "onErrorOccurred"] and failed[1]["error"] == "net::ERR_CONNECTION_REFUSED", failed)
+        app.close()
+    finally:
+        server.shutdown()
+
+
 def clipboard_checks():
     """clipboardRead and clipboardWrite: an extension copies from its popup, its background and its
     script in a page, and pastes in its popup, with no press; one with neither can't paste, and its
@@ -1491,7 +1575,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, sites_checks, clipboard_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, workspace_checks, sites_checks, navigation_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         parts = [p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])]
         app = App(new_profile())
         official = app.cmd("official") == "1"

@@ -14,6 +14,7 @@
 #include "project_b/engine/abi/pb_extensions_abi.h"
 #include "project_b/engine/browser/hooks.h"
 #include "project_b/engine/extensions/browser/engine_functions.h"
+#include "project_b/engine/extensions/browser/web_navigation.h"
 
 namespace project_b {
 
@@ -34,6 +35,8 @@ constexpr auto kEngineFunctions =
     base::MakeFixedFlatMap<std::string_view, ExtensionFunctionFactory>({
         {"action.setIcon", &New<ActionSetIconFunction>},
         {"tabs.captureVisibleTab", &New<TabsCaptureVisibleTabFunction>},
+        {"webNavigation.getAllFrames", &New<WebNavigationGetAllFramesFunction>},
+        {"webNavigation.getFrame", &New<WebNavigationGetFrameFunction>},
     });
 
 }  // namespace

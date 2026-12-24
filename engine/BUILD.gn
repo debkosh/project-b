@@ -220,8 +220,15 @@ if (project_b_extensions) {
     "commands",
     "downloads",
     "tabs",
+    "webNavigation",
     "windows",
   ]
+
+  # Those of them whose schema's file has another name.
+  project_b_go_api_files = [ [
+        "webNavigation",
+        "web_navigation",
+      ] ]
 
   # Those of them whose schema Chrome writes as WebIDL, not JSON.
   project_b_go_webidl_apis = [ "downloads" ]
@@ -234,10 +241,16 @@ if (project_b_extensions) {
   generated_json_strings("extension_api_schemas") {
     sources = []
     foreach(api, project_b_go_apis) {
+      _file = api
+      foreach(named, project_b_go_api_files) {
+        if (named[0] == api) {
+          _file = named[1]
+        }
+      }
       if (filter_include([ api ], project_b_go_webidl_apis) != []) {
-        sources += [ "//chrome/common/extensions/api/$api.webidl" ]
+        sources += [ "//chrome/common/extensions/api/$_file.webidl" ]
       } else {
-        sources += [ "//chrome/common/extensions/api/$api.json" ]
+        sources += [ "//chrome/common/extensions/api/$_file.json" ]
       }
     }
 
@@ -433,6 +446,8 @@ source_set("browser") {
       "extensions/browser/store_package.h",
       "extensions/browser/web_contents_observer.cc",
       "extensions/browser/web_contents_observer.h",
+      "extensions/browser/web_navigation.cc",
+      "extensions/browser/web_navigation.h",
     ]
     deps += [
       "//components/crx_file",
