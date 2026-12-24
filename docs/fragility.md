@@ -2605,3 +2605,19 @@ the item's partition list before and after the update.
   available", and an app outside the browser is refused before one is needed. The file system's and app windows' are reached by Chrome's old packaged apps alone,
   and Chrome's private APIs by its own pages and extensions.
 - **Guard:** drive_extensions.py's `extension` part has the test extension ask for the stores.
+
+## A workspace's dot was an empty ring in two places, 2026-12-24
+
+- **Seen:** at the foot of Curve's sidebar, the dots of the Spaces an import had brought with no
+  colour of their own were hollow. Their headings had their colour. Looking for more of it found
+  the dots under Open Link in Workspace, in the right-click menu of a page.
+- **Cause:** a workspace's colour is a hex, or one of our hues as its number, which
+  `paint` in `ui/hues.js` turns into CSS. These two had the number itself, which is no CSS
+  colour. So it was with every workspace on one of our colours, as a new one starts.
+- **Seam:** shell layers: one kept value, drawn in many places, each of which has to ask `paint`.
+- **Fix:** both ask it. The other places that draw one were read, in every shell, Settings, the
+  welcome and Android's own views, and they do.
+- **Missed:** when the hues came, these two were passed over, and the tests' workspaces were
+  planted with hex colours, which look right either way.
+- **Guard:** arshell.cjs makes a Space on one of our colours and reads every dot, and pbshell.cjs
+  has its workspace on one and reads the menu's, both in light and dark.

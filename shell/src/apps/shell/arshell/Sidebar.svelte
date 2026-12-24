@@ -263,7 +263,7 @@
           title={hint(s.name, i < 9 ? 'arshell.space' + (i + 1) : '')}
           onclick={() => g.showSpace(s.id)}
           oncontextmenu={(e) => openMenu(e, s.name, spaceMenu(s))}
-        ><span class="space-dot" style:background={s.color}></span></button>
+        ><span class="space-dot" style:background={paint(s.color)}></span></button>
       {/each}
     </div>
     <button class="g-icon" aria-label="New Space" title={hint('New Space', 'arshell.newSpace')} onclick={newSpace}><Icon name="plus" /></button>
