@@ -96,6 +96,15 @@ the grid's size as its accuracy; if it fails the site gets an error, never the p
 2026-12-24). A fixed grid alone tells more than it seems: a site that sees the position step from one
 square to the next knows the person is on the line between them. Android's own (`LocationFudger` in
 its framework) therefore shifts the grid by a random offset, kept, and moved 3% an hour: many readings
-can't be averaged to the real spot, and the lines aren't known. To do the same.
+can't be averaged to the real spot, and the lines aren't known. Ours does the same on a grid of
+2 km, Android's size, with two rules of its own (ux, 2026-12-24):
+
+- **The shift is kept across restarts,** with the profile and never synced, and moves on by the time
+  that has passed. A new one at each start would give a daily site a new square a day, and where
+  those overlap is where the person lives.
+- **One shift for every site,** as two sites that compare notes would otherwise overlap theirs.
+
+What is left: over many weeks a site visited from the same place can still narrow it down slowly, as
+it can with Android's own.
 
 The order, if it is offered: Mac, Android, Linux.
