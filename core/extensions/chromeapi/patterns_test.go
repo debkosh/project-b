@@ -55,7 +55,7 @@ func TestMatchPatterns(t *testing.T) {
 }
 
 func TestWhichPagesAnExtensionSees(t *testing.T) {
-	one := engine.Extension{ID: "one", Hosts: []string{"https://*.news.test/today/*"}}
+	one := engine.Extension{ID: "one", Hosts: []string{"https://*.news.test/today/*"}, Sites: []string{"https://*.news.test/today/*", "https://bank.test/*"}}
 	all := engine.Extension{ID: "all", Hosts: []string{"<all_urls>"}}
 	for _, c := range []struct {
 		e       engine.Extension

@@ -18,6 +18,7 @@ Results go to build/real/, as tools/drive_first_app.py's do.
 """
 
 import glob
+import gzip
 import hashlib
 import http.server
 import importlib.util
@@ -289,12 +290,20 @@ def extension_checks():
     settings_wait(app, f"!({INSTALLED}).includes('Scripts alone')", 20)
 
     # Adding one that can't be added, both ways: Settings says so, and the app runs on. A
-    # package's end is cut off, and a folder has no extension in it.
+    # package's end is cut off, one's list of its files' hashes, which the store signs, isn't
+    # the store's, and a folder has no extension in it.
     bad = tempfile.mkdtemp(prefix="pb-bad-")
     package = os.path.join(bad, "cut-short.crx")
     with open(os.path.join(STORE_DIR, "crx", TEST_ID + "_1.0.crx"), "rb") as whole, open(package, "wb") as f:
-        f.write(whole.read()[:-1000])
+        data = whole.read()
+        f.write(data[:-1000])
+    listed = os.path.join(bad, "wrong-list.crx")
+    size = struct.unpack("<I", data[8:12])[0]
+    header = data[12:12 + size] + packer().field(4, gzip.compress(b"[]"))
+    with open(listed, "wb") as f:
+        f.write(data[:8] + struct.pack("<I", len(header)) + header + data[12 + size:])
     for what, path, button in [("a damaged package", package, ".pbx-heading .text-button:last-child"),
+                               ("a package with a list of its files the store didn't sign", listed, ".pbx-heading .text-button:last-child"),
                                ("a folder with no extension", bad, "#pbx-load-unpacked")]:
         app.cmd("choose", path)
         settings_click(app, button)
