@@ -97,7 +97,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `tmshell.splitDown` Split down | menu bar, keys (arshell, chrome, firefox, project-b), tmshell | **no** | `app_test.go`, `tmshell.cjs` |
 | `tmshell.splitRight` Split right | menu bar, keys (arshell, chrome, firefox, project-b), tmshell | **no** | `app_test.go`, `settings.cjs`, `tmshell.cjs` |
 | `tmshell.zoom` Zoom pane | menu bar, keys (arshell, chrome, firefox, project-b), tmshell | **no** | `tmshell.cjs` |
-| `view.fullScreen` Full Screen | menu bar, keys (arshell, chrome, firefox, project-b), fxshell | yes | `app_test.go`, `commands_test.go`, `fxshell.cjs`, `mwshell.cjs` and 1 more |
+| `view.fullScreen` Full Screen | menu bar, keys (arshell, chrome, firefox, project-b), fxshell | yes | `app_test.go`, `commands_test.go`, `arshell.cjs`, `fxshell.cjs` and 2 more |
 | `view.tabsSide` Tabs on Side | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `shellmenu_test.go`, `imports.cjs`, `shell-contract.cjs`, `mnshell.cjs` and 4 more |
 | `view.tabsTop` Tabs on Top | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `suggest_test.go`, `imports.cjs`, `shell-contract.cjs`, `mnshell.cjs` and 8 more |
 | `view.zoomIn` Zoom In | menu bar, keys (arshell, chrome, firefox, project-b), fxshell | yes | `fxshell.cjs`, `drive_first_app.py` |

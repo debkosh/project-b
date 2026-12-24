@@ -2858,3 +2858,20 @@ the item's partition list before and after the update.
   test of the narrowest sidebar looked only at its address.
 - **Guard:** arshell.cjs checks that every button in the row lies wholly inside the sidebar, on
   the Mac at its narrowest, and on Linux as it opens and with a narrower width saved.
+
+## Curve's top row sat above the Mac's window buttons, 2026-12-24
+
+- **Seen:** by ux, in a picture for the homepage, then measured in a real window: the window's
+  red, yellow and green buttons were centred 26px down, and Curve's icons beside them 20px. The
+  bar over the page, with the sidebar hidden, was off as well.
+- **Cause:** the engine asks macOS for an empty toolbar, which puts the buttons 26px down, the
+  middle of the first shell's 44px row inside its 4px frame. Curve draws no frame, and its rows
+  were 28px and 36px high, sized for their own icons.
+- **Seam:** a place the engine sets and each shell has to match.
+- **Fix:** the curve-top-row branch. On a Mac both rows are centred 26px down, in full screen
+  too, so nothing moves when the buttons go. Linux draws its own buttons in the row, and keeps
+  its height.
+- **Why it was missed:** the mock has the buttons in the right place, so every picture showed
+  it, but no check compared the two. The real app's captures leave the buttons out.
+- **Guard:** arshell.cjs measures the icons of both rows against 26px, in full screen and with
+  the sidebar at its narrowest too, and names the engine's line.
