@@ -4,6 +4,7 @@
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/api/declarative_net_request/action_tracker.h"
 #include "extensions/browser/api/declarative_net_request/rules_monitor_service.h"
+#include "extensions/browser/permissions/active_tab_permission_granter.h"
 #include "project_b/engine/browser/hooks.h"
 #include "project_b/engine/extensions/browser/web_navigation.h"
 
@@ -26,7 +27,9 @@ WebContentsObserver::WebContentsObserver(content::WebContents* web_contents)
       content::WebContentsUserData<WebContentsObserver>(*web_contents),
       script_executor_(web_contents) {
   Initialize();
-  if (hooks::TabOf(web_contents) > 0) {
+  if (const int64_t tab = hooks::TabOf(web_contents); tab > 0) {
+    extensions::ActiveTabPermissionGranter::CreateForWebContents(
+        web_contents, tab, web_contents->GetBrowserContext());
     WebNavigation::CreateForWebContents(web_contents);
   }
 }

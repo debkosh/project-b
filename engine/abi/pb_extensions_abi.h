@@ -44,7 +44,15 @@ typedef struct PBExtensionCalls {
   // Every installed extension, as a JSON list of Go's engine.Extension. The caller frees
   // it with PBEngineCalls' free_string.
   char* (*list)(void);
-  void (*dispatch_event)(const char* id, const char* event, const char* args_json);
+  // pressed is the tab of the press the event tells of, or 0.
+  void (*dispatch_event)(const char* id,
+                         const char* event,
+                         const char* args_json,
+                         int64_t pressed);
+  // The person pressed something of the extension's over the tab: activeTab.
+  void (*press)(const char* id, int64_t tab);
+  // 1 while that lets the extension see the tab at the address it is at.
+  int (*sees_pressed_tab)(const char* id, int64_t tab);
   // Over a window, under the anchor in its shell's coordinates, y measured down from
   // the top.
   void (*open_popup)(int64_t window,

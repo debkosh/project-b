@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -39,6 +40,9 @@ type extensionRuntime struct {
 	// failing are the extensions whose background can't start, by id, each time one is added
 	// or turned on.
 	failing map[string]bool
+	// pressed is the site a person pressed something of an extension's on, by the extension's id
+	// and the tab.
+	pressed map[string]string
 
 	// Written on the main thread, read by a test's goroutines.
 	mu     sync.Mutex
@@ -91,6 +95,7 @@ func (e *Engine) SetExtensionsListener(l engine.ExtensionsListener) {
 	e.extensions.fromStore = map[string]bool{}
 	e.extensions.agreed = map[string][]string{}
 	e.extensions.failing = map[string]bool{}
+	e.extensions.pressed = map[string]string{}
 }
 
 // InstallExtension reads the package and asks before adding it, as the real engine does.
@@ -283,13 +288,38 @@ var events = []string{
 	"windows.onBoundsChanged", "windows.onCreated", "windows.onFocusChanged", "windows.onRemoved",
 }
 
-func (e *Engine) DispatchExtensionEvent(id, event, args string) {
+func (e *Engine) DispatchExtensionEvent(id, event, args string, _ engine.TabID) {
 	if !slices.Contains(events, event) {
 		panic("the engine has no event " + event)
 	}
 	e.extensions.mu.Lock()
 	defer e.extensions.mu.Unlock()
 	e.extensions.events = append(e.extensions.events, Event{id, event, json.RawMessage(args)})
+}
+
+func (e *Engine) PressExtension(id string, tab engine.TabID) {
+	i := slices.IndexFunc(e.extensions.list, func(x engine.Extension) bool { return x.ID == id })
+	if i >= 0 && slices.Contains(e.extensions.list[i].Permissions, "activeTab") {
+		e.extensions.pressed[fmt.Sprint(id, tab)] = e.siteShown(tab)
+	}
+}
+
+func (e *Engine) SeesPressedTab(id string, tab engine.TabID) bool {
+	site := e.extensions.pressed[fmt.Sprint(id, tab)]
+	return site != "" && site == e.siteShown(tab)
+}
+
+// siteShown is the scheme and host of the page a tab shows.
+func (e *Engine) siteShown(tab engine.TabID) string {
+	t := e.tabs[tab]
+	if t == nil || t.pos < 0 {
+		return ""
+	}
+	u, err := url.Parse(t.history[t.pos])
+	if err != nil {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
 }
 
 func (e *Engine) OpenExtensionPopup(w engine.WindowID, id, url string, anchor engine.Rect) {
