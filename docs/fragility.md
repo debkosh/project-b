@@ -2855,3 +2855,19 @@ the item's partition list before and after the update.
 - **Guard:** core/shells' TestEveryShellDrawsEveryQuestionGoAsks holds Go's kinds, the web
   shells' words and the native shell's to one list. drive_android's native_site_questions asks
   for each on native: Block, back, allow, and Android's yes and no.
+
+## An extension that asked for the clipboard didn't get it, 2026-12-24
+
+- **Seen:** by the tester, before any person. `every_function_checks` ended a build with DCHECKs:
+  "Could not find feature for clipboardRead". An official build goes on, and drops the permission
+  without a word, though the question before adding the extension had named it.
+- **Cause:** a permission is in two lists, its name and its rule. Chromium keeps the names of
+  `clipboardRead` and `clipboardWrite` in `//extensions` and their rules in Chrome, which we don't
+  build. Chrome also answers whether a script may paste, or copy with no press, and we didn't.
+- **Seam:** engine and adapter: what `//extensions` leaves to Chrome without saying so.
+- **Fix:** both have rules, and the page's process and the browser answer by Chrome's own.
+- **Why it was missed:** the test of the words went over the rules, so a name with none wasn't
+  seen. The sweep of every function had run only on builds with no DCHECKs.
+- **Guard:** TestEveryPermissionAnExtensionCanNameHasARule goes over the names, and names the two
+  that are for Chrome's own extensions. drive_extensions' clipboard part copies and pastes, with
+  the permissions and without.
