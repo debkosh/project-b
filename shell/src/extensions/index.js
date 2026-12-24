@@ -20,4 +20,6 @@ export const extensionsSection = {
   label: 'Extensions',
   component: ExtensionsSettings,
   shown: () => extensions.value != null,
+  // How many are on.
+  on: () => (extensions.value?.installed || []).filter((e) => e.enabled).length,
 };

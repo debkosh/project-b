@@ -84,8 +84,10 @@ function remove() {
     <section aria-labelledby="pbx-installed">
       <div class="pbx-heading">
         <h2 id="pbx-installed">Installed</h2>
-        <button id="pbx-load-unpacked" type="button" class="text-button" @click="send({ t: 'extensionLoadUnpacked' })">Load unpacked…</button>
-        <button type="button" class="text-button" @click="send({ t: 'extensionInstallPackage' })">Install package…</button>
+        <span class="pbx-adds">
+          <button id="pbx-load-unpacked" type="button" class="text-button" @click="send({ t: 'extensionLoadUnpacked' })">Load unpacked…</button>
+          <button type="button" class="text-button" @click="send({ t: 'extensionInstallPackage' })">Install package…</button>
+        </span>
       </div>
       <div ref="list" class="card">
         <div v-if="view.error" class="row" role="alert">
@@ -179,12 +181,20 @@ function remove() {
 .pbx-heading {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  height: 30px;
+  min-height: 30px;
 }
 
 .pbx-heading h2 {
-  flex: 1;
+  flex: 1 1 auto;
+}
+
+/* With no room beside the heading, both go under it. */
+.pbx-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .pbx-error {

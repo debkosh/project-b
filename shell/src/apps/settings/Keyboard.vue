@@ -454,6 +454,11 @@ h2 .tag {
   .action {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 16px;
   }
+
+  /* With room for few words, a name takes the lines it needs. */
+  .action .title {
+    white-space: normal;
+  }
 }
 
 .action + .action,
