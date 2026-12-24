@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { send } from '@/apps/settings/state.js';
+import { offFor, onFor } from '@/sdk/extensions.js';
 import Dialog from '@/ui/Dialog.vue';
 import RowMenu from '@/ui/RowMenu.vue';
 import { pushEscape } from '@/ui/escape.js';
@@ -51,10 +52,11 @@ function items(e) {
   ];
 }
 
-// One whose update asks for more stays off until the question is answered: the switch says so.
+// One whose update asks for more, or that the store marked, stays off until the question is
+// answered: the switch says so.
 function turn(e, box) {
   send({ t: 'extensionSetEnabled', extension: e.id, on: box.checked });
-  if (e.asks?.length) box.checked = false;
+  if (e.asks?.length || (e.mark && !e.enabled)) box.checked = false;
 }
 
 // The extension being asked about before it is removed, with its data.
@@ -106,7 +108,8 @@ function remove() {
             <ExtensionIcon :src="e.icon" :name="e.name" :size="24" />
             <span class="label">
               <span class="pbx-name" :title="e.name">{{ e.name }}</span>
-              <span v-if="e.asks?.length" class="secondary pbx-line">Off: its update asks for more permissions</span>
+              <span v-if="e.mark" class="secondary pbx-line">{{ e.enabled ? onFor(e.mark) : offFor(e.mark) }}</span>
+              <span v-else-if="e.asks?.length" class="secondary pbx-line">Off: its update asks for more permissions</span>
               <span v-else-if="e.failed" class="secondary pbx-line pbx-partly">
                 {{ e.version }} ·
                 <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5" /><path d="M8 4.75v3.75M8 11.25v.01" /></svg>

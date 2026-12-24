@@ -413,6 +413,9 @@ The extension checks are part of two of the existing groups, unless `WITHOUT=ext
   no extension UI in it.
 - `shell/e2e/extension-updates.cjs`, in the mock group too: an update that asks for more, in
   every desktop shell and Settings.
+- `shell/e2e/extension-marked.cjs`, beside them: one the store took down, in every desktop shell.
+  `mark_checks` in `tools/drive_extensions.py` has the real engine read the mock store's answer
+  (`marks.json` in its folder).
 - `shell/e2e/extension-partly.cjs`, beside it: one whose background can't start, said once as it is
   added, and in Settings' row until a load where it starts.
 - `tools/linux/headless.sh --extensions`: the same `tools/drive_extensions.py` on the Linux app,
@@ -486,6 +489,36 @@ permissions"; in Settings the row says "Off: its update asks for more permission
 the question, with only what is new. Allow turns it on. Keep off takes the dot away until a
 version asks for something else, and leaves the rows. Escape answers nothing.
 
+## What the store took down
+
+The store's answer to an update check also says when it took the extension down, or warns of it:
+`_malware`, `_policy_violation` or `_potentially_uws`, set to `true` on its `updatecheck`. So an
+extension from the store is known as harmful at the next check, soon after a start or within
+hours, and nothing more is sent to anyone for it. `ExtensionUpdates::OnMarkRead` turns it off,
+keeps its data, and keeps the mark in the extension's prefs. The reason is Chromium's
+`DISABLE_GREYLIST`, whichever mark it is.
+
+What the person sees (ux, 2026-12-24; `core/extensions/marked.go`):
+
+- **Harmful:** the question opens by itself, once, at the first good moment: the person goes to
+  another tab, opens a page, or comes back to the window, with no other question about an extension
+  up and nobody typing in the shell. With none in ten minutes it opens all the same. The extension
+  is off by then, so nothing is lost by waiting. Answered or closed with Escape, it doesn't open by
+  itself again. The Extensions button has its dot from the start until it is answered.
+- **The milder two:** the dot alone.
+- Its row in the menu, and in Settings, says why it is off. Both open the question.
+- **Keep off** makes it the person's own choice: the dot goes, and it stays off if the store takes
+  the mark back. **Remove** asks what removing asks elsewhere. **Turn on anyway** is the quietest
+  answer, and for a harmful one it is only in the question its switch in Settings opens.
+- Turned on anyway, the same mark doesn't turn it off again, and Settings' row keeps saying it. A
+  worse mark is news.
+- A mark taken back turns on one nobody answered about. One the person had off already gets the
+  line alone.
+- No other extension can turn a marked one on (`ManagementDelegate::EnableExtension`).
+
+**Where this differs from Chromium:** it never lets one marked as malware run again while it is
+marked. Here the person can, since it is their browser, but never by a slip. The other two marks it treats as we do.
+
 ## The store's signature
 
 A Web Store package has two signatures: its developer's, whose key gives the id, and the
@@ -512,40 +545,37 @@ store's test key.
 
 ## Checks to discuss
 
-Every check below was left out on purpose, to be discussed and then built or dropped.
+What is open, each to be discussed and then built or dropped. Went through on 2026-12-24.
 
-**At the store and before install**
-
-- A first install is not checked against a hash or a size the store said; an update is, against
-  the hash. The fetch script that fills the mock store checks neither a hash nor that a file is a CRX.
-- Any origin named with `--apps-gallery-url` is a store, over plain http too.
-- The supervised-user question (a child needing a parent's yes) is always answered no.
-
-**In the installer**
-
-- No blocklist: `GetBlocklist` answers nothing, so Chrome's malware list is never consulted.
-- No management policy: nothing can forbid an extension, a permission or a host.
-- No off-store rule: any CRX3 from any file installs, held to its own signature alone
-  ([The store's signature](#the-stores-signature)).
-- The install verifier, which in Chrome checks that an installed extension came from the store,
-  exists and is never started.
-
-**While running**
-
-- No content verification: an installed extension's files are not checked against
-  `verified_contents.json`. A package that brings that list in its header is held to the store's
-  signature on it as it is installed, and to no more.
-- No Safe Browsing checks on extensions or on what they load.
-- Requests extensions make, and redirects they cause, are not put to our URL policy, because
+- **No list of malicious extensions on the device.** Chromium's comes with Safe Browsing: a list
+  from Google, and a request to Google with the extension's id on a match, both with an API key.
+  It goes with that decision for pages, as do checks on what extensions load. Until then an
+  extension from the store is held to [the store's word](#what-the-store-took-down), and one from
+  a file to nothing.
+- **`activeTab` is never granted by a press on the button.** A small extension that asks for
+  nothing else does nothing when pressed. To be built.
+- **An extension can't ask for more while it runs:** `chrome.permissions.request` answers an error,
+  as `GetNativeWindowForFunction` gives it no window, and nothing is shown. Before it gets one it
+  must ask the person: Chromium grants with no question whatever has no warning text, and ours has
+  none for anything (`ExtensionsClient::NoMessages`). To be built, after `activeTab`.
+- **A person can't narrow an extension's sites** ("on click", "on specific sites").
+- **Requests extensions make, and redirects they cause, are not put to our URL policy**, because
   the policy covers top-level navigations only. See "URL policy on every request" in
   [todo.md](todo.md): `declarativeNetRequest` and `webRequest` sit in the same hook that a
   proxy would.
-- `activeTab` is never granted by a click on the button.
-- An extension can't ask for more while it runs: `chrome.permissions.request` answers an error,
-  as `GetNativeWindowForFunction` gives it no window. Before it gets one it must ask the person:
-  Chromium grants with no question whatever has no warning text, and ours has none for anything
-  (`ExtensionsClient::NoMessages`).
-- User-level host controls ("on click", "on specific sites") don't exist.
+
+Left as they are:
+
+- An installed extension's files are not checked again, against `verified_contents.json` or by the
+  install verifier, which is never started. Whoever can change them in the profile can change
+  the app too. Installs and updates are held to [the store's signature](#the-stores-signature).
+- No management policy: nothing can forbid an extension, a permission or a host. For a company's
+  settings, which there are none of.
+- Any CRX3 from a file installs, held to its own signature. Its question says it isn't from the
+  store.
+- Any origin `--apps-gallery-url` names is a store, over plain http too: whoever starts the app
+  chooses it.
+- The supervised-user question (a child needing a parent's yes) is always answered no.
 
 ## Open for the owner
 

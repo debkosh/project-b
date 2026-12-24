@@ -18,6 +18,11 @@ type Extension struct {
 	// Asks is what an update asks for that the user hasn't agreed to, as the manifest names
 	// it. While there is any the extension is off; turning it on asks with an InstallPrompt.
 	Asks []string `json:"asks"`
+	// Mark is why the store took it down, or warns of it: "malware", "policy" or "unwanted", or
+	// "". MarkedOff says the engine turned it off for that, and the person hasn't since said to
+	// keep it off, nor had it off before. Turning it on is the app's to ask about.
+	Mark      string `json:"mark"`
+	MarkedOff bool   `json:"markedOff"`
 	// Icon is a data: URL, or "" when the package has none.
 	Icon string `json:"icon"`
 	// Permissions and Hosts are the names and host patterns its manifest asks for.
@@ -53,12 +58,12 @@ type InstallPrompt struct {
 	Permissions []string `json:"permissions"` // Names, and the host patterns of every site it reaches.
 	Remove      bool     `json:"remove"`
 	Update      bool     `json:"update"`
+	File        bool     `json:"file"` // The package is a file the person picked, which no store vouches for.
 }
 
 // InstallResult is how an install or a load ended. An install a store's page began is told
 // of only when it fails, with no Path and its extension's id. A person who declines the prompt gets
 // Cancelled; anything else that stops it is in Error.
-	File        bool     `json:"file"` // The package is a file the person picked, which no store vouches for.
 type InstallResult struct {
 	Path      string // The package or folder it was asked with.
 	Extension string // The id, once installed.

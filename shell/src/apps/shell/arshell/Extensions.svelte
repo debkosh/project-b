@@ -1,5 +1,5 @@
 <script>
-  import { allowExtension, answerExtensionPrompt, dismissExtensionPrompt, dismissPartly, dismissRefused, isTyping, manageExtensions, partlyDetails, pinExtension, pressExtension, takeKeyboard } from '@/sdk/extensions.js';
+  import { allowExtension, answerExtensionPrompt, askRemove, dismissExtensionPrompt, dismissMarked, dismissPartly, dismissRefused, isTyping, keepOff, laterMarked, manageExtensions, markWords, offFor, partlyDetails, pinExtension, pressExtension, takeKeyboard, turnOnAnyway } from '@/sdk/extensions.js';
   import { focusPage, question, shell } from '@/sdk/svelte.svelte.js';
   import CanWords from '@/ui/CanWords.svelte';
   import Icon from './Icon.svelte';
@@ -10,7 +10,7 @@
   // installed there is only the prompt, which the first one asks with. The classes and
   // labels are what tools/drive_extensions.py finds them by (docs/shells.md).
   let { extensions } = $props();
-  // The updates whose question the person hasn't answered, which the button's dot and name
+  // Those whose question, an update's or the store's mark's, the person hasn't answered, which the button's dot and name
   // tell. One they said no to keeps its row in the menu, and calls for nothing.
   let waiting = $derived((extensions?.asking || []).filter((a) => !a.answered).length);
   let name = $derived(waiting ? `Extensions, ${waiting} ${waiting === 1 ? 'is' : 'are'} waiting for you` : 'Extensions');
@@ -28,7 +28,7 @@
     pressExtension(id, opener);
   }
 
-  // The question an update's new permissions ask, over the window.
+  // The question of one that is off for its update or the store's word, over the window.
   function allow(id) {
     menu = false;
     allowExtension(id);
@@ -43,6 +43,18 @@
   function modal(dialog) {
     dialog.showModal();
     takeKeyboard(dialog.querySelector('.answers button'));
+    return { destroy: focusPage };
+  }
+
+  // The question about one the store marked: Keep off has the keyboard. One nobody asked for
+  // waits while someone types.
+  function markedQuestion(dialog) {
+    if (extensions.marked.unasked && isTyping()) {
+      laterMarked();
+      return;
+    }
+    dialog.showModal();
+    takeKeyboard(dialog.querySelector('.primary'));
     return { destroy: focusPage };
   }
 
@@ -111,7 +123,7 @@
             {@render icon(a)}
             <span class="lines">
               <span class="name">{a.name}</span>
-              <span class="asks">Asks for more permissions</span>
+              <span class="asks">{a.mark ? offFor(a.mark) : 'Asks for more permissions'}</span>
             </span>
           </button>
         {/each}
@@ -130,6 +142,7 @@
       <h2>{#if p.update}"{p.name}" asks for more{:else}{p.remove ? 'Remove' : 'Add'} "{p.name}"?{/if}</h2>
       {#if !p.remove}
         <p>Version {p.version}{p.update ? ' also wants:' : ''}</p>
+        {#if p.file}<p class="file">From a file, not from the store</p>{/if}
         {#if p.can.length}
           <ul>
             {#each p.can as can (can.words)}<li><CanWords {can} /></li>{/each}
@@ -142,7 +155,6 @@
         <button class="text-button" onclick={() => answerExtensionPrompt(p, false)}>{p.update ? 'Keep off' : 'Cancel'}</button>
         <button class="text-button primary" onclick={() => answerExtensionPrompt(p, true)}>{p.update ? 'Allow' : p.remove ? 'Remove' : 'Add extension'}</button>
       </div>
-        {#if p.file}<p class="file">From a file, not from the store</p>{/if}
     </dialog>
   </div>
 {:else if extensions?.refused}
@@ -155,6 +167,21 @@
         <button class="text-button primary" onclick={dismissRefused}>OK</button>
       </div>
     </dialog>
+  </div>
+{:else if extensions?.marked}
+  {@const m = extensions.marked}
+  <div class="pbx-cover" use:shell>
+    {#key m.id}
+      <dialog class="pbx-prompt" use:markedQuestion use:question={{ key: m.id }} oncancel={(e) => { e.preventDefault(); dismissMarked(); }} aria-label={`"${m.name}" was turned off`}>
+        <h2>"{m.name}" was turned off</h2>
+        <p>{markWords(m)}</p>
+        <div class="answers">
+          {#if m.anyway}<button class="text-button quiet anyway" onclick={turnOnAnyway}>Turn on anyway</button>{/if}
+          <button class="text-button" onclick={askRemove}>Remove</button>
+          <button class="text-button primary" onclick={keepOff}>Keep off</button>
+        </div>
+      </dialog>
+    {/key}
   </div>
 {:else if extensions?.partly}
   {@const p = extensions.partly}
@@ -371,6 +398,14 @@
     font-size: 12px;
   }
 
+  .file {
+    color: var(--text);
+  }
+
+  .anyway {
+    margin-right: auto;
+  }
+
   ul {
     max-height: 160px;
     margin: 12px 0 0;
@@ -394,7 +429,3 @@
   }
 
 </style>
-  .file {
-    color: var(--text);
-  }
-

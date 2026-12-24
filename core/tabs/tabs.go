@@ -111,6 +111,9 @@ type Tab struct {
 	// Typed says the navigation that just committed was of an address the person typed or
 	// chose after typing (Typed). Only OnNavigationFinished's subscribers see it set.
 	Typed bool `json:"-"`
+	// NewPage says the navigation now finishing is one that started, so the page is another. A
+	// move within a page never starts one. For OnNavigationFinished alone.
+	NewPage bool `json:"-"`
 
 	// committed is the address of the page the tab last committed, which Thumb is of.
 	committed string
@@ -1634,12 +1637,13 @@ func (m *Manager) HandleNavigationFinished(id engine.TabID, nav int64, u string)
 	// The blank page a popup opens on isn't a page of its own: it still goes by its
 	// opener's.
 	t.ownPage = t.ownPage || t.URL != ""
-	t.Typed = t.typed == nav
+	t.Typed, t.NewPage = t.typed == nav, t.started == nav
 	for _, f := range m.onFinished {
 		if !t.held {
 			f(*t)
 		}
 	}
+	t.NewPage = false
 	if t.Typed {
 		t.Typed, t.typed = false, 0
 	}
