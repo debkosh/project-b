@@ -86,6 +86,7 @@ final class FloatingVideo {
     private final BroadcastReceiver presses;
     private ActivityWindowAndroid windowAndroid;
     private CompositorView video;
+    private VideoFrame frame;
     private long nativeVideo;
     private boolean shrunk;
     private boolean fades;
@@ -219,7 +220,6 @@ final class FloatingVideo {
         if (small) {
             sCurrent.shrunk = true;
             if (sCurrent.told) sCurrent.tellButtons();
-            if (sCurrent.video != null) sCurrent.video.getView().setLayoutParams(whole());
             return;
         }
         end(stopped ? CLOSED : BACK_TO_TAB);
@@ -251,7 +251,6 @@ final class FloatingVideo {
     // Over the video's place in the page, still playing, while the window grows.
     private void overPage() {
         sReturning = this;
-        video.getView().setLayoutParams(atPlace());
         window.postDelayed(
                 () -> {
                     if (sReturning != this) return;
@@ -275,11 +274,37 @@ final class FloatingVideo {
         }
     }
 
-    private FrameLayout.LayoutParams atPlace() {
-        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(from.width(), from.height());
-        at.leftMargin = from.left;
-        at.topMargin = from.top;
-        return at;
+    /**
+     * Holds the video: at its place in the page while the window is whole, and over all of the
+     * window while it is small. Decided as the window is laid out, so the two change in one frame.
+     */
+    private final class VideoFrame extends FrameLayout {
+        private final int wholeWidth = window.getWidth();
+
+        VideoFrame(View video) {
+            super(activity);
+            addView(video, new LayoutParams(from.width(), from.height()));
+        }
+
+        @Override
+        protected void onMeasure(int width, int height) {
+            int wide = MeasureSpec.getSize(width);
+            int high = MeasureSpec.getSize(height);
+            boolean small = wide < wholeWidth;
+            LayoutParams at = (LayoutParams) getChildAt(0).getLayoutParams();
+            at.width = small ? wide : from.width();
+            at.height = small ? high : from.height();
+            at.leftMargin = small ? 0 : from.left;
+            at.topMargin = small ? 0 : from.top;
+            super.onMeasure(width, height);
+        }
+
+        @Override
+        protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+            super.onSizeChanged(width, height, oldWidth, oldHeight);
+            // The app's own surface follows, after this layout.
+            if (width > 0 && width < wholeWidth) window.post(() -> shrinkSurface(width, height));
+        }
     }
 
     private static FrameLayout.LayoutParams whole() {
@@ -304,13 +329,18 @@ final class FloatingVideo {
     }
 
     /**
-     * The video's place in the window: moved into the page's view when it is scrolled part or all
+     * The video's place in the window, in the video's own shape, from the middle of the place when
+     * the page crops it: Android takes no other shape and lays our icon over it. Moved into the page's view when it is scrolled part or all
      * of the way out, as Android shrinks from a place that is on screen.
      */
     private static Rect placeIn(BrowserWindow window) {
         Rect page = window.pagePlace();
         Rect place = new Rect(sPlace);
         place.offset(page.left, page.top);
+        double ratio = sShape.doubleValue();
+        int wide = (int) Math.min(place.width(), place.height() * ratio);
+        int high = (int) Math.min(place.height(), place.width() / ratio);
+        place.inset((place.width() - wide) / 2, (place.height() - high) / 2);
         double fit =
                 Math.min(
                         1,
@@ -347,24 +377,25 @@ final class FloatingVideo {
         ThinWebViewConstraints constraints = new ThinWebViewConstraints();
         constraints.backgroundColor = Color.BLACK;
         video = CompositorViewFactory.create(activity, windowAndroid, constraints);
+        SurfaceView surface = (SurfaceView) video.getView();
         // Over the app's own surface.
-        if (video.getView() instanceof SurfaceView) {
-            ((SurfaceView) video.getView()).setZOrderMediaOverlay(true);
-        }
-        video.getView()
-                .addOnLayoutChangeListener(
-                        (v, l, t, r, b, ol, ot, or, ob) -> {
-                            if (nativeVideo == 0 || r <= l || b <= t) return;
-                            FloatingVideoJni.get().sizeChanged(nativeVideo, r - l, b - t);
-                            if (shrunk) window.post(() -> shrinkSurface(r - l, b - t));
-                        });
+        surface.setZOrderMediaOverlay(true);
         FloatingVideoJni.get().viewCreated(nativeVideo, video);
-        // Where it is in the page until the window is small, then all of the window.
-        View view = video.getView();
-        ((ViewGroup) window.getParent()).addView(view, shrunk ? whole() : atPlace());
+        sizePicture();
+        frame = new VideoFrame(surface);
+        ((ViewGroup) window.getParent()).addView(frame, whole());
         // Beside the window until it has a picture, with the page's own video in its place.
-        view.setTranslationX(window.getWidth());
-        view.postDelayed(() -> view.setTranslationX(0), VIDEO_DRAWN_MS);
+        surface.setTranslationX(window.getWidth());
+        surface.postDelayed(() -> surface.setTranslationX(0), VIDEO_DRAWN_MS);
+    }
+
+    // One size of picture, the window's width, that Android fits into the view: drawn anew at each
+    // size of the view, two frames showed the old one, cropped.
+    private void sizePicture() {
+        int width = window.getWidth();
+        int height = Math.round(width / shape.floatValue());
+        ((SurfaceView) video.getView()).getHolder().setFixedSize(width, height);
+        FloatingVideoJni.get().sizeChanged(nativeVideo, width, height);
     }
 
     // After the layout that found the size, and only while the window is still small.
@@ -423,7 +454,11 @@ final class FloatingVideo {
 
     @CalledByNative
     private void update(int width, int height, boolean playing, boolean canPause, boolean muted) {
-        if (width > 0 && height > 0) shape = shapeOf(width, height);
+        if (width > 0 && height > 0 && !shape.equals(shapeOf(width, height))) {
+            shape = shapeOf(width, height);
+            // Null while the window is still being made: it then takes this shape.
+            if (video != null) sizePicture();
+        }
         told = true;
         this.playing = playing;
         this.canPause = canPause;
@@ -460,8 +495,7 @@ final class FloatingVideo {
     }
 
     private void removeVideo() {
-        View view = video.getView();
-        ((ViewGroup) view.getParent()).removeView(view);
+        ((ViewGroup) frame.getParent()).removeView(frame);
         video.destroy();
         windowAndroid.destroy();
         if (sReturning == this) sReturning = null;
