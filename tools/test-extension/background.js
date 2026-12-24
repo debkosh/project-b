@@ -27,6 +27,13 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     );
     return true;
   }
+  if (message.type === 'cookies') {
+    chrome.cookies.getAllCookieStores().then(
+      (stores) => respond({ stores, tab: sender.tab.id }),
+      (error) => respond({ error: error.message }),
+    );
+    return true;
+  }
   if (message.type === 'windows') {
     // A second window, as the page's own window sees it, and gone again.
     (async () => {
