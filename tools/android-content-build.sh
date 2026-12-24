@@ -18,6 +18,8 @@ export PATH=$WORK/depot_tools:/usr/local/go/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Go tools like cipd and siso hang with every thread in the kernel's PI futex wait.
 export GODEBUG=asyncpreemptoff=1
 export PYTHONUNBUFFERED=1 DEPOT_TOOLS_UPDATE=0
+# grit's forked workers can wait for ever on a lock their parent held (tools/build.sh).
+export GRIT_DISABLE_MULTIPROCESSING=1
 
 # One build at a time: every build copies its tree into $TREE and builds the one out dir, so two
 # at once overwrite each other's sources. Whoever comes second waits here for the first.
@@ -44,6 +46,9 @@ fi
 TREE_HAVE=$(sed -n 's/^[A-Z]*=//p' "$SRC/chrome/VERSION" | paste -sd. -)
 TREE_WANT=$(tr -d '[:space:]' < "$REPO/CHROMIUM_VERSION")
 [ "$TREE_HAVE" = "$TREE_WANT" ] || { echo "RESULT=failed /work/chromium is $TREE_HAVE, CHROMIUM_VERSION is $TREE_WANT: tools/chromium-upgrade.sh android"; exit 1; }
+
+echo "=== $(date '+%F %T') Chromium patches (tools/chromium-patches)"
+bash "$REPO/tools/chromium-patches/apply.sh" "$SRC" rosetta || exit 1
 
 echo "=== $(date '+%F %T') copy $REPO to $TREE by content"
 python3 - "$REPO" "$TREE" <<'PY' || { echo "RESULT=failed copy"; exit 1; }

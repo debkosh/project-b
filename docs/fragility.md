@@ -449,6 +449,29 @@ The seams:
   when the patch no longer applies to a new Chromium (docs/chromium-upgrade.md, "Our
   patches").
 
+## A Linux build sat still on one grit step, 2026-12-24
+
+- **Seen:** the first Linux build on 160.0.8195.60 stopped at step 13,690 of 30,301, with nothing
+  running. One grit step, webui_resources, had slept since the build's first minute, at 0 s of
+  CPU; the build went on around it for an hour and three quarters, until all that was left
+  needed it.
+- **Cause:** 160's grit compresses resources on eight threads, each starting zstd. Container
+  pb's Python is x64 under Rosetta, and there the whole process stops in the kernel's PI futex
+  wait (`rt_mutex_schedule`), as Go's tools did before `asyncpreemptoff`: Rosetta's own lock is
+  the likeliest, not shown. That step alone, five at once on six cores, hung in 14 of 23 runs.
+  With the Mac's files-not-pipes patch it hung in 3 of 92, in the same wait with no zstd left
+  running; with no threads as well, in 0 of 70, and with no threads and the pipes kept, in 0 of
+  70. One at a time it never hung in 40, so a quiet try shows nothing. The pak was the same,
+  byte for byte, every time.
+- **Seam:** tooling: the Mac's fix for the same grit step (2026-12-13) went into the Mac's build
+  alone. The container's builds had passed, so nobody asked whether they could stall too.
+- **Fix:** `tools/chromium-patches/apply.sh` puts the patches in for all three builds, and in
+  the container also `rosetta/grit-no-threads.patch`; both scripts there set
+  `GRIT_DISABLE_MULTIPROCESSING=1`, as the Mac's does. That step takes about 14 s, not 5.
+- **Guard:** a patch that no longer applies stops the build, in the container too. Nothing in the
+  build itself ends a step that hangs: whoever waits on a container build watches
+  `siso_localexec`, and ten minutes without a line is a stall.
+
 ## A stream's parts cancelled for their referrer, 2026-12-10
 
 - **Seen:** on a phone, a video site's stream failed every time with "the connection
