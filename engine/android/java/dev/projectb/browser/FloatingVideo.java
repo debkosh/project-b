@@ -146,6 +146,7 @@ final class FloatingVideo {
         FloatingVideo was = sCurrent;
         sCurrent = null;
         FloatingVideoJni.get().returned();
+        was.window.shrinkSurface(0, 0);
         was.window.setLayoutParams(whole());
         // Closed when the activity is stopped, and the video waits. Else expanded, or the app
         // opened: it carries on in its page.
@@ -228,6 +229,7 @@ final class FloatingVideo {
                         (v, l, t, r, b, ol, ot, or, ob) -> {
                             if (nativeVideo == 0 || r <= l || b <= t) return;
                             FloatingVideoJni.get().sizeChanged(nativeVideo, r - l, b - t);
+                            if (shrunk) window.post(() -> shrinkSurface(r - l, b - t));
                         });
         FloatingVideoJni.get().viewCreated(nativeVideo, video);
         // Where it is in the page until the window is small, then all of the window.
@@ -238,6 +240,11 @@ final class FloatingVideo {
             at.topMargin = from.top;
         }
         ((ViewGroup) window.getParent()).addView(video.getView(), at);
+    }
+
+    // After the layout that found the size, and only while the window is still small.
+    private void shrinkSurface(int width, int height) {
+        if (sCurrent == this) window.shrinkSurface(width, height);
     }
 
     /** No video came for the window: the app goes behind, where the person sent it. */

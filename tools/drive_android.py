@@ -6308,8 +6308,17 @@ def tab_sound():
 
 
 def small_window():
-    """Whether our app is Android's small window (picture-in-picture)."""
-    return any("mode=pinned" in line.lower() and PACKAGE in line for line in adb("shell", "dumpsys", "activity", "activities").splitlines())
+    """Our app's window while it is Android's small one (picture-in-picture): left, top, right and
+    bottom, or None. Read from the window itself: each Android lists its tasks its own way."""
+    said = adb("shell", "dumpsys", "window", "windows")
+    at = said.find("BrowserActivity}")
+    said = said[at:at + 6000] if at >= 0 else ""
+    frame = re.search(r"(?:mFrame|frame)=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", said)
+    if frame is None or "isVisible=true" not in said:
+        return None
+    l, t, r, b = (int(n) for n in frame.groups())
+    wide = int(re.findall(r"(\d+)x\d+", adb("shell", "wm", "size"))[-1])
+    return (l, t, r, b) if r - l < wide * 0.9 else None
 
 
 def video_as_the_app_is_left():
@@ -6319,7 +6328,7 @@ def video_as_the_app_is_left():
     Android's share sheet, for a sound with no video, or with Float videos off
     (docs/popout-video.md)."""
     home = lambda: adb("shell", "input", "keyevent", "KEYCODE_HOME")
-    back = lambda: adb("shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-p", PACKAGE)
+    back = lambda: adb("shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", PACKAGE + "/" + ACTIVITY)
     front = lambda: "BrowserActivity" in in_front_now() and not small_window()
 
     def plays_on():
@@ -6343,7 +6352,7 @@ def video_as_the_app_is_left():
     check("the film plays", asked("/film-play"), served[-5:])
     time.sleep(2)
     home()
-    check("leaving the app floats its video", until(small_window, 10) is True, in_front_now())
+    check("leaving the app floats its video", until(small_window, 10) is not None, in_front_now())
     check("it plays on in the small window", plays_on(), served[-3:])
     shot("72-video-floats")
     back()
@@ -6354,16 +6363,14 @@ def video_as_the_app_is_left():
     home()
     until(small_window, 10)
     time.sleep(3)
-    # The window's place: a tap on it shows Android's buttons and ours.
-    pinned = re.search(r"mode=pinned.*?(?:mBounds=Rect\(|bounds=\[)(\d+), ?(\d+) - (\d+), ?(\d+)|mode=pinned.*?bounds=\[(\d+),(\d+)\]\[(\d+),(\d+)\]",
-                       adb("shell", "dumpsys", "activity", "activities"), re.S)
-    pressed = None
-    if pinned is not None:
-        l, t, r, b = [int(n) for n in pinned.groups() if n is not None]
+    # A tap on it shows Android's buttons and ours.
+    pressed, place = None, small_window()
+    if place is not None:
+        l, t, r, b = place
         tap(((l + r) // 2, (t + b) // 2))
         pressed = until(lambda: system_node(**{"content-desc": "Pause"}), 5)
         shot("72-video-buttons")
-    check("its Pause button is there, by its name", pressed is not None, pinned and pinned.group(0)[-80:])
+    check("its Pause button is there, by its name", pressed is not None, place)
     if pressed is not None:
         served.clear()
         tap(middle(pressed))
@@ -6391,7 +6398,7 @@ def video_as_the_app_is_left():
     press("Unmute Film")
     key(4)
     time.sleep(2)
-    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", BASE + "/film", "-p", PACKAGE)
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", BASE + "/film", "-n", PACKAGE + "/" + ACTIVITY)
     time.sleep(4)
     stays_out("a page whose video is paused, with another playing behind it")
     go(BASE + "/tone")
