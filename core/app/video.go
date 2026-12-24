@@ -72,15 +72,15 @@ func (a *App) startFloatingVideo(e engine.Engine) {
 }
 
 // startLeaveVideo keeps a phone's engine told which tab's video floats if the person leaves the
-// app now: the one whose page is on screen, by the rules for a tab left. A shell that draws
-// over the page, as the tab switcher does, shows no tab, and a page of ours plays nothing.
+// app now: the one whose page is on screen, by the rules for a tab left. Under what the shell
+// draws over all of the page, as the tab switcher, the person wasn't watching it.
 func (a *App) startLeaveVideo(e engine.Engine) {
 	var told engine.TabID
 	look := func() {
 		var now engine.TabID
 		for _, w := range a.Window.Windows() {
 			for _, id := range a.Window.Showing(w) {
-				if t, ok := a.Tabs.Get(id); ok && a.Prefs.All().FloatVideo && t.Page == "" && t.Audible && !t.Muted {
+				if t, ok := a.Tabs.Get(id); ok && a.Prefs.All().FloatVideo && t.Page == "" && t.Audible && !t.Muted && !a.Window.Covered(w, id) {
 					now = id
 				}
 			}
@@ -90,7 +90,7 @@ func (a *App) startLeaveVideo(e engine.Engine) {
 			e.SetLeaveVideo(now)
 		}
 	}
-	a.Window.OnShowing(func(engine.WindowID, []engine.TabID, []engine.TabID) { look() })
+	a.Window.OnLayout(look)
 	a.Tabs.OnChanged(func(tabs.Tab) { look() })
 	a.Tabs.OnListChanged(look)
 	a.Prefs.OnChanged(func(prefs.Prefs) { look() })

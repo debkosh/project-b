@@ -122,7 +122,12 @@ func (r *rig) leaves(t *testing.T, when string, want engine.TabID) {
 func TestWhatFloatsAsTheAppIsLeft(t *testing.T) {
 	r := playing(t)
 	r.leaves(t, "on screen", 1)
-	r.lay()
+	// A phone's shells keep the page in their layout under the switcher, and claim it all.
+	r.shell(`{"t":"layout","tabs":[{"tab":1,"rect":{"x":0,"y":0,"w":400,"h":752}}],"shell":[{"x":0,"y":752,"w":400,"h":48}],"viewW":400,"viewH":800}`)
+	r.e.Settle()
+	r.leaves(t, "with the bar at its foot", 1)
+	r.shell(`{"t":"layout","tabs":[{"tab":1,"rect":{"x":0,"y":0,"w":400,"h":752}}],"shell":[{"x":0,"y":0,"w":400,"h":752.4}],"viewW":400,"viewH":800}`)
+	r.e.Settle()
 	r.leaves(t, "in the switcher", 0)
 	r.lay(1)
 	r.leaves(t, "back from the switcher", 1)

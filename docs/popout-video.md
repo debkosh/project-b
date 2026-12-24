@@ -145,8 +145,9 @@ cost a renderer while one floats.
 Going Home or to another app floats the video that plays aloud on the screen; coming back, by
 Android's expand button, our icon or a link, puts it in its page, still playing. Android draws
 the window with its own close and expand; Pause and Mute are ours. Closing it pauses the video.
-The rules are the Mac's: a muted or paused video floats nothing, nor does the tab switcher,
-Settings or a tab behind another. Locking the screen floats nothing, nor does what opens as part
+The rules are the Mac's: a muted or paused video floats nothing, nor does Settings or a tab behind
+another. Nor does a page that something of ours covers, the tab switcher, a menu or another sheet:
+the shells keep such a page in their layout and claim all of it (`window.Covered`). Locking the screen floats nothing, nor does what opens as part
 of the page's own work: Android's share sheet, its question about a permission. Float videos
 turns it off, as does Android's own switch for the app.
 
