@@ -3,7 +3,7 @@ import { soundOf } from '@/sdk/sound.js';
 import { paint } from '@/ui/hues.js';
 import { shown } from '@/keys.js';
 import { computed } from 'vue';
-import { controlSpace as controls, openPin, send, state, tabLabel, unpin, workspaceOf } from '@/sdk/vue.js';
+import { controlSpace as controls, openPin, send, state, tabLabel, workspaceOf } from '@/sdk/vue.js';
 import { vTabInView } from '@/ui/tabInView.js';
 import { entries, groupLabel } from './groups.js';
 import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag.js';
@@ -29,6 +29,11 @@ const items = computed(() =>
 // the active one kept in view (ui/tabInView.js). Each tab is a row of the design system laid
 // sideways: the selected one in --accent-soft, as Settings marks its section.
 
+// A pinned tab's name, and as a screen reader hears it, with what its badges say.
+const nameOf = (it) => (it.pin.named ? it.pin.title : tabLabel(it.tab));
+const sounds = { muted: 'Muted', sound: 'Playing sound' };
+const pinnedLabel = (it) => [nameOf(it), sounds[soundOf(it.tab)], waiting(it.tab) && 'Waiting for an answer'].filter(Boolean).join(', ');
+
 // A mouse's wheel turns the strip sideways; a trackpad's sideways swipe already does.
 function wheel(e) {
   if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
@@ -42,22 +47,22 @@ function wheel(e) {
     <div :key="view.workspace" v-shell v-tab-in-view class="tabs" role="tablist" aria-label="Open tabs" @wheel="wheel">
     <template v-for="it in items" :key="key(it)">
     <div v-if="it.pinsEnd" class="pins-end" role="separator"></div>
-    <!-- A pin with no tab here: muted; a press opens its tab, and its × unpins it. -->
+    <!-- A pin is its icon alone, its name the tooltip; its menu unpins and closes it. With no
+         tab here, a press opens one. -->
     <div
       v-else-if="it.pin && !it.tab"
-      class="tab pin-closed"
+      class="tab pinned"
       role="button"
       tabindex="0"
       :data-pin="it.pin.id"
+      :aria-label="it.pin.title || it.pin.url"
       :title="it.pin.title || it.pin.url"
       @click="openPin(it.pin.id)"
       @keydown.enter="openPin(it.pin.id)"
+      @contextmenu="openMenu('pin', it.pin.id, $event)"
+      @keydown.shift.f10="openMenu('pin', it.pin.id, $event)"
     >
       <span class="icon"><PinMark :pin="it.pin" /></span>
-      <span class="title muted">{{ it.pin.title || it.pin.url }}</span>
-      <button class="close" type="button" :aria-label="`Unpin ${it.pin.title || it.pin.url}`" title="Unpin" @click.stop="unpin(it.pin.id)">
-        <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68"/></svg>
-      </button>
     </div>
     <button
       v-else-if="it.chip"
@@ -83,6 +88,8 @@ function wheel(e) {
       :data-tab="it.tab.id"
       tabindex="0"
       :aria-selected="it.tab.id === state.active"
+      :aria-label="it.pin ? pinnedLabel(it) : null"
+      :title="it.pin ? nameOf(it) : null"
       @click="send({ t: 'activateTab', id: it.tab.id })"
       @keydown.enter="send({ t: 'activateTab', id: it.tab.id })"
       @keydown.shift.f10="openMenu('tab', it.tab.id, $event)"
@@ -95,15 +102,17 @@ function wheel(e) {
       @drop="drop"
       @dragend="dragEnd"
     >
-      <span v-if="it.pin" class="icon"><PinMark :pin="it.pin" :tab="it.tab" /><SoundBadge :tab="it.tab" narrow /></span>
-      <span v-else-if="it.tab.favicon || soundOf(it.tab)" class="icon" :class="{ 'only-badge': !it.tab.favicon }"><img v-if="it.tab.favicon" :src="it.tab.favicon" alt="" width="16" height="16" /><SoundBadge :tab="it.tab" narrow :alone="!it.tab.favicon" /></span>
-      <span class="title">{{ it.pin?.named ? it.pin.title : tabLabel(it.tab) }}</span>
-      <span v-if="waiting(it.tab)" class="waiting" role="img" aria-label="Waiting for an answer" title="Waiting for an answer"></span>
-      <span v-else-if="workspaceOf(it.tab)" class="workspace" role="img" :aria-label="`In ${workspaceOf(it.tab).name}`" :title="workspaceOf(it.tab).name" :style="{ background: paint(workspaceOf(it.tab).color) }"></span>
-      <SoundMark :tab="it.tab" />
-      <button class="close" type="button" :aria-label="`Close ${tabLabel(it.tab)}`" @click.stop="send({ t: 'closeTab', id: it.tab.id })">
-        <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68"/></svg>
-      </button>
+      <span v-if="it.pin" class="icon"><PinMark :pin="it.pin" :tab="it.tab" /><SoundBadge :tab="it.tab" /><span v-if="waiting(it.tab)" class="waiting"></span></span>
+      <template v-else>
+        <span v-if="it.tab.favicon || soundOf(it.tab)" class="icon" :class="{ 'only-badge': !it.tab.favicon }"><img v-if="it.tab.favicon" :src="it.tab.favicon" alt="" width="16" height="16" /><SoundBadge :tab="it.tab" narrow :alone="!it.tab.favicon" /></span>
+        <span class="title">{{ tabLabel(it.tab) }}</span>
+        <span v-if="waiting(it.tab)" class="waiting" role="img" aria-label="Waiting for an answer" title="Waiting for an answer"></span>
+        <span v-else-if="workspaceOf(it.tab)" class="workspace" role="img" :aria-label="`In ${workspaceOf(it.tab).name}`" :title="workspaceOf(it.tab).name" :style="{ background: paint(workspaceOf(it.tab).color) }"></span>
+        <SoundMark :tab="it.tab" />
+        <button class="close" type="button" :aria-label="`Close ${tabLabel(it.tab)}`" @click.stop="send({ t: 'closeTab', id: it.tab.id })">
+          <svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.43.9.75 7.58M.9.75l6.68 6.68"/></svg>
+        </button>
+      </template>
     </div>
     </template>
     </div>
@@ -203,6 +212,27 @@ function wheel(e) {
   box-sizing: border-box;
 }
 
+/* A pin, as wide as its icon needs, whatever room there is. */
+.tab.pinned {
+  flex: none;
+  justify-content: center;
+  width: 36px;
+  min-width: 0;
+  padding: 0;
+}
+
+.tab.pinned .icon {
+  margin: 0;
+}
+
+/* Over the icon's corner, the sound's badge having the one below. */
+.tab.pinned .waiting {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  margin: 0;
+}
+
 .tab + .tab {
   margin-left: 2px;
 }
@@ -267,7 +297,6 @@ function wheel(e) {
   background: var(--line);
 }
 
-.title.muted,
 .chip-name.muted {
   color: var(--muted);
 }
@@ -284,7 +313,10 @@ function wheel(e) {
   background: var(--group);
 }
 
+/* The tints let the bar through: a badge has both, so it is on the tab's own colour and the
+   icon behind it doesn't show. */
 .tab:hover:not(.active) {
+  --badge-surface: linear-gradient(var(--accent-tint), var(--accent-tint)), var(--bar);
   background: var(--accent-tint);
 }
 
@@ -294,6 +326,7 @@ function wheel(e) {
 }
 
 .tab.active {
+  --badge-surface: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bar);
   background: var(--accent-soft);
 }
 
