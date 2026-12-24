@@ -920,6 +920,10 @@ The seams:
 - **Guard:** download_outlives_screen and stream_download, three rounds on Android 17 and
   one on Android 10, all passing, none needing the removal by id; and the line in the
   output whenever a run does.
+- **Seen again, the other way, 2026-12-24:** page_notifications failed on Android 17 with the
+  same words, beside a full build. The launcher did take the card away, 6.1 s after the flick,
+  and swipe_away waits 6 s: it then looked three minutes for a card that was gone. It now asks
+  whether the app is still among the recent apps before each new try and before it gives up.
 
 ## Suggestions answered after their window closed, 2026-12-02
 
