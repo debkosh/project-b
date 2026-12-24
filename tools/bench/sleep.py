@@ -86,6 +86,20 @@ def say(name, rows):
     return total
 
 
+def steady(app, limit=90):
+    """Waits until the browser's own process stops growing: work held back until after the
+    start took it from 53 to 182 MiB during the first run's sleep, or sleep did."""
+    was, end = None, time.time() + limit
+    while time.time() < end:
+        now = sum(r["bytes"] for r in json.loads(app.cmd("memory")) if r["kind"] == "browser") / 2**20
+        print(f"browser's own: {now:.0f} MiB")
+        if was is not None and time.time() - app.started > 45 and abs(now - was) < 3:
+            return
+        was = now
+        time.sleep(10)
+    print("browser's own process never settled")
+
+
 def awake(app, tab):
     return json.loads(app.cmd("awake", tab))
 
@@ -109,6 +123,7 @@ def main():
 
     app = d.App(tempfile.mkdtemp(prefix="pb-sleep-"))
     try:
+        steady(app)
         res["start"] = memory(app)
         say("after start", res["start"])
 
@@ -177,6 +192,8 @@ def main():
             app.wait("document.getElementById('box').value == 'half'", tab=t)
 
         def call(t):
+            # Never connected: a page with no microphone gets .local addresses, which didn't
+            # resolve in the first run. Chromium counts a tab in a call from its first connection.
             app.js("(() => { const a = window.a = new RTCPeerConnection(), b = window.b = new RTCPeerConnection();"
                    " a.onicecandidate = e => e.candidate && b.addIceCandidate(e.candidate);"
                    " b.onicecandidate = e => e.candidate && a.addIceCandidate(e.candidate);"
@@ -184,7 +201,7 @@ def main():
                    " a.createOffer().then(o => a.setLocalDescription(o)).then(() => b.setRemoteDescription(a.localDescription))"
                    ".then(() => b.createAnswer()).then(o => b.setLocalDescription(o)).then(() => a.setRemoteDescription(b.localDescription));"
                    " return true })()", tab=t)
-            app.wait("a.connectionState == 'connected'", tab=t)
+            app.wait("a.iceGatheringState == 'complete'", tab=t)
 
         def sound(t):
             app.js("(() => { const c = window.c = new AudioContext(), o = c.createOscillator(), g = c.createGain();"

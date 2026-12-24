@@ -90,6 +90,17 @@ void AllowDiscard() {
   }
 }
 
+// Pages say when something is typed in them or a call begins, which keeps a tab awake
+// (docs/sleeping-tabs.md). Blink says it only with this on, which Chrome's renderer client does;
+// without it the browser hears nothing, and a half-filled form would sleep. Content passes the
+// switch to every renderer.
+void HearWhatIsTyped() {
+  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+  if (!command_line->HasSwitch(switches::kProcessType)) {
+    AppendToList(command_line, switches::kEnableBlinkFeatures, "PerformanceManagerInstrumentation");
+  }
+}
+
 #if BUILDFLAG(IS_ANDROID)
 // A phone's pages raster on the GPU without multisampling. With content's default of four
 // samples, a page with SVG paths inside a rounded box left tiles of its own undrawn, stale
@@ -138,6 +149,7 @@ MainDelegate::~MainDelegate() = default;
 std::optional<int> MainDelegate::BasicStartupComplete() {
   DisableChromeOnlyBlinkFeatures();
   AllowDiscard();
+  HearWhatIsTyped();
   TwelveConnectionsPerSite();
 #if BUILDFLAG(IS_ANDROID)
   RasterWithoutMultisampling();
