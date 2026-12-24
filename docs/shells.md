@@ -248,8 +248,8 @@ site they don't name. The snapshot also has `running` (the version), `platform`
   began that failed, `{name, icon, why}`, until the person has read it. A button is `{id, name, title, icon, badge,
   badgeColor, badgeTextColor, enabled, pinned}`, in the order the menu lists them; `popup`
   is the id of the extension whose popup is open, or `""`; `prompt` is an install or a
-  removal waiting for an answer, `{id, name, version, icon, permissions, remove}`, or
-  `null`.
+  removal waiting for an answer, `{id, name, version, icon, can, remove}`, or `null`. `can` is
+  what it could do, each `{words, sites}`, with `sites` only where the words leave some out.
 
 **The shell to Go**
 

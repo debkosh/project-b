@@ -1,6 +1,7 @@
 <script>
   import { allowExtension, answerExtensionPrompt, dismissExtensionPrompt, dismissRefused, manageExtensions, pinExtension, pressExtension, takeKeyboard } from '@/sdk/extensions.js';
   import { focusPage, shell } from '@/sdk/svelte.svelte.js';
+  import CanWords from '@/ui/CanWords.svelte';
 
   // The extensions, from extensions, the SDK's state.extensions: a button for each pinned
   // one, then Extensions, whose menu lists those that are on to open, pin or unpin, and
@@ -116,10 +117,12 @@
       <h2>{#if p.update}"{p.name}" asks for more{:else}{p.remove ? 'Remove' : 'Add'} "{p.name}"?{/if}</h2>
       {#if !p.remove}
         <p>Version {p.version}{p.update ? ' also wants:' : ''}</p>
-        {#if p.permissions?.length}
+        {#if p.can.length}
           <ul>
-            {#each p.permissions as permission (permission)}<li>{permission}</li>{/each}
+            {#each p.can as can (can.words)}<li><CanWords {can} /></li>{/each}
           </ul>
+        {:else}
+          <p>No special access</p>
         {/if}
       {/if}
       <div class="answers">
@@ -331,9 +334,15 @@
   ul {
     max-height: 160px;
     margin: 12px 0 0;
-    padding: 8px 12px 8px 28px;
+    padding: 4px 0;
+    list-style: none;
     overflow: auto;
     border: 1px solid var(--line);
+  }
+
+  li {
+    padding: 4px 12px;
+    overflow-wrap: anywhere;
   }
 
   .answers {

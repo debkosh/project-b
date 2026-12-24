@@ -1,6 +1,7 @@
 <script>
   import { answerExtensionPrompt, manageExtensions, pinExtension, pressExtension } from '@/sdk/extensions.js';
   import { shell } from '@/sdk/svelte.svelte.js';
+  import CanWords from '@/ui/CanWords.svelte';
   import Sheet from './Sheet.svelte';
 
   // The extensions, from the menu: a row each, which opens it, with its pin, then Manage
@@ -10,6 +11,8 @@
 
   function modal(dialog) {
     dialog.showModal();
+    // The safe answer first, not a line of sites that opens.
+    dialog.querySelector('.answers button').focus();
   }
 </script>
 
@@ -49,8 +52,10 @@
       <h2>{p.remove ? 'Remove' : 'Add'} "{p.name}"?</h2>
       {#if !p.remove}
         <p class="secondary">Version {p.version}</p>
-        {#if p.permissions?.length}
-          <ul>{#each p.permissions as permission (permission)}<li>{permission}</li>{/each}</ul>
+        {#if p.can.length}
+          <ul>{#each p.can as can (can.words)}<li><CanWords {can} /></li>{/each}</ul>
+        {:else}
+          <p class="secondary">No special access</p>
         {/if}
       {/if}
       <div class="answers">

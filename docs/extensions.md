@@ -211,8 +211,7 @@ An extension is installed from a store's own page, as in Chrome. The page calls
 
 1. "Add to Chrome" on the page calls `beginInstallWithManifest3` with the extension's id,
    manifest and icon. `//extensions` asks its embedder to show a prompt. Ours goes to Go, and
-   the shell shows it over the page, with the manifest's permission names as written,
-   and every site it reaches: those it names and those its scripts run in.
+   the shell shows it over the page, with what it can do in words ([below](#what-an-extension-can-do-in-words)).
 2. On yes the page calls `completeInstall`. `//extensions`' `WebstoreInstaller` downloads the
    package and hands it to `CrxInstaller`, which unpacks it in a sandboxed process, records it
    and loads it. The registry tells Go, which tells the shell.
@@ -351,6 +350,32 @@ flag in one folder rebuilds our own files and links again, under a minute, becau
   keyboard while it is up, and the page gets it back; closing that page closes it, as Escape does. A store page's Remove asks with the same
   dialog, as "Remove?".
 
+## What an extension can do, in words
+
+The question before an install or an update, and an extension's details in Settings, say what
+its permissions let it do, never their names. `Words` in `core/extensions/words.go` makes the
+lines; the words are ux's.
+
+- The widest is first, and each thing is said once: one that reads every page isn't also said to
+  see which are opened. An update's question says all that was added, covered or not, as it would
+  be empty otherwise.
+- Sites are every one it reaches, those its scripts run in too. Past three, two are named with how
+  many more, and the line opens to them all. One as wide as every address under .com says so.
+- A permission with no words is said as "Another permission: name".
+- These are left out on purpose: `activeTab`, `alarms`, `background`, `contextMenus`, `cookies`,
+  `declarativeContent`, `declarativeNetRequestWithHostAccess`, `devtools`, `dns`, `fontSettings`,
+  `gcm`, `identity`, `idle`, `offscreen`, `power`, `publicSuffix`, `runtime`, `scripting`,
+  `search`, `sidePanel`, `storage`, `system.cpu`, `system.display`, `system.memory`, `tts`,
+  `unlimitedStorage`, `userScripts` and `webRequest` with its two companions. They reach nothing
+  of the person's, or only what is on the sites already named. `cookies` is one of those: it
+  reads sign-ins on those sites alone, where whoever can change a page can act as the person
+  anyway. An update that adds only these asks nothing.
+- Tests hold every permission the engine knows to be in the words or in that list, and the
+  engine's own list of quiet ones to be the same.
+- Escape, or closing the page that asked, answers an install or a removal no. It answers an
+  update's question nothing: the extension stays off and its dot stays, since an Escape by habit
+  shouldn't quiet something the person hasn't read. Only Keep off takes the dot away.
+
 ## Tests
 
 The extension checks are part of two of the existing groups, unless `WITHOUT=extensions`.
@@ -480,7 +505,10 @@ Every check below was left out on purpose, to be discussed and then built or dro
 - A tab's address and title go to an extension that has the `tabs` permission or asks for any
   host at all. Chrome checks the host against each tab's address.
 - `activeTab` is never granted by a click on the button.
-- The install prompt shows raw permission names, not Chrome's warning sentences.
+- An extension can't ask for more while it runs: `chrome.permissions.request` answers an error,
+  as `GetNativeWindowForFunction` gives it no window. Before it gets one it must ask the person:
+  Chromium grants with no question whatever has no warning text, and ours has none for anything
+  (`ExtensionsClient::NoMessages`).
 - User-level host controls ("on click", "on specific sites") don't exist.
 
 ## Open for the owner
