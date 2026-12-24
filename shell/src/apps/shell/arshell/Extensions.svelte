@@ -1,6 +1,6 @@
 <script>
   import { allowExtension, answerExtensionPrompt, dismissExtensionPrompt, dismissPartly, dismissRefused, isTyping, manageExtensions, partlyDetails, pinExtension, pressExtension, takeKeyboard } from '@/sdk/extensions.js';
-  import { focusPage, shell } from '@/sdk/svelte.svelte.js';
+  import { focusPage, question, shell } from '@/sdk/svelte.svelte.js';
   import CanWords from '@/ui/CanWords.svelte';
   import Icon from './Icon.svelte';
 
@@ -126,7 +126,7 @@
   <!-- The cover makes the whole window the shell's while it asks, so no press reaches the
        page. -->
   <div class="pbx-cover" use:shell>
-    <dialog class="pbx-prompt" use:modal oncancel={cancel} aria-label={p.update ? `${p.name} asks for more` : `${p.remove ? 'Remove' : 'Add'} ${p.name}`}>
+    <dialog class="pbx-prompt" use:modal use:question={{ key: p.number }} oncancel={cancel} aria-label={p.update ? `${p.name} asks for more` : `${p.remove ? 'Remove' : 'Add'} ${p.name}`}>
       <h2>{#if p.update}"{p.name}" asks for more{:else}{p.remove ? 'Remove' : 'Add'} "{p.name}"?{/if}</h2>
       {#if !p.remove}
         <p>Version {p.version}{p.update ? ' also wants:' : ''}</p>
