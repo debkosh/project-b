@@ -139,7 +139,19 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
         }
         val shut = { s.removeView(shade) }
         shade.setOnClickListener { shut() }
-        menu.addView(sheetRow(context, palette, null, "Rename") { shut(); rename() })
+        val first = sheetRow(context, palette, null, "Rename") { shut(); rename() }
+        menu.addView(first)
+        // A layer over the sheet: a screen reader goes to its first row, and not behind it.
+        shade.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            private var over: Over? = null
+            override fun onViewAttachedToWindow(v: View) {
+                over = Over.of(v).also { it.opened(v) { first } }
+            }
+            override fun onViewDetachedFromWindow(v: View) {
+                over?.closed(v)
+                over = null
+            }
+        })
         menu.addView(label(context, 14f, palette.text).apply {
             text = "Colour"
             setPadding(dp(16), dp(12), dp(16), 0)

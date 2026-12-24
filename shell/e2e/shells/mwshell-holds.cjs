@@ -70,8 +70,11 @@ const H = 915;
     };
   });
   const sentOf = (t) => w.shell().evaluate((t) => window.sent.filter((m) => m.t === t), t);
+  const { controls: controlSelector } = await import('../../src/sdk/controls.js');
   // A picture of what shows, for the ux review and the README, in light and dark.
   const shot = async (what) => {
+    const unheard = await lib.unheard(w.shell(), controlSelector);
+    check(`all that is on top is there for a screen reader: ${what}`, unheard.length === 0, unheard.join(', '));
     for (const scheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: scheme });
       await lib.settle(page);

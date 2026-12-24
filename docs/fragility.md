@@ -2864,3 +2864,19 @@ the item's partition list before and after the update.
 - **Guard:** drive_android's talkback_questions reads what TalkBack speaks as a question opens, in
   both layouts, with no swipe. mwshell.cjs checks that a sheet has the keyboard, that nothing
   behind it can be reached, that Tab stays in it, and that what had the keyboard has it again.
+
+## A sheet's own menu hidden from TalkBack, 2026-12-25
+
+- **Seen:** on Android 14, in a test of closing a group. In web Mobile the group sheet's ⋮ opened its
+  menu on the screen, and neither TalkBack nor the test could find it.
+- **Cause:** the sheet is marked modal, and has the keyboard since "A sheet opened in silence".
+  Chromium shows a screen reader nothing outside a modal element that holds the keyboard, and the
+  menu is drawn beside the sheet, not in it.
+- **Seam:** shell layers: what is over a sheet has to be a layer too.
+- **Fix:** the menu is one, as the sheet is (ui/over.js): it has the keyboard on its first row while it
+  is up, and the sheet has it back after. The native layout's was reachable, but opened in
+  silence; it is a layer of `Over` too.
+- **Missed:** the sheets were listened to as they opened and closed. Nobody opened what they hold.
+- **Guard:** mwshell.cjs and mwshell-holds.cjs look at every screen they take a picture of: no control
+  on top may be inert, or outside the modal element that has the keyboard (`unheard`, lib.cjs).
+  drive_android's talkback_questions opens the menu and hears its first row.
