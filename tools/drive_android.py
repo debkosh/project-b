@@ -3961,6 +3961,14 @@ def talkback_questions():
             heard = talkback_says(lambda: tap(menu_at))
             shot("talkback-menu")
             check("native: the menu is heard as it opens", any("Menu" in t for t in heard), str(heard))
+            # The phone going dark draws the menu anew: TalkBack stays where it was in it, and
+            # hears that at most once more, never the page behind. The app's name is Android's
+            # own, said as the phone goes dark with no menu open too.
+            at = heard[-1:]
+            heard = talkback_says(lambda: adb("shell", "cmd", "uimode", "night", "yes"))
+            shot("talkback-menu-dark")
+            check("native: the menu drawn anew in dark isn't said as one opened again", [t for t in heard if t != "Project B"] in ([], at), "%s, was on %s" % (heard, at))
+            adb("shell", "cmd", "uimode", "night", "no")
             talkback(False)
             key(4)
         for shell, name in (("mkshell", "native"), ("mwshell", "web")):
@@ -3992,6 +4000,7 @@ def talkback_questions():
             key(4)
     finally:
         talkback(False)
+        adb("shell", "cmd", "uimode", "night", "no")
         prefs(was)
         use_shell("")
 
@@ -7093,7 +7102,8 @@ def completion_in(shell):
 
 def suggestions_repaint():
     """Dark mode turned off or on while native Mobile's suggestions, or the Tabs page's rows,
-    show: they are drawn again in the new colours. They kept the old ink on the new background."""
+    show: they are drawn again in the new colours. They kept the old ink on the new background.
+    A menu open meanwhile is drawn again too: it stayed light over a dark window."""
     d = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
 
     def tones(at):
@@ -7124,12 +7134,17 @@ def suggestions_repaint():
         launch()
         go(BASE + "/a")
         asked("/a")
-        for place in ("the suggestions", "the Tabs page's rows"):
+        for place in ("the suggestions", "the Tabs page's rows", "the open menu"):
             night(True)
             launch()
             if place == "the suggestions":
                 type_in_bar("page")
                 row = see("shell", label=lambda l: (l or "").startswith("page, "))
+            elif place == "the open menu":
+                press("Menu")
+                row = see("shell", label="Settings")
+                time.sleep(1)  # the sheet has slid up
+                row = see("shell", label="Settings")
             else:
                 press("Tabs")
                 tap(middle(until(tabs_page_field)))
@@ -7141,7 +7156,7 @@ def suggestions_repaint():
                 night(dark)
                 time.sleep(2)
                 check("%s, dark mode turned %s over them: the new colours" % (place, "on" if dark else "off"), reads(at, dark), tones(at))
-                shot("72-repaint-%s-%s" % ("tabs" if "Tabs" in place else "bar", "dark" if dark else "light"))
+                shot("72-repaint-%s-%s" % ("tabs" if "Tabs" in place else "menu" if "menu" in place else "bar", "dark" if dark else "light"))
     except TimeoutError:
         stopped_here("suggestions_repaint")
         raise
