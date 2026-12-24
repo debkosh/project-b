@@ -61,4 +61,31 @@ The system's own service may ask its maker or another provider, by the person's 
 Apple on a Mac, often Google on Android, on Linux whichever the distribution chose. That is general
 knowledge, not read in a source.
 
+## Approximate or precise, on Android
+
+Read in the same source on 2026-12-24, and not run. A site's plain request can be answered with
+approximate only, and content then keeps every precise position from it
+(`GeolocationImpl::OnLocationUpdate`).
+
+- **How the answer carries it.** `GRANTED` with a `GeolocationSetting`, its `approximate` allowed and
+  its `precise` not. Content's `kApproximateGeolocationPermission` does this. It is on by default on
+  Android and off elsewhere, where the code says it isn't ready. **With it on, a `GRANTED` without a
+  `GeolocationSetting` ends the app on a CHECK** (`GetPermissionLevel`), so `Permissions` has to give one
+  from the first day location is allowed on Android.
+- **It is each site's own**, as the answer is, and can change while a page watches:
+  `HandlePermissionResultChange` takes the new level at once, either way. Our `Permissions` tells no
+  subscriber of a change today, so that is ours to add, or the page has it at its next request.
+- **A site can ask for approximate only**, with `accuracyMode`, on by default on Android. It comes as
+  `GEOLOCATION_APPROXIMATE`.
+- **The catch: the position itself.** Chromium's provider on Android's own location service
+  (`LocationProviderAndroid`) can't make a coarse position while the app holds the precise permission:
+  it gives the site an error, "Cannot generate approximate location." So approximate would work until
+  the first site is given precise, and then fail for every other. Chromium's other provider, on Google
+  Play services, can, and we don't use it.
+- **The way round:** `ContentBrowserClient::OverrideSystemLocationProvider` lets us give a provider of
+  our own, on Android's location service, that makes the position coarse itself and says so in
+  `is_precise`. To try on a phone.
+- **Two sites at once:** while one site with approximate is being told, one with precise gets the
+  approximate position too, and approximate ones come at most every 15 minutes.
+
 The order, if it is offered: Mac, Android, Linux.
