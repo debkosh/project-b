@@ -173,7 +173,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `forward` | arshell, mkshell | yes | `drive_first_app.py` |
 | `goToHistory` | mkshell | **no** | `history_test.go`, `mwshell-holds.cjs`, `pbshell.cjs` |
 | `import` | ui | **no** | `import_spaces_test.go`, `imports_extensions_test.go`, `imports_test.go` |
-| `importFile` | ui | **no** | `imports_test.go` |
+| `importFile` | ui | **no** | `import_spaces_test.go`, `imports_test.go` |
 | `keepCookies` | page:settings | **no** | `quit_erasure_test.go` |
 | `layout` | mkshell, page:picker | **no** | `app_test.go`, `video_test.go`, `first-app.cjs` |
 | `listHistory` | mkshell | **no** | `history_test.go`, `mwshell-holds.cjs`, `pbshell.cjs` |
@@ -187,7 +187,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `muteTab` | mkshell | **no** | `video_test.go`, `sound-mark.cjs` |
 | `navigate` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `blocking_test.go`, `contextmenu_test.go`, `dialogs_test.go` and 34 more |
 | `newFolder` | page:bookmarks | **no** | `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs` |
-| `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `focus_test.go`, `fullscreen_test.go`, `pins_test.go` and 28 more |
+| `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `focus_test.go`, `fullscreen_test.go`, `pins_test.go` and 29 more |
 | `newTabsAt` | arshell, mnshell, pbshell | **no** | `app_test.go` |
 | `noticeAction` | mkshell | **no** | `blocking_test.go`, `https_first_test.go`, `report_page_test.go` |
 | `notificationsOffered` | mkshell, mwshell | **no** | `download_offer_test.go` |
