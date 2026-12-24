@@ -2740,6 +2740,21 @@ the item's partition list before and after the update.
 - **Guard:** drive_extensions.py's `extension_quit` part: an extension whose background never starts, a
   port opened to it, a cookie, and a quit that has to end cleanly and keep it.
 
+## A quit that crashed while it asked about an extension, 2026-12-24
+
+- **Seen:** a quit with "Add extension?" open over a store's page ended in a crash, exit -11, after
+  the tabs were saved. Found by a test that stopped at its question and closed the app; nobody has
+  reported it. As with the crash above, a cookie set in the last seconds can be lost.
+- **Cause:** the store page's function that asked waits for the answer, and marks its install in the
+  install tracker until it goes. `Extensions` freed the tracker as it ended, and the questions, with
+  the functions waiting on them, only after, as the last of its members. Each then reached for the
+  tracker. Chrome's tracker tells those using it that it is going; ours was only deleted.
+- **Seam:** as above: the order Chrome's own services end in, which ours has to keep by itself.
+- **Fix:** `Extensions` drops the questions first.
+- **Missed:** every test answers the question it asks for.
+- **Guard:** drive_extensions.py's `extension_quit` part quits with the question open, and has to
+  end cleanly.
+
 ## A workspace's dot was an empty ring in two places, 2026-12-24
 
 - **Seen:** at the foot of Curve's sidebar, the dots of the Spaces an import had brought with no

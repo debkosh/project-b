@@ -329,6 +329,8 @@ Extensions::Extensions(content::BrowserContext* browser_context)
 }
 
 Extensions::~Extensions() {
+  // First, a question nobody answered: what asked it holds on to the install tracker.
+  prompts_.clear();
   updates_.reset();
   popup_.reset();
   extensions::ExtensionRegistry::Get(browser_context_)->RemoveObserver(this);
