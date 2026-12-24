@@ -310,7 +310,7 @@ class Server(http.server.BaseHTTPRequestHandler):
                     self.wfile.flush()
                     time.sleep(0.5)
             except OSError:
-                pass  # Cancelled, or the app stopped.
+                BROKEN.add(path[6:])  # Cancelled, or the app stopped.
             return
         # A streamed video, core/streams' test streams (docs/video-streams.md): /stream/ as
         # they are, /slowstream/ with each piece held back until the driver lets them go
@@ -442,6 +442,9 @@ PAGES["/dialogs"] = ("<title>Dialogs</title><style>button{display:block;width:10
 
 # Passkeys (docs/passkeys.md): make saves one for ada, use signs in with whichever the person
 # chooses, and each tells the server how it ended.
+# The downloads under /slow/ whose app stopped reading before the end.
+BROKEN = set()
+
 PAGES["/passkey"] = ("<title>Passkey</title><style>button{display:block;width:100%;height:30vh;font-size:40px}</style>"
                      "<button id=m>make</button><button id=u>use</button><script>"
                      "const say = (what, p) => p.then((v) => v, (e) => 'refused ' + e.name).then((v) => fetch('/said?' + what + '=' + encodeURIComponent(v)));"
@@ -451,6 +454,8 @@ PAGES["/passkey"] = ("<title>Passkey</title><style>button{display:block;width:10
                      ".then((c) => 'made ' + c.response.getTransports().join() + ' ' + c.response.getPublicKeyAlgorithm() + ' ' + (c.response.getPublicKey() ? 'key' : 'nokey')));"
                      "u.onclick = () => say('use', navigator.credentials.get({publicKey: {challenge: new Uint8Array(16)}})"
                      ".then((c) => 'used ' + new TextDecoder().decode(c.response.userHandle)));</script>")
+
+PAGES["/passkey-one"] = PAGES["/passkey"].replace("<button id=u>", "<button id=u style=display:none>")
 
 
 # A sign-in (docs/password-autofill.md): an email and a password, big enough to tap, which
@@ -782,6 +787,16 @@ def finger(point, ms=150):
     that a finger missed nearly every time (docs/fragility.md, "A tap on a saved login's chip
     lost")."""
     adb("shell", "input", "swipe", str(point[0]), str(point[1]), str(point[0]), str(point[1]), str(ms))
+
+
+def quick_taps(point, seconds, first=None, then=""):
+    """Taps at a point one straight after another for some seconds, in one command on the phone,
+    after one at first if given, with then, more of its shell's words, at the end. Returns the
+    longest time between two in ms, and how many there were."""
+    one = "input tap %d %d; date +%%s%%N; "
+    out = adb("shell", (one % first if first else "") + "timeout %s sh -c 'while :; do %sdone'; " % (seconds, one % point) + then)
+    at = [int(t) for t in out.split()]
+    return max(((b - a) // 1000000 for a, b in zip(at, at[1:])), default=9999), len(at)
 
 
 def press(label):
@@ -4614,6 +4629,42 @@ def passkeys_on_the_phone():
     asked("/a")
 
 
+def passkey_wait():
+    """A passkey's step takes no press in its first half second, in both Mobile shells
+    (sdk/question.js, Wait.kt): taps where Save comes, one straight after another from the moment
+    the page asks, leave its question as it is, and a calm one then answers it."""
+    title = "Save a passkey for localhost in Project B?"
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        try:
+            launch()
+            go(BASE + "/passkey-one")
+            make = middle(see("page", text="make"))
+            tap(make)
+            save = middle(see_named("shell", "Save"))
+            key(4)
+            check(shell + ": Back refuses a passkey's question", asked("/said?make=" + urllib.parse.quote("refused NotAllowedError")), str(served))
+            time.sleep(1)
+            served.clear()
+            longest, count = quick_taps(save, 2, first=make)
+            time.sleep(1)
+            up, told = named("shell", title) is not None, named("shell", "Set a screen lock first") is not None
+            shot("passkey-wait-" + shell)
+            check(shell + ": taps where Save comes, one straight after another as it comes, leave a passkey's question as it is",
+                  up and not told and not [p for p in served if p.startswith("/said?make=")] and longest < 500 and count > 4,
+                  "%d taps, %d ms apart at most; still up %s, answered %s, %s" % (count, longest, up, told, served))
+            if up:
+                answer(see_named("shell", "Save"))
+                check(shell + ": and a calm one then answers it", until(lambda: named("shell", "Set a screen lock first"), 10) is not None)
+                answer(see_named("shell", "Close"))
+        except TimeoutError:
+            stopped_here("passkey_wait", "passkey-wait-" + shell)
+            raise
+        finally:
+            use_shell("")
+            adb("shell", "am", "force-stop", PACKAGE)
+
+
 def scans_a_code():
     """Scan QR code (docs/passkeys.md, A computer's QR code, scanned on Android), in both phone
     shells. The menu's row opens the scanner, which asks for the camera the first time. A code
@@ -7277,7 +7328,7 @@ def download_bar_swipe():
     short of half its height it follows the finger and comes back, still there; dragged
     sideways past a third of its width it is armed, and let go there it slides off and goes;
     dragged down past half its height, the same. A swipe puts the bar away, never the
-    download. The bar is said for 2 seconds, so each press comes at the place
+    download. A bar just come takes no press in its first half second. The bar is said for 2 seconds, so each press comes at the place
     it shows in, unseen; one missed gets a new download, five times at most."""
     files = lambda: adb("shell", "ls", "-1", "/sdcard/Download/").splitlines()
     d = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
@@ -7291,6 +7342,7 @@ def download_bar_swipe():
         nodes = list(view.iter("node")) if view is not None else []
         said = lambda n: "%s %s" % (n.get("text") or "", n.get("content-desc") or "")
         bar.saw = [said(n).strip() for n in nodes if said(n).strip()]
+        bar.cancel = next((middle(n) for n in nodes if said(n).strip() == "Cancel"), None)
         named = next((n for n in nodes if n.get("content-desc") == "Download"), None)
         return named if named is not None else next((n for n in nodes if "pb-swipe-" in said(n) and "/slow/" not in said(n)), None)
 
@@ -7382,6 +7434,7 @@ def download_bar_swipe():
             if was is None:
                 continue
             x, y = at
+            cancel = bar.cancel
             far = (was[3] - was[1]) / 2 + 30 * d
             for i in range(1, 7):
                 ev("MOVE", x, y + far * i / 6)
@@ -7389,6 +7442,28 @@ def download_bar_swipe():
             ev("UP", x, y + far)
             check(shell + ": dragged down past half its height and let go, it slides off and goes", until(lambda: bar() is None, 3) is not None)
             shot("70-download-bar-gone-" + shell)
+            if cancel is None:
+                check(shell + ": a running download's bar has Cancel", False, bar.saw)
+                continue
+            # Its first half second (sdk/question.js, Wait.kt): taps where Cancel comes, one
+            # straight after another, cancel nothing.
+            name = "pb-swipe-%s-early.bin" % shell
+            go(BASE + "/slow/" + name)
+            asked("/slow/" + name, 10)
+            longest, count = quick_taps(cancel, 1.5)
+            time.sleep(4)
+            check(shell + ": taps where Cancel comes, one straight after another as the bar comes, don't cancel its download",
+                  name not in BROKEN and longest < 500 and count > 3, "%d taps, %d ms apart at most" % (count, longest))
+            # The bar is up for 2 seconds: a calm tap has to come in what is left of them, so a
+            # late one gets a new download, three at most.
+            for attempt in range(3):
+                name = "pb-swipe-%s-calm-%d.bin" % (shell, attempt)
+                go(BASE + "/slow/" + name)
+                asked("/slow/" + name, 10)
+                quick_taps(cancel, 0.7, then="sleep 0.7; input tap %d %d" % cancel)
+                if until(lambda: name in BROKEN or None, 6):
+                    break
+            check(shell + ": and a calm one after them does", name in BROKEN, "%d downloads" % (attempt + 1))
         except TimeoutError:
             stopped_here("download_bar_swipe", "download-bar-" + shell)
             raise
@@ -8139,7 +8214,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, question_wait, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, question_wait, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
