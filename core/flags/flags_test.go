@@ -179,6 +179,42 @@ func TestAFlagOnByDefaultCanBeTurnedOff(t *testing.T) {
 	}
 }
 
+// In a Stable extensions are off until they are turned on, and stay on then; in a Dev and in
+// a build of our own they are on by default. A profile turned off in a Dev is off in a Stable.
+func TestExtensionsAreOffByDefaultInAStable(t *testing.T) {
+	was := slices.Clone(All)
+	defer func() { All = was }()
+	for _, c := range []struct {
+		version, saved string
+		on             bool
+	}{
+		{"", `{}`, true},
+		{"0.3.18-dev.202612241324", `{}`, true},
+		{"0.3.18-dev.202612241324", `{"extensions":""}`, false},
+		{"0.3.18", `{}`, false},
+		{"0.3.18", `{"extensions":""}`, false},
+		{"0.3.18", `{"extensions":"on"}`, true},
+	} {
+		All = slices.Clone(was)
+		ForVersion(c.version)
+		dir := t.TempDir()
+		os.WriteFile(filepath.Join(dir, "flags.json"), []byte(c.saved), 0o600)
+		if got, want := New(dir).IsOn(Extensions), c.on && builds[Extensions]; got != want {
+			t.Errorf("version %q with %s saved: on %v", c.version, c.saved, got)
+		}
+	}
+	if !builds[Extensions] {
+		return
+	}
+	All = slices.Clone(was)
+	ForVersion("0.3.18")
+	dir := t.TempDir()
+	New(dir).Set(Extensions, "on")
+	if m := New(dir); !m.IsOn(Extensions) || !slices.Contains(m.Switches(), "--pb-extensions") {
+		t.Errorf("turned on in a Stable, they are off at the next launch: %v", m.Switches())
+	}
+}
+
 func TestBuildFlagsNeedTheBuild(t *testing.T) {
 	dir := t.TempDir()
 	m := New(dir)

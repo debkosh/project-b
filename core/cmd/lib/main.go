@@ -107,6 +107,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"projectb/flags"
 	"projectb/translate"
 	"runtime"
 	"runtime/debug"
@@ -746,6 +747,7 @@ func PBInit(argc C.int, argv **C.char) **C.char {
 	if !claim(line.Value("root"), line.Value("profile"), line.Value("user-data-dir"), line.Has("picker"), line.Has(afterUpdate), instance.Start{URLs: line.Args(), App: line.Value("app")}) {
 		return nil
 	}
+	flags.ForVersion(appVersion())
 	out := line.With(contentSwitches()...)
 	list := (**C.char)(C.malloc(C.size_t(len(out)+1) * C.size_t(unsafe.Sizeof((*C.char)(nil)))))
 	slots := unsafe.Slice(list, len(out)+1)

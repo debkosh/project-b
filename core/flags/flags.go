@@ -162,6 +162,20 @@ func (f Flag) toSwitch(v string) string {
 	return "--" + f.Switch + "=" + v
 }
 
+// ForVersion sets the defaults for the app's version, "" for a build that isn't a release,
+// before any flags are read. Extensions are off by default in a Stable, on in a Dev and in our
+// own builds: a Stable turns them on once the most used ones have been tried on its very build.
+func ForVersion(version string) {
+	if version == "" || strings.Contains(version, "-dev.") {
+		return
+	}
+	for i := range All {
+		if All[i].ID == Extensions {
+			All[i].Default = ""
+		}
+	}
+}
+
 // builds is the build flags this build was made with, by id. A tagged file adds its own.
 var builds = map[string]bool{}
 

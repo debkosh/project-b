@@ -51,13 +51,12 @@ AD_URL = "https://ad.doubleclick.net/ddm/ad/pb"
 
 
 def new_profile(extensions=True):
-    """A new profile, with extensions on as it comes, or turned off as the settings page
-    saves that, and the app's own ad blocker off for the test page's site, as its panel turns it off, so what
+    """A new profile, with extensions on, which a Stable has off as it comes, or turned off,
+    as the settings page saves either, and the app's own ad blocker off for the test page's site, as its panel turns it off, so what
     blocks the ad host is the extension alone."""
     profile = tempfile.mkdtemp(prefix="pb-profile-")
-    if not extensions:
-        with open(os.path.join(profile, "flags.json"), "w") as f:
-            json.dump({"extensions": ""}, f)
+    with open(os.path.join(profile, "flags.json"), "w") as f:
+        json.dump({"extensions": "on" if extensions else ""}, f)
     with open(os.path.join(profile, "sites.json"), "w") as f:
         json.dump({PAGE.rstrip("/"): {"ads": "off"}}, f)
     return profile

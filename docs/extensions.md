@@ -1,7 +1,8 @@
 # Chrome extensions
 
-Project B runs Chrome's Manifest V3 extensions on the Mac. They are on unless the
-Extensions flag is turned off (Settings, Flags; [flags.md](flags.md)). Android's builds have none,
+Project B runs Chrome's Manifest V3 extensions on the Mac. They are on by
+default in a Dev and off in a Stable, and the Extensions flag turns them on or off in either
+(Settings, Flags; [flags.md](flags.md)). Android's builds have none,
 and nor do Linux's: `tools/build.sh linux` leaves them out unless `WITHOUT` says otherwise.
 
 > Sudipta, 2026-12-23: "Also we can switch chrome extension on by default they have been

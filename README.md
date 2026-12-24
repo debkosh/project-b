@@ -262,7 +262,7 @@ A test also runs alone, as the top of its file says: `python3 tools/drive_first_
 runs only the menus, keys and settings page.
 
 Chrome extensions are in every desktop build (`WITHOUT=extensions tools/build.sh` leaves them out)
-and on unless turned off in Settings, Flags: [docs/extensions.md](docs/extensions.md) and
+and on by default but in a Stable, by Settings, Flags: [docs/extensions.md](docs/extensions.md) and
 [docs/flags.md](docs/flags.md).
 
 ### The groups that need a person

@@ -38,7 +38,7 @@ The flags today:
 
 | Flag | Type | Becomes |
 |---|---|---|
-| Extensions, on by default | `boolean`, `build` | `--pb-extensions` |
+| Extensions, on by default but in a Stable | `boolean`, `build` | `--pb-extensions` |
 | Remote debugging port | `number`, 1024 to 65535 | `--remote-debugging-port=<port>` |
 | Chromium features | `strings` | `--enable-features=<list>` |
 | Show window regions | `boolean` | `--pb-show-regions` |
@@ -83,7 +83,8 @@ Android builds with `project_b_without = "extensions"`, and so does Linux unless
 ## The Extensions flag
 
 `ExtensionsOn()` (`engine/common/extensions_on.h`) is the build flag and the switch together.
-The flag is on by default, and Go alone knows that: on, it adds the switch, so the engine and its
+The flag is on by default in a Dev and in our own builds and off in a Stable (`flags.ForVersion`),
+and Go alone knows that: on, it adds the switch, so the engine and its
 child processes need no default of their own. Off, none of the extension code starts:
 
 - the browser uses the plain `ContentBrowserClient`, not `ExtensionsContentBrowserClient`, and
