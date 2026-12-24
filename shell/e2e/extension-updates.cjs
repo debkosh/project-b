@@ -113,6 +113,14 @@ const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { m
     await fire('more', '["bookmarks","downloads","clipboardRead","https://ask.example/*"]');
     is('one that asks for more while it runs asks over the window, with what it wants', (await until(() => more.isVisible())) && /It also wants to:/.test(await more.innerText()) && (await more.innerText()).includes('ask.example') && !(await more.innerText()).includes('Version'), await more.innerText());
     is("Don't allow has the focus, and shows it", await ringed("Don't allow", more));
+    if (shell !== 'mnshell') {
+      const sits = await more.evaluate((d) => {
+        const h = d.querySelector('h2'), i = h.previousElementSibling || h.parentElement.previousElementSibling;
+        const [r, t] = [i, h].map((e) => e.getBoundingClientRect());
+        return i.tagName === 'IMG' && i.naturalWidth > 0 && r.width === 32 && r.height === 32 && r.right < t.left && Math.abs(r.top + r.height / 2 - t.top - t.height / 2) < 2 ? 'beside' : `${i.outerHTML.slice(0, 80)} ${JSON.stringify([r, t])}`;
+      });
+      is("its icon is beside the words, so it's plain who asks", sits === 'beside', sits);
+    }
     await pictures('more');
     await fire('more', '["tabs"]');
     is('a second question doesn\'t take its place', !(await more.innerText()).includes('See the pages you open') && (await more.innerText()).includes('ask.example'));
