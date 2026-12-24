@@ -259,6 +259,12 @@ void ContentBrowserClient::WillCreateURLLoaderFactory(
   blocker::WillCreateURLLoaderFactory(type, navigation_id, factory_builder);
 }
 
+bool ContentBrowserClient::IsClipboardPasteAllowed(
+    content::RenderFrameHost* frame) {
+  return content::WebContents::FromRenderFrameHost(frame)
+      ->HasRecentInteraction();
+}
+
 void ContentBrowserClient::RenderProcessWillLaunch(
     content::RenderProcessHost* host) {
   blocker::RendererLaunching(host);

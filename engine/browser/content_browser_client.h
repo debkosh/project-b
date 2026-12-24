@@ -38,6 +38,10 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
       mojo::BinderMapWithContext<const content::ServiceWorkerVersionBaseInfo&>* map)
       override;
 
+  // The browser asks, too, whether a page may read the clipboard: just after the person did
+  // something in its tab, a paste included. What extensions may is added in the class below.
+  bool IsClipboardPasteAllowed(content::RenderFrameHost* frame) override;
+
   // A renderer learns the blocked hosts on its command line, and refuses them itself.
   void RenderProcessWillLaunch(content::RenderProcessHost* host) override;
   void ExposeInterfacesToRenderer(
@@ -307,6 +311,7 @@ class ExtensionsContentBrowserClient : public ContentBrowserClient {
       const url::Origin& origin,
       content::BrowserContext* browser_context) override;
   bool IsClipboardAllowedForServiceWorker(const url::Origin& origin) override;
+  bool IsClipboardPasteAllowed(content::RenderFrameHost* frame) override;
 };
 #endif
 
