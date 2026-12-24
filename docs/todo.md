@@ -151,6 +151,15 @@ Take an item off when it lands or is dropped.
 
 ## Small fixes
 
+- **On a Mac, the first press on a window behind another app's only brings it forward.** TextEdit's
+  own question takes that press (macOS VM, 2026-12-25); ours, and all a shell draws, needs a second.
+  Chromium asks the embedder: `acceptsMouseEventsOption` of the view's delegate. UX decided on
+  2026-12-25: all the shell draws takes that press, as Chrome's own tabs and toolbar do, and web
+  pages stay as they are. With a question showing in the window, a page's own dialog included, the
+  first press anywhere in it only brings it forward. A question in a tab that isn't shown or in
+  another window doesn't count; in split view, one in either half does. A menu, a download's bar,
+  the update card and a certificate or dangerous-site page are no questions.
+
 - **Native Mobile: keys go to the page while a sheet is open.** On a phone with a keyboard,
   letters typed as a question opens reach the page behind it, and nobody has tried whether Tab
   stays inside a native sheet. Web Mobile's sheets keep both (mwshell.cjs,

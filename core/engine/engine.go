@@ -325,6 +325,9 @@ type Engine interface {
 	// half a second for a page that hangs, which then counts as having nothing. None comes
 	// for a tab that closes first, or one still at its own "Leave site?".
 	AskUnsaved(tab TabID) bool
+	// RefuseQuit tells a logout, a restart or a shutdown that QuitAsked told of that the
+	// person stays, which stops it. With none waiting it does nothing.
+	RefuseQuit()
 	LoadURL(tab TabID, url string)
 	// LoadURLFromApp is LoadURL for a link another app sent. On Android a page it loads may
 	// hand on to another app as it loads, within 15 seconds, as Chrome lets a page an intent
@@ -694,9 +697,10 @@ type Listener interface {
 	WindowClosed(w WindowID)
 	// WindowCloseAsked says the person pressed a window's own close button, and QuitAsked
 	// that the OS asked for a quit, as the Dock's Quit does. The engine has done nothing: the
-	// app closes the window, or quits, once it may.
+	// app closes the window, or quits, once it may. systemEnds is a Mac's logout, restart or
+	// shutdown, which waits, 45 seconds, for the app to end or for RefuseQuit.
 	WindowCloseAsked(w WindowID)
-	QuitAsked()
+	QuitAsked(systemEnds bool)
 	// WindowFocused says a window became the one in front, the one keys go to.
 	WindowFocused(w WindowID)
 

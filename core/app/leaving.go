@@ -15,6 +15,7 @@ import (
 	"projectb/shells"
 	"projectb/sites"
 	"projectb/tabs"
+	"projectb/timeline"
 )
 
 // Closing many pages at once, and quitting (docs/leave-site.md). Each page about to go is
@@ -25,6 +26,11 @@ import (
 // leaveLimit is how long every page together has to answer. Content gives a page that hangs
 // half a second; this is for whatever else could keep an answer from coming.
 const leaveLimit = 2 * time.Second
+
+// systemLimit is how long a logout is held for the person's answer. macOS waits 45 seconds
+// for an app, then offers to force it to quit, unsaved work and all; told no before that, it
+// says what stopped it and offers to try again.
+const systemLimit = 40 * time.Second
 
 // leaveNamed is how many pages, and how many downloads, the question names.
 const leaveNamed = 3
@@ -69,6 +75,9 @@ type leave struct {
 	// quits: the app ends, and its downloads with it. always: the person is asked even with
 	// nothing to lose, as a phone asks before it closes a group.
 	quits, always bool
+	// systemEnds is a logout, a restart or a shutdown: a download alone is no reason to hold
+	// it up, and staying refuses it.
+	systemEnds bool
 	// others asks the profiles' other copies, which a relaunch for an update ends too.
 	others func() []relaunch.Loss
 	do     func()
@@ -166,10 +175,17 @@ func (q *leavings) answered(tab engine.TabID, unsaved bool) {
 }
 
 // ask runs l.do, at once or once its pages have answered and the person has, or never. An
-// action asked for while another waits does nothing: that one's question is up.
+// action asked for while another waits does nothing: that one's question is up. Only a logout
+// takes its place.
 func (q *leavings) ask(l leave) {
 	if q.now != nil {
-		return
+		if !l.systemEnds {
+			return
+		}
+		// A logout asks afresh: what the question up now was about waits for nothing more.
+		w := q.now.window
+		q.end()
+		q.send(w)
 	}
 	q.now = &l
 	q.probe(l.tabs, l.others, func(lost loss) {
@@ -183,10 +199,20 @@ func (q *leavings) ask(l leave) {
 func (q *leavings) settle(lost loss) {
 	l := q.now
 	lists := q.lists(l.tabs, lost, l.quits)
-	if len(lists) == 0 && !l.always {
+	if !l.always && (len(lists) == 0 || l.systemEnds && len(lost.unsaved) == 0) {
 		q.end()
 		l.do()
 		return
+	}
+	if l.systemEnds {
+		// The question stays up, and its other answer still quits.
+		time.AfterFunc(systemLimit, func() {
+			q.e.Post(func() {
+				if q.now == l {
+					q.refuse()
+				}
+			})
+		})
 	}
 	q.asks++
 	q.loss = lost
@@ -300,6 +326,9 @@ func (q *leavings) answer(id int, leave bool) {
 		l.do()
 		return
 	}
+	if l.systemEnds {
+		q.refuse()
+	}
 	if l.always {
 		return
 	}
@@ -319,9 +348,18 @@ func (q *leavings) up(w engine.WindowID) bool {
 	return q.now != nil && q.now.window == w && q.question != nil
 }
 
+// refuse tells macOS no: it stays logged in, and names the app as the reason.
+func (q *leavings) refuse() {
+	timeline.Infof("app: the logout, restart or shutdown is refused")
+	q.e.RefuseQuit()
+}
+
 // windowGone drops the action whose question that window showed.
 func (q *leavings) windowGone(w engine.WindowID) {
 	if q.now != nil && q.now.window == w {
+		if q.now.systemEnds {
+			q.refuse()
+		}
 		q.end()
 	}
 }
@@ -382,11 +420,15 @@ func (a *App) CloseWindow(w engine.WindowID) {
 
 // leaveApp is a quit of the person's, or a relaunch: every page is asked, and do ends the app.
 func (a *App) leaveApp(title, answer string, others func() []relaunch.Loss, do func()) {
+	a.leaveAll(leave{others: others, title: title, leave: answer, do: do})
+}
+
+func (a *App) leaveAll(l leave) {
 	if len(a.Tabs.Windows()) == 0 {
-		do()
+		l.do()
 		return
 	}
-	l := leave{others: others, title: title, stay: "Stay", leave: answer, window: a.Tabs.Front(), quits: true, do: do}
+	l.stay, l.window, l.quits = "Stay", a.Tabs.Front(), true
 	for _, w := range a.Tabs.Windows() {
 		l.tabs = append(l.tabs, a.Tabs.IDsIn(w)...)
 	}
@@ -485,4 +527,11 @@ func (a *App) UnsavedAnswered(tab engine.TabID, unsaved bool) { a.leavings.answe
 
 // WindowCloseAsked is the window's own close button, and QuitAsked the OS's, as the Dock's Quit.
 func (a *App) WindowCloseAsked(w engine.WindowID) { a.CloseWindow(w) }
-func (a *App) QuitAsked()                         { a.askQuit() }
+func (a *App) QuitAsked(systemEnds bool) {
+	if systemEnds {
+		timeline.Infof("app: asked to quit for a logout, a restart or a shutdown")
+	} else {
+		timeline.Infof("app: asked to quit by the OS")
+	}
+	a.leaveAll(leave{title: "Quit Project B?", leave: "Quit", systemEnds: systemEnds, do: a.quit})
+}

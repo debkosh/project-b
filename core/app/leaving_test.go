@@ -70,7 +70,7 @@ func names(q map[string]any, list int) (out []string) {
 func TestNothingToLoseQuitsAtOnce(t *testing.T) {
 	for name, quit := range map[string]func(r leaveRig){
 		"Cmd+Q":            func(r leaveRig) { r.shell(`{"t":"run","text":"app.quit"}`) },
-		"the Dock":         func(r leaveRig) { r.e.Post(func() { r.a.QuitAsked() }) },
+		"the Dock":         func(r leaveRig) { r.e.Post(func() { r.a.QuitAsked(false) }) },
 		"the close button": func(r leaveRig) { r.e.Post(func() { r.a.WindowCloseAsked(1) }) },
 		"the shell's own":  func(r leaveRig) { r.shell(`{"t":"window","text":"close"}`) },
 		"Close Window":     func(r leaveRig) { r.shell(`{"t":"run","text":"window.close"}`) },
@@ -92,7 +92,7 @@ func TestNothingToLoseQuitsAtOnce(t *testing.T) {
 func TestUnsavedPagesAskOnceBeforeAQuit(t *testing.T) {
 	for name, quit := range map[string]func(r leaveRig){
 		"Cmd+Q":            func(r leaveRig) { r.shell(`{"t":"run","text":"app.quit"}`) },
-		"the Dock":         func(r leaveRig) { r.e.Post(func() { r.a.QuitAsked() }) },
+		"the Dock":         func(r leaveRig) { r.e.Post(func() { r.a.QuitAsked(false) }) },
 		"the close button": func(r leaveRig) { r.e.Post(func() { r.a.WindowCloseAsked(1) }) },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -274,6 +274,61 @@ func TestADownloadIsAskedAboutAtAQuit(t *testing.T) {
 	}
 }
 
+// A Mac's logout asks about unsaved pages, naming the downloads too, and never about a
+// download alone. Stay refuses the logout and Quit doesn't. With a question up already, the
+// logout's takes its place.
+func TestALogoutAsksAboutUnsavedPagesOnly(t *testing.T) {
+	logout := func(r leaveRig) { r.e.Post(func() { r.a.QuitAsked(true) }) }
+	download := func(r leaveRig) {
+		r.e.Fire(1, 0, "downloadsStall", "")
+		r.e.Fire(1, 0, "download", "https://p1.test/big.zip")
+		r.e.Settle()
+	}
+	r := leaveRig{start(t, t.TempDir())}
+	r.open(1)
+	download(r)
+	logout(r)
+	r.e.Settle()
+	if !r.e.Quit() || r.e.Refused() != 0 {
+		t.Fatalf("a download alone: quit %v, refused %d", r.e.Quit(), r.e.Refused())
+	}
+
+	r = leaveRig{start(t, t.TempDir())}
+	ids := r.open(1)
+	r.unsaved("yes", ids[0])
+	download(r)
+	logout(r)
+	q := r.question()
+	if len(q["lists"].([]any)) != 2 {
+		t.Fatalf("the question: %v", q)
+	}
+	if r.e.Refused() != 0 {
+		t.Fatal("refused before the answer")
+	}
+	r.answer(q, false)
+	if r.e.Quit() || r.e.Refused() != 1 {
+		t.Fatalf("after Stay: quit %v, refused %d", r.e.Quit(), r.e.Refused())
+	}
+	// Cmd+Q's question is up as the logout comes.
+	r.shell(`{"t":"run","text":"app.quit"}`)
+	r.answer(r.question(), false)
+	r.shell(`{"t":"run","text":"app.quit"}`)
+	old := r.question()
+	logout(r)
+	q = r.question()
+	if q["id"] == old["id"] || r.e.Refused() != 1 {
+		t.Fatalf("with a question up: %v after %v, refused %d", q["id"], old["id"], r.e.Refused())
+	}
+	r.answer(old, true)
+	if r.e.Quit() {
+		t.Fatal("the answer to the question before quit the app")
+	}
+	r.answer(q, true)
+	if !r.e.Quit() || r.e.Refused() != 1 {
+		t.Fatalf("after Quit: quit %v, refused %d", r.e.Quit(), r.e.Refused())
+	}
+}
+
 // One that finished has nothing to stop.
 func TestAFinishedDownloadIsNotAskedAbout(t *testing.T) {
 	r := leaveRig{start(t, t.TempDir())}
@@ -340,7 +395,7 @@ func TestALinkFromOutsideLeavesTheKeyboardToTheQuestion(t *testing.T) {
 	defer r.stop()
 	ids := r.open(1)
 	r.unsaved("yes", ids[0])
-	r.on(func() { r.a.QuitAsked() })
+	r.on(func() { r.a.QuitAsked(false) })
 	q := r.question()
 	r.on(func() { r.a.Handover([]string{"https://outside.test/"}) })
 	r.waitForTab(func(t map[string]any) bool { return t["url"] == "https://outside.test/" && t["loading"] == false })

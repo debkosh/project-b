@@ -4,8 +4,10 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/check_op.h"
+#include "base/functional/bind.h"
 #include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
@@ -38,8 +40,10 @@
 
 namespace {
 
-// The quit that comes is a logout's, a restart's or a shutdown's.
-bool g_system_ends = false;
+// A logout, a restart or a shutdown that waits for this app to answer. kYes is while AppKit
+// hears that the app is ending.
+enum class SystemQuit { kNone, kWaits, kYes };
+SystemQuit g_system_quit = SystemQuit::kNone;
 // PBAppDelegate heard of the quit that comes.
 bool g_delegate_asked = false;
 
@@ -54,9 +58,12 @@ bool g_delegate_asked = false;
 // A quit from outside the app, the Dock's Quit, logout, restart, shutdown or an
 // AppleScript quit, comes here as -terminate:. AppKit's own would call exit() from
 // inside the run loop, so Go never stops: the crash marker stays and the next start
-// says the app crashed. The Dock's and a script's quit goes to Go instead, as Cmd+Q does.
-// Logout, restart and shutdown quit at once: PBAppDelegate, asked first, knows them.
+// says the app crashed. It goes to Go instead, as Cmd+Q does. A logout, a restart or a
+// shutdown has asked PBAppDelegate first, and comes here only once Go is ending the app.
 - (void)terminate:(id)sender {
+  if (g_system_quit == SystemQuit::kYes) {
+    return;
+  }
   project_b::Engine* engine = project_b::Engine::Get();
   if (!engine) {
     [super terminate:sender];
@@ -68,11 +75,9 @@ bool g_delegate_asked = false;
                   "like the Dock's Quit";
   }
   g_delegate_asked = false;
-  if (g_system_ends) {
-    engine->Quit();
-    return;
-  }
-  project_b::hooks::Fire(PB_EVENT_QUIT_ASKED, project_b::hooks::Args());
+  project_b::hooks::Args args;
+  args.Int(0);
+  project_b::hooks::Fire(PB_EVENT_QUIT_ASKED, args);
 }
 
 - (BOOL)isHandlingSendEvent {
@@ -124,7 +129,8 @@ bool g_delegate_asked = false;
 @end
 
 // Logout, restart and shutdown say so in the quit event's reason, which only this sees: by
-// -terminate: AppKit has taken the event, and none is current.
+// -terminate: AppKit has taken the event, and none is current. They wait, with the app
+// running as ever, until Go refuses or the app ends.
 @interface PBAppDelegate : NSObject <NSApplicationDelegate>
 @end
 
@@ -132,11 +138,26 @@ bool g_delegate_asked = false;
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:
     (NSApplication*)sender {
+  if (!project_b::Engine::Get()) {
+    return NSTerminateNow;
+  }
   NSAppleEventDescriptor* event =
       [NSAppleEventManager sharedAppleEventManager].currentAppleEvent;
-  g_delegate_asked = true;
-  g_system_ends = [event attributeDescriptorForKeyword:kAEQuitReason] != nil;
-  return NSTerminateNow;
+  if (![event attributeDescriptorForKeyword:kAEQuitReason]) {
+    g_delegate_asked = true;
+    // Another quit while one waits has nothing to add: the question is up.
+    return g_system_quit == SystemQuit::kNone ? NSTerminateNow
+                                              : NSTerminateCancel;
+  }
+  g_system_quit = SystemQuit::kWaits;
+  // On a later turn, as Go may answer at once, and AppKit takes an answer only after this.
+  content::GetUIThreadTaskRunner({})->PostTask(
+      FROM_HERE, base::BindOnce([] {
+        project_b::hooks::Args args;
+        args.Int(1);
+        project_b::hooks::Fire(PB_EVENT_QUIT_ASKED, args);
+      }));
+  return NSTerminateLater;
 }
 
 @end
@@ -168,6 +189,13 @@ bool g_delegate_asked = false;
 @end
 
 namespace project_b {
+
+void RefuseSystemQuit() {
+  if (g_system_quit == SystemQuit::kWaits) {
+    g_system_quit = SystemQuit::kNone;
+    [NSApp replyToApplicationShouldTerminate:NO];
+  }
+}
 
 namespace {
 
@@ -366,6 +394,12 @@ void InitMacApp() {
 
 void QuitOnceLaunched(base::OnceClosure quit) {
   if (g_launched) {
+    // A logout goes on once the app has ended, and AppKit doesn't let its loop end while it
+    // waits for the answer.
+    if (g_system_quit == SystemQuit::kWaits) {
+      g_system_quit = SystemQuit::kYes;
+      [NSApp replyToApplicationShouldTerminate:YES];
+    }
     std::move(quit).Run();
     return;
   }
