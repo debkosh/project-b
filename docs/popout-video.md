@@ -167,6 +167,14 @@ How it fits together:
 - **The browser's own activity becomes the small window** (`FloatingVideo.java`): Android lets an
   app that is being left open no other. The page keeps its size underneath, and the video lies
   where it was in the page until Android has shrunk the window, then over all of it.
+- **From Android 12 the system starts the window itself** (`setAutoEnterEnabled`), from the place
+  and shape it was last told. Asked only as the app goes, it had by then begun to shrink the whole
+  page into our icon, and the video's window faded in after it (Android 17, 2026-12-24). It tells
+  us the app is small once it is, so ours starts at the pause that comes first.
+- **On the way back** our video stays over its place while the window grows and the page fades from
+  its own black "Playing in picture-in-picture" box, under a second in all.
+- **The app's surface is drawn at the small window's size** then (`shrinkSurface`): on Android 10
+  a strip of the page showed past the window's right and lower edges.
 - **What opens on top of our own task** isn't leaving: that is how the share sheet and a permission
   question are told from another app.
 
