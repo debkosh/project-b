@@ -108,6 +108,9 @@ type Prefs struct {
 	// anything, whatever a site's own switch says, and the site panel has no switch.
 	// docs/site-features.md.
 	BlockAds bool `json:"blockAds"`
+	// FloatVideo: a video playing with sound floats in a small window when the person leaves
+	// its tab (docs/popout-video.md).
+	FloatVideo bool `json:"floatVideo"`
 	// WarnDangerous is Safe Browsing: a site the dangerous sites' lists name is refused, with
 	// a warning, before it opens; off, nothing is asked and those lists aren't downloaded.
 	// BlockLists is the block lists the person turned on or off, by id, only where that
@@ -164,7 +167,7 @@ type Prefs struct {
 // Defaults are the settings before the user changes any.
 func Defaults() Prefs {
 	return Prefs{TabLayout: TabsVertical, FrameColor: tones.Brand, Theme: ThemeSystem, Shell: shells.Default(), PhoneShell: shells.DefaultPhone(), AddressBarPosition: AddressBottom, Density: DensityCompact, SwitcherView: SwitcherList, SearchEngine: search.Default, Start: StartContinue,
-		BookmarksNewTab: true, BookmarksCommandBox: true, BlockAds: true, WarnDangerous: true, BlockLists: map[string]bool{}, KeepCookies: []string{},
+		BookmarksNewTab: true, BookmarksCommandBox: true, BlockAds: true, FloatVideo: true, WarnDangerous: true, BlockLists: map[string]bool{}, KeepCookies: []string{},
 		SecureDNS: securedns.Off, DNSProvider: securedns.Default, WarnHTTP: true, NameDownloads: NamesAuto,
 		TranslateOffer: true, TranslateRead: []string{}, TranslateAlways: []string{}, TranslateNever: []string{}}
 }
@@ -563,6 +566,9 @@ func (m *Manager) SecureDNSTemplate() string {
 	return securedns.Template(m.prefs.DNSProvider, m.prefs.DNSCustom)
 }
 
+// SetFloatVideo sets whether a video floats when the person leaves its tab.
+func (m *Manager) SetFloatVideo(on bool) { m.setSwitch(&m.prefs.FloatVideo, on) }
+
 // SetBlockAds turns the ad blocker on or off on every site.
 func (m *Manager) SetBlockAds(on bool) { m.setSwitch(&m.prefs.BlockAds, on) }
 
@@ -779,6 +785,10 @@ func (m *Manager) Set(name, value string) bool {
 		if value == "true" || value == "false" {
 			m.SetBlockAds(value == "true")
 		}
+	case "floatVideo":
+		if value == "true" || value == "false" {
+			m.SetFloatVideo(value == "true")
+		}
 	case "warnDangerous":
 		if value == "true" || value == "false" {
 			m.SetWarnDangerous(value == "true")
@@ -857,6 +867,7 @@ func (m *Manager) Apply(values json.RawMessage) error {
 	m.SetBookmarks("bar", p.BookmarksBar)
 	m.SetBookmarksBarFolder(p.BookmarksBarFolder)
 	m.SetBlockAds(p.BlockAds)
+	m.SetFloatVideo(p.FloatVideo)
 	m.SetWarnDangerous(p.WarnDangerous)
 	m.SetBlockLists(p.BlockLists)
 	m.SetAskWhereToSave(p.AskWhereToSave)
