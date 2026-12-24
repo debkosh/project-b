@@ -1,5 +1,5 @@
 // The welcome's copy of what Go keeps (docs/onboarding.md): the prefs its steps set, the
-// tones of the frame colour, and whether it has its window to itself. Each choice is sent
+// tones of the accent, and whether it has its window to itself. Each choice is sent
 // to Go as it is made and comes back as a change, so the page, its window and the picture
 // of the browser take it together.
 

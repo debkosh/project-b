@@ -396,12 +396,12 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 		m.sendAll(map[string]any{"t": "crashLog", "crashLog": "", "crashReport": ""})
 	case "siteTiles":
 		// A native shell's letter tiles, the web shells' colours (tones.SiteTilesOf), for
-		// the frame's palette light or dark (On).
+		// the palette light or dark (On).
 		tiles := map[string]tones.SiteTiles{}
 		for _, h := range c.Hosts {
-			tiles[h] = tones.SiteTilesOf(m.window.Color(), c.On, h)
+			tiles[h] = tones.SiteTilesOf(c.On, h)
 		}
-		m.send(w, map[string]any{"t": "siteTiles", "dark": c.On, "frame": m.window.Color(), "tiles": tiles})
+		m.send(w, map[string]any{"t": "siteTiles", "dark": c.On, "tiles": tiles})
 	case "suggest":
 		m.suggest.Query(w, c.Text, c.Kinds, c.Rows, func(items []suggest.Row) {
 			m.send(w, map[string]any{"t": "suggestions", "id": c.ID, "items": items})

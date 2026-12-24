@@ -286,7 +286,7 @@
 
   /* On the Tabs page New tab is the thing to do: filled with the accent. */
   .new .filled {
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--on-accent);
   }
 
@@ -359,8 +359,8 @@
 
   /* Pressed while the Tabs page is open: the accent, the number on it. */
   .count.on span {
-    border-color: var(--accent);
-    background: var(--accent);
+    border-color: var(--accent-fill);
+    background: var(--accent-fill);
     color: var(--on-accent);
   }
   /* The pill's content, which a swipe sideways moves, and the next tab's name coming in. */
@@ -466,7 +466,7 @@
   }
 
   .chip.armed {
-    background: var(--accent);
+    background: var(--accent-fill);
   }
 
   .chip.armed i,
@@ -475,7 +475,7 @@
   }
 
   .chip.spinning {
-    background: var(--accent);
+    background: var(--accent-fill);
   }
 
   .chip.spinning i {

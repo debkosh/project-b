@@ -258,7 +258,7 @@
     padding: 0 4px;
     box-sizing: border-box;
     border-radius: calc(8rem / 16);
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--on-accent);
     font-size: calc(10rem / 16);
     line-height: calc(16rem / 16);

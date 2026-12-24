@@ -555,7 +555,7 @@
   "id": "settings.appearance",
   "kind": "page",
   "name": "Settings: Appearance",
-  "when": "Someone opens Appearance: theme, frame colour, tab layout or address bar, shell, menu bar.",
+  "when": "Someone opens Appearance: theme, accent colour, tab layout or address bar, shell, menu bar.",
   "doc": "docs/settings.md#sections",
   "covers": [],
   "steps": [

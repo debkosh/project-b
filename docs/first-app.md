@@ -167,20 +167,15 @@ Settings are part of the shell, not a page. The toolbar's gear opens a panel the
 draws over the page's top-right corner, under the gear, in either layout; the gear again,
 Escape or its close button closes it, and there is only ever one. Like any shell component
 it marks itself `v-shell`, so its rectangle is a shell region and clicks inside it never
-reach the page. It shows the tab layout, the frame colour, the running version with Check
+reach the page. It shows the tab layout, the accent colour, the running version with Check
 for updates, and the automatic updates switch. Go owns all of it: the snapshot carries it,
 the panel sends the user's changes, and Go says when they change.
 
-The frame colour is a pref, `frameColor`, by default none: `""`, `tones.None`, as the owner
-wants no colour chosen for the user (docs/onboarding.md). None paints a light grey frame, or
-a dark grey in dark, with ink for the accent. The panel offers None first, then the frames of
-the reference design's modes (teal, Work's blue, Kids' amber, Open Season's red, Incognito's
-slate), and a colour input for any other. The window manager paints the window's frame with
-it through the next `SetWindowLayout`, which carries the colour for light and the one for
-dark (they differ only for None, and the window paints whichever its appearance is), and
-tells the shell, so both change together. With none picked the Dock icon has no dot. Go derives the shell's other tones from it
-(`core/tones`, sent with the colour): the bar and surfaces toward white, the icons' ink toward black, the accent's soft
-fills the colour itself, faint.
+The accent is a pref, `frameColor`, and starts as Sky, `tones.Brand`. The panel offers None
+first, then the presets (`shell/src/ui/colours.js`), and a colour input for any other. The
+window's own frame is our grey for light or dark whatever is picked, and Go makes the accent's
+tones (`core/tones`) and sends them with it ([design-system.md](design-system.md#colour)). With
+none picked the Dock icon has no dot.
 
 ## One copy per profile
 

@@ -21,7 +21,7 @@
     flex-direction: column;
     flex: none;
     width: 220px;
-    background: var(--tabbar);
+    background: var(--frame);
     border-right: 1px solid var(--line);
   }
 
