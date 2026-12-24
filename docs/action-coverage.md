@@ -21,12 +21,12 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `app.quit` Quit Project B | menu bar | **no** | `menu_test.go`, `barmenu_test.go`, `commands_test.go`, `shellmenu_test.go` and 2 more |
 | `app.settings` Settings… | menu bar, arshell, fxshell, mnshell, mwshell, pbshell, tmshell, mkshell | yes | `app_test.go`, `appwindow_test.go`, `menu_test.go`, `no_window_test.go` and 24 more |
 | `app.showAll` Show All | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | exempt: macOS's own: AppKit shows the hidden apps |
-| `arshell.commandBar` Open Command Bar | menu bar, keys (arshell), arshell | yes | `app_test.go`, `settings.cjs`, `arshell.cjs`, `drive_first_app.py` |
+| `arshell.commandBar` Open Command Bar | menu bar, keys (arshell), arshell, page:welcome | yes | `app_test.go`, `settings.cjs`, `arshell.cjs`, `drive_first_app.py` |
 | `arshell.copyAddress` Copy Address | menu bar, keys (arshell, chrome, firefox, project-b), arshell | yes | `arshell.cjs`, `check_clipboard.py`, `drive_first_app.py` |
 | `arshell.favorite` Add to Favorites | menu bar, arshell | yes | `arshell.cjs`, `drive_first_app.py` |
 | `arshell.newSpace` New Space… | menu bar, arshell | yes | `drive_first_app.py` |
 | `arshell.sidebar` Show or Hide Sidebar | menu bar, keys (arshell, chrome, firefox, project-b), arshell | **no** | `commands_test.go`, `arshell.cjs` |
-| `arshell.space1` Space 1 | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `app_test.go`, `arshell.cjs`, `drive_first_app.py` |
+| `arshell.space1` Space 1 | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `app_test.go`, `import_spaces_test.go`, `arshell.cjs`, `drive_first_app.py` |
 | `arshell.space2` Space 2 | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
 | `arshell.space3` Space 3 | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
 | `arshell.space4` Space 4 | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
@@ -112,7 +112,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 
 | Action | Offered in | Real app | Tests |
 |---|---|---|---|
-| `activateTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `thumbs_test.go`, `settings.cjs`, `shell-contract.cjs`, `arshell-tabs.cjs` and 6 more |
+| `activateTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `shared_storage_test.go`, `thumbs_test.go`, `settings.cjs`, `shell-contract.cjs` and 7 more |
 | `addKey` | page:settings | **no** | `app_test.go`, `settings_messages_test.go` |
 | `addToGroup` | arshell, mkshell, mwshell, pbshell | yes | `drive_first_app.py` |
 | `allowNotifications` | mkshell, mwshell | **no** | `download_offer_test.go` |
@@ -150,7 +150,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `createWorkspace` | arshell, page:settings | yes | `app_test.go`, `lifecycle_test.go`, `pins_test.go`, `suggest_test.go` and 1 more |
 | `delete` | page:history | **no** | `pages_test.go` |
 | `deleteDownload` | page:downloads | **no** | `pages_test.go` |
-| `deleteWorkspace` | page:settings | **no** | `app_test.go`, `pins_test.go`, `pbshell-workspaces.cjs` |
+| `deleteWorkspace` | page:settings | **no** | `app_test.go`, `pins_test.go`, `shared_storage_test.go`, `pbshell-workspaces.cjs` |
 | `dismissCrash` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell | **no** | `crash-report.cjs` |
 | `dismissMissing` | page:settings | **no** | `settings_messages_test.go` |
 | `done` | page:welcome | **no** | `welcome_test.go` |
@@ -159,7 +159,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `editBookmark` | page:bookmarks | **no** | `pages_test.go` |
 | `editGroup` | arshell, mkshell, mwshell, pbshell | **no** | `app_test.go`, `tmshell.cjs` |
 | `editWorkspace` | arshell, mkshell, mwshell, page:settings | **no** | `app_test.go` |
-| `findBrowsers` | page:settings, page:welcome, ui | **no** | `imports_extensions_test.go`, `imports_test.go` |
+| `findBrowsers` | page:settings, page:welcome, ui | **no** | `import_spaces_test.go`, `imports_extensions_test.go`, `imports_test.go` |
 | `findClose` | mkshell | **no** | `find_test.go` |
 | `findNext` | mkshell | **no** | `find_test.go` |
 | `findText` | mkshell | **no** | `find_test.go` |
@@ -171,7 +171,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `forgetSiteSetting` | page:settings | **no** | `settings_messages_test.go`, `translate.cjs` |
 | `forward` | arshell, mkshell | yes | `drive_first_app.py` |
 | `goToHistory` | mkshell | **no** | `history_test.go`, `mwshell-holds.cjs`, `pbshell.cjs` |
-| `import` | ui | **no** | `imports_extensions_test.go`, `imports_test.go` |
+| `import` | ui | **no** | `import_spaces_test.go`, `imports_extensions_test.go`, `imports_test.go` |
 | `importFile` | ui | **no** | `imports_test.go` |
 | `keepCookies` | page:settings | **no** | `quit_erasure_test.go` |
 | `layout` | mkshell, page:picker | **no** | `app_test.go`, `first-app.cjs` |
