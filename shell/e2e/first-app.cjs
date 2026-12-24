@@ -379,6 +379,9 @@ const stopServer = lib.stop;
   // the engine reports them; full screen has none.
   const band = await page.locator('.band').evaluate((el) => { const s = getComputedStyle(el); return [s.borderTopColor, s.borderLeftWidth, s.borderRadius]; });
   check('the window draws the frame band in the frame colour, the frame width wide', JSON.stringify(band) === JSON.stringify(['rgb(236, 239, 244)', '4px', '26px']), JSON.stringify(band));
+  await page.emulateMedia({ colorScheme: 'dark' });
+  check('and in dark, the dark frame\'s', await until(async () => (await page.locator('.band').evaluate((el) => getComputedStyle(el).borderTopColor)) === 'rgb(10, 10, 10)'));
+  await page.emulateMedia({ colorScheme: 'light' });
   const controls = page.locator('.controls');
   const controlsBox = await controls.boundingBox();
   check('and its controls where the engine reports them', JSON.stringify(controlsBox) === JSON.stringify({ x: 19, y: 19, width: 60, height: 14 }), JSON.stringify(controlsBox));
