@@ -2621,3 +2621,18 @@ the item's partition list before and after the update.
   planted with hex colours, which look right either way.
 - **Guard:** arshell.cjs makes a Space on one of our colours and reads every dot, and pbshell.cjs
   has its workspace on one and reads the menu's, both in light and dark.
+
+## A press sent before the page had painted, 2026-12-24
+
+- **Seen:** the Mac app's own tests run inside a test VM: links_checks counted every press one
+  short, and two extension parts never got the question before adding. Each had lost its first
+  press on a page just opened; the button showed the pointer over it and nothing came of it.
+- **Cause:** the test's. page_click pressed as soon as the page's elements were there. The three
+  lost presses went out 249, 304 and 746 ms before the page's first paint. Those that came
+  through before a paint were 12 to 131 ms ahead of it. A VM paints later than a Mac.
+- **Seam:** a page that has loaded and a page that is on screen are two moments. A person only
+  ever presses the second.
+- **Fix:** page_click waits for the page's first paint, and stops the part by name after 10 s
+  without one.
+- **Missed:** on a real Mac the paint follows the load closely enough that no press was lost.
+- **Guard:** the wait itself, in the one function every part presses pages through.

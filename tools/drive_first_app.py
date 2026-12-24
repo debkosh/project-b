@@ -934,7 +934,13 @@ def process_table(pid):
 
 def page_click(app, selector):
     """A real click on an element of the shown page: its middle, moved into the window by
-    where the page view sits."""
+    where the page view sits. Once the page has painted, as a person presses what they see:
+    a press sent 249 to 746 ms before the first paint was lost (2026-12-24, in a VM, which
+    paints later). A page that never paints stops the part, by name."""
+    try:
+        app.wait("performance.getEntriesByType('paint').length>0", 10, page=True)
+    except TimeoutError as e:
+        raise TimeoutError(f"the page never painted, so {selector} wasn't pressed: {e}")
     x, y = app.js(f"(()=>{{const r=document.querySelector({json.dumps(selector)}).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()", page=True)
     px, py = json.loads(app.cmd("bounds"))["reported"][:2]
     return app.cmd("click", px + x, py + y)
