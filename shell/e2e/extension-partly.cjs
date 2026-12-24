@@ -23,7 +23,7 @@ const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { m
   for (const shell of (process.env.SHELLS || 'pbshell fxshell tmshell arshell mnshell').split(' ')) {
     const is = (what, ok, detail) => check(`${shell}: ${what}`, ok, detail);
     fs.rmSync(store, { recursive: true, force: true });
-    execFileSync('python3', [path.join(lib.root, 'tools/pack-test-extension.py'), '1.0', '--store', store]);
+    execFileSync('python3', [path.join(lib.root, 'tools/pack-test-extension.py'), '1.0', 'userScripts', '--store', store]);
     await lib.start([`-use=${shell}`, `-store=${store}`]);
     const w = await lib.openWindow(browser);
     await until(async () => (await regions()).shell === shell);
@@ -69,6 +69,32 @@ const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { m
     await fire('failed', '1');
     is('one that fails again is the row\'s to say', await says("Doesn't fully work"));
     is('and no dialog\'s', (await added.count()) === 0);
+
+    // It asks for user scripts, and isn't a script manager: the switch, and no word about it.
+    await fire('failed', '0');
+    await says('1.0 · ');
+    is('its row says nothing of user scripts', !/user scripts/i.test(await row.innerText()), await row.innerText());
+    const allow = details.getByRole('switch', { name: `Allow user scripts in ${name}` });
+    is('its details have the switch, off', (await until(() => allow.isVisible())) && !(await allow.isChecked()));
+    const words = details.getByText('Let it run scripts you add to it.');
+    const apart = async () => {
+      const [a, b, c] = [await details.getByText('Allow user scripts', { exact: true }).boundingBox(), await words.boundingBox(), await allow.boundingBox()];
+      return a.y + a.height <= b.y + 1 && b.x + b.width <= c.x && a.x + a.width <= c.x && b.width >= 120 && c.x + c.width <= w.page.viewportSize().width;
+    };
+    is('its name, its words and the switch stand apart', await apart());
+    await pictures('scripts');
+    const size = w.page.viewportSize();
+    // Beside a sidebar and Settings' own list, about 300 px are left: narrower, the whole page is cut off.
+    await w.page.setViewportSize({ width: 780, height: size.height });
+    await settle(w.page);
+    is('in a narrow window too', await apart());
+    await pictures('scripts-narrow');
+    await w.page.setViewportSize(size);
+    await allow.click();
+    is('turned on, it stays on', await until(() => allow.isChecked()));
+    await fire('failed', '1');
+    await says("Doesn't fully work");
+
     const box = row.getByRole('switch');
     await box.click();
     is('off, the row is as usual', await until(async () => !(await box.isChecked()) && !(await row.innerText()).includes("Doesn't fully")));

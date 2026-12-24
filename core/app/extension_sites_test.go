@@ -282,3 +282,33 @@ func TestAPressIsOverItsOwnWindowsTab(t *testing.T) {
 		}
 	})
 }
+
+// One that runs scripts the person gives it may once its switch in Settings is on, and one that
+// never asked to has no such switch.
+func TestAnExtensionRunsThePersonsScriptsOnceAllowed(t *testing.T) {
+	r := startExtensions(t, t.TempDir())
+	defer r.stop()
+	runs := r.loadAsking("Runs scripts", `["userScripts"]`, `[]`)
+	other := r.loadAsking("Another", `["storage"]`, `[]`)
+	r.openSettings()
+	state := func(id string) string {
+		e := engine.Extension{}
+		r.on(func() { e, _ = r.m.Get(id) })
+		return e.UserScripts
+	}
+	if state(runs) != "off" || state(other) != "" {
+		t.Fatalf("added, they are %q and %q", state(runs), state(other))
+	}
+	for _, id := range []string{runs, other} {
+		r.settings(`{"t":"extensionSetUserScripts","extension":"` + id + `","on":true}`)
+	}
+	r.e.Settle()
+	if state(runs) != "on" || state(other) != "" {
+		t.Errorf("turned on, they are %q and %q", state(runs), state(other))
+	}
+	r.settings(`{"t":"extensionSetUserScripts","extension":"` + runs + `","on":false}`)
+	r.e.Settle()
+	if state(runs) != "off" {
+		t.Errorf("turned off, it is %q", state(runs))
+	}
+}

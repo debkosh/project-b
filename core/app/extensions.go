@@ -243,6 +243,8 @@ func extensionsSettingsPart(a *App, m *extensions.Manager) settings.Part {
 				m.Remove(c.ID)
 			case "extensionSetEnabled":
 				m.SetEnabled(c.ID, c.On)
+			case "extensionSetUserScripts":
+				m.SetUserScripts(c.ID, c.On)
 			case "extensionPin":
 				m.Pin(c.ID, c.On)
 			default:

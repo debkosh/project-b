@@ -34,6 +34,7 @@ watch(
     open.value = id;
     await nextTick();
     list.value?.querySelector('.pbx-details')?.scrollIntoView({ block: 'nearest' });
+    list.value?.querySelector('.pbx-scripts')?.scrollIntoView({ block: 'nearest' });
   },
   { immediate: true },
 );
@@ -117,6 +118,7 @@ function remove() {
                 <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5" /><path d="M8 4.75v3.75M8 11.25v.01" /></svg>
                 Doesn't fully work in Project B yet
               </span>
+              <span v-else-if="e.scriptsOff" class="secondary pbx-line">{{ e.version }} · User scripts are off: allow them in Details</span>
               <span v-else class="secondary pbx-line" :title="e.description">{{ e.version }}<template v-if="e.description"> · {{ e.description }}</template></span>
             </span>
             <input
@@ -134,6 +136,22 @@ function remove() {
             <template v-if="e.failed">
               <dt>Problem</dt>
               <dd>Part of it couldn't start. It probably needs something Project B doesn't have yet, so some or all of it won't work. An update may fix that.</dd>
+            </template>
+            <template v-if="e.userScripts">
+              <div class="pbx-scripts">
+                <dt>Allow user scripts</dt>
+                <dd :id="`pbx-scripts-${e.id}`">Let it run scripts you add to it. Nobody has checked them, and they can read and change the pages they run on. Reload open pages to see it work.</dd>
+                <dd class="pbx-scripts-switch"><input
+                  type="checkbox"
+                  role="switch"
+                  class="switch"
+                  :aria-label="`Allow user scripts in ${e.name}`"
+                  :aria-describedby="`pbx-scripts-${e.id}`"
+                  :checked="e.userScripts === 'on'"
+                  :aria-checked="String(e.userScripts === 'on')"
+                  @change="send({ t: 'extensionSetUserScripts', extension: e.id, on: $event.target.checked })"
+                /></dd>
+              </div>
             </template>
             <dt>ID</dt>
             <dd>{{ e.id }}</dd>
@@ -267,6 +285,31 @@ function remove() {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* The one thing here that a person can change: a setting's row, over the facts. */
+.pbx-details .pbx-scripts {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 16px;
+  align-items: center;
+  margin-bottom: 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pbx-details .pbx-scripts dt {
+  color: var(--text);
+}
+
+.pbx-details .pbx-scripts dd {
+  color: var(--muted);
+}
+
+.pbx-details .pbx-scripts .pbx-scripts-switch {
+  grid-area: 1 / 2 / 3;
+  display: flex;
 }
 
 .pbx-details + .row {

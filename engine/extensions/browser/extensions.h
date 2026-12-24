@@ -88,6 +88,7 @@ class Extensions : public extensions::ExtensionRegistryObserver,
   void Uninstall(const std::string& id);
   // Turning on one whose update wants more than the user agreed to asks first.
   void SetEnabled(const std::string& id, bool on);
+  void SetUserScripts(const std::string& id, bool on);
   void CheckUpdates();
   std::string List();
   // activeTab: a press on something of the extension's lets it see the tab, and act in it.

@@ -41,6 +41,7 @@ typedef struct PBExtensionCalls {
   void (*load_unpacked)(const char* dir);
   void (*uninstall)(const char* id);
   void (*set_enabled)(const char* id, int on);
+  void (*set_user_scripts)(const char* id, int on);
   // Every installed extension, as a JSON list of Go's engine.Extension. The caller frees
   // it with PBEngineCalls' free_string.
   char* (*list)(void);

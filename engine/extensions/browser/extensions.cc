@@ -55,6 +55,7 @@
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
 #include "extensions/browser/extension_util.h"
+#include "extensions/browser/user_script_manager.h"
 #include "extensions/browser/forced_extensions/install_stage_tracker.h"
 #include "extensions/browser/install/crx_install_error.h"
 #include "extensions/browser/install_tracker.h"
@@ -801,6 +802,20 @@ void Extensions::SetEnabled(const std::string& id, bool on) {
 }
 
 // Each extension as Go's engine.Extension.
+void Extensions::SetUserScripts(const std::string& id, bool on) {
+  const extensions::Extension* extension =
+      extensions::ExtensionRegistry::Get(browser_context_)
+          ->GetInstalledExtension(id);
+  if (extension &&
+      extensions::UserScriptManager::IsUserScriptsAPIPermissionAvailable(
+          *extension)) {
+    extensions::ExtensionSystem::Get(browser_context_)
+        ->user_script_manager()
+        ->SetUserScriptPrefEnabled(id, on);
+    Changed();
+  }
+}
+
 std::string Extensions::List() {
   auto* registry = extensions::ExtensionRegistry::Get(browser_context_);
   base::ListValue list;
@@ -818,6 +833,14 @@ std::string Extensions::List() {
           extensions::Manifest::IsUnpackedLocation(extension->location()));
     e.Set("path", extension->path().value());
     e.Set("icon", icons.icon);
+    if (extensions::UserScriptManager::IsUserScriptsAPIPermissionAvailable(
+            *extension)) {
+      e.Set("userScripts", extensions::ExtensionSystem::Get(browser_context_)
+                                   ->user_script_manager()
+                                   ->AreUserScriptsAllowed(*extension)
+                               ? "on"
+                               : "off");
+    }
     base::ListValue permissions;
     AppendStrings(extension.get(), "permissions", &permissions);
     base::ListValue hosts;
@@ -1204,6 +1227,8 @@ const PBExtensionCalls* Extensions::Calls() {
       .uninstall = [](const char* id) { Get()->Uninstall(id); },
       .set_enabled =
           [](const char* id, int on) { Get()->SetEnabled(id, on != 0); },
+      .set_user_scripts =
+          [](const char* id, int on) { Get()->SetUserScripts(id, on != 0); },
       .list = []() { return CopyForGo(Get()->List()); },
       .dispatch_event =
           [](const char* id, const char* event, const char* args_json,

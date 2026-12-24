@@ -1220,6 +1220,73 @@ chrome.runtime.onMessage.addListener((m, s, answer) => { (async () => ({
     app.close()
 
 
+def user_scripts_checks():
+    """chrome.userScripts, which Tampermonkey runs its scripts with: off until the person turns it on
+    in the extension's details in Settings, on after a restart too, and off again when they say so."""
+    folder = tempfile.mkdtemp(prefix="pb-scripts-")
+    with open(os.path.join(folder, "manifest.json"), "w") as f:
+        json.dump({"manifest_version": 3, "name": "Scripts", "version": "1.0", "permissions": ["userScripts"], "host_permissions": ["http://127.0.0.1/*"], "action": {"default_popup": "page.html"}}, f)
+    with open(os.path.join(folder, "page.html"), "w") as f:
+        f.write("<!doctype html><title>Scripts</title><body style='width:200px;height:100px'>Scripts")
+    profile = new_profile()
+    app = App(profile)
+    open_extension_settings(app)
+    app.cmd("choose", folder)
+    settings_click(app, ".pbx-heading .text-button")
+    settings_wait(app, f"({INSTALLED}).includes('Scripts')", 30)
+    row = "[...document.querySelectorAll('.pbx-extension')].find(r=>r.getAttribute('aria-label')==='Scripts')"
+    switch = "document.querySelector('.pbx-scripts .switch')"
+
+    def turn(app, on):
+        if not settings(app, f"!!{switch}"):
+            settings(app, f"{row}.dispatchEvent(new MouseEvent('contextmenu',{{bubbles:true,cancelable:true}}));0")
+            settings_wait(app, "(e=>e&&(e.click(),1))([...document.querySelectorAll('[role=menu] [role=menuitem]')].find(e=>e.textContent.trim()==='Details'))", 10)
+        settings_wait(app, f"!!{switch}", 10)
+        settings(app, f"{switch}.click();0")
+        settings_wait(app, f"{switch}.getAttribute('aria-checked')==='{str(on).lower()}'", 10)
+
+    def registers(app):
+        """Registers a script, from the extension's popup, and says how it went."""
+        open_popup(app)
+        app.cmd("evalpopup", """(async()=>{ if(!chrome.userScripts) return 'none'; await chrome.userScripts.unregister(); await chrome.userScripts.register([{ id: 'a', matches: ['http://127.0.0.1/*'], js: [{ code: "document.documentElement.dataset.pbScript='ran'" }] }]); return 'registered'; })().catch(e=>e.message).then(r=>document.body.dataset.said=r);0""")
+        deadline, said = time.time() + 10, ""
+        while not said and time.time() < deadline:
+            time.sleep(0.2)
+            said = json.loads(app.cmd("evalpopup", "document.body.dataset.said||''") or '""')
+        app.cmd("key", "escape")
+        return said
+
+    def ran(app):
+        visit(app, PAGE + "plain")
+        time.sleep(1)
+        return app.js("document.documentElement.dataset.pbScript||''", page=True)
+
+    said = settings(app, f"{row}.querySelector('.pbx-line').textContent")
+    check("its row doesn't ask for them: only a script manager's does", "scripts are off" not in said, said)
+    close_settings(app)
+    pin(app, "Scripts", True)
+    visit(app, PAGE + "plain")
+    said = registers(app)
+    check("an extension can't run the person's scripts before they allow it", said != "registered" and ran(app) == "", said)
+    open_extension_settings(app)
+    turn(app, True)
+    close_settings(app)
+    visit(app, PAGE + "plain")
+    said = registers(app)
+    open_page = app.js("document.documentElement.dataset.pbScript||''", page=True)
+    check("once they turn it on in Settings it can", said == "registered" and ran(app) == "ran", said)
+    check("and a page open before needs its reload, as Settings says", open_page == "", open_page)
+    app.close()
+
+    app = App(profile)
+    check("after a restart its script still runs", ran(app) == "ran")
+    open_extension_settings(app)
+    turn(app, False)
+    close_settings(app)
+    check("turned off again, it no longer does", ran(app) == "")
+    app.close()
+
+
 def page_dialogs_checks():
     """alert, confirm, prompt and the question before a page is left, from an extension's popup and
     from its offscreen page, where nothing is shown and each is answered at once: alert returns,
@@ -1836,7 +1903,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, clipboard_checks, own_module_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, clipboard_checks, own_module_checks, user_scripts_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         parts = [p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])]
         app = App(new_profile())
         official = app.cmd("official") == "1"
