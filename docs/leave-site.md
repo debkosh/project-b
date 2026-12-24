@@ -1,7 +1,7 @@
 # Closing many pages at once, and quitting
 
-Status: built on a branch, 2026-12-24, and not yet run in the real app. The orchestrator asked
-for it; the owner has the pictures and hasn't answered.
+Status: built, 2026-12-25. Run in the Mac app in a VM, and on a phone. The owner has seen the
+pictures of the question and may still overrule what is under "Decided".
 
 ## What was wrong
 
@@ -94,10 +94,6 @@ By the orchestrator, 2026-12-24:
   download alone.
 - **A paused download counts** as one a quit would lose, as it comes back as failed.
 - **Linux's shutdown stays as it is:** SIGTERM quits at once, with no question.
-
-## To settle
-
-The owner's answer to the pictures. In the VM: what macOS does with our quit at a logout.
 
 ## Tests
 
