@@ -48,7 +48,7 @@ watch(() => state.tabs.length, measure, { flush: 'post' });
 </script>
 
 <template>
-  <div v-shell class="strip">
+  <div v-shell class="strip" :class="{ mac: state.platform === 'mac' }">
     <div v-drag class="space" :style="{ width: controlSpace.left }"></div>
     <button v-if="overflows" class="icon-button arrow" type="button" aria-label="Scroll tabs left" :disabled="atStart" @click="scrollBy(-1)">
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2 3.5 6l4 4" /></svg>
@@ -106,6 +106,13 @@ watch(() => state.tabs.length, measure, { flush: 'post' });
   box-sizing: border-box;
   background: var(--frame);
   color: var(--text);
+}
+
+/* The Mac puts its window buttons 26px down (engine/browser/window_mac.mm, "An empty unified
+   toolbar"), and the tabs are level with them: 4px more over them, in the same height. In full
+   screen too, with the buttons gone, so nothing moves. */
+.strip.mac {
+  padding-top: calc(4px + var(--top-band, var(--frame-width)));
 }
 
 /* On the frame's colour, as the strip's other buttons are. */
