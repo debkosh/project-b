@@ -452,7 +452,7 @@ function again() {
 }
 
 .ui-import-wizard input[type='radio'] {
-  accent-color: var(--accent);
+  accent-color: var(--accent-fill);
 }
 
 .ui-import-wizard button.item {
@@ -570,7 +570,7 @@ function again() {
 }
 
 .ui-import-wizard .steps .done:not(.left) .mark {
-  background: var(--accent);
+  background: var(--accent-fill);
 }
 
 .ui-import-wizard .steps .problem .mark {

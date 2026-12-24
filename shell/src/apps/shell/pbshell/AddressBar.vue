@@ -657,7 +657,7 @@ function closeMarked() {
   padding: 0 3px;
   box-sizing: border-box;
   border-radius: 7px;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--on-accent);
   box-shadow: 0 0 0 1.5px var(--surface);
   font-size: calc(9 * var(--capped-rem) / 16);

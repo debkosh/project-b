@@ -19,8 +19,6 @@
 :root {
   --sans: 'Space Grotesk', system-ui, sans-serif;
   --mono: 'Space Mono', ui-monospace, monospace;
-  /* The tab bar and the side list: the bar's tone with a little of the frame in it. */
-  --tabbar: color-mix(in srgb, var(--frame) 12%, var(--bar));
 }
 
 /* An icon alone, 30px square, its name in aria-label. */
@@ -66,8 +64,8 @@
 }
 
 .words.primary {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
   color: var(--on-accent);
 }
 
