@@ -639,6 +639,7 @@ func (m *Manager) Add(w engine.WindowID, workspace, u string, foreground bool) e
 func (m *Manager) addAt(w engine.WindowID, workspace, u string, foreground, first, asked bool) engine.TabID {
 	id := m.create(w, workspace, u == "")
 	m.tabs[id].unseen = asked
+	m.bound(id, u)
 	if win := m.windows[w]; first {
 		win.order = slices.Insert(win.order[:len(win.order)-1], m.pinnedIn(w), id)
 	}
@@ -688,6 +689,15 @@ func (m *Manager) create(w engine.WindowID, workspace string, empty bool) engine
 	t := m.add(id, w)
 	t.Workspace, t.blank = workspace, empty
 	return id
+}
+
+// bound gives a tab made to load u its address before it is first shown, as one a page opens
+// has: its load starts a moment later, and a shell takes a tab with no address for a new tab,
+// and the keyboard for its address field. One of our own pages opens in its own tab instead.
+func (m *Manager) bound(id engine.TabID, u string) {
+	if m.PageOf(u) == "" {
+		m.tabs[id].URL = address(u)
+	}
 }
 
 // Blank says a tab has nothing in it, nor on its way: a new tab, which a shell shows its

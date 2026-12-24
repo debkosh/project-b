@@ -308,6 +308,32 @@ func TestANewTabLoadsNothingAndTheBlankPageReadsAsEmpty(t *testing.T) {
 	}
 }
 
+// A tab made to load an address has it from the first a shell hears of the tab, before the
+// engine says its load starts: with none it read as a new tab, and Fox's address field took
+// the keyboard and stayed empty over the page.
+func TestATabMadeToLoadAnAddressHasItBeforeItsLoadStarts(t *testing.T) {
+	const u = "https://example.com/"
+	m := oneWindow(&loads{})
+	first := m.Create(1)
+	var told []string
+	m.OnListChanged(func() { told = append(told, m.Active().URL) })
+	for what, open := range map[string]func() engine.TabID{
+		"a new tab":              func() engine.TabID { return m.NewTab(1, "", u, true) },
+		"a tab at the end":       func() engine.TabID { return m.Add(1, "", u, true) },
+		"a tab in a tab's group": func() engine.TabID { return m.CreateWith(first, u, true) },
+		"a link":                 func() engine.TabID { return m.OpenIn(u, true) },
+	} {
+		told = nil
+		id := open()
+		if m.ActiveID() != id || len(told) == 0 || told[len(told)-1] != u {
+			t.Errorf("%s: the shell heard of it at %q, want %q", what, told, u)
+		}
+	}
+	if m.Create(1); m.Active().URL != "" {
+		t.Errorf("a new tab with nothing to load has the address %q", m.Active().URL)
+	}
+}
+
 // A tab made to load nothing yet starts no renderer until it loads: New Tab, a tab restored
 // for later. One made with an address, or restored to load now, takes the engine's spare.
 func TestOnlyATabThatLoadsNothingYetIsMadeEmpty(t *testing.T) {

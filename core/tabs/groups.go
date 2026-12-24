@@ -230,6 +230,7 @@ func (m *Manager) createWith(with engine.TabID, u string, foreground, first, ask
 	}
 	id := m.create(w, t.Workspace, u == "")
 	m.tabs[id].unseen = asked
+	m.bound(id, u)
 	if t.Group == "" {
 		m.newGroup([]engine.TabID{with, id}, "", "")
 	} else {
