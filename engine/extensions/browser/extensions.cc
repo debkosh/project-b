@@ -30,6 +30,7 @@
 #include "components/custom_handlers/protocol_handler_registry.h"
 #include "components/enterprise/browser/promotion/promotion_prefs.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/language/core/browser/pref_names.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/json_pref_store.h"
 #include "components/prefs/pref_service.h"
@@ -288,6 +289,10 @@ Extensions::Extensions(content::BrowserContext* browser_context)
       registry.get());
   // The store's page asks its API about an enterprise banner, which keeps its answer here.
   enterprise_promotion::RegisterProfilePrefs(registry.get());
+  // chrome.i18n.getAcceptLanguages reads this one, and a pref nobody registered ends the app.
+  registry->RegisterStringPref(
+      language::prefs::kAcceptLanguages,
+      extensions::ExtensionsBrowserClient::Get()->GetApplicationLocale());
   PrefServiceFactory factory;
   factory.set_user_prefs(base::MakeRefCounted<JsonPrefStore>(
       browser_context->GetPath().Append("extension-prefs.json")));

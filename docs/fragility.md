@@ -2740,6 +2740,25 @@ the item's partition list before and after the update.
 - **Guard:** drive_extensions.py's `extension_quit` part: an extension whose background never starts, a
   port opened to it, a cookie, and a quit that has to end cleanly and keep it.
 
+## An extension could end the app, two ways, 2026-12-24
+
+- **Seen:** trying the most used extensions. Adding Google Translate ended the app as it was
+  installed; Tampermonkey's own page ended it a few seconds after it opened. Every window went.
+- **Cause:** two things Chromium's extension code takes for granted that we never made. Its
+  installer asks `ExtensionSystem::content_verifier()` for the store's key, with no check for null,
+  when a package brings the store's signed list of its files, and ours answered null: the rare
+  package does, and Google's own are among them. And `chrome.i18n.getAcceptLanguages` reads the pref
+  `intl.accept_languages`, which nobody had registered, and an unregistered pref ends the app.
+- **Seam:** the services and prefs //extensions expects its embedder to have. Nothing says so when
+  one is missing until some extension asks.
+- **Fix:** a content verifier with the store's key, never started, so it checks nothing more; and
+  the pref, registered with the locale we answer everywhere else.
+- **Missed:** the extensions we tested with, and our own, do neither. Null was written there on
+  purpose, as "no content verification", without looking at who else asks.
+- **Guard:** drive_extensions.py: a package whose list the store didn't sign is refused with a
+  message, which passes through the same call; and an extension calls `getAcceptLanguages`. A package
+  with a good list can only be the store's own: Google Translate, by hand.
+
 ## An extension for one site was told of every tab, 2026-12-24
 
 - **Seen:** found by reading, before extensions were on by default in a Stable. An extension that

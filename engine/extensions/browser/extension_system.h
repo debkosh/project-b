@@ -68,6 +68,7 @@ class ExtensionSystem : public extensions::ExtensionSystem {
   std::unique_ptr<extensions::UserScriptManager> user_script_manager_;
   std::unique_ptr<extensions::QuotaService> quota_service_;
   std::unique_ptr<extensions::AppSorting> app_sorting_;
+  scoped_refptr<extensions::ContentVerifier> content_verifier_;
   base::OneShotEvent ready_;
 };
 

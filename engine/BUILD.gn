@@ -436,6 +436,7 @@ source_set("browser") {
       "//components/enterprise/browser/promotion:prefs",
       "//components/image_fetcher/core",
       "//components/keyed_service/content",
+      "//components/language/core/browser",
       "//components/pref_registry",
       "//components/prefs",
       "//components/update_client",

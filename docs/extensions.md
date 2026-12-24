@@ -512,7 +512,8 @@ Every check below was left out on purpose, to be discussed and then built or dro
 **While running**
 
 - No content verification: an installed extension's files are not checked against
-  `verified_contents.json`.
+  `verified_contents.json`. A package that brings that list in its header is held to the store's
+  signature on it as it is installed, and to no more.
 - No Safe Browsing checks on extensions or on what they load.
 - Requests extensions make, and redirects they cause, are not put to our URL policy, because
   the policy covers top-level navigations only. See "URL policy on every request" in
