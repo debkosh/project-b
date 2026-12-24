@@ -83,8 +83,9 @@ const clicks = async () => (await (await fetch(`${lib.base}/mock/extensions`)).j
     is('its items show', await until(async () => (await texts()).some((t) => /Fill in a login\s+Personal/.test(t))), (await texts()).join());
     is('the checkbox and the first radio item are on', (await row('Show icons').getAttribute('aria-checked')) === 'true' && (await row('Short').getAttribute('aria-checked')) === 'true' && (await row('Long').getAttribute('aria-checked')) === 'false');
     is('one that is off can\'t be chosen', await row('Work').evaluate((el) => el.disabled || el.getAttribute('aria-disabled') === 'true'));
-    // The pointer rests where the extension's row was: the only lit row is the one under it, if any.
-    const lit = () => rows.evaluateAll((all) => all.filter((e) => getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)').map((e) => e.textContent.trim()));
+    // The pointer rests where the extension's row was: the only lit row is the one under it, if any,
+    // beside the row whose submenu is open.
+    const lit = () => rows.evaluateAll((all) => all.filter((e) => e.getAttribute('aria-expanded') !== 'true' && getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)').map((e) => e.textContent.trim()));
     is('no more than one row is lit', await until(async () => (await lit()).length <= 1), (await lit()).join());
     await pictures('under');
     await row('Long').click();
