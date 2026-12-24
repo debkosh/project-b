@@ -54,6 +54,9 @@
     play: 'M8 5.5l10 6.5-10 6.5z',
     square: 'M7 7h10v10H7z',
     retry: 'M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5',
+    // A tab's sound, and none: ui/soundPaths.js's drawings on this box.
+    sound: 'M3.75 9.45h3.45L12 5.25v13.5l-4.8-4.2H3.75zM15.45 9.3a3.9 3.9 0 0 1 0 5.4M18 6.75a7.5 7.5 0 0 1 0 10.5',
+    muted: 'M3.75 9.45h3.45L12 5.25v13.5l-4.8-4.2H3.75zM3.75 3.75l16.5 16.5',
     // The choice made, in a sheet of choices.
     check: 'M5 12.5l4.5 4.5L19 7.5',
     // The switcher's two views: a grid of cards, or a list of rows.

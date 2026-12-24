@@ -1,4 +1,6 @@
 <script>
+  import SoundMark from '@/ui/SoundMark.svelte';
+  import { soundOf } from '@/sdk/sound.js';
   import { paint } from '@/ui/hues.js';
   import { send, state, tabLabel, workspaceOf } from '@/sdk/svelte.svelte.js';
 
@@ -31,7 +33,7 @@
     <span class="dot" style:background={paint(workspace.color)} role="img" aria-label="In {workspace.name}"></span>
   {/if}
   <span class="t">{label}</span>
-  {#if tab.loading}
+  {#if tab.loading && !soundOf(tab)}
     <!-- SVG's own animation turns it, so the layout isn't measured every frame while a page
          loads, as it would be during a CSS animation. -->
     <svg class="load" viewBox="0 0 10 10" role="img" aria-label="Loading">
@@ -40,6 +42,7 @@
       </rect>
     </svg>
   {/if}
+  <SoundMark {tab} small />
   <button class="x" aria-label="Close {label}" onclick={close}>✕</button>
 </div>
 

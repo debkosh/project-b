@@ -1,5 +1,6 @@
 <script>
   import { shell, state as go, tabLabel } from '@/sdk/svelte.svelte.js';
+  import SoundBadge from '@/ui/SoundBadge.svelte';
   import Favicon from './Favicon.svelte';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
@@ -100,7 +101,7 @@
               {#if tab.thumb}<img class="thumb" src={tab.thumb} alt="" />{:else}<Favicon {tab} size={32} />{/if}
             </span>
           {:else}
-            <Favicon {tab} size={24} />
+            <span class="pic"><Favicon {tab} size={24} /><SoundBadge {tab} /></span>
             <span class="title">{tabLabel(tab)}</span>
           {/if}
         </button>
@@ -142,6 +143,13 @@
 {/if}
 
 <style>
+  .pic {
+    position: relative;
+    flex: none;
+    display: grid;
+    --badge-surface: var(--surface);
+  }
+
   .head {
     display: flex;
     align-items: center;

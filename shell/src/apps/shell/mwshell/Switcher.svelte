@@ -3,6 +3,8 @@ import { hostName } from '@/names.js';
   import { find } from '@/ui/filter.js';
   import { paint } from '@/ui/hues.js';
   import { send, shell, state as go, tabLabel } from '@/sdk/svelte.svelte.js';
+  import SoundBadge from '@/ui/SoundBadge.svelte';
+  import { soundOf, toggleMute } from '@/sdk/sound.js';
   import Favicon from './Favicon.svelte';
   import BookmarkList from './BookmarkList.svelte';
   import Icon from './Icon.svelte';
@@ -167,7 +169,11 @@ import { hostName } from '@/names.js';
               <Favicon {tab} size={32} />
             {/if}
           </div>
-          <span class="host">{tab.url ? host(tab.url) : listed ? '' : 'New tab'}</span>
+          <!-- Its sound: a round button on the picture's corner, or in a row its address's place. -->
+          {#if soundOf(tab)}
+            <button class="sound" aria-label="{tab.muted ? 'Unmute' : 'Mute'} {tabLabel(tab)}" onclick={(e) => { e.stopPropagation(); toggleMute(tab); }}><i><Icon name={soundOf(tab)} size={18} /></i></button>
+          {/if}
+          {#if !listed || !soundOf(tab)}<span class="host">{tab.url ? host(tab.url) : listed ? '' : 'New tab'}</span>{/if}
         </div>
       {:else}
         {@const g = item.group}
@@ -197,7 +203,7 @@ import { hostName } from '@/names.js';
                each tab is a whole row. -->
           <div class="body cluster" aria-hidden="true">
             {#each item.tabs as tab, i (tab.id)}
-              <span class="member" hidden={i > 3} data-tab={tab.id}><Favicon {tab} size={28} /></span>
+              <span class="member" hidden={i > 3} data-tab={tab.id}><span class="pic"><Favicon {tab} size={28} /><SoundBadge {tab} /></span></span>
             {/each}
           </div>
           <span class="host">{g.name || listed ? tabCount(g) : ''}</span>
@@ -470,6 +476,17 @@ import { hostName } from '@/names.js';
     padding: 0;
   }
 
+  .list .sound {
+    position: static;
+    grid-area: host;
+  }
+
+  .list .sound i {
+    background: none;
+    box-shadow: none;
+    color: var(--icon);
+  }
+
   .list .group {
     box-shadow: inset 3px 0 0 var(--group);
   }
@@ -639,6 +656,38 @@ import { hostName } from '@/names.js';
     height: 100%;
     object-fit: cover;
     object-position: top;
+  }
+
+  /* 32px drawn in a 48px target, over the picture's bottom right corner: the picture ends
+     8px from the card's side, and at the host's line, 28px high. */
+  .sound {
+    position: absolute;
+    right: 8px;
+    bottom: 28px;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .sound i {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  }
+
+  .pic {
+    position: relative;
+    display: grid;
+    --badge-surface: var(--surface);
   }
 
   .host {

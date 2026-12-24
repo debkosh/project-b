@@ -648,6 +648,11 @@ it there; a phone shell may be left out of a rule for a desktop feature.
     do. Closing a tab that New Tab, a link or another app made goes back to the tab used before
     it, unless another was active since; any other gives way to its neighbour (the owner,
     2026-12-23). Go does both, for every shell but a phone's.
+39. **A tab's sound:** while a tab's `audible` or `muted` is set, a button named "Mute" and its
+    label, or "Unmute", shows on it, and a press mutes that tab alone (`muteTab`), leaving the
+    active tab as it is. Drawn with `@/ui/SoundMark.vue` or `.svelte`, before the close button;
+    where the tab has no room, `SoundBadge` on its icon, and Mute Tab in its menu
+    ([popout-video.md](popout-video.md)). A phone's is on the tab's card.
 
 **The names a shell gives its basic controls.** Each is a button, or a menu item in a menu
 one of the shell's controls opens; a menu item's name may end with its key.

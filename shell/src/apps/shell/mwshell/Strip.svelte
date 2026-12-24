@@ -4,6 +4,7 @@
   import { motionMs } from '@/ui/motion.js';
   import { swipeAway } from '@/ui/swipeAway.js';
   import { shell, tabLabel } from '@/sdk/svelte.svelte.js';
+  import SoundBadge from '@/ui/SoundBadge.svelte';
   import Favicon from './Favicon.svelte';
   import Icon from './Icon.svelte';
   import { groupLabel } from './groups.js';
@@ -132,7 +133,7 @@
           oncard(tab.id);
         }}
       >
-        <span class="tile"><Favicon {tab} size={24} /></span>
+        <span class="tile"><span class="pic"><Favicon {tab} size={24} /><SoundBadge {tab} /></span></span>
       </button>
       {#if tab.id === active}
         <!-- A 32 by 20px target over the ring's corner, smaller than the rule's 48 so the tile
@@ -147,6 +148,11 @@
 </div>
 
 <style>
+  .pic {
+    position: relative;
+    display: grid;
+  }
+
   /* Every target is 48px square, Android's least for a finger. */
   .strip {
     flex: none;

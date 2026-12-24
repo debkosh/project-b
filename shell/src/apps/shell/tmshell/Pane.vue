@@ -5,6 +5,7 @@ import { isNewTab, keyLabel, send, state, tabLabel } from '@/sdk/vue.js';
 import { close, shown, smallest, split, zoom, zoomed } from './panes.js';
 import FindBar from '@/ui/FindBar.vue';
 import InstallApp from '@/ui/InstallApp.vue';
+import SoundMark from '@/ui/SoundMark.vue';
 import PageDialog from '@/ui/PageDialog.vue';
 import PageNotice from '@/ui/PageNotice.vue';
 import PermissionPrompt from '@/ui/PermissionPrompt.vue';
@@ -60,6 +61,8 @@ function hint(name, action) {
       <span v-if="host" class="host">{{ host }}</span>
       <span v-if="status" class="status">{{ status }}</span>
       <span class="gap"></span>
+      <!-- Before the split buttons, so they stay where they are when sound starts. -->
+      <SoundMark :tab="tab" small class="speaker" />
       <button class="control" type="button" aria-label="Split right" :disabled="!roomRight" :title="hint('Split right', 'tmshell.splitRight')" @pointerdown.stop @click="split(id, 'row')">
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><rect x=".6" y=".6" width="10.8" height="10.8"/><path d="M6 .6v10.8"/></svg>
       </button>
@@ -147,6 +150,12 @@ function hint(name, action) {
 
 .gap {
   flex: 1;
+}
+
+.speaker {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
 }
 
 .control {

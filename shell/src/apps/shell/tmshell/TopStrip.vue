@@ -4,6 +4,7 @@ import { shown as keyShown } from '@/keys.js';
 import { controlSpace, send, state, tabLabel, workspaceOf } from '@/sdk/vue.js';
 import { ExtensionsToolbar } from '@extensions';
 import Downloads from '@/ui/Downloads.vue';
+import SoundMark from '@/ui/SoundMark.vue';
 import WindowButtons from '@/ui/WindowButtons.vue';
 import { vTabInView } from '@/ui/tabInView.js';
 import { chips, shown } from './panes.js';
@@ -24,9 +25,8 @@ import { chips, shown } from './panes.js';
           <span class="number">{{ n + 1 }}</span>
           <span class="label">{{ chip.name }}</span>
         </button>
+        <template v-for="tab in chip.tabs" :key="tab.id">
         <button
-          v-for="tab in chip.tabs"
-          :key="tab.id"
           class="pane"
           :class="{ current: tab.id === chip.current.id, loading: tab.loading }"
           type="button"
@@ -37,6 +37,8 @@ import { chips, shown } from './panes.js';
           :title="tabLabel(tab)"
           @click="send({ t: 'activateTab', id: tab.id })"
         ><span class="square"></span></button>
+        <SoundMark :tab="tab" small class="speaker" />
+        </template>
       </div>
     </div>
     <button
@@ -160,6 +162,11 @@ import { chips, shown } from './panes.js';
   background: none;
   color: var(--muted);
   cursor: pointer;
+}
+
+/* As narrow as a pane's button is, after the one that plays. */
+.speaker {
+  width: 16px;
 }
 
 .square {
