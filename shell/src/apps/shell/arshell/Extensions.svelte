@@ -140,7 +140,10 @@
        page. -->
   <div class="pbx-cover" use:shell>
     <dialog class="pbx-prompt" use:modal use:question={{ key: p.number }} oncancel={cancel} aria-label={p.update || p.more ? `${p.name} asks for more${p.more ? ' permissions' : ''}` : `${p.remove ? 'Remove' : 'Add'} ${p.name}`}>
-      <h2>{#if p.update || p.more}"{p.name}" asks for more{p.more ? ' permissions' : ''}{:else}{p.remove ? 'Remove' : 'Add'} "{p.name}"?{/if}</h2>
+      <div class="who">
+        {@render icon(p)}
+        <h2>{#if p.update || p.more}"{p.name}" asks for more{p.more ? ' permissions' : ''}{:else}{p.remove ? 'Remove' : 'Add'} "{p.name}"?{/if}</h2>
+      </div>
       {#if !p.remove}
         <p>{p.more ? 'It also wants to:' : `Version ${p.version}${p.update ? ' also wants:' : ''}`}</p>
         {#if p.file}<p class="file">From a file, not from the store</p>{/if}
@@ -399,6 +402,32 @@
     font-size: 12px;
   }
 
+  /* Who is asking: its icon beside the question, as in Standard. */
+  .who {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .who img,
+  .who .letter {
+    width: 32px;
+    height: 32px;
+  }
+
+  .who .letter {
+    font-size: calc(20rem / 16);
+  }
+
+  /* The line under it introduces the list, so it sits by the list. */
+  .who + p {
+    margin-top: 16px;
+  }
+
+  p + ul {
+    margin-top: 6px;
+  }
+
   .file {
     color: var(--text);
   }
@@ -409,7 +438,7 @@
 
   ul {
     max-height: 160px;
-    margin: 12px 0 0;
+    margin: 0;
     padding: 4px 0;
     list-style: none;
     overflow: auto;
