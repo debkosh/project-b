@@ -23,6 +23,11 @@ class ExtensionsBrowserClient : public extensions::ExtensionsBrowserClient {
   ExtensionsBrowserClient& operator=(const ExtensionsBrowserClient&) = delete;
   ~ExtensionsBrowserClient() override;
 
+  // From here on the profile is being taken down, and IsValidContext says so: what
+  // //extensions still holds then, such as a message waiting for a service worker that
+  // never started, asks before it reaches for one of the profile's services.
+  void StopUsingContext();
+
  private:
   void Init() override;
   bool IsShuttingDown() override;
@@ -165,6 +170,7 @@ class ExtensionsBrowserClient : public extensions::ExtensionsBrowserClient {
       content::BrowserContext* context) override;
 
   const raw_ptr<content::BrowserContext> browser_context_;
+  bool context_valid_ = true;
   std::unique_ptr<extensions::ExtensionsAPIClient> api_client_;
   std::unique_ptr<extensions::ProcessManagerDelegate> process_manager_delegate_;
   std::unique_ptr<extensions::ExtensionCache> extension_cache_;
