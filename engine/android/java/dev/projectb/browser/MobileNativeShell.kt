@@ -882,6 +882,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         address.setHintTextColor(palette.muted)
         address.muted = palette.muted
         address.wash = palette.accentSoft
+        address.inAccent(palette)
         oursTitle.setTextColor(palette.text)
         for (b in listOf(plus, count, menu, clear, tabsClear)) {
             b.ink = palette.icon
@@ -895,6 +896,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         tabsGlass.color = palette.muted
         tabsField.setTextColor(palette.text)
         tabsField.setHintTextColor(palette.muted)
+        tabsField.inAccent(palette)
         suggestions.setBackgroundColor(palette.surface)
         // The rows keep the colours they were made in: new ones when the palette changes.
         if (!palette.sameAs(rowsPalette)) {

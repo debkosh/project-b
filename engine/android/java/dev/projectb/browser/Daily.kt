@@ -46,6 +46,7 @@ private fun field(context: Context, palette: Palette, name: String) = EditText(c
     setSingleLine(true)
     setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
     setTextColor(palette.text)
+    inAccent(palette)
     setHintTextColor(palette.muted)
     background = rounded(palette.surface, dpf(8), palette.line, dp(1))
     setPadding(dp(12), 0, dp(12), 0)
@@ -116,6 +117,7 @@ class FindBar(context: Context, private val send: (JSONObject) -> Unit, private 
         box.background = android.graphics.drawable.InsetDrawable(rounded(palette.surface, dpf(20)), 0, dp(4), 0, dp(4))
         box.setPadding(0, 0, 0, 0)
         input.setTextColor(palette.text)
+        input.inAccent(palette)
         input.setHintTextColor(palette.muted)
         if (tab != shownTab) {
             shownTab = tab
