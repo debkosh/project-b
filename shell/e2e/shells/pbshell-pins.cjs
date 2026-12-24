@@ -1,7 +1,7 @@
 // The standard shell's pinned tabs, on the mock engine: Go's pins first in the sidebar and
 // in the strip on top, with a rule after them; Pin Tab and Unpin Tab in a tab's menu, off
 // on a tab with nothing in it; a pin whose tab closed stays and opens its tab
-// again; its × unpins it. Light and dark, both layouts, shot for the eye.
+// again; its × unpins it. A pin with no icon has its site's letter on its tile. Light and dark, both layouts, shot for the eye.
 // Run: node shell/e2e/shells/standard-pins.cjs   (from the repo root, after `npm run build`
 // in shell/)
 
@@ -43,6 +43,13 @@ const sites = ['docs.example.com', 'mail.example.com', 'news.example.org'];
   check('a pinned tab\'s menu offers Unpin Tab, and no group', (await item('Unpin Tab').count()) === 1 && (await item('Add Tab to Group').count()) === 0);
   await page.keyboard.press('Escape');
 
+  // With no icon, the pin has its site's letter, as large as an icon, and no other tab does.
+  const letters = (list) => ui.locator(`${list} .letter`);
+  const markOf = async (list) => ui.locator(`${list} [role=tab][data-tab="${ids[2]}"] .icon > *`).boundingBox();
+  const same = (a, b) => ['x', 'y', 'width', 'height'].every((k) => Math.abs(a[k] - b[k]) < 0.5);
+  check('a pin with no icon has its site\'s letter, and an ordinary tab has none', (await letters('.sidebar .tabs').allInnerTexts()).join() === 'N' && (await markOf('.sidebar')).width === 16, JSON.stringify(await letters('.sidebar .tabs').allInnerTexts()));
+  const sideLetter = await markOf('.sidebar');
+
   // Shots, on the side and on top, light and dark.
   await tabRow(ids[0]).click();
   for (const scheme of ['light', 'dark']) {
@@ -59,8 +66,13 @@ const sites = ['docs.example.com', 'mail.example.com', 'news.example.org'];
     await page.screenshot({ path: path.join(lib.out, `standard-pins-top-${scheme}.png`) });
   }
   await page.emulateMedia({ colorScheme: 'light' });
+  check('and in the strip', (await letters('.strip').allInnerTexts()).join() === 'N' && (await markOf('.strip')).width === 16);
+  const topLetter = await markOf('.strip');
+  await fire('favicon', "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7'/%3E%3C/svg%3E", { tab: ids[2] });
+  check('an icon takes the letter\'s place in the strip, and nothing moves', await until(async () => (await letters('.strip').count()) === 0) && same(topLetter, await markOf('.strip')), JSON.stringify([topLetter, await markOf('.strip')]));
   await fire('menu', 'view.tabsSide');
   await until(async () => (await tabs.count()) === sites.length);
+  check('nor in the sidebar', same(sideLetter, await markOf('.sidebar')), JSON.stringify([sideLetter, await markOf('.sidebar')]));
 
   // Closing a pinned tab keeps its pin; a press opens its tab again.
   await tabRow(ids[2]).hover();

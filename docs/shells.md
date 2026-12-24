@@ -233,7 +233,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
   no other workspace has, whatever its case, and never deleting the last. A shell names
   the workspace by `workspace`, as `newTab` does, where the settings page says `id`.
 - `pins` is every pin of the profile, in every workspace, `{id, workspace, url, title,
-  favicon}`, the title and icon its tab had when pinned; `named` when the title is a name the
+  favicon}`, its page's title and icon, kept as [windows.md](windows.md) says; `named` when the title is a name the
   person gave it, to show in place of its tab's. A row with `isFolder` is a folder of pins, its
   name in `title` and `closed` when shut; what is in a folder has its id in `folder` and comes
   straight after it. Every window hears the same list;

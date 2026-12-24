@@ -9,6 +9,7 @@ import { dragEnd, dragLeave, dragOver, dragStart, drop, dropClass } from './drag
 import { openMenu } from './menu.js';
 import { named, naming } from './pins.js';
 import { toNewTab, view, waiting, workspaces } from './state.js';
+import PinMark from './PinMark.vue';
 import SidebarBookmarks from './SidebarBookmarks.vue';
 import SoundMark from '@/ui/SoundMark.vue';
 import WorkspaceButton from './WorkspaceButton.vue';
@@ -98,7 +99,7 @@ watch(() => view.sidebar, (on) => on && opened.value++);
           @keydown.enter="openPin(r.pin.id)"
         >
           <span class="icon">
-            <img v-if="r.pin.favicon" :src="r.pin.favicon" alt="" width="16" height="16" />
+            <PinMark :pin="r.pin" />
           </span>
           <span class="title">{{ r.pin.title || r.pin.url }}</span>
           <button class="close" type="button" :aria-label="`Unpin ${r.pin.title || r.pin.url}`" title="Unpin" @click.stop="unpin(r.pin.id)">
@@ -143,7 +144,8 @@ watch(() => view.sidebar, (on) => on && opened.value++);
           @dragend="dragEnd"
         >
           <span class="icon">
-            <img v-if="r.tab.favicon" :src="r.tab.favicon" alt="" width="16" height="16" />
+            <PinMark v-if="r.pin" :pin="r.pin" :tab="r.tab" />
+            <img v-else-if="r.tab.favicon" :src="r.tab.favicon" alt="" width="16" height="16" />
           </span>
           <span class="title" :class="{ muted: !r.tab.title && !r.pin?.named }">{{ r.pin?.named ? r.pin.title : tabLabel(r.tab) }}</span>
           <span v-if="waiting(r.tab)" class="waiting" role="img" aria-label="Waiting for an answer" title="Waiting for an answer"></span>
