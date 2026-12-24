@@ -238,10 +238,12 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
                 gravity = Gravity.CENTER_VERTICAL
                 isClickable = true
                 setOnClickListener { pick(id) }
+                // Its sound badge hangs past the icon's corner.
+                clipChildren = false
             }
-            go.addView(FaviconView(context, palette, 24f).apply { set(tab) }, LinearLayout.LayoutParams(go.dp(24), go.dp(24)).apply { marginEnd = go.dp(14) })
+            go.addView(FaviconView(context, palette, 24f).apply { badge = palette.surface; set(tab) }, LinearLayout.LayoutParams(go.dp(24), go.dp(24)).apply { marginEnd = go.dp(14) })
             go.addView(label(context, 14f, palette.text).apply { text = tabLabel(tab) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            asButton(go, tabLabel(tab))
+            asButton(go, withSound(tabLabel(tab), tab))
             r.addView(go, LinearLayout.LayoutParams(0, r.dp(48), 1f))
             r.addView(IconButton(context, "close", "Close ${tabLabel(tab)}").apply {
                 ink = palette.muted; press = palette.press; iconSize = 16f
@@ -254,14 +256,18 @@ fun groupSheet(s: Sheet, palette: Palette, group: JSONObject, members: List<JSON
 }
 
 /**
- * A card's menu, from a long press on it in the switcher: Add to group, which lists the groups
+ * A card's menu, from a long press on it in the switcher: Mute Tab while it plays or is muted, Add to group, which lists the groups
  * of its workspace and New group, Remove from group while it is in one, and Close.
  */
 fun cardMenu(s: Sheet, palette: Palette, tab: JSONObject, inGroup: Boolean, groups: List<JSONObject>,
-             add: (String) -> Unit, newGroup: () -> Unit, remove: () -> Unit, close: () -> Unit) {
+             mute: () -> Unit, add: (String) -> Unit, newGroup: () -> Unit, remove: () -> Unit, close: () -> Unit) {
     val context = s.context
     val c = s.content
     c.addView(head(context, palette, tabLabel(tab)))
+    if (soundOf(tab).isNotEmpty()) {
+        val muted = tab.optBoolean("muted")
+        c.addView(sheetRow(context, palette, if (muted) "sound" else "muted", if (muted) "Unmute Tab" else "Mute Tab") { mute() })
+    }
     c.addView(sheetRow(context, palette, "group", "Add to group", "chevron") {
         c.removeAllViews()
         c.addView(head(context, palette, tabLabel(tab)))
