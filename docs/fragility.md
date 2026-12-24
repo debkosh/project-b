@@ -2578,3 +2578,16 @@ the item's partition list before and after the update.
   extensions were off by default.
 - **Guard:** drive_extensions.py's `extension` part adds a package cut short and a folder with no
   extension, and Settings has to say so each time.
+
+## The app ended when an extension asked for the cookie stores, 2026-12-24
+
+- **Seen:** by reading, looking for more of what the entry above found:
+  `chrome.cookies.getAllCookieStores`, open to any extension with the `cookies` permission, calls
+  `GetCookiesApiDelegate()` with no check, and ours was Chromium's default, null.
+- **Cause and seam:** as above: what Chrome's own classes answer for //extensions and ours doesn't.
+- **Fix:** `api_client.cc` answers with the one store, the profile's own.
+- **Looked at with it:** every other delegate of `ExtensionsAPIClient` that is null here and every
+  object `ChromeExtensionSystem` makes. `system.display` checks for its own and answers "not
+  available", and an app outside the browser is refused before one is needed. The file system's and app windows' are reached by Chrome's old packaged apps alone,
+  and Chrome's private APIs by its own pages and extensions.
+- **Guard:** drive_extensions.py's `extension` part has the test extension ask for the stores.
