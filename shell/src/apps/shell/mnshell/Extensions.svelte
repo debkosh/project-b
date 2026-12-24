@@ -138,10 +138,10 @@
   <!-- The cover makes the whole window the shell's while it asks, so no press reaches the
        page. -->
   <div class="pbx-cover" use:shell>
-    <dialog class="pbx-prompt" use:modal use:question={{ key: p.number }} oncancel={cancel} aria-label={p.update ? `${p.name} asks for more` : `${p.remove ? 'Remove' : 'Add'} ${p.name}`}>
-      <h2>{#if p.update}"{p.name}" asks for more{:else}{p.remove ? 'Remove' : 'Add'} "{p.name}"?{/if}</h2>
+    <dialog class="pbx-prompt" use:modal use:question={{ key: p.number }} oncancel={cancel} aria-label={p.update || p.more ? `${p.name} asks for more${p.more ? ' permissions' : ''}` : `${p.remove ? 'Remove' : 'Add'} ${p.name}`}>
+      <h2>{#if p.update || p.more}"{p.name}" asks for more{p.more ? ' permissions' : ''}{:else}{p.remove ? 'Remove' : 'Add'} "{p.name}"?{/if}</h2>
       {#if !p.remove}
-        <p>Version {p.version}{p.update ? ' also wants:' : ''}</p>
+        <p>{p.more ? 'It also wants to:' : `Version ${p.version}${p.update ? ' also wants:' : ''}`}</p>
         {#if p.file}<p class="file">From a file, not from the store</p>{/if}
         {#if p.can.length}
           <ul>
@@ -152,8 +152,8 @@
         {/if}
       {/if}
       <div class="answers">
-        <button class="words" onclick={() => answerExtensionPrompt(p, false)}>{p.update ? 'Keep off' : 'Cancel'}</button>
-        <button class="words primary" onclick={() => answerExtensionPrompt(p, true)}>{p.update ? 'Allow' : p.remove ? 'Remove' : 'Add extension'}</button>
+        <button class="words" onclick={() => answerExtensionPrompt(p, false)}>{p.more ? "Don't allow" : p.update ? 'Keep off' : 'Cancel'}</button>
+        <button class="words primary" onclick={() => answerExtensionPrompt(p, true)}>{p.update || p.more ? 'Allow' : p.remove ? 'Remove' : 'Add extension'}</button>
       </div>
     </dialog>
   </div>

@@ -8,7 +8,8 @@ import ExtensionIcon from './ExtensionIcon.vue';
 
 // The engine asking whether to install an extension, or with prompt.remove whether to
 // remove one a store's page asked to remove, or with prompt.update whether to allow what an
-// update asks for beyond what the user agreed to, as a modal dialog. The shell shows it over
+// update asks for beyond what the user agreed to, or with prompt.more what the extension asks for
+// itself while it runs, as a modal dialog. The shell shows it over
 // the window, whoever asked: a store's page, or Settings where a package is picked. It has the
 // keyboard while it is up, and Go takes it away once it is answered.
 // focusPage, the shell's, gives it back to the page.
@@ -47,17 +48,17 @@ onUnmounted(() => {
       <button type="button" class="text-button danger" @click="answer(true)">Remove</button>
     </div>
   </dialog>
-  <dialog v-else-if="prompt.update" ref="dialog" v-question="{ key: prompt.number }" class="pbx-prompt" :aria-label="`${prompt.name} asks for more`">
+  <dialog v-else-if="prompt.update || prompt.more" ref="dialog" v-question="{ key: prompt.number }" class="pbx-prompt" :aria-label="`${prompt.name} asks for more${prompt.more ? ' permissions' : ''}`">
     <div class="pbx-prompt-head">
       <ExtensionIcon :src="prompt.icon" :name="prompt.name" :size="32" />
-      <h2 class="pbx-prompt-title">"{{ prompt.name }}" asks for more</h2>
+      <h2 class="pbx-prompt-title">"{{ prompt.name }}" asks for more{{ prompt.more ? ' permissions' : '' }}</h2>
     </div>
-    <p class="pbx-prompt-label">Version {{ prompt.version }} also wants:</p>
+    <p class="pbx-prompt-label">{{ prompt.more ? 'It also wants to:' : `Version ${prompt.version} also wants:` }}</p>
     <ul class="pbx-prompt-list">
       <li v-for="c in prompt.can" :key="c.words"><CanWords :can="c" /></li>
     </ul>
     <div class="pbx-prompt-buttons">
-      <button type="button" class="text-button" @click="answer(false)">Keep off</button>
+      <button type="button" class="text-button" @click="answer(false)">{{ prompt.more ? "Don't allow" : 'Keep off' }}</button>
       <button type="button" class="text-button primary" @click="answer(true)">Allow</button>
     </div>
   </dialog>

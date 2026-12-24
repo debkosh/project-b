@@ -638,6 +638,21 @@ ExtensionsBrowserClient::CreateInstallPrompt(
   return Extensions::Get()->CreateInstallPrompt();
 }
 
+std::unique_ptr<extensions::ExtensionInstallPromptClient>
+ExtensionsBrowserClient::CreateInstallPromptForNativeWindow(
+    gfx::NativeWindow native_window,
+    content::BrowserContext& browser_context,
+    std::unique_ptr<extensions::InstallPromptData> prompt) {
+  return Extensions::Get()->CreateInstallPrompt();
+}
+
+gfx::NativeWindow ExtensionsBrowserClient::GetNativeWindowForFunction(
+    ExtensionFunction& function) {
+  const auto& windows = Engine::Get()->windows();
+  return windows.empty() ? gfx::NativeWindow()
+                         : windows.begin()->second->window->native_window();
+}
+
 std::unique_ptr<image_fetcher::ImageDecoder>
 ExtensionsBrowserClient::CreateImageDecoder() {
   return std::make_unique<ImageDecoder>();

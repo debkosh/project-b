@@ -77,6 +77,8 @@
 #include "extensions/common/manifest_handlers/description_info.h"
 #include "extensions/common/manifest_handlers/icons_handler.h"
 #include "extensions/common/manifest_handlers/options_page_info.h"
+#include "extensions/common/manifest_handlers/permissions_parser.h"
+#include "extensions/common/permissions/api_permission.h"
 #include "extensions/common/permissions/permission_set.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/switches.h"
@@ -153,7 +155,8 @@ class PromptClient : public extensions::ExtensionInstallPromptClient {
       const extensions::Extension* extension,
       std::unique_ptr<const extensions::PermissionSet> custom_permissions)
       override {
-    NOTREACHED();
+    Extensions::Get()->AskForMore(extension, *custom_permissions,
+                                  std::move(done_callback));
   }
   void ShowInstallDialog(DoneCallback install_callback,
                          const extensions::Extension* extension,
@@ -337,6 +340,7 @@ Extensions::Extensions(content::BrowserContext* browser_context)
              browser_context->GetPath().Append("Extensions"),
              browser_context->GetPath().Append("UnpackedExtensions"));
   extensions::ExtensionRegistry::Get(browser_context)->AddObserver(this);
+  extensions::PermissionsManager::Get(browser_context)->AddObserver(this);
   if (!IsStoreSignatureRequired()) {
     LOG(WARNING) << "extensions: --" << kUnsignedStoreSwitch
                  << " is on: the store's signature is not checked on any "
@@ -354,6 +358,7 @@ Extensions::~Extensions() {
   prompts_.clear();
   updates_.reset();
   popup_.reset();
+  extensions::PermissionsManager::Get(browser_context_)->RemoveObserver(this);
   extensions::ExtensionRegistry::Get(browser_context_)->RemoveObserver(this);
   protocol_handlers_->Shutdown();
   shared_modules_.reset();
@@ -688,6 +693,47 @@ void Extensions::AskToAllow(const extensions::Extension* extension,
   OnPromptIconRead(prompt, std::move(details), Icons{icons_[extension->id()].icon, {}});
 }
 
+// The same prompt, marked as the extension's own request, chrome.permissions.request. One turned
+// off or removed while it waits is given nothing, and what it reaches already isn't asked.
+void Extensions::AskForMore(
+    const extensions::Extension* extension,
+    const extensions::PermissionSet& wanted,
+    extensions::ExtensionInstallPromptClient::DoneCallback done) {
+  base::ListValue permissions;
+  for (std::string& permission : NewPermissions(
+           extension->permissions_data()->active_permissions(), wanted)) {
+    permissions.Append(std::move(permission));
+  }
+  if (permissions.empty()) {
+    std::move(done).Run(extensions::ExtensionInstallPromptClient::DoneCallbackPayload(
+        extensions::ExtensionInstallPromptClient::Result::ACCEPTED));
+    return;
+  }
+  const int64_t prompt = next_prompt_++;
+  prompts_[prompt] = base::BindOnce(
+      [](base::WeakPtr<Extensions> self, std::string id,
+         extensions::ExtensionInstallPromptClient::DoneCallback done,
+         bool accept) {
+        using Client = extensions::ExtensionInstallPromptClient;
+        const bool still =
+            self && extensions::ExtensionRegistry::Get(self->browser_context_)
+                        ->enabled_extensions()
+                        .Contains(id);
+        std::move(done).Run(Client::DoneCallbackPayload(
+            accept && still ? Client::Result::ACCEPTED
+                            : Client::Result::USER_CANCELED));
+      },
+      weak_factory_.GetWeakPtr(), extension->id(), std::move(done));
+
+  base::DictValue details;
+  details.Set("id", extension->id());
+  details.Set("name", extension->name());
+  details.Set("version", extension->VersionString());
+  details.Set("more", true);
+  details.Set("permissions", std::move(permissions));
+  OnPromptIconRead(prompt, std::move(details), Icons{icons_[extension->id()].icon, {}});
+}
+
 std::vector<std::string> Extensions::NotGranted(
     const extensions::Extension* extension) {
   auto* prefs = extensions::ExtensionPrefs::Get(browser_context_);
@@ -774,9 +820,20 @@ std::string Extensions::List() {
     e.Set("icon", icons.icon);
     base::ListValue permissions;
     AppendStrings(extension.get(), "permissions", &permissions);
-    e.Set("permissions", std::move(permissions));
     base::ListValue hosts;
     AppendStrings(extension.get(), "host_permissions", &hosts);
+    // And what it asked for while it ran, and has.
+    const std::unique_ptr<const extensions::PermissionSet> more =
+        extensions::PermissionSet::CreateDifference(
+            extension->permissions_data()->active_permissions(),
+            extensions::PermissionsParser::GetRequiredPermissions(extension.get()));
+    for (const extensions::APIPermission* permission : more->apis()) {
+      permissions.Append(permission->name());
+    }
+    for (const URLPattern& site : more->explicit_hosts()) {
+      hosts.Append(site.GetAsString());
+    }
+    e.Set("permissions", std::move(permissions));
     e.Set("hosts", std::move(hosts));
     base::ListValue sites;
     AppendSites(extension.get(), &sites);
@@ -975,6 +1032,13 @@ void Extensions::OnIconsRead(const std::string& id, Icons icons) {
 
 void Extensions::Changed() {
   hooks::Fire(PB_EVENT_EXTENSIONS_CHANGED, hooks::Args());
+}
+
+void Extensions::OnExtensionPermissionsUpdated(
+    const extensions::Extension& extension,
+    const extensions::PermissionSet& permissions,
+    extensions::PermissionsManager::UpdateReason reason) {
+  Changed();
 }
 
 void Extensions::OnExtensionLoaded(content::BrowserContext* browser_context,

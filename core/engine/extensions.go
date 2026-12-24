@@ -58,6 +58,7 @@ type InstallPrompt struct {
 	Permissions []string `json:"permissions"` // Names, and the host patterns of every site it reaches.
 	Remove      bool     `json:"remove"`
 	Update      bool     `json:"update"`
+	More        bool     `json:"more"` // The extension asks for Permissions itself, while it runs.
 	File        bool     `json:"file"` // The package is a file the person picked, which no store vouches for.
 }
 
