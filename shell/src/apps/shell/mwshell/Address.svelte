@@ -590,6 +590,11 @@
     color: transparent;
   }
 
+  input.shown::selection {
+    background: none;
+    color: transparent;
+  }
+
 
   .editing input {
     font-weight: 400;
