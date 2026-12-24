@@ -839,7 +839,14 @@ def type_in_tabs_field(text, tries=3):
 def type_in_bar(text):
     """Taps the address field and types, waiting for the field to have the keyboard and
     then to show what was typed."""
-    tap(middle(see("shell", kind=FIELD)))
+    field = see("shell", kind=FIELD)
+    left, top, right, bottom = box(field)
+    if bottom - top < 8:
+        # Android 10's uiautomator cuts every box at the screen's height less its bars, and takes
+        # a faked cutout off twice, in its own Settings and launcher too: a bar at the foot reads
+        # as a line at its own top. It is drawn whole, 48dp down from there.
+        bottom = top + 48 * int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) // 160
+    tap(((left + right) // 2, (top + bottom) // 2))
     see("shell", kind=FIELD, focused="true")
     type_address(text)
     return see("shell", kind=FIELD, text=lambda shown: shown.lower().startswith(text.lower()))
