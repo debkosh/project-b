@@ -44,6 +44,8 @@ const keys = {
 // Where the menu draws a line: between Go's groups, and inside one between these sections.
 const sections = { 'link.copy': 'keep', 'link.saveAs': 'keep', 'edit.undo': 'undo', 'edit.redo': 'undo' };
 const sectionOf = (a) => sections[a.id] || a.group;
+// What an extension's checkbox or chosen radio item shows.
+const tick = '<path d="m3.5 8.5 3 3 6-7"/>';
 
 const menu = computed(() => state.contextMenu);
 const point = computed(() => menu.value && contextMenuPoint(menu.value));
@@ -60,14 +62,16 @@ const label = computed(() => {
 function item(m, a) {
   return {
     label: a.title,
-    icon: icons[a.id],
+    icon: a.checked ? tick : icons[a.id],
+    image: a.icon,
+    checked: a.type ? !!a.checked : undefined,
     key: a.id.startsWith('edit.') ? keyLabel(a.id) : keys[a.id] ? keyLabel(keys[a.id]) : '',
     disabled: !a.enabled,
     run: () => {
       chosen = true;
       chooseContextItem(m, a.id);
     },
-    items: a.actions?.map((s) => ({
+    items: a.actions?.map((s) => s.type === 'separator' ? { separator: true } : ({
       ...item(m, s),
       dot: paint(state.workspaces.find((w) => 'link.workspace.' + w.id === s.id)?.color),
     })),
@@ -83,11 +87,18 @@ const items = computed(() => {
     if (section && sectionOf(a) !== section) out.push({ separator: true });
     section = sectionOf(a);
     out.push(item(m, a));
+    if (a.id === 'page.print') out.push(...translateItem(m));
   }
+  return out;
+});
+
+// Translate… or Show original, the last of the page's own.
+function translateItem(m) {
   const tab = state.tabs.find((t) => t.id === m.tab);
-  if (props.translate && section === 'page' && tab && hasSite(tab) && !tab.page) {
-    const shown = translated(tab);
-    out.push({
+  if (!props.translate || !tab || !hasSite(tab) || tab.page) return [];
+  const shown = translated(tab);
+  return [
+    {
       label: shown ? 'Show original' : 'Translate…',
       icon: icons.translate,
       run: () => {
@@ -95,10 +106,9 @@ const items = computed(() => {
         if (shown) showOriginal(tab.id);
         else props.translate(tab.id);
       },
-    });
-  }
-  return out;
-});
+    },
+  ];
+}
 
 // The menu takes the keyboard while it is open, and gives it back to the page as it goes.
 // Go closes it once an action is chosen; anything else closing it says so.

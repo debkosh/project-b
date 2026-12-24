@@ -8,7 +8,8 @@
   // label, items}, or {anchor, ...} to open under or over an element. Up and Down move,
   // Enter chooses, Escape closes. An
   // item with items opens a submenu beside it: after a moment under the pointer, on a press,
-  // or with Right; Left or Escape closes that alone. A press on a page goes to the page, not the cover, so the
+  // or with Right; Left or Escape closes that alone. One with checked, true or false, is on or off.
+  // A press on a page goes to the page, not the cover, so the
   // shell losing the keyboard closes it too.
   let { menu } = $props();
   let box = $state();
@@ -22,7 +23,7 @@
   let subTop = $state(0);
   let hover = 0;
 
-  const entries = (el) => [...(el?.querySelectorAll('[role=menuitem]:not([disabled])') || [])];
+  const entries = (el) => [...(el?.querySelectorAll('[role^=menuitem]:not([disabled])') || [])];
 
   // openSub shows item i's submenu to its right, or to its left at the window's edge.
   async function openSub(i, focus) {
@@ -65,7 +66,7 @@
     }
     left = Math.max(8, Math.min(x, innerWidth - w - 8));
     top = Math.max(8, Math.min(y, innerHeight - h - 8));
-    box.querySelector('[role=menuitem]')?.focus();
+    box.querySelector('[role^=menuitem]')?.focus();
   });
 
   function choose(item, i) {
@@ -113,10 +114,11 @@
       <div class="sep" role="separator"></div>
     {:else}
       {@const key = item.action ? keyLabel(go, item.action) : ''}
-      <button role="menuitem" class="item" class:open={i === open} disabled={item.disabled} aria-disabled={item.disabled ? 'true' : undefined} aria-haspopup={item.items ? 'menu' : undefined} aria-expanded={item.items ? i === open : undefined} onclick={() => choose(item, i)} onpointerenter={() => over(i)}>
+      <button role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} class="item" class:open={i === open} disabled={item.disabled} aria-disabled={item.disabled ? 'true' : undefined} aria-haspopup={item.items ? 'menu' : undefined} aria-expanded={item.items ? i === open : undefined} onclick={() => choose(item, i)} onpointerenter={() => over(i)}>
         <span>{item.label}</span>
         {#if key}<span class="key">{key}</span>{/if}
         {#if item.items}<Icon name="chevronRight" />{/if}
+        {#if item.checked}<Icon name="check" size={14} />{/if}
       </button>
     {/if}
   {/each}
@@ -124,7 +126,14 @@
 {#if items[open]?.items}
   <div bind:this={sub} class="menu sub" use:shell role="menu" aria-label={items[open].label} tabindex="-1" style:left="{subLeft}px" style:top="{subTop}px" {onkeydown} onpointerenter={() => clearTimeout(hover)}>
     {#each items[open].items as item, i (i)}
-      <button role="menuitem" class="item" onclick={() => choose(item, i)}><span>{item.label}</span></button>
+      {#if item.separator}
+        <div class="sep" role="separator"></div>
+      {:else}
+        <button role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} class="item" disabled={item.disabled} aria-disabled={item.disabled ? 'true' : undefined} onclick={() => choose(item, i)}>
+          <span>{item.label}</span>
+          {#if item.checked}<Icon name="check" size={14} />{/if}
+        </button>
+      {/if}
     {/each}
   </div>
 {/if}

@@ -23,7 +23,7 @@ class Window;
 // shell coordinates, y from the top, in the window the driver acts on.
 namespace driver {
 
-enum class Mouse { kMove, kDown, kUp };
+enum class Mouse { kMove, kDown, kUp, kRightDown, kRightUp };
 
 // A key as the tests name it: one character, or enter, escape, tab, up or down, with the
 // modifiers held. cmd is the app's own modifier: Command on the Mac, Ctrl on Linux.

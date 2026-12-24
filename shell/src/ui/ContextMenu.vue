@@ -3,8 +3,9 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { pushEscape } from './escape.js';
 
 // The design system's floating menu, opened at a point: a right-click's. items is a list of
-// { label, run, icon, key, dot, disabled, danger, items } and { separator: true }, items
-// being a submenu's. It keeps inside the window, flipping left or up. The arrow keys move
+// { label, run, icon, image, key, dot, disabled, danger, checked, items } and
+// { separator: true }, items being a submenu's; image is a picture's address in icon's place,
+// and checked, true or false, is for an item that is on or off. It keeps inside the window, flipping left or up. The arrow keys move
 // through it, → and ← open and close a submenu, Enter runs an item, a letter jumps to the
 // next item starting with it, and Escape, Tab or a press outside closes it. Opened by the
 // mouse, no item is highlighted until the pointer or a key moves. The cover under it takes
@@ -25,13 +26,13 @@ let hover = 0;
 let pop = null;
 
 const edge = 4;
-const hasIcons = computed(() => props.items.some((i) => i.icon || i.dot));
+const hasIcons = computed(() => props.items.some((i) => i.icon || i.image || i.dot));
 const subItems = computed(() => props.items[open.value]?.items || []);
-const subIcons = computed(() => subItems.value.some((i) => i.icon || i.dot));
+const subIcons = computed(() => subItems.value.some((i) => i.icon || i.image || i.dot));
 const subDots = computed(() => subItems.value.every((i) => i.separator || i.dot));
 
 function entries(el) {
-  return [...(el?.querySelectorAll(':scope > [role="menuitem"]:not([aria-disabled="true"])') || [])];
+  return [...(el?.querySelectorAll(':scope > [role^="menuitem"]:not([aria-disabled="true"])') || [])];
 }
 
 // place puts el's top-left at x, y, or flipped when it would cross the window's edge:
@@ -159,12 +160,13 @@ function onKey(e, inSub) {
       <div v-if="item.separator" class="ui-menu-separator" role="separator"></div>
       <div
         v-else
-        role="menuitem"
+        :role="item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'"
         tabindex="-1"
         class="ui-menu-item"
         :class="{ danger: item.danger, open: open === i }"
         :data-i="i"
         :aria-disabled="item.disabled ? 'true' : undefined"
+        :aria-checked="item.checked"
         :aria-haspopup="item.items ? 'menu' : undefined"
         :aria-expanded="item.items ? open === i : undefined"
         @pointerenter="enter(item, i)"
@@ -174,6 +176,7 @@ function onKey(e, inSub) {
       >
         <span v-if="hasIcons" class="ui-menu-icon" aria-hidden="true">
           <i v-if="item.dot" class="ui-menu-dot" :style="{ background: item.dot }"></i>
+          <img v-else-if="item.image" :src="item.image" alt="" width="16" height="16" />
           <svg v-else-if="item.icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" v-html="item.icon"></svg>
         </span>
         <span class="ui-menu-label">{{ item.label }}</span>
@@ -198,11 +201,12 @@ function onKey(e, inSub) {
     <div v-if="item.separator" class="ui-menu-separator" role="separator"></div>
     <div
       v-else
-      role="menuitem"
+      :role="item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'"
       tabindex="-1"
       class="ui-menu-item"
       :data-i="i"
       :aria-disabled="item.disabled ? 'true' : undefined"
+      :aria-checked="item.checked"
       @pointermove="!item.disabled && point($event)"
       @click="choose(item, i)"
       @keydown.enter.space.prevent="choose(item, i)"

@@ -22,6 +22,10 @@
     "channel": "stable",
     "extension_types": ["extension"]
   },
+  "contextMenus": {
+    "channel": "stable",
+    "extension_types": ["extension"]
+  },
   "webNavigation": {
     "channel": "stable",
     "extension_types": ["extension"]

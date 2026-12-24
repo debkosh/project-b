@@ -832,6 +832,7 @@ void Extensions::DispatchEvent(const std::string& id,
       std::string_view, extensions::events::HistogramValue>({
       {"action.onClicked", extensions::events::ACTION_ON_CLICKED},
       {"commands.onCommand", extensions::events::COMMANDS_ON_COMMAND},
+      {"contextMenus.onClicked", extensions::events::CONTEXT_MENUS_ON_CLICKED},
       {"tabs.onActivated", extensions::events::TABS_ON_ACTIVATED},
       {"tabs.onAttached", extensions::events::TABS_ON_ATTACHED},
       {"tabs.onCreated", extensions::events::TABS_ON_CREATED},

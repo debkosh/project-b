@@ -39,6 +39,14 @@ tab, frame by frame, as Chrome's does: the permission is worded as seeing the si
 says nothing of our own pages or of another extension's, and `onTabReplaced` never comes, as no
 tab here takes another's place.
 
+`chrome.contextMenus` puts an extension's items in a page's menu, after ours, by Chrome's rules for
+what each is for. An extension has one row: its only item, or its name with its items under it. Our
+menus open one submenu, so an item two levels down is in it as "Parent › Item"; in Curve and Miniflux
+the submenu takes the menu's place, under a row that goes back. The items are kept in the profile, in
+`extension-menus.json`, as an extension makes them once, when it is installed or updated. Items for
+the extension's button (`action`) or for a tab (`tab`) are taken and not shown, as neither has a menu
+an extension can add to, and each item needs an id, as Chrome asks of one with a service worker.
+
 ## The layers
 
 Three layers, and each knows only the one below it.
@@ -48,8 +56,8 @@ Three layers, and each knows only the one below it.
    about the platform: `runtime`, messaging, `storage`, `scripting`, `declarativeNetRequest`,
    `webRequest`, `alarms`, `offscreen`, `permissions`, `i18n` and the rest of
    `extensions/browser/api`. Our embedder for it is `engine/extensions/`.
-2. **The APIs about the browser itself are answered in Go**: `tabs`, `windows`, `action` and
-   `commands`. Chrome implements these in `//chrome`, against its own `Browser` and tab strip,
+2. **The APIs about the browser itself are answered in Go**: `tabs`, `windows`, `action`,
+   `commands` and `contextMenus`. Chrome implements these in `//chrome`, against its own `Browser` and tab strip,
    which we don't have. Ours are in `core/extensions/chromeapi`, against Go's tabs and window.
 3. **The shell draws all extension UI from Go's state**: the toolbar buttons, the puzzle menu,
    the extension manager in settings, the install prompt. The one thing it doesn't draw is an

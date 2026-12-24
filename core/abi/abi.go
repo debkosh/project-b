@@ -186,7 +186,8 @@ func (e *Events) Dispatch(id Event, args []Value) (Value, bool) {
 	case ContextMenu:
 		tab := engine.TabID(r.int())
 		m := engine.ContextMenu{X: r.float(), Y: r.float(), Link: r.str(), LinkText: r.str(),
-			Src: r.str(), Media: r.str(), Selection: r.str(), Editable: r.bool()}
+			Src: r.str(), Media: r.str(), Selection: r.str(), Editable: r.bool(),
+			FrameURL: r.str(), FrameID: int(r.int()), Subframe: r.bool()}
 		if linksAndImagesOnly && m.Link == "" && m.Src == "" {
 			return yes(false), true
 		}

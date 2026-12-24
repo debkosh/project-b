@@ -278,7 +278,7 @@ func (e *Engine) Extensions() []engine.Extension { return slices.Clone(e.extensi
 // events are the events the real engine can send, as engine/extensions/browser/extensions.cc
 // lists them: it stops on any other, and so does the mock.
 var events = []string{
-	"action.onClicked", "commands.onCommand",
+	"action.onClicked", "commands.onCommand", "contextMenus.onClicked",
 	"tabs.onActivated", "tabs.onAttached", "tabs.onCreated", "tabs.onDetached", "tabs.onRemoved", "tabs.onUpdated",
 	"windows.onBoundsChanged", "windows.onCreated", "windows.onFocusChanged", "windows.onRemoved",
 }

@@ -879,6 +879,93 @@ chrome.runtime.onMessage.addListener((m, s, answer) => {
         server.shutdown()
 
 
+def menu_checks():
+    """chrome.contextMenus: what an extension puts in a page's menu as it is installed shows for a
+    real right click on what it is for, a choice reaches its service worker, and the items are
+    there again after a restart, though it makes them once."""
+    page_html = b"<!doctype html><title>Menu</title><p id=text style='height:120px;margin:0'>words</p><a id=link href=/other style='display:block;height:120px'>a link</a>"
+
+    class Site(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(page_html)))
+            self.end_headers()
+            self.wfile.write(page_html)
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    site = f"http://127.0.0.1:{server.server_port}/"
+    folder = tempfile.mkdtemp(prefix="pb-menus-")
+    with open(os.path.join(folder, "manifest.json"), "w") as f:
+        json.dump({"manifest_version": 3, "name": "Menus", "version": "1.0", "permissions": ["contextMenus", "storage"], "background": {"service_worker": "background.js"},
+                   "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}]}, f)
+    with open(os.path.join(folder, "background.js"), "w") as f:
+        f.write("""chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({ id: 'link', title: 'Keep this link', contexts: ['link'] });
+  chrome.contextMenus.create({ id: 'loud', title: 'Loud', type: 'checkbox', contexts: ['page'] });
+  chrome.contextMenus.create({ id: 'again', title: 'Again', contexts: ['page'] }, () =>
+    chrome.contextMenus.create({ id: 'again', title: 'Again' }, () => chrome.storage.local.set({ twice: chrome.runtime.lastError?.message || '' })));
+});
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  const { told = [] } = await chrome.storage.local.get('told');
+  await chrome.storage.local.set({ told: [...told, { ...info, tab: tab.id }] });
+});
+""")
+    with open(os.path.join(folder, "content.js"), "w") as f:
+        f.write("setInterval(async () => (document.documentElement.dataset.pbTold = JSON.stringify(await chrome.storage.local.get())), 200);\n")
+    profile = new_profile()
+    app = App(profile)
+    open_extension_settings(app)
+    app.cmd("choose", folder)
+    settings_click(app, ".pbx-heading .text-button")
+    settings_wait(app, f"({INSTALLED}).includes('Menus')", 30)
+    close_settings(app)
+    rows = "[...document.querySelectorAll('[role=menu] [role^=menuitem]')].map(e=>e.textContent.trim())"
+
+    def told(want):
+        app.wait(f"JSON.parse(document.documentElement.dataset.pbTold||'{{}}').told?.length==={want}", 20, page=True)
+        return json.loads(app.js("document.documentElement.dataset.pbTold", page=True))
+
+    def choose(title):
+        app.wait(f"(e=>e&&(e.click(),1))([...document.querySelectorAll('[role=menu] [role^=menuitem]')].find(e=>e.textContent.trim()==={json.dumps(title)}))")
+
+    try:
+        visit(app, site)
+        drive_first_app.page_click(app, "#link", "rightclick")
+        app.wait(f"{rows}.length>0", 10)
+        shown = app.js(rows)
+        check("a right click on a link has the extension's item, last", shown[-1:] == ["Keep this link"] and "Loud" not in shown, shown)
+        choose("Keep this link")
+        got = told(1)
+        click = got["told"][0]
+        check("the choice reaches its service worker, with the link", click["menuItemId"] == "link" and click["linkUrl"] == site + "other" and click["pageUrl"] == site and click["frameId"] == 0 and click["tab"] > 0, click)
+        check("an id used twice is an error, not a second item", "duplicate id again" in got["twice"], got["twice"])
+        drive_first_app.page_click(app, "#text", "rightclick")
+        app.wait(f"{rows}.includes('Menus')", 10)
+        choose("Menus")
+        app.wait(f"{rows}.includes('Loud')", 10)
+        choose("Loud")
+        click = told(2)["told"][1]
+        check("a checkbox says what it was and is", click["wasChecked"] is False and click["checked"] is True, click)
+        app.close()
+
+        app = App(profile)
+        drive_first_app.loaded(app, site)
+        drive_first_app.page_click(app, "#text", "rightclick")
+        app.wait(f"{rows}.includes('Menus')", 10)
+        choose("Menus")
+        app.wait(f"{rows}.includes('Loud')", 10)
+        on = app.js("[...document.querySelectorAll('[role=menu] [role=menuitemcheckbox]')].map(e=>e.getAttribute('aria-checked'))")
+        check("after a restart its items are there, and the checkbox is still on", on == ["true"], on)
+        app.close()
+    finally:
+        server.shutdown()
+
+
 def clipboard_checks():
     """clipboardRead and clipboardWrite: an extension copies from its popup, its background and its
     script in a page, and pastes in its popup, with no press; one with neither can't paste, and its
@@ -1575,7 +1662,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, sites_checks, navigation_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         parts = [p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])]
         app = App(new_profile())
         official = app.cmd("official") == "1"

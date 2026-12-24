@@ -148,6 +148,8 @@ type App struct {
 	onWindowFocused func()
 	// onBegun is the extensions' background job, nil with none: it starts with the others.
 	onBegun func()
+	// onStop is what the extensions still have to write as the app ends, nil with none.
+	onStop func()
 	// menuRead is what the menu last read of the front window's active tab.
 	menuRead menuRead
 	// siteData is what each workspace's storage held when the engine last counted it, by
@@ -831,6 +833,9 @@ func (a *App) NewWindowWith(tab engine.TabID) engine.WindowID {
 func (a *App) Stop() {
 	timeline.Infof("app: stopping; the windows and tabs are kept in %s", filepath.Join(a.dir, "session.json"))
 	later.Stop()
+	if a.onStop != nil {
+		a.onStop()
+	}
 	a.Update.Close()
 	a.Sync.Stop()
 	a.Blocking.Stop()

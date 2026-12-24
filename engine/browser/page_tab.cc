@@ -965,6 +965,12 @@ bool PageTab::HandleContextMenu(content::RenderFrameHost& render_frame_host,
   args.Str(MediumOf(params.media_type));
   args.Str(base::UTF16ToUTF8(params.selection_text));
   args.Bool(params.is_editable);
+  // The frame as extensions know it (ExtensionApiFrameIdMap::GetFrameId).
+  args.Str(params.frame_url.spec());
+  args.Int(render_frame_host.IsInPrimaryMainFrame()
+               ? 0
+               : render_frame_host.GetFrameTreeNodeId().value());
+  args.Bool(params.is_subframe);
   PBValue result;
   if (hooks::Ask(PB_EVENT_CONTEXT_MENU, args, &result) && result.i != 0) {
     return true;

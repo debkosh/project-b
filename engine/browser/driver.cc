@@ -311,6 +311,10 @@ void Run(const std::string& line) {
     driver::SendMouse(TheWindow(), driver::Mouse::kMove, number(2), number(3), 0);
     driver::SendMouse(TheWindow(), driver::Mouse::kDown, number(2), number(3), 1);
     Reply(id, driver::SendMouse(TheWindow(), driver::Mouse::kUp, number(2), number(3), 1));
+  } else if (cmd == "rightclick") {
+    driver::SendMouse(TheWindow(), driver::Mouse::kMove, number(2), number(3), 0);
+    driver::SendMouse(TheWindow(), driver::Mouse::kRightDown, number(2), number(3), 1);
+    Reply(id, driver::SendMouse(TheWindow(), driver::Mouse::kRightUp, number(2), number(3), 1));
   } else if (cmd == "hit") {
     // Who would get a mouse event here: shell, page, container, frame (the OS drags the
     // window), or a native view such as a window button.

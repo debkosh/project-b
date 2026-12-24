@@ -217,10 +217,14 @@ std::string SendMouse(Window* window, Mouse kind_of_event, double x, double y, i
   }
   const gfx::PointF p(x, y);
   const base::TimeTicks now = base::TimeTicks::Now();
-  const int button = kind_of_event == Mouse::kMove ? 0 : ui::EF_LEFT_MOUSE_BUTTON;
-  ui::MouseEvent event(kind_of_event == Mouse::kMove   ? ui::EventType::kMouseMoved
-                       : kind_of_event == Mouse::kDown ? ui::EventType::kMousePressed
-                                                       : ui::EventType::kMouseReleased,
+  const bool right = kind_of_event == Mouse::kRightDown || kind_of_event == Mouse::kRightUp;
+  const bool down = kind_of_event == Mouse::kDown || kind_of_event == Mouse::kRightDown;
+  const int button = kind_of_event == Mouse::kMove ? 0
+                     : right                       ? ui::EF_RIGHT_MOUSE_BUTTON
+                                                   : ui::EF_LEFT_MOUSE_BUTTON;
+  ui::MouseEvent event(kind_of_event == Mouse::kMove ? ui::EventType::kMouseMoved
+                       : down                        ? ui::EventType::kMousePressed
+                                                     : ui::EventType::kMouseReleased,
                        p, p, now, button, button);
   if (clicks > 1) {
     event.SetClickCount(clicks);
