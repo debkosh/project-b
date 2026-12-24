@@ -993,6 +993,11 @@ def page_click(app, selector, press="click"):
         raise TimeoutError(f"the page never painted, so {selector} wasn't pressed: {e}")
     x, y = app.js(f"(()=>{{const r=document.querySelector({json.dumps(selector)}).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()", page=True)
     px, py = json.loads(app.cmd("bounds"))["reported"][:2]
+    # A menu of the shell's that has just closed still takes presses until the window has the
+    # shell's new regions, as in click_at.
+    end = time.time() + 5
+    while app.cmd("hit", px + x, py + y) != "page" and time.time() < end:
+        time.sleep(0.05)
     return app.cmd(press, px + x, py + y)
 
 

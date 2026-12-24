@@ -3464,3 +3464,16 @@ the item's partition list before and after the update.
 - **Why it was missed:** the renderer's half was written for extensions, and pasting worked.
 - **Guard:** `tools/check_clipboard.py` pastes in the address bar and in a page, by the keys and by
   its menu, after a long wait too; drive_extensions' clipboard part has the extensions.
+
+## A test's press that came too early was lost, 2026-12-25
+
+- **Seen:** one whole run of drive_extensions in about seven: "Load unpacked…" pressed in Settings,
+  and nothing added in 30 seconds. And a page's menu that didn't open right after another had closed.
+- **Cause:** the first press went 14 ms before Settings' first paint, and Chromium drops a press
+  before a page's first paint. The second went to where the closed menu had been: the shell draws a
+  change before the window has its new regions.
+- **Seam:** the driver and the app. No person presses what isn't drawn yet.
+- **Fix:** `open_extension_settings` waits for the paint, and `page_click` until the window says that
+  the point is the page's, as `click_at` did for the shell.
+- **Why it was missed:** only `page_click` waited for a paint, and only `click_at` for the regions.
+- **Guard:** the drivers' own helpers, which every part presses with.
