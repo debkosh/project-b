@@ -30,6 +30,10 @@ content scripts, service workers, messaging both ways and `chrome.storage` run; 
 popups open, size themselves and take clicks; Load unpacked and a local `.crx` install; and all
 of it is there again after a restart.
 
+`chrome.storage.sync` keeps what it is given in the profile, with Chrome's limits, as Chrome does for
+a person who isn't signed in. It goes to no other device. `chrome.storage.managed`, a company's
+settings, isn't there: asking for it answers an error.
+
 ## The layers
 
 Three layers, and each knows only the one below it.
@@ -101,7 +105,7 @@ profile with no incognito, kiosk, guest or policy side, most answers are one lin
 | `browser/extension_system.cc` | The services `//extensions` expects one object to own: stores, the service worker and user script managers, quotas |
 | `browser/content_hooks.cc` | The content hooks: an extension's pages in a process of their own, the `chrome-extension:` scheme's loader factories, the Mojo interfaces, and the place in front of the network that `declarativeNetRequest` and `webRequest` need. Each is for the profile's context only: our pages' context has no extensions |
 | `browser/go_function.cc` | The one extension function, below |
-| `browser/api_client.cc` | Which tab a message came from, the cookie store there is and its tabs, and the count of blocked requests |
+| `browser/api_client.cc` | Which tab a message came from, the cookie store there is and its tabs, the count of blocked requests, and the store behind `chrome.storage.sync` |
 | `browser/web_contents_observer.cc` | Per page: which extension a frame belongs to, and `chrome.scripting` in a tab |
 | `browser/popup.cc` | The popup: a page of the extension that sizes itself, in a view over the shell |
 
