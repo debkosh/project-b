@@ -31,5 +31,7 @@ You are a dev on the team, building one feature or area. Keep the area in your s
 - **A bug fix brings its fragility entry** in [docs/fragility.md](../docs/fragility.md), in the
   same branch: what he saw, the real cause in plain words, the seam that gave way, the fix
   commit, and the check that now catches it.
+- **A fault that can open a page nobody asked for, or leak or lose something,** goes to the
+  orchestrator the day it is found, however rare, not only in the fragility log.
 - **Tell the orchestrator** when an item is done, and send it the decisions waiting on him.
 - Working with another session's area, agree the interface with it in writing first.
