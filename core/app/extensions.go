@@ -38,6 +38,7 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 	m := extensions.New(eng, cfg.ProfileDir, a.Tabs.ActiveID)
 	api := chromeapi.New(eng, a.Tabs, a.Window, a, m)
 	api.SetDownloader(extensionDownloads{a})
+	api.SetLanguageOf(func(tab engine.TabID) string { return a.translator.languages[tab] })
 	api.KeepMenus(cfg.ProfileDir, e.Post)
 	m.OnChanged(api.DropMenus)
 	a.onStop = api.WriteMenus

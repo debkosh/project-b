@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -997,5 +998,42 @@ func TestAHarmfulExtensionIsAskedAboutAtAGoodMoment(t *testing.T) {
 			moment(r)
 			r.until("the question", func() bool { return r.m.Marked() != nil })
 		})
+	}
+}
+
+// tabs.detectLanguage gives the language the app detected, in Chrome's names, whatever it offers
+// of it, and forgets it with the page.
+func TestAnExtensionLearnsAPagesLanguage(t *testing.T) {
+	r := startExtensions(t, t.TempDir())
+	defer r.stop()
+	r.install()
+	var tab engine.TabID
+	open := func(u string) {
+		r.on(func() { r.a.Tabs.Navigate(1, u); tab = r.a.Tabs.Active().ID })
+		r.until("the page", func() bool { t := r.a.Tabs.Active(); return t.URL == u && !t.Loading })
+	}
+	asked := func(args string) string { return string(r.call("tabs.detectLanguage", args, 0).Result) }
+	want := func(lang string) {
+		t.Helper()
+		var got string
+		for deadline := time.Now().Add(5 * time.Second); got != strconv.Quote(lang) && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+			got = asked("[" + strconv.FormatInt(int64(tab), 10) + "]")
+		}
+		if front := asked("[null]"); got != strconv.Quote(lang) || front != got {
+			t.Errorf("the language is %s, and the front tab's %s, want %q", got, front, lang)
+		}
+	}
+	open("https://a.test/")
+	want("und")
+	for declared, lang := range map[string]string{"de": "de", "en": "en", "zh-TW": "zh-TW", "zh": "zh-CN"} {
+		open("https://" + strings.ToLower(declared) + ".test/")
+		want("und")
+		r.on(func() {
+			r.e.PageScriptMessage(engine.PageTranslate, engine.FormFrame{Tab: tab, Frame: "top", Document: declared, Origin: "https://a.test", Top: true}, "ready", `{"top":true,"lang":"`+declared+`","sample":""}`)
+		})
+		want(lang)
+	}
+	if a := r.x.Call(testExtensionID, "tabs.detectLanguage", "[999]", 0); a.Error != "No tab with id: 999." {
+		t.Errorf("of no tab: %q", a.Error)
 	}
 }
