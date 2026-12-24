@@ -204,6 +204,7 @@ func TestAPinKeepsItsPagesTitle(t *testing.T) {
 	r.waitFor(func(m map[string]any) bool { return m["t"] == "snapshot" })
 	var id string
 	r.e.Post(func() { id = r.a.Pins.Add("", "https://a.test/", "a.test", "").ID })
+	r.e.Settle() // the shell hears of the pin before id is set
 	r.waitFor(isPins(1))
 	title := func() string { return pins.New(dir).List()[0].Title }
 	icon := func() string { return pins.New(dir).List()[0].Favicon }
