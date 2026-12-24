@@ -30,7 +30,7 @@ The seams:
   control. Five so far: the four above, and phone taps and holds that did nothing or the wrong
   thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
-  types. Seventeen so far: the mixed package, the emulators' memory, a pushed file another
+  types. Eighteen so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
   swipe Android 17's launcher took and dropped, a page's sizes heard out of order, a
   setting the mock lost to a reload, a download one shell's run left to the next, a timing
@@ -38,7 +38,7 @@ The seams:
   warning over a page, tests that read across goroutines, gates that never ran the official
   build a published Mac copy is, certificate checks on a public host that went away, the
   160 build stalled on a pipe, a test's hold on the download bar that was only as long as
-  what it did inside it.
+  what it did inside it, a crash of the app that a phone run passed over.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -146,6 +146,29 @@ The seams:
   the last crash came within a few seconds of a start.
 - **Guard:** drive_first_app's quit part, on a packed app in a test Mac. It makes macOS ask, checks
   that the question is up, and presses Cmd+Q.
+
+## A crash of the app that a phone run passed over, 2026-12-24
+
+- **Seen:** by the pop-out video session, on a trial build that was never released. The app
+  died each time it was opened again from its small video window, and drive_android ended
+  with "no Go panic or Chromium FATAL in Android's log", passed.
+- **Cause:** that check read only what Go and Chromium write themselves. A segmentation fault
+  is neither: Android writes "Fatal signal" for it, under libc. A Java exception that ends
+  the app is "FATAL EXCEPTION", under AndroidRuntime.
+- **Seam:** tooling and test machines.
+- **Fix:** the android-crash-check branch. The driver reads those lines too, for every
+  process of the app's, and fails the run on one, with its stack. libc cuts a process's name
+  short, so the name comes from Android's own line on each process it starts. A page's
+  renderer, in its sandbox, leaves no line from libc, only its crash report, whose first lines
+  name it: the driver reads those too. What a run crashes on purpose passes by its process: one the driver ended itself, and
+  one that logged chrome://checkcrash's own line.
+- **Why it was missed:** the check was written for a Go panic, and its name says just what it
+  looks for, but it was read as "nothing crashed". Most parts would notice the app gone from
+  what they do next; one that only looks for a window to be gone passes on a dead app too.
+- **Guard:** tools/go_panics_test.py, in tools/test.sh, with that crash's own lines, a
+  renderer's, a Java exception and the crashes the parts make. A run that saw no process of
+  the app's start fails, as it couldn't have seen one die either.
+
 ## A security key asked for that could never be heard, 2026-12-17
 
 - **Seen:** by the feature session, reading what passkeys do on Linux, then on 0.3.15 in a
