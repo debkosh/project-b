@@ -822,6 +822,11 @@ func (a *App) NavigationStarting(tab engine.TabID, nav int64, url string) engine
 	return a.Tabs.HandleNavigationStarting(tab, nav, url)
 }
 
+// FrameStarting refuses a frame that goes to a dangerous site (tabs/notice.go).
+func (a *App) FrameStarting(tab engine.TabID, page, url string) string {
+	return a.Tabs.HandleFrameStarting(tab, page, url)
+}
+
 // AppLink is a page's link that isn't the web's, pressed: one of the app's own, which
 // OpenAppLink takes in the tab's window, or another app's, which goes to that app
 // (openOutside). A tab no window holds is gone.

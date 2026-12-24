@@ -62,6 +62,7 @@ func (r *adapterRecorder) NavigationStarting(tab engine.TabID, nav int64, url st
 	r.note("starting " + url)
 	return r.answer
 }
+func (r *adapterRecorder) FrameStarting(tab engine.TabID, page, url string) string { return "" }
 func (r *adapterRecorder) NavigationFinished(tab engine.TabID, nav int64, url string) {
 	r.note("finished " + url)
 }

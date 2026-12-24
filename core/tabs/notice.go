@@ -1,11 +1,13 @@
 package tabs
 
 import (
+	"html"
 	"net/url"
 	"strings"
 
 	"projectb/engine"
 	"projectb/sites"
+	"projectb/tones"
 )
 
 // A tab's notice (docs/daily-driver.md): what a shell draws over a page that has nothing to
@@ -121,17 +123,89 @@ func (m *Manager) isDangerous(t *Tab, u string) bool {
 		t.Danger = &d
 		return false
 	}
-	d, ok := m.danger(u)
+	d, ok := m.dangerOf(u)
 	if !ok {
 		return false
-	}
-	if unsafeTitles[d.Kind] == "" {
-		d.Kind = "malware"
 	}
 	m.unsafe[t.ID] = &unsafeSite{url: address(u), Danger: d}
 	t.Danger = &d
 	return true
 }
+
+// dangerOf is what the lists say of u, of a kind there are words for.
+func (m *Manager) dangerOf(u string) (Danger, bool) {
+	d, ok := m.danger(u)
+	if ok && unsafeTitles[d.Kind] == "" {
+		d.Kind = "malware"
+	}
+	return d, ok
+}
+
+// HandleFrameStarting answers the engine about a frame that goes to u inside tab id's page, whose
+// address is page: "" lets it, and a dangerous site gets the page the frame shows instead, the
+// page around it staying as it is. A site the person opened anyway in a tab was accepted there
+// alone: its frames load in its own pages, and stay stopped in any other's.
+func (m *Manager) HandleFrameStarting(id engine.TabID, page, u string) string {
+	if m.tabs[id] == nil || m.danger == nil {
+		return ""
+	}
+	host := hostOf(u)
+	if _, ok := m.passedUnsafe[host]; ok && host == hostOf(page) {
+		return ""
+	}
+	d, ok := m.dangerOf(u)
+	if !ok {
+		return ""
+	}
+	return framePage(sites.Name(host), unsafeTitles[d.Kind])
+}
+
+// framePage is the page a refused frame shows: the warning's mark, the notice's title, name and
+// what it may do, and that we stopped it, light or dark as the page around it. It has nothing to
+// press, as that page can lay its own over a frame. A low frame has the words beside the mark, a
+// small one three words, or the mark alone; a screen reader has them all at any size.
+func framePage(name, may string) string {
+	light, dark := tones.Neutral(false), tones.Neutral(true)
+	both := func(token string) string { return "light-dark(" + light[token] + "," + dark[token] + ")" }
+	return strings.NewReplacer("TITLE", html.EscapeString(name+may), "TALL", breaking(nameEnd(name, 60))+may, "LOW", breaking(nameEnd(name, 32))+may,
+		"SURFACE", both("--surface"), "TEXT", both("--text"), "MUTED", both("--muted"), "LINE", both("--line"), "DANGER", both("--danger")).Replace(frameHTML)
+}
+
+// nameEnd is a name of at most most letters: a longer one loses its start, as in the address
+// field, so its end says whose it is, from a dot or a hyphen where one is near.
+func nameEnd(name string, most int) string {
+	letters := []rune(name)
+	if len(letters) <= most {
+		return name
+	}
+	end := string(letters[len(letters)-most+1:])
+	if i := strings.IndexAny(end, ".-"); i >= 0 && i < len(end)/2 {
+		end = end[i:]
+	}
+	return "…" + end
+}
+
+// breaking is name as HTML that goes to a new line after a dot or a hyphen first.
+func breaking(name string) string {
+	return strings.NewReplacer(".", ".<wbr>", "-", "-<wbr>").Replace(html.EscapeString(name))
+}
+
+const frameHTML = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>TITLE</title><style>
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;padding:12px;overflow:hidden;border:1px solid LINE;background:SURFACE;color:TEXT;font:.875rem/1.25rem system-ui,sans-serif;text-align:center}
+svg{flex:none;width:24px;height:24px;color:DANGER}
+div{max-width:24rem;overflow-wrap:anywhere}p{margin:0}
+.by{margin-top:8px;color:MUTED;font-size:.75rem;line-height:1rem}
+.all{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.low,.small{display:none}
+@media (max-width:239px),(max-height:159px){body{padding:2px 8px;font-size:.75rem;line-height:1rem}.tall{display:none}}
+@media (min-width:240px) and (max-height:159px){body{flex-direction:row;text-align:start}div{max-width:40rem}.low{display:block}.by{margin-top:0}}
+@media (max-width:299px) and (max-height:99px){.by{display:none}}
+@media (max-width:239px),(max-height:55px){.low,.by{display:none}.small{display:block}}
+@media (max-height:79px){body{flex-direction:row;text-align:start}}
+@media (max-width:99px),(max-width:159px) and (max-height:79px),(max-height:35px){body{padding:0}div{display:none}}
+@media (max-width:31px),(max-height:31px){svg{display:none}}
+</style><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17v.01"/></svg><p class="all">TITLE. Project B stopped it from loading here.</p><div aria-hidden="true"><p class="tall">TALL</p><p class="low">LOW</p><p class="small">Dangerous site stopped</p><p class="by">Project B stopped it from loading here.</p></div></html>`
 
 // noticeOf is t's notice now, nil while its page has something to show or is loading.
 func (m *Manager) noticeOf(t *Tab) *Notice {

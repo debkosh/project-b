@@ -27,6 +27,13 @@ func (r *recorder) NavigationStarting(tab engine.TabID, nav int64, url string) e
 	r.note("starting %d %d %s", tab, nav, url)
 	return r.answer
 }
+func (r *recorder) FrameStarting(tab engine.TabID, page, url string) string {
+	r.note("frame %d in %s to %s", tab, page, url)
+	if url == "http://bad.example/" {
+		return "<p>stopped"
+	}
+	return ""
+}
 func (r *recorder) NavigationFinished(tab engine.TabID, nav int64, url string) {
 	r.note("finished %d %d %s", tab, nav, url)
 }
@@ -165,6 +172,19 @@ func TestTheGateAnswersWithTheAppsDecision(t *testing.T) {
 	}
 	if len(r.got) != 4 || r.got[0] != "starting 2 41 https://blocked.test/" {
 		t.Fatalf("got %q", r.got)
+	}
+}
+
+// A frame's navigation asks with the tab's page and its own address, and is answered with the
+// page to show instead, or nothing.
+func TestAFrameAsksAndIsAnsweredWithAPage(t *testing.T) {
+	e, r := listening()
+	for u, want := range map[string]string{"http://bad.example/": "<p>stopped", "http://good.example/": ""} {
+		r.got = nil
+		v, ok := e.Dispatch(FrameStarting, []Value{i(2), s("https://page.example/"), s(u)})
+		if !ok || v.S != want || len(r.got) != 1 || r.got[0] != "frame 2 in https://page.example/ to "+u {
+			t.Fatalf("%s: %v %v %q", u, v, ok, r.got)
+		}
 	}
 }
 
