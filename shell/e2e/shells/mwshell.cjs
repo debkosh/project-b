@@ -111,6 +111,8 @@ const H = 915;
     check(`every control is 48px or more each way: ${what}`, small.length === 0, small.join(', '));
     const unnamed = await nameless();
     check(`every button and switch has a name of its own: ${what}`, unnamed.length === 0, unnamed.join(' | '));
+    const unheard = await lib.unheard(w.shell(), controlSelector);
+    check(`all that is on top is there for a screen reader: ${what}`, unheard.length === 0, unheard.join(', '));
     for (const scheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: scheme });
       await settle(page);
@@ -879,14 +881,16 @@ const H = 915;
     JSON.stringify(await groupMenu.getByRole('menuitem').allInnerTexts()) === '["Rename","Ungroup","Close group…"]', JSON.stringify(await groupMenu.getByRole('menuitem').allInnerTexts().catch(() => [])));
   check('its colours are gulal\'s seven in a row, the group\'s ringed, with no +', (await groupMenu.getByRole('radio').count()) === 7 &&
     (await groupMenu.getByRole('radio', { checked: true }).count()) === 1 && (await ui.getByRole('button', { name: 'Custom colour' }).count()) === 0);
+  // The sheet is modal, so with the keyboard left in it a screen reader is shown nothing else.
+  check('the menu has the keyboard on its first row, the sheet under it out of reach', await until(() => groupMenu.getByRole('menuitem', { name: 'Rename' }).evaluate((e) => e === document.activeElement)) && await ui.locator('.sheet').evaluate((e) => e.inert));
   await shots('group-menu');
   await groupMenu.getByRole('radio', { name: 'Indigo' }).tap();
   check('a colour gives the group that colour', await until(async () => (await groupMenu.getByRole('radio', { name: 'Indigo' }).getAttribute('aria-checked')) === 'true'));
   await page.keyboard.press('Escape');
-  check('Escape closes the menu and keeps the sheet', await until(async () => !(await groupMenu.isVisible())) && await groupSheet.isVisible());
+  check('Escape closes the menu and keeps the sheet, which has the keyboard again', await until(async () => !(await groupMenu.isVisible())) && await groupSheet.isVisible() && await until(() => groupSheet.evaluate((e) => e.contains(document.activeElement))));
   await groupSheet.getByRole('button', { name: 'Group options' }).tap();
   await groupMenu.getByRole('menuitem', { name: 'Rename' }).tap();
-  check('the menu\'s Rename puts the name in place to edit', await until(() => nameField.isVisible()) && !(await groupMenu.isVisible()));
+  check('the menu\'s Rename puts the name in place to edit', await until(() => nameField.isVisible()) && !(await groupMenu.isVisible()) && await until(() => nameField.evaluate((e) => e === document.activeElement)));
   await page.keyboard.type('Gone');
   await page.keyboard.press('Escape');
   check('Escape undoes a rename and keeps the sheet', await until(async () => !(await nameField.isVisible())) && await groupSheet.isVisible() &&

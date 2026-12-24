@@ -51,6 +51,11 @@
     if (menu) return pushEscape(() => (menu = null));
   });
 
+  // As a menu does, it has the keyboard on its first row, which TalkBack then reads.
+  function first(node) {
+    node.querySelector('[role=menuitem]').focus({ preventScroll: true });
+  }
+
   function focus(field) {
     field.focus();
     field.select();
@@ -109,8 +114,9 @@
 </Sheet>
 
 {#if menu}
-  <div class="shade" use:shell role="presentation" onclick={() => (menu = null)}></div>
-  <div class="menu" use:shell role="menu" aria-label="Group options" style:right="{menu.right}px" style:bottom="{menu.bottom}px">
+  <!-- A layer over the sheet, as its own: the sheet is modal, and hides all outside it. -->
+  <div class="shade" data-backdrop use:shell role="presentation" onclick={() => (menu = null)}></div>
+  <div class="menu" use:shell use:over use:first role="menu" aria-label="Group options" style:right="{menu.right}px" style:bottom="{menu.bottom}px">
     <button role="menuitem" onclick={rename}>Rename</button>
     <div class="label" id="group-colour">Colour</div>
     <div class="swatches" role="radiogroup" aria-labelledby="group-colour">
@@ -328,6 +334,7 @@
     z-index: 13;
     display: flex;
     flex-direction: column;
+    outline: none;
     padding: 8px 0;
     border-radius: 12px;
     background: var(--surface);
