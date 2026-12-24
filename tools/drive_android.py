@@ -40,7 +40,7 @@ import zipfile
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from go_panics import crashes  # noqa: E402
+from go_panics import LOGCAT, brief, crashes, phone_crashes  # noqa: E402
 import links_page  # noqa: E402
 import mp4_length  # noqa: E402
 import test_certs  # noqa: E402
@@ -1025,6 +1025,17 @@ def status(url, word):
     says whether the shell marks it with this word: Blocked, Failed or Crashed."""
     see("shell", kind=FIELD, text=lambda shown: host(url) in (shown or ""))
     return until(lambda: find("shell", text=word) is not None)
+
+
+# The app's processes the run crashed itself, which the check at its end lets pass.
+CRASHED = []
+
+
+def crash_the_app():
+    """Ends the app's own process as a segmentation fault does."""
+    pid = adb("shell", "pidof", PACKAGE).strip().split()[0]
+    CRASHED.append(int(pid))
+    adb("shell", "kill", "-SEGV", pid)
 
 
 def alive():
@@ -2771,7 +2782,7 @@ def pushes():
         shot("61-push-silent-settings")
 
         launch()
-        adb("shell", "kill", "-SEGV", pid().split()[0])
+        crash_the_app()
         ended()
         done, how = push("crashed")
         check("after a crash, a push comes as ever", done, how)
@@ -3311,7 +3322,7 @@ def crash_notice():
         start_as_it_is()
         check("nor after it was swiped away", gone and until(said, 5) is None, "" if gone else "it never ended")
     # A crash of the app's own process.
-    adb("shell", "kill", "-SEGV", adb("shell", "pidof", PACKAGE).strip().split()[0])
+    crash_the_app()
     start_as_it_is()
     notice = until(said, 10)
     check("a native crash still brings the notice, naming no macOS report", notice is not None and "macOS" not in (notice.get("text") or ""),
@@ -7011,13 +7022,14 @@ def main():
     # Go writes a panic to Android's log under the tag Go, and Chromium a FATAL under chromium,
     # never to a file the driver reads, and parts clear the log: the run keeps every such
     # line from its start, read live through a pipe, and fails on one, at a quit too, but
-    # those tools/go_panics.py names as asked for or known.
+    # those tools/go_panics.py names as asked for or known. So it does with Android's own word
+    # on a process of the app's that died of a signal or a Java exception.
     # A run killed mid-part leaves the clock as a_wrong_clock set it: every run starts right.
     right_clock()
     adb("logcat", "-c")
-    go_lines = []
-    go_reader = subprocess.Popen(ADB + ["logcat", "-v", "raw", "-T", "1", "-s", "Go:*", "chromium:F"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
-    go_thread = threading.Thread(target=lambda: go_lines.extend(line.rstrip("\n") for line in go_reader.stdout), daemon=True)
+    log_lines = []
+    go_reader = subprocess.Popen(ADB + ["logcat", "-T", "1"] + LOGCAT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
+    go_thread = threading.Thread(target=lambda: log_lines.extend(line.rstrip("\n") for line in go_reader.stdout), daemon=True)
     go_thread.start()
     atexit.register(go_reader.kill)
 
@@ -7047,11 +7059,14 @@ def main():
     go_reader.terminate()
     go_thread.join(5)
     with open(OUT + "/go.log", "w") as f:
-        f.write("\n".join(go_lines) + "\n")
-    found = crashes(go_lines)
-    for stack in found:
+        f.write("\n".join(log_lines) + "\n")
+    entries = brief(log_lines)
+    found = crashes(text for tag, _, text in entries if tag in ("Go", "chromium"))
+    died = phone_crashes(entries, PACKAGE, CRASHED)
+    for stack in found + died:
         print(stack, flush=True)
     check("no Go panic or Chromium FATAL in Android's log", not found, "; ".join(p.splitlines()[0] for p in found))
+    check("no process of the app's died of a signal or a Java exception", not died, "; ".join(p.splitlines()[0] for p in died))
 
     failed = [r for r in results if not r[1]]
     print("\n%d checks, %d failed" % (len(results), len(failed)))
