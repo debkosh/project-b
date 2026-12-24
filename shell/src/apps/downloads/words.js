@@ -74,6 +74,7 @@ export function status(d) {
     case 'cancelled':
       return 'Cancelled';
     default:
-      return failedWords[d.reason] || 'Failed';
+      // A dangerous site's, which Go refused, says so in its words (docs/blocking.md).
+      return d.stopped ? `Stopped: ${d.stopped}` : failedWords[d.reason] || 'Failed';
   }
 }

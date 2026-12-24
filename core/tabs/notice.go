@@ -120,7 +120,7 @@ func (m *Manager) isDangerous(t *Tab, u string) bool {
 		return false
 	}
 	if d, ok := m.passedUnsafe[hostOf(u)]; ok {
-		t.Danger = &d
+		t.Danger, t.passing = &d, hostOf(u)
 		return false
 	}
 	d, ok := m.dangerOf(u)
@@ -158,6 +158,27 @@ func (m *Manager) HandleFrameStarting(id engine.TabID, page, u string) string {
 		return ""
 	}
 	return framePage(sites.Name(host), unsafeTitles[d.Kind])
+}
+
+// DangerousFile says whether a download of these addresses, its own and those it was redirected
+// through, is a dangerous site's: which of them is, and what that site may do, in the notice's
+// words. A
+// site opened anyway in a tab gives its files to its own pages, page being the address of the one
+// that asked, and to the tab id that went to it, as when what was opened is the file itself.
+func (m *Manager) DangerousFile(id engine.TabID, page string, addresses ...string) (address, title string, dangerous bool) {
+	if m.danger == nil {
+		return "", "", false
+	}
+	for _, u := range addresses {
+		host := hostOf(u)
+		if _, ok := m.passedUnsafe[host]; ok && (host == hostOf(page) || m.tabs[id] != nil && m.tabs[id].passing == host) {
+			continue
+		}
+		if d, ok := m.dangerOf(u); ok {
+			return u, nameEnd(sites.Name(host), 60) + unsafeTitles[d.Kind], true
+		}
+	}
+	return "", "", false
 }
 
 // framePage is the page a refused frame shows: the warning's mark, the notice's title, name and

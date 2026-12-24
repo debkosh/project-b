@@ -112,6 +112,9 @@ type Tab struct {
 	// started is the engine's id for the latest navigation that started, whose address
 	// the tab shows until it commits or fails.
 	started int64
+	// passing is the host the latest navigation went to when that is a dangerous site opened
+	// anyway, "" for any other: what it went to may be a file (DangerousFile).
+	passing string
 	// typed is the engine's id for the navigation a typed load started, -1 until it starts,
 	// 0 for none.
 	typed int64
@@ -1548,6 +1551,7 @@ func (m *Manager) HandleNavigationStarting(id engine.TabID, nav int64, u string)
 	}
 	t.started = nav
 	t.URL, t.Error, t.ErrorCode, t.Crashed, t.Danger = address(u), "", "", false, nil
+	t.passing = ""
 	delete(m.certificates, id)
 	delete(m.unsafe, id)
 	delete(m.httpOnly, id)

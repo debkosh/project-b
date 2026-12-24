@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"projectb/engine"
+	"projectb/tabs"
 	"slices"
 	"strings"
 	"testing"
@@ -690,4 +691,44 @@ func TestASeventhDownloadFromOneSiteIsQueuedUntilOneEnds(t *testing.T) {
 	// Start now starts the Retry.
 	r.shell(fmt.Sprintf(`{"t":"downloadAction","id":%v,"action":"start"}`, failed))
 	r.downloads(func(l []any) bool { return row("https://a.test/f6.bin")(l)["queued"] == nil })
+}
+
+// A download from a dangerous site, or redirected through one, is refused before it is saved, by
+// whatever began it, and listed as stopped, which the window hears as a download that starts.
+func TestADangerousSitesDownloadIsStoppedAndListed(t *testing.T) {
+	r := startDownloading(t, t.TempDir(), t.TempDir())
+	defer r.stop()
+	r.visit("https://a.test/")
+	r.show(1)
+	r.main(func() {
+		r.a.Tabs.SetDanger(func(u string) (tabs.Danger, bool) {
+			return tabs.Danger{Kind: "malware", List: "a list"}, strings.HasPrefix(u, "https://harm.test/")
+		})
+	})
+	ask := func(q engine.DownloadRequest) (got engine.DownloadTarget) {
+		r.main(func() { got = r.a.DownloadTarget(q) })
+		return got
+	}
+	if got := ask(engine.DownloadRequest{ID: 1, Tab: 1, URL: "https://a.test/ok.zip", Name: "ok.zip"}); got.Path == "" {
+		t.Fatal("a file no list names was refused")
+	}
+	for id, q := range []engine.DownloadRequest{
+		{Tab: 1, URL: "https://harm.test/a.zip"},
+		{URL: "https://harm.test/b.zip"},
+		{Tab: 1, URL: "https://a.test/c.zip", Through: []string{"https://a.test/get", "https://harm.test/on"}},
+	} {
+		q.ID, q.Name = engine.DownloadID(id+2), path.Base(q.URL)
+		if got := ask(q); got.Path != "" || got.Hold {
+			t.Fatalf("%+v goes to %+v", q, got)
+		}
+	}
+	list := r.downloads(func(l []any) bool { return len(l) == 3 })
+	for _, d := range list {
+		if d := d.(map[string]any); d["stopped"] != "harm.test may harm your device" || d["state"] != "failed" || d["noRetry"] != true {
+			t.Fatalf("listed as %v", d)
+		}
+	}
+	if d := first(list); d["url"] != "https://a.test/get" || d["via"] != "https://harm.test/on" {
+		t.Fatalf("the one redirected through it: %v", d)
+	}
 }

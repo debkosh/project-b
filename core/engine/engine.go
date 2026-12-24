@@ -949,6 +949,16 @@ type DownloadRequest struct {
 	Name   string
 	Mime   string
 	SaveAs bool
+	// Through is the addresses it was redirected through on its way to URL.
+	Through []string
+}
+
+// Asked is the address the download was asked for, before any redirect.
+func (r DownloadRequest) Asked() string {
+	if len(r.Through) > 0 {
+		return r.Through[0]
+	}
+	return r.URL
 }
 
 // DownloadTarget is where a download goes, and whether the Save panel shows first,

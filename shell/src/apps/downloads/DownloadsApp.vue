@@ -2,7 +2,7 @@
 import { computed, reactive, watchEffect } from 'vue';
 import { paintTheme } from '@/theme.js';
 import { phone } from '@/phone.js';
-import { nameParts, revealWords, vCutMiddle } from '@/ui/downloads.js';
+import { addressWords, nameParts, revealWords, vCutMiddle } from '@/ui/downloads.js';
 import { act, clear, state } from './state.js';
 import { status } from './words.js';
 import PhoneDownloads from './PhoneDownloads.vue';
@@ -92,19 +92,24 @@ const share = (d) => (d.total > 0 ? Math.min(1, d.received / d.total) : 0);
             <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m2 2 6 6M8 2 2 8" /></svg>
           </button>
           <dl v-if="opened.has(d.id)" :id="`details-${d.id}`" class="details">
-            <!-- A failed one: why, in words, and Report, which opens the Report page. -->
-            <div v-if="d.state === 'failed'">
+            <!-- A failed one, not one stopped, whose row says why: why, in words, and Report, which opens the Report page. -->
+            <div v-if="d.state === 'failed' && !d.stopped">
               <dt>Failed</dt>
               <dd><span v-if="status(d) !== 'Failed'" class="value">{{ status(d).replace(/^Failed: /, '') }}</span>
                 <button type="button" class="text-button quiet" @click="act(d.id, 'report')">Report</button>
               </dd>
             </div>
             <div>
-              <dt>From</dt>
+              <dt>{{ addressWords(d)[0] }}</dt>
               <dd v-if="d.url"><span class="value">{{ d.url }}</span>
                 <button type="button" class="text-button quiet" @click="copyLink(d)">{{ copied.id === d.id ? 'Copied' : 'Copy link' }}</button>
               </dd>
               <dd v-else><span class="value">{{ d.from || 'This app' }}</span></dd>
+            </div>
+            <!-- A stopped one that was redirected: the dangerous site's own address. -->
+            <div v-if="d.via">
+              <dt>{{ addressWords(d)[1] }}</dt>
+              <dd><span class="value">{{ d.via }}</span></dd>
             </div>
             <!-- One named after its page keeps the name its server gave it. -->
             <div v-if="d.original">

@@ -232,6 +232,15 @@ remembered, plus the check:
   (`framePage`, `core/tabs/notice.go`). Chrome doesn't check frames: Chromium's
   `docs/security/safe_browsing/safe_browsing_navigation.md` says Safe Browsing leaves out
   subresources, iframes and websockets. Ours is one lookup on the device, so a frame can ask.
+- **A download.** Go says where each download goes (`PB_EVENT_DOWNLOAD_TARGET`), whatever began
+  it: a link pressed with Option, Download Link, Retry, an extension. One whose address, or any
+  it was redirected through, is a dangerous site's is refused there, before any of it is saved,
+  and listed as stopped: "Stopped: malware.example may harm your device", with no Retry and
+  nothing to open. The site has been asked for the file by then. A page's own link to a file is
+  a navigation, `download` attribute or not when it goes to another site, and gets the tab's
+  notice. The way past is the notice's: opened anyway in a tab, a site gives its files to its
+  own pages, and to the tab that went to it, as when the address is the file's own
+  (`DangerousFile`, `core/tabs/notice.go`).
 - **Not checked:** a page's scripts and images, and anything else it asks for besides its
   frames. The dangerous sites' lists are the safe blocker's alone (`Catalogue.BlockerOf`), so the
   network rules stop such a request only where an ad or tracker list names the site too. Nor is a
@@ -570,7 +579,7 @@ site known for malware or phishing, checked on your device".
   request blocked and counted, an element hidden, a scriptlet run, a generic class hidden,
   an unsafe-site notice with Go back and Open anyway; the per-site switch and Block ads off
   for each. Desktop drivers and `drive_android`. On the desktop, `tools/check_basics.py`
-  28, 42 to 48, 51 and 52 (a dangerous site in frames, with Block ads on and off): each starts with a `prefs.json` that turns the test group's lists on and
+  28, 42 to 48, 51 to 53 (a dangerous site in frames, with Block ads on and off, and its files): each starts with a `prefs.json` that turns the test group's lists on and
   every other list off, maps `*.blocking.test` to its own server, and waits up to 90 s for
   the timeline to say each test unit compiled.
 - **The workflow:** a run on a branch publishes to a draft release, twice, so the second

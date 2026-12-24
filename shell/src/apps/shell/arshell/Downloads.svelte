@@ -62,6 +62,8 @@
     if (d.queued) return 'Waiting';
     if (d.state === 'progress') return (d.paused ? 'Paused, ' : '') + (d.total > 0 ? `${size(d.received)} of ${size(d.total)}` : size(d.received));
     if (d.state === 'done') return d.total > 0 ? size(d.total) : 'Done';
+    // A dangerous site's, which Go refused, says so in its words (docs/blocking.md).
+    if (d.stopped) return `Stopped: ${d.stopped}`;
     return d.state === 'cancelled' ? 'Cancelled' : failedWords[d.reason] || 'Failed';
   }
 

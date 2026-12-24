@@ -123,3 +123,20 @@ func wordsOf(m map[string]any) string {
 	w, _ := m["words"].(string)
 	return w
 }
+
+// The same dangerous file asked for again is refused in the row it had, and said again.
+func TestAFileStoppedAgainIsSaidAgain(t *testing.T) {
+	d := downloads.Item{ID: 1, Name: "a.zip", State: "failed", Stopped: "harm.test may harm your device", Started: 100}
+	n := newDownloadNews([]downloads.Item{d})
+	if got := n.changed([]downloads.Item{d}, false); len(got) != 0 {
+		t.Fatalf("told with nothing new: %v", got)
+	}
+	d.Started = 105
+	got := n.changed([]downloads.Item{d}, false)
+	if len(got) != 1 || got[0]["words"] != "Download stopped: dangerous site" || got[0]["state"] != "failed" {
+		t.Fatalf("stopped again: %v", got)
+	}
+	if got := n.changed([]downloads.Item{d}, false); len(got) != 0 {
+		t.Fatalf("told twice: %v", got)
+	}
+}

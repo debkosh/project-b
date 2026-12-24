@@ -207,6 +207,31 @@ async function closeReport() {
   await until(async () => (await regions()).report === 0);
 }
 
+// Two files of dangerous sites', stopped after a redirect (docs/blocking.md), put in the
+// profile's list while no app runs: one was at that site, the other only came through it.
+const bad = 'https://malware.example/get';
+function stoppedRows() {
+  const file = path.join(lib.profile, 'downloads.json');
+  const had = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const row = { state: 'failed', total: -1, stopped: 'malware.example may harm your device', via: bad, noRetry: true, started: 1 };
+  had.downloads = had.downloads.filter((d) => !d.stopped);
+  had.downloads.unshift({ ...row, id: had.next, name: 'was-there.zip', url: 'https://a.example/1', viaLast: true }, { ...row, id: had.next + 1, name: 'came-through.zip', url: 'https://a.example/2' });
+  had.next += 2;
+  fs.writeFileSync(file, JSON.stringify(had));
+}
+
+// Their details name the two addresses for what each was, and don't say again why it was
+// stopped, which the row says.
+async function stoppedDetails(list, where) {
+  for (const [name, first, second] of [['was-there.zip', 'Asked for', 'Came from'], ['came-through.zip', 'From', 'Through']]) {
+    const row = list.getByRole('listitem', { name });
+    await row.getByRole('button', { name: `Details of ${name}` }).click();
+    const terms = await row.locator('dl dt').allInnerTexts();
+    check(`${where}: ${name}, stopped, has ${first} and ${second} in its details, and only the row says why`,
+      JSON.stringify(terms) === JSON.stringify([first, second]) && (await row.innerText()).split('may harm your device').length === 2, JSON.stringify(terms));
+  }
+}
+
 (async () => {
   const browser = await chromium.launch();
 
@@ -286,6 +311,7 @@ async function closeReport() {
   // Each its own file, so no run's download repeats one the profile's list already has.
   const names = (row) => row.getByRole('button').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label') || b.textContent.trim()));
   for (const id of ['pbshell', 'arshell', 'mnshell']) {
+    stoppedRows();
     await lib.start([`-use=${id}`, '-platform=linux']);
     w = await lib.openWindow(browser);
     await until(async () => (await regions()).shell === id);
@@ -302,12 +328,14 @@ async function closeReport() {
     check(`on Linux, ${id}'s list has Show in folder, and no Show in Finder`, await until(async () =>
       (await row.getByRole('button', { name: 'Show in folder' }).count()) === 1 && (await row.getByRole('button', { name: 'Show in Finder' }).count()) === 0),
       JSON.stringify(await names(row).catch((e) => e.message.split('\n')[0])));
+    await stoppedDetails(list, id);
     if (id === 'pbshell') {
       await fire('menu', 'downloads.show');
       const onPage = w.page.frameLocator('iframe.our-page[data-page="downloads"]').getByRole('listitem', { name: file });
       check('and so has the Downloads page', await until(async () =>
         (await onPage.getByRole('button', { name: 'Show in folder' }).count()) === 1 && (await onPage.getByRole('button', { name: 'Show in Finder' }).count()) === 0),
         JSON.stringify(await names(onPage).catch((e) => e.message.split('\n')[0])));
+      await stoppedDetails(w.page.frameLocator('iframe.our-page[data-page="downloads"]'), 'the Downloads page');
     }
     check('no errors in the page', w.errors.length === 0, w.errors.join(' | '));
     await w.page.close();

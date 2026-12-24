@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import ActionSheet from '@/ui/ActionSheet.vue';
 import Dialog from '@/ui/Dialog.vue';
 import LineIcon from '@/ui/LineIcon.vue';
-import { nameParts, vCutMiddle } from '@/ui/downloads.js';
+import { addressWords, nameParts, vCutMiddle } from '@/ui/downloads.js';
 import { find } from '@/ui/filter.js';
 import { vHoldName } from '@/ui/holdName.js';
 import { pageHistory, pushEscape } from '@/ui/escape.js';
@@ -84,8 +84,8 @@ const sheet = ref(null);
 function actions(d) {
   const link = d.url ? [{ icon: 'link', label: 'Copy link', run: () => act(d.id, 'copyLink') }] : [];
   const remove = d.state !== 'progress' ? [{ icon: 'remove', label: 'Remove from list', run: () => act(d.id, 'remove') }] : [];
-  // A failed one has Report first, which opens the Report page with why it failed.
-  const report = d.state === 'failed' ? [{ icon: 'report', label: 'Report', run: () => act(d.id, 'report') }] : [];
+  // A failed one, but not a dangerous site's that was stopped, has Report first, which opens the Report page with why it failed.
+  const report = d.state === 'failed' && !d.stopped ? [{ icon: 'report', label: 'Report', run: () => act(d.id, 'report') }] : [];
   // A finished one can be deleted, last, in --danger.
   const rows = d.state === 'done' ? [...remove, { icon: 'trash', label: 'Delete', danger: true, run: () => (deleting.value = d) }] : [...report, ...remove];
   let tiles;
@@ -114,7 +114,7 @@ function actions(d) {
   }
   // One named after its page says the name its server gave it, after where it came from.
   const from = d.url ? withoutScheme(d.url) : d.from || '';
-  sheet.value = { id: d.id, name: d.name, detail: d.original ? `${from} · from ${d.original}` : from, tiles, rows };
+  sheet.value = { id: d.id, name: d.name, detail: d.via ? `${from} · ${addressWords(d)[1].toLowerCase()} ${withoutScheme(d.via)}` : d.original ? `${from} · from ${d.original}` : from, tiles, rows };
 }
 function pageActions() {
   sheet.value = {
@@ -157,7 +157,7 @@ watch(
       <section v-for="g in groups" :key="g.name" :aria-label="g.name">
         <h2 class="day">{{ g.name }}</h2>
         <ul role="list">
-          <li v-for="d in g.items" :key="d.id" class="item" role="listitem" :aria-label="d.name" :class="d.state">
+          <li v-for="d in g.items" :key="d.id" class="item" role="listitem" :aria-label="d.name" :class="[d.state, { stopped: d.stopped }]">
             <button type="button" class="main" @click="d.state === 'done' ? act(d.id, 'open') : actions(d)" @contextmenu.prevent="actions(d)">
               <span class="kind"><LineIcon :name="kindOf(d.name)" /></span>
               <span class="lines">
@@ -326,6 +326,12 @@ ul {
 
 .failed .line {
   color: var(--danger);
+}
+
+/* Whole, as why it was stopped is its end. */
+.stopped .line {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .bar {

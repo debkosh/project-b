@@ -139,6 +139,9 @@ func (r *adapterRecorder) ProcessCrashed(p engine.ProcessCrash) {
 
 func (r *adapterRecorder) DownloadTarget(d engine.DownloadRequest) engine.DownloadTarget {
 	r.note(fmt.Sprintf("download %d %d %s %s", d.ID, d.Tab, d.URL, d.Name))
+	if len(d.Through) > 0 {
+		r.note(fmt.Sprintf("through %q", d.Through))
+	}
 	return engine.DownloadTarget{Path: "/d/" + d.Name}
 }
 func (r *adapterRecorder) DownloadUpdated(d engine.Download) {
