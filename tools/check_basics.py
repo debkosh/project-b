@@ -105,6 +105,15 @@ class Pages(http.server.BaseHTTPRequestHandler):
         if path == "/listed-script":
             # The test list answers it with its stand-in, which marks the root as the scriptlet does.
             return self.page(f"<title>Script</title><script src='http://redirect.{LISTED}:{PORT}/script.js'></script>")
+        if path == "/frames":
+            # A page with a site of the malware test list in a frame, one its frame is redirected
+            # to, one in a frame of a frame, and an unlisted site's, which loads.
+            bad, plain = f"http://malware.{LISTED}:{PORT}/framed", f"http://plain.{LISTED}:{PORT}"
+            return self.page(f"<title>Frames</title><p>the page around them<br><iframe src='{bad}?straight'></iframe>"
+                             f"<iframe src='{plain}/hf-to?u={bad}?redirected'></iframe>"
+                             f"<iframe src='{plain}/frame-in-frame'></iframe><iframe src='{plain}/framed?unlisted'></iframe>")
+        if path == "/frame-in-frame":
+            return self.page(f"<title>Inner</title><iframe src='http://malware.{LISTED}:{PORT}/framed?nested'></iframe>")
         self.page(PAGE.get(path, "<title>Pages</title>"))
 
     def page(self, body, status=200, headers=(), kind="text/html"):
@@ -272,7 +281,7 @@ def test_lists(fn):
     return fn
 
 
-def lists_arrived(app):
+def lists_arrived(app, units=TEST_UNITS):
     """Waits for the test lists to arrive and load. Go says in the timeline as it compiles
     each unit, the safe lists, then the network group test, the catalogue's last, and only
     then hands the safe lists to the navigation gate, so a moment is given after the last."""
@@ -288,7 +297,7 @@ def lists_arrived(app):
             elif e.get("kind") == "error" and text.startswith("blocking: "):
                 errors.append(text)
             since = max(since, e.get("seq", 0))
-        if TEST_UNITS <= have:
+        if units <= have:
             time.sleep(0.3)
             return
         time.sleep(0.5)
@@ -631,6 +640,114 @@ def a28(app):
     return unsafe_site(app, "malware", " may harm your device")
 
 
+def listed_frames(app, units):
+    """A page with a site our malware test list names in a frame, straight, by a redirect and in
+    a frame of a frame: none is asked for, the frames beside them load, and the page around them
+    stays, with no notice of the tab's. Once the person opened the site anyway in a tab, its
+    frames load in its own pages, and are still stopped in another site's."""
+    lists_arrived(app, units)
+    seen.clear()
+    go(app, P + "/frames")
+    framed = lambda host: sorted(p.split("?", 1)[1] for h, p in seen if h.startswith(host) and p.startswith("/framed?"))
+    bad, plain = f"malware.{LISTED}", f"plain.{LISTED}"
+    if not wait_for(lambda: framed(plain) == ["unlisted"] and any(p == "/frame-in-frame" for _, p in seen), 15):
+        return False, f"the frames of a site no list names didn't load: {seen}"
+    time.sleep(2)
+    if framed(bad):
+        return False, f"{bad} was loaded in frames: {framed(bad)}"
+    if title(app) != "Frames" or active_tab(app).get("notice"):
+        return False, f"the page around them went: {title(app)!r}, notice {active_tab(app).get('notice')}"
+    go(app, f"http://{bad}:{PORT}/unsafe", wait=False)
+    if not wait_for(lambda: active_tab(app).get("notice"), 10) or not app.js(PRESS.format(name=json.dumps("Open anyway"))):
+        return False, f"no warning with Open anyway in a tab: {active_tab(app).get('notice')}"
+    wait_for(lambda: title(app) == "Unsafe", 15)
+    seen.clear()
+    go(app, f"http://{bad}:{PORT}/frames")
+    if not wait_for(lambda: framed(bad) == ["nested", "redirected", "straight"], 15):
+        return False, f"opened anyway in a tab, the frames loaded in its own page are {framed(bad)}"
+    seen.clear()
+    go(app, P + "/frames")
+    if not wait_for(lambda: framed(plain) == ["unlisted"] and any(p == "/frame-in-frame" for _, p in seen), 15):
+        return False, f"the second time, the frames of a site no list names didn't load: {seen}"
+    time.sleep(2)
+    return not framed(bad), f"opened anyway in a tab, it was loaded in another site's page: {framed(bad)}"
+
+
+@test_lists
+def a51(app):
+    return listed_frames(app, TEST_UNITS)
+
+
+def a52(app):
+    return listed_frames(app, TEST_UNITS - {"test"})
+
+
+a52.prefs, a52.longer = TEST_LISTS | {"blockAds": False}, LISTS_WAIT
+
+
+def listed_downloads(app):
+    """The downloads list as downloads.json has it, newest first: (what it says, its address)."""
+    for root, _, files in os.walk(app.profile):
+        if "downloads.json" in files:
+            with open(os.path.join(root, "downloads.json")) as f:
+                return [(x.get("stopped") or x["state"], x["url"]) for x in json.load(f)["downloads"]]
+    return []
+
+
+@test_lists
+def a53(app):
+    """A file of a site our malware test list names isn't saved, however its download starts. One
+    the person starts from a link (Option-click), straight, redirected to the site or through it,
+    is listed as stopped. A page can't start one itself: its own link with the download attribute,
+    pressed by its script, once or ten times, redirected to the site or through it, in a frame
+    too, or a link to a new tab, saves nothing, and the tab's or the frame's notice stands for it.
+    Opened anyway in a tab, the site's file is saved."""
+    lists_arrived(app)
+    bad, plain = f"http://malware.{LISTED}:{PORT}", f"http://plain.{LISTED}:{PORT}"
+    to = lambda name: f"{plain}/hf-to?u={bad}/dl?{name}"
+    through = f"{plain}/hf-to?u={bad}/hf-to?u={plain}/dl?through"
+    link = lambda href, more="": f"<title>Get</title><a id=a href='{href}' style='font-size:40px' {more}>file</a>"
+    saved = lambda: [x for x in listed_downloads(app) if not x[0].endswith(" may harm your device")]
+    for name, href in (("straight", f"{bad}/dl?straight"), ("redirected", to("redirected")), ("through", through)):
+        PAGE["/get-" + name] = link(href)
+        go(app, f"{plain}/get-{name}")
+        before = len(listed_downloads(app))
+        x, y = middle(app, "a")
+        cdp_click(page_socket(devtools(app.profile), f"/get-{name}"), x, y, modifiers=1)  # Option.
+        if not wait_for(lambda: len(listed_downloads(app)) > before, 10) or saved():
+            return False, f"Option-click, {name}: the list says {listed_downloads(app)}"
+    rows = len(listed_downloads(app))
+    press = "<script>setTimeout(()=>{for(let i=0;i<%d;i++)a.click()},300)</script>"
+    for name, body in (
+        ("once", link(to("once"), "download") + press % 1),
+        ("ten", link(to("ten"), "download") + press % 10),
+        ("page-through", link(through, "download") + press % 1),
+        ("framed", f"<title>Get</title>page<iframe src='{plain}/get-once'></iframe>"),
+        ("new-tab", link(f"{bad}/dl?new-tab", "target=_blank")),
+    ):
+        PAGE["/get-" + name] = body
+        go(app, f"{plain}/get-{name}", wait=False)
+        if name == "new-tab":
+            loads(app)
+            d.page_click(app, "#a")
+        # A page's second download with no press asks first, and none starts till it's answered:
+        # allowed here, so that only the lists stand in its way.
+        allowed = wait_for(lambda: app.js(ALLOW.format(name=json.dumps("Allow"))), 2)
+        time.sleep(4)
+        now = active_tab(app)
+        print(f"             {name}: {'asked first, allowed, ' if allowed else ''}notice {(now.get('notice') or {}).get('title')!r}, at {now.get('url')!r}, {len(listed_downloads(app)) - rows} new rows", flush=True)
+        if saved() or len(listed_downloads(app)) != rows:
+            return False, f"a page's own, {name}: the list says {listed_downloads(app)}"
+        if name != "framed" and (now.get("notice") or {}).get("kind") != "unsafe":
+            return False, f"a page's own, {name}: no notice says why, the tab is at {now.get('url')!r}"
+    # From a page with no notice, so that the one answered is this address's, not the last one's.
+    go(app, f"{plain}/a")
+    go(app, f"{bad}/dl?accepted", wait=False)
+    if not wait_for(lambda: (t := active_tab(app)).get("url", "").endswith("accepted") and (t.get("notice") or {}).get("kind") == "unsafe", 10) or not app.js(PRESS.format(name=json.dumps("Open anyway"))):
+        return False, "the file's own address in a tab gave no warning with Open anyway"
+    return bool(wait_for(lambda: [x for x in saved() if x[0] == "done"], 15)), f"Open anyway didn't save the file: the tab {active_tab(app)}, asked {[p for _, p in seen if 'accepted' in p]}, the list {listed_downloads(app)}"
+
+
 def https_first(app, warn):
     """HTTPS first, from a redirect, as a link reaches a site: http://secure.example.com/a
     lands on its https address; http://old.example.com/a, with only http, stops on the http
@@ -944,6 +1061,9 @@ AREAS = [
     (48, "block lists: with the site's blocker off, its page parts show", a48, (LISTED_HOSTS,)),
     (49, "HTTPS first: an http link to a site with https lands on it; a site with only http warns, and Continue to site opens it", a49, ("HF_RULES",)),
     (50, "HTTPS first: with the warning off, a site with only http opens over http with no warning", a50, ("HF_RULES",)),
+    (51, "Safe Browsing: a site the malware test list names doesn't load in a frame, straight, redirected or in a frame's frame; opened anyway in a tab, it does in its own pages alone", a51, (LISTED_HOSTS,)),
+    (52, "Safe Browsing: nor with Block ads off", a52, (LISTED_HOSTS,)),
+    (53, "Safe Browsing: a file of a site the malware test list names isn't saved, and the list says it was stopped", a53, (LISTED_HOSTS, "--remote-debugging-port=0")),
 ]
 
 
