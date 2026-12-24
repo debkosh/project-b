@@ -122,9 +122,9 @@ type Extensions interface {
 	// or its item in the page's menu. One with the activeTab permission may then see that tab and
 	// act in it, until the tab goes to another site.
 	PressExtension(id string, tab TabID)
-	// SeesPressedTab says whether PressExtension's word still holds for a tab, at the address it
-	// is at now.
-	SeesPressedTab(id string, tab TabID) bool
+	// SeesPressedTab says whether PressExtension's word still holds for a tab, at the page it shows
+	// and at url, the address it is on its way to or is at.
+	SeesPressedTab(id string, tab TabID, url string) bool
 
 	// OpenExtensionPopup shows an extension's page in a view of its own over a window,
 	// under the anchor, a rectangle in that window's coordinates. There is one popup at a

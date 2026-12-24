@@ -136,7 +136,7 @@ func (a *API) dispatchPress(tab engine.TabID, id, event string, args ...any) {
 // sees says whether an extension may read a tab's address, title and icon: by its permissions, or
 // for a press of the person's there, with activeTab.
 func (a *API) sees(e engine.Extension, t tabs.Tab) bool {
-	return seesPage(e, t.URL) || slices.Contains(e.Permissions, "activeTab") && a.eng.SeesPressedTab(e.ID, t.ID)
+	return seesPage(e, t.URL) || slices.Contains(e.Permissions, "activeTab") && a.eng.SeesPressedTab(e.ID, t.ID, t.URL)
 }
 
 // seesPage says whether an extension may read the address, title and icon of a tab at an

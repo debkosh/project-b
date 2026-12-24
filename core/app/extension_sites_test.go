@@ -186,6 +186,20 @@ func TestAPressLetsAnExtensionSeeTheTab(t *testing.T) {
 	if got := urls(asks); got != "https://news.test/sport other:" {
 		t.Errorf("on the same site it sees %q", got)
 	}
+	// The tab's address changes as a load starts, while the page it shows is still the one pressed on.
+	r.on(func() {
+		r.a.Tabs.HandleNavigationStarting(r.a.Tabs.ActiveID(), 900, "https://shop.test/first")
+		r.a.Tabs.HandleNavigationStarting(r.a.Tabs.ActiveID(), 900, "https://shop.test/second")
+	})
+	r.e.Settle()
+	if got := urls(asks); got != " other:" {
+		t.Errorf("on the way to another site it sees %q", got)
+	}
+	for _, e := range r.x.ExtensionState().Events {
+		if e.Extension == asks && strings.Contains(string(e.Args), "shop.test") {
+			t.Errorf("on the way to another site it was told %s %s", e.Name, e.Args)
+		}
+	}
 	r.visit("https://shop.test/")
 	if got := urls(asks); got != " other:" {
 		t.Errorf("once the tab is on another site it sees %q", got)

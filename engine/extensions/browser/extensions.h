@@ -92,7 +92,7 @@ class Extensions : public extensions::ExtensionRegistryObserver,
   std::string List();
   // activeTab: a press on something of the extension's lets it see the tab, and act in it.
   void Press(const std::string& id, int64_t tab);
-  bool SeesPressedTab(const std::string& id, int64_t tab);
+  bool SeesPressedTab(const std::string& id, int64_t tab, const GURL& url);
   void DispatchEvent(const std::string& id,
                      const std::string& event,
                      const std::string& args_json,
