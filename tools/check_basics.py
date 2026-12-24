@@ -697,6 +697,7 @@ def a31(app):
     tabs = cdp(s, 1, "ProjectB.getTabs")
     if "tabs" not in tabs.get("result", {}):
         return False, f"ProjectB.getTabs gave {tabs}"
+    crashed = time.time()
     ws_send(s, json.dumps({"id": 2, "method": "ProjectB.panic", "params": {}}))
     try:
         code = app.proc.wait(timeout=10)
@@ -704,6 +705,8 @@ def a31(app):
         return False, "the app carried on after a panic"
     d.App.running.remove(app)
     crash = open(os.path.join(app.profile, "crash.log")).read()
+    if not os.environ.get("PB_KEEP_CRASH"):  # drive_first_app's plant_reopen_question wants it
+        d.forget_planned_crash(crashed)
     return code != 0 and "panic: ProjectB.panic" in crash, f"exit code {code}, crash.log {crash[:120]!r}"
 
 

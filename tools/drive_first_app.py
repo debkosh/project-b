@@ -5253,6 +5253,33 @@ ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowLis
 .some(w => w.kCGWindowOwnerPID === %d && w.kCGWindowLayer === 8)"""
 
 
+def crash_records():
+    """What macOS keeps of the app's crashes, the helpers' aside."""
+    found = glob.glob(os.path.expanduser("~/Library/Application Support/CrashReporter/project_b_*.plist"))
+    return [p for p in found if "helper" not in p]
+
+
+def in_test_mac():
+    return MAC and subprocess.run(["/usr/sbin/sysctl", "-n", "kern.hv_vmm_present"], capture_output=True, text=True).stdout.strip() == "1"
+
+
+def forget_planned_crash(since):
+    """Removes macOS's record of a crash a check made on purpose after since. With it, macOS may
+    ask at a later start whether to reopen the windows, over an app that then can't be driven or
+    closed. macOS writes it some seconds after the crash. In a test Mac only: on a person's Mac
+    the record is their own app's."""
+    if not in_test_mac():
+        return
+    deadline = time.time() + 40
+    while time.time() < deadline:
+        if any(os.path.getmtime(p) >= since for p in crash_records()):
+            for p in crash_records():
+                os.remove(p)
+            return
+        time.sleep(0.5)
+    print("note: macOS wrote down no crash within 40 s of the planned one", flush=True)
+
+
 def plant_reopen_question():
     """Makes macOS ask, at the app's next start, whether to reopen its windows, as it does when
     the app last crashed within a few seconds of a start: the count file it keeps with the app's
@@ -5264,13 +5291,12 @@ def plant_reopen_question():
     home = os.path.expanduser("~/Library")
 
     def crashed():
-        found = glob.glob(f"{home}/Application Support/CrashReporter/project_b_*.plist")
-        dates = [plistlib.load(open(p, "rb")).get("Date") for p in found if "helper" not in p]
+        dates = [plistlib.load(open(p, "rb")).get("Date") for p in crash_records()]
         return max((x for x in dates if x), default=None)
 
     if not crashed():
         # A real crash, which macOS writes down a little later.
-        subprocess.run([sys.executable, os.path.join(ROOT, "tools/check_basics.py"), "31"], capture_output=True, timeout=180)
+        subprocess.run([sys.executable, os.path.join(ROOT, "tools/check_basics.py"), "31"], capture_output=True, timeout=180, env={**os.environ, "PB_KEEP_CRASH": "1"})
         deadline = time.time() + 30
         while not crashed() and time.time() < deadline:
             time.sleep(1)
@@ -5308,8 +5334,7 @@ def quit_at_question_checks():
     if not MAC:
         print("skip a quit while macOS asks about reopening windows (the Mac's own)", flush=True)
         return
-    vm = subprocess.run(["/usr/sbin/sysctl", "-n", "kern.hv_vmm_present"], capture_output=True, text=True).stdout.strip() == "1"
-    if not vm or "/Contents/MacOS/" not in BIN:
+    if not in_test_mac() or "/Contents/MacOS/" not in BIN:
         print("skip a quit while macOS asks about reopening windows (a packed app in a test Mac only)", flush=True)
         return
     planted = plant_reopen_question()
@@ -5336,6 +5361,9 @@ def quit_at_question_checks():
         check("Cmd+Q ends the app while macOS asks about reopening windows", code == 0, code)
     finally:
         planted()
+        # The record of the crash behind the question, or the next check's app meets it too.
+        for p in crash_records():
+            os.remove(p)
 
 
 def internal_checks():
