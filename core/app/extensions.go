@@ -5,6 +5,7 @@ package app
 import (
 	"encoding/json"
 	"errors"
+	"time"
 
 	"projectb/engine"
 	"projectb/extensions"
@@ -49,11 +50,36 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 	// The shell draws the buttons; they differ by tab, so they go again when the active
 	// tab changes.
 	buttons := func() map[string]any {
-		return map[string]any{"installed": len(m.Installed()), "buttons": m.Buttons(), "asking": m.Asking(), "popup": m.OpenPopup(), "prompt": m.Prompt(), "refused": m.Refused(), "partly": m.Partly()}
+		return map[string]any{"installed": len(m.Installed()), "buttons": m.Buttons(), "asking": m.Asking(), "popup": m.OpenPopup(), "prompt": m.Prompt(), "refused": m.Refused(), "partly": m.Partly(), "marked": m.Marked()}
 	}
 	sendButtons := func() { a.Shell.Send(map[string]any{"t": "extensions", "extensions": buttons()}) }
 	m.OnChanged(sendButtons)
 	a.Tabs.OnListChanged(sendButtons)
+	// A page of ours or the web's in front that wasn't is a good moment to be asked something,
+	// as is coming back to the window. A new tab isn't: a person types there at once.
+	a.onWindowFocused = m.HandleGoodMoment
+	type page struct {
+		tab engine.TabID
+		url string
+	}
+	t := a.Tabs.Active()
+	shown := page{t.ID, t.URL}
+	a.Tabs.OnListChanged(func() {
+		t := a.Tabs.Active()
+		if now := (page{t.ID, t.URL}); now != shown {
+			if shown = now; t.URL != "" {
+				m.HandleGoodMoment()
+			}
+		}
+	})
+	waiting := false
+	m.OnChanged(func() {
+		if waiting || !m.HasHarmfulToTell() {
+			return
+		}
+		waiting = true
+		time.AfterFunc(harmfulPatience, func() { e.Post(func() { waiting = false; m.HandleGoodMoment() }) })
+	})
 	a.Shell.AddPart(extensionsShellPart(a, m, buttons))
 
 	m.OnChanged(func() { a.Settings.Send(map[string]any{"t": "extensions", "extensions": m.View()}) })
@@ -61,6 +87,10 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 	a.Settings.AddPart(extensionsSettingsPart(a, m))
 	later.Run(func() { m.StartUpdates(e.Post) })
 }
+
+// harmfulPatience is how long the question about an extension the store took down as harmful
+// waits for a good moment before it opens all the same.
+const harmfulPatience = 10 * time.Minute
 
 // extensionDownloads starts an extension's download (chrome.downloads.download) in the
 // app's own downloads, where policy allows its address.
@@ -126,7 +156,17 @@ func extensionsShellPart(a *App, m *extensions.Manager, buttons func() map[strin
 				m.DismissPartly()
 				a.Settings.OpenSection(w, "extensions", map[string]any{"t": "extensionDetails", "extension": c.ID})
 			case "extensionAllow":
-				m.SetEnabled(c.ID, true)
+				m.Allow(c.ID)
+			case "extensionKeepOff":
+				m.KeepOff()
+			case "extensionTurnOnAnyway":
+				m.TurnOnAnyway()
+			case "extensionAskRemove":
+				m.AskRemove()
+			case "extensionDismissMarked":
+				m.DismissMarked()
+			case "extensionLaterMarked":
+				m.LaterMarked()
 			case "extensionsManage":
 				a.Settings.OpenSection(w, "extensions")
 			default:

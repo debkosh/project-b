@@ -933,3 +933,27 @@ func TestAStorePagesFailedInstallIsTold(t *testing.T) {
 		}
 	})
 }
+
+// The question of an extension the store took down as harmful waits until the person is between
+// two things: coming back to the window, or a page that wasn't in front.
+func TestAHarmfulExtensionIsAskedAboutAtAGoodMoment(t *testing.T) {
+	for what, moment := range map[string]func(r *extRig){
+		"back to the window": func(r *extRig) { r.e.Fire(1, 0, "focus", "") },
+		"a page opened":      func(r *extRig) { r.on(func() { r.a.Tabs.OpenIn("https://a.test/", true) }) },
+	} {
+		t.Run(what, func(t *testing.T) {
+			r := startExtensions(t, t.TempDir())
+			defer r.stop()
+			r.install()
+			r.x.FireExtension("mark", testExtensionID, "malware")
+			r.until("the mark", func() bool { return r.m.HasHarmfulToTell() })
+			r.on(func() {
+				if r.m.Marked() != nil {
+					t.Error("asked at once")
+				}
+			})
+			moment(r)
+			r.until("the question", func() bool { return r.m.Marked() != nil })
+		})
+	}
+}

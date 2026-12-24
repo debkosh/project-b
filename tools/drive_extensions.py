@@ -796,6 +796,75 @@ def every_function_checks():
     app.proc.terminate()
     check("and it quits cleanly after them", app.proc.wait(timeout=30) == 0, app.proc.returncode)
     App.running.remove(app)
+def mark_checks():
+    """An extension the store marks as harmful, in the answer its update check gets, is turned off:
+    its question opens by itself, once, over a start too, and what it stored is kept. Turned on
+    anyway from Settings it stays on at the next check. From a store of this part's own."""
+    folder = tempfile.mkdtemp(prefix="pb-store-")
+    subprocess.check_call([sys.executable, os.path.join(ROOT, "tools/pack-test-extension.py"), "1.0", "--store", folder], stdout=subprocess.DEVNULL)
+
+    def mark(name):
+        with open(os.path.join(folder, "marks.json"), "w") as f:
+            json.dump({TEST_ID: name} if name else {}, f)
+
+    dialog = "document.querySelector('dialog[open]')?.innerText||''"
+    line = "document.querySelector('.pbx-extension .secondary')?.textContent||''"
+    is_on = "document.querySelector('.pbx-extension input[role=switch]').checked"
+    waiting = "!!document.querySelector(\"[aria-label='Extensions, 1 is waiting for you']\")"
+    store, address = start_store(folder)
+    try:
+        ours = store_switches(address) + UNSIGNED
+        profile = new_profile()
+        app = App(profile, ours)
+        install_from_store(app, TEST_ID, address)
+        before = pages_seen(app)
+        app.close()
+
+        mark("_malware")
+        app = App(profile, ours)
+        app.wait(waiting, 60)
+        check("one the store marks as harmful is off, and doesn't ask over the page in front", app.js(dialog) == "", app.js(dialog))
+        visit(app, PAGE + "plain")
+        app.wait(f"({dialog}).includes('took it down as harmful')", 20)
+        said = app.js(dialog)
+        check("it asks as the next page opens", "was turned off" in said and "Turn on anyway" not in said, said)
+        app.cmd("key", "escape")
+        app.wait(f"!({dialog})&&{waiting}")
+        check("Escape leaves it calling from the Extensions button", True)
+        app.close()
+
+        app = App(profile, ours)
+        app.wait(waiting, 10)
+        time.sleep(15)  # Past the check for updates, soon after a start.
+        visit(app, PAGE + "plain")
+        check("a start later it still waits, and asks nothing by itself", app.js(waiting) and app.js(dialog) == "", app.js(dialog))
+        open_extension_settings(app)
+        check("Settings says why it is off", settings(app, line) == "Turned off: the store says it's harmful" and not settings(app, is_on), settings(app, line))
+        settings_click(app, ".pbx-extension input[role=switch]")
+        app.wait(f"({dialog}).includes('Turn on anyway')")
+        x, y = app.js("(()=>{const r=document.querySelector('.pbx-anyway').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()")
+        app.cmd("click", x, y)
+        settings_wait(app, is_on, 10)
+        check("turned on anyway, it is on", True)
+        app.close()
+
+        app = App(profile, ours)
+        time.sleep(15)
+        open_extension_settings(app)
+        check("the same mark leaves it on at the next check", settings(app, is_on) and settings(app, line) == "The store says it's harmful", settings(app, line))
+        close_settings(app)
+        after = pages_seen(app)
+        check("with what it stored", after > before, (before, after))
+        app.close()
+
+        mark("")
+        app = App(profile, ours)
+        open_extension_settings(app)
+        settings_wait(app, f"({line}).startsWith('1.0')", 60)
+        check("a mark taken back takes the words away", settings(app, is_on))
+        app.close()
+    finally:
+        store.terminate()
 
 
 def packer():
@@ -1153,7 +1222,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, sites_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, workspace_checks, sites_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         run_parts([p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])])
     finally:
         store.terminate()
