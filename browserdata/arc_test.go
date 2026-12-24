@@ -182,6 +182,38 @@ func TestArcSidebarDamaged(t *testing.T) {
 	}
 }
 
+// What a real Arc's file was reported to have, in made-up form: before the sidebar's own, a
+// Little Arc's container with a Space of no name and only open tabs (Cra's issue 749, 2026-12);
+// a group of open tabs; and a folder never named.
+func TestArcSidebarAsReported(t *testing.T) {
+	tab := func(id string) string {
+		return `"` + id + `",{"id":"` + id + `","childrenIds":[],"data":{"tab":{"savedURL":"https://example.com/` + id + `","savedTitle":"` + id + `"}}}`
+	}
+	file := `{"sidebar":{"containers":[
+		{"littleBrowser":{"_0":"L"}},
+		{"topAppsContainerIDs":[],"spaces":["X",{"id":"X","profile":{"default":true},"customInfo":{},"containerIDs":["unpinned","XO"]}],
+		 "items":["XO",{"id":"XO","title":null,"childrenIds":[],"data":{"itemContainer":{}}}]},
+		{"global":{}},
+		{"topAppsContainerIDs":[],"spaces":["S",{"id":"S","title":"Home","profile":{"default":true},"containerIDs":["pinned","P","unpinned","O"]}],
+		 "items":["P",{"id":"P","childrenIds":["F"],"data":{"itemContainer":{}}},"O",{"id":"O","childrenIds":["a","G","d"],"data":{"itemContainer":{}}},
+			"F",{"id":"F","title":null,"childrenIds":["e"],"data":{"list":{}}},"G",{"id":"G","title":"Trip","childrenIds":["b","c"],"data":{"tabGroup":{}}},
+			` + tab("a") + "," + tab("b") + "," + tab("c") + "," + tab("d") + "," + tab("e") + `]}]}}`
+	s, err := arcSidebar([]byte(file), "Default")
+	if err != nil || len(s.Spaces) != 1 || s.Spaces[0].Name != "Home" || s.Skipped != 0 {
+		t.Fatalf("%+v, %v", s, err)
+	}
+	var open []string
+	for _, b := range s.Spaces[0].Open {
+		open = append(open, b.Title)
+	}
+	if !reflect.DeepEqual(open, []string{"a", "b", "c", "d"}) {
+		t.Errorf("open: %q", open)
+	}
+	if p := s.Spaces[0].Pinned; len(p) != 1 || p[0].Title != "Folder" || len(p[0].Children) != 1 {
+		t.Errorf("pinned: %+v", p)
+	}
+}
+
 func TestNoArcSidebar(t *testing.T) {
 	home := t.TempDir()
 	if err := os.CopyFS(home, os.DirFS("testdata/arc")); err != nil {

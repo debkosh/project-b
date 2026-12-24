@@ -49,8 +49,8 @@ type arcItem struct {
 	ID       string   `json:"id"`
 	Title    string   `json:"title"` // the name the person gave it, or a folder's
 	Children []string `json:"childrenIds"`
-	// Data has one key, its kind: "tab", "list" for a folder, "splitView", "itemContainer",
-	// "easel" and others.
+	// Data has one key, its kind: "tab", "list" for a folder, "splitView", "tabGroup",
+	// "itemContainer", "easel" and others.
 	Data map[string]json.RawMessage `json:"data"`
 }
 
@@ -251,8 +251,8 @@ func (r *arcReader) take(id string) (it arcItem, ok bool) {
 }
 
 // rows are the rows of a folder or container, in the order Arc shows them. Each is taken
-// out as it is read, so none comes twice and a loop ends. A split's tabs come one after
-// another in its place; a folder with nothing to bring is left out.
+// out as it is read, so none comes twice and a loop ends. A split's tabs, and a tab group's,
+// come one after another in its place; a folder with nothing to bring is left out.
 func (r *arcReader) rows(id string) []Bookmark {
 	parent, _ := r.take(id)
 	return r.children(parent)
@@ -271,6 +271,7 @@ func (r *arcReader) children(parent arcItem) []Bookmark {
 		tab, isTab := it.Data["tab"]
 		_, isFolder := it.Data["list"]
 		_, isSplit := it.Data["splitView"]
+		_, isGroup := it.Data["tabGroup"] // Tidy Tabs' among the open tabs
 		switch {
 		case isTab:
 			var t struct {
@@ -297,9 +298,13 @@ func (r *arcReader) children(parent arcItem) []Bookmark {
 			out = append(out, Bookmark{Title: title, URL: url, Named: it.Title != ""})
 		case isFolder:
 			if in := r.children(it); len(in) > 0 {
-				out = append(out, Bookmark{Title: it.Title, Children: in})
+				name := it.Title
+				if name == "" {
+					name = "Folder"
+				}
+				out = append(out, Bookmark{Title: name, Children: in})
 			}
-		case isSplit:
+		case isSplit, isGroup:
 			out = append(out, r.children(it)...)
 		case len(it.Data) == 0:
 			r.unread = "what kind a row is"
