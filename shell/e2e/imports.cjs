@@ -428,7 +428,7 @@ const said = (frame, from) => frame.getByRole('list', { name: `From ${from}` }).
   check('an Arc\'s sidebar that can\'t be read brings nothing, and says so', await until(async () => {
     const t = await second.getByRole('list').innerText();
     return t.includes("Spaces didn't come") && t.includes(why);
-  }) && (await second.getByRole('heading', { name: "Couldn't finish importing from Arc · Personal" }).isVisible()) && (await second.getByText('You will sign in').count()) === 0 && JSON.stringify([list(), read('pins.json')]) === had, await second.innerText());
+  }) && (await second.getByRole('heading', { name: "Couldn't finish importing from Arc · Personal" }).isVisible()) && (await second.getByText('You will sign in').count()) === 0 && (await second.locator('.steps .problem .mark svg').count()) === 1 && JSON.stringify([list(), read('pins.json')]) === had, await second.innerText());
   await w.page.screenshot({ path: path.join(lib.out, 'arc-unread-brought.png') });
   await w.settings.locator('.nav [data-parts~="workspaces"]').click();
   await w.settings.locator('.nav [data-parts~="import"]').click();

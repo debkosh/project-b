@@ -234,6 +234,7 @@ function again() {
         <li v-for="(l, i) in fileLines" :key="i" class="item" :class="l.state">
           <span class="mark" aria-hidden="true">
             <svg v-if="l.state === 'done'" viewBox="0 0 16 16"><path d="M4 8.5l2.5 2.5L12 5.5" /></svg>
+            <svg v-else-if="l.state === 'problem'" viewBox="0 0 16 16"><path d="M8 4v4.5M8 11.8v.01" /></svg>
           </span>
           <span class="what">
             <span class="label">{{ l.text }}</span>
@@ -303,6 +304,7 @@ function again() {
           <span class="mark" aria-hidden="true">
             <svg v-if="l.state === 'done' && !l.left" viewBox="0 0 16 16"><path d="M4 8.5l2.5 2.5L12 5.5" /></svg>
             <svg v-else-if="l.left" viewBox="0 0 16 16"><path d="M4 8h8" /></svg>
+            <svg v-else-if="l.state === 'problem'" viewBox="0 0 16 16"><path d="M8 4v4.5M8 11.8v.01" /></svg>
           </span>
           <span class="what">
             <span class="label">{{ l.text }}</span>
@@ -574,6 +576,10 @@ function again() {
 
 .ui-import-wizard .steps .left .mark svg {
   stroke: var(--muted);
+}
+
+.ui-import-wizard .steps .problem .mark svg {
+  stroke: var(--danger);
 }
 
 .ui-import-wizard .steps .waiting .label,
