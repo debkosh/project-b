@@ -172,7 +172,10 @@ How it fits together:
   page into our icon, and the video's window faded in after it (Android 17, 2026-12-24). It tells
   us the app is small once it is, so ours starts at the pause that comes first.
 - **The page's last picture covers the change of hands** (`setStill`): the page stops drawing the
-  video before ours is on the screen, and its place was blank for a twentieth of a second.
+  video before ours is on the screen, and its place was blank for a twentieth of a second. The
+  wait for it, 150 ms, is counted on our side: the copy's own limit is kept by the process that
+  draws. When that stood still the video came too late, and the window closed after 1.5 seconds,
+  the most a page has to hand its video over (Android 14, 2026-12-24).
 - **A video its page crops, or one scrolled part of the way out**, shrinks whole from the middle of
   what shows. Android lays the app's icon over a place of another shape than the window's, and over
   one smaller than the window: a small one is made larger first (`placeIn`).
@@ -184,6 +187,9 @@ How it fits together:
   (`ContentClient::GetLocalizedString`): they are untrue by the time anyone sees them.
 - **The app's surface is drawn at the small window's size** then (`shrinkSurface`): on Android 10
   a strip of the page showed past the window's right and lower edges.
+- **Known and left:** a video its page crops leaves one blank frame as the app is left, and one
+  scrolled half out a thin strip of the whole video under the page's picture for about three
+  (Android 17, 2026-12-24).
 - **Seen on Android 10 and not explained:** coming back, the whole page shows squeezed into the
   small window for up to a sixth of a second before it grows (2026-12-24, on an emulator).
 - **What opens on top of our own task** isn't leaving: that is how the share sheet and a permission
