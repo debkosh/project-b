@@ -23,6 +23,7 @@
 # PB_PLATFORMS=mac or PB_PLATFORMS=android builds, launch-checks and publishes that one alone,
 # and the other follows under the same version while main is still the gated commit
 # (docs/releasing.md, "One platform at a time"). Unset, it is both, and Stable is always both.
+# The first half needs PB_LEAVES_OUT=<the other>, as copies on that one are offered nothing till then.
 #
 # Needs gh (logged in) and amarit v0.8.0 or later, v0.14.0 for PB_PLATFORMS (go install github.com/debkosh/amarit/cmd/amarit@latest).
 set -euo pipefail
@@ -49,6 +50,19 @@ git fetch -q origin main
 # Before the 20 minutes of tests: a Dev build is the version and commit its gate ran.
 if [ "$CHANNEL" = dev ] && { [ -z "${PB_APP_VERSION:-}" ] || [ "${PB_GATED_COMMIT:-}" != "$(git rev-parse HEAD)" ]; }; then
   echo "a Dev build needs PB_APP_VERSION and PB_GATED_COMMIT (main, $(git rev-parse --short HEAD)) from the gate that ran it: see the top of this file"; exit 1
+fi
+# The channel holds one version for every platform, so a version published for one leaves copies on
+# the other with nothing to update to until its half follows. 0.3.18-dev.202612240718 went out as
+# the Mac's alone, with no Android half planned, and phones a version behind were offered nothing.
+# So a first half names who waits, PB_LEAVES_OUT=android, and its releaser publishes that next.
+if [ "$CHANNEL" = dev ] && [ "$PLATFORMS" != "mac android" ]; then
+  now=$(gh release download channels --repo debkosh/project-b --pattern releases.json -O -) ||
+    { echo "RESULT=failed can't read the manifest on channels"; exit 1; }
+  left=$(python3 tools/release_versions.py left-out /dev/stdin "$PB_APP_VERSION" $PLATFORMS <<<"$now")
+  if [ "$left" != "${PB_LEAVES_OUT:-}" ]; then
+    echo "$PB_APP_VERSION for $PLATFORMS alone leaves these with no update until their own half is out: ${left:-none}."
+    echo "RESULT=failed to go on, set PB_LEAVES_OUT='$left', and publish that half next (docs/releasing.md, One platform at a time)"; exit 1
+  fi
 fi
 # The shell's packages, which the shell build and the mock suite need: on 2026-11-26 they were
 # gone from this checkout (an npm ci in a worktree whose shell/node_modules linked here), and the

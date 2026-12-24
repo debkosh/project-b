@@ -47,5 +47,13 @@ try:
 except ValueError:
     check("set-dev refuses a version the manifest doesn't list", True)
 
+mac, android = {"darwin/arm64": {}}, {"android/arm64": {}}
+m = {"releases": {B: {"assets": {**mac, **android}}}}
+check("a new version for the Mac alone leaves Android out", rv.left_out(m, C, ["mac"]) == ["android"], rv.left_out(m, C, ["mac"]))
+check("a new version for Android alone leaves the Mac out", rv.left_out(m, C, ["android"]) == ["mac"], rv.left_out(m, C, ["android"]))
+check("a new version for both leaves none out", rv.left_out(m, C, ["mac", "android"]) == [])
+m["releases"][C] = {"assets": mac}
+check("the second platform of the version out now leaves none out", rv.left_out(m, C, ["android"]) == [], rv.left_out(m, C, ["android"]))
+
 print("all passed" if not failed else f"{failed} FAILED")
 sys.exit(1 if failed else 0)

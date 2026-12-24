@@ -106,7 +106,10 @@ yet. Unset, it is both, as before; a Stable release is always both.
   release.sh's guard stays. Once main has moved, that platform goes out with the next gate's
   version instead.
 - Until then, Dev's version has no file for that platform, and copies on it are offered nothing
-  new and stay where they are; none is rolled back.
+  new and stay where they are; none is rolled back. That includes a copy some versions behind,
+  so the first half stops unless `PB_LEAVES_OUT` names the platform that waits
+  (`PB_LEAVES_OUT=android` beside `PB_PLATFORMS=mac`), and the second half follows at once, also
+  when the build brings that platform nothing new. The second half needs no `PB_LEAVES_OUT`.
 - The second platform's publish skips the mock when the version's published notes name main
   HEAD as their commit: the first platform's publish ran it on that commit. The publish log says
   so ("mock skipped: ..."); the build, symbols and launch check still run.

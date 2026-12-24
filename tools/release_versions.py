@@ -7,6 +7,9 @@
     tools/release_versions.py newer A B               exit 0 when version A is newer than B.
     tools/release_versions.py set-dev MANIFEST V      writes MANIFEST with the dev channel at V,
         which must be listed in it; nothing else in it changes.
+    tools/release_versions.py left-out MANIFEST V PLATFORM...   the platforms (mac, android) with
+        no file for V once PLATFORM... are published as V: the channel holds one version for
+        all, so copies on them are offered nothing until their file follows.
 """
 import json
 import re
@@ -55,6 +58,14 @@ def set_dev(manifest, version):
     return out
 
 
+TARGETS = {"mac": "darwin/arm64", "android": "android/arm64"}
+
+
+def left_out(manifest, version, platforms):
+    has = manifest.get("releases", {}).get(version, {}).get("assets", {})
+    return [p for p, target in TARGETS.items() if p not in platforms and target not in has]
+
+
 def main(argv):
     if len(argv) >= 2 and argv[0] == "prune-dev":
         print("\n".join(prune_dev(argv[1], argv[2:])))
@@ -66,6 +77,10 @@ def main(argv):
             m = set_dev(json.load(f), argv[2])
         with open(argv[1], "w") as f:
             json.dump(m, f, indent=1)
+        return 0
+    if len(argv) >= 4 and argv[0] == "left-out" and set(argv[3:]) <= set(TARGETS):
+        with open(argv[1]) as f:
+            print(" ".join(left_out(json.load(f), argv[2], argv[3:])))
         return 0
     print(__doc__, file=sys.stderr)
     return 2
