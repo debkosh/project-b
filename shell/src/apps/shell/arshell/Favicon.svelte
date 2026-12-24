@@ -1,10 +1,12 @@
 <script>
   import { tabLabel } from '@/sdk/svelte.svelte.js';
+  import { siteHost } from '@/ui/tint.js';
 
-  // A tab's or a saved address's icon: its favicon, else the first letter of its label on
-  // the accent's tint.
+  // A tab's or a saved address's icon: its favicon, else its site's first letter on the
+  // accent's tint, so a site has one letter whatever its page is called. An empty tab and our
+  // own pages are of no site, and have their label's.
   let { tab, size = 16 } = $props();
-  const letter = $derived((tab.title || tabLabel(tab)).slice(0, 1).toUpperCase());
+  const letter = $derived((/^https?:/.test(tab.url) ? siteHost(tab.url) : tab.title || tabLabel(tab)).slice(0, 1).toUpperCase());
 </script>
 
 {#if tab.favicon}
