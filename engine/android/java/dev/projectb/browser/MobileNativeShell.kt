@@ -1671,49 +1671,58 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             asked++
             suggest(JSONArray())
         } else {
-            send(JSONObject().put("t", "suggest").put("id", ++asked).put("text", text))
+            send(JSONObject().put("t", "suggest").put("id", ++asked).put("text", text).put("rows", 6)
+                .put("kinds", JSONArray(listOf("address", "search", "history"))))
         }
     }
 
     // The suggestions, from the field outwards: over a field at the foot with the first
     // nearest it, or, as suggestionsFromTop has it, from the screen's top down, covering the
-    // page to the field; under one on top. Each 48dp: an icon, the title, the host under it, and ↖,
-    // which puts its address in the field to keep editing.
+    // page to the field; under one on top. Each 48dp: an icon for its kind, the title, under it the
+    // address or what a tap does, and ↖, which puts it in the field to keep editing.
     private fun suggest(items: JSONArray) {
         suggestions.removeAllViews()
-        val rows = (0 until items.length()).map { items.getJSONObject(it) }
+        // First what Enter does, which here takes what is typed as it is: its address when it is one,
+        // else its search. Go has a page the text completes to before them, for a field that completes.
+        val listed = (0 until items.length()).map { items.getJSONObject(it) }
+        val enters = listed.firstOrNull { it.optString("kind") == "address" && it.optString("inline").isEmpty() }
+            ?: listed.firstOrNull { it.optString("kind") == "search" }
+        val rows = listOfNotNull(enters) + listed.filter { it !== enters }
         val fromTop = addressBarPosition != "top" && suggestionsFromTop
         val ordered = if (addressBarPosition == "top" || fromTop) rows else rows.reversed()
         suggestions.layoutParams.height = if (fromTop) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT
         for (item in ordered) {
             val url = item.optString("url")
-            val title = item.optString("title")
+            val kind = item.optString("kind")
+            val title = item.optString("title").ifEmpty { url }
+            val under = if (kind == "history") bare(url) else item.optString("detail")
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(16), 0, 0, 0)
                 isClickable = true
-                setOnClickListener { go(url) }
+                setOnClickListener { send(JSONObject().put("t", "chooseSuggestion").put("row", item).put("newTab", false)); leave() }
                 background = android.graphics.drawable.StateListDrawable().apply {
                     addState(intArrayOf(android.R.attr.state_pressed), android.graphics.drawable.ColorDrawable(palette.press))
                 }
             }
-            asButton(row, "Go to ${title.ifEmpty { url }}")
+            asButton(row, if (kind == "history") "Go to $title" else "$title, $under")
             // Held, the link sheet, with Remove from history for a page from history.
-            if (url.isNotEmpty() && item.optString("kind") != "search") row.setOnLongClickListener {
-                holdLink(url, title, if (item.optString("kind") == "history") listOf(
+            if (url.isNotEmpty() && kind != "search") row.setOnLongClickListener {
+                holdLink(url, title, if (kind == "history") listOf(
                     HeldRow("close", "Remove from history", danger = true) { open(""); send(JSONObject().put("t", "forgetPage").put("url", url)) },
                 ) else emptyList())
                 true
             }
-            row.addView(IconView(context, if (title.isNotEmpty()) "globe" else "search", palette.icon), LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(16) })
+            row.addView(IconView(context, if (kind == "address") "globe" else kind, palette.icon), LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(16) })
             val lines = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            lines.addView(label(context, 14f, palette.text).apply { text = title.ifEmpty { url } })
-            if (title.isNotEmpty()) lines.addView(label(context, 12f, palette.muted).apply { text = url.replace(Regex("^https?://(www\\.)?"), "") })
+            lines.addView(label(context, 14f, palette.text).apply { text = title })
+            lines.addView(label(context, 12f, palette.muted).apply { text = under })
             row.addView(lines, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-            val fill = IconButton(context, if (addressBarPosition == "top") "fill" else "fillDown", "Edit ${title.ifEmpty { url }}").apply {
+            val fill = IconButton(context, if (addressBarPosition == "top") "fill" else "fillDown", "Edit $title").apply {
                 ink = palette.icon; press = palette.press
-                setOnClickListener { address.setText(url); address.setSelection(url.length) }
+                val puts = if (kind == "search") title else url
+                setOnClickListener { address.setText(puts); address.setSelection(puts.length) }
             }
             row.addView(fill, LinearLayout.LayoutParams(dp(48), dp(48)))
             suggestions.addView(row, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
