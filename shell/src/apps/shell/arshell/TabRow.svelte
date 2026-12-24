@@ -1,14 +1,16 @@
 <script>
   import { pinIndent, send, state, tabLabel } from '@/sdk/svelte.svelte.js';
+  import SoundMark from '@/ui/SoundMark.svelte';
+  import { soundOf } from '@/sdk/sound.js';
   import Favicon from './Favicon.svelte';
   import Icon from './Icon.svelte';
   import { tabMenu } from './menus.js';
   import * as g from './arshell.svelte.js';
 
-  // One tab in the sidebar: its icon, its title, and its close button on the active row
-  // and while pointed at. A press makes it active, the middle button closes it, and the
-  // right button opens its menu. depth indents it in a folder; name, a pin's the person gave,
-  // stands in its title's place.
+  // One tab in the sidebar: its icon, its title, its sound mark while it plays, and its close
+  // button on the active row and while pointed at. A press makes it active, the middle button
+  // closes it, and the right button opens its menu. depth indents it in a folder; name, a
+  // pin's the person gave, stands in its title's place.
   let { tab, depth = 0, name = '' } = $props();
   const label = $derived(name || tabLabel(tab));
   const selected = $derived(tab.id === state.active);
@@ -42,7 +44,8 @@
 >
   <Favicon {tab} />
   <span class="label">{label}</span>
-  {#if tab.loading}<span class="loading" aria-label="Loading" role="img"></span>{/if}
+  {#if tab.loading && !soundOf(tab)}<span class="loading" aria-label="Loading" role="img"></span>{/if}
+  <SoundMark {tab} {label} />
   <button class="g-icon x" aria-label="Close {label}" title="Close" onclick={close}><Icon name="close" size={14} /></button>
 </div>
 
