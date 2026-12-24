@@ -252,7 +252,7 @@ a time. The mock engine takes the package from a folder instead (`-store`, laid 
 `.tools/extensions` is).
 
 A local `.crx` (Install package… in the extension manager) goes straight to `CrxInstaller`, which
-asks with the same prompt, shown in the settings page. "Load unpacked" loads a folder, with no
+asks with the same prompt. "Load unpacked" loads a folder, with no
 prompt, as Chrome's does. The extension manager has a link that opens the Chrome Web Store in a
 tab.
 
@@ -344,16 +344,17 @@ flag in one folder rebuilds our own files and links again, under a minute, becau
 - **Settings, Extensions.** Installed: enable, pin, remove, and details (id, version, source,
   permissions, site access). "Load unpacked" and "Install package…" open Chromium's own file dialog.
   Store: a link that opens the Chrome Web Store in a tab.
-- **The install prompt** is one dialog, shown by the shell over the page for an install a
-  store's page began, and by the settings page for a package picked there. A store page's
-  Remove asks with the same dialog, as "Remove?".
+- **The install prompt** is one dialog, and the shell alone draws it, over the window, whoever
+  asked: a store's page, or a package picked in Settings. It has the keyboard while it is up, and
+  the page gets it back; closing that page answers no. A store page's Remove asks with the same
+  dialog, as "Remove?".
 
 ## Tests
 
 The extension checks are part of two of the existing groups, unless `WITHOUT=extensions`.
 
 - `tools/test.sh mock`: Go's tests with the tag (`core/app/extensions_test.go`, 8
-  tests: the prompt in both pages, a package, load unpacked, pins, the popup, and the `tabs` and
+  tests: the prompt, a package, load unpacked, pins, the popup, and the `tabs` and
   `action` APIs, on the mock engine's fake runtime), then `shell/e2e/extensions.cjs`, 42 checks: the same
   through the real UI in a browser. Its last check builds the shell without the flag and finds
   no extension UI in it.

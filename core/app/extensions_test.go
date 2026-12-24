@@ -204,16 +204,16 @@ func TestInstallAsksFirst(t *testing.T) {
 	r.beginInstall()
 
 	var v extensions.View
-	r.on(func() { v = r.m.View() })
-	if p := v.Prompt; p.Name != "Project B test extension" || p.Version != "1.0" || !strings.Contains(strings.Join(p.Permissions, " "), "tabs") {
+	var p engine.InstallPrompt
+	r.on(func() { v, p = r.m.View(), *r.m.Prompt() })
+	if p.Name != "Project B test extension" || p.Version != "1.0" || !strings.Contains(strings.Join(p.Permissions, " "), "tabs") {
 		t.Fatalf("prompt: %+v", p)
 	}
 	if len(v.Installed) != 0 {
 		t.Fatalf("installed before the answer: %d", len(v.Installed))
 	}
 
-	// The shell has the prompt too, for an install a store's page begins, and answers it.
-	// It asks again, as a reloaded shell would; the snapshot from its start came before the prompt.
+	// The shell shows the prompt, and answers it. It asks again, as a reloaded shell would; the snapshot from its start came before the prompt.
 	r.shell(`{"t":"ready"}`)
 	m := r.waitFor(func(m map[string]any) bool {
 		x, _ := m["extensions"].(map[string]any)
@@ -224,12 +224,40 @@ func TestInstallAsksFirst(t *testing.T) {
 	}
 	r.shell(`{"t":"extensionAnswerPrompt","on":true}`)
 	r.until("the install", func() bool { return len(r.m.Installed()) == 1 })
-	r.on(func() { v = r.m.View() })
+	asking := true
+	r.on(func() { v, asking = r.m.View(), r.m.Prompt() != nil })
 	if e := v.Installed[0]; e.ID != testExtensionID || !e.Enabled || e.ActionPopup != "chrome-extension://"+testExtensionID+"/popup.html" {
 		t.Fatalf("installed: %+v", e)
 	}
-	if v.Prompt != nil || v.Error != "" {
+	if asking || v.Error != "" {
 		t.Fatalf("after the install: %+v", v)
+	}
+}
+
+func TestClosingTheTabThatAskedAnswersNo(t *testing.T) {
+	r := startExtensions(t, t.TempDir())
+	r.on(func() { r.a.Tabs.Open("https://a.example/") })
+	r.on(func() { r.a.Tabs.Open("https://b.example/") })
+	r.beginInstall()
+	var asked, other engine.TabID
+	r.on(func() {
+		asked = r.a.Tabs.ActiveID()
+		for _, tab := range r.a.Tabs.All() {
+			if tab.ID != asked {
+				other = tab.ID
+			}
+		}
+		r.a.Tabs.Close(other)
+	})
+	r.on(func() {
+		if r.m.Prompt() == nil {
+			t.Fatal("another tab closing took the question away")
+		}
+		r.a.Tabs.Close(asked)
+	})
+	r.until("the prompt to go", func() bool { return r.m.Prompt() == nil })
+	if n := len(r.m.Installed()); n != 0 {
+		t.Fatalf("%d installed", n)
 	}
 }
 
@@ -261,7 +289,7 @@ func TestLoadUnpackedAndInstallAPackageFile(t *testing.T) {
 	pack(t, file, "1.1")
 	r.x.FireExtension("choose", "", file)
 	r.on(func() { r.m.InstallPackage(1) })
-	r.until("the install prompt", func() bool { return r.m.View().Prompt != nil })
+	r.until("the install prompt", func() bool { return r.m.Prompt() != nil })
 	r.on(func() { r.m.AnswerPrompt(true) })
 	r.until("the packaged extension", func() bool { return len(r.m.Installed()) == 2 })
 	if _, err := os.Stat(file); err != nil {

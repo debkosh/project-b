@@ -26,3 +26,10 @@ export function manageExtensions() {
 export function answerExtensionPrompt(on) {
   send({ t: 'extensionAnswerPrompt', on });
 }
+
+// takeKeyboard gives the shell the keyboard for a question about an extension. The page had
+// it, and gets it back by the shell's own focusPage once the question is gone: importing that
+// here would bring shell.js, which reports a layout, into the settings page (channel.js).
+export function takeKeyboard() {
+  send({ t: 'focusShell' });
+}

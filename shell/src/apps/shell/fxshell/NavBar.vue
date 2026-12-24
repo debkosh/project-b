@@ -41,7 +41,7 @@ function act(msg) {
       <PageTitle v-if="activeTab.page" />
       <AddressField v-else />
       <div class="side end">
-        <component :is="ExtensionsToolbar" v-if="ExtensionsToolbar" :extensions="state.extensions" />
+        <component :is="ExtensionsToolbar" v-if="ExtensionsToolbar" :extensions="state.extensions" :focus-page="focusPage" />
         <Downloads />
         <AppMenu />
       </div>

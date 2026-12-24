@@ -13,6 +13,7 @@ import (
 	"projectb/links"
 	"projectb/settings"
 	"projectb/shell"
+	"projectb/tabs"
 )
 
 func init() { starters = append(starters, startExtensions) }
@@ -41,6 +42,7 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 	m.OnClicked(api.Clicked)
 	a.Tabs.OnListChanged(api.TabsChanged)
 	a.Tabs.OnChanged(api.TabChanged)
+	a.Tabs.OnClosed(func(t tabs.Tab) { m.HandleTabClosed(t.ID) })
 	a.Window.OnEvent(api.WindowEvent)
 
 	// The shell draws the buttons; they differ by tab, so they go again when the active
@@ -133,8 +135,6 @@ func extensionsSettingsPart(a *App, m *extensions.Manager) settings.Part {
 			case "extensionOpenStore":
 				// The store is a website, which the settings page opens as it opens any.
 				a.Tabs.OpenBeside(tab, links.WebStore)
-			case "extensionAnswerPrompt":
-				m.AnswerPrompt(c.On)
 			case "extensionLoadUnpacked":
 				m.LoadUnpacked(a.Tabs.WindowOf(tab))
 			case "extensionInstallPackage":
