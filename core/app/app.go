@@ -506,6 +506,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Tabs.OnClosed(func(t tabs.Tab) {
 		if t.Pin != "" && t.Error == "" {
 			a.Pins.Titled(t.Pin, t.URL, t.Title, true)
+			a.Pins.Iconed(t.Pin, t.URL, t.Favicon, true)
 		}
 	})
 	a.Shell.OnMenuOpened(a.Settings.Prepare)
@@ -900,6 +901,10 @@ func (a *App) ConnectionChanged(tab engine.TabID, c engine.Connection) {
 
 func (a *App) FaviconChanged(tab engine.TabID, dataURL string) {
 	a.Tabs.HandleFaviconChanged(tab, dataURL)
+	if t, _ := a.Tabs.Get(tab); t.Pin != "" && t.Error == "" {
+		address, _ := a.Tabs.Shown(tab)
+		a.Pins.Iconed(t.Pin, address, dataURL, false)
+	}
 }
 
 func (a *App) TabOpened(opener, tab engine.TabID, url, workspace string, foreground, newWindow, tapped bool) {

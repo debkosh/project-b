@@ -1,5 +1,5 @@
 // Package pins owns the profile's pinned tabs. A pin is a saved place in a workspace: an
-// address, with the icon its tab had when it was pinned and its page's title (Titled). A pin outlives the tabs
+// address, with its page's title and icon (Titled, Iconed). A pin outlives the tabs
 // open for it: closing one keeps the pin, and after a restart, which restores no tabs, it
 // has none until it is opened. Only unpinning it, or deleting its workspace, removes it.
 // The list is one small file in the profile, pins.json beside workspaces.json, read when
@@ -177,6 +177,22 @@ func (m *Manager) Titled(id, address, title string, left bool) {
 		return
 	}
 	p.Title = title
+	m.changed()
+}
+
+// Iconed tells of the icon of a pin's page at an address, as Titled does of its title: a pin
+// with none takes it at once, and one with an icon takes a later one when its tab closes. A
+// page with no icon leaves the pin's as it was.
+func (m *Manager) Iconed(id, address, favicon string, left bool) {
+	i := m.Index(id)
+	if i < 0 || favicon == "" {
+		return
+	}
+	p := &m.list[i]
+	if p.IsFolder || p.Favicon == favicon || plain(address) != plain(p.URL) || !left && p.Favicon != "" {
+		return
+	}
+	p.Favicon = favicon
 	m.changed()
 }
 

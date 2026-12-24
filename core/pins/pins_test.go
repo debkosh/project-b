@@ -177,3 +177,29 @@ func TestAPinTakesItsPagesTitle(t *testing.T) {
 		t.Errorf("a named pin is %+v", got)
 	}
 }
+
+// A pin with no icon takes its page's at once, and a later one as its tab closes; a page with
+// none, and another page, leave it as it was. A name the person gave doesn't matter to it.
+func TestAPinTakesItsPagesIcon(t *testing.T) {
+	m := New(t.TempDir())
+	p := m.Add("", "https://example.com/mail", "", "")
+	m.Rename(p.ID, "Mail")
+	for _, c := range []struct {
+		address, icon string
+		left          bool
+		want          string
+	}{
+		{"https://login.example.com/", "data:key", true, ""},
+		{"https://example.com/mail", "", false, ""},
+		{"https://www.example.com/mail/", "data:mail", false, "data:mail"},
+		{"https://example.com/mail", "data:mail1", false, "data:mail"},
+		{"https://example.com/mail", "data:mail2", true, "data:mail2"},
+		{"https://example.com/mail", "", true, "data:mail2"},
+		{"https://login.example.com/", "data:key", true, "data:mail2"},
+	} {
+		m.Iconed(p.ID, c.address, c.icon, c.left)
+		if got := m.List()[0].Favicon; got != c.want {
+			t.Errorf("%s with %q, closing %v: the pin has %q, want %q", c.address, c.icon, c.left, got, c.want)
+		}
+	}
+}

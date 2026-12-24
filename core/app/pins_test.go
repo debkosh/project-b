@@ -195,8 +195,8 @@ func TestAShellPutsPinsInFolders(t *testing.T) {
 	}
 }
 
-// A pin that came with no title, as an import's, has its page's once it has been opened, and
-// keeps it when the tab closes. One left on another page keeps what it had.
+// A pin that came with no title or icon, as an import's, has its page's once it has been
+// opened, and keeps them when the tab closes. One left on another page keeps what it had.
 func TestAPinKeepsItsPagesTitle(t *testing.T) {
 	dir := t.TempDir()
 	r := start(t, dir)
@@ -206,13 +206,20 @@ func TestAPinKeepsItsPagesTitle(t *testing.T) {
 	r.e.Post(func() { id = r.a.Pins.Add("", "https://a.test/", "a.test", "").ID })
 	r.waitFor(isPins(1))
 	title := func() string { return pins.New(dir).List()[0].Title }
+	icon := func() string { return pins.New(dir).List()[0].Favicon }
 	r.shell(`{"t":"openPin","pin":"` + id + `"}`)
 	r.waitForTab(func(t map[string]any) bool { return t["pin"] == id && t["title"] == "Mock a.test" })
 	r.e.Settle()
 	if got := title(); got != "Mock a.test" {
 		t.Fatalf("opened, the pin is %q", got)
 	}
+	r.e.Post(func() { r.a.FaviconChanged(r.a.Tabs.ActiveID(), "data:a") })
+	r.e.Settle()
+	if got := icon(); got != "data:a" {
+		t.Fatalf("shown, the pin's icon is %q", got)
+	}
 	r.visit("https://login.test/")
+	r.e.Post(func() { r.a.FaviconChanged(r.a.Tabs.ActiveID(), "data:login") })
 	r.e.Settle()
 	var tab engine.TabID
 	for _, x := range r.tabsNow(1) {
@@ -224,7 +231,7 @@ func TestAPinKeepsItsPagesTitle(t *testing.T) {
 	}
 	r.shell(fmt.Sprintf(`{"t":"closeTab","id":%d}`, tab))
 	r.waitFor(isTabs(1))
-	if got := title(); got != "Mock a.test" {
-		t.Fatalf("closed on another page, the pin is %q", got)
+	if title() != "Mock a.test" || icon() != "data:a" {
+		t.Fatalf("closed on another page, the pin is %q, %q", title(), icon())
 	}
 }
