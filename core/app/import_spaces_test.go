@@ -15,7 +15,8 @@ import (
 // Arc's Spaces come over as workspaces with their names and colours: on a new profile the
 // first takes Main's place. Each has the profile's Favorites, its pinned tabs as pins, those
 // in folders too, and its open tabs, which load nothing until shown. Brought again, nothing
-// comes twice. The other profile's Spaces come only with it. No name of theirs is in the log
+// comes twice. The other profile's Spaces come only with it. Arc's app isn't there, only its
+// folder, as for someone who removed it (it closed on 22 December 2026). No name of theirs is in the log
 // (docs/logging.md).
 func TestArcsSpacesComeOver(t *testing.T) {
 	_, from := timeline.Since(^uint64(0) >> 1)
@@ -33,6 +34,12 @@ func TestArcsSpacesComeOver(t *testing.T) {
 		}
 	}()
 	home, _ := filepath.Abs("../../browserdata/testdata/arc")
+	filepath.WalkDir(home, func(path string, d os.DirEntry, err error) error {
+		if err != nil || strings.HasSuffix(path, ".app") {
+			t.Errorf("the test home has an app, or can't be read: %s %v", path, err)
+		}
+		return nil
+	})
 	p := startImports(t, home)
 	p.say(`{"t":"findBrowsers"}`)
 	arc := profilesOf(browserIn(t, next(t, p.got, "browsers")["browsers"].([]any), "arc"))
@@ -200,4 +207,49 @@ func TestADamagedArcBringsNothing(t *testing.T) {
 	if got := string(p.bring(key, "spaces")["spaces"]); got != `{"spaces":["Home","Work"],"favorites":2,"pinned":4,"folders":2,"open":3,"already":0,"skipped":2}` {
 		t.Errorf("with an unknown kind it brought %s", got)
 	}
+}
+
+// Arc's export file brings its Spaces, everything in them pinned, each with sign-ins of its
+// own, as the file doesn't say which share them. Again, nothing comes twice, whatever a
+// workspace is called now. A file that isn't written as Arc's brings nothing and says so.
+func TestArcsExportComesOver(t *testing.T) {
+	p := startImports(t, t.TempDir())
+	file := func(text string) map[string]any {
+		t.Helper()
+		b, _ := json.Marshal(map[string]any{"t": "importFile", "kind": "arc", "name": "Arc Data Export.md", "text": text})
+		p.say(string(b))
+		return next(t, p.got, "fileImported")
+	}
+	result := func(m map[string]any) string {
+		b, _ := json.Marshal(m["result"])
+		return string(b)
+	}
+	const export = "# Work\n\n## Favorites\n- https://example.com/\n- arc://boosts\n\n## Plans\n- https://example.com/plan\n\n# Home\n\n## Favorites\n- https://example.org/\n"
+	if m := file(export[:len(export)-5]); m["result"] != nil || m["error"] != "This doesn't look like Arc's export, so nothing was imported." {
+		t.Fatalf("cut short: %v", m)
+	}
+	p.r.e.Settle()
+	p.r.e.Post(func() {
+		if l := p.r.a.Workspaces.List(); len(l) != 1 || l[0].Name != "Main" || len(p.r.a.Pins.List()) != 0 {
+			t.Errorf("a file cut short left %+v", l)
+		}
+	})
+	if got := result(file(export)); got != `{"already":0,"favorites":0,"folders":1,"open":0,"pinned":3,"skipped":1,"spaces":["Work","Home"]}` {
+		t.Fatalf("brought %s", got)
+	}
+	p.r.e.Post(func() { p.r.a.Workspaces.SetName("", "Office") })
+	if got := result(file(export)); got != `{"already":3,"favorites":0,"folders":0,"open":0,"pinned":0,"skipped":1,"spaces":["Office","Home"]}` {
+		t.Fatalf("again: %s", got)
+	}
+	p.r.e.Post(func() {
+		ws, pins := p.r.a.Workspaces, p.r.a.Pins.List()
+		l := ws.List()
+		if len(l) != 2 || len(ws.SharesWith(l[0].ID)) != 0 || len(ws.SharesWith(l[1].ID)) != 0 {
+			t.Errorf("the workspaces: %+v", l)
+		}
+		if len(pins) != 4 || pins[0].Title != "example.com" || pins[0].Named || !pins[1].IsFolder || pins[2].Folder != pins[1].ID || pins[3].Workspace != l[1].ID {
+			t.Errorf("the pins: %+v", pins)
+		}
+	})
+	p.r.e.Settle()
 }
