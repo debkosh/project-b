@@ -184,7 +184,8 @@ fun accountRows(context: Context, palette: Palette, accounts: org.json.JSONArray
 /**
  * A page's alert, confirm, prompt, leave-page question or sign-in, in the middle of the screen
  * over the dimmed window, as a phone's dialogs are, fading in. Go words it; the page waits until
- * it is answered. The phone's back key answers no.
+ * it is answered. The phone's back key answers no. A passkey's step takes no press in its first
+ * half second (Wait); a page's own alert and the like only answer that page.
  */
 @SuppressLint("ViewConstructor")
 class PageDialog(context: Context, palette: Palette, private val dialog: JSONObject, private val send: (JSONObject) -> Unit,
@@ -194,6 +195,7 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
     private var password: EditText? = null
     private val card = LinearLayout(context)
     private var over: Over? = null
+    private val wait = if (dialog.optJSONObject("passkey") != null) Wait(this) else null
 
     init {
         setBackgroundColor(Palette.alpha(palette.bar, 0.7f))
@@ -251,16 +253,16 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
         // each, a tap choosing one.
         dialog.optJSONObject("passkey")?.optJSONArray("accounts")?.let { accounts ->
             val rows = accountRows(context, palette, accounts) { i ->
-                send(JSONObject().put("t", "answerPasskey").put("id", dialog.opt("id")).put("action", "account").put("text", i.toString()))
+                if (wait?.early() != true) send(JSONObject().put("t", "answerPasskey").put("id", dialog.opt("id")).put("action", "account").put("text", i.toString()))
             }
             card.addView(rows, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12); marginEnd = dp(8) })
         }
         val buttons = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
         val cancel = dialog.optString("cancel")
-        if (cancel.isNotEmpty()) buttons.addView(textButton(context, palette, cancel) { answer(false) },
+        if (cancel.isNotEmpty()) buttons.addView(textButton(context, palette, cancel) { if (wait?.early() != true) answer(false) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)).apply { marginEnd = dp(8) })
         // A step with nothing to confirm, as a list to choose from, has no primary button.
-        if (dialog.optString("ok", "OK").isNotEmpty()) buttons.addView(textButton(context, palette, dialog.optString("ok", "OK"), primary = true) { answer(true) },
+        if (dialog.optString("ok", "OK").isNotEmpty()) buttons.addView(textButton(context, palette, dialog.optString("ok", "OK"), primary = true) { if (wait?.early() != true) answer(true) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)))
         card.addView(buttons, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })
         addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply { marginStart = dp(24); marginEnd = dp(24) })
@@ -274,6 +276,7 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
         // It fades in, never grows, so its 48dp targets are 48dp from the first frame.
         alpha = 0f
         animate().alpha(1f).setDuration(Motion.ms(context)).setInterpolator(Motion.ease).start()
+        wait?.start()
         send(JSONObject().put("t", "focusShell"))
         first?.let { f ->
             f.post {
@@ -287,6 +290,13 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
         super.onDetachedFromWindow()
         over?.closed(this)
         over = null
+    }
+
+    override fun dispatchTouchEvent(e: MotionEvent) = wait?.touch(e) == true || super.dispatchTouchEvent(e)
+    override fun dispatchKeyEvent(e: android.view.KeyEvent) = wait?.key(e) == true || super.dispatchKeyEvent(e)
+    override fun onWindowFocusChanged(on: Boolean) {
+        super.onWindowFocusChanged(on)
+        wait?.windowFocus(on)
     }
 
     fun answer(yes: Boolean) {
@@ -385,7 +395,8 @@ class Confirm(context: Context, palette: Palette, title: String, line: String, y
  * its mark, its words in two lines at most, and its buttons. This only draws; the shell says
  * when it shows. A press keeps it while held; a swipe sideways or down slides it off. A tap on
  * its words goes to onName, which opens Downloads, or the file once it is done; a press held to
- * keep the bar is not a tap.
+ * keep the bar is not a tap. It takes no press in its first half second, nor in the
+ * first as its file is done, when Open comes (Wait).
  */
 @SuppressLint("ViewConstructor")
 class DownloadBar(
@@ -407,6 +418,9 @@ class DownloadBar(
     var onName: (JSONObject) -> Unit = {}
     // Whether the last press was held past a tap's time.
     private var pressLong = false
+    private var wait: Wait? = null
+    // Which download it shows, and its state, whose change starts wait again.
+    private var shown = ""
 
     init {
         orientation = HORIZONTAL
@@ -424,6 +438,9 @@ class DownloadBar(
 
     fun show(palette: Palette, m: JSONObject) {
         news = m
+        val now = "${m.opt("id")} ${m.optString("state")}"
+        if (now != shown) wait = Wait(this)
+        shown = now
         background = rounded(palette.surface, dpf(8), palette.line, dp(1))
         removeAllViews()
         mark.icon = m.optString("mark", "download")
@@ -439,7 +456,7 @@ class DownloadBar(
         ask.text = question
         ask.visibility = if (question.isEmpty()) GONE else VISIBLE
         // The words, but an offer's, whose answer is Allow, open what the download is.
-        text.setOnClickListener { if (!pressLong) onName(m) }
+        text.setOnClickListener { if (!pressLong && wait?.early() != true) onName(m) }
         text.isClickable = question.isEmpty()
         addView(mark, LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(12) })
         addView(text, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
@@ -450,7 +467,7 @@ class DownloadBar(
             val name = a.optString("label")
             val icon = icons[action]
             if (icon == null) {
-                addView(textButton(context, palette, name, color = palette.icon) { act(m, action) },
+                addView(textButton(context, palette, name, color = palette.icon) { if (wait?.early() != true) act(m, action) },
                     LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
                 continue
             }
@@ -461,7 +478,7 @@ class DownloadBar(
                 press = palette.press
                 ring = 22f
                 tooltipText = name
-                setOnClickListener { act(m, action) }
+                setOnClickListener { if (wait?.early() != true) act(m, action) }
             }, LayoutParams(dp(48), dp(48)))
         }
         visibility = VISIBLE
@@ -473,8 +490,17 @@ class DownloadBar(
         }
     }
 
+    override fun dispatchTouchEvent(e: MotionEvent) = wait?.touch(e) == true || super.dispatchTouchEvent(e)
+    override fun dispatchKeyEvent(e: android.view.KeyEvent) = wait?.key(e) == true || super.dispatchKeyEvent(e)
+    override fun onWindowFocusChanged(on: Boolean) {
+        super.onWindowFocusChanged(on)
+        wait?.windowFocus(on)
+    }
+
     fun hide() {
         news = null
+        wait = null
+        shown = ""
         animate().cancel()
         translationX = 0f
         translationY = 0f
