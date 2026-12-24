@@ -41,7 +41,8 @@ The seams:
   warning over a page, tests that read across goroutines, gates that never ran the official
   build a published Mac copy is, certificate checks on a public host that went away, the
   160 build stalled on a pipe, a test's hold on the download bar that was only as long as
-  what it did inside it, a crash of the app that a phone run passed over.
+  what it did inside it, a crash of the app that a phone run passed over, the mock's own
+  page feeds using up the browser's connections.
 - **Narrow widths.** What sits next to something, or under it, has to be measured against
   a piece that doesn't wrap. One so far: the update line on a phone.
 - **A page's own navigations**, which Go rules on, against Chromium's way of starting,
@@ -255,6 +256,22 @@ The seams:
   shell on it ever saw the tab without its address.
 - **Guard:** `TestATabMadeToLoadAnAddressHasItBeforeItsLoadStarts`, on an engine whose load
   never starts; it failed without the fix.
+
+## With four pages shown, the mock heard nothing more from the shell, 2026-12-24
+
+- **Seen:** in the first run of the split tests, a split's Take Out of Split and Separate All
+  did nothing, and the pages stayed where they were when the sidebar was made narrower. The
+  tab lists still followed what the test sent to Go itself.
+- **Cause:** a browser keeps six connections to one host. Each mock page shown holds one for
+  good, the feed of its state, and so do the window's page and the shell. Four pages took all
+  six, so every send of the shell's after that waited for a free one, without an error. The
+  real app has no such feeds: the engine calls the shell and takes its sends itself.
+- **Seam:** tooling, the mock playing the engine's side over HTTP. No test before splits had
+  more than two pages shown in one window.
+- **Fix:** the tab-split branch. A mock page asks for its feed at a host of its slot's own,
+  page0.localhost and on, all of them this computer (core/cmd/dev/mock_page.html).
+- **Guard:** pbshell-splits.cjs, which takes tabs out of a split of six by its menu, and
+  arshell-splits.cjs, which separates one of four.
 
 ## A security key asked for that could never be heard, 2026-12-17
 

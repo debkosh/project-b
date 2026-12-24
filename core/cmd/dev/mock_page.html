@@ -50,7 +50,11 @@
       fire(form.dataset.kind, input ? input.value : '');
     });
   }
-  new EventSource(`/mock/events?window=${win}&slot=${slot}`).onmessage = (e) => {
+  // Its feed comes from a host of the slot's own, page0.localhost and on, all this computer. A
+  // browser keeps six connections to one host, and each feed holds one for good: with the
+  // window's and the shell's, four pages shown took them all, and no send was ever answered.
+  const host = location.hostname === '127.0.0.1' ? `http://page${slot}.localhost:${location.port}` : '';
+  new EventSource(`${host}/mock/events?window=${win}&slot=${slot}`).onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.slot !== slot) return;
     tab = m.tab;

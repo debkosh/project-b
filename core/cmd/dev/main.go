@@ -329,6 +329,8 @@ func main() {
 	mux.HandleFunc("GET /mock/events", func(w http.ResponseWriter, r *http.Request) {
 		win := windowOf(r)
 		slot, _ := strconv.Atoi(r.URL.Query().Get("slot"))
+		// The page asks from another host's address (mock_page.html).
+		w.Header().Set("Access-Control-Allow-Origin", "*")
 		stream(w, r, &e.Feeds(win).Page, func() []byte { return e.PageState(win, slot) })
 	})
 	// What the window page holds and how it hit-tests: the state now, then each change.
