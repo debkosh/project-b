@@ -30,8 +30,12 @@ type broughtSpaces struct {
 	Skipped   int      `json:"skipped"`
 }
 
-// addSpaces adds the sidebar of the Arc profile in the folder named profile.
-func (im *importer) addSpaces(profile string, s browserdata.Sidebar) broughtSpaces {
+// fromArcFile is what Spaces from an Arc's export file came from, before the Space's ID.
+const fromArcFile = "arc-file/"
+
+// addSpaces adds a sidebar's Spaces, each remembered as from with its ID. Those that are
+// together, as one Arc profile's are, share cookies and site data.
+func (im *importer) addSpaces(from string, together bool, s browserdata.Sidebar) broughtSpaces {
 	got := broughtSpaces{Spaces: []string{}, Skipped: s.Skipped}
 	if len(s.Spaces) == 0 {
 		return got
@@ -44,7 +48,7 @@ func (im *importer) addSpaces(profile string, s browserdata.Sidebar) broughtSpac
 	in := make([]string, 0, len(s.Spaces)) // the workspaces they went in
 	im.a.Tabs.Batch(func() {
 		for i, sp := range s.Spaces {
-			ws, ok := im.spaceFor(profile, sp, i)
+			ws, ok := im.spaceFor(from, together, sp, i)
 			if !ok {
 				continue
 			}
@@ -65,18 +69,17 @@ func (im *importer) addSpaces(profile string, s browserdata.Sidebar) broughtSpac
 }
 
 // spaceFor is the workspace the Space at i goes in: the one it came to before, else a new
-// one. It shares cookies and site data with the others from its Arc profile, as they do
-// there, and with no other workspace. In a profile with nothing in it yet the first takes
+// one. Together with the others from there it shares cookies and site data with them, as an
+// Arc profile's Spaces do, and with no other workspace. In a profile with nothing in it yet the first takes
 // Main's place, as the welcome's first starter does.
-func (im *importer) spaceFor(profile string, sp browserdata.Space, i int) (workspaces.Workspace, bool) {
+func (im *importer) spaceFor(from string, together bool, sp browserdata.Space, i int) (workspaces.Workspace, bool) {
 	ws := im.a.Workspaces
-	from := "arc/" + profile + "/"
 	kin, has := "", false
 	for _, w := range ws.List() {
 		if w.From == from+sp.ID {
 			return w, true
 		}
-		if !has && strings.HasPrefix(w.From, from) {
+		if together && !has && strings.HasPrefix(w.From, from) {
 			kin, has = w.ID, true
 		}
 	}

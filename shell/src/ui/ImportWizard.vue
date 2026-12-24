@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import AllowAccess from './AllowAccess.vue';
 import BrowserIcon from './BrowserIcon.vue';
 import ImportChoices from './ImportChoices.vue';
-import { aboutBrowser, choicesOf, holds, imports, passwordsLine, startRun, stepLines } from './imports.js';
+import { aboutBrowser, arcFileLines, choicesOf, holds, imports, passwordsLine, startRun, stepLines } from './imports.js';
 
 // Bringing things over, as a wizard (docs/onboarding.md), the welcome's step and Settings'
 // Import alike: which browser, then which of its profiles and what to bring, then each kind
@@ -11,7 +11,7 @@ import { aboutBrowser, choicesOf, holds, imports, passwordsLine, startRun, stepL
 // elsewhere, is a folder the person chooses. Safari asks for Full Disk Access first.
 // Passwords come once there is a store for them, a Firefox profile's with its primary
 // password, used once. With files, as Settings has it, a file a browser exported comes
-// too: bookmarks as HTML, passwords as CSV, which the page reads and hands to Go. First, as
+// too: bookmarks as HTML, passwords as CSV, Arc's own export, which the page reads and hands to Go. First, as
 // the welcome has it, asks which browser the person comes from, with a way past it (skip).
 // It says what is asked for as it is, with bring: the browser's id and the kinds. send is
 // the page's way to Go; heading is the level of the wizard's headings.
@@ -137,10 +137,13 @@ async function readFile(kind, event) {
   props.send({ t: 'importFile', kind, name: file.name, text: await file.text() });
 }
 const fileDone = computed(() => imports.file && imports.file.name === fileName.value && imports.file.kind === fileKind.value ? imports.file : null);
+const fileKinds = { bookmarks: 'Bookmarks', passwords: 'Passwords', arc: 'Spaces' };
+const fileTitle = computed(() => (!fileDone.value ? 'Importing from' : fileDone.value.error ? "Couldn't import from" : 'Imported from'));
 const fileLines = computed(() => {
   const f = fileDone.value;
-  if (!f) return [{ text: fileKind.value === 'passwords' ? 'Passwords' : 'Bookmarks', state: 'doing' }];
+  if (!f) return [{ text: fileKinds[fileKind.value], state: 'doing' }];
   if (f.error) return [{ text: f.error, state: 'problem' }];
+  if (f.kind === 'arc') return arcFileLines(f.result);
   return f.kind === 'passwords' ? [passwordsLine(f.result)] : stepLines('bookmarks', { state: 'done', result: f.result });
 });
 
@@ -215,6 +218,14 @@ function again() {
             </span>
             <span class="go" aria-hidden="true">›</span>
           </label>
+          <label class="item">
+            <input type="file" class="file" accept=".md,text/markdown" aria-label="Arc's export" @change="readFile('arc', $event)" />
+            <span class="what">
+              <span class="label">Arc's export</span>
+              <span class="state">Arc Data Export.md, if Arc is no longer on {{ computer }}</span>
+            </span>
+            <span class="go" aria-hidden="true">›</span>
+          </label>
           <label v-if="imports.passwords" class="item">
             <input type="file" class="file" accept=".csv" aria-label="Passwords file" @change="readFile('passwords', $event)" />
             <span class="what">
@@ -229,11 +240,12 @@ function again() {
 
     <!-- A file: what it brought -->
     <template v-else-if="view === 'file'">
-      <component :is="heading" ref="title" tabindex="-1">{{ fileDone ? 'Imported' : 'Importing' }} from {{ fileName }}</component>
+      <component :is="heading" ref="title" tabindex="-1">{{ fileTitle }} {{ fileName }}</component>
       <ul class="list steps" :aria-label="`From ${fileName}`" :aria-busy="String(!fileDone)">
-        <li v-for="(l, i) in fileLines" :key="i" class="item" :class="l.state">
+        <li v-for="(l, i) in fileLines" :key="i" class="item" :class="[l.state, { left: l.left }]">
           <span class="mark" aria-hidden="true">
-            <svg v-if="l.state === 'done'" viewBox="0 0 16 16"><path d="M4 8.5l2.5 2.5L12 5.5" /></svg>
+            <svg v-if="l.left" viewBox="0 0 16 16"><path d="M4 8h8" /></svg>
+            <svg v-else-if="l.state === 'done'" viewBox="0 0 16 16"><path d="M4 8.5l2.5 2.5L12 5.5" /></svg>
             <svg v-else-if="l.state === 'problem'" viewBox="0 0 16 16"><path d="M8 4v4.5M8 11.8v.01" /></svg>
           </span>
           <span class="what">
@@ -242,6 +254,7 @@ function again() {
           </span>
         </li>
       </ul>
+      <p v-if="fileKind === 'arc' && fileDone?.result?.pinned" class="sub">All your tabs are pinned, as Arc's file doesn't say which were Favorites or open. It has no titles either, so each tab shows its address until you open it.</p>
       <p v-if="fileDone && fileKind === 'passwords' && !fileDone.error" class="sub">Delete {{ fileName }} now: it holds your passwords in plain text.</p>
       <div v-if="fileDone" class="buttons">
         <button type="button" class="text-button" @click="again">Import another</button>
