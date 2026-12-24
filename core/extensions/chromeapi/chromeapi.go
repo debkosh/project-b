@@ -122,8 +122,19 @@ func (a *API) Call(c engine.ExtensionCall) (string, string) {
 
 // dispatch fires an event in one extension.
 func (a *API) dispatch(id, event string, args ...any) {
+	a.dispatchPress(0, id, event, args...)
+}
+
+// dispatchPress fires the event that tells an extension of a press over a tab.
+func (a *API) dispatchPress(tab engine.TabID, id, event string, args ...any) {
 	b, _ := json.Marshal(args)
-	a.eng.DispatchExtensionEvent(id, event, string(b))
+	a.eng.DispatchExtensionEvent(id, event, string(b), tab)
+}
+
+// sees says whether an extension may read a tab's address, title and icon: by its permissions, or
+// for a press of the person's there, with activeTab.
+func (a *API) sees(e engine.Extension, t tabs.Tab) bool {
+	return seesPage(e, t.URL) || slices.Contains(e.Permissions, "activeTab") && a.eng.SeesPressedTab(e.ID, t.ID)
 }
 
 // seesPage says whether an extension may read the address, title and icon of a tab at an

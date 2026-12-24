@@ -966,6 +966,52 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         server.shutdown()
 
 
+def press_checks():
+    """activeTab: an extension that asks for no site can read a page, run a script in it and take
+    its picture once its button is pressed there, not before, and no more once the tab is on
+    another site."""
+    folder = tempfile.mkdtemp(prefix="pb-press-")
+    with open(os.path.join(folder, "manifest.json"), "w") as f:
+        json.dump({"manifest_version": 3, "name": "Press", "version": "1.0", "permissions": ["activeTab", "scripting", "storage"], "action": {}, "background": {"service_worker": "background.js"}}, f)
+    with open(os.path.join(folder, "background.js"), "w") as f:
+        # tabs.onUpdated is how it hears of a page nobody pressed it on. What it can do goes in
+        # the tab's badge, which the shell shows.
+        f.write("""const look = async (tab, how) => {
+  const did = async (f) => { try { return await f(); } catch (e) { return 'refused'; } };
+  const seen = (await chrome.tabs.get(tab.id)).url ? 'seen' : 'hidden';
+  const ran = await did(async () => (await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => (document.documentElement.dataset.pbPress = 'ran') }))[0].result);
+  const shot = await did(async () => ((await chrome.tabs.captureVisibleTab()).startsWith('data:image/') ? 'shot' : 'none'));
+  await chrome.action.setTitle({ title: [how, tab.url ? 'told' : 'untold', seen, ran, shot].join(' ') });
+};
+chrome.action.onClicked.addListener((tab) => look(tab, 'pressed'));
+chrome.tabs.onUpdated.addListener((id, change, tab) => { if (change.status === 'complete') look(tab, 'loaded'); });
+""")
+    app = App(new_profile())
+    open_extension_settings(app)
+    app.cmd("choose", folder)
+    settings_click(app, ".pbx-heading .text-button")
+    settings_wait(app, f"({INSTALLED}).includes('Press')", 30)
+    close_settings(app)
+    pin(app, "Press", True)
+    title = "document.querySelector('.pbx-action')?.title||''"
+
+    def says(how):
+        app.wait(f"({title}).startsWith({json.dumps(how)})", 30)
+        return app.js(title)
+
+    visit(app, PAGE + "plain")
+    got = says("loaded")
+    check("an extension with activeTab sees nothing of a page before a press", got == "loaded untold hidden refused refused", got)
+    click(app, ".pbx-action")
+    got = says("pressed")
+    check("a press on its button lets it read the page, run in it and take its picture", got == "pressed told seen ran shot", got)
+    check("its script did run in the page", app.js("document.documentElement.dataset.pbPress", page=True) == "ran")
+    visit(app, PAGE.replace("127.0.0.1", "localhost") + "plain")
+    got = says("loaded")
+    check("once the tab is on another site it sees nothing again", got == "loaded untold hidden refused refused", got)
+    app.close()
+
+
 def clipboard_checks():
     """clipboardRead and clipboardWrite: an extension copies from its popup, its background and its
     script in a page, and pastes in its popup, with no press; one with neither can't paste, and its
@@ -1662,7 +1708,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         parts = [p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])]
         app = App(new_profile())
         official = app.cmd("official") == "1"

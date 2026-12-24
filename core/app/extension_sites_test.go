@@ -18,7 +18,7 @@ import (
 func (r *extRig) loadAsking(name, permissions, hosts string) string {
 	r.t.Helper()
 	dir := r.t.TempDir()
-	manifest := fmt.Sprintf(`{"manifest_version": 3, "name": %q, "version": "1.0", "permissions": %s, "host_permissions": %s,
+	manifest := fmt.Sprintf(`{"manifest_version": 3, "name": %q, "version": "1.0", "permissions": %s, "host_permissions": %s, "action": {},
 		"content_scripts": [{"matches": ["<all_urls>"], "js": ["content.js"]}]}`, name, permissions, hosts)
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600); err != nil {
 		r.t.Fatal(err)
@@ -124,5 +124,79 @@ func TestAnExtensionSeesOnlyItsSitesTabs(t *testing.T) {
 	}
 	if told[one] || told[none] || !told[all] {
 		t.Errorf("events told of the other site: one site %v, no site %v, every tab %v", told[one], told[none], told[all])
+	}
+}
+
+// A press on an extension's button, or on its item in a page's menu, lets one with activeTab see
+// that tab, at that site, and no other tab; one that never asked for it sees nothing more.
+func TestAPressLetsAnExtensionSeeTheTab(t *testing.T) {
+	r := startExtensions(t, t.TempDir())
+	defer r.stop()
+	asks := r.loadAsking("Asks", `["activeTab","contextMenus"]`, `[]`)
+	never := r.loadAsking("Never asks", `["contextMenus"]`, `[]`)
+	r.visit("https://news.test/")
+	r.show(1)
+	var other engine.TabID
+	r.on(func() { other = r.a.Tabs.OpenIn("https://bank.test/", false) })
+
+	urls := func(id string) string {
+		t.Helper()
+		var list []struct {
+			ID  engine.TabID `json:"id"`
+			URL string       `json:"url"`
+		}
+		json.Unmarshal(r.x.Call(id, "tabs.query", `[{}]`, 0).Result, &list)
+		out := []string{}
+		for _, s := range list {
+			if s.ID == other {
+				s.URL = "other:" + s.URL
+			}
+			out = append(out, s.URL)
+		}
+		return strings.Join(out, " ")
+	}
+	told := func(id, event string) string {
+		t.Helper()
+		all := r.x.ExtensionState().Events
+		for i := len(all) - 1; i >= 0; i-- {
+			if all[i].Extension == id && all[i].Name == event {
+				return string(all[i].Args)
+			}
+		}
+		return ""
+	}
+	if got := urls(asks); got != " other:" {
+		t.Fatalf("before a press it sees %q", got)
+	}
+	for _, id := range []string{asks, never} {
+		r.on(func() { r.m.Click(1, id, engine.Rect{}) })
+	}
+	if got := urls(asks); got != "https://news.test/ other:" {
+		t.Errorf("after a press on its button it sees %q", got)
+	}
+	if got := told(asks, "action.onClicked"); !strings.Contains(got, "https://news.test/") {
+		t.Errorf("the press's own event told it %s", got)
+	}
+	if got := told(never, "action.onClicked"); got == "" || strings.Contains(got, "news.test") || urls(never) != " other:" {
+		t.Errorf("one that never asked was told %s, and sees %q", got, urls(never))
+	}
+
+	r.visit("https://news.test/sport")
+	if got := urls(asks); got != "https://news.test/sport other:" {
+		t.Errorf("on the same site it sees %q", got)
+	}
+	r.visit("https://shop.test/")
+	if got := urls(asks); got != " other:" {
+		t.Errorf("once the tab is on another site it sees %q", got)
+	}
+
+	r.x.Call(asks, "contextMenus.create", `[{"id":"look","title":"Look"}]`, 0)
+	r.choose(r.rightClick(`{}`), "extension."+asks+".look")
+	r.e.Settle()
+	if got := told(asks, "contextMenus.onClicked"); !strings.Contains(got, `"url":"https://shop.test/"`) {
+		t.Errorf("its item's event told it %s", got)
+	}
+	if got := urls(asks); got != "https://shop.test/ other:" {
+		t.Errorf("after a choice of its item it sees %q", got)
 	}
 }
