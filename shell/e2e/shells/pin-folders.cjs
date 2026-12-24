@@ -66,8 +66,7 @@ async function drive(browser, shell) {
   }
   await w.page.emulateMedia({ colorScheme: 'light' });
 
-  // The folders to move to, with a long name cut: in Curve they take the menu's place, and
-  // its first row, or Escape, goes back.
+  // The folders to move to, with a long name cut, in a submenu; Escape closes that alone.
   await choose('mail', 'Rename…');
   await box().fill('Post office opening hours, parcels and everything else');
   await box().press('Enter');
@@ -80,12 +79,37 @@ async function drive(browser, shell) {
   }
   await w.page.emulateMedia({ colorScheme: 'light' });
   await w.page.keyboard.press('Escape');
-  check(say('Escape goes back to the pin\'s menu'), await until(async () => (await item('Rename…').isVisible()) && !(await item('Trips › Lisbon').isVisible())));
+  check(say('Escape closes the folders alone'), await until(async () => (await item('Rename…').isVisible()) && !(await item('Trips › Lisbon').isVisible())));
   if (shell === 'arshell') {
+    const [menu, sub] = [w.ui.getByRole('menu').first(), w.ui.getByRole('menu', { name: 'Move to Folder', exact: true })];
+    await item('Move to Folder').press('ArrowRight');
+    await item('Trips › Lisbon').waitFor();
+    const beside = async () => [await menu.boundingBox(), await sub.boundingBox()];
+    // The two share the pixel of their borders.
+    let [m, s] = await beside();
+    check(say('the folders open at the menu\'s right'), s.x === m.x + m.width - 1, `${m.x}+${m.width} ${s.x}`);
+    await w.page.keyboard.press('ArrowLeft');
+    check(say('Left closes them, the menu staying'), await until(async () => (await sub.count()) === 0 && (await item('Move to Folder').evaluate((e) => e === document.activeElement))));
+    await w.page.keyboard.press('Escape');
+
+    // The sidebar at its widest in a narrow window leaves no room at the right.
+    const edge = await w.ui.getByRole('separator', { name: 'Resize sidebar' }).boundingBox();
+    await w.page.mouse.move(edge.x + 1, 300);
+    await w.page.mouse.move(edge.x + 2, 300);
+    await w.page.mouse.down();
+    await w.page.mouse.move(edge.x + 300, 300, { steps: 4 });
+    await w.page.mouse.up();
+    await w.page.setViewportSize({ width: 660, height: 600 });
+    await settle(w.page);
+    const pin = await row('Post office').first().boundingBox();
+    await w.page.mouse.click(pin.x + pin.width - 60, pin.y + pin.height / 2, { button: 'right' });
     await item('Move to Folder').click();
     await item('Trips › Lisbon').waitFor();
-    await item('Move to Folder').click();
-    check(say('and so does the list\'s first row'), await until(() => item('Rename…').isVisible()));
+    [m, s] = await beside();
+    check(say('with no room there, at its left'), s.x >= 8 && s.x + s.width === m.x + 1, `${s.x}+${s.width} ${m.x}`);
+    await w.page.screenshot({ path: path.join(lib.out, 'pin-folders-arshell-move-left.png') });
+    await w.page.keyboard.press('Escape');
+    await w.page.setViewportSize({ width: 1000, height: 600 });
   }
   await w.page.keyboard.press('Escape');
   check(say('a second Escape closes it'), await until(async () => (await w.ui.getByRole('menu').count()) === 0));
