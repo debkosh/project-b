@@ -6633,6 +6633,42 @@ def suggestions_from_top():
             use_shell("")
 
 
+def own_address_again():
+    """The address of the page shown, typed again and entered, reloads it, in both Mobile
+    shells: the server is asked for it once more. With a #part too, which only scrolled the
+    page while a shell's row for the address was loaded as a new one. The page has the next
+    touch."""
+    for shell in ("mwshell", "mkshell"):
+        clear_data()
+        use_shell(shell)
+        try:
+            launch()
+            for address in ("/a", "/a#part"):
+                # Not go(), whose note looks for the #part in what the server was asked for.
+                type_in_bar(BASE + address)
+                key(66)
+                see("page", label="to b")
+                time.sleep(2)  # The page's own requests, its icon's too, are over.
+                since = time.time()
+                shown = type_in_bar(BASE + address).get("text")
+                key(66)
+                asks = lambda: [p for t, p in asked_at if t >= since]
+                check("%s: %s, the page's own address, typed again asks for the page again" % (shell, address),
+                      until(lambda: "/a" in asks(), 10) is not None, (shown, asks()))
+                check("%s: %s: and the field is left" % (shell, address), until(lambda: find("shell", kind=FIELD, focused="true") is None, 5) is not None)
+                shot("71-own-address-%s-%s" % (shell, "part" if "#" in address else "plain"))
+            time.sleep(3)  # Any drawing is over: a touch lost now is lost for good.
+            link = see("page", label="to b")
+            del served[:]
+            tap(middle(link))
+            check(shell + ": the first touch after it is the page's", asked("/b", 8) is not None, str(served))
+        except TimeoutError:
+            stopped_here("own_address_again", "own_address_again-" + shell)
+            raise
+        finally:
+            use_shell("")
+
+
 def phone_completion():
     """Both Mobile shells complete what is typed to an address visited before (docs/ux-guide.md,
     "Completing an address"): drawn after the caret, its search the second row; Backspace
@@ -7646,7 +7682,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, closing_stays_in_a_workspace, page_camera, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
