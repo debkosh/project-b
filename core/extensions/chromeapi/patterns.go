@@ -48,6 +48,16 @@ func matchURL(pattern, address string) bool {
 	return glob("/"+path, p, false)
 }
 
+// matchSite says whether an address is on the site a match pattern names: a permission for a
+// site is for all of it, whatever path its pattern has.
+func matchSite(pattern, address string) bool {
+	if scheme, rest, ok := strings.Cut(pattern, "://"); ok {
+		host, _, _ := strings.Cut(rest, "/")
+		pattern = scheme + "://" + host + "/*"
+	}
+	return matchURL(pattern, address)
+}
+
 var allURLsSchemes = map[string]bool{"http": true, "https": true, "ws": true, "wss": true, "file": true, "ftp": true}
 
 func matchHost(pattern string, u *url.URL) bool {

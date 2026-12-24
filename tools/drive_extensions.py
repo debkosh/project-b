@@ -513,6 +513,33 @@ def workspace_checks():
     app.close()
 
 
+def sites_checks():
+    """An extension with access to one site is told the address and title of tabs there, and
+    not of any other. Its script on the page asks its background, which asks for every tab."""
+    folder = tempfile.mkdtemp(prefix="pb-one-site-")
+    with open(os.path.join(folder, "manifest.json"), "w") as f:
+        json.dump({"manifest_version": 3, "name": "One site", "version": "1.0", "host_permissions": ["http://localhost/*"], "background": {"service_worker": "background.js"},
+                   "content_scripts": [{"matches": ["http://localhost/*"], "js": ["content.js"]}]}, f)
+    with open(os.path.join(folder, "background.js"), "w") as f:
+        f.write("chrome.runtime.onMessage.addListener((m, s, answer) => { chrome.tabs.query({}, answer); return true; });\n")
+    with open(os.path.join(folder, "content.js"), "w") as f:
+        f.write("chrome.runtime.sendMessage('tabs', (t) => (document.documentElement.dataset.pbTabs = JSON.stringify(t)));\n")
+    app = App(new_profile())
+    open_extension_settings(app)
+    app.cmd("choose", folder)
+    settings_click(app, ".pbx-heading .text-button")
+    settings_wait(app, f"({INSTALLED}).includes('One site')", 30)
+    close_settings(app)
+    visit(app, PAGE + "plain?private")
+    drive_first_app.new_tab(app, PAGE.replace("127.0.0.1", "localhost") + "plain?its-own")
+    app.wait("!!document.documentElement.dataset.pbTabs", 30, page=True)
+    told = json.loads(app.js("document.documentElement.dataset.pbTabs", page=True))
+    check("an extension with access to one site is told of its tab there", [t.get("title") for t in told if "its-own" in t.get("url", "")] == ["Ads"], told)
+    others = [t for t in told if "its-own" not in t.get("url", "")]
+    check("and nothing of a tab on another site but that it is there", bool(others) and not any(t.get("url") or t.get("title") or t.get("favIconUrl") for t in others), others)
+    app.close()
+
+
 def internal_checks():
     """Extensions don't see our own tabs (docs/extensions.md): with the settings tab open
     and active, the test extension's content script, which matches every address, doesn't
@@ -780,7 +807,7 @@ if __name__ == "__main__":
     MOCK_STORE = [f"--apps-gallery-url={STORE}", f"--apps-gallery-download-url={STORE}/download/%s"]
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, internal_checks, extension_quit_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, workspace_checks, sites_checks, internal_checks, extension_quit_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         run_parts([p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])])
     finally:
         store.terminate()
