@@ -19,6 +19,10 @@
     "extension_types": ["extension"],
     "contexts": ["privileged_extension"]
   },
+  "webNavigation": {
+    "dependencies": ["permission:webNavigation"],
+    "contexts": ["privileged_extension"]
+  },
   "windows": {
     "dependencies": ["api:tabs"],
     "contexts": ["privileged_extension"]

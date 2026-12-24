@@ -34,6 +34,11 @@ of it is there again after a restart.
 a person who isn't signed in. It goes to no other device. `chrome.storage.managed`, a company's
 settings, isn't there: asking for it answers an error.
 
+`chrome.webNavigation` tells an extension with that permission each step of every load in a web
+tab, frame by frame, as Chrome's does: the permission is worded as seeing the sites you visit. It
+says nothing of our own pages or of another extension's, and `onTabReplaced` never comes, as no
+tab here takes another's place.
+
 ## The layers
 
 Three layers, and each knows only the one below it.
@@ -107,6 +112,7 @@ profile with no incognito, kiosk, guest or policy side, most answers are one lin
 | `browser/go_function.cc` | The one extension function, below |
 | `browser/api_client.cc` | Which tab a message came from, the cookie store there is and its tabs, the count of blocked requests, and the store behind `chrome.storage.sync` |
 | `browser/web_contents_observer.cc` | Per page: which extension a frame belongs to, and `chrome.scripting` in a tab |
+| `browser/web_navigation.cc` | `chrome.webNavigation`, all of it: its events and its two functions are what the engine sees of a page's loads, so nothing of it goes to Go |
 | `browser/popup.cc` | The popup: a page of the extension that sizes itself, in a view over the shell |
 
 The tab and window ids `//extensions` sees are the engine's own, which are Go's.
@@ -210,6 +216,9 @@ one, say `bookmarks`, is three places, each holding only what is new:
 3. **Its functions**, in `core/extensions/chromeapi/bookmarks.go`: one
    `functions["bookmarks.get"] = func(a *API, c call) (any, error)` each, with `c.arg(i, &v)`
    for the arguments. A function left out answers "… is not available in Project B".
+
+One whose schema's file has another name than the API, as `web_navigation.json`, is paired with it
+in `project_b_go_api_files` too.
 
 Adding a function to an API that is there is only step 3.
 
@@ -595,8 +604,11 @@ Left as they are:
 - **`action.openPopup`, `tabs.move`, zoom, groups** and the other functions not in the table above answer "not available".
 - **Extension pages in tabs** (an options page, `chrome-extension://…` typed in the bar) load,
   but the URL gate treats them as any page.
-- **Bitwarden, Okta, 1Password and Grammarly** are in the store and install, and were not
-  tested beyond that. 1Password needs `nativeMessaging` and Grammarly `identity`.
+- **Which of the most used extensions work** was tried on 2026-12-24, before `storage.sync` and
+  `webNavigation`: uBlock Origin Lite, React DevTools and Dark Reader did their work, though Dark
+  Reader's popup stayed at "Loading". Bitwarden, 1Password, LastPass, AdBlock, Adblock Plus, Vimium,
+  SponsorBlock and Tampermonkey didn't, for want of `webNavigation`, `contextMenus`, `storage.sync`
+  or `chrome.extension`. 1Password also needs `nativeMessaging`, and Grammarly `identity`.
 - **What the first launch after a link costs.** Twice, the first start of a freshly linked
   extensions build printed nothing for a minute, and the next start was normal. Not looked into.
 - **The store** is decided: it is a website, the Chrome Web Store by default, and the mock

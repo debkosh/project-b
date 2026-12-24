@@ -7,6 +7,7 @@
 #include "extensions/browser/view_type_utils.h"
 #include "extensions/common/mojom/view_type.mojom.h"
 #include "project_b/engine/browser/hooks.h"
+#include "project_b/engine/extensions/browser/web_navigation.h"
 
 namespace project_b {
 
@@ -31,6 +32,9 @@ WebContentsObserver::WebContentsObserver(content::WebContents* web_contents)
                             extensions::mojom::ViewType::kTabContents);
   }
   Initialize();
+  if (hooks::TabOf(web_contents) > 0) {
+    WebNavigation::CreateForWebContents(web_contents);
+  }
 }
 
 WebContentsObserver::~WebContentsObserver() = default;
