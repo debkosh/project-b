@@ -21,6 +21,8 @@ type saved struct {
 	Pinned []string `json:"pinned"`
 	// KeptOff is what the person said no to of an extension's update, by its id.
 	KeptOff map[string][]string `json:"keptOff,omitempty"`
+	// ToldMark is the store's mark on an extension whose question opened by itself, by its id.
+	ToldMark map[string]string `json:"toldMark,omitempty"`
 }
 
 // Button is one extension's toolbar button as a tab shows it.
@@ -41,6 +43,8 @@ type Button struct {
 type Question struct {
 	engine.InstallPrompt
 	Can []Can `json:"can"`
+	// own is a removal the app asks about, which no engine waits for an answer to.
+	own bool
 }
 
 // Row is an installed extension as settings shows it, Can as in Question.
@@ -75,6 +79,7 @@ type Manager struct {
 	// added is when the accepted install came in, zero once partly has been said of it.
 	added    time.Time
 	partly   *Partly
+	marked   *Marked
 	failure  string
 	choosing engine.PathKind
 	// popup is the extension whose popup is open, or "".
@@ -216,6 +221,7 @@ func (m *Manager) HandleChanged() {
 			m.save()
 		}
 	}
+	m.marksChanged()
 	for id := range m.actions {
 		if !has(id) {
 			delete(m.actions, id)
@@ -229,16 +235,21 @@ type Waiting struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Icon string `json:"icon"`
+	// Mark is the store's, when that is why it is off.
+	Mark string `json:"mark"`
 	// Answered says the person has said no to all of it, so nothing calls them to it again.
 	Answered bool `json:"answered"`
 }
 
-// Asking returns the extensions whose update waits for the person's answer.
+// Asking returns the extensions that are off for the store's mark, and those whose update waits
+// for the person's answer.
 func (m *Manager) Asking() []Waiting {
 	out := []Waiting{}
 	for _, e := range m.list {
-		if len(e.Asks) > 0 {
-			out = append(out, Waiting{e.ID, e.Name, e.Icon, !slices.ContainsFunc(e.Asks, func(p string) bool {
+		if isOffMarked(e) {
+			out = append(out, Waiting{e.ID, e.Name, e.Icon, e.Mark, !e.MarkedOff})
+		} else if len(e.Asks) > 0 {
+			out = append(out, Waiting{e.ID, e.Name, e.Icon, "", !slices.ContainsFunc(e.Asks, func(p string) bool {
 				return !slices.Contains(m.saved.KeptOff[e.ID], p)
 			})})
 		}
@@ -249,9 +260,26 @@ func (m *Manager) Asking() []Waiting {
 // Remove uninstalls an extension.
 func (m *Manager) Remove(id string) { m.eng.UninstallExtension(id) }
 
-// SetEnabled turns an extension on or off. Turning on one whose update asks for more than the
-// person agreed to asks them first, through HandlePrompt.
-func (m *Manager) SetEnabled(id string, on bool) { m.eng.SetExtensionEnabled(id, on) }
+// SetEnabled turns an extension on or off, as its switch in Settings asks. Turning on one whose
+// update asks for more than the person agreed to asks them first, through HandlePrompt, and one
+// the store has marked, through Marked.
+func (m *Manager) SetEnabled(id string, on bool) {
+	if e, _ := m.Get(id); on && isOffMarked(e) {
+		m.askMarked(e, true)
+		return
+	}
+	m.eng.SetExtensionEnabled(id, on)
+}
+
+// Allow opens the question of an extension in Asking, from the Extensions menu.
+func (m *Manager) Allow(id string) {
+	if e, _ := m.Get(id); isOffMarked(e) {
+		// The way past the store's word that one is harmful is in Settings alone.
+		m.askMarked(e, e.Mark != harmful)
+		return
+	}
+	m.eng.SetExtensionEnabled(id, true)
+}
 
 // Pinned says whether an extension's button is on the toolbar.
 func (m *Manager) Pinned(id string) bool { return slices.Contains(m.saved.Pinned, id) }
@@ -309,7 +337,7 @@ func (m *Manager) HandlePrompt(p engine.InstallPrompt) {
 		m.eng.AnswerInstallPrompt(p.ID, true)
 		return
 	}
-	m.prompt, m.over = &Question{p, Words(p.Permissions, p.Update)}, m.activeTab()
+	m.prompt, m.over = &Question{InstallPrompt: p, Can: Words(p.Permissions, p.Update)}, m.activeTab()
 	m.changed()
 }
 
@@ -339,6 +367,14 @@ func (m *Manager) AnswerPrompt(accept bool) {
 		return
 	}
 	p := m.prompt
+	if p.own {
+		m.prompt = nil
+		if accept {
+			m.Remove(p.Extension)
+		}
+		m.changed()
+		return
+	}
 	if accept && !p.Update && !p.Remove {
 		m.accepted = p.InstallPrompt
 	}
@@ -355,7 +391,9 @@ func (m *Manager) AnswerPrompt(accept bool) {
 // DismissPrompt closes the question with no answer, as Escape does. The engine takes it as a
 // no; an update's question still waits for the person.
 func (m *Manager) DismissPrompt() {
-	if m.prompt != nil {
+	if m.prompt != nil && m.prompt.own {
+		m.AnswerPrompt(false)
+	} else if m.prompt != nil {
 		m.closePrompt(false)
 	}
 }
