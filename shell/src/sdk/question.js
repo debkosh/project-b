@@ -79,10 +79,14 @@ class Guard {
   }
 
   start() {
-    this.until = performance.now() + WAIT;
+    this.wait(performance.now() + WAIT);
+  }
+
+  wait(until) {
+    this.until = until;
     for (const part of this.parts) part.setAttribute('data-waiting', '');
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.ready(), WAIT);
+    this.timer = setTimeout(() => this.ready(), Math.max(0, until - performance.now()));
   }
 
   get waiting() {
@@ -109,9 +113,15 @@ class Guard {
   press(e) {
     // ready() may be late: until it has run, the buttons don't have the pointer.
     if (!e.isTrusted || !this.el.hasAttribute('data-waiting')) return;
-    // A click with no pointer behind it is a screen reader's.
-    if (e.type === 'click' && e.detail === 0) this.missed = true;
-    else if (e.type === 'pointerdown') this.start();
+    if (e.type === 'pointerdown') {
+      this.before = this.until;
+      this.start();
+    } else if (e.type === 'click' && !e.sourceCapabilities) {
+      // No device made it: a screen reader's, which comes as a mouse's whole press, trusted and
+      // counted as one click, its pointerdown first. It leaves the time running.
+      this.missed = true;
+      if (e.detail) this.wait(this.before);
+    }
     this.drop(e);
   }
 
