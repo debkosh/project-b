@@ -21,20 +21,32 @@ are read in the code only.
 - **It asks only when something would be lost:** a page that says it has unsaved work or, when
   quitting, a download still running or paused. Otherwise closing is as quick as today.
 - **One question for the whole action**, in the window being closed, or the front one for a quit.
-  It names the first three pages by title and site, then "and 2 more", then the downloads.
-- **Stay** changes nothing: every tab is still there, and the first page named is shown. **Leave**
-  does all of it, and no page asks again. Escape, Back and a press outside are Stay.
+  It names up to three pages, then up to three downloads, each list ending "and 2 more" when
+  there are more.
+- **Stay** changes nothing: every tab is still there, and the first page named is shown. **The
+  other answer** does all of it, and no page asks again. Escape, Back and a press outside are Stay.
+  Cmd+Q or the red button again, with the question up, does nothing.
+- **Stay has the keyboard**, with its ring showing, so a stray Return loses nothing. The one-tab
+  "Leave site?" follows: its Cancel becomes Stay, and has the keyboard.
 
 | Action | Title | Answers |
 |---|---|---|
 | Close a window | Close this window? | Stay, Close window |
 | Quit, or close the last window | Quit Project B? | Stay, Quit |
 | Relaunch for an update or a setting | Relaunch Project B? | Stay, Relaunch |
-| Close a group, or Close Other Tabs | Close 4 tabs? | Stay, Close tabs |
+| Close a group, or Close Other Tabs | Close 4 tabs? | Stay, Close tabs; Cancel where a phone already asks |
 | Delete a workspace | its own question in Settings, with the pages added | Cancel, Delete |
 
-Under the title: "Changes on these pages may not be saved:", and the pages; "These downloads will
-stop:", and the files.
+Under the title: "Changes on this page may not be saved:" or "Changes on these pages may not be
+saved:", and "This download will stop:" or "These downloads will stop:", in --muted, 12px between
+the two lists, with no box and no scrolling. A page's row is its icon, its title, and its site in
+--muted, each cut at its end on one line. A file's is its name, cut in the middle so its ending
+shows, and how far it is. Stay is outlined and the other answer filled in the accent, as this may
+lose something but deletes nothing; deleting a workspace keeps its red.
+
+Another profile's pages are counted under its name, "2 pages in Work", never by title. There are no
+private windows today; if they come, a private page is only counted too, "1 private page", outside
+its own window (ux, 2026-12-24).
 
 ## How
 
@@ -48,7 +60,7 @@ stop:", and the files.
 - **Every quit goes through it once:** Cmd+Q, the Dock, the last window, Settings' Relaunch. The
   engine's own quit, and the fixes for crashes in it, stay as they are and start after the answer.
 - **An update that relaunches other profiles too** asks each running copy before any of them
-  quits. If one has something to lose, its pages are named with its profile.
+  quits. If one has something to lose, the question counts its pages under its name.
 
 ## When the system is ending
 
@@ -70,8 +82,7 @@ By the orchestrator, 2026-12-24:
 
 ## To settle
 
-With ux: the words, whether the way out is in the accent or `--danger`, and the look with one
-page, five pages, and downloads alone. In the VM: what macOS does with our quit at a logout.
+The pictures, with ux and then the owner. In the VM: what macOS does with our quit at a logout.
 
 ## Tests
 
