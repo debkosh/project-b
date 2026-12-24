@@ -231,6 +231,34 @@ lib.openWindow = async (browser, { window = 1, viewport = { width: 1100, height:
   };
 };
 
+// tabRound presses Tab all the way round the shell of window w, from where the keyboard is, and
+// returns what took it there: each control's name, and whether any of it shows, inside whatever
+// clips it. It ends when the first comes again, or after most presses.
+lib.tabRound = async (w, most = 150) => {
+  const seen = [];
+  await w.shell().evaluate(() => { window.pbRound = new Map(); });
+  for (let i = 0; i < most; i++) {
+    await w.page.keyboard.press('Tab');
+    const at = await w.shell().evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body || el.tagName === 'IFRAME' || !document.hasFocus()) return null;
+      if (window.pbRound.has(el)) return { again: window.pbRound.get(el) };
+      window.pbRound.set(el, window.pbRound.size);
+      let { left, top, right, bottom } = el.getBoundingClientRect();
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        if (getComputedStyle(p).overflow === 'visible') continue;
+        const box = p.getBoundingClientRect();
+        [left, top, right, bottom] = [Math.max(left, box.left), Math.max(top, box.top), Math.min(right, box.right), Math.min(bottom, box.bottom)];
+      }
+      return { name: el.getAttribute('aria-label') || el.innerText.trim().split('\n')[0] || el.tagName, shows: right > left && bottom > top };
+    });
+    if (!at) continue;
+    if (at.again === 0) break;
+    if (at.name !== undefined) seen.push(at);
+  }
+  return seen;
+};
+
 // done stops the server, says how it went, and ends the test.
 lib.done = async () => {
   if (server) await lib.stop();

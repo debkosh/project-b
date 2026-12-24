@@ -25,7 +25,7 @@
 </script>
 
 <div class="topbar" use:shell use:drag style:padding-left={controlSpace(state).left} style:padding-right={controlSpace(state).right}>
-  <button class="g-icon" aria-label="Show Sidebar" title={hint('Show Sidebar', 'arshell.sidebar')} onclick={() => ((g.win.hidden = false), g.save())}><Icon name="sidebar" /></button>
+  <button class="g-icon" aria-label="Show Sidebar" title={hint('Show Sidebar', 'arshell.sidebar')} onclick={() => g.showSidebar(true)}><Icon name="sidebar" /></button>
   <Nav />
   <span class="gap"></span>
   <button class="field" aria-haspopup="dialog" aria-label="Address bar, {marked ? `${marked}, ` : ''}{said || 'empty'}" onclick={onaddress}>{#if marked}<span class="marked"><Icon name="warn" size={14} />{marked}</span>{/if}{#if parts}<span class="where"><AddressShown {parts} /></span>{:else}{host || 'Search or enter an address'}{/if}</button>

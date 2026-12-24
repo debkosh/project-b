@@ -188,8 +188,20 @@ const { check, fire, regions, settle, until } = lib;
     r = await regions();
     return r.visible.length === 1 && r.visible[0].rect.x <= 8 && r.visible[0].rect.y >= 36;
   }), JSON.stringify(r.visible));
+  const round = await lib.tabRound(w);
+  check('all the Tab key lands on shows', round.length > 3 && round.every((c) => c.shows), JSON.stringify(round));
+  // Each button goes with its bar: the page has the keyboard then.
+  const pageHas = async () => { const now = await regions(); return now.active !== 0 && now.focused === now.active; };
   await ui.getByRole('button', { name: 'Show Sidebar' }).click();
   check('Show Sidebar brings it back', await until(() => ui.locator('.sidebar').isVisible()));
+  check('and the page has the keyboard', await until(pageHas), JSON.stringify(await regions()));
+  await ui.getByRole('button', { name: 'Hide Sidebar' }).focus();
+  await fetch(`${lib.base}/shell/send`, { method: 'POST', body: JSON.stringify({ t: 'focusTab', id: 0 }) });
+  await until(async () => (await regions()).focused === 0);
+  await ui.getByRole('button', { name: 'Hide Sidebar' }).press('Enter');
+  check('Hide Sidebar from the keyboard gives it to the page', await until(async () => (await ui.locator('.sidebar').count()) === 0 && (await pageHas())), JSON.stringify(await regions()));
+  await fire('menu', 'arshell.sidebar');
+  await until(() => ui.locator('.sidebar').isVisible());
 
   // Closing a pinned tab closes it and keeps the pin, which shows with no tab; its Unpin
   // button removes it.

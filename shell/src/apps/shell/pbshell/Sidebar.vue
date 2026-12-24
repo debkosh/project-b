@@ -30,7 +30,9 @@ watch(() => view.sidebar, (on) => on && opened.value++);
 </script>
 
 <template>
-  <nav v-shell class="sidebar" :class="{ closed: !view.sidebar }" aria-label="Tabs">
+  <!-- Hidden, it is still here, no wider than nothing: inert keeps the Tab key and a screen
+       reader out of what nobody sees. -->
+  <nav v-shell class="sidebar" :class="{ closed: !view.sidebar }" :inert="!view.sidebar" aria-label="Tabs">
     <div class="inner">
       <button class="row new-tab" type="button" @click="toNewTab">
         <span class="icon">
