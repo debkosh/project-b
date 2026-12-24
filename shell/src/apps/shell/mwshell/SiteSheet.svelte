@@ -1,6 +1,6 @@
 <script>
   import { state as go } from '@/sdk/svelte.svelte.js';
-  import { desktopChoices, forgetHttpAllowed, httpAllowedUntil, linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSite, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, siteTranslate, sparkNames, translateChoices } from '@/sdk/sites.js';
+  import { desktopChoices, forgetHttpAllowed, framesNote, httpAllowedUntil, linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSite, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, siteTranslate, sparkNames, translateChoices } from '@/sdk/sites.js';
   import { certificateRow } from '@/sdk/certificate.js';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
@@ -117,6 +117,11 @@
         onchange={(e) => setAds(e.currentTarget.checked)}
       />
     </label>
+  {/if}
+  {#if tab.framesStopped}
+    <div class="row" data-site-frames>
+      <span class="text"><span>{framesNote(tab).words}</span>{#if framesNote(tab).sites}<span class="hidden">, </span><small>{framesNote(tab).sites}</small>{/if}</span>
+    </div>
   {/if}
   {#if sparksOn && sparks.length}
     <label class="row">
@@ -279,6 +284,7 @@
   .text {
     flex: 1;
     min-width: 0;
+    overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
   }

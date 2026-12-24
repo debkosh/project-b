@@ -133,6 +133,17 @@ export function openBlockedPopup() {
   send({ t: 'openBlockedPopup' });
 }
 
+// framesNote is the site panel's line on the page's frames that went to a dangerous site and
+// were stopped (docs/blocking.md): the site beside the words for one, unless its name is long,
+// and under them, in sites, else; three are named, and how many more.
+export function framesNote(tab) {
+  const n = tab?.framesStopped || 0;
+  const sites = tab?.stoppedSites || [];
+  if (n === 1 && sites[0]?.length <= 22) return { words: `Stopped 1 dangerous frame: ${sites[0]}`, sites: '' };
+  const more = sites.length > 3 ? ` and ${sites.length - 3} more` : '';
+  return { words: `Stopped ${n} dangerous ${n === 1 ? 'frame' : 'frames'}`, sites: sites.slice(0, 3).join(', ') + more };
+}
+
 // popupsNote is the site panel's line under Pop-ups: how many were blocked on this page.
 export function popupsNote(tab) {
   const n = tab?.popupsBlocked || 0;

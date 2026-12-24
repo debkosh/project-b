@@ -1,7 +1,7 @@
 <script setup>
 import { hostName } from '@/names.js';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { forgetHttpAllowed, httpAllowedUntil, linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, siteTranslate, sparkNames, translateChoices } from '@/sdk/sites.js';
+import { forgetHttpAllowed, framesNote, httpAllowedUntil, linkChoices, openBlockedPopup, openMediaSettings, openPopupWord, openSiteSettings, osOffNote, popupChoices, popupsNote, permissionWord, reloadPage, setSiteSetting, siteOrigin, siteSetting, siteTranslate, sparkNames, translateChoices } from '@/sdk/sites.js';
 import { certificateRow } from '@/sdk/certificate.js';
 import CertificateView from './CertificateView.vue';
 import Segmented from './Segmented.vue';
@@ -138,6 +138,12 @@ onUnmounted(() => pop());
             @change="setAds($event.target.checked)"
           />
         </label>
+        <div v-if="tab.framesStopped" class="ui-site-row" data-site-frames>
+          <span class="ui-site-text">
+            <span>{{ framesNote(tab).words }}</span>
+            <small v-if="framesNote(tab).sites">{{ framesNote(tab).sites }}</small>
+          </span>
+        </div>
         <label v-if="sparksOn && sparks.length" class="ui-site-row">
           <span class="ui-site-text">
             <span>Sparks</span>
@@ -298,6 +304,7 @@ onUnmounted(() => pop());
 .ui-site-text {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
 }
