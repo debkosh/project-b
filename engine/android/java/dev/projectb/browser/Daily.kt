@@ -190,11 +190,14 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
     private var first: EditText? = null
     private var text: EditText? = null
     private var password: EditText? = null
+    private val card = LinearLayout(context)
+    private var over: Over? = null
 
     init {
         setBackgroundColor(Palette.alpha(palette.bar, 0.7f))
         isClickable = true
-        val card = LinearLayout(context).apply {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        card.apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(20), dp(16), dp(12))
             background = rounded(palette.surface, dpf(16))
@@ -202,8 +205,9 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
             isClickable = true
         }
         val title = dialog.optString("title")
-        card.contentDescription = title
-        card.addView(label(context, 16f, palette.text, bold = true).apply { this.text = title; setSingleLine(false) },
+        // The card says it all, where a screen reader goes as it opens.
+        card.contentDescription = Over.words(title, dialog.optString("message"))
+        card.addView(label(context, 16f, palette.text, bold = true).apply { this.text = title; setSingleLine(false); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) })
         val message = dialog.optString("message")
         if (message.isNotEmpty()) {
@@ -259,16 +263,12 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
         card.addView(buttons, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })
         addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply { marginStart = dp(24); marginEnd = dp(24) })
         // A dialog says so to a screen reader and the driver, as the web's role=alertdialog.
-        card.accessibilityDelegate = object : AccessibilityDelegate() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.className = "android.app.AlertDialog"
-            }
-        }
+        Over.plain(card, "android.app.AlertDialog")
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        over = Over.of(this).also { it.opened(this) { card } }
         // It fades in, never grows, so its 48dp targets are 48dp from the first frame.
         alpha = 0f
         animate().alpha(1f).setDuration(Motion.ms(context)).setInterpolator(Motion.ease).start()
@@ -279,6 +279,12 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
                 (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(f, 0)
             }
         }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        over?.closed(this)
+        over = null
     }
 
     fun answer(yes: Boolean) {
@@ -304,21 +310,25 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
 class Confirm(context: Context, palette: Palette, title: String, line: String, yes: String, danger: Boolean,
               private val answer: (Boolean) -> Unit) : FrameLayout(context) {
     private var done = false
+    private val card = LinearLayout(context)
+    private var over: Over? = null
 
     init {
         setBackgroundColor(Palette.alpha(palette.bar, 0.7f))
         // Over a sheet's panel, which is raised.
         elevation = dpf(12)
         setOnClickListener { end(false) }
-        val card = LinearLayout(context).apply {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        card.apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(20), dp(16), dp(12))
             background = rounded(palette.surface, dpf(16), palette.line, dp(1))
             elevation = dpf(8)
             isClickable = true
-            contentDescription = title
+            contentDescription = Over.words(title, line)
         }
-        card.addView(label(context, 16f, palette.text, bold = true).apply { text = title; setSingleLine(false) },
+        // The card says it all, where a screen reader goes as it opens.
+        card.addView(label(context, 16f, palette.text, bold = true).apply { text = title; setSingleLine(false); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) })
         if (line.isNotEmpty()) card.addView(label(context, 14f, palette.muted).apply { text = line; setSingleLine(false) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8); marginEnd = dp(8) })
@@ -337,16 +347,12 @@ class Confirm(context: Context, palette: Palette, title: String, line: String, y
         card.addView(buttons, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })
         addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply { marginStart = dp(24); marginEnd = dp(24) })
         // A dialog says so to a screen reader and the driver, as the web's role=alertdialog.
-        card.accessibilityDelegate = object : AccessibilityDelegate() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.className = "android.app.AlertDialog"
-            }
-        }
+        Over.plain(card, "android.app.AlertDialog")
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        over = Over.of(this).also { it.opened(this) { card } }
         // It fades in, never grows, so its 48dp targets are 48dp from the first frame.
         alpha = 0f
         animate().alpha(1f).setDuration(Motion.ms(context)).setInterpolator(Motion.ease).start()
@@ -355,6 +361,8 @@ class Confirm(context: Context, palette: Palette, title: String, line: String, y
     // Removed with what it lies over, as a sheet the back key closes: that is Cancel.
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        over?.closed(this)
+        over = null
         if (done) return
         done = true
         answer(false)

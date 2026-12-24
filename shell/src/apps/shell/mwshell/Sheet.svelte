@@ -3,6 +3,7 @@
   import { pushEscape } from '@/ui/escape.js';
   import { swipeAway } from '@/ui/swipeAway.js';
   import { motionMs } from '@/ui/motion.js';
+  import { over } from './over.js';
 
   // A bottom sheet over the window: the backdrop, a tap on which closes it, and the panel,
   // which a swipe down on its handle closes too. label names it for a screen reader. With a
@@ -10,9 +11,10 @@
   // pointer (docs/large-screens.md). Escape is a layer of escape.js's while it is open, so the
   // back key closes it the same way, and a layer opened inside it goes first. A foot, as Copy
   // all, stays in view under the body, which alone scrolls, however long or short the body is.
-  // beside false leaves a tap beside the panel to do nothing. asks is given by a sheet that asks
-  // the person something, which question it is: its first half second, once it has slid up,
-  // takes no press, on it or beside it (sdk/question.js).
+  // beside false leaves a tap beside the panel to do nothing. As it opens it has the keyboard,
+  // and TalkBack reads its label (over.js). asks is given by a sheet that asks the person
+  // something, which question it is: its first half second, once it has slid up, takes no press,
+  // on it or beside it (sdk/question.js).
   let { label, onclose, children, foot, beside = true, asks = undefined } = $props();
   const guard = (el, key) => (key === undefined ? undefined : asked(el, key));
   const asked = (el, key) => {
@@ -55,8 +57,8 @@
   }
 </script>
 
-<div class="backdrop" class:easing class:lit class:leaving use:shell onclick={() => beside && onclose()} role="presentation"></div>
-<div class="sheet" class:easing bind:this={panel} use:shell use:guard={asks} role="dialog" aria-label={label} style:transform={drop ? `translateY(${drop}px)` : undefined}>
+<div class="backdrop" class:easing class:lit class:leaving data-backdrop use:shell onclick={() => beside && onclose()} role="presentation"></div>
+<div class="sheet" class:easing bind:this={panel} use:shell use:over use:guard={asks} role="dialog" aria-modal="true" aria-label={label} style:transform={drop ? `translateY(${drop}px)` : undefined}>
   <div class="handle" use:swipeAway={{ ways: ['down', 'up'], follow: false, reach: (way) => (way === 'down' ? panel.offsetHeight / 3 : Infinity), progress, armed: (way, on) => (lit = on), back, close }} role="presentation"><i></i></div>
   <div class="body">{@render children()}</div>
   {#if foot}<div class="foot">{@render foot()}</div>{/if}
@@ -101,6 +103,8 @@
     border-radius: 16px 16px 0 0;
     box-shadow: var(--shadow-float);
     animation: rise var(--motion) var(--ease);
+    /* It has the keyboard as it opens, and is no control: no ring. */
+    outline: none;
   }
 
   .body {

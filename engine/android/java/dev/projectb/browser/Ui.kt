@@ -19,6 +19,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -134,6 +135,14 @@ fun onEnter(field: TextView, act: () -> Unit) {
     }
 }
 
+/** The first thing in v that a press does something to, from the top. */
+fun firstControl(v: View): View? = when {
+    v.visibility != View.VISIBLE -> null
+    v.isClickable -> v
+    v is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { firstControl(v.getChildAt(it)) }
+    else -> null
+}
+
 fun asButton(v: View, name: String) {
     v.contentDescription = name
     v.accessibilityDelegate = object : View.AccessibilityDelegate() {
@@ -194,6 +203,89 @@ open class IconButton(context: Context, var icon: String, name: String) : View(c
 }
 
 /**
+ * What a screen reader makes of the sheets and dialogs over a window: they are views in it, so
+ * nothing tells TalkBack that one opened, and it stayed on the page behind, silent. While one is
+ * up, all that isn't in the topmost can't be reached. As one opens, TalkBack goes to its title,
+ * or says its name and goes to its first control where it draws none, and once the last closes,
+ * back to where it was, or to what it finds where that is gone.
+ */
+class Over private constructor() {
+    private val up = ArrayList<View>()
+    // What is out of reach, and what each was before.
+    private val hid = LinkedHashMap<View, Int>()
+    private var from: View? = null
+
+    /** v is up from now on, and title gives where in it the reader goes. */
+    fun opened(v: View, title: () -> View?) {
+        if (up.isEmpty() && from == null && reads(v)) from = focused(v.rootView)
+        up.add(v)
+        reach()
+        // Once it has slid in: a view still under the window's foot can't be gone to.
+        if (reads(v)) v.postDelayed({ if (up.lastOrNull() === v) title()?.let { go(it) } }, Motion.ms(v.context) + 100)
+    }
+
+    fun closed(v: View) {
+        up.remove(v)
+        reach()
+        // In a moment, as another sheet often opens in this one's place.
+        v.rootView.post {
+            if (up.isEmpty()) {
+                from?.let { if (it.isAttachedToWindow && it.isShown) go(it) }
+                from = null
+            }
+        }
+    }
+
+    private fun reach() {
+        for ((v, was) in hid) v.importantForAccessibility = was
+        hid.clear()
+        var at = up.lastOrNull() ?: return
+        while (true) {
+            val parent = at.parent as? ViewGroup ?: return
+            for (i in 0 until parent.childCount) {
+                val beside = parent.getChildAt(i)
+                if (beside === at) continue
+                hid[beside] = beside.importantForAccessibility
+                beside.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            }
+            at = parent
+        }
+    }
+
+    private fun reads(v: View) = v.context.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
+
+    private fun go(v: View) = v.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+
+    private fun focused(v: View): View? = when {
+        v.isAccessibilityFocused -> v
+        v is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { focused(v.getChildAt(it)) }
+        else -> null
+    }
+
+    companion object {
+        private val windows = java.util.WeakHashMap<View, Over>()
+
+        /** The window's that v is in. */
+        fun of(v: View): Over = windows.getOrPut(v.rootView) { Over() }
+
+        /** A dialog's title and what it says, as one to hear. */
+        fun words(title: String, line: String): String = if (line.isEmpty()) title else title.trimEnd('.') + ". " + line
+
+        /** v takes presses only to keep them from what is behind: no button to a reader, but a kind of its own when given. */
+        fun plain(v: View, kind: String? = null) {
+            v.accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    if (kind != null) info.className = kind
+                    info.isClickable = false
+                    info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+                }
+            }
+        }
+    }
+}
+
+/**
  * A bottom sheet over the window: the backdrop, the bar's colour at 70%, a tap on which closes
  * it, and the panel, the surface with a 16dp top radius and a 32 by 4 handle, which slides up in
  * 200ms and which a swipe down on the handle closes. As the web shell's Sheet.svelte.
@@ -215,16 +307,24 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
     val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
+    /** What draws the sheet's title, where one does: a screen reader goes to it, not told the name. */
+    var title: View? = null
+    private val sheetName = name
+    private var over: Over? = null
+
     init {
         setBackgroundColor(Palette.alpha(palette.bar, 0.7f))
         setOnClickListener { onClose() }
         contentDescription = name
+        // The backdrop is no button to a screen reader, which has the back gesture.
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         panel.background = GradientDrawable().apply {
             setColor(palette.surface)
             cornerRadii = floatArrayOf(dpf(16), dpf(16), dpf(16), dpf(16), 0f, 0f, 0f, 0f)
         }
         panel.elevation = dpf(8)
         panel.isClickable = true
+        Over.plain(panel)
         panel.setPadding(0, 0, 0, dp(8))
         // A swipe down on the handle shows how far it has gone (docs/ux-guide.md, "Swipes and
         // drags"; the web shell's Sheet.svelte): the panel follows the finger down, and upward it
@@ -278,9 +378,17 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
         panel.animate().translationY(panel.height.toFloat()).setDuration(ms).setInterpolator(Motion.ease).withEndAction { onClose() }.start()
     }
 
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        over?.closed(this)
+        over = null
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         wait?.start()
+        if (title == null) panel.accessibilityPaneTitle = sheetName
+        over = Over.of(this).also { it.opened(this) { title ?: firstControl(content) } }
         if (Motion.ms(context) == 0L) return
         panel.translationY = 10000f
         panel.post {

@@ -1055,6 +1055,7 @@ const H = 915;
   await groupCard.getByRole('button', { name: /^Close group/ }).tap();
   const confirm = ui.getByRole('dialog', { name: 'Close group' });
   check('Close group asks first: Close 2 tabs?', await until(async () => (await confirm.isVisible()) && (await confirm.locator('h2').innerText()) === 'Close 2 tabs?'));
+  check('and the question itself has the keyboard, so TalkBack reads it', await until(() => confirm.evaluate((el) => el.ownerDocument.activeElement === el)));
   const before = (await regions()).tabs.length;
   await confirm.getByRole('button', { name: 'Close', exact: true }).tap();
   check('and Close closes them', await until(async () => (await regions()).tabs.length === before - 2), String((await regions()).tabs.length));
@@ -1342,6 +1343,52 @@ const H = 915;
   await until(() => menu.isVisible());
   await backKey();
   check('and the menu', await until(async () => !(await menu.isVisible())));
+  {
+    // A sheet is all the keyboard and TalkBack can reach while it is up, and it has the keyboard
+    // as it opens, which is what TalkBack goes to and reads (src/ui/over.js).
+    const reader = () => ui.locator('body').evaluate((body) => {
+      const at = body.ownerDocument.activeElement;
+      const name = (el) => (el === body ? '' : el.getAttribute('aria-label') || el.textContent.trim());
+      const free = [...body.querySelectorAll('button, input, [role="button"]')].filter((el) => !el.closest('[inert]') && el.checkVisibility({ visibilityProperty: true }));
+      const dialog = [...body.querySelectorAll('[role="dialog"], [role="alertdialog"]')].at(-1);
+      return { at: name(at), dialog: dialog?.getAttribute('aria-label') || '', within: !!dialog?.contains(at), outside: free.filter((el) => !dialog?.contains(el)).map(name) };
+    });
+    await menuButton.focus();
+    await menuButton.tap();
+    await until(() => menu.isVisible());
+    // The button is named Menu too.
+    await until(async () => (await reader()).within);
+    let read = await reader();
+    check('a sheet has the keyboard as it opens, so TalkBack reads its name', read.at === 'Menu' && read.within, JSON.stringify(read));
+    check('and nothing behind it can be reached', read.outside.length === 0, JSON.stringify(read));
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+    read = await reader();
+    check('Tab goes from one of its controls to the next', read.within && read.at !== 'Menu', JSON.stringify(read));
+    await backKey();
+    await until(async () => !(await menu.isVisible()));
+    check('closed, the button that opened it has the keyboard again', await until(async () => (await reader()).at === (await menuButton.getAttribute('aria-label'))), JSON.stringify(await reader()));
+    check('and everything can be reached again', (await reader()).outside.length > 3 && await ui.locator('[inert]').count() === 0, JSON.stringify(await reader()));
+    // A site's question, with the keyboard the page's before it.
+    await ui.locator('body').evaluate((body) => body.ownerDocument.activeElement.blur());
+    await fire('permission', 'camera', { tab: (await regions()).active });
+    const question = ui.getByRole('dialog', { name: /wants to use your camera$/ });
+    await until(() => question.isVisible());
+    check('a site\'s question has the keyboard, so TalkBack reads all of it', await until(async () => / wants to use your camera$/.test((await reader()).at)), JSON.stringify(await reader()));
+    // What was being typed in the page as it opened.
+    for (const k of ['a', 'Space', 'Enter']) await page.keyboard.press(k);
+    await lib.settle(page);
+    check('letters, Space and Enter typed as it opens don\'t answer it', await question.isVisible());
+    await fire('confirm', 'Leave this page? What you typed will be lost.');
+    const over = ui.getByRole('alertdialog');
+    await until(() => over.isVisible());
+    check('a dialog over it can be reached alone', await until(async () => (await reader()).within) && (await reader()).outside.length === 0, JSON.stringify(await reader()));
+    await over.getByRole('button').first().tap();
+    await until(async () => (await over.count()) === 0);
+    check('and closed, the question has the keyboard again', await until(async () => / wants to use your camera$/.test((await reader()).at)), JSON.stringify(await reader()));
+    await lib.settle(page);
+    await question.getByRole('button', { name: 'Block' }).tap();
+    check('Block answers it, and nothing is left out of reach', await until(async () => (await question.count()) === 0 && (await ui.locator('[inert]').count()) === 0));
+  }
   await field.tap();
   await until(inField);
   await backKey();

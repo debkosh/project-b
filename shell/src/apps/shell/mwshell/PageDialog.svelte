@@ -1,5 +1,6 @@
 <script>
   import { answerDialog, answerPasskey, dialogFor, focusPage, send, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { over } from './over.js';
 
   // A page's alert, confirm, prompt, leave-page question or sign-in (docs/daily-driver.md),
   // in the middle of the screen over the dimmed window, as a phone's dialogs are. Only the
@@ -51,7 +52,7 @@
 {#if dialog}
   <div class="scrim" use:shell>
     {#key dialog.id}
-      <div class="card" role="alertdialog" aria-modal="true" aria-label={dialog.title}>
+      <div class="card" use:over role="alertdialog" aria-modal="true" aria-label={dialog.title}>
         <h2>{dialog.title}</h2>
         <div class="body">
         {#if dialog.message}
@@ -116,6 +117,7 @@
     color: var(--text);
     box-shadow: var(--shadow-float);
     animation: grow var(--motion) var(--ease);
+    outline: none;
   }
 
   /* Only this scrolls; wider and taller than what it holds, so a field's focus ring isn't cut. */

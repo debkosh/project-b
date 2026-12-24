@@ -907,6 +907,7 @@ fun questionSheet(s: Sheet, palette: Palette, question: String, bold: Int, choic
     words.addView(label(context, 15f, palette.text).apply {
         // The whole question, over as many lines as it takes: a long file name is most of it,
         // and one line cut "is already downloaded" short.
+        s.title = this
         setSingleLine(false)
         maxLines = 4
         text = android.text.SpannableString(question).apply {

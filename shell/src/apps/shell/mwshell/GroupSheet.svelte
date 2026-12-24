@@ -4,6 +4,7 @@
   import Favicon from './Favicon.svelte';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
+  import { over } from './over.js';
   import { paint, swatches } from '@/ui/hues.js';
   import { groupLabel } from './groups.js';
   import { pushEscape } from '@/ui/escape.js';
@@ -53,10 +54,6 @@
   function focus(field) {
     field.focus();
     field.select();
-  }
-
-  function modal(dialog) {
-    dialog.showModal();
   }
 </script>
 
@@ -133,7 +130,7 @@
 {/if}
 
 {#if asking}
-  <dialog use:modal aria-label="Close group" oncancel={(e) => { e.preventDefault(); asking = false; }}>
+  <dialog use:over aria-label="Close group" oncancel={(e) => { e.preventDefault(); asking = false; }}>
     <h2>Close {tabs.length} tabs?</h2>
     <div class="ask">
       <button class="text-button" onclick={() => (asking = false)}>Cancel</button>
@@ -396,6 +393,7 @@
   }
 
   dialog {
+    outline: none;
     width: min(320px, calc(100% - 32px));
     padding: 20px;
     border: 1px solid var(--line);

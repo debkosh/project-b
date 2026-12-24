@@ -1,6 +1,5 @@
 <script>
-  import { untrack } from 'svelte';
-  import { answerDialog, answerPasskey, focusPage, send, sheetDialog, state as go } from '@/sdk/svelte.svelte.js';
+  import { answerDialog, answerPasskey, sheetDialog, state as go } from '@/sdk/svelte.svelte.js';
   import Sheet from './Sheet.svelte';
 
   // A computer's passkey request, from its QR code (docs/passkeys.md, The sheet): a dialog
@@ -12,14 +11,6 @@
   // Where the site sits in the words, set in bold; -1 for none.
   const hostAt = $derived(dialog?.host ? dialog.message.indexOf(dialog.host) : -1);
   const letter = $derived((dialog?.host || '').slice(0, 1).toUpperCase());
-
-  // The keyboard is the sheet's while it is up, and the page's again after it.
-  const up = $derived(!!dialog);
-  $effect(() => {
-    if (!up) return;
-    send({ t: 'focusShell' });
-    return () => untrack(focusPage);
-  });
 
   const answer = (yes) => dialog && answerDialog(dialog.id, yes);
 </script>
