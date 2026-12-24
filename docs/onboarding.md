@@ -242,7 +242,7 @@ Each slice goes out through a release of its own.
   of another browser on the Mac, with the browser's logo and what it holds: "4
   bookmarks · 3 pages · Bing for search". A row turned on opens to what it brings, each
   ticked: Bookmarks, History, Search engine. Bring over sends each row, and the step
-  becomes Brought over, a line for each thing as it lands ("4 bookmarks, in 5 folders,
+  becomes Brought over, a line for each thing as it lands ("4 bookmarks, 5 folders,
   under From Chrome · Personal"); Continue goes on. With no row on, the way on is Continue.
   While Go looks the step says so; when it finds nothing the step is left out. A phone
   has no such step. ([shot](../build/e2e/welcome-bring.png) after `shell/e2e/imports.cjs`)
