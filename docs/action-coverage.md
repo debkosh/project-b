@@ -69,10 +69,10 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `tab.close` Close Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, pbshell | yes | `commands_test.go`, `shellmenu_test.go`, `settings.cjs`, `shell-contract.cjs` and 3 more |
 | `tab.duplicate` Duplicate Tab | menu bar, keys (arshell, chrome, firefox, project-b), pbshell | yes | `app_test.go`, `settings_messages_test.go`, `suggest_test.go`, `pbshell-groups.cjs` and 1 more |
 | `tab.moveToNewWindow` Move Tab to New Window | menu bar, keys (arshell, chrome, firefox, project-b), pbshell | yes | `app_test.go`, `drive_first_app.py` |
-| `tab.new` New Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, fxshell, mnshell, pbshell, tmshell, page:welcome | yes | `app_test.go`, `appwindow_test.go`, `menu_test.go`, `no_window_test.go` and 22 more |
+| `tab.new` New Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, fxshell, mnshell, pbshell, tmshell, page:welcome | yes | `app_test.go`, `appwindow_test.go`, `menu_test.go`, `no_window_test.go` and 23 more |
 | `tab.next` Select Next Tab | menu bar, keys (arshell, chrome, firefox, project-b), page:welcome | yes | `menu_test.go`, `drive_first_app.py` |
 | `tab.pin` Pin Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, pbshell | yes | `pins_test.go`, `arshell-tabs.cjs`, `arshell.cjs`, `pbshell-pins.cjs` and 1 more |
-| `tab.previous` Select Previous Tab | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
+| `tab.previous` Select Previous Tab | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `pbshell-tabs.cjs`, `drive_first_app.py` |
 | `tab.recentNext` Select Recent Tab | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
 | `tab.recentPrevious` Select Recent Tab Backward | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
 | `tab.reopenClosed` Reopen Closed Tab | menu bar, keys (arshell, chrome, firefox, project-b), page:welcome | yes | `session_test.go`, `drive_first_app.py` |
@@ -164,7 +164,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `findNext` | mkshell | **no** | `find_test.go` |
 | `findText` | mkshell | **no** | `find_test.go` |
 | `focusShell` | app, arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | **no** | exempt: not a person's action: a shell asks for the keyboard back when its bar or panel opens |
-| `focusTab` | mkshell | **no** | `app_test.go`, `first-app.cjs`, `shell-contract.cjs`, `fxshell.cjs` and 2 more |
+| `focusTab` | mkshell | **no** | `app_test.go`, `first-app.cjs`, `shell-contract.cjs`, `arshell.cjs` and 3 more |
 | `forgetClosed` | mkshell, mwshell | **no** | `mwshell-holds.cjs` |
 | `forgetPage` | mkshell, mwshell | **no** | `mwshell-holds.cjs` |
 | `forgetSite` | mkshell, mwshell | **no** | `suggest_test.go` |
