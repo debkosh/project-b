@@ -5,6 +5,7 @@ package app
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"projectb/engine"
@@ -37,6 +38,16 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 	m := extensions.New(eng, cfg.ProfileDir, a.Tabs.ActiveID)
 	api := chromeapi.New(eng, a.Tabs, a.Window, a, m)
 	api.SetDownloader(extensionDownloads{a})
+	api.KeepMenus(cfg.ProfileDir, e.Post)
+	m.OnChanged(api.DropMenus)
+	a.onStop = api.WriteMenus
+	a.menus.extensions = func(t tabs.Tab, cm engine.ContextMenu) []menuAction {
+		return extensionActions(api.MenuRows(t, cm))
+	}
+	a.menus.runExtension = func(tab engine.TabID, cm engine.ContextMenu, id string) {
+		ext, item, _ := strings.Cut(strings.TrimPrefix(id, "extension."), ".")
+		api.MenuChosen(ext, item, tab, cm)
+	}
 	extensionManagers[a] = m
 	eng.SetExtensionsListener(&extensionEvents{m, api})
 
@@ -85,6 +96,38 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 	a.imports.store = importStore{m}
 	a.Settings.AddPart(extensionsSettingsPart(a, m))
 	a.onBegun = func() { m.StartUpdates(e.Post) }
+}
+
+// extensionActions are the extensions' rows of a page's menu. A menu opens one submenu, so what
+// an extension puts deeper is in it too, named with the item it is under.
+func extensionActions(rows []chromeapi.ExtensionRow) []menuAction {
+	var out []menuAction
+	for _, r := range rows {
+		action := func(row chromeapi.MenuRow, title string, enabled bool) menuAction {
+			a := menuAction{ID: "extension." + r.Extension.ID + "." + row.ID, Title: title, Group: "extension", Enabled: enabled, Checked: row.Checked}
+			if row.Type != "normal" {
+				a.Type = row.Type
+			}
+			return a
+		}
+		var under func(rows []chromeapi.MenuRow, before string, enabled bool) []menuAction
+		under = func(rows []chromeapi.MenuRow, before string, enabled bool) []menuAction {
+			var out []menuAction
+			for _, row := range rows {
+				if row.Rows != nil {
+					out = append(out, under(row.Rows, before+row.Title+" › ", enabled && row.Enabled)...)
+				} else {
+					out = append(out, action(row, before+row.Title, enabled && row.Enabled))
+				}
+			}
+			return out
+		}
+		top := action(r.MenuRow, r.Title, r.Enabled)
+		top.Icon = r.Extension.Icon
+		top.Actions = under(r.Rows, "", true)
+		out = append(out, top)
+	}
+	return out
 }
 
 // harmfulPatience is how long the question about an extension the store took down as harmful

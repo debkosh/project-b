@@ -1,5 +1,6 @@
 <script>
   import { chooseContextItem, closeContextMenu, contextMenuPoint, focusPage, keyLabel, send, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { tick } from 'svelte';
   import { pushEscape } from '@/ui/escape.js';
   // The design system's floating menu: .ui-menu and its items, and the right-click menu's
   // cover over the window.
@@ -7,7 +8,8 @@
   import '@/ui/ContextMenu.vue';
 
   // The right-click menu over a page (docs/daily-driver.md): Go's actions for what was
-  // pressed on, in Go's order, a line between sections, a link's workspaces one item each.
+  // pressed on, in Go's order, a line between sections, a link's workspaces one item each. An
+  // extension's items show in the menu's place, under a row that goes back, as Escape does then.
   // Up and Down move, Enter chooses, and Escape, a press outside it or the shell losing the
   // keyboard closes it, which Go hears unless an item was chosen.
 
@@ -21,14 +23,19 @@
   let done = $state(0);
   const open = $derived(!!menu && menu.id !== done);
 
+  // The extension's row whose items show, of the menu it is in.
+  let under = $state(null);
+  const row = $derived(under?.menu === menu?.id ? menu?.actions.find((a) => a.id === under?.id) : null);
+
   const items = $derived.by(() => {
+    if (row) return [{ title: row.title, enabled: true, back: true }, ...row.actions.map((a) => (a.type === 'separator' ? { separator: true } : a))];
     const out = [];
     let section = '';
     for (const a of menu?.actions || []) {
       const s = sections[a.id] || a.group;
       if (section && s !== section) out.push({ separator: true });
       section = s;
-      if (a.actions) out.push(...a.actions.map((w) => ({ ...w, title: `Open Link in ${w.title}` })));
+      if (a.actions && a.group !== 'extension') out.push(...a.actions.map((w) => ({ ...w, title: `Open Link in ${w.title}` })));
       else out.push({ ...a, key: keyLabel(go, a.id.startsWith('edit.') ? a.id : keys[a.id]) });
     }
     return out;
@@ -37,7 +44,7 @@
   const label = $derived(!menu ? '' : menu.link ? 'Link' : menu.src ? 'Image' : menu.editable ? 'Text field' : menu.selection ? 'Selection' : 'Page');
 
   $effect(() => {
-    if (open) return pushEscape(close);
+    if (open) return pushEscape(() => (row ? show(null) : close()));
   });
 
   function finish(tell) {
@@ -46,7 +53,22 @@
     focusPage();
   }
 
-  const choose = (a) => finish((m) => chooseContextItem(m, a.id));
+  function choose(a) {
+    if (a.back) show(null);
+    else if (a.actions) show({ menu: menu.id, id: a.id });
+    else finish((m) => chooseContextItem(m, a.id));
+  }
+
+  // The rows change in the same menu, which stays inside the window, its first with the keyboard.
+  let box = $state();
+  function show(what) {
+    under = what;
+    tick().then(() => {
+      if (!box) return;
+      place(box);
+      box.querySelector('[role^=menuitem]')?.focus();
+    });
+  }
   const close = () => finish(closeContextMenu);
 
   // Shown, the menu goes to the press, flipped left or up to stay 4px inside the window,
@@ -63,7 +85,7 @@
   function onkeydown(e) {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
-    const all = [...e.currentTarget.querySelectorAll('[role=menuitem]:not(:disabled)')];
+    const all = [...e.currentTarget.querySelectorAll('[role^=menuitem]:not(:disabled)')];
     const i = all.indexOf(document.activeElement);
     const by = e.key === 'ArrowDown' ? 1 : -1;
     all[i < 0 ? (by > 0 ? 0 : all.length - 1) : (i + by + all.length) % all.length]?.focus();
@@ -75,13 +97,14 @@
 {#if open && items.length}
   {#key menu.id}
     <div class="ui-context-cover" use:shell role="presentation" onpointerdown={(e) => e.target === e.currentTarget && close()} oncontextmenu={(e) => e.preventDefault()}>
-      <div use:place class="ui-menu ui-context-menu menu" role="menu" tabindex="-1" aria-label={label} {onkeydown}>
+      <div bind:this={box} use:place class="ui-menu ui-context-menu menu" role="menu" tabindex="-1" aria-label={label} {onkeydown}>
         {#each items as a}
           {#if a.separator}
             <div class="ui-menu-separator" role="separator"></div>
           {:else}
-            <button type="button" class="ui-menu-item" role="menuitem" tabindex="-1" disabled={!a.enabled} onpointermove={(e) => e.currentTarget.focus()} onclick={() => choose(a)}>
-              <span class="ui-menu-label">{a.title}</span>
+            <button type="button" class="ui-menu-item" role={a.type ? 'menuitemcheckbox' : 'menuitem'} aria-checked={a.type ? !!a.checked : undefined} aria-haspopup={a.actions ? 'menu' : undefined} tabindex="-1" disabled={!a.enabled} onpointermove={(e) => e.currentTarget.focus()} onclick={() => choose(a)}>
+              <span class="ui-menu-label">{a.back ? '‹ ' : ''}{a.title}</span>
+              {#if a.actions}<span class="ui-menu-key" aria-hidden="true">›</span>{:else if a.checked}<span class="ui-menu-key" aria-hidden="true">✓</span>{/if}
               {#if a.key}<span class="ui-menu-key">{a.key}</span>{/if}
             </button>
           {/if}

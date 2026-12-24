@@ -42,6 +42,11 @@ type menuAction struct {
 	Group   string       `json:"group"`
 	Enabled bool         `json:"enabled"`
 	Actions []menuAction `json:"actions,omitempty"`
+	// Type is "checkbox", "radio" or "separator" for an extension's item that is one, with
+	// Checked for its state, and Icon an extension's own, a data: URL.
+	Type    string `json:"type,omitempty"`
+	Checked bool   `json:"checked,omitempty"`
+	Icon    string `json:"icon,omitempty"`
 }
 
 // quoteLimit is how much of a selection a title quotes.
@@ -61,6 +66,10 @@ type contextMenus struct {
 	// do once they are; saved counts them, for the next path.
 	saves map[string]func(ok bool)
 	saved int
+	// extensions are the extensions' rows, and runExtension runs one of them, by its id; nil
+	// with no extensions.
+	extensions   func(t tabs.Tab, cm engine.ContextMenu) []menuAction
+	runExtension func(tab engine.TabID, cm engine.ContextMenu, id string)
 }
 
 // sharedDir is where a phone's menu puts the images it shares, copies and shows: emptied at
@@ -243,6 +252,9 @@ func (c *contextMenus) actions(t tabs.Tab, cm engine.ContextMenu) []menuAction {
 		add("page", "page.reload", "Reload", true)
 		add("page", "page.print", "Print…", true)
 	}
+	if c.extensions != nil {
+		list = append(list, c.extensions(t, cm)...)
+	}
 	return list
 }
 
@@ -259,6 +271,10 @@ func (c *contextMenus) run(m *contextMenu, id string) {
 		c.e.Edit(cmd)
 	}
 	switch {
+	case strings.HasPrefix(id, "extension."):
+		// What it opens may want the keyboard; until then the page has it back.
+		c.e.FocusTab(c.a.Tabs.WindowOf(m.Tab), m.Tab)
+		c.runExtension(m.Tab, m.ContextMenu, id)
 	case id == "link.newTab":
 		c.a.Tabs.OpenFrom(m.Tab, m.Link, home, false)
 	case id == "link.newWindow":

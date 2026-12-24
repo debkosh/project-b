@@ -218,6 +218,7 @@ if (project_b_extensions) {
   project_b_go_apis = [
     "action",
     "commands",
+    "contextMenus",
     "downloads",
     "tabs",
     "webNavigation",
@@ -225,10 +226,16 @@ if (project_b_extensions) {
   ]
 
   # Those of them whose schema's file has another name.
-  project_b_go_api_files = [ [
-        "webNavigation",
-        "web_navigation",
-      ] ]
+  project_b_go_api_files = [
+    [
+      "contextMenus",
+      "context_menus",
+    ],
+    [
+      "webNavigation",
+      "web_navigation",
+    ],
+  ]
 
   # Those of them whose schema Chrome writes as WebIDL, not JSON.
   project_b_go_webidl_apis = [ "downloads" ]

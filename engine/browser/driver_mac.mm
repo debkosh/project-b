@@ -261,9 +261,12 @@ std::string Hit(Window* window, double x, double y) {
 // AppKit's own handling of it would start a tracking loop that never ends without a
 // display.
 std::string SendMouse(Window* w, Mouse kind_of_event, double x, double y, int clicks) {
-  const NSEventType type = kind_of_event == Mouse::kMove   ? NSEventTypeMouseMoved
-                           : kind_of_event == Mouse::kDown ? NSEventTypeLeftMouseDown
-                                                           : NSEventTypeLeftMouseUp;
+  const NSEventType type =
+      kind_of_event == Mouse::kMove        ? NSEventTypeMouseMoved
+      : kind_of_event == Mouse::kDown      ? NSEventTypeLeftMouseDown
+      : kind_of_event == Mouse::kUp        ? NSEventTypeLeftMouseUp
+      : kind_of_event == Mouse::kRightDown ? NSEventTypeRightMouseDown
+                                           : NSEventTypeRightMouseUp;
   NSWindow* window = NativeOf(w);
   static NSInteger number = 0;
   NSView* content = window.contentView;
@@ -299,6 +302,12 @@ std::string SendMouse(Window* w, Mouse kind_of_event, double x, double y, int cl
                         base::TimeTicks() + base::Seconds(event.timestamp));
       }
       [hit mouseUp:event];
+      break;
+    case NSEventTypeRightMouseDown:
+      [hit rightMouseDown:event];
+      break;
+    case NSEventTypeRightMouseUp:
+      [hit rightMouseUp:event];
       break;
     default:
       break;
