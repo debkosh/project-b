@@ -313,6 +313,8 @@ What a browser needs to be used all day ([daily-driver.md](daily-driver.md)).
   import from Chrome, Edge, Brave, Arc, Firefox and Safari are built
   ([bookmark-folders.md](bookmark-folders.md), [onboarding.md](onboarding.md#built)); a
   bookmarks bar waits on the owner.
+- **A paused download that carries on at the next start.** One paused when the app quits comes
+  back as failed today, to be retried ([daily-driver.md](daily-driver.md#downloads)).
 - **Folder tints from Go.** The native Mobile shell draws every bookmark folder in the icon
   colour, as the web shells' tints come from gulal in JS. Go could send each folder's tint
   with the bookmarks, so a native shell needs no gulal of its own (ux, 2026-11-19).
