@@ -517,7 +517,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Window.OnColorChanged(a.Shell.WindowColorChanged)
 	a.Window.OnColorChanged(a.Settings.WindowColorChanged)
 	a.Prefs.OnFrameColorChanged(a.Window.SetColor)
-	// The profile's colour is its frame colour: on its Dock icon, and in the list.
+	// The profile's colour is its accent: on its Dock icon, and in the list.
 	a.System.SetDockColor(a.Prefs.FrameColor())
 	a.Prefs.OnFrameColorChanged(a.System.SetDockColor)
 	// A click on a notification: the update's goes to the updater, a page's to its page.

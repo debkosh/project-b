@@ -26,7 +26,7 @@
     display: grid;
     place-items: center;
     border-radius: 4px;
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--on-accent);
     font-weight: 600;
     line-height: 1;

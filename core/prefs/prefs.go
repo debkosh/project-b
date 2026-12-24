@@ -1,4 +1,4 @@
-// Package prefs owns the profile's settings: where the tabs go, the frame colour, the
+// Package prefs owns the profile's settings: where the tabs go, the accent, the
 // theme and the shell. They live in one small JSON file in the profile, read when the app starts and
 // written when one changes. Automatic updates are the app's, not a profile's
 // (core/update).
@@ -183,7 +183,7 @@ func isNaming(v string) bool { return v == NamesAuto || v == NamesTitle || v == 
 
 func isTheme(t string) bool { return t == ThemeSystem || t == ThemeLight || t == ThemeDark }
 
-// A frame colour is "#rrggbb", as a colour input gives it.
+// The accent, frameColor in the file, is "#rrggbb", as a colour input gives it.
 var frameColor = regexp.MustCompile(`^(#[0-9a-f]{6})?$`)
 
 // A version, as a release manifest names one: what UpdateNoticed may hold.
@@ -309,16 +309,16 @@ func (m *Manager) SetTabLayout(layout string) {
 	m.changed()
 }
 
-// FrameColor is the colour the window's frame is painted, "#rrggbb", or tones.None for
+// FrameColor is the accent the user picked, "#rrggbb", or tones.None for
 // none picked, which paints it grey. The shell's other tones derive from it.
 func (m *Manager) FrameColor() string { return m.prefs.FrameColor }
 
-// OnFrameColorChanged subscribes to the frame colour changing.
+// OnFrameColorChanged subscribes to the accent changing.
 func (m *Manager) OnFrameColorChanged(f func(string)) {
 	m.onFrameColor = append(m.onFrameColor, f)
 }
 
-// SetFrameColor changes the frame colour. Anything but "#rrggbb" or tones.None is ignored.
+// SetFrameColor changes the accent. Anything but "#rrggbb" or tones.None is ignored.
 func (m *Manager) SetFrameColor(color string) {
 	if !frameColor.MatchString(color) || color == m.prefs.FrameColor {
 		return

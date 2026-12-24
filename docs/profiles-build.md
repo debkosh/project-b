@@ -12,7 +12,7 @@ built so far, and the order of building at the end says which steps are done.
   the picker, when the copy was started with `--picker`; else the profile used last; else,
   when the list has no profile used yet, the picker. The list is `profiles.json` in the
   root, `~/.project-b` unless `--root=<dir>` names another, beside the profile folders:
-  each profile's id (its folder's name), name, a copy of its frame colour, the name of the
+  each profile's id (its folder's name), name, a copy of its accent, the name of the
   template it was made from, and when a copy last started on it. A first start, with no
   list, makes it holding `default`, named Personal, from the Personal template, and opens
   it; a `default` that already holds a `prefs.json` is left as it is. Every change to the
@@ -20,7 +20,7 @@ built so far, and the order of building at the end says which steps are done.
   keeps for a profile takes its one folder (`core/app/app.go`).
 - Templates are files of values in `core/commands/templates/profile/`, beside the keymap
   and menu templates and built in the same way: a name and pref values, nothing else.
-  Personal is today's defaults; Work has the frame colour `#5b7fd6`. Both have the tabs on
+  Personal is today's defaults; Work has the accent `#5b7fd6`. Both have the tabs on
   the side, the default.
   They hold the profile's own prefs only (the tabs, the frame colour, the theme), not
   automatic updates, which are app-wide. Making a profile from one writes its values as
@@ -103,7 +103,7 @@ profile shares: the profile list and the update state. A profile's folder name i
 makes and never changes; `default` is the first. The list holds, for each profile: its
 folder, name, colour, template name, and when it was used last.
 
-**A profile's colour is its frame colour.** The list keeps a copy, so the picker and the
+**A profile's colour is its accent.** The list keeps a copy, so the picker and the
 Profiles menu can show a profile that isn't running.
 
 **Every copy starts the same way, by choosing its profile.** In order: the profile named

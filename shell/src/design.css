@@ -88,8 +88,8 @@ body {
 
 .text-button.primary,
 .text-button.primary:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
   color: var(--on-accent);
 }
 
@@ -208,7 +208,7 @@ select:disabled {
 /* A checkbox picks items from a list, in the frame's colour. A setting that is on or off
    is a .switch. */
 input[type='checkbox'] {
-  accent-color: var(--accent);
+  accent-color: var(--accent-fill);
 }
 
 /* A switch drawn on the checkbox, which keeps its keys and its meaning. */
@@ -239,8 +239,8 @@ input[type='checkbox'] {
 }
 
 .switch:checked {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
 }
 
 .switch:checked::before {

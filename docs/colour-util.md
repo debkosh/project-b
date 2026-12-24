@@ -51,7 +51,7 @@ Three layers, each doing one thing.
      background (pale in light, deep in dark) with text in its own hue; *solid*, a mid fill
      with the label; *outline*, no fill, text in its colour inside a hairline; *text*, the
      colour as text on the background; *dot*, a mark with no text.
-   - In our shells the primary is the frame colour and the background is the tones'
+   - In our shells the primary is our grey frame and the background is the tones'
      `--bar` or `--surface` that the mark sits on, both of which Go already sends.
    - It returns three colours: **fill**, the box; **label**, the best of `labels` on the
      fill (white or the ink unless the caller gives its own list); and **tone**, text in the
@@ -156,7 +156,7 @@ The owner, 2026-11-19, left the small tiles to us ("you decide"): their letters 
 
 Since 2026-11-18, on branch `gulal`. `shell/src/ui/tint.js` keeps one gulal environment
 for each background a colour sits on: the tones' `--bar` or `--surface`, the scheme as
-painted, and the frame colour as the accent, left out for None. `paintTheme` (`theme.js`)
+painted, and our grey frame as the accent, whatever colour is picked. `paintTheme` (`theme.js`)
 hands it each palette it paints, and `tints`, a store, tells every mark to draw again;
 `useTints` is that store as a Vue ref. A native shell that ever needs these colours takes
 gulal's Go package, which gives the same output.
