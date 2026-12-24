@@ -14,6 +14,7 @@ static inline void ext_answer_install_prompt(const PBEngineCalls* c, int64_t pro
 static inline void ext_load_unpacked(const PBEngineCalls* c, const char* dir) { c->extensions()->load_unpacked(dir); }
 static inline void ext_uninstall(const PBEngineCalls* c, const char* id) { c->extensions()->uninstall(id); }
 static inline void ext_set_enabled(const PBEngineCalls* c, const char* id, int on) { c->extensions()->set_enabled(id, on); }
+static inline void ext_set_user_scripts(const PBEngineCalls* c, const char* id, int on) { c->extensions()->set_user_scripts(id, on); }
 static inline char* ext_list(const PBEngineCalls* c) { return c->extensions()->list(); }
 static inline void ext_free_string(const PBEngineCalls* c, char* s) { c->free_string(s); }
 static inline void ext_dispatch_event(const PBEngineCalls* c, const char* id, const char* event, const char* args, int64_t pressed) { c->extensions()->dispatch_event(id, event, args, pressed); }
@@ -88,6 +89,16 @@ func (e *nativeEngine) SetExtensionEnabled(id string, on bool) {
 		v = 1
 	}
 	C.ext_set_enabled(e.calls, c, v)
+}
+
+func (e *nativeEngine) SetUserScripts(id string, on bool) {
+	c, free := cstr(id)
+	defer free()
+	v := C.int(0)
+	if on {
+		v = 1
+	}
+	C.ext_set_user_scripts(e.calls, c, v)
 }
 
 func (e *nativeEngine) Extensions() []engine.Extension {

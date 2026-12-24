@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string_view>
+#include <utility>
 
 #include "base/command_line.h"
 #include "base/strings/utf_string_conversions.h"
@@ -16,6 +17,7 @@
 #include "extensions/common/permissions/permissions_info.h"
 #include "extensions/common/switches.h"
 #include "extensions/common/url_pattern_set.h"
+#include "extensions/common/user_scripts_availability.h"
 #include "extensions/common/webstore_override.h"
 #include "project_b/engine/extension_api_features.h"
 #include "project_b/engine/extension_permission_features.h"
@@ -82,8 +84,12 @@ ExtensionsClient::ExtensionsClient() {
   // chrome.webstorePrivate, which a store's page installs with, belongs to the Chrome
   // Web Store's own origin. This is Chromium's rule for giving it to one more: the
   // origin --apps-gallery-url names, which is how our mock store gets it.
-  SetFeatureDelegatedAvailabilityCheckMap(
-      extensions::webstore_override::CreateAvailabilityCheckMap());
+  extensions::Feature::FeatureDelegatedAvailabilityCheckMap checks =
+      extensions::webstore_override::CreateAvailabilityCheckMap();
+  // chrome.userScripts, which an extension has once the person allows it (SetUserScripts).
+  checks.merge(
+      extensions::user_scripts_availability::CreateAvailabilityCheckMap());
+  SetFeatureDelegatedAvailabilityCheckMap(std::move(checks));
 }
 
 ExtensionsClient::~ExtensionsClient() = default;

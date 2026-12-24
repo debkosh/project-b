@@ -271,6 +271,15 @@ func (e *Engine) SetExtensionEnabled(id string, on bool) {
 	e.extensions.listener.ExtensionsChanged()
 }
 
+func (e *Engine) SetUserScripts(id string, on bool) {
+	for i := range e.extensions.list {
+		if x := &e.extensions.list[i]; x.ID == id && x.UserScripts != "" {
+			x.UserScripts = map[bool]string{true: "on", false: "off"}[on]
+		}
+	}
+	e.extensions.listener.ExtensionsChanged()
+}
+
 // mark takes the store's mark on an extension as the real engine does: a worse one than it had
 // turns it off, and one taken back turns it on again when that was all that kept it off.
 func (e *Engine) mark(id, mark string) {
@@ -563,6 +572,9 @@ func read(files fs.FS, id string) (engine.Extension, error) {
 		ID: id, Name: text(m.Name), Version: m.Version, Description: text(m.Description), Enabled: true,
 		Icon: image(files, biggest(m.Icons)), Permissions: m.Permissions, Hosts: m.Hosts,
 		OptionsPage: page(m.OptionsPage),
+	}
+	if slices.Contains(m.Permissions, "userScripts") {
+		ext.UserScripts = "off"
 	}
 	sites := slices.Clone(m.Hosts)
 	for _, s := range m.Scripts {

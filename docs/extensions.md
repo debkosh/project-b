@@ -79,6 +79,7 @@ decision, the buttons' state and the shell UI.
 | `InstallExtensionFromStore(id)` | Fetches the store's package of an extension by its id and installs it as `InstallExtension` does, with the same prompt. `ExtensionInstallDone` has the id as its path. Import uses it (below) |
 | `LoadUnpackedExtension(dir)` | Loads an extension from its folder, with no prompt |
 | `UninstallExtension`, `SetExtensionEnabled`, `Extensions()` | Remove, turn on or off, list |
+| `SetUserScripts(id, on)` | Lets an extension that runs scripts the person gives it (the `userScripts` permission) run them. Off until the person turns it on, in its details in Settings, as in Chrome |
 | `DispatchExtensionEvent(id, event, args)` | Fires an event such as `tabs.onUpdated` in one extension |
 | `OpenExtensionPopup(window, id, url, anchor)`, `CloseExtensionPopup()` | Shows a page of the extension in a view of its own under a rectangle of the window whose button was pressed |
 | `ChoosePath(window, kind)` | Asks the user for a folder or a package file, in Chromium's own file dialog on the window that asked |
@@ -447,6 +448,13 @@ ids that failed until they are unloaded, and `engine.Extension.Failed` has it.
   registered and can't start another time, which Chromium only logs.
 
 The words are ux's, 2026-12-24.
+
+A script manager, such as Tampermonkey, does nothing until the person allows user scripts, a switch
+in its details that is off at first. So the same word comes once, right after it is added, "User
+scripts are off until you allow them.", and its row says so while they are off. That is for the
+ones in `scriptManagers` (`core/extensions`) alone, by their ids in the store, each tried in the
+real app before it is put there: others have user scripts for something beside their job, as uBlock
+Origin Lite has, and nobody is led to allow them for nothing. Those have the switch and no more.
 
 ## Tests
 

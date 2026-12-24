@@ -23,6 +23,9 @@ type Extension struct {
 	// keep it off, nor had it off before. Turning it on is the app's to ask about.
 	Mark      string `json:"mark"`
 	MarkedOff bool   `json:"markedOff"`
+	// UserScripts is "on" or "off" for one that runs scripts the person gives it, as Tampermonkey
+	// does, which it may once SetUserScripts allows it, and "" for any other.
+	UserScripts string `json:"userScripts"`
 	// Icon is a data: URL, or "" when the package has none.
 	Icon string `json:"icon"`
 	// Permissions and Hosts are the names and host patterns its manifest asks for.
@@ -111,6 +114,8 @@ type Extensions interface {
 	LoadUnpackedExtension(dir string)
 	UninstallExtension(id string)
 	SetExtensionEnabled(id string, on bool)
+	// SetUserScripts allows an extension to run the scripts the person gives it, or no longer.
+	SetUserScripts(id string, on bool)
 	Extensions() []Extension
 
 	// DispatchExtensionEvent fires an event such as "tabs.onUpdated" in one extension.

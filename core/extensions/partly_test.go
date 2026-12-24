@@ -39,7 +39,7 @@ func TestOneJustAddedThatFailsIsSaidOnce(t *testing.T) {
 	}
 	e.list[0].Failed = true
 	m.HandleChanged()
-	if p := m.Partly(); p == nil || *p != (Partly{"a", "Never starts"}) {
+	if p := m.Partly(); p == nil || *p != (Partly{"a", "Never starts", false}) {
 		t.Fatalf("partly = %+v", p)
 	}
 	m.DismissPartly()
@@ -95,5 +95,34 @@ func TestOneNobodyWasAskedAboutIsTheRowsToSay(t *testing.T) {
 	m.HandleChanged()
 	if m.Partly() != nil {
 		t.Fatal("said of one the person didn't just add")
+	}
+}
+
+// Tampermonkey does nothing before user scripts are allowed, and says so; uBlock Origin Lite has
+// them as well, for custom filters alone, and nothing is said of it.
+func TestOnlyAScriptManagerSaysItsScriptsAreOff(t *testing.T) {
+	for id, want := range map[string]bool{"dhdgffkkebhmkfjojejmpbldmpobfkfo": true, "ddkjiahejlhfcafbddmgiahcphecmpfh": false} {
+		e := &installs{}
+		m := New(e, t.TempDir(), func() engine.TabID { return 1 })
+		m.HandlePrompt(engine.InstallPrompt{ID: 1, Extension: id, Name: "Scripts"})
+		m.AnswerPrompt(true)
+		e.list = []engine.Extension{{ID: id, Name: "Scripts", UserScripts: "off"}}
+		m.HandleChanged()
+		if p := m.Partly(); (p != nil) != want || want && *p != (Partly{id, "Scripts", true}) {
+			t.Errorf("%s, just added: %+v, want said %v", id, p, want)
+		}
+		if row := m.View().Installed[0]; row.ScriptsOff != want || row.UserScripts != "off" {
+			t.Errorf("%s: its row says off %v with the switch %q, want %v", id, row.ScriptsOff, row.UserScripts, want)
+		}
+		m.DismissPartly()
+		m.HandleChanged()
+		if m.Partly() != nil {
+			t.Errorf("%s: said a second time", id)
+		}
+		e.list[0].UserScripts = "on"
+		m.HandleChanged()
+		if m.View().Installed[0].ScriptsOff {
+			t.Errorf("%s: allowed, its row still says off", id)
+		}
 	}
 }

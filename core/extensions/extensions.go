@@ -53,7 +53,20 @@ type Question struct {
 type Row struct {
 	engine.Extension
 	Can []Can `json:"can"`
+	// ScriptsOff is a script manager whose scripts the person hasn't allowed, which the row says.
+	ScriptsOff bool `json:"scriptsOff"`
 }
+
+// scriptManagers are the extensions whose whole job is the person's scripts, by their ids in the
+// store: until user scripts are allowed they do nothing, so their row says it, and the shell once,
+// right after one is added. What an extension asks for doesn't tell: uBlock Origin Lite has user
+// scripts for custom filters alone, and nobody is to be led to allow them for nothing. Only ones
+// tried in the real app are here; one that isn't still has the switch in its details.
+var scriptManagers = map[string]bool{
+	"dhdgffkkebhmkfjojejmpbldmpobfkfo": true, // Tampermonkey 5.5.1, 2026-12-25.
+}
+
+func scriptsOff(e engine.Extension) bool { return e.UserScripts == "off" && scriptManagers[e.ID] }
 
 // View is everything the extension manager in settings shows.
 type View struct {
@@ -121,11 +134,13 @@ type Refused struct {
 	Why  string `json:"why"`
 }
 
-// Partly is an extension just added whose background couldn't start: the shell says so once,
-// as that's when a person decides whether to rely on it. Settings' row says it from then on.
+// Partly is an extension just added that doesn't do its job yet: its background couldn't start, or,
+// with ScriptsOff, it's a script manager whose scripts aren't allowed. The shell says so once, as
+// that's when a person decides whether to rely on it. Settings' row says it from then on.
 type Partly struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	ScriptsOff bool   `json:"scriptsOff"`
 }
 
 // partlyWithin is how soon after it came in an extension has to fail for the shell to say so.
@@ -190,7 +205,7 @@ func (m *Manager) View() View {
 	// Lists go to the page as lists, never null.
 	rows := []Row{}
 	for _, e := range m.list {
-		rows = append(rows, Row{e, Words(slices.Concat(e.Permissions, e.Sites), false)})
+		rows = append(rows, Row{e, Words(slices.Concat(e.Permissions, e.Sites), false), scriptsOff(e)})
 	}
 	return View{
 		Installed: rows,
@@ -209,11 +224,13 @@ func (m *Manager) HandleChanged() {
 		if !had {
 			m.added = time.Now()
 		}
-		if e.Failed && time.Since(m.added) < partlyWithin {
+		failed := e.Failed && time.Since(m.added) < partlyWithin
+		if failed {
 			m.added = time.Time{}
-			if m.over == m.activeTab() { // Whoever has gone on to another page isn't stopped there.
-				m.partly = &Partly{e.ID, e.Name}
-			}
+		}
+		// Whoever has gone on to another page isn't stopped there.
+		if (failed || !had && scriptsOff(e)) && m.over == m.activeTab() {
+			m.partly = &Partly{e.ID, e.Name, !failed}
 		}
 	}
 	if kept := slices.DeleteFunc(slices.Clone(m.saved.Pinned), func(id string) bool { return !has(id) }); len(kept) != len(m.saved.Pinned) {
@@ -275,6 +292,10 @@ func (m *Manager) SetEnabled(id string, on bool) {
 	}
 	m.eng.SetExtensionEnabled(id, on)
 }
+
+// SetUserScripts lets an extension run the scripts the person gives it, or no longer, as its switch
+// in Settings asks.
+func (m *Manager) SetUserScripts(id string, on bool) { m.eng.SetUserScripts(id, on) }
 
 // Allow opens the question of an extension in Asking, from the Extensions menu.
 func (m *Manager) Allow(id string) {

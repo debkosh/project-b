@@ -1,5 +1,5 @@
 <script>
-  import { allowExtension, answerExtensionPrompt, askRemove, dismissExtensionPrompt, dismissMarked, dismissPartly, dismissRefused, isTyping, keepOff, laterMarked, manageExtensions, markWords, offFor, partlyDetails, pinExtension, pressExtension, turnOnAnyway } from '@/sdk/extensions.js';
+  import { allowExtension, answerExtensionPrompt, askRemove, dismissExtensionPrompt, dismissMarked, dismissPartly, dismissRefused, isTyping, keepOff, laterMarked, manageExtensions, markWords, offFor, partlyDetails, partlyWords, pinExtension, pressExtension, turnOnAnyway } from '@/sdk/extensions.js';
   import { takeKeyboard } from '@/sdk/keyboard.js';
   import { focusPage, question, shell } from '@/sdk/svelte.svelte.js';
   import CanWords from '@/ui/CanWords.svelte';
@@ -188,7 +188,7 @@
   <div class="pbx-cover" use:shell>
     <dialog class="pbx-prompt" use:word oncancel={(e) => { e.preventDefault(); dismissPartly(); }} aria-label={`Added ${p.name}`}>
       <h2>Added "{p.name}"</h2>
-      <p>It doesn't fully work in Project B yet.</p>
+      <p>{partlyWords(p)}</p>
       <div class="answers">
         <button class="words" onclick={() => partlyDetails(p.id)}>Details</button>
         <button class="words primary" onclick={dismissPartly}>OK</button>
