@@ -1,0 +1,128 @@
+//go:build extensions
+
+package app_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"projectb/engine"
+)
+
+// loadAsking loads an unpacked extension whose manifest asks for permissions and hosts, each a
+// JSON list, and returns its id.
+func (r *extRig) loadAsking(name, permissions, hosts string) string {
+	r.t.Helper()
+	dir := r.t.TempDir()
+	manifest := fmt.Sprintf(`{"manifest_version": 3, "name": %q, "version": "1.0", "permissions": %s, "host_permissions": %s,
+		"content_scripts": [{"matches": ["<all_urls>"], "js": ["content.js"]}]}`, name, permissions, hosts)
+	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600); err != nil {
+		r.t.Fatal(err)
+	}
+	r.on(func() { r.x.LoadUnpackedExtension(dir) })
+	id := ""
+	r.on(func() {
+		for _, e := range r.m.Installed() {
+			if e.Name == name {
+				id = e.ID
+			}
+		}
+	})
+	if id == "" {
+		r.t.Fatalf("%s didn't load", name)
+	}
+	return id
+}
+
+// An extension sees the address, title and icon of a tab on a site it has access to, and of no
+// other, whichever way it learns of the tab: the question before adding it named those sites.
+func TestAnExtensionSeesOnlyItsSitesTabs(t *testing.T) {
+	r := startExtensions(t, t.TempDir())
+	defer r.stop()
+	one := r.loadAsking("One site", `[]`, `["https://news.test/today/*"]`)
+	none := r.loadAsking("No site", `["storage"]`, `[]`)
+	all := r.loadAsking("Every tab", `["tabs"]`, `[]`)
+
+	var news, bank engine.TabID
+	r.on(func() {
+		news = r.a.Tabs.OpenIn("https://news.test/other", true)
+		bank = r.a.Tabs.OpenIn("https://bank.test/", true)
+	})
+	r.until("both pages", func() bool {
+		a, _ := r.a.Tabs.Get(news)
+		b, _ := r.a.Tabs.Get(bank)
+		return a.Title != "" && b.Title != "" && !a.Loading && !b.Loading
+	})
+	type seen struct {
+		ID    engine.TabID `json:"id"`
+		URL   string       `json:"url"`
+		Title string       `json:"title"`
+		Icon  string       `json:"favIconUrl"`
+	}
+	// asked is what a call told extension id of each tab.
+	asked := func(id, name, args string) map[engine.TabID]seen {
+		t.Helper()
+		answer := r.x.Call(id, name, args, 0)
+		if answer.Error != "" {
+			t.Fatalf("%s: %s", name, answer.Error)
+		}
+		var list []seen
+		if json.Unmarshal(answer.Result, &list) != nil {
+			list = make([]seen, 1)
+			json.Unmarshal(answer.Result, &list[0])
+		}
+		out := map[engine.TabID]seen{}
+		for _, s := range list {
+			out[s.ID] = s
+		}
+		return out
+	}
+	hidden := func(s seen) bool { return s.ID != 0 && s.URL == "" && s.Title == "" && s.Icon == "" }
+
+	got := asked(one, "tabs.query", `[{}]`)
+	if got[news].URL != "https://news.test/other" || got[news].Title == "" {
+		t.Errorf("its own site's tab: %+v", got[news])
+	}
+	if !hidden(got[bank]) {
+		t.Errorf("another site's tab: %+v", got[bank])
+	}
+	if got := asked(one, "tabs.get", fmt.Sprintf(`[%d]`, bank)); !hidden(got[bank]) {
+		t.Errorf("tabs.get of another site's tab: %+v", got[bank])
+	}
+	if got := asked(none, "tabs.query", `[{}]`); !hidden(got[news]) || !hidden(got[bank]) {
+		t.Errorf("one with no site sees %+v", got)
+	}
+	if got := asked(all, "tabs.query", `[{}]`); got[news].URL == "" || got[bank].URL == "" {
+		t.Errorf("one with the tabs permission sees %+v", got)
+	}
+
+	// Nor can it find a tab by what it can't see.
+	for _, by := range []string{`[{"url": "https://bank.test/*"}]`, `[{"url": "<all_urls>"}]`, `[{"title": "*"}]`} {
+		if got := asked(one, "tabs.query", by); got[bank].ID != 0 {
+			t.Errorf("query %s found another site's tab", by)
+		}
+	}
+	if got := asked(one, "tabs.query", `[{"url": "https://news.test/*"}]`); got[news].ID == 0 {
+		t.Error("query didn't find its own site's tab by its address")
+	}
+
+	// Events tell it no more. The tab on its site goes to the other one.
+	r.on(func() { r.a.Tabs.Load(news, "https://bank.test/account") })
+	r.until("the page", func() bool {
+		x, _ := r.a.Tabs.Get(news)
+		return x.Title != "" && strings.HasSuffix(x.URL, "/account") && !x.Loading
+	})
+	told := map[string]bool{}
+	for _, e := range r.x.ExtensionState().Events {
+		if strings.HasPrefix(e.Name, "tabs.") && strings.Contains(string(e.Args), "bank.test") {
+			told[e.Extension] = true
+		}
+	}
+	if told[one] || told[none] || !told[all] {
+		t.Errorf("events told of the other site: one site %v, no site %v, every tab %v", told[one], told[none], told[all])
+	}
+}

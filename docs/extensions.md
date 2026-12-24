@@ -154,6 +154,13 @@ browser finds the tab by Go's id in `api_client.cc`.
 `action.onClicked` with `DispatchExtensionEvent`, one extension at a time, because what a tab
 object holds depends on who reads it.
 
+**Whose tabs an extension sees.** A tab's address, title and icon go to an extension that has
+the `tabs` permission, and to any other only while the tab is at one of its own pages or on a
+site its `host_permissions` name, whatever path they give, as in Chromium: in every answer and
+event, and `tabs.query` finds no tab by what the caller can't see. The sites its scripts run in
+don't count, and files only for one loaded from a folder (`seesPage` in
+`core/extensions/chromeapi`).
+
 **A window always has a tab** ([windows.md](windows.md#every-window-has-a-tab-decided-2026-11-18)), as in Chrome: its last
 tab closing, an extension's `tabs.remove` among the ways, closes the window, and is
 `tabs.onRemoved` with `isWindowClosing` true, as for a tab that closed with its window.
@@ -511,8 +518,6 @@ Every check below was left out on purpose, to be discussed and then built or dro
   the policy covers top-level navigations only. See "URL policy on every request" in
   [todo.md](todo.md): `declarativeNetRequest` and `webRequest` sit in the same hook that a
   proxy would.
-- A tab's address and title go to an extension that has the `tabs` permission or asks for any
-  host at all. Chrome checks the host against each tab's address.
 - `activeTab` is never granted by a click on the button.
 - An extension can't ask for more while it runs: `chrome.permissions.request` answers an error,
   as `GetNativeWindowForFunction` gives it no window. Before it gets one it must ask the person:

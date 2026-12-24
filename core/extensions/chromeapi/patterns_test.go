@@ -2,7 +2,11 @@
 
 package chromeapi
 
-import "testing"
+import (
+	"testing"
+
+	"projectb/engine"
+)
 
 func TestMatchPatterns(t *testing.T) {
 	for _, c := range []struct {
@@ -46,6 +50,34 @@ func TestMatchPatterns(t *testing.T) {
 	} {
 		if got := matchTitle(c.pattern, c.title); got != c.want {
 			t.Errorf("matchTitle(%q, %q) = %v", c.pattern, c.title, got)
+		}
+	}
+}
+
+func TestWhichPagesAnExtensionSees(t *testing.T) {
+	one := engine.Extension{ID: "one", Hosts: []string{"https://*.news.test/today/*"}, Sites: []string{"https://*.news.test/today/*", "https://bank.test/*"}}
+	all := engine.Extension{ID: "all", Hosts: []string{"<all_urls>"}}
+	for _, c := range []struct {
+		e       engine.Extension
+		address string
+		want    bool
+	}{
+		{one, "https://news.test/", true},
+		{one, "https://www.news.test/sport?a", true},
+		{one, "http://news.test/today/", false},
+		{one, "https://bank.test/", false}, // Its scripts run there, no more.
+		{one, "", false},
+		{one, "chrome-extension://one/options.html", true},
+		{one, "chrome-extension://all/options.html", false},
+		{all, "https://bank.test/", true},
+		{all, "file:///private/letter.txt", false},
+		{engine.Extension{ID: "dev", Unpacked: true, Hosts: []string{"<all_urls>"}}, "file:///private/letter.txt", true},
+		{engine.Extension{ID: "tabs", Permissions: []string{"tabs"}}, "file:///private/letter.txt", true},
+		{engine.Extension{ID: "none"}, "https://news.test/", false},
+		{engine.Extension{}, "https://news.test/", true}, // The engine.
+	} {
+		if got := seesPage(c.e, c.address); got != c.want {
+			t.Errorf("%q sees %q = %v", c.e.ID, c.address, got)
 		}
 	}
 }

@@ -2740,6 +2740,22 @@ the item's partition list before and after the update.
 - **Guard:** drive_extensions.py's `extension_quit` part: an extension whose background never starts, a
   port opened to it, a cookie, and a quit that has to end cleanly and keep it.
 
+## An extension for one site was told of every tab, 2026-12-24
+
+- **Seen:** found by reading, before extensions were on by default in a Stable. An extension that
+  asks for one site was given the address, title and icon of every tab, by `chrome.tabs`' answers
+  and events. The question before adding it names that one site.
+- **Cause:** `seesTabs` asked whether an extension names any host at all, not whether the tab is on
+  one of them.
+- **Seam:** Chrome's API answered by us: the function is ours, and so is each check Chrome makes
+  around it.
+- **Fix:** `seesPage` asks of each tab's address, by Chromium's rule.
+- **Missed:** it was known and written down, among the checks to discuss, while the flag was off.
+  Turning the flag on didn't go through that list, and the test extension asks for `tabs` and every
+  site, so no test could tell.
+- **Guard:** core/app's TestAnExtensionSeesOnlyItsSitesTabs, with an extension of one site, of none
+  and with `tabs`; and drive_extensions.py's `sites` part in the real app.
+
 ## A quit that crashed while it asked about an extension, 2026-12-24
 
 - **Seen:** a quit with "Add extension?" open over a store's page ended in a crash, exit -11, after

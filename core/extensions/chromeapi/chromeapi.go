@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"projectb/engine"
@@ -121,11 +122,20 @@ func (a *API) dispatch(id, event string, args ...any) {
 	a.eng.DispatchExtensionEvent(id, event, string(b))
 }
 
-// seesTabs says whether an extension may read tabs' addresses and titles: it has the
-// "tabs" permission or asks for any host. The engine itself, which asks with no
-// extension for the tab a message came from, sees them too.
-func seesTabs(e engine.Extension) bool {
-	return e.ID == "" || slices.Contains(e.Permissions, "tabs") || len(e.Hosts) > 0
+// seesPage says whether an extension may read the address, title and icon of a tab at an
+// address, as Chromium does (GetScrubTabBehavior): with the "tabs" permission any tab's, else
+// those of its own pages and of the sites its manifest's host_permissions name. The sites its
+// scripts run in don't count. The engine itself, which asks with no extension for the tab a
+// message came from, sees them all.
+func seesPage(e engine.Extension, address string) bool {
+	if e.ID == "" || slices.Contains(e.Permissions, "tabs") || strings.HasPrefix(address, "chrome-extension://"+e.ID+"/") {
+		return true
+	}
+	// Only one loaded from a folder is allowed files, by whatever pattern.
+	if strings.HasPrefix(address, "file:") && !e.Unpacked {
+		return false
+	}
+	return slices.ContainsFunc(e.Hosts, func(p string) bool { return matchSite(p, address) })
 }
 
 // enabled is the extensions events go to.
