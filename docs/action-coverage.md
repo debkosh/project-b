@@ -66,10 +66,10 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `page.print` Print… | menu bar, keys (arshell, chrome, firefox, project-b), mwshell, mkshell | **no** | `contextmenu_test.go`, `print_test.go`, `shellmenu_test.go`, `mwshell.cjs` |
 | `profile.picker` Profiles… | menu bar | yes | `barmenu_test.go`, `drive_first_app.py`, `check.py` |
 | `scan.code` Scan QR code | menu bar, mwshell, mkshell | yes | `scan_test.go`, `scan-mobile.cjs`, `sync.cjs`, `drive_android.py` |
-| `tab.close` Close Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, pbshell | yes | `commands_test.go`, `shellmenu_test.go`, `settings.cjs`, `shell-contract.cjs` and 3 more |
+| `tab.close` Close Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, pbshell | yes | `commands_test.go`, `shellmenu_test.go`, `settings.cjs`, `shell-contract.cjs` and 4 more |
 | `tab.duplicate` Duplicate Tab | menu bar, keys (arshell, chrome, firefox, project-b), pbshell | yes | `app_test.go`, `settings_messages_test.go`, `suggest_test.go`, `pbshell-groups.cjs` and 1 more |
 | `tab.moveToNewWindow` Move Tab to New Window | menu bar, keys (arshell, chrome, firefox, project-b), pbshell | yes | `app_test.go`, `video_test.go`, `drive_first_app.py` |
-| `tab.mute` Mute Tab | menu bar, arshell, pbshell | **no** | `video_test.go` |
+| `tab.mute` Mute Tab | menu bar, arshell, pbshell | **no** | `video_test.go`, `pbshell-strip-pins.cjs` |
 | `tab.new` New Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, fxshell, mnshell, pbshell, tmshell, page:welcome | yes | `app_test.go`, `appwindow_test.go`, `menu_test.go`, `no_window_test.go` and 23 more |
 | `tab.next` Select Next Tab | menu bar, keys (arshell, chrome, firefox, project-b), page:welcome | yes | `menu_test.go`, `drive_first_app.py` |
 | `tab.pin` Pin Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, pbshell | yes | `pins_test.go`, `arshell-tabs.cjs`, `arshell.cjs`, `pbshell-pins.cjs` and 1 more |
@@ -99,7 +99,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `tmshell.zoom` Zoom pane | menu bar, keys (arshell, chrome, firefox, project-b), tmshell | **no** | `tmshell.cjs` |
 | `view.fullScreen` Full Screen | menu bar, keys (arshell, chrome, firefox, project-b), fxshell | yes | `app_test.go`, `commands_test.go`, `fxshell.cjs`, `mwshell.cjs` and 1 more |
 | `view.tabsSide` Tabs on Side | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `shellmenu_test.go`, `imports.cjs`, `shell-contract.cjs`, `mnshell.cjs` and 4 more |
-| `view.tabsTop` Tabs on Top | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `suggest_test.go`, `imports.cjs`, `shell-contract.cjs`, `mnshell.cjs` and 7 more |
+| `view.tabsTop` Tabs on Top | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `suggest_test.go`, `imports.cjs`, `shell-contract.cjs`, `mnshell.cjs` and 8 more |
 | `view.zoomIn` Zoom In | menu bar, keys (arshell, chrome, firefox, project-b), fxshell | yes | `fxshell.cjs`, `drive_first_app.py` |
 | `view.zoomOut` Zoom Out | menu bar, keys (arshell, chrome, firefox, project-b), fxshell | yes | `fxshell.cjs`, `drive_first_app.py` |
 | `view.zoomReset` Actual Size | menu bar, keys (arshell, chrome, firefox, project-b), fxshell | yes | `fxshell.cjs`, `drive_first_app.py` |
@@ -113,7 +113,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 
 | Action | Offered in | Real app | Tests |
 |---|---|---|---|
-| `activateTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `shared_storage_test.go`, `thumbs_test.go`, `video_test.go`, `settings.cjs` and 8 more |
+| `activateTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `shared_storage_test.go`, `thumbs_test.go`, `video_test.go`, `settings.cjs` and 9 more |
 | `addKey` | page:settings | **no** | `app_test.go`, `settings_messages_test.go` |
 | `addToGroup` | arshell, mkshell, mwshell, pbshell | yes | `drive_first_app.py` |
 | `allowNotifications` | mkshell, mwshell | **no** | `download_offer_test.go` |
@@ -184,9 +184,9 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `moveGroup` | mkshell, mwshell | **no** | `mwshell-holds.cjs` |
 | `moveTab` | pbshell, tmshell | **no** | `app_test.go`, `lib.cjs`, `shell-contract.cjs`, `pbshell-tabs.cjs` |
 | `moveWorkspace` | page:settings | **no** | `app_test.go` |
-| `navigate` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `blocking_test.go`, `contextmenu_test.go`, `dialogs_test.go` and 34 more |
+| `navigate` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `blocking_test.go`, `contextmenu_test.go`, `dialogs_test.go` and 35 more |
 | `newFolder` | page:bookmarks | **no** | `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs` |
-| `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `focus_test.go`, `fullscreen_test.go`, `pins_test.go` and 29 more |
+| `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `focus_test.go`, `fullscreen_test.go`, `pins_test.go` and 30 more |
 | `newTabsAt` | arshell, mnshell, pbshell | **no** | `app_test.go` |
 | `noticeAction` | mkshell | **no** | `blocking_test.go`, `https_first_test.go`, `report_page_test.go` |
 | `notificationsOffered` | mkshell, mwshell | **no** | `download_offer_test.go` |
