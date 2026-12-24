@@ -3902,11 +3902,20 @@ def talkback_says(do, wait=8):
     return re.findall(r'Speaking fragment text "?(.+?)"?(?: with spans| with speech|, |$)', adb("logcat", "-d", "-v", "raw"), re.M)
 
 
+def finger_rests(at):
+    """A finger resting on the emulator's own touch screen, which TalkBack reads what is under.
+    It shifts a few pixels, as a real one does: Chromium passes over a touch that never moves."""
+    for i in range(8):
+        adb("emu", "event", "mouse", str(at[0] + i % 4 * 4), str(at[1] + i % 3 * 3), "0", "1")
+    adb("emu", "event", "mouse", str(at[0]), str(at[1]), "0", "0")
+
+
 def talkback_questions():
     """With TalkBack on, what opens over the page is heard as it opens, with no swipe, in both
     Mobile shells: a site's question in its own words, the native shell's menu, and the group sheet's. Nothing was
     said once, so nobody who can't see the screen knew they were asked (docs/fragility.md, "A
-    sheet opened in silence"). `input tap` goes round TalkBack, as a finger wouldn't."""
+    sheet opened in silence"), and a finger resting on an answer reads that answer. `input tap`
+    goes round TalkBack, as a finger wouldn't."""
     if "package:com.google.android.marvin.talkback\n" not in adb("shell", "pm", "list", "packages", "com.google.android.marvin.talkback") + "\n":
         print("note: talkback_questions not checked: this emulator has no TalkBack", flush=True)
         return
@@ -3935,6 +3944,13 @@ def talkback_questions():
             heard = talkback_says(lambda: tap(page))
             shot("talkback-question-" + shell)
             check("%s: a site's question is heard as it opens" % name, any("wants to use your camera" in t for t in heard), str(heard))
+            talkback(False)
+            answers = [(a, middle(see_named("shell", a))) for a in ("Block", "Allow this time")]
+            talkback(True)
+            time.sleep(8)
+            for answer, at in answers:
+                heard = talkback_says(lambda: finger_rests(at), 3)
+                check("%s: a finger resting on %s reads it" % (name, answer), any(t.startswith(answer) for t in heard), str(heard))
             talkback(False)
             key(4)
             check("%s: the back key still tells the page no" % name, asked("/said?asks=%s-NotAllowedError" % tag), str(served[-5:]))
@@ -6549,11 +6565,13 @@ def holds():
             key(4)
             until(lambda: named("shell", "New tab in group") is None, 5)
             long_press(middle(see("shell", label=lambda l: (l or "").startswith("Go to "))))
-            check(shell + ": a held favicon in the strip gives its card's menu, closing nothing",
-                  until(lambda: named("shell", "Remove from group")) is not None and find("shell", label="Page A") is not None)
+            check(shell + ": a held favicon in the strip gives its card's menu",
+                  until(lambda: named("shell", "Remove from group")) is not None)
             shot("62-hold-strip-" + shell)
             key(4)
             until(lambda: named("shell", "Remove from group") is None, 5)
+            # Looked for once the menu is gone: what is behind a sheet isn't there for a screen reader.
+            check(shell + ": a held favicon in the strip closes nothing", until(lambda: find("shell", label="Page A"), 5) is not None)
 
             press("Tabs")
             # The group's card: of what is named Group, the largest, as the strip's dot is too.
