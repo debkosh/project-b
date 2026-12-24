@@ -34,6 +34,7 @@ import tempfile
 import threading
 import time
 import urllib.parse
+import urllib.request
 import zipfile
 
 import drive_first_app
@@ -901,6 +902,9 @@ def mark_checks():
         app.close()
 
         mark("_malware")
+        with urllib.request.urlopen(f"{address}/update?" + urllib.parse.urlencode({"x": f"id={TEST_ID}&v=1.0"}), timeout=10) as answer:
+            if b"_malware" not in answer.read():
+                raise RuntimeError("the mock store doesn't say its marks: PB_EXTSTORE is one built before them, so build core/cmd/extstore again")
         app = App(profile, ours)
         app.wait(waiting, 60)
         check("one the store marks as harmful is off, and doesn't ask over the page in front", app.js(dialog) == "", app.js(dialog))
