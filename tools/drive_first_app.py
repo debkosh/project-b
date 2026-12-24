@@ -17,6 +17,7 @@ session (tools/check_full_screen.py, tools/check_clipboard.py). This needs no di
     python3 tools/drive_first_app.py empty      # only the new tab a window opens on, and its last tab
     python3 tools/drive_first_app.py leave      # only closing a tab whose page has unsaved work: Leave site? first
     python3 tools/drive_first_app.py strip      # only more tabs on top than fit: scrolling, clicks and dragging the window
+    python3 tools/drive_first_app.py pins       # only pinned tabs closed, in Standard and Curve, and pins in the strip
     python3 tools/drive_first_app.py move       # only moving a tab between windows
     python3 tools/drive_first_app.py bounds     # only a window's frame, set and read
     python3 tools/drive_first_app.py profiles   # only the start choosing a profile from the list
@@ -218,6 +219,16 @@ class Pages(http.server.BaseHTTPRequestHandler):
             self.send_header("Cross-Origin-Opener-Policy", "same-origin")
             self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
             self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if self.path == "/to-pin":
+            # A page with a title and an icon, for a pin to keep (pin_checks).
+            body = (b'<!doctype html><title>Kept page</title><link rel=icon href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 '
+                    b'viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%228%22 fill=%22%23b3541e%22/%3E%3C/svg%3E"><p>Pin me')
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -2425,6 +2436,84 @@ def tab_strip_checks():
     app.wait(f"{tabs}.scrollLeft>0", 5)
     time.sleep(0.3)
     check("a click on New Tab opens one, whole in view", whole(selected), app.js(f"{tabs}.scrollLeft"))
+    app.close()
+
+
+# The pins with no tab open, in the sidebar or the strip: each one's name, whether its icon is
+# drawn, and its letter.
+CLOSED_PINS = ("[...document.querySelectorAll('[data-pin]:not([role=tab])')].map(e=>{const i=e.querySelector('img'),l=e.querySelector('.letter'),n=e.querySelector('.title, .label');"
+               "return [n?n.innerText.trim():e.title,!!i&&i.naturalWidth>0&&i.src.startsWith('data:image/'),l?l.innerText.trim():'']})")
+
+
+def pin_checks():
+    """Pinned tabs closed: their pins keep the page's title and its icon, one whose page has
+    none having its site's letter, over a restart too, in Standard and in Curve. In Standard
+    with the tabs on top a pin is its icon alone, 36px wide; a click opens its tab, and its
+    menu closes and unpins it."""
+    profile = tempfile.mkdtemp(prefix="pb-profile-")
+    app = App(profile)
+    send = lambda msg: app.js(f"(chrome.send('shell',[{json.dumps(json.dumps(msg))}]),1)")
+    address = PAGES.rstrip("/") + "/to-pin"
+    tab = lambda url=address: next((t for t in tabs_of(app)["tabs"] if t["url"] == url), {})
+    from_box(app, address)
+    comes_true(lambda: tab().get("title") == "Kept page" and tab().get("favicon"))
+    send({"t": "run", "text": "tab.pin"})
+    check("a page with a title and an icon is pinned", bool(comes_true(lambda: tab().get("pin"))), tab())
+    app.cmd("opentab", "", PAGES)
+    plain = comes_true(lambda: tab(PAGES).get("title"))
+    send({"t": "pinTab", "id": tab(PAGES)["id"]})
+    check("and one with no icon", bool(comes_true(lambda: tab(PAGES).get("pin"))) and not tab(PAGES).get("favicon"), tab(PAGES))
+    app.cmd("opentab", "", PAGES + "?other")
+    app.wait(f"{ROWS}===3", 10)
+    for url in (address, PAGES):
+        send({"t": "closeTab", "id": tab(url)["id"]})
+    # The site is 127.0.0.1, so its letter is 1.
+    want = [["Kept page", True, ""], [plain, False, "1"]]
+
+    def kept(name):
+        check(name, bool(comes_true(lambda: app.js(CLOSED_PINS) == want)), app.js(CLOSED_PINS))
+
+    kept("their tabs closed, the pins keep their titles, the icon, and the letter for the one with none")
+    app.cmd("capture", os.path.join(OUT, "pins-closed-standard.png"))
+    click(app, "[aria-label='Tabs on top']")
+    app.wait("!!document.querySelector('.strip')", 5)
+    kept("with the tabs on top too")
+    app.close()
+
+    def use(shell):
+        path = os.path.join(profile, "prefs.json")
+        with open(path) as f:
+            prefs = json.load(f)
+        with open(path, "w") as f:
+            json.dump({**prefs, "shell": shell}, f)
+        return App(profile)
+
+    app = use("arshell")
+    kept("after a restart Curve has them all")
+    app.cmd("capture", os.path.join(OUT, "pins-closed-curve.png"))
+    app.close()
+    app = use("pbshell")
+    app.wait("!!document.querySelector('.strip')", 10)
+    kept("and after another so has Standard's strip")
+    pins = "[...document.querySelectorAll('.strip .tab.pinned')]"
+    sizes = f"{pins}.map(e=>[Math.round(e.getBoundingClientRect().width),e.innerText.trim()])"
+    check("there a pin is its icon or its letter alone, 36px wide", app.js(sizes) == [[36, ""], [36, "1"]], app.js(sizes))
+    app.cmd("capture", os.path.join(OUT, "pins-closed-strip.png"))
+    # The regions reach the window a frame after the shell draws.
+    time.sleep(0.3)
+    click(app, ".strip .tab.pinned")
+    opened = comes_true(lambda: tab().get("pin") and tab().get("title") == "Kept page" and tabs_of(app)["active"] == tab()["id"])
+    check("a click on one opens its tab, the active one, as wide as before", bool(opened) and app.js(sizes)[0] == [36, ""], (tab(), app.js(sizes)))
+    app.cmd("capture", os.path.join(OUT, "pin-open-strip.png"))
+
+    def choose(title):
+        app.js(f"({pins}[0].dispatchEvent(new MouseEvent('contextmenu',{{bubbles:true,cancelable:true,clientX:120,clientY:20}})),1)")
+        app.wait(f"(b=>b&&(b.click(),1))([...document.querySelectorAll('[role=menuitem]')].find(b=>b.textContent.trim().startsWith({json.dumps(title)})))")
+
+    choose("Close Tab")
+    kept("Close Tab in its menu closes the tab and keeps the pin")
+    choose("Unpin")
+    check("Unpin removes it, and leaves the other", bool(comes_true(lambda: app.js(CLOSED_PINS) == want[1:])), app.js(CLOSED_PINS))
     app.close()
 
 
@@ -5817,12 +5906,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, tab_strip_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_question_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_question_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)
