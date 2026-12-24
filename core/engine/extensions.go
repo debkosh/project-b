@@ -17,6 +17,9 @@ type Extension struct {
 	// Permissions and Hosts are the names and host patterns its manifest asks for.
 	Permissions []string `json:"permissions"`
 	Hosts       []string `json:"hosts"`
+	// Sites is every host pattern it reaches: Hosts, and where its scripts run in pages. For
+	// telling the person; what it may ask of the browser goes by Hosts.
+	Sites []string `json:"sites"`
 	// What its toolbar button starts with. Popup and OptionsPage are URLs, or "".
 	HasAction   bool               `json:"hasAction"`
 	ActionTitle string             `json:"actionTitle"`
@@ -40,7 +43,7 @@ type InstallPrompt struct {
 	Name        string   `json:"name"`
 	Version     string   `json:"version"`
 	Icon        string   `json:"icon"`
-	Permissions []string `json:"permissions"` // Names and host patterns, as the manifest has them.
+	Permissions []string `json:"permissions"` // Names, and the host patterns of every site it reaches.
 	Remove      bool     `json:"remove"`
 }
 
