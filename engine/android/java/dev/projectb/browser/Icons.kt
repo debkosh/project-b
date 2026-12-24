@@ -44,6 +44,10 @@ object Icons {
         "download" to "M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14",
         // A site reaching the local network or this device: the web shells' 16-unit glyph at 1.5x.
         "network" to "M12 7.875a2.625 2.625 0 1 0 0-5.25 2.625 2.625 0 0 0 0 5.25zM5.25 21.375a2.625 2.625 0 1 0 0-5.25 2.625 2.625 0 0 0 0 5.25zM18.75 21.375a2.625 2.625 0 1 0 0-5.25 2.625 2.625 0 0 0 0 5.25zM10.83 7.59L6.42 16.41M13.17 7.59l4.41 8.82M7.875 18.75h8.25",
+        // What else a site asks for, the web shells' glyphs at 1.5x too.
+        "camera" to "M4.875 6h9a2.25 2.25 0 0 1 2.25 2.25v7.5a2.25 2.25 0 0 1-2.25 2.25h-9a2.25 2.25 0 0 1-2.25-2.25v-7.5A2.25 2.25 0 0 1 4.875 6zM16.125 10.5L21.375 7.5v9l-5.25-3",
+        "microphone" to "M12 2.625A3.375 3.375 0 0 1 15.375 6v5.25a3.375 3.375 0 0 1-6.75 0V6A3.375 3.375 0 0 1 12 2.625zM5.25 11.25a6.75 6.75 0 0 0 13.5 0M12 18v3.375",
+        "bell" to "M6 17.25V10.5a6 6 0 0 1 12 0v6.75l1.5 1.5H4.5zM9.75 21h4.5",
         "file" to "M7 3.5h6.5L18 8v12.5H7zM13.5 3.5V8H18",
         "pause" to "M9 6.5v11M15 6.5v11",
         // A tab's sound, and none: the web shells' (ui/soundPaths.js) on this box.

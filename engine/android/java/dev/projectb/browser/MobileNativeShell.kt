@@ -108,7 +108,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private var bookmarks = listOf<JSONObject>()
     private var marked: JSONObject? = null
     // The questions sites wait on, Go's permissionPrompts, one a tab at most; and the one
-    // about a page's downloads whose sheet is open, until it is answered.
+    // whose sheet is open, until it is answered.
     private var prompts = listOf<JSONObject>()
     private var asking: JSONObject? = null
     private var find: JSONObject? = null
@@ -965,8 +965,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     // Opens what is over the page, or closes it with "". The back key closes it first.
     private fun open(name: String) {
-        // The downloads question closed with no answer, by the back key, a tap outside or
-        // another sheet: Go hears it was dismissed, so the page's download isn't left waiting.
+        // A site's question closed with no answer, by the back key, a tap outside or another
+        // sheet: Go hears it was dismissed, so the page isn't left waiting.
         if (sheet == "ask" && name != "ask") {
             asking?.let { answerAsk(it, "dismiss") }
             asking = null
@@ -998,20 +998,17 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         draw()
     }
 
-    // A page starting downloads with no click, after its first (docs/video-streams.md): Go
-    // asks, as it asks for a site's camera, with a prompt of kind automatic-downloads on the
-    // page's tab. The active tab's shows as a sheet, "site wants to download several files"
-    // with Block and Allow, as the Mobile shell's does; unanswered, the download never
-    // starts. So does a download of a file the list has already, which Go holds while it asks
-    // (kind download-again, docs/daily-driver.md "Downloaded already"). So does a page
-    // reaching the local network or this device, in Chrome's words (docs/local-network.md):
-    // undrawn, its fetch would wait for ever. A site's other questions aren't drawn by this
-    // shell yet.
+    // A site's question about the active tab, Go's permission prompt, as a sheet with the
+    // Mobile shell's words, choices and order (PermissionSheet.svelte): the camera, the
+    // microphone and notifications (docs/daily-driver.md), a page starting several downloads
+    // (docs/video-streams.md) or reaching the local network or this device
+    // (docs/local-network.md); Android refusing the app what the site is allowed
+    // (docs/media-permissions.md); and a download of a file the list has already ("Downloaded
+    // already"). The page waits for the answer, so one this shell has no words for, on any tab,
+    // is dismissed at once: the page hears no, and nothing is kept for the site.
     private fun ask() {
-        val p = prompts.firstOrNull {
-            it.optLong("tab") == active && it.optString("os").isEmpty() &&
-                (it.optJSONArray("kinds")?.let { k -> (0 until k.length()).any { i -> k.optString(i) in drawnKinds } } ?: false)
-        }
+        prompts.filterNot { drawn(it) }.forEach { answerAsk(it, "dismiss") }
+        val p = prompts.firstOrNull { it.optLong("tab") == active && drawn(it) }
         when {
             p != null && (sheet != "ask" || asking?.optLong("id") != p.optLong("id") || asking?.has("again") != p.has("again")) -> {
                 asking = p
@@ -1024,17 +1021,41 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
     }
 
-    private val drawnKinds = setOf("automatic-downloads", "download-again", "local-network", "loopback-network")
+    // What a site can ask for, by Go's kind, in the order the question says them, with
+    // sdk/sites.js permissionAsk's words. The camera and the microphone are asked for
+    // together, "use your camera and microphone". core/shells' tests hold this list to Go's
+    // kinds and to the web shells' words.
+    private val askKinds = linkedMapOf(
+        "automatic-downloads" to "download several files",
+        "camera" to "camera",
+        "microphone" to "microphone",
+        "notifications" to "show notifications",
+        "local-network" to "access other devices on your local network",
+        "loopback-network" to "access other apps and services on this device",
+    )
 
-    // What the site asks for, as the end of the sheet's question: sdk/sites.js
-    // permissionAsk's words for the kinds this shell draws.
-    private fun askWords(kinds: JSONArray?): String {
-        val k = (0 until (kinds?.length() ?: 0)).map { kinds!!.optString(it) }
-        if ("automatic-downloads" in k) return "download several files"
-        val parts = mutableListOf<String>()
-        if ("local-network" in k) parts += "access other devices on your local network"
-        if ("loopback-network" in k) parts += "access other apps and services on this device"
-        return parts.joinToString(" and ")
+    private fun kindsOf(p: JSONObject): List<String> =
+        p.optJSONArray("kinds")?.let { k -> (0 until k.length()).map { k.optString(it) } } ?: listOf()
+
+    private fun drawn(p: JSONObject) = p.has("again") || kindsOf(p).let { k -> k.isNotEmpty() && k.all { it in askKinds } }
+
+    private fun devices(kinds: List<String>) = listOf("camera", "microphone").filter { it in kinds }.joinToString(" and ")
+
+    // What the site asks for, as the end of the sheet's question.
+    private fun askWords(kinds: List<String>): String {
+        if ("automatic-downloads" in kinds) return askKinds.getValue("automatic-downloads")
+        val use = devices(kinds)
+        val rest = askKinds.filterKeys { it in kinds && it != "camera" && it != "microphone" }.values
+        return ((if (use.isEmpty()) listOf() else listOf("use your $use")) + rest).joinToString(" and ")
+    }
+
+    // The web shells' permissionGlyph.
+    private fun askIcon(kinds: List<String>) = when {
+        "camera" in kinds -> "camera"
+        "microphone" in kinds -> "microphone"
+        "automatic-downloads" in kinds -> "download"
+        "local-network" in kinds || "loopback-network" in kinds -> "network"
+        else -> "bell"
     }
 
     private fun answerAsk(p: JSONObject, choice: String) =
@@ -1044,30 +1065,45 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private fun askSheetView(): View? {
         val p = asking ?: return null
         val again = p.optJSONObject("again")
+        val kinds = kindsOf(p)
+        val host = p.optString("origin").removePrefix("https://")
         val question: String
         val bold: Int
         val choices: List<Pair<String, String>>
         var icon = "download"
+        var line = ""
         if (again != null) {
             val running = again.optBoolean("running")
             question = again.optString("name") + if (running) " is already downloading" else " is already downloaded"
             bold = question.length
             choices = listOf("Download again" to "again", if (running) "Show" to "show" else "Open" to "open")
+        } else if (p.optString("os").isNotEmpty()) {
+            // sdk/sites.js osTitle's and osLine's words, for Android.
+            val alerts = "notifications" in kinds
+            val both = "camera" in kinds && "microphone" in kinds
+            val it = if (both) "them" else "it"
+            question = "Android hasn't let Project B " + if (alerts) "show notifications" else "use your " + devices(kinds)
+            line = if (alerts) "So $host can't show them, though you've allowed it to. Turn them on in Project B's app settings."
+                else "So $host can't use $it, though you've allowed $it. Turn $it on in Project B's app settings."
+            bold = question.length
+            choices = listOf("Not now" to "dismiss", "Open settings" to "settings")
+            icon = askIcon(kinds)
         } else {
-            val host = p.optString("origin").removePrefix("https://")
-            question = "$host wants to " + askWords(p.optJSONArray("kinds"))
+            question = "$host wants to " + askWords(kinds)
             bold = host.length
-            choices = listOf("Block" to "block", "Allow" to "allow")
-            // The web shells' permissionGlyph: the network glyph for a site reaching the
-            // local network or this device.
-            val k = p.optJSONArray("kinds")
-            if (k != null && (0 until k.length()).any { k.optString(it) == "local-network" || k.optString(it) == "loopback-network" }) icon = "network"
+            choices = if (p.optBoolean("once")) listOf("Block" to "block", "Always allow" to "allow", "Allow this time" to "once")
+                else listOf("Block" to "block", "Allow" to "allow")
+            icon = askIcon(kinds)
         }
         val s = Sheet(context, question, palette) { open("") }
-        downloadsAskSheet(s, palette, question, bold, choices, icon) { choice ->
+        questionSheet(s, palette, question, bold, choices, icon, line) { choice ->
             answerAsk(p, choice)
-            asking = null
-            open("")
+            // Android's settings open over the sheet, which stays: Go takes the question away
+            // once Android allows it, or Not now does.
+            if (choice != "settings") {
+                asking = null
+                open("")
+            }
         }
         return s
     }
