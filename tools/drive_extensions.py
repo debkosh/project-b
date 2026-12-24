@@ -924,14 +924,14 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     settings_click(app, ".pbx-heading .text-button")
     settings_wait(app, f"({INSTALLED}).includes('Menus')", 30)
     close_settings(app)
-    rows = "[...document.querySelectorAll('[role=menu] [role^=menuitem]')].map(e=>e.textContent.trim())"
+    rows = "[...document.querySelectorAll('[role=menu] [role^=menuitem]')].map(e=>e.querySelector('.ui-menu-label').textContent)"
 
     def told(want):
         app.wait(f"JSON.parse(document.documentElement.dataset.pbTold||'{{}}').told?.length==={want}", 20, page=True)
         return json.loads(app.js("document.documentElement.dataset.pbTold", page=True))
 
     def choose(title):
-        app.wait(f"(e=>e&&(e.click(),1))([...document.querySelectorAll('[role=menu] [role^=menuitem]')].find(e=>e.textContent.trim()==={json.dumps(title)}))")
+        app.wait(f"(e=>e&&(e.click(),1))([...document.querySelectorAll('[role=menu] [role^=menuitem]')].find(e=>e.querySelector('.ui-menu-label').textContent==={json.dumps(title)}))")
 
     try:
         visit(app, site)
