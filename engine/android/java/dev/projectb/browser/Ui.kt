@@ -198,6 +198,17 @@ open class IconButton(context: Context, var icon: String, name: String) : View(c
 class Sheet(context: Context, name: String, palette: Palette, private val onClose: () -> Unit) : FrameLayout(context) {
     // A question over the sheet (Confirm): it goes with the sheet, which is Cancel.
     fun ask(confirm: View) = addView(confirm, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+
+    /** A sheet that asks something takes no press in its first half second, once it has slid up (Wait). */
+    var wait: Wait? = null
+
+    override fun dispatchTouchEvent(e: MotionEvent) = wait?.touch(e) == true || super.dispatchTouchEvent(e)
+    override fun dispatchKeyEvent(e: KeyEvent) = wait?.key(e) == true || super.dispatchKeyEvent(e)
+    override fun onWindowFocusChanged(on: Boolean) {
+        super.onWindowFocusChanged(on)
+        wait?.windowFocus(on)
+    }
+
     val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
@@ -266,13 +277,18 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        wait?.start()
         if (Motion.ms(context) == 0L) return
         panel.translationY = 10000f
         panel.post {
             ValueAnimator.ofFloat(panel.height.toFloat(), 0f).apply {
                 duration = Motion.ms(context)
                 interpolator = Motion.ease
-                addUpdateListener { panel.translationY = it.animatedValue as Float }
+                addUpdateListener {
+                    panel.translationY = it.animatedValue as Float
+                    // The half second runs from when it has come to rest.
+                    if (it.animatedFraction == 1f) wait?.start()
+                }
                 start()
             }
         }
