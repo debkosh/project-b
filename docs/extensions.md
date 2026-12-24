@@ -362,6 +362,8 @@ The extension checks are part of two of the existing groups, unless `WITHOUT=ext
   no extension UI in it.
 - `shell/e2e/extension-updates.cjs`, in the mock group too: an update that asks for more, in
   every desktop shell and Settings.
+- `tools/linux/headless.sh --extensions`: the same `tools/drive_extensions.py` on the Linux app,
+  in the container.
 - `tools/test.sh app`: `tools/drive_extensions.py`, 54 checks on the real app
   (`PB_BIN`, or `build/pb/project_b`), in new profiles, and
   one with the Extensions flag turned off, where no button shows, the store's page has no store API, and the Flags
