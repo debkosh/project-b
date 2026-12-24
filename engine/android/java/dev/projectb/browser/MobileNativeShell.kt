@@ -1235,6 +1235,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private inner class SwitcherActions : Switcher.Actions {
         override fun pick(id: Long) = this@MobileNativeShell.pick(id)
         override fun closeTab(id: Long) = closeTabs(listOf(id))
+        override fun mute(tab: JSONObject) = this@MobileNativeShell.mute(tab)
         override fun view(v: String) = send(JSONObject().put("t", "setPref").put("name", "switcherView").put("value", v))
         override fun card(id: Long) {
             cardTab = id
@@ -1296,13 +1297,17 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         return s
     }
 
-    // A card's menu: Add to group, Remove from group while it is in one, and Close.
+    private fun mute(tab: JSONObject) =
+        send(JSONObject().put("t", "muteTab").put("id", tab.getLong("id")).put("on", !tab.optBoolean("muted")))
+
+    // A card's menu: Mute Tab while it plays, Add to group, Remove from group while it is in one, and Close.
     private fun cardSheet(): View? {
         val tab = tabs.firstOrNull { it.getLong("id") == cardTab } ?: return null
         val own = groups.firstOrNull { Switcher.inGroup(it, cardTab) }
         val same = groups.filter { it !== own && (Switcher.memberTabs(it, tabs).firstOrNull()?.optString("workspace") ?: "") == tab.optString("workspace") }
         val s = Sheet(context, "Tab", palette) { open("") }
         cardMenu(s, palette, tab, own != null, same,
+            mute = { mute(tab); open("") },
             add = { send(JSONObject().put("t", "addToGroup").put("id", cardTab).put("group", it)); back(cardFrom) },
             // A group is what was asked for, not a page to go to: no keyboard.
             newGroup = { newTab(cardTab, false) },

@@ -40,6 +40,8 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         fun pick(id: Long)
         fun closeTab(id: Long)
         fun card(id: Long)
+        /** A tab's sound mark: muted, or unmuted, whichever it isn't. */
+        fun mute(tab: JSONObject)
         fun group(id: String)
         fun closeGroup(id: String)
         fun workspace(id: String)
@@ -288,6 +290,7 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         c.addView(topRow(palette, name, "Close $name") { on.closeTab(id) }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
         val b = body(palette)
         b.addView(FaviconView(context, palette, 32f).apply { set(tab) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        if (soundOf(tab).isNotEmpty()) b.addView(SoundButton(context, palette, tab, true) { on.mute(tab) }, LayoutParams(dp(48), dp(48), Gravity.BOTTOM or Gravity.END))
         c.addView(b, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8); marginEnd = dp(8) })
         c.addView(host(palette, tab.optString("url").let { if (it.isEmpty()) "New tab" else hostOf(it) }), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(28)))
         // A tab, to a screen reader and the driver: its label, selected while active.
@@ -344,7 +347,9 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
         r.addView(FaviconView(context, palette, 24f).apply { set(tab) }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(10) })
         r.addView(label(context, 14f, palette.text).apply { text = name }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         val url = tab.optString("url")
-        if (url.isNotEmpty()) r.addView(label(context, 12f, palette.muted).apply { text = hostOf(url); maxWidth = dp(160) },
+        // Its sound mark takes its address's place, as the web list's does.
+        if (soundOf(tab).isNotEmpty()) r.addView(SoundButton(context, palette, tab, false) { on.mute(tab) }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        else if (url.isNotEmpty()) r.addView(label(context, 12f, palette.muted).apply { text = hostOf(url); maxWidth = dp(160) },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
         r.addView(IconButton(context, "close", "Close $name").apply {
             ink = palette.icon; press = palette.press; iconSize = 16f
@@ -404,7 +409,7 @@ class Switcher(context: Context, private val on: Actions) : FrameLayout(context)
             val line = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             for (k in 0 until 2) {
                 val tab = members.getOrNull(r * 2 + k)
-                val cell = FaviconView(context, palette, 28f)
+                val cell = FaviconView(context, palette, 28f).apply { badge = palette.surface }
                 if (tab != null) {
                     cell.set(tab)
                 } else {

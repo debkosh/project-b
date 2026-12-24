@@ -57,7 +57,8 @@ same day.
   own bar it comes before the split buttons, so they don't move when sound starts.
 - **Phone:** a round button at the bottom right of the card's picture, 32px in a 48px press area,
   named "Mute" or "Unmute" and the tab's title. In the list it takes the address's place; in the
-  group's strip and on a group's card it is a badge. The card's menu has Mute Tab too.
+  group's strip and on a group's card it is a badge. The card's menu has Mute Tab too. Native
+  Mobile draws the same (`SoundButton` and `FaviconView`'s badge in `Ui.kt`).
 - **The window:** play or pause in the middle, on a disc with a thin white ring so it shows over
   a dark video; close top left, Back to Tab top right, mute bottom right, a line to drag along
   the bottom, none for a live stream. Every button has a tip, the same words as its accessible
