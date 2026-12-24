@@ -1414,6 +1414,9 @@ def click_store_button(app, kind):
 
 # Our test extension can't have the store's signature, which only the store makes.
 UNSIGNED = ["--pb-unsigned-store"]
+# The parts that install our test extension from the mock store. An official build ignores that
+# switch, so they can't run there.
+NEED_UNSIGNED = [extension_checks, import_checks, workspace_checks, internal_checks, update_checks, mark_checks]
 
 
 def store_switches(address):
@@ -1455,6 +1458,12 @@ if __name__ == "__main__":
     try:
         # One part by name, such as "fonts_ninja", or all of them.
         parts = [extension_checks, import_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
-        run_parts([p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])])
+        parts = [p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])]
+        app = App(new_profile())
+        official = app.cmd("official") == "1"
+        app.close()
+        not_run = [p for p in parts if official and p in NEED_UNSIGNED]
+        run_parts([p for p in parts if p not in not_run], [p.__name__.removesuffix("_checks") for p in not_run],
+                  "which need a build that isn't official: the test extension has no store signature")
     finally:
         store.terminate()
