@@ -75,6 +75,7 @@
 #include "extensions/common/manifest_handlers/options_page_info.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/switches.h"
+#include "extensions/common/url_pattern_set.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
@@ -222,6 +223,14 @@ void AppendStrings(const extensions::Extension* extension,
     if (value.is_string()) {
       out->Append(value.GetString());
     }
+  }
+}
+
+// Every site it reaches: those it names, and those its scripts run in.
+void AppendSites(const extensions::Extension* extension, base::ListValue* out) {
+  for (const URLPattern& site :
+       extension->permissions_data()->active_permissions().effective_hosts()) {
+    out->Append(site.GetAsString());
   }
 }
 
@@ -545,7 +554,7 @@ void Extensions::AskToInstall(
   details.Set("version", extension->VersionString());
   base::ListValue permissions;
   AppendStrings(extension, "permissions", &permissions);
-  AppendStrings(extension, "host_permissions", &permissions);
+  AppendSites(extension, &permissions);
   details.Set("permissions", std::move(permissions));
 
   if (!icon.empty()) {
@@ -637,6 +646,9 @@ std::string Extensions::List() {
     base::ListValue hosts;
     AppendStrings(extension.get(), "host_permissions", &hosts);
     e.Set("hosts", std::move(hosts));
+    base::ListValue sites;
+    AppendSites(extension.get(), &sites);
+    e.Set("sites", std::move(sites));
     if (const extensions::ActionInfo* action =
             extensions::ActionInfo::GetExtensionActionInfo(extension.get())) {
       e.Set("hasAction", true);

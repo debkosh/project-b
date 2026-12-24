@@ -210,7 +210,8 @@ An extension is installed from a store's own page, as in Chrome. The page calls
 
 1. "Add to Chrome" on the page calls `beginInstallWithManifest3` with the extension's id,
    manifest and icon. `//extensions` asks its embedder to show a prompt. Ours goes to Go, and
-   the shell shows it over the page, with the manifest's permission names as written.
+   the shell shows it over the page, with the manifest's permission names as written,
+   and every site it reaches: those it names and those its scripts run in.
 2. On yes the page calls `completeInstall`. `//extensions`' `WebstoreInstaller` downloads the
    package and hands it to `CrxInstaller`, which unpacks it in a sandboxed process, records it
    and loads it. The registry tells Go, which tells the shell.
