@@ -270,7 +270,8 @@ What lies over what, in every shell:
 2. **The shell's bars** lie over the page's area.
 3. **The shell's menus, panels and bubbles** (the ☰ menu, the site panel, the bookmark and
    password panels, the downloads bubble, right-click menus) lie over everything, wherever
-   in the shell they are drawn.
+   in the shell they are drawn. A z-index inside a bar or a list stays in it: that list is a
+   layer of its own too (Curve's `.list`, whose New Tab lies over the tabs scrolling behind it).
 
 Inside the page's area, the corner bubbles (the update bubble, the last run's crash) lie over
 the page's notice. A z-index only orders things within its own layer, so a new overlay of the

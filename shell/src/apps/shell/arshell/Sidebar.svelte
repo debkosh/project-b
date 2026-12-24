@@ -381,7 +381,9 @@
     box-shadow: 0 0 0 1px var(--g-line);
   }
 
+  /* A layer of its own, so New Tab's z-index is over the tabs only, not over the menus. */
   .list {
+    isolation: isolate;
     flex: 1;
     min-height: 0;
     display: flex;

@@ -23,9 +23,10 @@ The seams:
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
   back has to close what is open before it leaves. The menu under the crash
-  page, the back key out of Settings, a download bar lost under the keyboard. And what a
-  tap and a hold do needs one rule across the shell, not one per control. Four so far: the
-  three above, and phone taps and holds that did nothing or the wrong thing.
+  page, the back key out of Settings, a download bar lost under the keyboard, Curve's menus
+  under its New Tab. And what a tap and a hold do needs one rule across the shell, not one per
+  control. Five so far: the four above, and phone taps and holds that did nothing or the wrong
+  thing.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
   types. Seventeen so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
@@ -2541,3 +2542,19 @@ the item's partition list before and after the update.
 - **Guard:** rule 37 of what every shell does, checked by shell-contract.cjs in every desktop
   shell with 24 tabs in a small window, on the side and on top; `pbshell-tabs.cjs` for folded
   groups, the sidebar shown again, and the strip's New Tab and drag space.
+
+## Curve's menus under its New Tab, 2026-12-24
+
+- **Seen:** in a test of a branch, on Curve: a right-click on a pinned tab opened its menu across
+  New Tab, and the item there couldn't be clicked. It was on main and in the Mac's Dev
+  0.3.18-dev.202612232016 too.
+- **Cause:** New Tab stays at the top of the list as the tabs scroll behind it, with a z-index to
+  lie over them. The list was no layer of its own, so that z-index counted in the whole shell,
+  where Curve's menus, their cover, the command bar and the dialogs have none: New Tab was drawn
+  over them and took their presses.
+- **Seam:** shell layers, as with the menu under the crash page.
+- **Fix:** the list is a layer of its own (`isolation: isolate`).
+- **Missed:** the change's tests asked that New Tab lies over the tabs and takes a press, never
+  that anything lies over New Tab; the design guide's rule on layers was not checked against it.
+- **Guard:** arshell-tabs.cjs opens a pinned tab's menu, a tab's and the Space's across New Tab
+  and clicks the item there; a press on New Tab beside a menu only closes it.
