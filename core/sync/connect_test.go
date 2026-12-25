@@ -189,7 +189,7 @@ func TestTheServerHoldsNothingReadable(t *testing.T) {
 	for range 4 {
 		a.history.AddVisit("https://secret.example/path", "A secret title")
 	}
-	a.history.AddTypedVisit("https://typed.example/", "Typed")
+	a.history.AddTypedVisit("https://typed.example/", "A typed title")
 	a.main(func() { a.bookmarks.Add("A secret bookmark", "https://bookmarked.example/") })
 	a.settle()
 	if err := a.connect(s.bearer(), "tok", "pass phrase"); err != nil {
@@ -199,10 +199,8 @@ func TestTheServerHoldsNothingReadable(t *testing.T) {
 	for _, it := range s.items("tok") {
 		counts[it.Collection]++
 		raw, _ := json.Marshal(it)
-		for _, secret := range []string{"secret", "Typed", "typed.example", "bookmarked"} {
-			if strings.Contains(string(raw), secret) {
-				t.Fatalf("the server can read %q: %s", secret, raw)
-			}
+		if found := readable(it, "secret.example", "A secret title", "A typed title", "typed.example", "A secret bookmark", "bookmarked.example"); found != "" {
+			t.Fatalf("the server can read %s", found)
 		}
 		if it.Collection != synckosh.LibraryCollection && len(it.Public) != 0 {
 			t.Fatalf("a public part: %s", raw)
