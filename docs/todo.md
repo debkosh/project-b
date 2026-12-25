@@ -279,6 +279,12 @@ How they work is in [site-features.md](site-features.md).
 - A phone's Copy Image and Share Image send a PNG made from the image as decoded, not the page's
   own file: a GIF loses its animation and a JPEG grows. Chrome sends the original bytes, which needs
   the renderer to hand them over (Chrome's `RequestImageForContextNode`), which content lacks.
+- **The web's file and folder pickers** are off ([daily-driver.md](daily-driver.md#file-upload)).
+  Before they come back they need a design agreed with the owner, and all of it built: our own
+  question for reading and for writing, in every shell; a rule for which folders a site is never
+  given; the answers shown in the site panel, to be taken back there, and how long they last; a
+  save that keeps the file whole whatever happens on the way; and a real-app test of each on the
+  Mac, Linux and Android.
 - Sparks' editor is a plain text area, without highlighting; no sync, no enterprise lists.
 - The translation catalogue is fetched as two files, `catalog.json` and `catalog.json.sig`
   (`core/translate/manager.go`), with no retry. GitHub can serve a new one with an old one for

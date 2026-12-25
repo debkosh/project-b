@@ -424,7 +424,8 @@ Cancelling, or a refusal, answers the page with nothing, as a cancelled panel do
 `showDirectoryPicker()` are missing on every platform (row `fs-access` of
 [web-features.md](web-features.md)'s registry), so a site falls back to the ordinary upload box,
 and saves as a download. What people lose: a web editor that works in a folder of theirs in
-place, as VS Code on the web does, can't open one; it says so and opens single files.
+place, as VS Code on the web does, can't open one; it says so and opens single files. What has
+to be there first is in [todo.md](todo.md#site-features-the-site-panel-links-to-other-sites-the-ad-blocker-sparks).
 A site's own private files (`navigator.storage.getDirectory()`) are not affected.
 
 **Android.** The phone's own picker already opens through content, without Go. Bringing it
