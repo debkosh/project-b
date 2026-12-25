@@ -29,6 +29,7 @@ class ComputerSheet(context: Context, private val palette: Palette, private val 
 
     init {
         sheet.setOnClickListener {}
+        sheet.above = Over.SHEETS
         addView(sheet, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 

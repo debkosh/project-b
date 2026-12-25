@@ -1,5 +1,6 @@
 <script>
   import { answerDialog, answerPasskey, dialogFor, focusPage, send, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { OVER_SHEETS } from '@/ui/top.js';
   import { over } from './over.js';
 
   // A page's alert, confirm, prompt, leave-page question or sign-in (docs/daily-driver.md),
@@ -52,7 +53,7 @@
 {#if dialog}
   <div class="scrim" use:shell>
     {#key dialog.id}
-      <div class="card" use:over role="alertdialog" aria-modal="true" aria-label={dialog.title}>
+      <div class="card" use:over={OVER_SHEETS} role="alertdialog" aria-modal="true" aria-label={dialog.title}>
         <h2>{dialog.title}</h2>
         <div class="body">
         {#if dialog.message}

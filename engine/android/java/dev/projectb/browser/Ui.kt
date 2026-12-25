@@ -207,28 +207,45 @@ open class IconButton(context: Context, var icon: String, name: String) : View(c
  * nothing tells TalkBack that one opened, and it stayed on the page behind, silent. While one is
  * up, all that isn't in the topmost can't be reached. As one opens, TalkBack goes to its title,
  * or says its name and goes to its first control where it draws none, and once the last closes,
- * back to where it was, or to what it finds where that is gone.
+ * back to where it was, or to what it finds where that is gone. The topmost is the one drawn on
+ * top, as the web shells' (ui/top.js): one that opens under another waits until it is its turn.
  */
 class Over private constructor() {
-    private val up = ArrayList<View>()
+    private class Entry(val v: View, val above: Int, val title: () -> View?, val turn: () -> Unit) { var had = false }
+
+    // Those up, the topmost last.
+    private val up = ArrayList<Entry>()
     // What is out of reach, and what each was before.
     private val hid = LinkedHashMap<View, Int>()
     private var from: View? = null
 
-    /** v is up from now on, and title gives where in it the reader goes. */
-    fun opened(v: View, title: () -> View?) {
+    /**
+     * v is up from now on, drawn as far up as above says, and title gives where in it the reader
+     * goes. turn runs once, as v is first the topmost: at once, or when what lies over it closes.
+     */
+    fun opened(v: View, above: Int = 0, turn: () -> Unit = {}, title: () -> View?) {
         if (up.isEmpty() && from == null && reads(v)) from = focused(v.rootView)
-        up.add(v)
+        up.add(up.indexOfLast { it.above <= above } + 1, Entry(v, above, title, turn))
         reach()
         // Once it has slid in: a view still under the window's foot can't be gone to.
-        if (reads(v)) v.postDelayed({ if (up.lastOrNull() === v) title()?.let { go(it) } }, Motion.ms(v.context) + 100)
+        heard(Motion.ms(v.context) + 100)
+    }
+
+    // The topmost has its turn, if it hasn't had it.
+    private fun heard(after: Long) {
+        val top = up.lastOrNull() ?: return
+        if (top.had) return
+        top.had = true
+        top.turn()
+        if (reads(top.v)) top.v.postDelayed({ if (up.lastOrNull() === top) top.title()?.let { go(it) } }, after)
     }
 
     fun closed(v: View) {
-        up.remove(v)
+        up.removeAll { it.v === v }
         reach()
         // In a moment, as another sheet often opens in this one's place.
         v.rootView.post {
+            heard(0)
             if (up.isEmpty()) {
                 from?.let { if (it.isAttachedToWindow && it.isShown) go(it) }
                 from = null
@@ -239,7 +256,7 @@ class Over private constructor() {
     private fun reach() {
         for ((v, was) in hid) v.importantForAccessibility = was
         hid.clear()
-        var at = up.lastOrNull() ?: return
+        var at = up.lastOrNull()?.v ?: return
         while (true) {
             val parent = at.parent as? ViewGroup ?: return
             for (i in 0 until parent.childCount) {
@@ -263,6 +280,10 @@ class Over private constructor() {
     }
 
     companion object {
+        /** A page's dialog, or a computer's request, over every sheet; and the shell's own question, over that. */
+        const val SHEETS = 1
+        const val ALL = 2
+
         private val windows = java.util.WeakHashMap<View, Over>()
 
         /** The window's that v is in. */
@@ -310,6 +331,8 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
     /** What draws the sheet's title, where one does: a screen reader goes to it, not told the name. */
     var title: View? = null
     private val sheetName = name
+    /** How far up it is drawn, among what is open (Over). */
+    var above = 0
     private var over: Over? = null
 
     init {
@@ -388,7 +411,7 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
         super.onAttachedToWindow()
         wait?.start()
         if (title == null) panel.accessibilityPaneTitle = sheetName
-        over = Over.of(this).also { it.opened(this) { title ?: firstControl(content) } }
+        over = Over.of(this).also { it.opened(this, above) { title ?: firstControl(content) } }
         if (Motion.ms(context) == 0L) return
         panel.translationY = 10000f
         panel.post {

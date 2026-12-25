@@ -4,6 +4,7 @@
   import Favicon from './Favicon.svelte';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
+  import { OVER_ALL } from '@/ui/top.js';
   import { over } from './over.js';
   import { paint, swatches } from '@/ui/hues.js';
   import { groupLabel } from './groups.js';
@@ -136,7 +137,7 @@
 {/if}
 
 {#if asking}
-  <dialog use:over aria-label="Close group" oncancel={(e) => { e.preventDefault(); asking = false; }}>
+  <dialog use:over={OVER_ALL} aria-label="Close group" oncancel={(e) => { e.preventDefault(); asking = false; }}>
     <h2>Close {tabs.length} tabs?</h2>
     <div class="ask">
       <button class="text-button" onclick={() => (asking = false)}>Cancel</button>
