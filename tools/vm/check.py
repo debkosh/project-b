@@ -2490,6 +2490,7 @@ JSON.stringify(said);
 """ % BUNDLE_ID
 
 
+UNIVERSAL_ACCESS = "/Users/admin/Library/Preferences/com.apple.universalaccess.plist"
 # Presses Use VoiceOver in the welcome, if it is there, and says so.
 USE_VOICEOVER = """
 tell application "System Events"
@@ -2529,6 +2530,12 @@ def voiceover_checks():
         elif not on and running():
             guest("/usr/bin/pkill", "-x", "VoiceOver")
             guest(*setting, "false")
+            # macOS writes a setting to its file seconds after it is set, and the file to the
+            # disk later still. A VM stopped before that has VoiceOver on again at its next
+            # start, for whoever comes then.
+            saved = until(lambda: guest("/usr/bin/plutil", "-extract", "voiceOverOnOffKey", "raw", UNIVERSAL_ACCESS), lambda v: v.strip() in ("false", "0"), 30)
+            guest("/bin/sync")
+            check("VoiceOver is off for the VM's next start too", saved.strip() in ("false", "0"), saved)
         return until(running, lambda now: now == on, 20) == on
 
     def found(wanted):
