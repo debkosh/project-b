@@ -19,6 +19,9 @@ const password = ref('');
 const field = ref(null);
 const ok = ref(null);
 const card = ref(null);
+// The message describes the control the keyboard goes to, as VoiceOver reads that one and not
+// the words above it; a prompt's field has them for its name.
+const wordsId = computed(() => (dialog.value?.message ? `pb-dialog-words-${dialog.value.id}` : undefined));
 let pop = null;
 
 watch(
@@ -69,7 +72,7 @@ function answer(yes) {
     <PasskeyCard v-if="dialog.kind === 'passkey'" :key="`${dialog.id}:${dialog.passkey.seq}`" :dialog="dialog" />
     <div v-else :key="dialog.id" ref="card" class="ui-dialog card" role="alertdialog" aria-modal="true" :aria-label="dialog.title" @keydown.tab="trap">
       <h2 class="ui-dialog-title">{{ dialog.title }}</h2>
-      <p v-if="dialog.message" class="words">
+      <p v-if="dialog.message" :id="wordsId" class="words">
         <template v-if="hostAt >= 0">{{ dialog.message.slice(0, hostAt) }}<b>{{ dialog.host }}</b>{{ dialog.message.slice(hostAt + dialog.host.length) }}</template>
         <template v-else>{{ dialog.message }}</template>
       </p>
@@ -87,7 +90,7 @@ function answer(yes) {
         <p v-if="dialog.realm" class="realm">The site says: “{{ dialog.realm }}”</p>
         <div class="group">
           <label for="pb-sign-in-user">Username</label>
-          <input id="pb-sign-in-user" ref="field" v-model="text" class="text-field" type="text" autocomplete="username" spellcheck="false" @keydown.enter.prevent="answer(true)" />
+          <input id="pb-sign-in-user" ref="field" v-model="text" class="text-field" type="text" autocomplete="username" spellcheck="false" :aria-describedby="wordsId" @keydown.enter.prevent="answer(true)" />
         </div>
         <div class="group">
           <label for="pb-sign-in-password">Password</label>
@@ -97,7 +100,7 @@ function answer(yes) {
       </template>
       <div class="ui-dialog-buttons">
         <button v-if="dialog.cancel" type="button" class="text-button" @click="answer(false)">{{ dialog.cancel }}</button>
-        <button ref="ok" type="button" class="text-button primary" @click="answer(true)">{{ dialog.ok }}</button>
+        <button ref="ok" type="button" class="text-button primary" :aria-describedby="dialog.kind === 'prompt' ? undefined : wordsId" @click="answer(true)">{{ dialog.ok }}</button>
       </div>
     </div>
   </div>

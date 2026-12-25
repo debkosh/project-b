@@ -256,7 +256,8 @@ there to find; off again, what it needed is dropped; and the app started with it
 the start. It is turned on by macOS's own starter, as Cmd+F5 is dropped in a VM where it is
 off, and its welcome is answered. Whether Chromium keeps anything is asked of the app's driver
 (`stats`, "accessibility") before the window is read, as reading it is itself an ask Chromium
-answers. What VoiceOver says is not heard. It is part of a whole run, and alone it is
+answers. What VoiceOver says of a page's alert and confirm is read from the caption it draws,
+by macOS's own text recognition (`tools/vm/words.swift`); the sound is not heard. It is part of a whole run, and alone it is
 
     tools/vm/run.sh <DMG path or URL> voiceover
 
