@@ -21,6 +21,8 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.util.Base64
 import android.view.Gravity
@@ -426,9 +428,20 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
 
     private fun row() = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private fun toggle(s: Switch, name: String, turned: (Boolean) -> Unit) {
-        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-        s.thumbTintList = android.content.res.ColorStateList(states, intArrayOf(palette.accentFill, palette.muted))
-        s.trackTintList = android.content.res.ColorStateList(states, intArrayOf(palette.accentSoft, palette.line))
+        // The design system's switch, 36 by 20 with a 12 dot (design.css .switch), at half when it is off for good.
+        fun drawn(shape: (Boolean) -> Drawable) = StateListDrawable().apply {
+            for (on in listOf(true, false)) for (enabled in listOf(true, false)) {
+                val state = { attr: Int, set: Boolean -> if (set) attr else -attr }
+                addState(intArrayOf(state(android.R.attr.state_checked, on), state(android.R.attr.state_enabled, enabled)), shape(on).apply { alpha = if (enabled) 255 else 128 })
+            }
+        }
+        s.trackDrawable = drawn { on ->
+            rounded(if (on) palette.accentFill else Color.TRANSPARENT, s.dpf(10), if (on) palette.accentFill else palette.muted, s.dp(1)).apply { setSize(s.dp(36), s.dp(20)) }
+        }
+        s.thumbDrawable = drawn { on ->
+            InsetDrawable(rounded(if (on) palette.onAccent else palette.muted, s.dpf(6)).apply { setSize(s.dp(12), s.dp(12)) }, s.dp(3), s.dp(4), s.dp(3), s.dp(4))
+        }
+        s.switchMinWidth = s.dp(36)
         s.text = name
         s.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f)
         s.setTextColor(palette.text)

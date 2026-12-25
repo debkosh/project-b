@@ -8801,6 +8801,10 @@ def new_tab_background():
             check(shell + ": on, they drift", until(lambda: sum(far(p, q) > 6 for p, q in zip(low(), off)) >= 2, 10) is not None)
             shot("77-background-moving-" + shell)
             check(shell + ": and the switch is on", turned(True))
+            # The track's far end, which the dot has left: 36dp wide, 16dp from the sheet's edge.
+            dp = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+            track, beside = pixels_at([int(size[0]) - int(46 * dp), int(size[0]) - int(64 * dp)], middle(named("shell", "Movement"))[1])
+            check(shell + ": its track is filled, plain to see on the sheet", far(track, beside) > 150, "%s on %s" % (track, beside))
             tap(middle(still(lambda: named("shell", "Movement"))))
             check(shell + ": off again, the picture is as it was", turned(False) and until(lambda: all(far(p, q) <= 3 for p, q in zip(low(), off)), 10) is not None)
             # On again, a new tab plays it; not in Battery Saver, nor with animations removed.
