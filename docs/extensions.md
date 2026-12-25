@@ -634,12 +634,15 @@ Left as they are:
 - **Extension pages in tabs** (an options page, `chrome-extension://…` typed in the bar) load,
   but the URL gate treats them as any page.
 - **Which of the most used extensions work** was tried on 2026-12-25, thirteen of them from the
-  store in the real app, and the same in Chrome for Testing. uBlock Origin Lite, AdBlock, Adblock
-  Plus, Dark Reader, React Developer Tools, Vimium, Tampermonkey (once Allow user scripts is on),
-  Google Translate and Grammarly do their work. 1Password's background doesn't start, for want of
-  `notifications`, and it needs `nativeMessaging` too; the app says that it doesn't fully work.
-  Not judged: Bitwarden and LastPass, whose filling needs an account, and SponsorBlock, as the
-  video didn't play on the test Mac in either browser. None ended the app.
+  store in the real app, and the same in Chrome for Testing. None ended the app.
+  - Do their work: uBlock Origin Lite, AdBlock, Adblock Plus, Vimium, Google Translate, SponsorBlock,
+    Dark Reader, and Tampermonkey once Allow user scripts is on.
+  - Grammarly shows itself where you type; its corrections weren't tried.
+  - React Developer Tools finds React in a page, but its panel has nowhere to show, as there is no
+    developer tools window.
+  - 1Password's background doesn't start, for want of `notifications`, and it needs
+    `nativeMessaging` too; the app says that it doesn't fully work.
+  - Bitwarden's and LastPass's filling needs an account, so it isn't judged.
 - **What the first launch after a link costs.** Twice, the first start of a freshly linked
   extensions build printed nothing for a minute, and the next start was normal. Not looked into.
 - **The store** is decided: it is a website, the Chrome Web Store by default, and the mock
