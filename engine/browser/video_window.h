@@ -1,6 +1,7 @@
 #ifndef PROJECT_B_ENGINE_BROWSER_VIDEO_WINDOW_H_
 #define PROJECT_B_ENGINE_BROWSER_VIDEO_WINDOW_H_
 
+#include <cstdint>
 #include <memory>
 
 namespace content {
@@ -15,6 +16,12 @@ namespace project_b {
 // controller, which outlives it.
 std::unique_ptr<content::VideoOverlayWindow> CreateVideoWindow(
     content::VideoPictureInPictureWindowController* controller);
+
+// A phone's (video_window_android.cc). SetLeaveVideo names the tab whose video floats if the
+// person leaves the app now, 0 for none; AppLeft is while they have, with its video floating or
+// on its way.
+void SetLeaveVideo(int64_t tab);
+bool AppLeft();
 
 // Whether the pointer is over a floating video, with nothing over it there.
 bool PointerOverVideoWindow();

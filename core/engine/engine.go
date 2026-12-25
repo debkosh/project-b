@@ -267,6 +267,10 @@ type Engine interface {
 	// when it does. Nothing when the page has no one video that can, or on an engine with no
 	// such window.
 	SetVideoFloating(tab TabID, on bool)
+	// SetLeaveVideo names the tab whose video floats if the person leaves the app now, or 0
+	// for none (docs/popout-video.md, "Leaving the app"). Android asks before the app has
+	// gone, so it is told ahead. A phone's engine only; nothing elsewhere.
+	SetLeaveVideo(tab TabID)
 	// ResolveHost looks host up for the app's tunnel, as a load of it would, with the
 	// Secure DNS SetSecureDNS last set: in Secure mode never the system's resolver.
 	// HostResolved follows with id.

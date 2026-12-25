@@ -606,6 +606,30 @@ final class BrowserWindow extends FrameLayout {
     }
 
     /**
+     * Draws the app's surface, still at its own size, into the first width by height of the
+     * window: a surface past the edge of Android's small window shows there on Android 10, over
+     * the shadow it leaves room for. 0 by 0 is as it was.
+     */
+    void shrinkSurface(int width, int height) {
+        if (width <= 0) {
+            surface.getHolder().setSizeFromLayout();
+            surface.setLayoutParams(matchParent());
+            return;
+        }
+        surface.getHolder().setFixedSize(getWidth(), getHeight());
+        surface.setLayoutParams(new FrameLayout.LayoutParams(width, height));
+    }
+
+    /** Where the pages are in the window. */
+    Rect pagePlace() {
+        return new Rect(
+                pageParams.leftMargin,
+                pageParams.topMargin,
+                getWidth() - pageParams.rightMargin,
+                getHeight() - pageParams.bottomMargin);
+    }
+
+    /**
      * The frame colour, light and dark, our greys or an installed app's colour: the one for
      * the theme shows in the status bar and wherever a camera cutout keeps the window away. Our
      * pages' background, light and dark: the one for the theme shows where nothing draws, so a

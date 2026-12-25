@@ -165,6 +165,8 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
   // for that, once a site is allowed (docs/location.md).
   device::GeolocationSystemPermissionManager* GetGeolocationSystemPermissionManager()
       override;
+#endif
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
   // The window a tab's video floats in.
   std::unique_ptr<content::VideoOverlayWindow> CreateWindowForVideoPictureInPicture(
       content::VideoPictureInPictureWindowController* controller) override;

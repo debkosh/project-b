@@ -18,4 +18,8 @@ ff "${a[@]}" -c:a libmp3lame -b:a 32k mp3.mp3
 ff "${a[@]}" -c:a libopus -b:a 24k opus.webm
 ff "${a[@]}" -c:a libvorbis -q:a 0 vorbis.ogg
 ff "${a[@]}" -ar 16000 -c:a flac flac.flac
-ls -l h264.mp4 vp8.webm vp9.webm av1.mp4 aac.m4a mp3.mp3 opus.webm vorbis.ogg flac.flac
+# The one with both, long enough to float: Chromium floats nothing of five seconds or less
+# (drive_android.py's video_as_the_app_is_left).
+ff -f lavfi -i testsrc=size=320x180:rate=10:duration=8 -f lavfi -i sine=frequency=440:sample_rate=48000:duration=8 \
+  -pix_fmt yuv420p -c:v libvpx -b:v 48k -ac 1 -c:a libopus -b:a 16k film.webm
+ls -l film.webm h264.mp4 vp8.webm vp9.webm av1.mp4 aac.m4a mp3.mp3 opus.webm vorbis.ogg flac.flac

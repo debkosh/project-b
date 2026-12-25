@@ -455,7 +455,7 @@ ContentBrowserClient::GetWebAuthenticationRequestDelegate(
 }
 #endif
 
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
 std::unique_ptr<content::VideoOverlayWindow>
 ContentBrowserClient::CreateWindowForVideoPictureInPicture(
     content::VideoPictureInPictureWindowController* controller) {

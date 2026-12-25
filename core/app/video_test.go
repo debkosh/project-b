@@ -211,6 +211,52 @@ func TestWhatDoesNotFloat(t *testing.T) {
 	}
 }
 
+func (r *rig) leaves(t *testing.T, when string, want engine.TabID) {
+	t.Helper()
+	var got engine.TabID
+	r.e.Post(func() { got = r.e.LeaveVideo() })
+	r.e.Settle()
+	if got != want {
+		t.Fatalf("%s: leaving the app floats tab %d, want %d", when, got, want)
+	}
+}
+
+// Leaving the app floats the video on screen, and nothing from the tab switcher, which draws
+// over the page, or from a tab left behind another.
+func TestWhatFloatsAsTheAppIsLeft(t *testing.T) {
+	r := playing(t)
+	r.leaves(t, "on screen", 1)
+	// A phone's shells keep the page in their layout under the switcher, and claim it all.
+	r.shell(`{"t":"layout","tabs":[{"tab":1,"rect":{"x":0,"y":0,"w":400,"h":752}}],"shell":[{"x":0,"y":752,"w":400,"h":48}],"viewW":400,"viewH":800}`)
+	r.e.Settle()
+	r.leaves(t, "with the bar at its foot", 1)
+	r.shell(`{"t":"layout","tabs":[{"tab":1,"rect":{"x":0,"y":0,"w":400,"h":752}}],"shell":[{"x":0,"y":0,"w":400,"h":752.4}],"viewW":400,"viewH":800}`)
+	r.e.Settle()
+	r.leaves(t, "in the switcher", 0)
+	r.lay(1)
+	r.leaves(t, "back from the switcher", 1)
+	r.shell(`{"t":"activateTab","id":2}`)
+	r.lay(2)
+	r.leaves(t, "on another tab", 0)
+	r.shell(`{"t":"activateTab","id":1}`)
+	r.lay(1)
+	r.shell(`{"t":"muteTab","id":1,"on":true}`)
+	r.e.Settle()
+	r.leaves(t, "muted", 0)
+	r.shell(`{"t":"muteTab","id":1,"on":false}`)
+	r.e.Settle()
+	r.leaves(t, "unmuted", 1)
+	r.e.Post(func() { r.a.Prefs.SetFloatVideo(false) })
+	r.e.Settle()
+	r.leaves(t, "switched off", 0)
+	r.e.Post(func() { r.a.Prefs.SetFloatVideo(true) })
+	r.e.Settle()
+	r.leaves(t, "switched on", 1)
+	r.e.Fire(1, 1, "sound", "")
+	r.e.Settle()
+	r.leaves(t, "paused", 0)
+}
+
 // The shell's mark mutes a tab, open or not, and Mute Tab the active one, reading Unmute Tab
 // then. A tab that stops playing says so, with nothing else changed.
 func TestMutingATab(t *testing.T) {

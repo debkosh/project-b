@@ -95,6 +95,7 @@ type tab struct {
 // as it does with real content. Each window the app makes is a dev window of its own, the
 // shell at /?window=<id> on the dev server.
 type Engine struct {
+	leaveVideo engine.TabID
 	// NoControls: the windows have no controls of the OS's, as on Linux and Windows,
 	// where the shell draws its own (ui/WindowButtons.vue). The mock's -platform sets it.
 	NoControls bool
@@ -882,6 +883,12 @@ func (e *Engine) SetVideoFloating(id engine.TabID, on bool) {
 		e.listener.TabSound(id, t.sound)
 	}
 }
+
+// SetLeaveVideo keeps the tab a phone would float as the app is left.
+func (e *Engine) SetLeaveVideo(id engine.TabID) { e.leaveVideo = id }
+
+// LeaveVideo is the tab SetLeaveVideo last named.
+func (e *Engine) LeaveVideo() engine.TabID { return e.leaveVideo }
 
 func (e *Engine) ZoomOf(id engine.TabID) float64 {
 	if t := e.tabs[id]; t != nil && t.zoom != 0 {

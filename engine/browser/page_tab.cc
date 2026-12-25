@@ -50,6 +50,9 @@
 #include "project_b/engine/browser/hooks.h"
 #include "project_b/engine/browser/permissions.h"
 #include "project_b/engine/browser/timeline.h"
+#if BUILDFLAG(IS_ANDROID)
+#include "project_b/engine/browser/video_window.h"
+#endif
 #include "project_b/engine/browser/window.h"
 #include "project_b/engine/browser/dialogs.h"
 #include "project_b/engine/browser/file_chooser.h"
@@ -1067,6 +1070,12 @@ content::PictureInPictureResult PageTab::EnterPictureInPicture(
   }
   return content::PictureInPictureResult::kSuccess;
 #else
+#if BUILDFLAG(IS_ANDROID)
+  // Only as the app is left: a page's own button is refused, as there is no window for it.
+  if (AppLeft()) {
+    return content::PictureInPictureResult::kSuccess;
+  }
+#endif
   return WebContentsDelegateHooks::EnterPictureInPicture(web_contents);
 #endif
 }

@@ -424,6 +424,7 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.Shell.AddPart(a.pinShellPart())
 	a.Shell.AddPart(a.soundShellPart(e))
 	a.startFloatingVideo(e)
+	a.startLeaveVideo(e)
 	a.Shell.AddPart(a.menuShellPart())
 	a.Shell.AddPart(a.shellDataPart())
 	a.menus = newContextMenus(a, e)

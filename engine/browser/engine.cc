@@ -79,6 +79,9 @@
 #include "project_b/engine/browser/driver_platform.h"
 #endif
 #include "project_b/engine/browser/timeline.h"
+#if BUILDFLAG(IS_ANDROID)
+#include "project_b/engine/browser/video_window.h"
+#endif
 #include "project_b/engine/browser/window.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
@@ -328,6 +331,11 @@ void CallSetVideoFloating(int64_t tab, int on) {
   if (PageTab* t = g_engine->tab(tab)) {
     on ? t->FloatVideo() : t->ReturnVideo();
   }
+}
+#elif BUILDFLAG(IS_ANDROID)
+void CallSetLeaveVideo(int64_t tab) {
+  CheckMainThread();
+  SetLeaveVideo(tab);
 }
 #endif
 
@@ -952,6 +960,8 @@ const PBEngineCalls* Engine::Calls() {
       .set_muted = CallSetMuted,
 #if BUILDFLAG(IS_MAC)
       .set_video_floating = CallSetVideoFloating,
+#elif BUILDFLAG(IS_ANDROID)
+      .set_leave_video = CallSetLeaveVideo,
 #endif
       .duplicate_tab = CallDuplicateTab,
       .edit = CallEdit,

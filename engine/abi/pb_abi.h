@@ -629,6 +629,9 @@ typedef struct PBEngineCalls {
   // does. Nothing when the page has no one video that can. Null where the engine has no such
   // window.
   void (*set_video_floating)(int64_t tab, int on);
+  // Names the tab whose video floats if the person leaves the app now, or 0 for none. Android
+  // asks before the app has gone, so it is told ahead. Null but on a phone.
+  void (*set_leave_video)(int64_t tab);
   // Makes a hidden copy of the tab, history included, of its kind, and returns its id.
   int64_t (*duplicate_tab)(int64_t tab);
   // Runs a PBEditCommand in whichever of our pages has the keyboard.

@@ -34,6 +34,7 @@ generate_jni("jni_headers") {
     "java/dev/projectb/browser/Passkeys.java",
     "java/dev/projectb/browser/Printing.java",
     "java/dev/projectb/browser/Pushes.java",
+    "java/dev/projectb/browser/FloatingVideo.java",
   ]
 }
 
@@ -105,6 +106,7 @@ source_set("browser") {
               "passkeys_android.h",
               "printing_android.cc",
               "push_android.cc",
+              "video_window_android.cc",
               "window_android.cc",
             ]
   deps = [
@@ -119,6 +121,8 @@ source_set("browser") {
     "//components/download/network",
     "//components/download/public/common:public",
     "//components/download/public/task:public",
+    "//components/thin_webview",
+    "//components/thin_webview/internal",
     "//components/printing/browser",
     "//components/printing/browser/headless",
     "//components/printing/browser/print_to_pdf",
@@ -165,6 +169,7 @@ source_set("browser") {
     "//third_party/blink/public/common",
     "//ui/native_theme",
     "//third_party/blink/public/mojom:mojom_platform",
+    "//third_party/blink/public/strings",
     "//ui/android",
     "//ui/base",
     "//ui/base/clipboard",
@@ -277,6 +282,10 @@ android_resources("resources") {
     "res/drawable/icon.xml",
     "res/drawable/icon_background.xml",
     "res/drawable/icon_foreground.xml",
+    "res/drawable/video_muted.xml",
+    "res/drawable/video_pause.xml",
+    "res/drawable/video_play.xml",
+    "res/drawable/video_sound.xml",
     "res/values/styles.xml",
     "res/xml/updates.xml",
   ]
@@ -380,6 +389,8 @@ android_library("java") {
     # The GPU process's begin-frame source below Android 13, which has no AChoreographer
     # vsync: without it the GPU process aborts at start. content_shell_java lists it too.
     "//components/viz/service:service_java",
+    "//components/thin_webview:factory_java",
+    "//components/thin_webview:java",
     "//content/public/android:content_java",
     "//media/capture/video/android:capture_java",
     "//mojo/public/java:bindings_java",
@@ -410,6 +421,7 @@ android_library("java") {
     "java/dev/projectb/browser/DownloadService.java",
     "java/dev/projectb/browser/Downloads.java",
     "java/dev/projectb/browser/ExitReasons.java",
+    "java/dev/projectb/browser/FloatingVideo.java",
     "java/dev/projectb/browser/GoCore.java",
     "java/dev/projectb/browser/GoSystem.java",
     "java/dev/projectb/browser/LogsProvider.java",

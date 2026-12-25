@@ -400,7 +400,7 @@
     "api": "video.requestPictureInPicture()",
     "delegate": "WebContentsDelegate::EnterPictureInPicture",
     "status": {"mac": "works", "linux": "quiet", "android": "quiet"},
-    "why": "On a Mac the video floats in a small window (docs/popout-video.md); on Linux and Android it rejects with NotSupportedError, as they have no such window yet",
+    "why": "On a Mac the video floats in a small window (docs/popout-video.md); on Linux and Android it rejects with NotSupportedError, as they have no such window for it: Android floats a video only as the person leaves the app",
     "owner": "engine/browser/page_tab.cc:PageTab::EnterPictureInPicture",
     "needs": ["delegate"],
     "test": ["basics:36"]
