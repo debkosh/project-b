@@ -4550,6 +4550,21 @@ def never_answered():
     launch()
 
 
+def of_page(said):
+    """Whether TalkBack said this of the page behind: of any page's view, or of the test
+    server's /asks, by its title or its button."""
+    return "Webview" in said or said.lower().startswith("ask")
+
+
+def said_once_more(before, heard):
+    """Whether TalkBack said nothing, or only the item it was on again: the end of what it said
+    before. Not the menu's own name, which is said as one opens, and nothing of the page. The
+    app's name is Android's own, said as the phone goes dark with no menu open too.
+    tools/talkback_said_test.py has its cases."""
+    heard = [t for t in heard if t != "Project B"]
+    return not heard or (heard == before[-len(heard):] and not any("Menu" in t or of_page(t) for t in heard))
+
+
 def talkback_questions():
     """With TalkBack on, what opens over the page is heard as it opens, with no swipe, in both
     Mobile shells: a site's question in its own words, the native shell's menu, and the group sheet's. Nothing was
@@ -4612,14 +4627,14 @@ def talkback_questions():
             shot("talkback-menu")
             hears("native: the menu is heard as it opens", any("Menu" in t for t in heard), str(heard))
             # Its own words last: heard first and then left for the page behind, it passed the check above.
-            hears("native: and TalkBack stays in the menu, not on the page behind", not any(t == "Webview" or t.startswith("Asks") for t in heard), str(heard))
+            hears("native: and TalkBack stays in the menu, not on the page behind", not any(of_page(t) for t in heard), str(heard))
             # The phone going dark draws the menu anew: TalkBack stays where it was in it, and
-            # hears that at most once more, never the page behind. The app's name is Android's
-            # own, said as the phone goes dark with no menu open too.
-            at = heard[-1:]
+            # hears that at most once more, never the page behind. An item is said in one part or
+            # in several, by Android's version: what is heard is the end of what was heard before.
+            before = heard
             heard = talkback_says(lambda: adb("shell", "cmd", "uimode", "night", "yes"))
             shot("talkback-menu-dark")
-            hears("native: the menu drawn anew in dark isn't said as one opened again", [t for t in heard if t != "Project B"] in ([], at), "%s, was on %s" % (heard, at))
+            hears("native: the menu drawn anew in dark isn't said as one opened again", said_once_more(before, heard), "%s, before that %s" % (heard, before))
             adb("shell", "cmd", "uimode", "night", "no")
             talkback(False)
             key(4)
