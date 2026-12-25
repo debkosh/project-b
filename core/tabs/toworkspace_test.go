@@ -99,3 +99,31 @@ func TestAPinsTabGoesWithIt(t *testing.T) {
 		t.Fatalf("the tabs are %+v", l)
 	}
 }
+
+// A sleeping tab goes too, whether the engine gave its page back or it was restored and not
+// shown yet: with its address where it opens again, and asleep still where it goes as it is.
+func TestASleepingTabGoesToAnotherWorkspace(t *testing.T) {
+	e := &fakeEngine{}
+	m := oneWindow(e)
+	slept := inMain(m, "https://slept.test/")
+	inMain(m, "https://a.test/")
+	m.Slept(slept)
+	restored := m.Restore(1, "", "https://restored.test/", "Restored", false)
+	for id, u := range map[engine.TabID]string{slept: "https://slept.test/", restored: "https://restored.test/"} {
+		m.ToWorkspace(id, work)
+		l := m.AllIn(1)
+		i := slices.IndexFunc(l, func(g Tab) bool { return g.Workspace == work && e.loads[len(e.loads)-1] == u })
+		if _, still := m.Get(id); len(l) != 3 || i < 0 || still {
+			t.Fatalf("%s: the tabs are %+v, loads %v", u, l, e.loads)
+		}
+	}
+	same := New(&fakeEngine{}, &shared{list{work, ""}}, &pinList{})
+	same.AddWindow(1)
+	b := inMain(same, "https://b.test/")
+	inMain(same, "https://a.test/")
+	same.Slept(b)
+	same.ToWorkspace(b, work)
+	if g, ok := same.Get(b); !ok || !g.Asleep || g.Workspace != work {
+		t.Fatalf("where the storage is shared: %+v", g)
+	}
+}
