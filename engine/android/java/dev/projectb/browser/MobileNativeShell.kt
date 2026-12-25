@@ -161,7 +161,8 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val suggestions = LinearLayout(context)
     // Over a new tab, which has no page yet: its sites, closed tabs and bookmarks (NewTab.kt).
     private val newTabPage: NewTab = NewTab(context, NewTabActions())
-    private val scenery: Background = Background(newTabPage, { newTabPage.cardAt() }, { send(it) }, { draw() })
+    private val behind: Behind = Behind(this, { send(it) }, { draw() })
+    private val scenery: Background = Background(newTabPage, behind, { newTabPage.cardAt() }, { send(it) }, { draw() })
     // The new tab whose page was last drawn, so a new one starts at its top folder and asks afresh.
     private var newTabShown = 0L
     // Whether the switcher was open when last drawn: tabs may have closed in it.
@@ -371,6 +372,11 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         findBar.visibility = GONE
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
+        super.onSizeChanged(w, h, oldW, oldH)
+        post { behind.draw() }
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (!snapshotted) send(JSONObject().put("t", "ready"))
@@ -458,7 +464,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             "openFolderAsk" -> m.optJSONObject("openFolderAsk")?.let { askOpenFolder(it) }
             "downloadNews" -> news(m)
             "siteTiles" -> SiteTiles.take(m)
-            "background" -> scenery.take(m)
+            "background" -> { scenery.take(m); behind.take(m) }
             "backgroundChoices" -> scenery.takeChoices(m)
             "backgroundMoves" -> scenery.takeMoves(m)
             // Settings' Background, over the new tab Go has just opened for it.
@@ -674,7 +680,10 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         paint()
         val group = activeGroup()
         strip.visibility = if (group != null) VISIBLE else GONE
-        if (group != null) strip.show(palette, group, Switcher.memberTabs(group, tabs), active)
+        if (group != null) {
+            strip.show(if (behind.on) palette.onBars() else palette, group, Switcher.memberTabs(group, tabs), active)
+            behind.paint(strip, palette)
+        }
         crashBar.visibility = if (crashLog.isNotEmpty()) VISIBLE else GONE
         if (crashLog.isNotEmpty()) crashBar.show(palette, crashLog)
         // A page in full screen, the shown tab's: the shell draws nothing over it, and a sheet
@@ -889,7 +898,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
 
     // Go's tones, light or dark as the theme pref says, or the phone while it says system.
     private fun paint() {
-        toolbar.setBackgroundColor(palette.bar)
+        behind.paint(toolbar, palette)
         toolbar.line = palette.line
         // The 40dp surface inside the 48dp pill. An inset background pads its view by the
         // insets, which would shrink the field back to 40dp: the field keeps the whole 48.
@@ -905,7 +914,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         address.inAccent(palette)
         oursTitle.setTextColor(palette.text)
         for (b in listOf(plus, count, menu, clear, tabsClear)) {
-            b.ink = palette.icon
+            b.ink = if (behind.on && b !== clear && b !== tabsClear) palette.text else palette.icon
             b.press = palette.press
         }
         if (sheet == "switcher") plus.ink = palette.onAccent
@@ -1461,7 +1470,11 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         open("held")
     }
 
-    private fun chooseBackground() = hold("Background") { s -> BackgroundPanel(s, palette, scenery) { open("") } }
+    private fun chooseBackground() = hold("Background") { s ->
+        // The bars show what Blur and Tint do.
+        s.over(if (addressBarPosition == "top" && activeGroup() == null) 0 else bottomStack.height)
+        BackgroundPanel(s, palette, scenery) { open("") }
+    }
 
     // Back to where a held sheet came from: the switcher keeps the workspace it showed.
     private fun back(to: String) {

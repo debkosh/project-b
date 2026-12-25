@@ -54,18 +54,19 @@ import kotlin.math.sin
  * or the size changes and every five minutes while the page shows. Hidden, nothing runs.
  * turned is called when a scene comes or goes, as the page lays itself out differently.
  */
-class Background(private val page: ViewGroup, private val card: () -> Rect?, private val send: (JSONObject) -> Unit, private val turned: () -> Unit) {
+class Background(private val page: ViewGroup, private val behind: Behind, private val card: () -> Rect?, private val send: (JSONObject) -> Unit, private val turned: () -> Unit) {
     /** The person's choice, Go's pref background. */
     var choice = JSONObject()
-        set(v) { if (v.toString() != field.toString()) { field = v; draw() } }
+        set(v) { if (v.toString() != field.toString()) { field = v; draw(); behind.choice = v } }
     var dark = false
-        set(v) { if (v != field) { field = v; draw() } }
+        set(v) { if (v != field) { field = v; draw(); behind.dark = v } }
 
     // What the panel has the page show while it is open, over the person's choice; which of the
     // sun and moon is up whatever the time; and whether it is a draft, at half the size.
     private var tried: JSONObject? = null
     private var show = ""
     private var draft = false
+    private var whole = false
 
     private var visible = false
     private var asked = 0
@@ -84,7 +85,9 @@ class Background(private val page: ViewGroup, private val card: () -> Rect?, pri
         if (now) draw() else moves?.rest()
     }
 
-    fun tryOut(next: JSONObject?, show: String = "", draft: Boolean = false) {
+    /** bars: a draft of the bars alone, as Blur and Tint are dragged, which change nothing here. */
+    fun tryOut(next: JSONObject?, show: String = "", draft: Boolean = false, bars: Boolean = false) {
+        behind.tryOut(next, draft || bars)
         val was = on
         tried = next
         this.show = show
@@ -102,21 +105,26 @@ class Background(private val page: ViewGroup, private val card: () -> Rect?, pri
         }
         if (busy) { again = true; return }
         val scale = if (draft) 0.5f else 1f
-        val w = (page.width * scale).roundToInt()
-        val h = (page.height * scale).roundToInt()
+        // Without how the bars have it, which would only draw the same picture again.
+        val c = JSONObject((tried ?: choice).toString()).apply { remove("blur"); remove("tint") }
+        // With the scene behind the bars too, this is a part of the window's one picture.
+        whole = Behind.wants(c)
+        val of = if (whole) behind.root else page
+        val w = (of.width * scale).roundToInt()
+        val h = (of.height * scale).roundToInt()
         if (!visible || w == 0 || h == 0) return
         busy = true
-        ask = JSONObject().put("w", w).put("h", h).put("dark", dark).put("show", show).put("choice", JSONObject((tried ?: choice).toString()))
+        ask = JSONObject().put("w", w).put("h", h).put("dark", dark).put("show", show).put("choice", c)
         if (ask.toString() != moved) still()
         send(JSONObject().put("t", "background").put("id", ++asked).put("w", w).put("h", h)
-            .put("dark", dark).put("show", show).put("choice", tried ?: choice))
+            .put("dark", dark).put("show", show).put("choice", c))
     }
 
     /** Go's answer. The image is decoded off the main thread, the last one staying until then. */
     fun take(m: JSONObject) {
         if (m.optInt("id") != asked) return
         val src = m.optString("src")
-        if (src.isEmpty() || src == shown) return done(null, shown)
+        if (src.isEmpty() || src == shown && page.background is Part == whole) return done(null, shown)
         decoder.execute {
             val b = decode(src)
             page.post { done(b, src) }
@@ -127,7 +135,7 @@ class Background(private val page: ViewGroup, private val card: () -> Rect?, pri
         busy = false
         if (b != null && on) {
             shown = src
-            page.background = Picture(b)
+            page.background = if (whole) Part(page, behind.root) { b } else Picture(b)
         }
         if (again) {
             again = false
@@ -166,7 +174,7 @@ class Background(private val page: ViewGroup, private val card: () -> Rect?, pri
         val list = m.optJSONArray("moves") ?: return
         if (m.optInt("id") != movesAsked || moved.isEmpty() || !visible || list.length() == 0) return
         moves?.stop()
-        moves = Moves(page, card(), ask.getJSONObject("choice").optString("scene"), list, m.optDouble("seconds", 12.0))
+        moves = Moves(page, card(), ask.getJSONObject("choice").optString("scene"), list, m.optDouble("seconds", 12.0), if (whole) placeIn(page, behind.root) else Pair(0, 0))
     }
 
     /** A letter typed in the address: they rest. */
@@ -189,7 +197,7 @@ class Background(private val page: ViewGroup, private val card: () -> Rect?, pri
     private var panelAsks = 0
 
     companion object {
-        private val decoder = Executors.newSingleThreadExecutor()
+        val decoder = Executors.newSingleThreadExecutor()
 
         fun decode(src: String): Bitmap? = try {
             val bytes = Base64.decode(src.substring(src.indexOf(',') + 1), Base64.DEFAULT)
@@ -204,7 +212,7 @@ class Background(private val page: ViewGroup, private val card: () -> Rect?, pri
  * rests. Nothing else is drawn again, and they keep clear of the card. The next new tab goes on
  * from where they were.
  */
-private class Moves(private val page: ViewGroup, card: Rect?, private val scene: String, list: JSONArray, private val seconds: Double) {
+private class Moves(private val page: ViewGroup, card: Rect?, private val scene: String, list: JSONArray, private val seconds: Double, at: Pair<Int, Int>) {
     private class Piece(val view: View, val stay: Boolean, val run: ObjectAnimator)
 
     private val layer = object : FrameLayout(page.context) {
@@ -227,7 +235,9 @@ private class Moves(private val page: ViewGroup, card: Rect?, private val scene:
             val holders = listOf(View.TRANSLATION_X, View.TRANSLATION_Y, View.ROTATION, View.SCALE_Y, View.ALPHA).mapIndexed { k, property ->
                 val keys = (0 until frames.length()).map { f ->
                     val a = frames.getJSONArray(f)
-                    Keyframe.ofFloat(a.getDouble(0).toFloat(), a.getDouble(k + 1).toFloat())
+                    // From where the page is in what they were made for.
+                    val from = when (k) { 0 -> at.first; 1 -> at.second; else -> 0 }
+                    Keyframe.ofFloat(a.getDouble(0).toFloat(), a.getDouble(k + 1).toFloat() - from)
                 }
                 PropertyValuesHolder.ofKeyframe(property, *keys.toTypedArray())
             }
@@ -315,6 +325,127 @@ private class Dot(colour: Int, private val w: Int, private val h: Int, private v
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
+/** Where a view is in root, as it is laid out: one that slides takes its picture with it. */
+private fun placeIn(v: View, root: View): Pair<Int, Int> {
+    var x = 0
+    var y = 0
+    var at: View? = v
+    while (at != null && at !== root) {
+        x += at.left
+        y += at.top
+        at = at.parent as? View
+    }
+    return Pair(x, y)
+}
+
+/** The part a view lies over of a picture that fills root, under a layer of a colour. */
+class Part(private val view: View, private val root: View, private val layer: () -> Int = { Color.TRANSPARENT }, private val picture: () -> Bitmap?) : Drawable() {
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    override fun draw(canvas: Canvas) {
+        val b = picture() ?: return
+        val (x, y) = placeIn(view, root)
+        val scale = max(root.width / b.width.toFloat(), root.height / b.height.toFloat())
+        canvas.save()
+        canvas.clipRect(bounds)
+        canvas.drawBitmap(b, Matrix().apply {
+            setScale(scale, scale)
+            postTranslate((root.width - b.width * scale) / 2 - x, (root.height - b.height * scale) / 2 - y)
+        }, paint)
+        canvas.drawColor(layer())
+        canvas.restore()
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(f: ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.OPAQUE
+}
+
+/**
+ * The scene behind the shell's bars, an option of the Background panel (docs/wallpapers.md), as the
+ * web shells' ui/behind.js: one picture the size of root, blurred by Go and without its sun, moon
+ * and stars, under a layer of the frame's colour. turned is called as it comes or goes.
+ */
+class Behind(val root: View, private val send: (JSONObject) -> Unit, private val turned: () -> Unit) {
+    var choice = JSONObject()
+        set(v) { field = v; draw() }
+    var dark = false
+        set(v) { field = v; draw() }
+    private var tried: JSONObject? = null
+    private var draft = false
+
+    private var picture: Bitmap? = null
+    private var layer = 1f
+    private var asked = 0
+    private var key = ""
+    private var busy = false
+    private var again = false
+    private val painted = HashSet<View>()
+
+    private val wanted get() = wants(tried ?: choice)
+    /** Whether the bars have it: once the first picture is in. */
+    val on get() = wanted && picture != null
+
+    fun tryOut(next: JSONObject?, draft: Boolean) {
+        tried = next?.let { JSONObject(it.toString()) }
+        this.draft = draft
+        draw()
+    }
+
+    fun draw() {
+        if (!wanted) {
+            key = ""
+            if (picture != null) { picture = null; turned() }
+            return
+        }
+        if (busy) { again = true; return }
+        val scale = if (draft) 0.5f else 1f
+        val w = (root.width * scale).roundToInt()
+        val h = (root.height * scale).roundToInt()
+        if (w == 0 || h == 0) return
+        val ask = JSONObject().put("t", "background").put("w", w).put("h", h).put("dark", dark)
+            .put("behind", (root.resources.displayMetrics.density * scale).toDouble()).put("choice", tried ?: choice)
+        if (ask.toString() == key) return
+        key = ask.toString()
+        busy = true
+        // Below 0: the new tab's own are above it.
+        send(ask.put("id", --asked))
+    }
+
+    /** Go's answer. The last picture stays until this one is decoded. */
+    fun take(m: JSONObject) {
+        if (m.optInt("id") != asked || !busy) return
+        Background.decoder.execute {
+            val b = Background.decode(m.optString("src"))
+            root.post {
+                busy = false
+                if (b != null && wanted) {
+                    val was = on
+                    picture = b
+                    layer = m.optDouble("layer", 1.0).toFloat()
+                    if (was) painted.forEach { it.invalidate() } else turned()
+                }
+                if (again) { again = false; draw() }
+            }
+        }
+    }
+
+    /** Paints a bar: its part of the scene, or the bar's own colour. */
+    fun paint(bar: View, palette: Palette) {
+        if (!on) {
+            painted.remove(bar)
+            return bar.setBackgroundColor(palette.bar)
+        }
+        painted.add(bar)
+        bar.background = Part(bar, root, { Palette.alpha(palette["--frame"], layer) }) { picture }
+    }
+
+    companion object {
+        fun wants(choice: JSONObject) = choice.optString("scene").isNotEmpty() && choice.optBoolean("behind")
+    }
+}
+
 /** A colour's hue, in degrees, and strength in OKLCH, and the colour of an OKLCH: ui/hues.js. */
 object Hues {
     fun of(hex: String): Pair<Double, Double> {
@@ -394,6 +525,12 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
     private val moving = Switch(context)
     private val timeRow = labelled("Time", time)
     private val moonRow = labelled("Moon phase", moon)
+    private val behind = Switch(context)
+    private val blur = seek(100) { choice.put("blur", it / 100.0); back.tryOut(choice, show, bars = true); words() }
+    private val tint = seek(100) { choice.put("tint", it / 100.0); back.tryOut(choice, show, bars = true); words() }
+    // One undo for both.
+    private val bothBack = IconButton(context, "undo", "Reset Blur and Tint")
+    private val barsRow = row()
     private var centred = false
 
     init {
@@ -402,7 +539,8 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
         head.setPadding(head.dp(16), 0, head.dp(4), 0)
         head.addView(label(context, 15f, palette.text, bold = true).apply { text = "Background" }, LinearLayout.LayoutParams(0, WRAP, 1f))
         head.addView(IconButton(context, "close", "Close").apply { ink = palette.icon; press = palette.press; setOnClickListener { close() } }, square(48))
-        c.addView(head)
+        // Over what scrolls, so on a short screen Close stays in reach.
+        sheet.content.addView(head)
         thumbs.setPadding(thumbs.dp(12), thumbs.dp(4), thumbs.dp(12), thumbs.dp(4))
         c.addView(thumbScroll, LinearLayout.LayoutParams(MATCH, WRAP))
         parts.setPadding(parts.dp(8), parts.dp(8), parts.dp(8), 0)
@@ -433,11 +571,23 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
         moving.isEnabled = ValueAnimator.areAnimatorsEnabled()
         toggle(moving, "Movement") { choice.put("moving", it); keep() }
         c.addView(moving, LinearLayout.LayoutParams(MATCH, WRAP))
+        toggle(behind, "Show behind the bars too") { choice.put("behind", it); keep() }
+        c.addView(behind, LinearLayout.LayoutParams(MATCH, WRAP))
+        barsRow.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(labelled("Blur", blur), LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(labelled("Tint", tint), LinearLayout.LayoutParams(MATCH, WRAP))
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        bothBack.ink = palette.icon
+        bothBack.press = palette.press
+        bothBack.setOnClickListener { choice.put("blur", 0.5).put("tint", 0.5); keep() }
+        barsRow.addView(bothBack, square(48))
+        c.addView(barsRow, LinearLayout.LayoutParams(MATCH, WRAP))
 
         sheet.content.addView(ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(c) }, LinearLayout.LayoutParams(MATCH, WRAP))
         // The page shows whole behind it, not dimmed.
         sheet.setBackgroundColor(Color.TRANSPARENT)
-        for (v in listOf(parts, hueRow, setsRow, followRow, timeRow, moonRow, moving)) v.visibility = View.GONE
+        for (v in listOf(parts, hueRow, setsRow, followRow, timeRow, moonRow, moving, behind, barsRow)) v.visibility = View.GONE
         offer()
     }
 
@@ -578,6 +728,10 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
         }
         say(time, android.text.format.DateFormat.getTimeFormat(context).format(at.time))
         say(moon, phases[(choice.optDouble("phase", 0.5) * 8).roundToInt() % 8])
+        for ((bar, name) in listOf(blur to "blur", tint to "tint")) say(bar, "${(choice.optDouble(name, 0.5) * 100).roundToInt()}%")
+        // Its room is kept: the sliders would shrink under the finger that first moves one.
+        bothBack.isEnabled = blur.progress != 50 || tint.progress != 50
+        bothBack.ink = if (bothBack.isEnabled) palette.icon else Palette.alpha(palette.icon, 0.38f)
     }
 
     private fun ring(on: Boolean, radius: Float) = rounded(Color.TRANSPARENT, sheet.dpf(radius), if (on) palette.accent else palette.line, sheet.dp(if (on) 2 else 1))
@@ -616,12 +770,16 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
             thumbScroll.post { thumbScroll.scrollTo(max(0, sheet.dp(12 + 96 * at + 48) - thumbScroll.width / 2), 0) }
         }
 
-        for (v in listOf(parts, hueRow, setsRow)) v.visibility = if (s != null) View.VISIBLE else View.GONE
+        for (v in listOf(parts, hueRow, setsRow, behind)) v.visibility = if (s != null) View.VISIBLE else View.GONE
         val sky = s?.optBoolean("sky") == true
         followRow.visibility = if (sky) View.VISIBLE else View.GONE
         for (v in listOf(timeRow, moonRow)) v.visibility = if (sky && choice.optBoolean("held")) View.VISIBLE else View.GONE
         moving.visibility = if (s?.optBoolean("moves") == true) View.VISIBLE else View.GONE
         moving.isChecked = moving.isEnabled && choice.optBoolean("moving")
+        behind.isChecked = choice.optBoolean("behind")
+        barsRow.visibility = if (s != null && behind.isChecked) View.VISIBLE else View.GONE
+        blur.progress = (choice.optDouble("blur", 0.5) * 100).roundToInt()
+        tint.progress = (choice.optDouble("tint", 0.5) * 100).roundToInt()
         if (s != null) fillScene(s)
         filling = false
     }

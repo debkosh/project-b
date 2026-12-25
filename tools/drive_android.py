@@ -8822,7 +8822,8 @@ def new_tab_background():
             check(shell + ": its track is filled, plain to see on the sheet", far(on["track"], on["sheet"]) > 150, str(on))
             check(shell + ": on, its dot lies inside the track, at the end", far(on["right"], on["track"]) > 150 and max(far(on[k], on["track"]) for k in ("left", "end", "top")) < 20, str(on))
             tap(middle(still(lambda: named("shell", "Movement"))))
-            check(shell + ": off again, the picture is as it was", turned(False) and until(lambda: all(far(p, q) <= 3 for p, q in zip(low(), off)), 10) is not None)
+            check(shell + ": off again, the picture is as it was", turned(False) and until(lambda: all(far(p, q) <= 3 for p, q in zip(low(), off)), 10) is not None,
+                  "off by %s along it" % [far(p, q) for p, q in zip(low(), off)])
             # On again, a new tab plays it; not in Battery Saver, nor with animations removed.
             tap(middle(still(lambda: named("shell", "Movement"))))
             check(shell + ": on once more", turned(True))
@@ -8831,14 +8832,18 @@ def new_tab_background():
 
             def moves():
                 """Whether a new tab's picture changes over 4 seconds, once it has come."""
+                began = time.time()
                 new_tab()
                 still(lambda: named("shell", "Background"))
                 time.sleep(1.5)
+                took[:] = [time.time() - began]
                 first = low()
                 time.sleep(4)
-                return sum(far(p, q) > 6 for p, q in zip(low(), first)) >= 2
+                moved[:] = [far(p, q) for p, q in zip(low(), first)]
+                return sum(n > 6 for n in moved) >= 2
 
-            check(shell + ": a new tab has them drift", moves())
+            moved, took = [], [0]
+            check(shell + ": a new tab has them drift", moves(), "changed by %s along it, first read %.1f s after the new tab was asked for" % (moved, took[0]))
             scale = adb("shell", "settings", "get", "global", "animator_duration_scale").strip()
             try:
                 adb("shell", "dumpsys", "battery", "unplug")
@@ -8867,6 +8872,96 @@ def new_tab_background():
             until(lambda: named("shell", "Plain") is None)
         except TimeoutError:
             stopped_here("new_tab_background", "background-" + shell)
+            raise
+        finally:
+            use_shell("")
+
+
+def scene_behind_the_bars():
+    """The Background panel's Show behind the bars too (docs/wallpapers.md), in both Mobile shells:
+    on, the toolbar has the scene, on a new tab and over a page; with the panel open the bars stay
+    in view, the least tint shows more of it, and one undo puts Blur and Tint back; and with
+    Plain the toolbar is its own colour again."""
+    size = [int(v) for v in adb("shell", "wm", "size").split()[-1].split("x")]
+    dp = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+    far = lambda a, b: sum(abs(x - y) for x, y in zip(a[:3], b[:3]))
+    kept = lambda: profile_json("prefs.json").get("background") or {}
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        prefs = profile_json("prefs.json")
+        prefs["background"] = {"scene": "dunes", "looks": {}, "held": False, "hour": 10, "phase": 0.5, "moving": False, "behind": False, "blur": 0.5, "tint": 0.5}
+        profile_file("prefs.json", prefs)
+        try:
+            launch()
+            new_tab()
+            still(lambda: named("shell", "Background"))
+            # The panel's shadow is on it, and the panel itself would be white: 21 from it in light.
+            # Between the screen's edge and the address's pill, in the middle of the toolbar.
+            level = middle(still(lambda: first(lambda: named("shell", "Menu"), lambda: named("shell", "More"))))[1]
+            bar = lambda: pixel_at(int(3 * dp), level)
+            plain = bar()
+            tap(middle(named("shell", "Background")))
+            still(lambda: named("shell", "Dunes"))
+            check(shell + ": with the panel open the toolbar stays in view", far(bar(), plain) <= 14, "%s, %s before" % (bar(), plain))
+            row = lambda name: named("shell", name)
+            for _ in range(4):  # the panel's last rows are under its foot
+                if row("Show behind the bars too") is not None and middle(row("Show behind the bars too"))[1] < level - 60 * dp:
+                    break
+                adb("shell", "input", "swipe", str(size[0] // 2), str(int(level - 80 * dp)), str(size[0] // 2), str(int(level - 330 * dp)), "400")
+                time.sleep(0.6)
+            tap(middle(still(lambda: row("Show behind the bars too"))))
+            check(shell + ": on, the toolbar has the scene, and it is kept", until(lambda: far(bar(), plain) > 30 and kept().get("behind") is True, 10) is not None, "%s, %s before" % (bar(), plain))
+            for _ in range(3):
+                if row("Tint") is not None and middle(row("Tint"))[1] < level - 40 * dp:
+                    break
+                adb("shell", "input", "swipe", str(size[0] // 2), str(int(level - 80 * dp)), str(size[0] // 2), str(int(level - 330 * dp)), "400")
+                time.sleep(0.6)
+            time.sleep(1)
+            start = bar()
+            shot("79-behind-panel-" + shell)
+            least = int(118 * dp)  # the sliders' left ends
+            tap((least, middle(row("Tint"))[1]))
+            check(shell + ": less tint shows more of it, and is kept", until(lambda: kept().get("tint", 1) < 0.1 and far(bar(), plain) > far(start, plain) + 6, 10) is not None, "%s, %s at the start; tint %s" % (bar(), start, kept().get("tint")))
+            tap((least, middle(row("Blur"))[1]))
+            check(shell + ": and no blur is kept", until(lambda: kept().get("blur", 1) < 0.1, 10) is not None, str(kept().get("blur")))
+            time.sleep(1)
+            shot("79-behind-least-" + shell)
+            tap(middle(still(lambda: row("Reset Blur and Tint"))))
+            check(shell + ": one undo puts both back", until(lambda: kept().get("blur") == 0.5 and kept().get("tint") == 0.5 and far(bar(), start) <= 6, 10) is not None, "%s, %s at the start" % (bar(), start))
+            key(4)
+            until(lambda: named("shell", "Dunes") is None)
+            shot("79-behind-new-tab-" + shell)
+            go(BASE + "/a")
+            still(lambda: find("page", text="to b"))
+            check(shell + ": over a page the toolbar has it too", until(lambda: far(bar(), start) <= 8, 10) is not None, "%s, %s on the new tab" % (bar(), start))
+            shot("79-behind-page-" + shell)
+            # On a short screen the panel scrolls, and its Close stays.
+            try:
+                adb("shell", "wm", "size", "%dx%d" % (size[0], size[0] * 14 // 9))
+                time.sleep(3)
+                launch()
+                new_tab()
+                tap(middle(still(lambda: named("shell", "Background"))))
+                still(lambda: named("shell", "Dunes"))
+                inside = lambda name: (lambda n: n is not None and 0 < box(n)[1] < box(n)[3])(named("shell", name))
+                for _ in range(5):
+                    adb("shell", "input", "swipe", str(size[0] // 2), str(size[0] * 11 // 10), str(size[0] // 2), str(size[0] * 6 // 10), "400")
+                    time.sleep(0.6)
+                shot("79-behind-short-" + shell)
+                check(shell + ": on a short screen the panel scrolls to Tint, with Close in reach", inside("Tint") and inside("Close"), "Tint %s, Close %s" % (inside("Tint"), inside("Close")))
+            finally:
+                adb("shell", "wm", "size", "reset")
+                time.sleep(3)
+            launch()
+            new_tab()
+            tap(middle(still(lambda: named("shell", "Background"))))
+            still(lambda: named("shell", "Dunes"))
+            tap(middle(scroll_scenes_to("Plain")))
+            check(shell + ": Plain gives the toolbar its own colour back", until(lambda: far(bar(), plain) <= 14, 10) is not None, "%s, %s before" % (bar(), plain))
+            key(4)
+            until(lambda: named("shell", "Plain") is None)
+        except TimeoutError:
+            stopped_here("scene_behind_the_bars", "behind-" + shell)
             raise
         finally:
             use_shell("")
@@ -9468,7 +9563,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
