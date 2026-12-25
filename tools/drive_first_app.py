@@ -152,7 +152,7 @@ class Pages(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if self.path == "/signin":
+        if self.path == "/guarded":
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="Kitchen"')
             self.send_header("Content-Length", "0")
@@ -5626,7 +5626,7 @@ def quit_at_message_checks():
         ("a page's confirm", PAGES, says("confirm"), "Dinner is ready"),
         ("a page's prompt", PAGES, says("prompt"), "Dinner is ready"),
         ("Leave site?", PAGES + "unsaved", close_unsaved, "Leave site?"),
-        ("a site's sign-in", PAGES + "store", lambda app: app.cmd("opentab", "", PAGES + "signin"), "asks for a username and password"),
+        ("a site's sign-in", PAGES + "store", lambda app: app.cmd("opentab", "", PAGES + "guarded"), "asks for a username and password"),
         ("a page's passkey request", OTHER + "/passkey", lambda app: app.js("make('ada');1", page=True), "Create a passkey"),
         ("a page's camera question", PAGES + "store", lambda app: app.js("navigator.mediaDevices.getUserMedia({video:true}).catch(()=>0);1", page=True), "camera"),
     )
