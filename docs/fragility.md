@@ -3288,3 +3288,19 @@ the item's partition list before and after the update.
 - **Guard:** before the first file drag the check closes Finder's windows and puts the app back in
   front, and fails by name if it can't. It finds the file's icon anew before each drag, with a shot,
   and fails by name if it shows twice.
+
+## Closing a tab behind another said nothing, 2026-12-25
+
+- **Seen:** on a phone, 0.3.18, in both Mobile layouts. The active tab of a group, closed by its × in
+  the group's sheet with unsaved work in its page, stayed, and no question showed until one went
+  back to it: the phone's shells show the next tab of the group first. Read in the code the same
+  day for any tab closed from behind another, in every shell.
+- **Cause:** the page asks "Leave site?", and a shell draws the question of the active tab alone.
+  The question waited, unseen, until someone went to that tab.
+- **Seam:** Go and the shells: a question belongs to a tab, and nothing brought its tab forward.
+- **Fix:** Go makes the tab whose page asks whether to leave the active one, as Chrome does. Once
+  it goes, the tab the person was in is active again. Several that ask at once ask in turn.
+- **Missed:** the check of a tab's close, in drive_first_app's leave, closes the active tab.
+- **Guard:** core/app's TestAPageAskingToLeaveIsShown and
+  TestTabsAskingToLeaveAskOneAfterAnother, core/tabs' TestATabThatAsksComesToTheFront
+  and the shell contract's rule 15, on every shell. On a phone, drive_android's leave_behind.

@@ -249,6 +249,8 @@ type Manager struct {
 	// asked is each tab a person asked to close, until its page lets it go: true when the
 	// tab used before it then becomes active (AskToClose).
 	asked map[engine.TabID]bool
+	// forward is each tab brought to the front as its page asks whether to leave (ShowAsking).
+	forward map[engine.TabID]bool
 	// onClosedAt hear of a tab the person closed: as it was, its window and its place.
 	onClosedAt []func(t Tab, w engine.WindowID, index int)
 	// typing says the loads asked for now are typed (Typed).
@@ -345,7 +347,7 @@ type window struct {
 // New returns a manager with no windows, on the profile's workspaces and pins.
 func New(eng engine.Engine, w Workspaces, p Pins) *Manager {
 	o := own{Engine: eng, issued: map[engine.TabID]string{}}
-	return &Manager{eng: o, own: o, workspaces: w, pins: p, search: defaultEngine().For, tabs: map[engine.TabID]*Tab{}, windowOf: map[engine.TabID]engine.WindowID{}, windows: map[engine.WindowID]*window{}, certificates: map[engine.TabID]*certificate{}, passed: map[string]string{}, unsafe: map[engine.TabID]*unsafeSite{}, httpOnly: map[engine.TabID]string{}, passedUnsafe: map[string]Danger{}, waiting: map[engine.TabID]string{}, asked: map[engine.TabID]bool{}}
+	return &Manager{eng: o, own: o, workspaces: w, pins: p, search: defaultEngine().For, tabs: map[engine.TabID]*Tab{}, windowOf: map[engine.TabID]engine.WindowID{}, windows: map[engine.WindowID]*window{}, certificates: map[engine.TabID]*certificate{}, passed: map[string]string{}, unsafe: map[engine.TabID]*unsafeSite{}, httpOnly: map[engine.TabID]string{}, passedUnsafe: map[string]Danger{}, waiting: map[engine.TabID]string{}, asked: map[engine.TabID]bool{}, forward: map[engine.TabID]bool{}}
 }
 
 // defaultEngine is the engine a manager searches with until SetSearch says another.
@@ -877,11 +879,23 @@ func (m *Manager) AskToClose(id engine.TabID, recent bool) {
 	if m.tabs[id] == nil || m.tabs[id].held {
 		return
 	}
+	delete(m.forward, id)
 	if m.eng.AskToCloseTab(id) {
 		m.asked[id] = recent
 		return
 	}
 	m.close(id, recent)
+}
+
+// ShowAsking makes a tab the active one as its page asks whether to leave, for a shell draws
+// the active tab's question. Let go, one that was behind gives way to the tab the person was
+// in; kept, it stays in front.
+func (m *Manager) ShowAsking(id engine.TabID) {
+	if t := m.tabs[id]; t == nil || t.App != "" || m.windows[m.windowOf[id]].active == id {
+		return
+	}
+	m.Activate(id)
+	m.forward[id] = true
 }
 
 // HandleCloseRequested closes a tab the engine says may go: one a person asked to close,
@@ -910,6 +924,7 @@ func (m *Manager) close(id engine.TabID, recent bool) {
 	if m.windows[w].newTab == id && !m.onPhone() {
 		recent = true
 	}
+	recent = recent || m.forward[id]
 	m.leaveGroup(id)
 	i := m.detach(id)
 	t := *m.tabs[id]
@@ -918,6 +933,7 @@ func (m *Manager) close(id engine.TabID, recent bool) {
 	delete(m.unsafe, id)
 	delete(m.waiting, id)
 	delete(m.asked, id)
+	delete(m.forward, id)
 	m.eng.CloseTab(id)
 	m.closed(t)
 	for _, f := range m.onClosedAt {
