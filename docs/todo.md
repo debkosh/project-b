@@ -353,5 +353,3 @@ What a browser needs to be used all day ([daily-driver.md](daily-driver.md)).
   (`PageTab::OpenColorChooser` is Android's alone).
 - **Client certificates.** A site that needs one can't be used, and its error page doesn't say
   why: none can be picked (`SelectClientCertificate` goes on without one).
-- **An extension that asks for more access while it runs.** `chrome.permissions.request` fails
-  and the person sees nothing ([extensions.md](extensions.md#checks-to-discuss)).
