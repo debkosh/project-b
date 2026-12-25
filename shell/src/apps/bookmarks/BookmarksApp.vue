@@ -362,7 +362,7 @@ keepTop(content);
 
     <Dialog v-if="moving" :title="`Move “${moving.title}” to`" @close="moving = null">
       <div class="targets" role="radiogroup" aria-label="Folder">
-        <label v-for="f in targets" :key="f.id" class="target" :class="{ on: moveTo === f.id }" :style="{ paddingLeft: `${8 + f.depth * 16}px` }">
+        <label v-for="f in targets" :key="f.id" class="target ui-dialog-pick" :class="{ on: moveTo === f.id }" :style="{ paddingLeft: `${8 + f.depth * 16}px` }">
           <input v-model="moveTo" type="radio" name="move-to" :value="f.id" />
           <svg class="glyph" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
             <path d="M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />
