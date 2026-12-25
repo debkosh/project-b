@@ -151,6 +151,10 @@ Take an item off when it lands or is dropped.
 
 ## Small fixes
 
+- **An extension's load over a new tab someone types in.** `chrome.tabs.update` with an address
+  loads in the active new tab, and Standard's box goes with the new tab: what was typed is lost,
+  and what is typed next reaches nobody, as the page doesn't take the keyboard then
+  ([windows.md](windows.md#focus-is-gos-decided-2026-12-04)). Old and rare (found 2026-12-25).
 - Mobile (native)'s Tabs page has no Search tabs, which the web Mobile shell's has: a search
   button, and with four or more tabs a field, filtering the cards by title or address
   (ux, 2026-12-08). A Notes line.

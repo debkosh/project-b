@@ -455,6 +455,28 @@ func TestExtensionsDontSeeOurTabs(t *testing.T) {
 	}
 }
 
+// An address an extension loads in the new tab someone is on leaves the keyboard in the shell:
+// they may be in the middle of a word there. The person's own gives it to the page
+// (TestAPageLoadedInANewTabHasTheKeyboard).
+func TestAnExtensionsLoadInANewTabLeavesTheKeyboard(t *testing.T) {
+	r := startExtensions(t, t.TempDir())
+	r.install()
+	r.visit("https://example.com/")
+	r.shell(`{"t":"newTab"}`)
+	r.e.Settle()
+	blank := r.activeID()
+	r.call("tabs.update", `[`+itoa(blank)+`,{"url":"https://loaded.test/"}]`, 0)
+	r.e.Settle()
+	r.on(func() {
+		if r.a.Tabs.ActiveID() != blank || r.a.Tabs.Blank(blank) {
+			t.Fatalf("the address didn't load in the new tab: active %d", r.a.Tabs.ActiveID())
+		}
+	})
+	if waits := r.e.FocusWaiting(1); waits != 0 || r.e.Focused() == blank {
+		t.Fatalf("the page took the keyboard: it waits for %d, focused %d", waits, r.e.Focused())
+	}
+}
+
 func TestTabsAPI(t *testing.T) {
 	r := startExtensions(t, t.TempDir())
 	r.install()

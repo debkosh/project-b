@@ -287,7 +287,10 @@ window's active tab changes (a close, a pick, Cmd+1 to 9, a new tab, a tab moved
 out), Go asks the engine in the same turn: `FocusTab(w, tab)` for a tab with a page,
 `FocusShell(w)` for one with nothing loaded, whose shell then puts it in a field of its
 own. A tab made to load an address counts as one with a page from the start, before its
-load begins (`tabs.Blank`).
+load begins (`tabs.Blank`). A new tab that an address then loads into stays the active tab, so
+that load asks too, `FocusTab` in the same turn (`tabs.OnFilled`): no shell has to. An
+extension's load there (`chrome.tabs.update`) doesn't: someone may be in the middle of a word,
+and the rest of it would go to the page (`tabs.Unasked`).
 
 **The engine never leaves the keyboard nowhere.** `FocusTab` on a tab the window doesn't
 show yet gives the window's shell the keyboard at once and remembers the tab; the layout
@@ -316,8 +319,10 @@ keyboard, and gives it back on return. Here a page's tab always gets the page.
 
 **Tests.** `TestCmdWTwiceBeforeTheLayoutClosesTwoTabs`: Cmd+W twice before the shell's
 layout comes closes two tabs, the shell holding the keyboard between, and the layout hands
-it to the tab; a new tab's stays in the shell. The shell contract's rule 2: nothing waits
-once the layout shows the active tab. The Mac driver presses Cmd+W twice at once.
+it to the tab; a new tab's stays in the shell. `TestAPageLoadedInANewTabHasTheKeyboard`: an
+address loaded in a new tab gives that tab the keyboard. The shell contract's rule 2: nothing
+waits once the layout shows the active tab. The Mac driver presses Cmd+W twice at once, and
+looks for the keyboard in a page whose address was typed on a new tab.
 
 ## Order of building
 

@@ -64,3 +64,31 @@ func TestCmdWTwiceBeforeTheLayoutClosesTwoTabs(t *testing.T) {
 		t.Fatalf("a new tab %v: waiting %v, focused %v", blank, r.e.FocusWaiting(1), r.e.Focused())
 	}
 }
+
+// An address typed on a new tab gives its page the keyboard, as Space and the arrows are the
+// page's from then on. The tab was the active one already, and Standard's box on it asked for
+// nothing, so the shell kept it (docs/fragility.md).
+func TestAPageLoadedInANewTabHasTheKeyboard(t *testing.T) {
+	r := start(t, t.TempDir())
+	r.visit("https://a.test/")
+	first := r.activeID()
+	r.show(float64(first))
+	r.shell(`{"t":"newTab"}`)
+	r.e.Settle()
+	blank := r.activeID()
+	r.shell(`{"t":"layout","tabs":[],"viewW":800,"viewH":600}`)
+	r.e.Settle()
+	if r.e.FocusWaiting(1) != 0 {
+		t.Fatalf("a new tab: the keyboard waits for %v, want none", r.e.FocusWaiting(1))
+	}
+	r.shell(`{"t":"navigate","text":"https://b.test/","typed":true}`)
+	r.e.Settle()
+	if r.activeID() != blank || r.e.FocusWaiting(1) != blank {
+		t.Fatalf("after the address: active %v, the keyboard waits for %v, want %v for both", r.activeID(), r.e.FocusWaiting(1), blank)
+	}
+	r.show(float64(blank))
+	r.e.Settle()
+	if r.e.Focused() != blank || r.e.FocusWaiting(1) != 0 {
+		t.Fatalf("once shown: focused %v, waiting %v, want %v and none", r.e.Focused(), r.e.FocusWaiting(1), blank)
+	}
+}

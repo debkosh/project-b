@@ -29,8 +29,9 @@ The seams:
   back has to close what is open before it leaves. The menu under the crash
   page, the back key out of Settings, a download bar lost under the keyboard, Curve's menus
   under its New Tab. And what a tap and a hold do needs one rule across the shell, not one per
-  control. Five so far: the four above, and phone taps and holds that did nothing or the wrong
-  thing.
+  control. And who has the keyboard is Go's to say, not each field's to ask for. Six so far: the
+  four above, phone taps and holds that did nothing or the wrong thing, and a page opened from
+  Standard's new tab that didn't have the keyboard.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
   types. Eighteen so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
@@ -149,6 +150,27 @@ The seams:
 - **Guard:** extension-marked.cjs presses at once, before that wait, over Settings, in all five
   desktop shells, and looks for the keyboard; then it waits, and presses on the question itself.
   extension-updates.cjs waits too, so its presses are known to be on the question.
+
+## A page opened from Standard's new tab didn't have the keyboard, 2026-12-25
+
+- **Seen:** by the split view session, on a Mac while trying VoiceOver, and then without it. In
+  Standard, an address typed on a new tab opened its page, and Space scrolled nothing: the keys
+  went to the shell until the page was clicked. From the address field, and in Curve, Fox,
+  Minimal and Terminal, the page had them.
+- **Cause:** Go gives a page the keyboard when another tab becomes the active one. A new tab
+  that loads an address is the active one already, so Go gave it nothing. The other layouts'
+  fields, and Standard's own address field, ask for the page themselves as they are left; the
+  box on Standard's new tab didn't.
+- **Seam:** shell layers. What a shell must remember to ask for, one of its fields will not.
+- **Fix:** the new-tab-keyboard branch. Go gives the page the keyboard as a load the person asked
+  for starts in the active new tab, so no field has to ask (docs/windows.md, Focus is Go's). An
+  extension's load there leaves it, as someone may be in the middle of a word.
+- **Why it was missed:** the driver opens nearly every page of Standard's through that box, but
+  asked which page had the keyboard only after a tab was closed, and its scripts talk to the page
+  directly, with no key. The Go test covered a new tab, and stopped before an address went in.
+- **Guard:** app's TestAPageLoadedInANewTabHasTheKeyboard and
+  TestAnExtensionsLoadInANewTabLeavesTheKeyboard, and drive_first_app's "and its page has
+  the keyboard", after the first address typed on a new tab.
 
 ## Cmd+Q while macOS asked about reopening windows left the app for good, 2026-12-24
 

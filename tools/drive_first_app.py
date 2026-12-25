@@ -1899,6 +1899,7 @@ def browsing_checks():
     app.wait(f"{selected}===1", 5)
     from_box(app, URL_B)
     check("an address typed in the box with Enter loads it in the new tab", app.js(ROWS) == 2 and "iana.org" in app.js(VALUE), (app.js(ROWS), app.js(VALUE)))
+    check("and its page has the keyboard", holds(app, "document.hasFocus()", page=True), app.js("document.activeElement?.outerHTML.slice(0, 80)"))
     app.wait(f"{ACTIVE_ROW_TITLE}.includes('Example Domains')", 10)
     titles = app.js(ROW_TITLES)
     check("each tab keeps its own title", titles[0] == "Example Domain" and titles[1] == "Example Domains", titles)
