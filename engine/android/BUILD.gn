@@ -30,6 +30,7 @@ generate_jni("jni_headers") {
     "java/dev/projectb/browser/BrowserWindow.java",
     "java/dev/projectb/browser/Downloads.java",
     "java/dev/projectb/browser/ExitReasons.java",
+    "java/dev/projectb/browser/Networks.java",
     "java/dev/projectb/browser/Passkeys.java",
     "java/dev/projectb/browser/Printing.java",
     "java/dev/projectb/browser/Pushes.java",
@@ -349,9 +350,6 @@ android_library("java") {
     "//base:base_java",
     "//base:process_launcher_java",
     "//build/android:build_java",
-
-    # What tells the download resumer of Android's networks (downloads_android.cc).
-    "//components/download/network:network_java",
     "//components/embedder_support/android:content_view_java",
     "//components/embedder_support/android:web_contents_delegate_java",
     "//components/gcm_driver/android:gcm_driver_java",
@@ -393,6 +391,7 @@ android_library("java") {
     "java/dev/projectb/browser/GoCore.java",
     "java/dev/projectb/browser/GoSystem.java",
     "java/dev/projectb/browser/LogsProvider.java",
+    "java/dev/projectb/browser/Networks.java",
     "java/dev/projectb/browser/Passkeys.java",
     "java/dev/projectb/browser/Printing.java",
     "java/dev/projectb/browser/ProcessEnds.java",
