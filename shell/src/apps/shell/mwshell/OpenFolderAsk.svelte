@@ -1,4 +1,5 @@
 <script>
+  import { pushEscape } from '@/ui/escape.js';
   import { OVER_ALL } from '@/ui/top.js';
   import { over } from './over.js';
 
@@ -6,6 +7,7 @@
   // small dialog over the shell in Go's words, as a held folder's Delete asks, with Cancel
   // and Go's Open all. The back key and Escape are Cancel. onanswer gets true or false.
   let { ask, onanswer } = $props();
+  $effect(() => pushEscape(() => onanswer(false), OVER_ALL));
 </script>
 
 <dialog use:over={OVER_ALL} aria-label={ask.title} oncancel={(e) => { e.preventDefault(); onanswer(false); }}>

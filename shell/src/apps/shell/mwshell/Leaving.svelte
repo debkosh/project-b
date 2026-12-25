@@ -3,6 +3,8 @@
   import { leavingAnswer } from '@/ui/leaving.js';
   import { send, shell, state as go } from '@/sdk/svelte.svelte.js';
   import { pushEscape } from '@/ui/escape.js';
+  import { OVER_ALL } from '@/ui/top.js';
+  import { over } from './over.js';
 
   // Go's one question before pages close together (docs/leave-site.md), as closing a group:
   // in the middle of the screen, over any sheet, as a phone's dialogs are. The back key,
@@ -10,15 +12,11 @@
   const question = $derived(go.leaving);
   const id = $derived(question?.id);
   $effect(() => {
-    if (id) return pushEscape(() => answer(false));
+    if (id) return pushEscape(() => answer(false), OVER_ALL);
   });
 
   function answer(leave) {
     if (question) send(leavingAnswer(question, leave));
-  }
-
-  function modal(dialog) {
-    dialog.showModal();
   }
 
   // The two buttons on lines of their own, as at a large text size: then each fills its line.
@@ -32,7 +30,7 @@
 
 {#if question}
   {#key question.id}
-    <dialog use:modal role="alertdialog" aria-label={question.title} aria-describedby="m-leaving" oncancel={(e) => { e.preventDefault(); answer(false); }}>
+    <dialog use:over={OVER_ALL} role="alertdialog" aria-label={question.title} aria-describedby="m-leaving" oncancel={(e) => { e.preventDefault(); answer(false); }}>
       <div class="outside" use:shell role="presentation" onclick={() => answer(false)}></div>
       <div class="card">
         <h2>{question.title}</h2>
@@ -49,6 +47,7 @@
 <style>
   /* The measures of a page's dialog (PageDialog.svelte). */
   dialog {
+    outline: none;
     width: calc(100% - 48px);
     max-width: 400px;
     max-height: calc(100% - 48px);

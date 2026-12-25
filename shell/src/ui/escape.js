@@ -1,6 +1,8 @@
 // Escape closes the innermost thing open: a menu, then a dialog, then whatever opened
 // them. Each layer pushes its close here while it is open, and one listener, ahead of
-// every other, runs the last one pushed and keeps Escape from reaching anything else.
+// every other, runs the last one and keeps Escape from reaching anything else. The last is the
+// one on top: a dialog drawn over whatever shows says so, and what opens under it later, as a
+// page's own question, waits behind it here too.
 // A page that closes itself on Escape (settings) does so only when no layer took it.
 //
 // Our pages keep their tab's history too (pageHistory, docs/shells.md "Back on our
@@ -9,6 +11,9 @@
 // back key and Back close the layer, or go back to where the person was, as Escape does,
 // before they leave the page. A shell never calls pageHistory: its own back is the shell's.
 
+import { place } from './top.js';
+
+// Those open, {close, over}, the one on top last.
 const layers = [];
 // Set by pageHistory: this document is one of our pages, whose history is its own.
 let paged = false;
@@ -23,7 +28,7 @@ function onKey(e) {
   if (e.key !== 'Escape' || !layers.length) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  layers[layers.length - 1]();
+  layers.at(-1).close();
 }
 
 if (typeof window !== 'undefined') window.addEventListener('keydown', onKey, true);
@@ -39,12 +44,13 @@ function catchUp() {
 
 // pushEscape adds a layer and returns the function that takes it off again. On one of our
 // pages the layer is an entry in the tab's history while it is open; closed by itself, by
-// a button or Escape, its entry goes too.
-export function pushEscape(close) {
-  layers.push(close);
+// a button or Escape, its entry goes too. over is how far up it is drawn (top.js).
+export function pushEscape(close, over = 0) {
+  const layer = { close, over };
+  place(layers, layer);
   if (paged && !backs) catchUp();
   return () => {
-    const i = layers.lastIndexOf(close);
+    const i = layers.indexOf(layer);
     if (i < 0) return;
     layers.splice(i, 1);
     if (paged && (history.state?.layer || 0) > layers.length + backs) {
@@ -82,7 +88,7 @@ export function pageHistory(current, show) {
     }
     const to = e.state || { address: '', layer: 0 };
     // Each layer above the entry closes, the innermost first; each takes itself off.
-    for (const close of layers.slice(to.layer || 0).reverse()) close();
+    for (const layer of layers.slice(to.layer || 0).reverse()) layer.close();
     if (to.address !== current()) show(to.address);
   });
   return (address) => {
@@ -95,6 +101,6 @@ export function pageHistory(current, show) {
 // a shell hears from Go. It says whether there was one.
 export function closeInnermost() {
   if (!layers.length) return false;
-  layers[layers.length - 1]();
+  layers.at(-1).close();
   return true;
 }

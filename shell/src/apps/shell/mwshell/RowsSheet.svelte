@@ -40,7 +40,7 @@
   }
 
   function escapes() {
-    return { destroy: pushEscape(() => (asking = null)) };
+    return { destroy: pushEscape(() => (asking = null), OVER_ALL) };
   }
 </script>
 

@@ -1061,6 +1061,7 @@ const H = 915;
   await groupCard.getByRole('button', { name: /^Close group/ }).tap();
   const confirm = ui.getByRole('alertdialog', { name: 'Close 2 tabs?' });
   check('Close group asks first: Close 2 tabs?', await until(async () => (await confirm.isVisible()) && (await confirm.locator('h2').innerText()) === 'Close 2 tabs?'));
+  check('the whole question has the keyboard, not its first button, so TalkBack reads what it asks', await until(() => confirm.evaluate((d) => d === d.ownerDocument.activeElement)));
   check('and names both pages, whose work would be lost', await until(async () => (await confirm.locator('.leaving-list li').count()) === 2) && /Changes on these pages may not be saved:/.test(await confirm.innerText()), await confirm.innerText());
   // A page's site sits beside its title, and under it where a large text size leaves the title
   // no room, on a small phone too (docs/leave-site.md).
@@ -1100,6 +1101,22 @@ const H = 915;
     await groupSheet.isVisible() && (await regions()).tabs.length === before, JSON.stringify({ asks: await confirm.count(), sheet: await groupSheet.isVisible(), tabs: (await regions()).tabs.length }));
   await groupSheet.getByRole('button', { name: 'Group options' }).tap();
   await groupMenu.getByRole('menuitem', { name: /^Close group/ }).tap();
+  await until(() => confirm.isVisible());
+  // The page's own question comes up under it meanwhile, and waits its turn.
+  await fire('confirm', 'Still there?');
+  const pages = ui.getByRole('alertdialog').filter({ hasText: 'Still there?' });
+  await until(async () => (await pages.count()) === 1);
+  const steps = [];
+  for (let i = 0; i < 3; i++) {
+    await settle(page);
+    await fire('backKey');
+    await settle(page);
+    await page.waitForTimeout(500);
+    steps.push([await confirm.count(), await pages.count(), await groupSheet.count()].join(''));
+  }
+  check('each back key takes one away, the top one first: the question, the page\'s own under it, the sheet', steps.join(' ') === '011 001 000', steps.join(' '));
+  await tabsButton.tap();
+  await groupCard.getByRole('button', { name: /^Close group/ }).tap();
   await until(() => confirm.isVisible());
   await confirm.getByRole('button', { name: 'Close tabs', exact: true }).tap();
   check('and Close tabs closes them', await until(async () => (await regions()).tabs.length === before - 2), String((await regions()).tabs.length));
@@ -1442,6 +1459,15 @@ const H = 915;
     const next = ui.getByRole('dialog', { name: /wants to use your microphone$/ });
     const reached = await over.evaluate((d) => ({ out: !!d.closest('[inert]'), at: d.contains(d.ownerDocument.activeElement) }), null, { timeout: 2000 }).catch(() => ({ out: true }));
     check('a site\'s question that comes up under a dialog leaves the dialog in reach, and waits out of it', asks && !reached.out && reached.at && await next.evaluate((d) => !!d.closest('[inert]')), JSON.stringify({ asks, ...reached }));
+    await backKey();
+    check('the back key answers the dialog, not the question under it', await until(async () => (await over.count()) === 0) && (await next.count()) === 1, JSON.stringify({ over: await over.count(), next: await next.count() }));
+    await backKey();
+    check('which the next press closes', await until(async () => (await next.count()) === 0));
+    await fire('confirm', 'Still there?');
+    await until(() => over.isVisible());
+    await fire('permission', 'microphone', { tab: (await regions()).active });
+    await until(() => ui.locator('body').evaluate((body) => !!body.querySelector('[role="dialog"][aria-label$="wants to use your microphone"]')));
+    await lib.settle(page);
     await over.getByRole('button').first().tap();
     check('so a tap answers the dialog, and the question is next, with the keyboard', await until(async () => (await over.count()) === 0 && (await next.count()) === 1 && (await reader()).within));
     await lib.settle(page);
@@ -1653,6 +1679,18 @@ const H = 915;
   await w.page.setViewportSize({ width: W, height: H });
   await backKey();
   check('and the back key answers it no too', await until(async () => (await answers()).at(-1).ok === false && (await ask.count()) === 0));
+
+  // Over a sheet, the back key is the dialog's, not the sheet's behind it.
+  await menuButton.tap();
+  await until(() => menu.isVisible());
+  await fire('confirm', 'Leave this page? What you typed will be lost.');
+  await until(() => ask.isVisible());
+  const answered = (await answers()).length;
+  await backKey();
+  check('over a sheet too, with one press, and the sheet behind it stays', await until(async () => (await answers()).length === answered + 1 && (await ask.count()) === 0) &&
+    (await answers()).at(-1).ok === false && await menu.isVisible(), JSON.stringify({ answers: (await answers()).slice(answered), asks: await ask.count(), sheet: await menu.isVisible() }));
+  await backKey();
+  check('which the next press closes', await until(async () => !(await menu.isVisible())));
 
   // A download seen as it happens: a bar over the foot of the page, above the toolbar,
   // "big.zip", its name alone, then "big.zip downloaded" with Open; a failed one says so with

@@ -1,10 +1,11 @@
 <script>
   import { tick } from 'svelte';
   import { pushEscape } from '@/ui/escape.js';
+  import { OVER_ALL } from '@/ui/top.js';
   // The design system's dialog styles: .ui-dialog, its title and its buttons.
   import '@/ui/Dialog.vue';
   import LeavingLists from '@/ui/LeavingLists.svelte';
-  import { leavingAnswer } from '@/ui/leaving.js';
+  import { keepsKeyboard, leavingAnswer } from '@/ui/leaving.js';
   import { focusPage, send, shell, state as go } from '@/sdk/svelte.svelte.js';
 
   // Leaving.vue for a Svelte shell: Go's one question before this window's pages close
@@ -13,18 +14,30 @@
   const id = $derived(question?.id);
   let card = $state();
   let stay = $state();
+  let release;
 
   $effect(() => {
     if (!id) return;
     send({ t: 'focusShell' });
-    tick().then(() => stay?.focus());
-    return pushEscape(() => answer(false));
+    tick().then(() => {
+      if (!stay) return;
+      stay.focus();
+      release = keepsKeyboard(card, stay);
+    });
+    const pop = pushEscape(() => answer(false), OVER_ALL);
+    return () => {
+      pop();
+      release?.();
+    };
   });
 
   function answer(leave) {
     if (!question) return;
     send(leavingAnswer(question, leave));
-    if (!leave) focusPage();
+    if (leave) return;
+    const wanted = release?.();
+    if (wanted) wanted.focus();
+    else focusPage();
   }
 
   // Tab goes round the two buttons.

@@ -471,7 +471,7 @@ const H = 915;
   const smallButtons = (dialog) => dialog.getByRole('button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect()).filter((r) => r.width < 48 || r.height < 48).map((r) => `${r.width}x${r.height}`));
   check('its Cancel and Close are 48px or more each way', (await smallButtons(confirm)).length === 0, JSON.stringify(await smallButtons(confirm)));
   await confirm.getByRole('button', { name: 'Cancel' }).tap();
-  check('Cancel keeps it', await tabCount(5));
+  check('Cancel keeps it', await until(async () => (await confirm.count()) === 0) && await tabCount(5));
   await page.keyboard.press('Escape');
   await until(async () => !(await sheet('Group').isVisible()));
   await tabsButton.tap();
@@ -626,6 +626,13 @@ const H = 915;
   const askOpen = ui.getByRole('dialog', { name: 'Open 16 bookmarks?' });
   check('Open all of sixteen bookmarks asks first, in Go\'s words, and opens nothing', await until(() => askOpen.isVisible()) &&
     (await askOpen.innerText()).includes('Each opens in a new tab.') && (await regions()).tabs.length === tabsBefore, await askOpen.innerText().catch(() => ''));
+  // The back key is Cancel: the window is told so, or the key would be the page's behind it.
+  await lib.settle(page);
+  await fire('backKey');
+  check('the back key takes it away, opens nothing and stays on the page', await until(async () => (await askOpen.count()) === 0) && (await regions()).tabs.length === tabsBefore && (await active()).url === '', JSON.stringify({ asks: await askOpen.count(), tabs: (await regions()).tabs.length, tabsBefore }));
+  await markTiles.filter({ hasText: 'Many' }).click({ button: 'right' });
+  await sheet('Folder actions').getByRole('menuitem', { name: 'Open all', exact: true }).tap();
+  await until(() => askOpen.isVisible());
   await askOpen.getByRole('button', { name: 'Cancel' }).tap();
   check('Cancel opens nothing', await until(async () => !(await askOpen.isVisible())) && (await regions()).tabs.length === tabsBefore && (await active()).url === '');
   await markTiles.filter({ hasText: 'Many' }).click({ button: 'right' });
