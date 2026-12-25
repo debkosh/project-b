@@ -71,7 +71,9 @@ feature's own tests and one platform's app run, and no full run of its own.
 - A `Notes:` line that names a platform comes from a run on that platform: ask for the run, or
   take the platform out. Three lines said extensions were on by default on Linux, whose builds
   leave them out, and were published (2026-12-24).
-- Push nothing to main while a `pb-release` job runs: release.sh dev checks main after its mock.
+- Push nothing to main while a `pb-release` job runs: release.sh dev checks main after its mock. Nor
+  between a Dev build's two halves: the second goes out only while main is still the commit the
+  first was published from, so tell the sessions main opens after the second (2026-12-25).
 - Push the commit you checked, by its id (`git push origin <sha>:main`), never a branch's name: a
   branch can gain a commit between your check and the push, and d993d88f went to main unread.
 - A Stable release moves Dev to it as well (Sudipta, 2026-11-22: "the dev channel should also get
