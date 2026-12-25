@@ -31,6 +31,7 @@ func (a *App) backgroundShellPart(e engine.Engine) shell.Part {
 				Show   string             `json:"show"`
 				Round  int                `json:"round"`
 				From   float64            `json:"from"`
+				Behind float64            `json:"behind"`
 				Choice *background.Choice `json:"choice"`
 			}{}
 			if err := json.Unmarshal(msg, &c); err != nil {
@@ -46,10 +47,11 @@ func (a *App) backgroundShellPart(e engine.Engine) shell.Part {
 			go func() {
 				answer := map[string]any{"t": t, "id": c.ID}
 				var err error
-				ask := background.Ask{Choice: choice, W: c.W, H: c.H, Dark: c.Dark, Show: c.Show}
+				ask := background.Ask{Choice: choice, W: c.W, H: c.H, Dark: c.Dark, Show: c.Show, Behind: c.Behind}
 				switch t {
 				case "background":
 					answer["src"], err = drawer.Picture(ask, now)
+					answer["layer"] = choice.Layer(c.Dark)
 				case "backgroundMoves":
 					answer["seconds"] = background.PlaySeconds
 					if a.System.SavingPower() {
