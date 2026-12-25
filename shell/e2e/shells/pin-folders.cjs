@@ -1,7 +1,7 @@
 // Folders of pinned tabs, in Curve's sidebar and the standard shell's, on the mock engine:
 // a folder made from a pin's menu is named in place, holds others, closes but for the active
 // tab, says Empty with nothing in it, and removed leaves its pins where it was. Rename and
-// Move to Folder in a pin's menu; all of it kept across a restart. Light and dark shots.
+// Move to Folder in a pin's menu, and a folder's; all of it kept across a restart. Light and dark shots.
 // Run: node shell/e2e/shells/pin-folders.cjs   (from the repo root, after `npm run build`
 // in shell/)
 
@@ -131,6 +131,15 @@ async function drive(browser, shell) {
   await shows('a press opens it, all as it was', 'news Trips/ mail Lisbon/ City map');
   await choose('City map', 'Move to Folder', 'Top Level');
   await shows('Top Level takes a pin out', 'news Trips/ mail Lisbon/ Empty City map');
+  await choose('Lisbon', 'Move to Folder', 'Top Level');
+  await shows('and a folder', 'news Trips/ mail City map Lisbon/ Empty');
+  await choose('Lisbon', 'Move to Folder', 'Trips');
+  await shows('a folder goes into another from its menu', 'news Trips/ mail Lisbon/ Empty City map');
+  await row('Trips').first().click({ button: 'right' });
+  await item('New Folder Inside').waitFor();
+  check(say('one with no folder to go into but its own doesn\'t offer it'), (await item('Move to Folder').count()) === 0);
+  await w.page.keyboard.press('Escape');
+  await item('New Folder Inside').waitFor({ state: 'detached' });
   await choose('Trips', 'Remove Folder');
   await shows('Remove Folder leaves what was in it in its place', 'news mail Lisbon/ Empty City map');
   check(say('no errors in the pages'), w.errors.length === 0, w.errors.join(' | '));

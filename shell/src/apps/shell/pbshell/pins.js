@@ -29,5 +29,6 @@ export function named(pin, text) {
 }
 
 const name = (id) => (naming.value = id);
-export const choices = (pin) => pinItems(pin, state.pins.filter((p) => p.workspace === pin.workspace), name, newFolder);
-export const folderChoices = (folder) => pinFolderItems(folder, name, newFolder);
+const beside = (row) => state.pins.filter((p) => p.workspace === row.workspace);
+export const choices = (pin) => pinItems(pin, beside(pin), name, newFolder);
+export const folderChoices = (folder) => pinFolderItems(folder, beside(folder), name, newFolder);
