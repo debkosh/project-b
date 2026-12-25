@@ -1037,6 +1037,21 @@ def clear_data():
         "'mkdir -p app_project_b/profile/updates/amarit && echo {\\\"auto_update\\\":false} > app_project_b/profile/updates/amarit/settings.json'")
 
 
+def start_app(args):
+    """am start with args. After the app's data is cleared Android goes on removing its old
+    task, and once ended the app started meanwhile with it, 42 ms in: am start then waits for
+    good (emu-5600, 2026-12-25). Ended with that reason, and only then, it is started again."""
+    removed = lambda: sum(PACKAGE + "," in line and "remove task" in line for line in adb("logcat", "-d", "-b", "events", "-s", "am_kill").splitlines())
+    before = removed()
+    try:
+        adb_run(args, timeout=60, capture_output=True)
+    except TimeoutError:
+        if removed() == before:
+            raise
+        print("note  Android ended the app as it started, removing the task of the one before; started again", flush=True)
+        adb(*args)
+
+
 def launch(block=""):
     adb("shell", "am", "force-stop", PACKAGE)
     # A notification shade left pulled down, by a person or a probe, covers the app and takes
@@ -1054,7 +1069,7 @@ def launch(block=""):
     args = ["shell", "am", "start", "-W", "-n", PACKAGE + "/" + ACTIVITY, "--ez", "skip-welcome", "true"]
     if block:
         args += ["--es", "block", block]
-    adb(*args)
+    start_app(args)
     # Content starts in the background, so the window shows before the shell does.
     see("shell", timeout=60, label="Menu")
     # The shell asked for is the one that loaded: the native one's root view is its own, the
