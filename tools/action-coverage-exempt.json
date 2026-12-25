@@ -4,6 +4,7 @@
   "focusShell": "not a person's action: a shell asks for the keyboard back when its bar or panel opens",
   "siteTiles": "not a person's action: the native shell asks Go for the letter tiles of the sites it is about to draw; drive_android's letter tile checks see the tiles it gets",
   "backCloses": "not a person's action: the Mobile shell tells the engine whether the back key closes something of its own",
+  "closeCloses": "not a person's action: Curve tells Go whether Close Tab closes something of its own",
   "more": "not a person's action: the History page asks for its next rows as it scrolls",
   "app.hideOthers": "macOS's own: AppKit hides the other apps",
   "app.showAll": "macOS's own: AppKit shows the hidden apps",

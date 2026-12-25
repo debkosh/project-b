@@ -18,7 +18,10 @@ kept simple. Nothing of Arc's name, icons or assets is used.
   only them, with their keys), the history, and the address or search typed. Opened on the
   address (Cmd+L, the address button, a new empty tab) Enter takes the active tab there;
   opened empty (Open Command Bar) it opens a new tab in the Space. Cmd+Enter opens it in a
-  split beside the active tab. It covers the page, not the sidebar.
+  split beside the active tab. It covers the page, not the sidebar. Tab and Shift+Tab choose as
+  the down and up arrows do, and the keyboard stays in the field. Cmd+W closes the tab and a bar
+  opened on its address; with the bar for a new tab it closes the bar alone. A bar opened on an
+  address closes when another tab becomes the active one.
 
 ## The model
 
