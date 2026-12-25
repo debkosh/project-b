@@ -65,6 +65,8 @@ os.environ["TART_HOME"] = VM_HOME + "/tart-home"
 KNOWN = {
     "a live resize keeps the page against the frame in every frame":
         "during a live resize the page runs past the frame in some frames (docs/vm-testing.md, bug 7)",
+    "pbshell: a tab let go outside the window gets a window of its own":
+        "macOS says the drag was taken, so the shell leaves the tab; 0.3.17 too (docs/todo.md)",
 }
 
 # The test pages, served inside the VM so no check waits on the internet. Each is one colour,
@@ -85,6 +87,22 @@ PAGE_HTML = {
     "drag-image.html": "<title>Drag</title><body style='margin:0'><div id=d draggable=true "
                        "style='width:400px;height:300px;background:#e53e3e'></div>"
                        "<script>d.ondragstart=e=>e.dataTransfer.setDragImage(new Image(),0,0)</script>",
+    # For page_drag_checks: heard is what the page was told of each drag, in order, without
+    # repeats, and got is what was dropped on it. No double quotes, as below.
+    "drops.html": "<title>Drops</title><style>body{margin:10px;font:28px sans-serif}"
+                  "#card,#zone,#box,#field{display:block;width:400px;height:60px;margin:0 0 10px;box-sizing:border-box}"
+                  "#card{background:#cde}#zone{background:#dfd}#box{background:#fed}</style>"
+                  "<div id=card draggable=true>card</div><div id=zone>zone</div><input id=box type=file><input id=field>"
+                  "<span id=word>Gingerbread</span><p><a id=link href=/linked.html>Link to soup</a>"
+                  "<script>var heard=[],got=[];const on=(t,f)=>document.addEventListener(t,f);"
+                  "const say=(e)=>{const s=e.type+' '+(e.target.id||'page');if(heard[heard.length-1]!=s)heard.push(s);"
+                  "if(['dragenter','dragover','dragleave'].includes(e.type)&&(e.dataTransfer.files.length||e.dataTransfer.getData('text/plain')))heard.push('early')};"
+                  "for(const t of ['dragstart','dragenter','dragover','dragleave','dragend'])on(t,say);"
+                  "card.ondragstart=(e)=>e.dataTransfer.setData('text/plain','a card');"
+                  "zone.ondragover=(e)=>e.preventDefault();"
+                  "zone.ondrop=(e)=>{e.preventDefault();say(e);const f=e.dataTransfer.files[0];"
+                  "f?f.arrayBuffer().then((b)=>got.push(f.name+' '+b.byteLength)):got.push(e.dataTransfer.getData('text/plain'))};"
+                  "box.onchange=()=>got.push(box.files[0].name);field.oninput=()=>got.push(field.value)</script>",
     # Passkeys (docs/passkeys.md): make() saves one for ada and use() signs in, and the title
     # says how each ended. Written with no double quotes, as serve_pages puts it in a pair.
     "passkey.html": "<title>Passkey</title><script>"
@@ -792,6 +810,112 @@ def drag_image_checks():
     if not alive:
         return
     quit_app()
+
+
+PULLED = "/Users/admin/Desktop/pb-pulled.png"  # The file page_drag_checks drags from the desktop.
+PULLED_RGB = (214, 0, 170)
+
+
+def pull(*points):
+    """A drag as a hand makes it, through points on the screen: macOS starts one only after a
+    few points of movement with the button held, and a page hears of it as it moves."""
+    desk.move(*map(int, points[0]), 0.3)
+    desk.press()
+    time.sleep(0.4)
+    for (x1, y1), (x2, y2) in zip(points, points[1:]):
+        for i in range(1, 26):
+            desk.move(int(x1 + (x2 - x1) * i / 25), int(y1 + (y2 - y1) * i / 25), 0.03)
+        time.sleep(0.4)
+    desk.release()
+    time.sleep(0.8)
+
+
+def page_drag_checks(shell="pbshell"):
+    """What a person drags onto a page arrives there, and nowhere else: within the page, and a
+    file from the desktop. Up to 0.3.18 the shell's view took every drag on a Mac."""
+    # A plain picture, whose icon on the desktop is easy to find by its colour.
+    raw = b"".join(b"\0" + bytes(PULLED_RGB) * 256 for _ in range(256))
+    chunk = lambda k, d: struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 256, 256, 8, 2, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+    guest("/bin/sh", "-c", f"echo {base64.b64encode(png).decode()} | /usr/bin/base64 -d > {PULLED}")
+    try:
+        ask, js = on_shell(shell)
+        win = window_or_stop(f"{shell} starts for the drag checks")
+        # Two tabs of the same page: the one behind must hear nothing.
+        behind, front = (ask("opentab", "", f"http://127.0.0.1:{PORT}/drops.html") for _ in range(2))
+        page = lambda expr, tab=front: json.loads(ask("evaltab", tab, expr) or "null")
+        shown = until(lambda: json.loads(ask("visible")), lambda v: [str(t["tab"]) for t in v] == [front])
+        until(lambda: page("document.readyState==='complete'&&!!window.heard"), bool)
+        frame = shown[0]["frame"]
+
+        def at(name):
+            x, y = middle(page(f"{RECT}({name})"))
+            return win[0] + frame[0] + min(x, 120), win[1] + frame[1] + y
+
+        def dropped(name, want, *points):
+            page("(heard.length=got.length=0)")
+            pull(*points)
+            got = until(lambda: page("got"), bool, 3)
+            heard = page("heard")
+            check(f"{shell}: {name}", got == want and "early" not in heard, f"the page got {got} and heard {heard}")
+
+        dropped("a card dragged within a page lands", ["a card"], at("card"), at("zone"))
+        side = (win[0] + frame[0] / 2, win[1] + win[3] * 0.7)
+        if frame[0] > 100:  # The shells with a sidebar.
+            dropped("a card taken over our own controls and back lands once", ["a card"], at("card"), side, at("zone"))
+            dropped("a card let go over our own controls lands nowhere", [], at("card"), side)
+        if shell == "pbshell":  # Its tabs move by the system's drag, with their number as text.
+            row = lambda t: js(f"{RECT}(document.querySelector('[role=tab][data-tab=\"{t}\"]'))")
+            on = lambda t: (win[0] + middle(row(t))[0], win[1] + middle(row(t))[1])
+            order = lambda: js("[...document.querySelectorAll('[role=tab]')].map(e=>e.dataset.tab)")
+            for place in ("field", "zone"):  # The zone takes whatever is dropped, and notes it.
+                dropped(f"a tab let go over a page's {place} isn't dropped there", [], on(front), at(place))
+                check(f"{shell}: and the page heard nothing of the tab, over its {place}", page("heard") == [], f"it heard {page('heard')}")
+            x, y = on(behind)
+            pull(on(front), (x, y - row(behind)[3] / 4))
+            now = until(order, lambda o: o.index(front) < o.index(behind), 5)
+            check(f"{shell}: a tab dragged onto another moves before it", now.index(front) < now.index(behind), f"the order is {now}")
+            # A page can give a drag any text, the number of a tab of ours too.
+            page(f"(card.ondragstart=(e)=>e.dataTransfer.setData('text/plain','{behind}'),1)")
+            dropped("a page's drag that names a tab of ours moves none", [], at("card"), (on(front)[0], on(front)[1] - row(front)[3] / 4))
+            check(f"{shell}: and the tabs stay in their order", order() == now, f"the order is {order()}")
+            page("(card.ondragstart=(e)=>e.dataTransfer.setData('text/plain','a card'),1)")
+        x, y = at("word")
+        desk.dbl(int(x), int(y))
+        dropped("a word dragged into a field is put there", ["Gingerbread"], (x, y), at("field"))
+
+        icon = until(lambda: np.argwhere(near(desk.image(), PULLED_RGB, 12)), lambda found: len(found) > 200, 20)
+        if len(icon) <= 200:
+            check(f"{shell}: the file's icon shows on the desktop", False, "not found by its colour")
+            return
+        y, x = icon.mean(axis=0) / desk.scale
+        size = len(png)
+        dropped("a file from the desktop lands on a page's drop area", [f"pb-pulled.png {size}"], (x, y), at("zone"))
+        dropped("a file from the desktop fills an upload box", ["pb-pulled.png"], (x, y), at("box"))
+        tabs = lambda: js("document.querySelectorAll('[role=tab]').length")
+        before = tabs()
+        dropped("a file let go over our own controls opens nothing", [], (x, y), side if frame[0] > 100 else (win[0] + win[2] / 2, win[1] + 10))
+        after = tabs()
+        check(f"{shell}: and no tab opens for it", before == after, f"{before} tabs, then {after}")
+        # As in Chrome: where a page takes no files, the file opens beside it, in a new tab.
+        pull((x, y), at("link"))
+        shown = until(lambda: json.loads(ask("visible")), lambda v: v and str(v[0]["tab"]) != front, 5)
+        opened = page("location.href", str(shown[0]["tab"]))
+        check(f"{shell}: a file let go where the page takes none opens in a tab of its own",
+              opened == f"file://{PULLED}" and page("location.pathname") == "/drops.html" and tabs() == after + 1,
+              f"{opened}, {tabs()} tabs")
+        if shell == "pbshell":
+            one = len(windows())
+            pull(on(front), (win[0] / 2, win[1] + win[3] / 2))
+            two = until(lambda: len(windows()), lambda n: n == one + 1, 5)
+            check(f"{shell}: a tab let go outside the window gets a window of its own", two == one + 1, f"{one} windows, then {two}")
+        heard = page("heard", behind)
+        check(f"{shell}: the tab behind heard nothing of it all", heard == [], f"it heard {heard}")
+        shot(f"page-drags-{shell}")
+        quit_app()
+    finally:
+        guest("/bin/rm", "-f", PULLED)
 
 
 MOVED = "/tmp/pb-move"  # In the guest: the driver's pipe and output, and a profile, for move_checks.
@@ -2339,6 +2463,13 @@ if sys.argv[1:] == ["regions"]:
     finished = True
     sys.exit(1 if counts()["FAIL"] else 0)
 
+# "check.py drags" runs only the drags onto pages, in the shells named after it or in these.
+if sys.argv[1:2] == ["drags"]:
+    for name in sys.argv[2:] or ["pbshell", "arshell"]:
+        page_drag_checks(name)
+    finished = True
+    sys.exit(1 if counts()["FAIL"] else 0)
+
 if sys.argv[1:] == ["profiles"]:
     profile_checks()
     picker_checks()
@@ -2900,6 +3031,8 @@ window_checks()
 move_checks()
 state_checks()
 drag_image_checks()
+page_drag_checks()
+page_drag_checks("arshell")
 profile_checks()
 picker_checks()
 workspace_checks()

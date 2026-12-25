@@ -9,6 +9,7 @@
 #   tools/vm/run.sh <path or URL of a DMG> webapps    # only a site installed as an app
 #   tools/vm/run.sh <path or URL of a DMG> alerts     # only a click on a site's notification
 #   tools/vm/run.sh <path or URL of a DMG> push       # only a push's notification and a click on it
+#   tools/vm/run.sh <path or URL of a DMG> drags      # only what is dragged onto a page
 #   tools/vm/run.sh <path or URL of a DMG> regions    # only the Show window regions flag
 #   tools/vm/run.sh <path or URL of a DMG> shells     # only the terminal and fox shells
 #   tools/vm/run.sh <path or URL of a DMG> voiceover  # only what VoiceOver finds in the app

@@ -70,6 +70,9 @@ so the press falls through to AppKit's frame, which zooms on a double-click; a
 shell area answers the shell's view; anything else the page under it. Content's own views ask
 the same `hitTest:` before accepting a mouse event, so nothing routes events by hand.
 That is how Chrome does it too (`components/remote_cocoa/app_shim/bridged_content_view.mm`).
+A drag is the exception: AppKit gives it to the topmost view that takes drags and never asks
+`hitTest:`. So a clear view lies over the others, `PBDropView`, and passes each drag to the view
+`hitTest:` names. A drag that began in a shell, such as a tab, goes to the shell wherever it is.
 The sidebar and the frame's left, right and bottom edges never drag; the resize edges
 are AppKit's.
 
