@@ -432,6 +432,11 @@ PAGES["/unsaved"] = ("<title>Unsaved</title><style>button{display:block;width:10
                      "<button id=w>unsaved work</button><script>"
                      "w.onclick = () => fetch('/said?used=1');"
                      "onbeforeunload = e => e.preventDefault();</script>")
+# The same, and it asks for a name once /now says so.
+PAGES["/later"] = PAGES["/unsaved"].replace("</script>", "const t = setInterval(async () => {"
+                     "if (!(await (await fetch('/now')).text()).includes('ask')) return;"
+                     "clearInterval(t); fetch('/said?name=' + prompt('Name?', '')); }, 500);</script>")
+PAGES["/now"] = "wait"
 PAGES["/dialogs"] = ("<title>Dialogs</title><style>button{display:block;width:100%;height:30vh;font-size:40px}</style>"
                      "<button id=c>confirm</button><button id=p>prompt</button><button id=al>alert</button><script>"
                      "const say = (what, v) => fetch('/said?' + what + '=' + encodeURIComponent(String(v)));"
@@ -510,6 +515,14 @@ PAGES["/asks"] = ("<title>Asks</title><button id=c style='position:fixed;inset:0
                   ".then((s) => { s.getTracks().forEach((t) => t.stop()); return 'ok'; }, (e) => e.name);"
                   "c.onclick = () => (ask[what] || media)().then((v) => fetch('/said?asks=' + q + '-' + v));"
                   "if (q.endsWith('-hidden')) document.addEventListener('visibilitychange', () => setTimeout(() => { fetch('/asking?' + q); c.onclick(); }, 3000), {once: true});</script>")
+
+
+# A page's own message and its camera question at one tap: the message at once, or 2 s later, over
+# the question. The page tells the server how each ended.
+PAGES["/both"] = ("<title>Both</title><button id=c style='position:fixed;inset:0;width:100%;height:100%;font-size:40px'>both</button><script>"
+                  "const q = location.search.slice(1), say = () => { const yes = confirm('Go on?'); fetch('/said?both=' + q + '-' + yes); };"
+                  "c.onclick = () => { navigator.mediaDevices.getUserMedia({video: true}).then((s) => { s.getTracks().forEach((t) => t.stop()); return 'ok'; }, (e) => e.name)"
+                  ".then((v) => fetch('/said?camera=' + q + '-' + v)); q.startsWith('later') ? setTimeout(say, 2000) : say(); };</script>")
 
 
 # A field being typed in as the page asks for the camera, 2 s after the field is tapped. Its text
@@ -1960,7 +1973,7 @@ def leave():
             use_shell("")
 
 
-def group_with_unsaved_work():
+def group_with_unsaved_work(page="/unsaved"):
     """Starts with a group of two tabs, one a page with unsaved work, and its sheet's ⋮ open.
     Returns where Close group is."""
     launch()
@@ -1970,8 +1983,8 @@ def group_with_unsaved_work():
     tap(middle(see_named("shell", "In group")))
     see("shell", label=starts("Go to "))
     served.clear()
-    go(BASE + "/unsaved")
-    asked("/unsaved")
+    go(BASE + page)
+    asked(page)
     # A page's beforeunload asks only once a person has used it.
     tap(middle(see("page", text="unsaved work")))
     asked("/said?used=1")
@@ -2049,6 +2062,47 @@ def page_dialogs():
     # restored asks for the sign-in again.
     go(BASE + "/a")
     asked("/a")
+
+
+def message_over_question():
+    """A page's message and its camera question together, whichever comes first, in both Mobile
+    shells: the message takes a tap, and then the question does. In web Mobile, with the message
+    first, neither took one (docs/fragility.md). So too where the phone turns dark meanwhile, which
+    draws an open sheet anew: the question's stays under the message, for TalkBack as well."""
+    adb("shell", "pm", "grant", PACKAGE, "android.permission.CAMERA")
+    adb("shell", "cmd", "appops", "set", "--uid", PACKAGE, "CAMERA", "foreground")
+    for shell, name in (("mwshell", "web"), ("mkshell", "native")):
+        use_shell(shell)
+        try:
+            for order in ("at-once", "later", "dark"):
+                tag = order + "-" + shell
+                launch()
+                go(BASE + "/both?" + tag)
+                asked("/both?" + tag)
+                served.clear()
+                tap(middle(screen_parts()["page"]))
+                ok = middle(see("shell", text="OK"))
+                # Both are up by now, whichever came first.
+                time.sleep(2)
+                if order == "dark":
+                    adb("shell", "cmd", "uimode", "night", "yes")
+                    time.sleep(2)
+                    ok = middle(see("shell", text="OK"))
+                    check("%s, dark: the message alone is in reach, not the question under it" % name, named("shell", "Allow this time") is None, shown_words("shell")[:300])
+                shot("51-both-%s" % tag)
+                tap(ok)
+                check("%s, %s: a tap answers the message" % (name, order), asked("/said?both=" + tag + "-true"), str(served))
+                allow = until(lambda: named("shell", "Allow this time"), 10)
+                check("%s, %s: the question is next" % (name, order), allow is not None and not asked("/said?camera=" + tag, 1), shown_words("shell")[:300])
+                time.sleep(1)
+                if allow is not None:
+                    tap(middle(allow))
+                check("%s, %s: and takes a tap" % (name, order), asked("/said?camera=" + tag + "-ok"), str(served))
+        finally:
+            adb("shell", "cmd", "uimode", "night", "no")
+            use_shell("")
+
+
 def in_front_now():
     """The window Android shows in front: its package and activity."""
     return adb("shell", "dumpsys", "window", "displays").split("mCurrentFocus", 1)[-1].split("\n", 1)[0]
@@ -4073,7 +4127,8 @@ def talkback_says(do, wait=8):
     adb("logcat", "-c")
     do()
     time.sleep(wait)
-    return re.findall(r'Speaking fragment text "?(.+?)"?(?: with spans| with speech|, |$)', adb("logcat", "-d", "-v", "raw"), re.M)
+    # Android 16's writes text="…", utteranceId=…; the older one text "…" with spans ….
+    return re.findall(r'Speaking fragment text[ =]"?(.+?)"?(?: with spans| with speech|, |$)', adb("logcat", "-d", "-v", "raw"), re.M)
 
 
 def finger_rests(at):
@@ -4082,6 +4137,15 @@ def finger_rests(at):
     for i in range(8):
         adb("emu", "event", "mouse", str(at[0] + i % 4 * 4), str(at[1] + i % 3 * 3), "0", "1")
     adb("emu", "event", "mouse", str(at[0]), str(at[1]), "0", "0")
+
+
+def never_answered():
+    """Starts with our site never answered, so it is asked about."""
+    adb("shell", "am", "force-stop", PACKAGE)
+    kept = profile_json("sites.json")
+    if kept.pop("http://" + BASE, None) is not None:
+        profile_file("sites.json", kept)
+    launch()
 
 
 def talkback_questions():
@@ -4103,12 +4167,7 @@ def talkback_questions():
     try:
         for shell, name in (("mkshell", "native"), ("mwshell", "web")):
             use_shell(shell)
-            # The site never answered, so it is asked about.
-            adb("shell", "am", "force-stop", PACKAGE)
-            kept = profile_json("sites.json")
-            if kept.pop("http://" + BASE, None) is not None:
-                profile_file("sites.json", kept)
-            launch()
+            never_answered()
             tag = "video-heard-" + shell
             go(BASE + "/asks?" + tag)
             asked("/asks?" + tag)
@@ -4148,15 +4207,32 @@ def talkback_questions():
         for shell, name in (("mkshell", "native"), ("mwshell", "web")):
             use_shell(shell)
             launch()
-            go(BASE + "/dialogs")
-            at = middle(see("page", text="confirm"))
+            for kind, words in (("confirm", "Go on?"), ("prompt", "Name?"), ("alert", "Hello")):
+                go(BASE + "/dialogs?" + kind)
+                at = middle(see("page", text=kind))
+                talkback(True)
+                time.sleep(8)
+                heard = talkback_says(lambda: tap(at))
+                shot("talkback-%s-%s" % (kind, shell))
+                # A prompt's words may come with its field, which is named by them.
+                site = any(" says" in t for t in heard) or (kind == "prompt" and shell == "mwshell")
+                check("%s: a page's %s is heard with the page's own words" % (name, kind), site and any(words in t for t in heard), str(heard))
+                talkback(False)
+                # The first back key takes only the keyboard away while a prompt has it.
+                for i in range(3):
+                    if until(lambda: find("shell", text="OK") is None, 2):
+                        break
+                    key(4)
+            # A message with the camera's question under it.
+            go(BASE + "/both?heard-" + shell)
+            tap(middle(see("page", text="both")))
+            ok = middle(see("shell", text="OK"))
+            time.sleep(2)
             talkback(True)
             time.sleep(8)
-            heard = talkback_says(lambda: tap(at))
-            shot("talkback-dialog-" + shell)
-            check("%s: a page's dialog is heard with the page's own words" % name, any(" says" in t and "Go on?" in t for t in heard), str(heard))
+            heard = talkback_says(lambda: finger_rests(ok), 3)
+            check("%s: a finger resting on a message's OK reads it, with a site's question under it" % name, any(t.startswith("OK") for t in heard), str(heard))
             talkback(False)
-            key(4)
             # What a sheet opens over itself: the group sheet's own menu.
             launch()
             # Not /a, which the field completes to an /asks… visited before.
@@ -4172,14 +4248,29 @@ def talkback_questions():
             check("%s: the group sheet's own menu is heard as it opens, from its first row" % name, any("Rename" in t and "group" not in t for t in heard), str(heard))
             talkback(False)
             key(4)
-            at = group_with_unsaved_work()
+            PAGES["/now"] = "wait"
+            at = group_with_unsaved_work("/later")
             talkback(True)
             time.sleep(8)
             heard = talkback_says(lambda: tap(at))
             shot("talkback-leave-group-" + shell)
             check("%s: the question before a group with unsaved work closes is heard as it opens" % name, any("Close 2 tabs?" in t for t in heard) and any("may not be saved" in t for t in heard), str(heard))
+            # The page asks for something under it meanwhile, with a field: neither TalkBack nor
+            # the keyboard goes there before its turn.
+            heard = talkback_says(lambda: PAGES.update({"/now": "ask"}), 6)
+            shot("talkback-under-question-" + shell)
+            check("%s: a page's prompt that opens under it isn't heard, and brings no keyboard" % name, not any("Name?" in t for t in heard) and not keyboard_shown(), str(heard))
+            heard = talkback_says(lambda: key(4), 6)
+            shot("talkback-next-in-turn-" + shell)
+            check("%s: once that is answered the prompt is heard" % name, any("Name?" in t for t in heard), str(heard))
+            # Web's field takes the keyboard at a tap, after such a wait.
+            if shell == "mkshell":
+                check("native: and has the keyboard", until(keyboard_shown, 5) is not None)
             talkback(False)
-            key(4)
+            for i in range(3):
+                if until(lambda: find("shell", text="OK") is None, 2):
+                    break
+                key(4)
     finally:
         talkback(False)
         adb("shell", "cmd", "uimode", "night", "no")
@@ -8289,7 +8380,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, closing_stays_in_a_workspace, page_camera, question_wait, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, message_over_question, closing_stays_in_a_workspace, page_camera, question_wait, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
