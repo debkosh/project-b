@@ -5,11 +5,19 @@
 import { activeTab, openPin, pinFolderItems, pinItems, pinTab, send, state, unpin } from '@/sdk/svelte.svelte.js';
 import { sleeps, sleepTab } from '@/sdk/sleep.js';
 import { soundOf, toggleMute } from '@/sdk/sound.js';
+import { toWorkspace } from '@/sdk/toWorkspace.js';
 import { next } from '@/ui/hues.js';
 import { moveInSplit, takeOut } from '@/ui/splitActions.js';
 import * as g from './arshell.svelte.js';
 
 const sep = { separator: true };
+
+// spaceItems is the other Spaces a row can go to, in the order of their dots, as a drop there
+// does: an item each, or from four on in a submenu.
+function spaceItems(row, pin) {
+  const items = g.spaces().map((s) => toWorkspace(row, s, pin)).filter(Boolean);
+  return items.length > 3 ? [{ label: 'Another Space', items }] : items;
+}
 
 export function tabMenu(tab) {
   const items = [];
@@ -43,6 +51,7 @@ export function tabMenu(tab) {
     for (const gr of others) items.push({ label: `Move to ${gr.name || 'Folder'}`, run: () => send({ t: 'addToGroup', id: tab.id, group: gr.id }) });
     if (tab.group) items.push({ label: 'Remove from Folder', run: () => send({ t: 'removeFromGroup', id: tab.id }) });
     else items.push({ label: 'Add to New Folder', run: () => send({ t: 'createGroup', ids: [tab.id] }) });
+    items.push(...spaceItems(tab));
   }
   items.push(sep);
   if (tab.url) items.push({ label: 'Copy Address', run: () => copy(tab.url), action: 'arshell.copyAddress' });
@@ -113,10 +122,14 @@ export function favoriteMenu(fav) {
 
 // pinChoices is what a pin's menu has of its name and folder.
 function pinChoices(pin) {
-  return pin ? pinItems(pin, g.pins(pin.workspace), g.namePin, g.newFolder) : [];
+  return pin ? [...pinItems(pin, g.pins(pin.workspace), g.namePin, g.newFolder), ...spaceItems(pin, true)] : [];
 }
 
-export const pinFolderMenu = (folder) => pinFolderItems(folder, g.pins(folder.workspace), g.namePin, g.newFolder);
+export function pinFolderMenu(folder) {
+  const items = pinFolderItems(folder, g.pins(folder.workspace), g.namePin, g.newFolder);
+  items.splice(items.findIndex((i) => i.separator), 0, ...spaceItems(folder, true));
+  return items;
+}
 
 export function pinMenu(entry) {
   return [

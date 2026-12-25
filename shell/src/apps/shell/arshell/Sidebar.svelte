@@ -252,7 +252,7 @@
     </div>
   {/if}
 
-  <div class="foot">
+  <div class="foot" data-workspaces>
     {#if extensionsBuilt}<Extensions extensions={state.extensions} />{/if}
     <div class="spaces" role="group" aria-label="Spaces">
       {#each g.spaces() as s, i (s.id)}
