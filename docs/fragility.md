@@ -63,7 +63,8 @@ The seams:
   name.
 - **A shell is a page.** Our shells are web pages, and Chromium holds them to a page's
   limits: what a page may do only after a click, a shell can't do for an action that comes
-  from the menu bar or a key. One so far: Curve's Copy Address.
+  from the menu bar or a key. Two so far: Curve's Copy Address, and a shell that went on
+  measuring itself with nothing moving.
 - **The phone's keyboard.** It takes half the screen or more, by an amount that differs
   between Android versions, and what a person needs next has to stay in sight above it, and
   what it is composing is its own until the word ends; and when it goes, what stood over it
@@ -130,6 +131,27 @@ The seams:
   still there after the app has ended, and a press on it starts the app again: what it needs
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
+
+## A shell that went on measuring itself with nothing moving, 2026-12-25
+
+- **Seen:** by background.cjs, in web Mobile: winding the page's clock forward by half an hour took
+  over nine minutes. A probe then showed that a fade cut short left Standard, Curve and web
+  Mobile asking for 16 to 20 frames a second, for as long as the window was open. That this is
+  what held the test up is likely, not shown. What in ordinary use cuts a fade short, and how
+  often, isn't known: a download's turning ring, the first guess, doesn't.
+- **Cause:** while something moves, the shell measures its layout every frame, and it counted what
+  moves by the events that say it began and ended. An element taken out of the page as it moves
+  says so where the page no longer hears it, so the count never came back to none. And a layout
+  measured between frames, as another tab is shown, forgot that a frame was already asked for: each
+  tab shown while something moved added one more a frame, 3 to 7 after four.
+- **Seam:** a shell is a page.
+- **Fix:** sdk/regions.js keeps which elements move, and forgets one that is out of the page; and
+  only the frame itself clears the mark that one is asked for.
+- **Why it was missed:** nothing looks wrong. The layout goes to Go only when it has changed, so
+  each frame's work was done and dropped, and no test looked at a shell at rest.
+- **Guard:** quiet-frames.cjs: in every web shell, no frames are asked for at rest, after a fade
+  that ended, and after one taken out of the page midway; and one a frame while something moves,
+  with tabs shown meanwhile.
 
 ## A question about an extension that Escape didn't close, 2026-12-25
 

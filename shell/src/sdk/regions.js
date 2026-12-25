@@ -22,7 +22,8 @@ const draggable = new Map();
 const pages = new Map();
 let scheduled = false;
 let soon = false;
-let animations = 0;
+// How many transitions and animations run on each element.
+const animating = new Map();
 let last = '';
 // The band around the window's edge the shell wants, in CSS pixels: setFrame sets it.
 export let frame = 0;
@@ -48,7 +49,10 @@ function claimedIn(bar) {
 function schedule() {
   if (!scheduled) {
     scheduled = true;
-    requestAnimationFrame(() => measure());
+    requestAnimationFrame(() => {
+      scheduled = false;
+      measure();
+    });
   }
 }
 
@@ -80,8 +84,6 @@ function tabs() {
 }
 
 function measure(always = false) {
-  scheduled = false;
-
   const layout = {
     t: 'layout',
     shell: [...marked].map(rectOf).filter(shown),
@@ -98,20 +100,26 @@ function measure(always = false) {
     send(layout);
   }
 
-  if (animations > 0) {
-    schedule();
-  }
+  // One taken out of the page as it moves never says it ended.
+  for (const el of animating.keys()) if (!el.isConnected) animating.delete(el);
+  if (animating.size) schedule();
 }
 
 const observer = new ResizeObserver(schedule);
 
 window.addEventListener('resize', schedule);
-document.addEventListener('transitionrun', () => { animations++; schedule(); });
-document.addEventListener('transitionend', () => { animations = Math.max(0, animations - 1); schedule(); });
-document.addEventListener('transitioncancel', () => { animations = Math.max(0, animations - 1); schedule(); });
-document.addEventListener('animationstart', () => { animations++; schedule(); });
-document.addEventListener('animationend', () => { animations = Math.max(0, animations - 1); schedule(); });
-document.addEventListener('animationcancel', () => { animations = Math.max(0, animations - 1); schedule(); });
+function began({ target }) {
+  animating.set(target, (animating.get(target) || 0) + 1);
+  schedule();
+}
+function ended({ target }) {
+  const left = (animating.get(target) || 0) - 1;
+  if (left > 0) animating.set(target, left);
+  else animating.delete(target);
+  schedule();
+}
+for (const type of ['transitionrun', 'animationstart']) document.addEventListener(type, began);
+for (const type of ['transitionend', 'transitioncancel', 'animationend', 'animationcancel']) document.addEventListener(type, ended);
 
 // shell: this element belongs to the shell, wherever it sits in the page.
 export const shell = {
