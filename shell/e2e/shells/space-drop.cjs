@@ -77,7 +77,26 @@ const send = (m) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', b
   check('its own Space says nothing', (await say()) === '' && !(await ui.locator('.tab-ring').isVisible()), await say());
   await over(work);
   check('another Space has the ring and says Reopen in Work', await until(async () => (await say()) === 'Reopen in Work' && (await ui.locator('.tab-ring').isVisible())), await say());
+  const [handAt, footAt] = [await ui.locator('.tab-hand').boundingBox(), await ui.locator('[data-workspaces]').boundingBox()];
+  check('the tab in hand is over the dots and covers none', handAt.y > 0 && handAt.y + handAt.height <= footAt.y, JSON.stringify([handAt, footAt]));
   await shoot('tab');
+  // Where it changes sides it holds for a few pixels, and near the right edge it moves left.
+  const hand = () => ui.locator('.tab-hand').boundingBox();
+  const tall = (await hand()).height;
+  const edge = 700 - 4 - 12 - tall;
+  const sideAt = async (x, y) => {
+    await page.mouse.move(x, y);
+    await settle(page);
+    const b = await hand();
+    return b.y > y ? 'under' : 'over';
+  };
+  const sides = [];
+  for (const y of [edge - 6, edge + 1, edge - 1, edge + 1, edge - 6]) sides.push(await sideAt(600, y));
+  check('it holds its side of the pointer for a hand that shakes', sides.join() === 'under,over,over,over,under', sides.join());
+  await sideAt(1190, 300);
+  const right = await hand();
+  check('and is whole at the right edge', right.x + right.width <= 1200 && right.x > 0, JSON.stringify(right));
+  await over(work);
   await page.keyboard.press('Escape');
   await letGo();
   check('Escape leaves the tab', (await tabAt('two')).id === two);

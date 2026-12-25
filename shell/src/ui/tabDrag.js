@@ -34,8 +34,8 @@ const slop = 5;
 const rest = 600;
 // How near a list's end the pointer scrolls it, and by how much a frame.
 const nearEnd = 24;
-// How far past its edge a place among the pins holds, so that a hand that shakes there doesn't
-// see the line jump.
+// How far past its edge a place among the pins holds, and what is in hand its side of the
+// pointer, so that a hand that shakes there doesn't see the line jump.
 const hold = 3;
 const step = 8;
 
@@ -249,7 +249,11 @@ export function tabDrag({ gap, along, group: noun, level, lifted, ended }) {
     on.say.textContent = box ? box.label : page?.say || space?.say || list?.say || '';
     at(on.hand, 0, 0);
     const { width, height } = on.hand.getBoundingClientRect();
-    at(on.hand, Math.max(4, Math.min(x + 12, innerWidth - width - 4)), Math.max(4, Math.min(y + 12, innerHeight - height - 4)));
+    // Under the pointer, or over it where there is no room, as on a Space's dot at the window's
+    // foot, so that it doesn't cover what it is let go on. It stays over it until there is room
+    // to spare, for a hand that shakes there.
+    on.above = y + 12 + height > innerHeight - 4 - (on.above ? hold : 0);
+    at(on.hand, Math.max(4, Math.min(x + 12, innerWidth - width - 4)), Math.max(4, on.above ? Math.min(y - 20, innerHeight - 24) - height : y + 12));
     // The rows are drawn anew as tabs open, so the mark goes on whichever is there now.
     const mine = rowOf(on);
     if (mine !== on.row) {
