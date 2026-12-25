@@ -3214,3 +3214,19 @@ the item's partition list before and after the update.
 - **Guard:** drive_android.py download_outlives_many_losses: seven losses in one download, each
   heard once by the page beside it. One download went through 30 losses on Android 10, in 4 of
   which Chromium's own listener, logged beside ours, was never told.
+
+## A download's fifth lost network was its end, 2026-12-25
+
+- **Seen:** on Android 14, while testing the fix above: a download that had waited and gone on
+  after each of four losses of its Wi-Fi said Download failed at the fifth. So it was on every
+  Android, since downloads first waited for their network.
+- **Cause:** Chromium's resumer counts its tries over the download's whole life, one that
+  worked as any other, and at the fifth it stops. Only a person's Resume starts the count anew.
+- **Why it was missed:** the docs said "it tries five times by itself", which we took for five
+  at a time, and every check took the network away once.
+- **Seam:** engine and Chromium: a limit whose reach we had not read.
+- **Fix:** a network that comes back resumes the waiting downloads with their count anew
+  (`Downloads::NetworkChanged`). Not one that has fetched something twice, whose server can't
+  go on from the middle, and not one that has failed.
+- **Guard:** drive_android.py download_outlives_many_losses, which failed at its fifth loss
+  before; and download_gives_up_on_a_server, so that a broken server still ends it.
