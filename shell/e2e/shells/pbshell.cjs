@@ -357,7 +357,9 @@ const { check, fire, regions, settle, until } = lib;
   // side and on top. Sudipta found it under the notice, with the tabs on top.
   const post = (msg) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', body: JSON.stringify(msg) });
   await post({ t: 'activateTab', id: first });
-  await until(async () => (await regions()).active === first);
+  // Go's word comes before the window shows the tab, and fire is to the one shown: Downloads
+  // until then, whose address would go to a new tab.
+  await until(async () => { const g = await regions(); return g.active === first && g.visible[0]?.tab === first; });
   await fire('navigate', 'https://a.test/crash');
   // Go shows no notice while a page loads, so the crash waits for the load to end.
   await until(async () => { const g = await regions(); const t = g.tabs.find((t) => t.id === g.active); return t?.url.includes('/crash') && !t.loading; });
