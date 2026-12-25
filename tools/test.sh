@@ -201,6 +201,7 @@ mock() {
     run "translating a page on a phone: the card, the menu sheet and the site sheet (docs/translate.md)" node shell/e2e/translate-mobile.cjs
     run "a picture behind the new tab and its panel, in every shell (docs/wallpapers.md)" node shell/e2e/background.cjs
     run "a site's certificate on the desktop: the site panel's Certificate row and view, a failed one's notice, a wrong clock and a wrong host (docs/cert-error-page.md)" node shell/e2e/certificate.cjs
+    run "a finger on ⋮ and on the tab count while the address is edited, in the Mobile shell" node shell/e2e/press-opens-mobile.cjs
     run "a site's certificate on a phone: the site sheet's row, the certificate's sheet and the notices (docs/cert-error-page.md)" node shell/e2e/certificate-mobile.cjs
     run "View certificate in Curve: the certificate that failed over its notice (docs/cert-error-page.md)" node shell/e2e/certificate-shells.cjs arshell
     run "View certificate in Minimal: the certificate that failed over its notice (docs/cert-error-page.md)" node shell/e2e/certificate-shells.cjs mnshell

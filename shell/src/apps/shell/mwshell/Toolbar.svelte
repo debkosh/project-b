@@ -30,25 +30,30 @@
   // While a field is typed in the count and ⋯ act on the press, not its release: the
   // press ends the edit, the keyboard goes, and a bar at the foot drops under the finger,
   // so the release landed on the page and the tap was lost (docs/ux-guide.md, The phone).
-  // The click the release still gives is then the press's own, and is let go. At rest they
+  // The click the release still gives is then let go, wherever it lands: what the press opened
+  // is under the finger by then, and the click closed it again or took its row. At rest they
   // act on the release, as every button does, so a drag that starts on them opens nothing.
-  let pressed = '';
   function pressDown(e, name) {
-    pressed = '';
     if (!busy) return;
     e.preventDefault();
-    pressed = name;
-    // Only the release of this press: a click with no press before it, by a key, still acts.
-    setTimeout(() => pressed === name && (pressed = ''), 1000);
+    letGo();
     onsheet(sheet === name ? '' : name);
   }
-  function tapped(name) {
-    if (pressed === name) {
-      pressed = '';
-      return;
-    }
-    onsheet(sheet === name ? '' : name);
+  function letGo() {
+    const over = new AbortController();
+    const on = (type, f) => window.addEventListener(type, f, { capture: true, signal: over.signal });
+    const done = () => over.abort();
+    on('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      done();
+    });
+    // A release that gives no click, as a long press's, must not cost the next press its own.
+    on('pointerup', () => setTimeout(done, 300));
+    on('pointercancel', done);
+    on('pointerdown', done);
   }
+  const tapped = (name) => onsheet(sheet === name ? '' : name);
 
   // The bar's three drags show how far they have gone (docs/ux-guide.md, "Swipes and drags"),
   // through swipeAway with follow off: sideways, the pill's content goes with the finger and
