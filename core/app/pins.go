@@ -2,6 +2,9 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
 
 	"projectb/engine"
 	"projectb/shell"
@@ -24,16 +27,22 @@ func (a *App) pinShellPart() shell.Part {
 				Folder string       `json:"folder"`
 				Before string       `json:"before"`
 				Closed bool         `json:"closed"`
+				// Workspace is the one a pin or a tab goes to, nil for its own: Main's id is "".
+				Workspace *string `json:"workspace"`
 			}
 			json.Unmarshal(msg, &c)
 			var err error
 			switch t {
 			case "pinTab":
 				if pin := a.pinTab(c.ID); pin != "" && (c.Folder != "" || c.Before != "") {
-					err = a.movePin(pin, c.Folder, c.Before)
+					err = a.movePin(pin, nil, c.Folder, c.Before)
 				}
 			case "movePin":
-				err = a.movePin(c.Pin, c.Folder, c.Before)
+				err = a.askMovePin(w, c.Pin, c.Workspace, c.Folder, c.Before)
+			case "tabToWorkspace":
+				if c.Workspace != nil {
+					a.tabToWorkspace(w, c.ID, *c.Workspace)
+				}
 			case "renamePin":
 				err = a.Pins.Rename(c.Pin, c.Text)
 			case "newPinFolder":
@@ -65,12 +74,69 @@ func (a *App) pinShellPart() shell.Part {
 // newFolderName is a folder's until the person types one.
 const newFolderName = "New Folder"
 
-// movePin moves a pin or a folder of them, and the tabs open for them with it.
-func (a *App) movePin(pin, folder, before string) error {
-	if err := a.Pins.Move(pin, folder, before); err != nil {
+// askMovePin is movePin as a person asks for it. Going to another workspace, the pages open
+// for the pins open again there, so those with unsaved work are asked about first.
+func (a *App) askMovePin(w engine.WindowID, pin string, workspace *string, folder, before string) error {
+	if p, _ := a.Pins.Get(pin); workspace == nil || *workspace == p.Workspace {
+		return a.movePin(pin, workspace, folder, before)
+	}
+	var ids []engine.TabID
+	with := a.Pins.With(pin)
+	for _, t := range a.Tabs.All() {
+		if t.Pin != "" && slices.Contains(with, t.Pin) {
+			ids = append(ids, t.ID)
+		}
+	}
+	a.askToWorkspace(w, ids, *workspace, "Move to %s?", "Move", func() {
+		if err := a.movePin(pin, workspace, folder, before); err != nil {
+			timeline.Warnf("pins: movePin: %v", err)
+		}
+	})
+	return nil
+}
+
+// tabToWorkspace takes a tab to another workspace, once the person has agreed to lose what
+// its page would.
+func (a *App) tabToWorkspace(w engine.WindowID, id engine.TabID, workspace string) {
+	a.askToWorkspace(w, []engine.TabID{id}, workspace, "Reopen in %s?", "Reopen", func() { a.Tabs.ToWorkspace(id, workspace) })
+}
+
+// askToWorkspace runs do, which takes tabs to another workspace, after asking about the pages
+// that would lose something as they open again there (docs/split-view.md): staying, nothing
+// has moved.
+func (a *App) askToWorkspace(w engine.WindowID, ids []engine.TabID, workspace, title, answer string, do func()) {
+	name := ""
+	for _, x := range a.Workspaces.List() {
+		if x.ID == workspace {
+			name = quote(x.Name)
+		}
+	}
+	ids = slices.DeleteFunc(ids, func(id engine.TabID) bool { return !a.Tabs.Reopens(id, workspace) })
+	a.leavings.ask(leave{title: fmt.Sprintf(title, name), stay: "Stay", leave: answer, window: w, tabs: ids, do: do})
+}
+
+// movePin moves a pin or a folder of them, in its workspace or to another, and the tabs open
+// for them with it.
+func (a *App) movePin(pin string, workspace *string, folder, before string) error {
+	p, _ := a.Pins.Get(pin)
+	to := p.Workspace
+	if workspace != nil {
+		to = *workspace
+	}
+	if !a.Workspaces.Has(to) {
+		return errors.New("no workspace " + to)
+	}
+	if err := a.Pins.Move(pin, to, folder, before); err != nil {
 		return err
 	}
 	a.Tabs.ArrangePins()
+	if to != p.Workspace {
+		for _, q := range a.Pins.List() {
+			if q.Workspace == to {
+				a.Tabs.PinToWorkspace(q.ID, to)
+			}
+		}
+	}
 	return nil
 }
 

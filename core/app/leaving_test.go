@@ -185,6 +185,98 @@ func TestAWindowAsksAboutItsOwnPages(t *testing.T) {
 	}
 }
 
+// A tab, and a folder of pins with its open tabs, asks before it goes to another workspace,
+// where its pages open again and lose what they hold. Stay leaves all of it as it was; between
+// workspaces that share their storage nothing is lost, and nothing asked.
+func TestGoingToAnotherWorkspaceAsksFirst(t *testing.T) {
+	r := leaveRig{start(t, t.TempDir())}
+	defer r.stop()
+	ids := r.open(3)
+	var work, same, folder string
+	r.on(func() {
+		w, err := r.a.Workspaces.Create("Work on a longer garden, and its wall", "#5b7fd6")
+		s, _ := r.a.Workspaces.Create("Same", "#5b7fd6")
+		if err != nil || r.a.Workspaces.Share(s.ID, "") != nil {
+			t.Error("no workspaces")
+		}
+		work, same = w.ID, s.ID
+	})
+	r.shell(fmt.Sprintf(`{"t":"pinTab","id":%d}`, ids[1]))
+	r.e.Settle()
+	r.on(func() {
+		x, _ := r.a.Tabs.Get(ids[1])
+		f, _ := r.a.Pins.Wrap(x.Pin, "Trip")
+		folder = f.ID
+	})
+	r.shell(fmt.Sprintf(`{"t":"pinTab","id":%d,"folder":"%s"}`, ids[2], folder))
+	r.e.Settle()
+	where := func() (all string) {
+		r.on(func() {
+			for _, x := range r.a.Tabs.AllIn(1) {
+				all += fmt.Sprintf("%d %s %q %v, ", x.ID, x.URL, x.Workspace, x.Pin != "")
+			}
+			for _, p := range r.a.Pins.List() {
+				all += fmt.Sprintf("%s %q, ", p.Title, p.Workspace)
+			}
+		})
+		return
+	}
+	r.unsaved("yes", ids[0], ids[1], ids[2])
+	before := where()
+	tab := fmt.Sprintf(`{"t":"tabToWorkspace","id":%d,"workspace":"%s"}`, ids[0], work)
+	pins := `{"t":"movePin","pin":"` + folder + `","workspace":"` + work + `"}`
+
+	r.shell(tab)
+	q := r.question()
+	if q["title"] != "Reopen in Work on a longer garden…?" || q["stay"] != "Stay" || q["leave"] != "Reopen" || len(names(q, 0)) != 1 {
+		t.Fatalf("a tab's question: %v", q)
+	}
+	r.answer(q, false)
+	if now := where(); now != before {
+		t.Fatalf("after Stay:\n%s\nbefore:\n%s", now, before)
+	}
+	r.shell(pins)
+	q = r.question()
+	if q["title"] != "Move to Work on a longer garden…?" || q["leave"] != "Move" || len(names(q, 0)) != 2 {
+		t.Fatalf("a folder's question: %v", q)
+	}
+	r.answer(q, false)
+	if now := where(); now != before {
+		t.Fatalf("a folder after Stay:\n%s\nbefore:\n%s", now, before)
+	}
+
+	in := func(workspace string) (tabs, pins int) {
+		r.on(func() {
+			for _, x := range r.a.Tabs.AllIn(1) {
+				if x.Workspace == workspace {
+					tabs++
+				}
+			}
+			for _, p := range r.a.Pins.List() {
+				if p.Workspace == workspace {
+					pins++
+				}
+			}
+		})
+		return
+	}
+	r.shell(`{"t":"movePin","pin":"` + folder + `","workspace":"` + same + `"}`)
+	r.e.Settle()
+	if n, p := in(same); n != 2 || p != 3 {
+		t.Fatalf("to one that shares its storage: %d tabs, %d pins at once", n, p)
+	}
+	r.shell(pins)
+	r.answer(r.question(), true)
+	if n, p := in(work); n != 2 || p != 3 {
+		t.Fatalf("after Move: %d tabs, %d pins", n, p)
+	}
+	r.shell(tab)
+	r.answer(r.question(), true)
+	if n, _ := in(work); n != 3 {
+		t.Fatalf("after Reopen: %d tabs", n)
+	}
+}
+
 // Closing a group and Close Other Tabs ask once for all their tabs. A phone's group asks
 // either way.
 func TestTabsClosingTogetherAskOnce(t *testing.T) {

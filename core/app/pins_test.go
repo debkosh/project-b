@@ -145,6 +145,61 @@ func TestDeletingAWorkspaceDeletesItsPins(t *testing.T) {
 	}
 }
 
+// A shell takes a tab to another workspace, where it opens again, the old one going to
+// Recently Closed, and a folder of pins, its pin's open tab with it. Main is one to go to, and
+// a workspace there isn't is refused.
+func TestAShellTakesTabsAndPinsToAnotherWorkspace(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.shell(`{"t":"createWorkspace","text":"Work","color":"#5b7fd6"}`)
+	m := r.waitFor(func(m map[string]any) bool {
+		l, _ := m["workspaces"].([]any)
+		return m["t"] == "workspaces" && len(l) == 2
+	})
+	work := m["workspaces"].([]any)[1].(map[string]any)["id"].(string)
+	r.visit("https://a.test/")
+	r.shell(`{"t":"pinTab","id":1}`)
+	pin := r.waitFor(isPins(1))["pins"].([]any)[0].(map[string]any)["id"].(string)
+	r.shell(`{"t":"newPinFolder","pin":"` + pin + `"}`)
+	folder := r.waitFor(isPins(2))["pins"].([]any)[0].(map[string]any)["id"].(string)
+	r.shell(`{"t":"newTab","text":"https://b.test/"}`)
+	r.waitForTab(func(t map[string]any) bool { return t["url"] == "https://b.test/" && t["loading"] == false })
+	b := r.activeID()
+
+	where := func() map[string]string {
+		in := map[string]string{}
+		for _, x := range r.tabsNow(1) {
+			in[x.URL] = x.Workspace
+		}
+		return in
+	}
+	r.shell(fmt.Sprintf(`{"t":"tabToWorkspace","id":%d,"workspace":"nothere"}`, b))
+	r.shell(`{"t":"movePin","pin":"` + folder + `","workspace":"nothere"}`)
+	r.e.Settle()
+	if in := where(); len(in) != 2 || in["https://a.test/"] != "" || in["https://b.test/"] != "" {
+		t.Fatalf("to a workspace there isn't: %v", in)
+	}
+	r.shell(fmt.Sprintf(`{"t":"tabToWorkspace","id":%d,"workspace":"%s"}`, b, work))
+	r.waitForTab(func(t map[string]any) bool {
+		return t["url"] == "https://b.test/" && t["workspace"] == work && t["loading"] == false
+	})
+	r.shell(`{"t":"movePin","pin":"` + folder + `","workspace":"` + work + `"}`)
+	r.waitForTab(func(t map[string]any) bool {
+		return t["url"] == "https://a.test/" && t["workspace"] == work && t["loading"] == false
+	})
+	if in, now := where(), r.tabsNow(1); len(now) != 2 || in["https://a.test/"] != work || in["https://b.test/"] != work || now[0].Pin != pin {
+		t.Fatalf("both in Work: %+v", now)
+	}
+	r.shell(`{"t":"movePin","pin":"` + folder + `","workspace":""}`)
+	r.waitForTab(func(t map[string]any) bool {
+		w, _ := t["workspace"].(string)
+		return t["url"] == "https://a.test/" && w == "" && t["loading"] == false
+	})
+	if now := r.tabsNow(1); len(now) != 2 || now[0].Pin != pin || now[0].Workspace != "" {
+		t.Fatalf("the pin back in Main: %+v", now)
+	}
+}
+
 // A shell puts pins in folders: a new folder goes round a pin, or inside a folder, a move
 // takes the pin's tab with it in the window's order, a tab can be pinned straight into a
 // folder, and a folder isn't a pin to open. Go refuses a folder dropped into itself.

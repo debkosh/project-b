@@ -163,7 +163,7 @@ func (im *importer) addPins(ws, in string, rows []browserdata.Bookmark, got *bro
 			im.a.Pins.Rename(p.ID, b.Title)
 		}
 		if in != "" {
-			im.a.Pins.Move(p.ID, in, "")
+			im.a.Pins.Move(p.ID, ws, in, "")
 		}
 		got.Pinned++
 	}
