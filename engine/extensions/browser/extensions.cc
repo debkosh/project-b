@@ -870,6 +870,8 @@ std::string Extensions::List() {
     }
     e.Set("optionsPage",
           extensions::OptionsPageInfo::GetOptionsPage(extension.get()).spec());
+    e.Set("devtoolsPanel",
+          extension->manifest()->FindKey("devtools_page") != nullptr);
     e.Set("mark", StoreMark(browser_context_, extension->id()));
     auto* prefs = extensions::ExtensionPrefs::Get(browser_context_);
     e.Set("markedOff",

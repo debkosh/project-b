@@ -39,7 +39,7 @@ func TestOneJustAddedThatFailsIsSaidOnce(t *testing.T) {
 	}
 	e.list[0].Failed = true
 	m.HandleChanged()
-	if p := m.Partly(); p == nil || *p != (Partly{"a", "Never starts", false}) {
+	if p := m.Partly(); p == nil || *p != (Partly{"a", "Never starts", false, false}) {
 		t.Fatalf("partly = %+v", p)
 	}
 	m.DismissPartly()
@@ -108,7 +108,7 @@ func TestOnlyAScriptManagerSaysItsScriptsAreOff(t *testing.T) {
 		m.AnswerPrompt(true)
 		e.list = []engine.Extension{{ID: id, Name: "Scripts", UserScripts: "off"}}
 		m.HandleChanged()
-		if p := m.Partly(); (p != nil) != want || want && *p != (Partly{id, "Scripts", true}) {
+		if p := m.Partly(); (p != nil) != want || want && *p != (Partly{id, "Scripts", true, false}) {
 			t.Errorf("%s, just added: %+v, want said %v", id, p, want)
 		}
 		if row := m.View().Installed[0]; row.ScriptsOff != want || row.UserScripts != "off" {
@@ -123,6 +123,30 @@ func TestOnlyAScriptManagerSaysItsScriptsAreOff(t *testing.T) {
 		m.HandleChanged()
 		if m.View().Installed[0].ScriptsOff {
 			t.Errorf("%s: allowed, its row still says off", id)
+		}
+	}
+}
+
+// React Developer Tools is a panel our developer tools don't show and nothing more, so it is said
+// once; Adblock Plus adds one beside its job, which only its details say.
+func TestOneThatIsOnlyADeveloperToolsPanelSaysItDoesntWork(t *testing.T) {
+	for id, want := range map[string]string{"fmkadmapgofadopljbjfkapdkoienihi": "only", "cfhdojbkjhnklbpkdaibdccddilifddb": "too"} {
+		e := &installs{}
+		m := New(e, t.TempDir(), func() engine.TabID { return 1 })
+		m.HandlePrompt(engine.InstallPrompt{ID: 1, Extension: id, Name: "Panel"})
+		m.AnswerPrompt(true)
+		e.list = []engine.Extension{{ID: id, Name: "Panel", DevtoolsPanel: true}, {ID: "none"}}
+		m.HandleChanged()
+		if p := m.Partly(); (p != nil) != (want == "only") || p != nil && *p != (Partly{id, "Panel", false, true}) {
+			t.Errorf("%s, just added: %+v", id, p)
+		}
+		if rows := m.View().Installed; rows[0].Panel != want || rows[1].Panel != "" {
+			t.Errorf("%s: its row says %q and another's %q, want %q", id, rows[0].Panel, rows[1].Panel, want)
+		}
+		m.DismissPartly()
+		m.HandleChanged()
+		if m.Partly() != nil {
+			t.Errorf("%s: said a second time", id)
 		}
 	}
 }

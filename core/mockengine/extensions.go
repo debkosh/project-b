@@ -437,6 +437,13 @@ func (e *Engine) FireExtension(kind, extension, value string) {
 			}
 		}
 		e.extensions.listener.ExtensionsChanged()
+	case "panel": // It adds a panel to the developer tools, for value 1.
+		for i := range e.extensions.list {
+			if e.extensions.list[i].ID == extension {
+				e.extensions.list[i].DevtoolsPanel = value == "1"
+			}
+		}
+		e.extensions.listener.ExtensionsChanged()
 	case "more": // It asks for the JSON list value, as chrome.permissions.request does.
 		e.Post(func() {
 			for _, x := range e.extensions.list {
@@ -541,8 +548,9 @@ type manifest struct {
 	Scripts       []struct {
 		Matches []string `json:"matches"`
 	} `json:"content_scripts"`
-	OptionsPage string `json:"options_page"`
-	Action      *struct {
+	OptionsPage  string `json:"options_page"`
+	DevtoolsPage string `json:"devtools_page"`
+	Action       *struct {
 		Title string `json:"default_title"`
 		Popup string `json:"default_popup"`
 		Icon  any    `json:"default_icon"`
@@ -572,7 +580,7 @@ func read(files fs.FS, id string) (engine.Extension, error) {
 	ext := engine.Extension{
 		ID: id, Name: text(m.Name), Version: m.Version, Description: text(m.Description), Enabled: true,
 		Icon: image(files, biggest(m.Icons)), Permissions: m.Permissions, Hosts: m.Hosts,
-		OptionsPage: page(m.OptionsPage),
+		OptionsPage: page(m.OptionsPage), DevtoolsPanel: m.DevtoolsPage != "",
 	}
 	if slices.Contains(m.Permissions, "userScripts") {
 		ext.UserScripts = "off"

@@ -57,6 +57,9 @@ type Row struct {
 	Can []Can `json:"can"`
 	// ScriptsOff is a script manager whose scripts the person hasn't allowed, which the row says.
 	ScriptsOff bool `json:"scriptsOff"`
+	// Panel is "only" for one whose whole job is a panel in the developer tools, which don't show it,
+	// "too" for one that adds one beside its job, and "" for any other.
+	Panel string `json:"panel"`
 	// Notifications is "on" or "off" for one that asks to show them, and "" for any other.
 	Notifications string `json:"notifications"`
 }
@@ -71,6 +74,23 @@ var scriptManagers = map[string]bool{
 }
 
 func scriptsOff(e engine.Extension) bool { return e.UserScripts == "off" && scriptManagers[e.ID] }
+
+// panelsOnly are the extensions whose whole job is a panel in the developer tools, by their ids in
+// the store: nothing else tells them from one that adds a panel beside its job, as Adblock Plus does.
+// As with scriptManagers, only ones tried in the real app are here.
+var panelsOnly = map[string]bool{
+	"fmkadmapgofadopljbjfkapdkoienihi": true, // React Developer Tools 8.0.1, 2026-12-25.
+}
+
+func panel(e engine.Extension) string {
+	switch {
+	case !e.DevtoolsPanel:
+		return ""
+	case panelsOnly[e.ID]:
+		return "only"
+	}
+	return "too"
+}
 
 // View is everything the extension manager in settings shows.
 type View struct {
@@ -141,12 +161,14 @@ type Refused struct {
 }
 
 // Partly is an extension just added that doesn't do its job yet: its background couldn't start, or,
-// with ScriptsOff, it's a script manager whose scripts aren't allowed. The shell says so once, as
+// with ScriptsOff, it's a script manager whose scripts aren't allowed, or, with PanelOnly, all it does
+// is a panel our developer tools don't show. The shell says so once, as
 // that's when a person decides whether to rely on it. Settings' row says it from then on.
 type Partly struct {
 	ID         string `json:"id"`
 	Name       string `json:"name"`
 	ScriptsOff bool   `json:"scriptsOff"`
+	PanelOnly  bool   `json:"panelOnly"`
 }
 
 // partlyWithin is how soon after it came in an extension has to fail for the shell to say so.
@@ -211,7 +233,7 @@ func (m *Manager) View() View {
 	// Lists go to the page as lists, never null.
 	rows := []Row{}
 	for _, e := range m.list {
-		rows = append(rows, Row{e, Words(slices.Concat(e.Permissions, e.Sites), false), scriptsOff(e), m.notifications(e)})
+		rows = append(rows, Row{e, Words(slices.Concat(e.Permissions, e.Sites), false), scriptsOff(e), panel(e), m.notifications(e)})
 	}
 	return View{
 		Installed: rows,
@@ -235,8 +257,8 @@ func (m *Manager) HandleChanged() {
 			m.added = time.Time{}
 		}
 		// Whoever has gone on to another page isn't stopped there.
-		if (failed || !had && scriptsOff(e)) && m.over == m.activeTab() {
-			m.partly = &Partly{e.ID, e.Name, !failed}
+		if (failed || !had && (scriptsOff(e) || panel(e) == "only")) && m.over == m.activeTab() {
+			m.partly = &Partly{e.ID, e.Name, !failed && scriptsOff(e), !failed && panel(e) == "only"}
 		}
 	}
 	if kept := slices.DeleteFunc(slices.Clone(m.saved.Pinned), func(id string) bool { return !has(id) }); len(kept) != len(m.saved.Pinned) {

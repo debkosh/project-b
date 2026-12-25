@@ -41,8 +41,10 @@ export const dismissRefused = () => send({ t: 'extensionDismissRefused' });
 export const isTyping = () => document.hasFocus() && !!document.activeElement?.matches('input, textarea, [contenteditable]');
 
 // partlyWords is what is said of an extension just added that doesn't do its job yet: of a script
-// manager whose scripts aren't allowed (ux, 2026-12-25), or of one whose background couldn't start.
-export const partlyWords = (p) => (p.scriptsOff ? 'User scripts are off until you allow them.' : "It doesn't fully work in Project B yet.");
+// manager whose scripts aren't allowed (ux, 2026-12-25), of one that is only a panel for the
+// developer tools, or of one whose background couldn't start.
+export const partlyWords = (p) =>
+  p.scriptsOff ? 'User scripts are off until you allow them.' : p.panelOnly ? "It doesn't work in Project B yet." : "It doesn't fully work in Project B yet.";
 
 // dismissPartly closes the word on an extension just added that doesn't fully work, and
 // partlyDetails opens Settings at its row, its details open.
