@@ -3192,3 +3192,25 @@ the item's partition list before and after the update.
 - **Guard:** drive_first_app's quit part quits with a page's alert, confirm, prompt,
   "Leave site?", sign-in, passkey request and camera question open. Each has to end with exit 0.
   And a sign-in made a second before such a quit has to be there at the next start.
+
+## A download lost as its network went, on Android 10, 2026-12-25
+
+- **Seen:** in a gate's run on Android 10, and again in 1 of 25 rounds of a test made for it:
+  Wi-Fi and mobile data went at nearly the same moment, and the running download said Download
+  failed within seconds and stayed so. The page open beside it often went on believing it was
+  online. It then showed with Wi-Fi going alone too, mobile data off, in 2 of 12 losses.
+- **Cause:** Chromium's listener, told on Android 10 that a network is lost, asks Android what
+  network there is, and Android can still name the one that has just gone. The download's
+  listener then heard "Wi-Fi", or nothing at all, and the resumer tried again at once with no
+  network: in two to five seconds its tries were used up, and the download had failed. From Android 11
+  Chromium takes the loss at its word.
+- **Why it was missed:** the check for a download whose Wi-Fi goes leaves mobile data on, where
+  the answer is right, and does it once; the page's own check does it once too. A fault that
+  comes at one loss in ten passes most runs.
+- **Seam:** engine and Android: a state asked for in the middle of its change.
+- **Fix:** Networks.java is told of the phone's networks and asks nothing as they change; the
+  downloads hear them from it. Pages keep Chromium's listener, asked again a second after a
+  loss, below Android 11.
+- **Guard:** drive_android.py download_outlives_many_losses: seven losses in one download, each
+  heard once by the page beside it. One download went through 30 losses on Android 10, in 4 of
+  which Chromium's own listener, logged beside ours, was never told.

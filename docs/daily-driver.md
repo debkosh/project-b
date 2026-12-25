@@ -218,8 +218,8 @@ a list the person opened stays as it is.
 
 **Its network goes.** On a phone a download whose network goes doesn't fail, it waits, as
 Chrome's does (ux-guide.md): Chromium's own AutoResumptionHandler, made once by
-`MakeAutoResume` (engine/android/downloads_android.cc), hears Android's networks and resumes
-it from where the file got to. One begun on Wi-Fi waits for Wi-Fi, so it never spends mobile
+`MakeAutoResume` (engine/android/downloads_android.cc), hears Android's networks from a
+listener of ours (Networks.java) and resumes it from where the file got to. One begun on Wi-Fi waits for Wi-Fi, so it never spends mobile
 data unasked; one begun on mobile data goes on over either; Resume goes on at once over what
 there is, and from then on over either. It tries five times by itself, then the download fails,
 with Retry. The engine says so with two states of its own (`PB_DOWNLOAD_WAITING` and
