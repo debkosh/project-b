@@ -149,6 +149,23 @@ bool ExtensionsContentBrowserClient::IsHandledURL(const GURL& url) {
          ContentBrowserClientHooks::IsHandledURL(url);
 }
 
+// An extension's own pages and worker are of this device, as in Chrome, so what they ask of a
+// server here or on the local network goes without a question (docs/local-network.md).
+network::mojom::IPAddressSpace
+ExtensionsContentBrowserClient::DetermineAddressSpaceFromURL(const GURL& url) {
+  return url.SchemeIs(extensions::kExtensionScheme)
+             ? network::mojom::IPAddressSpace::kLoopback
+             : ContentBrowserClient::DetermineAddressSpaceFromURL(url);
+}
+
+// The answer above reaches a worker only from who registers it. From its script it would be worked
+// out without asking us, and an extension's worker would count as a public site's.
+bool ExtensionsContentBrowserClient::ShouldServiceWorkerInheritPolicyContainerFromCreator(
+    const GURL& url) {
+  return url.SchemeIs(extensions::kExtensionScheme) ||
+         ContentBrowserClient::ShouldServiceWorkerInheritPolicyContainerFromCreator(url);
+}
+
 // An extension's process is told what it is on its command line, so one content
 // started ahead of need, for any site, can't become one.
 bool ExtensionsContentBrowserClient::ShouldUseSpareRenderProcessHost(

@@ -251,6 +251,8 @@ class ExtensionsContentBrowserClient : public ContentBrowserClient {
   bool CanCommitURL(content::RenderProcessHost* process_host,
                     const GURL& url) override;
   bool IsHandledURL(const GURL& url) override;
+  network::mojom::IPAddressSpace DetermineAddressSpaceFromURL(const GURL& url) override;
+  bool ShouldServiceWorkerInheritPolicyContainerFromCreator(const GURL& url) override;
   bool ShouldUseSpareRenderProcessHost(
       content::BrowserContext* browser_context,
       const GURL& site_url,

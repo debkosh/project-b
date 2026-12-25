@@ -3556,3 +3556,24 @@ the item's partition list before and after the update.
 - **Guard:** drive_first_app's press_after_close_checks holds the shell's layout for half a second and
   presses the address field in that time. Before the fix the typing was lost in five runs of five.
   A press after the tab was shown kept it each time.
+
+## An extension's requests to this device were held for a question, 2026-12-25
+
+- **Seen:** a password manager set to a server on the same computer: its page's request got neither
+  an answer nor an error, and the server heard nothing.
+- **Cause:** Chromium sorts pages into public, local and this device, and asks before one reaches a
+  more private address. It doesn't know an extension's addresses and asks the embedder. Chrome says
+  this device; we said nothing, so an extension counted as a public site. Its page waited for an
+  answer to a permission question, and its worker, which can't be asked, was refused.
+- **Seam:** two questions of content's with quiet defaults: `DetermineAddressSpaceFromURL`, and
+  `ShouldServiceWorkerInheritPolicyContainerFromCreator`, without which the first answer never
+  reaches a worker: its rules come from its script's response, and content doesn't ask us there.
+- **Fix:** the extensions' client answers both as Chrome's does (`content_hooks.cc`). A worker's
+  rules are kept with its registration, so an extension added before the fix gets them when it is
+  next updated or added again.
+- **Why it was missed:** drive_extensions' every_function part met it, took it for the rule and
+  started the app with its server marked as a public one.
+- **Guard:** drive_extensions' local_server part: an extension allowed on the address reaches it from
+  its page and its worker, one that isn't reads nothing, a public site's worker doesn't reach it,
+  and its page is asked as before.
+  And every_function, without the mark.

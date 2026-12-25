@@ -75,9 +75,18 @@ def fetch_ad(app):
 
 class Pages(http.server.BaseHTTPRequestHandler):
     """A page that asks for the ad script, as a page with ads does, and at /plain one that
-    asks for nothing."""
+    asks for nothing. At /worker.js a service worker that asks for what it is told to."""
 
     def do_GET(self):
+        if self.path == "/worker.js":
+            body = b"""onactivate = (e) => e.waitUntil(clients.claim());
+onmessage = (e) => e.waitUntil(fetch(e.data, { mode: 'no-cors', signal: AbortSignal.timeout(5000) }).then(() => 'reached', (x) => x.name).then((r) => e.ports[0].postMessage(r)));"""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         ad = "" if self.path.split("?")[0] == "/plain" else f'<script src="{AD_URL}"></script>'
         if self.path.split("?")[0] == "/german":
             ad = "<p>Der Zug nach Hamburg hat heute leider eine Stunde Verspätung, weil es in der Nacht stark geschneit hat. Die Reisenden warten am Bahnhof und trinken einen heißen Kaffee.</p>" * 3
@@ -1426,6 +1435,91 @@ chrome.runtime.onMessage.addListener((m, from, answer) => {
     app.close()
 
 
+def local_server_checks():
+    """A server on this device (docs/local-network.md), which hasn't agreed to other sites' requests:
+    an extension allowed on its address reads it, from its page and its worker, unasked. One that
+    isn't allowed there reads nothing, and a request that needs the server's yes first is never
+    sent. A public site's worker doesn't reach it, and its page is asked about as before, and Block keeps
+    it out."""
+    heard = []
+
+    class Quiet(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            heard.append(self.command + " " + self.path)
+            self.send_response(200)
+            self.send_header("Content-Length", "5")
+            self.end_headers()
+            self.wfile.write(b"hello")
+
+        do_PUT = do_GET
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Quiet)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    here = f"http://127.0.0.1:{server.server_port}/"
+    asks = """const ask = (from, method) => fetch('%s' + from, { method, signal: AbortSignal.timeout(5000) }).then((r) => r.text(), (e) => e.name);
+const both = async (from) => [await ask(from, 'GET'), await ask(from, 'PUT')];
+""" % here
+
+    def extension(name, hosts):
+        folder = tempfile.mkdtemp(prefix="pb-local-")
+        with open(os.path.join(folder, "manifest.json"), "w") as f:
+            json.dump({"manifest_version": 3, "name": name, "version": "1.0", "host_permissions": hosts, "background": {"service_worker": "background.js"}}, f)
+        with open(os.path.join(folder, "background.js"), "w") as f:
+            f.write(asks + f"""chrome.runtime.onMessage.addListener((m, from, answer) => {{ both('{name}-worker').then((r) => answer([...r, text])); return true; }});
+let text = 'ran';
+try {{ eval('1'); }} catch (e) {{ text = e.name; }}
+chrome.runtime.onInstalled.addListener(() => chrome.tabs.create({{ url: 'page.html' }}));
+""")
+        with open(os.path.join(folder, "page.html"), "w") as f:
+            f.write("<!doctype html><title>Asking</title><script src=page.js></script>")
+        with open(os.path.join(folder, "page.js"), "w") as f:
+            f.write(asks + f"""(async () => {{
+  document.documentElement.dataset.pbLocal = JSON.stringify({{ page: await both('{name}-page'), worker: await chrome.runtime.sendMessage('go') }});
+}})();
+""")
+        return folder
+
+    # The driver's own pages count as a public site's, the quiet server as what it is.
+    app = App(new_profile(), [f"--ip-address-space-overrides=127.0.0.1:{urllib.parse.urlsplit(PAGE).port}=public"])
+
+    def answers(name, hosts):
+        open_extension_settings(app)
+        app.cmd("choose", extension(name, hosts))
+        settings_click(app, ".pbx-heading .text-button")
+        app.wait("location.protocol==='chrome-extension:'&&!!document.documentElement.dataset.pbLocal", 40, page=True)
+        return json.loads(app.js("document.documentElement.dataset.pbLocal", page=True))
+
+    got = answers("allowed", ["http://127.0.0.1/*"])
+    check("an extension allowed on a server on this device reaches it from its page, unasked", got["page"] == ["hello", "hello"], (got, heard))
+    check("and from its worker", got["worker"][:2] == ["hello", "hello"], (got, heard))
+    check("which still runs no code from text", got["worker"][2] == "EvalError", got)
+    got = answers("not-allowed", [])
+    check("one not allowed there can read nothing from it, from its page or its worker", got["page"] == ["TypeError"] * 2 and got["worker"][:2] == ["TypeError"] * 2, (got, heard))
+    check("and what needs the server's yes first isn't sent", not [h for h in heard if h.startswith("PUT /not-allowed")], heard)
+    print("note the server heard from it:", [h for h in heard if "not-allowed" in h], flush=True)
+
+    visit(app, PAGE + "plain")
+    app.js(f"""(async()=>{{await navigator.serviceWorker.register('/worker.js');const w=(await navigator.serviceWorker.ready).active;
+const ask=(u)=>new Promise((r)=>{{const c=new MessageChannel();c.port1.onmessage=(e)=>r(e.data);w.postMessage(u,[c.port2])}});
+window.pbWorker=JSON.stringify([await ask('/plain'),await ask('{here}site-worker')])}})().catch((e)=>window.pbWorker=JSON.stringify(String(e)));0""".replace("\n", " "), page=True)
+    app.wait("window.pbWorker", 30, page=True)
+    got = json.loads(app.js("window.pbWorker", page=True))
+    check("a public site's worker, which reaches its own site, doesn't reach it", got[0] == "reached" and got[1] in ("TypeError", "TimeoutError") and "GET /site-worker" not in heard, (got, heard))
+    app.js(f"window.pbLocal='waits';fetch('{here}site',{{mode:'no-cors'}}).then(()=>window.pbLocal='reached',()=>window.pbLocal='refused');0", page=True)
+    question = "document.querySelector('.ui-permission[aria-label*=\"access other apps and services on this device\"]')"
+    app.wait(f"!!{question}", 15)
+    check("a public site's page is still asked about, and waits", app.js("window.pbLocal", page=True) == "waits" and "GET /site" not in heard, heard)
+    time.sleep(1)  # A press as the question comes counts for nothing.
+    click(app, ".ui-permission-buttons button:first-child")
+    app.wait("window.pbLocal!=='waits'", 10, page=True)
+    check("and Block keeps it out", app.js("window.pbLocal", page=True) == "refused" and "GET /site" not in heard, heard)
+    app.close()
+    server.shutdown()
+
+
 def page_dialogs_checks():
     """alert, confirm, prompt and the question before a page is left, from an extension's popup and
     from its offscreen page, where nothing is shown and each is answered at once: alert returns,
@@ -1578,8 +1672,8 @@ def every_function_checks():
         script = f.read()
         f.seek(0)
         f.write(f"const SERVER = 'http://127.0.0.1:{server.server_port}/';\n{script}")
-    # The server counts as a public one, so the extension's page isn't asked about this device.
-    app = App(new_profile(), [f"--ip-address-space-overrides=127.0.0.1:{server.server_port}=public"])
+    # The page tells the server on this device what it called, which an extension does unasked.
+    app = App(new_profile())
     open_extension_settings(app)
     app.cmd("choose", folder)
     settings_click(app, ".pbx-heading .text-button")
@@ -2042,7 +2136,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, import_beside_a_question_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, clipboard_checks, own_module_checks, user_scripts_checks, notification_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, import_beside_a_question_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, clipboard_checks, own_module_checks, user_scripts_checks, notification_checks, page_dialogs_checks, local_server_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         parts = [p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])]
         app = App(new_profile())
         official = app.cmd("official") == "1"
