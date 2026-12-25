@@ -163,10 +163,16 @@ def settings_click_found(app, find):
     settings_press(app, *at, find)
 
 
+def labelled(label):
+    """The selector of what has this label. Its other letters, a long dash in an extension's name,
+    go in as CSS writes them: JSON's \\u2014 is only u2014 in a selector, and finds nothing."""
+    return '[aria-label="' + "".join(c if c.isascii() and c not in '"\\' else f"\\{ord(c):x} " for c in label) + '"]'
+
+
 def remove_in_settings(app, name):
     """Removes an extension as a person does: its row's menu, Remove…, then the dialog's
     Remove, which asks first."""
-    settings_click(app, f"[aria-label={json.dumps('Actions for ' + name)}]")
+    settings_click(app, labelled("Actions for " + name))
     settings_click_found(app, "[...document.querySelectorAll('[role=menuitem]')].find(b=>b.textContent.trim()==='Remove…')")
     settings_click_found(app, "[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent.trim()==='Remove')")
 
@@ -185,7 +191,7 @@ def menu_click(app, selector):
 
 def row(name):
     """An installed extension's row, or a store item's, by name."""
-    return f"[aria-label={json.dumps(name)}]"
+    return labelled(name)
 
 
 # Whether the toolbar has the Extensions button.
@@ -264,8 +270,8 @@ def buttons(app):
 def pin(app, name, on):
     click(app, "[aria-label='Extensions']")
     app.wait("!!document.querySelector('.pbx-menu')")
-    menu_click(app, f"[aria-label={json.dumps(('Pin ' if on else 'Unpin ') + name)}]")
-    app.wait(f"document.querySelectorAll('.pbx-action').length>=0&&!!document.querySelector('[aria-label={json.dumps(('Unpin ' if on else 'Pin ') + name)}]')")
+    menu_click(app, labelled(("Pin " if on else "Unpin ") + name))
+    app.wait(f"!!document.querySelector({json.dumps(labelled(('Unpin ' if on else 'Pin ') + name))})")
     app.cmd("key", "escape")
     app.wait("!document.querySelector('.pbx-menu')")
 
@@ -1883,7 +1889,7 @@ def fonts_ninja_checks():
     # (a flake in 0.2.99's run). It says how many clicks it took.
     clicks = 0
     for clicks in (1, 2, 3):
-        click(app, f".pbx-action[aria-label={json.dumps(button)}]")
+        click(app, ".pbx-action" + labelled(button))
         try:
             app.wait(panel, 5, page=True)
             break
