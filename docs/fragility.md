@@ -133,6 +133,22 @@ The seams:
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
 
+## The native panel's switches had a track nobody could see, 2026-12-26
+
+- **Seen:** in drive_android's pictures of the Background panel in native Mobile, light: a round knob
+  with next to nothing behind it, so on and off were told apart by its place and colour alone.
+- **Cause:** they are Android's own Switch with our tints, and it draws its track fainter than the
+  tint it is given. Ours was the accent's soft tone, a thin wash already: 245, 251, 254 on white.
+- **Seam:** shell layers.
+- **Fix:** Background.kt draws the design system's switch, as the web shells do: an outlined track,
+  filled when on, and a small dot. Its first drawing, never released, set the dot in with an
+  InsetDrawable, which Switch seems to take for the dot's shadow: the dot covered the track's end and the
+  track shrank. It is drawn whole now (Dot).
+- **Why it was missed:** the panel's pictures were looked at for the scenes, joined small, and no
+  check read a switch.
+- **Guard:** drive_android's new_tab_background reads the track beside the sheet, and the dot
+  inside it, in both Mobile shells.
+
 ## Aurora's moon lay low on the left, unlit, 2026-12-26
 
 - **Seen:** by ux, in the pictures of the new backgrounds in dark: a dull grey disc low on the left,

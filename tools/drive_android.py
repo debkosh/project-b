@@ -8751,6 +8751,16 @@ def new_tab_background():
             switch = named("shell", "Movement") if shell == "mkshell" else None
             return kept is not None and (shell != "mkshell" or switch is not None and switch.get("checked") == str(want).lower())
 
+        def drawn_switch():
+            """The Movement switch's colours. It is 36dp by 20, 16dp from the sheet's edge, its dot 12dp
+            and 3dp inside: read at the middle of the track, where the dot stands off and on, past
+            the dot at the far end, near the top, on the edge itself, and on the sheet beside it."""
+            dp = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+            y = middle(named("shell", "Movement"))[1]
+            at = {"track": 34, "left": 43, "right": 25.5, "end": 17.5, "edge": 16.4, "sheet": 64}
+            seen = dict(zip(at, pixels_at([int(size[0]) - round(v * dp) for v in at.values()], y)))
+            return dict(seen, top=pixel_at(int(size[0]) - round(34 * dp), y - round(8 * dp)))
+
         try:
             launch()
             new_tab()
@@ -8793,6 +8803,8 @@ def new_tab_background():
             if switch is None:
                 raise TimeoutError("no Movement switch, so what follows would say nothing")
             check(shell + ": it is off at first", turned(False))
+            drawn = drawn_switch()
+            check(shell + ": off, it is an outline with its dot at the start", min(far(drawn[k], drawn["sheet"]) for k in ("edge", "left")) > 100 and max(far(drawn[k], drawn["sheet"]) for k in ("track", "right", "end")) < 20, str(drawn))
             low = lambda: pixels_at(range(0, int(size[0]), int(size[0]) // 96), int(size[1]) * 34 // 100)
             off = low()
             time.sleep(3)
@@ -8801,6 +8813,9 @@ def new_tab_background():
             check(shell + ": on, they drift", until(lambda: sum(far(p, q) > 6 for p, q in zip(low(), off)) >= 2, 10) is not None)
             shot("77-background-moving-" + shell)
             check(shell + ": and the switch is on", turned(True))
+            on = drawn_switch()
+            check(shell + ": its track is filled, plain to see on the sheet", far(on["track"], on["sheet"]) > 150, str(on))
+            check(shell + ": on, its dot lies inside the track, at the end", far(on["right"], on["track"]) > 150 and max(far(on[k], on["track"]) for k in ("left", "end", "top")) < 20, str(on))
             tap(middle(still(lambda: named("shell", "Movement"))))
             check(shell + ": off again, the picture is as it was", turned(False) and until(lambda: all(far(p, q) <= 3 for p, q in zip(low(), off)), 10) is not None)
             # On again, a new tab plays it; not in Battery Saver, nor with animations removed.
