@@ -184,7 +184,9 @@ embedded content and Linux's line under the total came after, and are ux's calls
   saying what it counts, a bar of tabs against ourselves, the tabs with the biggest first and the
   sleeping ones last, then "Project B itself", folded. A row's second line says why its tab stays
   awake, or how long since it was looked at. A press goes to the tab; Sleep and close show on
-  hover and on keyboard focus.
+  hover and on keyboard focus. A tab's bar is measured against the biggest tab's, and "Project B
+  itself" has none: beside its graphics every tab's was a sliver (ux, 2026-12-25). On a Mac,
+  Graphics says "macOS can take part of this back, so it goes up and down."
 - **Embedded content several tabs share:** "player.example, inside 3 tabs", the tabs' names muted
   under it, cut with an ellipsis; with several sites in the process, "player.example and 2 more,
   inside 3 tabs". The site's icon, or the plain blank-page one. Sorted by size among the tabs and
