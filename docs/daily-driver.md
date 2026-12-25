@@ -217,8 +217,11 @@ Chrome's does (ux-guide.md): Chromium's own AutoResumptionHandler, made once by
 `MakeAutoResume` (engine/android/downloads_android.cc), hears Android's networks from a
 listener of ours (Networks.java) and resumes it from where the file got to. One begun on Wi-Fi waits for Wi-Fi, so it never spends mobile
 data unasked; one begun on mobile data goes on over either; Resume goes on at once over what
-there is, and from then on over either. It tries five times by itself, then the download fails,
-with Retry. The engine says so with two states of its own (`PB_DOWNLOAD_WAITING` and
+there is, and from then on over either. It tries four times by itself, about a second apart,
+and where a fifth would be due the download fails, with Retry; each time a network it can use
+comes back it has them all anew (`Downloads::NetworkChanged`), so no number of losses ends it, and a server that
+keeps breaking off is still given up on. One the server made fetch something twice keeps
+Chromium's count over its whole life. The engine says so with two states of its own (`PB_DOWNLOAD_WAITING` and
 `PB_DOWNLOAD_WAITING_WIFI`), which the list has as `progress` with `waitsFor`, `network` or
 `wifi`. The words are ux's: "Waiting for Wi-Fi" or "Waiting for network", beside the app's
 name in the notification, its bar and its icon still; "Waiting for Wi-Fi · 12 MB of 40 MB" on the Downloads
@@ -228,7 +231,8 @@ waiting one counts as running, so the app stays for it with no screen, its servi
 Not done: a download the app's end cut short doesn't resume by itself. Chrome has Android
 start it again for that; our engine knows no download of an earlier run, so it has Retry.
 Tests: `core/downloads/waiting_test.go`, mwshell.cjs and drive_android.py's
-`download_waits_for_its_network`.
+`download_waits_for_its_network`, `download_outlives_many_losses` and
+`download_gives_up_on_a_server`.
 
 **A connection that goes silent.** Across the Mac's sleep a download's connection can die
 without a word, and content waits on it for good. The engine watches every running download,
