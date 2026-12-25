@@ -119,6 +119,9 @@ func (p *pageDialogs) drop(id engine.DialogID) bool {
 		if d.ID == id {
 			p.list = append(p.list[:i:i], p.list[i+1:]...)
 			p.changed()
+			if d.Kind == "beforeunload" {
+				p.showLeaving(p.a.Tabs.WindowOf(d.Tab))
+			}
 			return true
 		}
 	}
@@ -164,5 +167,25 @@ func (p *pageDialogs) shellPart() shell.Part {
 	}
 }
 
-func (a *App) DialogOpened(d engine.Dialog)    { a.dialogs.opened(d) }
+// DialogOpened shows a page's dialog. One asking whether to leave is asked because a person
+// closes its tab, which may be behind another, and a shell draws the active tab's: so that tab
+// becomes the active one, as in Chrome.
+func (a *App) DialogOpened(d engine.Dialog) {
+	a.dialogs.opened(d)
+	if d.Kind == "beforeunload" {
+		a.dialogs.showLeaving(a.Tabs.WindowOf(d.Tab))
+	}
+}
+
+// showLeaving brings the oldest tab of window w whose page asks whether to leave to the front:
+// several closed at once ask one after another, each once the one before is answered.
+func (p *pageDialogs) showLeaving(w engine.WindowID) {
+	for _, d := range p.list {
+		if d.Kind == "beforeunload" && p.a.Tabs.WindowOf(d.Tab) == w {
+			p.a.Tabs.ShowAsking(d.Tab)
+			return
+		}
+	}
+}
+
 func (a *App) DialogClosed(id engine.DialogID) { a.dialogs.drop(id) }

@@ -537,7 +537,8 @@ it there; a phone shell may be left out of a rule for a desktop feature.
 15. **A page's alert, confirm and prompt show as a `role=alertdialog`** with Go's words and
     buttons by their names (`ok` and `cancel` in `state.dialogs`), and a text box for a
     prompt; answering reaches the page. Another tab shown hides it, and showing its tab
-    again brings it back. Every shell, a phone's too, since the page waits until answered
+    again brings it back. One that asks whether to leave comes with its tab made active, which
+    may have been behind another. Every shell, a phone's too, since the page waits until answered
     ([daily-driver.md](daily-driver.md#javascript-dialogs)). The shells that don't have it
     yet are listed in the check, with who brings each.
 16. **On a desktop, a right click in a page opens a `role=menu` from Go's

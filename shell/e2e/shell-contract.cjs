@@ -31,7 +31,7 @@ const rules = {
   12: 'The basic controls are somewhere in the shell, found by role and name, and each does its job',
   13: 'It logs no errors',
   14: 'Before Go\'s data comes it draws a splash of its own, marked aria-busy="true", with none of its controls; when the data comes the splash goes and the UI shows',
-  15: 'A page\'s alert, confirm and prompt show as an alertdialog with Go\'s buttons by name, a prompt with a field; the answer reaches the page; another tab shown hides it, and back shows it',
+  15: 'A page\'s alert, confirm and prompt show as an alertdialog with Go\'s buttons by name, a prompt with a field; the answer reaches the page; another tab shown hides it, and back shows it; one that asks whether to leave shows, its tab brought to the front',
   16: 'On a desktop, a right click in a page opens a menu of Go\'s actions there; choosing one makes Go do it; Escape, or a press outside, closes it',
   17: 'A control named Downloads shows once there is a download, and opens a list of them by file name, in the shell or in the Downloads page, a finished one with Show in Finder (on a phone, Show in Downloads, which may be in its ⋮), and Details, its whole address with Copy link (on a phone, Copy link in its ⋮); a failed one with Report in its Details (on a phone, in its ⋮), which opens the Report page',
   18: 'A new tab has nothing loaded: New Tab shows one, active, and the shell draws its new tab where the page goes, as its own; closing the last tab closes the window',
@@ -597,6 +597,15 @@ const noNoticeYet = {
         await field.fill('Ada');
         await ask.getByRole('button', { name: 'OK' }).click();
         rule(15, "and OK answers with the field's text", await until(async () => (await answers()).at(-1)?.text === 'Ada'));
+        // Closing a tab behind another with unsaved work: its question can't wait unseen.
+        const behind = (await regions()).tabs.map((t) => t.id).find((t) => t !== home);
+        await lib.fire('beforeunload', '', { tab: behind });
+        rule(15, 'a tab behind that asks whether to leave comes to the front with its question', await until(async () => (await regions()).active === behind && (await ask.isVisible()) && (await ask.innerText()).includes('Leave site?')));
+        await ask.getByRole('button', { name: 'Leave' }).click();
+        await until(async () => (await ask.count()) === 0);
+        await fetch(`${lib.base}/shell/send`, { method: 'POST', body: JSON.stringify({ t: 'activateTab', id: home }) });
+        // On the screen too, as what the page asks next is asked of the tab shown.
+        await until(async () => { const r = await regions(); return r.active === home && r.visible.some((v) => v.tab === home); });
       } catch (e) {
         // What the window was when it stopped: which tab Go had active and showed, and a
         // picture, so a confirm that never came can be told from one drawn somewhere else.

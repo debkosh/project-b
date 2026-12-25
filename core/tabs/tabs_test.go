@@ -601,6 +601,38 @@ func TestAPersonsCloseAsksThePageFirst(t *testing.T) {
 	}
 }
 
+// A tab behind another whose page asks comes to the front. Let go, the tab the person was in is
+// active again, and not its neighbour; kept, it stays in front, and closed later it is as any.
+func TestATabThatAsksComesToTheFront(t *testing.T) {
+	e := &fakeEngine{}
+	m := oneWindow(e)
+	page := func(u string) engine.TabID { return m.Add(1, "", u, true) }
+	a, b, c, d := page("https://a.test/"), page("https://b.test/"), page("https://c.test/"), page("https://d.test/")
+	e.unload = []engine.TabID{b, c}
+	m.AskToClose(b, false)
+	m.ShowAsking(b)
+	if m.ActiveIn(1) != b {
+		t.Fatalf("tab %d is active, want %d, whose page asks", m.ActiveIn(1), b)
+	}
+	m.HandleCloseRequested(b)
+	if m.ActiveIn(1) != d {
+		t.Fatalf("let go, tab %d is active, want %d, where the person was", m.ActiveIn(1), d)
+	}
+	m.AskToClose(c, false)
+	m.ShowAsking(c)
+	if m.ActiveIn(1) != c {
+		t.Fatalf("kept, tab %d is active, want %d", m.ActiveIn(1), c)
+	}
+	m.Activate(a)
+	m.Activate(c)
+	m.AskToClose(c, false)
+	m.ShowAsking(c)
+	m.HandleCloseRequested(c)
+	if m.ActiveIn(1) != d {
+		t.Fatalf("closed in front, tab %d is active, want its neighbour %d", m.ActiveIn(1), d)
+	}
+}
+
 func TestPageOf(t *testing.T) {
 	m := oneWindow(&fakeEngine{})
 	for in, want := range map[string]string{
