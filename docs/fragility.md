@@ -3477,3 +3477,21 @@ the item's partition list before and after the update.
   the point is the page's, as `click_at` did for the shell.
 - **Why it was missed:** only `page_click` waited for a paint, and only `click_at` for the regions.
 - **Guard:** the drivers' own helpers, which every part presses with.
+
+## A window with no page for a frame after another tab, 2026-12-25
+
+- **Seen:** drive_first_app's browsing part stopped with "ERR no tab" right after a tab closed, 7 runs
+  of 7 on a busy Mac, on every build with split view. The version before it passed 2 of 2.
+- **Cause:** each pane is an element of its own, keyed by its tab, so another tab is one element going
+  and another coming, where it was the same element given another tab. The SDK sent the layout at once
+  for the second and at the next frame for the first. A closed tab's page is out of the window at
+  once, so until that frame the window showed no page.
+- **Seam:** the shells' views and the SDK's page marker: how a view is keyed decided when the
+  layout went.
+- **Fix:** a page's element that comes sends the layout once the view has drawn its change, with no
+  frame's wait and with the old one gone already (`shell/src/sdk/regions.js`).
+- **Why it was missed:** the browser tests wait until the page shows, which a frame's delay
+  passes. Split view's real-app runs were its own parts, and left out browsing, which closes tabs and
+  asks the page at once.
+- **Guard:** the shell contract's rule 2, which holds the shell's frames back while another tab is
+  made active and while the active one closes, and drive_first_app's browsing part.

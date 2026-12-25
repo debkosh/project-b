@@ -115,7 +115,8 @@ of it.
 | `@extensions` | `ExtensionsToolbar`: the Vue shells' extensions buttons, their menu and the install prompt, drawn from `state.extensions`. `extensionsBuilt`: whether the build has extensions. |
 
 The SDK measures the marked elements and sends the layout by itself, once a frame and only
-when it changed. It watches each `drag` element's subtree, so a control that comes or goes
+when it changed; another tab's page in a place goes out as soon as the view has drawn it,
+with no frame's wait, as until then the window shows no page. It watches each `drag` element's subtree, so a control that comes or goes
 in a bar, such as a tab added to a strip, is measured with nothing from the shell. A shell
 on the SDK never sends `layout`. It does not measure on a scroll: a strip that scrolls is
 marked `shell`, with `drag` spaces beside it, as the fox shell's is, or inside a `drag` bar,
@@ -520,7 +521,8 @@ it there; a phone shell may be left out of a rule for a desktop feature.
    close, a tab a page opened, a resize; a new tab, with nothing loaded, has no page, and
    the shell draws its new tab there (rule 18). Go gives the page the keyboard as its tab
    becomes active, and the window holds it in the shell until the layout shows the tab:
-   once the layout does, nothing waits ([windows.md](windows.md#focus-is-gos-decided-2026-12-04)). A tab
+   once the layout does, nothing waits ([windows.md](windows.md#focus-is-gos-decided-2026-12-04)). That
+   layout waits for no frame of the shell's, as the window shows no page until it comes. A tab
    with no address holds no page of anyone's yet, so a shell may show its own view there
    instead, as Standard's command box does over a new tab; the check's tabs hold pages.
 3. The pages it shows lie inside the band it asked for, don't overlap, and are all tabs of
