@@ -4,6 +4,7 @@
 // and the setting. Pictures, light and dark, go to build/e2e/sleeping-tabs-*.png.
 // Run: node shell/e2e/sleeping-tabs.cjs   (from the repo root, after `npm run build` in shell/)
 
+const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 const lib = require('./lib.cjs');
@@ -34,6 +35,7 @@ async function open(url, colour) {
 const tabOf = async (id) => (await regions()).tabs.find((t) => t.id === id);
 
 async function shell(browser, id) {
+  fs.rmSync(path.join(lib.profile, 'pins.json'), { force: true }); // The other shell's pin.
   await lib.start([`-use=${id}`]);
   const w = await lib.openWindow(browser);
   await until(async () => (await regions()).shell === id);
@@ -82,6 +84,20 @@ async function shell(browser, id) {
   check(`${id}: Put to sleep does it`, await until(async () => (await tabOf(budget)).asleep), JSON.stringify(await tabOf(budget)));
 
   await taskManager(w, id, { budget, recipes, weather });
+
+  // Pinned and in a folder, a tab sleeps too: its icon keeps its colour, and a press wakes that tab.
+  await post({ t: 'pinTab', id: recipes });
+  await until(async () => (await tabOf(recipes)).pin);
+  await post({ t: 'newPinFolder', pin: (await tabOf(recipes)).pin });
+  check(`${id}: a pinned tab is in a folder`, await until(async () => (await w.ui.locator('[data-pin-folder]').count()) === 1 && (await row(recipes).isVisible())));
+  await post({ t: 'sleepTab', id: recipes });
+  check(`${id}: and goes to sleep there`, await until(async () => (await tabOf(recipes)).asleep), JSON.stringify(await tabOf(recipes)));
+  await settle(w.page);
+  check(`${id}: its icon keeps its colour`, (await grey()) === 'none', await grey());
+  await shots(w.page, `${id}-pinned`);
+  await row(recipes).click();
+  check(`${id}: a press on the pin wakes it`, await until(async () => !(await tabOf(recipes)).asleep && (await regions()).active === recipes), JSON.stringify(await tabOf(recipes)));
+
   check(`${id}: no errors in the page`, w.errors.length === 0, w.errors.join(' | '));
   await w.page.close();
   await lib.stop();
