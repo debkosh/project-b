@@ -3389,3 +3389,22 @@ the item's partition list before and after the update.
   part had only been compiled. The second is the same fault as the extensions' loader factory's.
 - **Guard:** `tools/check_sleeping_tabs.py`, in `tools/test.sh app`, reads the figures from the
   page and fails on a quit that isn't clean. core/abi's tests hold the form the engine writes.
+
+## Words typed in the address field went to the page, 2026-12-25
+
+- **Seen:** on the Mac, in two of three runs of drive_first_app's stream_checks, on a busy Mac. The
+  address field was pressed and had the keyboard, its text selected, and what was typed next never
+  came to it. Each time a download had just finished.
+- **Cause:** Standard's Downloads list opens by itself for five seconds as a download begins. It takes
+  the keyboard from the page, for Escape, and gave it back however it closed. A press in the address
+  field closes the list, so the page got the keyboard a moment after the field did. The same when
+  someone went to the field by Cmd+L and the list closed by itself in the middle of a word. And a
+  list that opened while someone typed there took the keyboard from them.
+- **Seam:** who has the keyboard: the list remembered whom it took it from, not who has it now.
+- **Fix:** the list gives the keyboard back only when nothing in the shell has it, and leaves it with
+  someone who is typing as it opens (ui/Downloads.vue).
+- **Missed:** pbshell.cjs pressed the address field while the list was up, and checked only that the
+  list closed. stream_checks presses the field again when it finds the keyboard gone, so it can only
+  have failed when the page took it later than the driver looked.
+- **Guard:** pbshell.cjs: a press on the field, a field gone to by key, and a download that begins
+  while someone types. Each time what is typed stays there, and the page isn't given the keyboard.

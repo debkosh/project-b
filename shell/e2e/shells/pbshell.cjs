@@ -211,9 +211,39 @@ const { check, fire, regions, settle, until } = lib;
   check('and a press on the page closes it', await until(async () => (await list.count()) === 0, 1000));
   await fire('download', 'https://a.test/files/fifth.pdf');
   await until(() => list.isVisible(), 2000);
-  await ui.getByRole('combobox', { name: 'Address' }).click();
+  // It took the keyboard from the page, and gives it back only when nothing in the shell has it:
+  // what someone types in the address field stays there. A press on the field closes the list.
+  let toPage = 0;
+  const counts = (r) => r.method() === 'POST' && /"t":"focusTab"/.test(r.postData() || '') && toPage++;
+  page.on('request', counts);
+  const address = ui.getByRole('combobox', { name: 'Address' });
+  await address.click();
   check('and so does a press in the shell outside it', await until(async () => (await list.count()) === 0, 1000));
+  await new Promise((r) => setTimeout(r, 500));
+  await page.keyboard.type('typed here');
+  check('a press on the address field keeps the keyboard there', toPage === 0 && (await address.inputValue()).startsWith('typed here'), JSON.stringify({ toPage, value: await address.inputValue() }));
+  // So too when the field takes the keyboard by a key while the list is up, which then closes by itself.
+  await page.mouse.click(outside.x, outside.y);
+  await fire('download', 'https://a.test/files/keys.pdf');
+  await until(() => list.isVisible(), 2000);
+  toPage = 0;
+  await address.focus();
+  await page.keyboard.type('more');
+  await until(async () => (await list.count()) === 0, 8000);
+  await new Promise((r) => setTimeout(r, 500));
+  check('and a field gone to while the list is up keeps it as the list closes by itself', toPage === 0 && (await address.evaluate((el) => el === document.activeElement)), String(toPage));
+  // And when a download begins while someone is typing: the list opens without the keyboard.
+  await page.keyboard.press('Meta+A');
+  await page.keyboard.type('half');
+  await fire('download', 'https://a.test/files/meanwhile.pdf');
+  await until(() => list.isVisible(), 2000);
+  await page.keyboard.type(' a word');
+  check('a list that opens while someone types leaves them the keyboard', (await address.inputValue()).startsWith('half a word'), await address.inputValue());
+  await until(async () => (await list.count()) === 0, 8000);
+  page.off('request', counts);
   await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await until(pageHasKeys);
   await fire('download', 'https://a.test/files/sixth.pdf');
   await until(() => list.isVisible(), 2000);
   await control.click();

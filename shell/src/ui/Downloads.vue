@@ -16,8 +16,9 @@ import { clearDownloads, downloadAction, focusPage, send, state } from '@/sdk/vu
 // (downloadStarted), so the person sees it start. It closes after peekFor unless the pointer
 // is over it or a control in it has the keyboard, and at once on Escape or a press outside
 // it. It has no cover while it peeks, so the page under it stays usable: it takes the
-// keyboard while it shows, so Escape reaches it and a press on the page, which takes the
-// keyboard from the shell, closes it; and it gives the keyboard back as it closes. A press
+// keyboard from the page while it shows, so Escape reaches it and a press on the page, which
+// takes the keyboard from the shell, closes it; and it gives the keyboard back as it closes.
+// Someone typing in the shell, as in the address field, keeps the keyboard throughout. A press
 // on the control makes it the person's list, as if the control had opened it.
 const props = defineProps({ peek: Boolean });
 const peekFor = 5000;
@@ -115,7 +116,14 @@ function close(refocus) {
   stopPeeking();
   tookKeyboard = false;
   if (refocus) button.value?.focus();
-  else if (back) focusPage();
+  else if (back) setTimeout(giveBack);
+}
+
+// giveBack returns the keyboard to the page, unless something of the shell's has it by now: the
+// address field, by Cmd+L or by the very press that closed the list, which focuses it a moment
+// after. What was typed there went to the page.
+function giveBack() {
+  if (document.activeElement === document.body) focusPage();
 }
 
 // The control: it opens or closes the list, and makes a list that peeked the person's.
@@ -158,8 +166,9 @@ async function peekOpen() {
     pop = pushEscape(() => close(false));
     tookKeyboard = !document.hasFocus();
     if (tookKeyboard) send({ t: 'focusShell' });
+    const typing = !tookKeyboard && document.activeElement !== document.body;
     await nextTick();
-    panel.value?.focus();
+    if (!typing) panel.value?.focus();
     addEventListener('pointerdown', pressWhilePeeking, true);
     // The shell losing the keyboard means a press on the page, or another window.
     addEventListener('blur', closePeek);
