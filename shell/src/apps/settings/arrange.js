@@ -118,7 +118,7 @@ export const lists = {
   },
   webFeatures: {
     label: 'Web features',
-    hint: 'How web features behave in Project B, and why',
+    hint: 'What sites can do here, the most needed first',
     summary: () => '',
   },
 };

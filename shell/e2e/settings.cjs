@@ -785,48 +785,45 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   await sizes.press('Enter');
   await until(flagsAsStarted);
 
-  // Web features: the registry, as Go sends it for this platform, only shown, in groups by
-  // status, worst first.
+  // Web features: the registry, as Go sends it for this platform, only shown, the most needed
+  // first, in the ranks' groups.
   await show('webFeatures');
   const featureSection = page.locator('.web-features');
   const featureRows = featureSection.locator('.card .row');
-  const featureHeadings = async () => featureSection.locator('h2').allTextContents();
-  const macCount = (s) => webFeatures.filter((f) => f.status.mac === s).length;
-  const statusOrder = [['quiet', 'Fails quietly'], ['partly', 'Partly'], ['off', 'Turned off'], ['absent', 'Absent'], ['works', 'Works'], ['kills', 'Crashes the page'], ['unknown', 'Not checked']];
-  const wantHeadings = statusOrder.filter(([s]) => macCount(s)).map(([s, t]) => `${t} (${macCount(s)})`);
+  const featureNames = () => featureSection.locator('.name').allTextContents();
+  const ranked = [...webFeatures].sort((a, b) => a.rank - b.rank);
+  const statusWords = { works: 'Works', partly: 'Partly works', quiet: "Doesn't work", absent: "Doesn't work", off: 'Turned off', kills: 'Crashes the page', unknown: 'Not tested' };
+  const groupNames = ['Everyday basics', 'Needed most weeks', 'Useful now and then', 'For special sites and devices', 'Behind the scenes'];
   check('Web features lists every row of the registry', await until(async () => (await featureRows.count()) === webFeatures.length), `${await featureRows.count()} of ${webFeatures.length}`);
-  check('in groups by what a page gets on the Mac, worst first, each with its count', JSON.stringify(await featureHeadings()) === JSON.stringify(wantHeadings), JSON.stringify(await featureHeadings()));
-  check('each group holds its rows', (await page.getByRole('region', { name: `Fails quietly (${macCount('quiet')})` }).locator('.row').count()) === macCount('quiet'));
-  check('a line above the filter says what the section is', await page.getByText('How web features behave in Project B, and why. Read-only.').isVisible());
-  const quietGroup = page.getByRole('region', { name: `Fails quietly (${macCount('quiet')})` });
-  const offGroup = page.getByRole('region', { name: `Turned off (${macCount('off')})` });
-  // Whichever is quiet: a feature leaves the group once it works.
-  const quietOne = webFeatures.find((f) => f.status.mac === 'quiet');
-  check('each row sits under what a page gets on the Mac, and says why', (await quietGroup.locator('.row', { hasText: quietOne.name }).allTextContents()).some((t) => t.includes(quietOne.why)) && (await offGroup.locator('.row', { hasText: 'Installed related apps' }).count()) === 1);
-  check('and carries no tag of its own: the heading says it', (await featureSection.locator('.tag').count()) === 0);
-  const colourOf = (loc) => loc.evaluate((e) => getComputedStyle(e).color);
-  const [danger, muted] = await page.evaluate(() => ['--danger', '--muted'].map((v) => {
-    const probe = document.createElement('span');
-    probe.style.color = `var(${v})`;
-    document.body.append(probe);
-    const c = getComputedStyle(probe).color;
-    probe.remove();
-    return c;
-  }));
-  check('the Fails quietly heading is in --danger', (await colourOf(quietGroup.locator('h2'))) === danger, `${await colourOf(quietGroup.locator('h2'))} want ${danger}`);
-  check('and the others in --muted', (await colourOf(offGroup.locator('h2'))) === muted && muted !== danger, `${await colourOf(offGroup.locator('h2'))} want ${muted}`);
-  const longWhy = featureSection.locator('.row', { hasText: 'Line wrap on view-source pages' }).locator('.why');
-  check('a long reason wraps rather than being cut', await longWhy.evaluate((e) => e.scrollWidth <= e.clientWidth));
+  check('the most needed first', JSON.stringify(await featureNames()) === JSON.stringify(ranked.map((f) => f.name)), JSON.stringify((await featureNames()).slice(0, 5)));
+  check('under a heading for each group of ranks', JSON.stringify(await featureSection.locator('h2').allTextContents()) === JSON.stringify(groupNames), JSON.stringify(await featureSection.locator('h2').allTextContents()));
+  const misplaced = [];
+  for (const [n, name] of groupNames.entries()) {
+    const got = await page.getByRole('region', { name, exact: true }).locator('.name').allTextContents();
+    const want = ranked.filter((f) => Math.floor(f.rank / 1000) === n + 1).map((f) => f.name);
+    if (JSON.stringify(got) !== JSON.stringify(want)) misplaced.push(`${name}: ${got.length} of ${want.length}`);
+  }
+  check('which holds its rows', misplaced.length === 0, misplaced.join('; '));
+  const featureSaid = await featureRows.evaluateAll((rs) => rs.map((r) => ['.what', '.status', '.now'].map((c) => r.querySelector(c)?.textContent ?? '')));
+  const missaid = ranked.filter((f, i) => JSON.stringify(featureSaid[i]) !== JSON.stringify([f.what, statusWords[f.status.mac], [f.now?.all, f.now?.mac].filter(Boolean).join(' ')]));
+  check('each row says what the feature is, how well it works on the Mac, and what a person gets where that isn\'t all', missaid.length === 0, missaid.map((f) => f.id).join(', '));
+  const works = ranked.filter((f) => f.status.mac === 'works').length;
+  check('what works says so without a tag, and the rest have one', (await featureSection.locator('.tag').count()) === ranked.length - works && (await featureSection.locator('.status:not(.tag)').count()) === works);
+  check('the reasons kept for us aren\'t on the page', !(await featureSection.innerText()).includes(webFeatures.find((f) => f.id === 'usb').why));
   check('and nothing on it can be changed', (await featureSection.locator('select, button, input:not(.filter)').count()) === 0);
   const featureFilter = page.getByLabel('Filter web features');
+  const lacking = ranked.filter((f) => ['quiet', 'absent', 'off', 'kills'].includes(f.status.mac)).map((f) => f.name);
+  for (const words of ["doesn't work", 'doesn\u2019t work', 'missing']) {
+    await featureFilter.fill(words);
+    check(`"${words}" finds every feature that doesn't, still the most needed first`, await until(async () => JSON.stringify(await featureNames()) === JSON.stringify(lacking)), `${(await featureNames()).length} of ${lacking.length}`);
+  }
   await featureFilter.fill('turned off');
-  check('the filter keeps the rows that match, by status too, with the group\'s count', await until(async () => (await featureRows.count()) === macCount('off') && JSON.stringify(await featureHeadings()) === JSON.stringify([`Turned off (${macCount('off')})`])), JSON.stringify(await featureHeadings()));
-  await featureFilter.fill('absent');
-  check('"absent" finds the Absent rows, under their heading', await until(async () => (await featureRows.count()) === macCount('absent') && JSON.stringify(await featureHeadings()) === JSON.stringify([`Absent (${macCount('absent')})`])), JSON.stringify(await featureHeadings()));
-  await featureFilter.fill('play billing');
-  check('and by the reason', await until(async () => (await featureRows.count()) === 1 && (await featureRows.first().textContent()).includes('Digital goods')));
+  const off = ranked.filter((f) => f.status.mac === 'off').map((f) => f.name);
+  check('a status finds its rows', await until(async () => JSON.stringify(await featureNames()) === JSON.stringify(off)), JSON.stringify(await featureNames()));
+  await featureFilter.fill('video calls');
+  check('and so do words of what a feature is', await until(async () => JSON.stringify(await featureNames()) === JSON.stringify(ranked.filter((f) => f.what.includes('video calls')).map((f) => f.name))), JSON.stringify(await featureNames()));
   await featureFilter.fill('getInstalledRelatedApps');
-  check('but not by the API', await until(async () => (await featureSection.getByText('No features match').isVisible()) && (await featureRows.count()) === 1));
+  check('but not the API', await until(async () => (await featureSection.getByText('No features match').isVisible()) && (await featureRows.count()) === 1));
   await featureFilter.press('Escape');
   check('Escape empties the filter, and leaves the page', await until(async () => (await featureRows.count()) === webFeatures.length) && (await regions()).settings !== 0);
   await page.screenshot({ path: shot('settings-web-features') });

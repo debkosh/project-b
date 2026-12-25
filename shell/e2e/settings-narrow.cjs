@@ -123,7 +123,7 @@ function past() {
       await page.setViewportSize({ width, height: HEIGHT });
       await open();
       await shoot(`${width}-list-${scheme}`);
-      for (const id of ['appearance', 'extensions', 'keyboard']) {
+      for (const id of ['appearance', 'extensions', 'keyboard', 'webFeatures']) {
         await (width < NARROW ? page.locator(`.section-row[data-section="${id}"]`) : nav.locator(`[data-section="${id}"]`)).click();
         await shoot(`${width}-${id}-${scheme}`);
         if (width < NARROW) await back.click();

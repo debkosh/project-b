@@ -66,8 +66,8 @@ export const state = reactive({
   // Every flag with its saved value, whether its build has it, and whether it waits for a
   // relaunch.
   flags: [],
-  // The web-features registry for this platform: each feature, what a page gets of it here,
-  // and why. Read only.
+  // The web-features registry for this platform, the most needed first: each feature, what it
+  // is, and what a person gets of it here. Read only.
   webFeatures: [],
   // This profile in the list: its name, the template it was made from or last reset to,
   // the templates, the id of the shell it loads, and the shells to choose from, each with
