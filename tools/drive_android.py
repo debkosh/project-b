@@ -8711,17 +8711,20 @@ def strip_swipe_up():
 
 
 def scroll_scenes_to(name):
-    """The scene of that name in the Background panel, its row of scenes dragged along to it."""
-    size = [int(v) for v in adb("shell", "wm", "size").split()[-1].split("x")]
+    """The scene of that name in the Background panel, its row of scenes dragged along to it. A web
+    page's node off the screen has a box of nothing at 0, 0, and one half off a box cut at the edge."""
+    wide = int(adb("shell", "wm", "size").split()[-1].split("x")[0])
+    shown = lambda s: (lambda node: node if node is not None and 0 < box(node)[0] < box(node)[2] < wide else None)(named("shell", s))
+    y = None
     for step in range(12):
-        node = named("shell", name)
-        if node is not None and box(node)[0] >= 0 and box(node)[2] <= size[0]:
-            return still(lambda: named("shell", name))
-        seen = next((n for n in (named("shell", s) for s in ("Plain", "Ranges", "Forest", "Dunes", "Aura", "Shapes", "Lake", "Peak", "Islands", "Backwaters")) if n is not None), None)
-        if seen is None:
-            break
-        y = middle(seen)[1]
-        a, b = (size[0] * 4 // 5, size[0] // 5) if name != "Plain" else (size[0] // 5, size[0] * 4 // 5)
+        if shown(name) is not None:
+            return still(lambda: shown(name))
+        if y is None:
+            seen = next((n for n in map(shown, ("Ranges", "Peak", "Plain", "Forest", "Dunes", "Aura", "Shapes", "Lake", "Islands", "Backwaters")) if n is not None), None)
+            if seen is None:
+                break
+            y = middle(seen)[1]
+        a, b = (wide * 4 // 5, wide // 5) if name != "Plain" else (wide // 5, wide * 4 // 5)
         adb("shell", "input", "swipe", str(a), str(y), str(b), str(y), "400")
         time.sleep(0.6)
     raise TimeoutError("the scenes never came to " + name)
@@ -8776,8 +8779,10 @@ def new_tab_background():
             tap(middle(scroll_scenes_to("Peak")))  # its clouds are high, clear of the panel and the card
             switch = still(lambda: named("shell", "Movement"))
             check(shell + ": Peak has a Movement switch", switch is not None)
+            if switch is None:
+                raise TimeoutError("no Movement switch, so what follows would say nothing")
             time.sleep(1)
-            low = lambda: pixels_at(range(0, int(size[0]), int(size[0]) // 24), int(size[1]) * 34 // 100)
+            low = lambda: pixels_at(range(0, int(size[0]), int(size[0]) // 96), int(size[1]) * 34 // 100)
             off = low()
             time.sleep(3)
             check(shell + ": off, the clouds stay still", low() == off)
