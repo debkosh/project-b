@@ -1734,8 +1734,8 @@ def folder_hold():
             time.sleep(1)
             check(shell + ": the back key is Cancel: the folder stays", asks("Delete Soon and all it holds?") is None and "f3" in folders(), folders())
 
-            # Both questions in dark too, for the owner: the theme chosen in settings, then
-            # light again.
+            # Both questions in dark too, for the owner: the theme chosen in settings, then the
+            # phone's own again. Left on Light, it kept every later part's dark from the app.
             if asks("Delete") is not None:
                 adb("shell", "input", "keyevent", "4")
             menu("Settings")
@@ -1759,7 +1759,7 @@ def folder_hold():
             tap(middle(asks("Cancel")))
             menu("Settings")
             settings_section("Appearance", "Theme")
-            tap(middle(see("settings", text="Light")))
+            tap(middle(see("settings", text="System")))
             close_settings()
             new_tab()
             if asks("Delete") is None:
@@ -2069,6 +2069,12 @@ def message_over_question():
     shells: the message takes a tap, and then the question does. In web Mobile, with the message
     first, neither took one (docs/fragility.md). So too where the phone turns dark meanwhile, which
     draws an open sheet anew: the question's stays under the message, for TalkBack as well."""
+    def ground():
+        """How light the bar at the top of the screen is, 0 to 255, at its left edge."""
+        raw = adb_run(["exec-out", "screencap"], timeout=60, capture_output=True).stdout
+        i = 16 + (10 * int.from_bytes(raw[0:4], "little") + 4) * 4
+        return sum(raw[i:i + 3]) // 3
+
     adb("shell", "pm", "grant", PACKAGE, "android.permission.CAMERA")
     adb("shell", "cmd", "appops", "set", "--uid", PACKAGE, "CAMERA", "foreground")
     for shell, name in (("mwshell", "web"), ("mkshell", "native")):
@@ -2087,6 +2093,7 @@ def message_over_question():
                 if order == "dark":
                     adb("shell", "cmd", "uimode", "night", "yes")
                     time.sleep(2)
+                    check("%s, dark: the app has gone dark, the message up" % name, ground() < 90, ground())
                     ok = middle(see("shell", text="OK"))
                     check("%s, dark: the message alone is in reach, not the question under it" % name, named("shell", "Allow this time") is None, shown_words("shell")[:300])
                 shot("51-both-%s" % tag)
@@ -6399,7 +6406,7 @@ def local_network_sheets(open_page, asking, reached, words, theme):
                   ask is not None and not reached(host, tag) and asking() is None, "the shell says %s" % shown_words("shell")[:300])
         finally:
             if dark:
-                theme("Light")
+                theme("System")
             use_shell("")
             adb("shell", "am", "force-stop", PACKAGE)
 
