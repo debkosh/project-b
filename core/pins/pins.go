@@ -109,6 +109,16 @@ func (m *Manager) end(i int) int {
 	return i
 }
 
+// With is a pin, or a folder and all that is in it, by their ids.
+func (m *Manager) With(id string) (ids []string) {
+	if i := m.Index(id); i >= 0 {
+		for _, p := range m.list[i:m.end(i)] {
+			ids = append(ids, p.ID)
+		}
+	}
+	return ids
+}
+
 // folder is where the folder id is in the list.
 func (m *Manager) folder(id string) (int, error) {
 	if i := m.Index(id); i >= 0 && m.list[i].IsFolder {
@@ -226,10 +236,10 @@ func (m *Manager) SetClosed(id string, closed bool) error {
 	return nil
 }
 
-// Move puts a pin, or a folder with all that is in it, into the folder in, or at the top
-// level for "": before the row before, or last for "". It stays in its workspace, and a
-// folder can't go into itself.
-func (m *Manager) Move(id, in, before string) error {
+// Move puts a pin, or a folder with all that is in it, in a workspace, its own or another:
+// into the folder in, or at the top level for "", before the row before, or last for "". A
+// folder can't go into itself. That there is such a workspace is the caller's to see.
+func (m *Manager) Move(id, workspace, in, before string) error {
 	i := m.Index(id)
 	if i < 0 {
 		return errors.New("no pin " + id)
@@ -239,23 +249,26 @@ func (m *Manager) Move(id, in, before string) error {
 	}
 	row := slices.Clone(m.list[i:m.end(i)])
 	rest := &Manager{list: slices.Delete(slices.Clone(m.list), i, i+len(row))}
-	at := rest.last(row[0].Workspace)
+	at := rest.last(workspace)
 	if in != "" {
 		f, err := rest.folder(in) // one inside the row isn't in the rest
 		if err != nil {
 			return err
 		}
-		if rest.list[f].Workspace != row[0].Workspace {
+		if rest.list[f].Workspace != workspace {
 			return errors.New("folder " + in + " is in another workspace")
 		}
 		at = rest.end(f)
 	}
 	if before != "" {
-		if at = rest.Index(before); at < 0 || rest.list[at].Folder != in || rest.list[at].Workspace != row[0].Workspace {
+		if at = rest.Index(before); at < 0 || rest.list[at].Folder != in || rest.list[at].Workspace != workspace {
 			return errors.New("row " + before + " isn't in folder " + in)
 		}
 	}
 	row[0].Folder = in
+	for j := range row {
+		row[j].Workspace = workspace
+	}
 	m.list = slices.Insert(rest.list, at, row...)
 	m.changed()
 	return nil

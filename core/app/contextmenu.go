@@ -350,11 +350,11 @@ func opens(u string) bool {
 	return false
 }
 
-// quote is the start of a selection, on one line, for a title.
+// quote is the start of a selection or a name, on one line, for a title.
 func quote(s string) string {
 	r := []rune(strings.Join(strings.Fields(s), " "))
 	if len(r) > quoteLimit {
-		return strings.TrimSpace(string(r[:quoteLimit])) + "…"
+		return strings.TrimRight(string(r[:quoteLimit]), " ,") + "…"
 	}
 	return string(r)
 }

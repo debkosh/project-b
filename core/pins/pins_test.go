@@ -102,21 +102,21 @@ func TestFoldersOfPins(t *testing.T) {
 	is("a\ntrips\n  b\nc\nw\n")
 	lisbon, err := m.AddFolder("", "lisbon", trips.ID)
 	do(err)
-	do(m.Move(c.ID, lisbon.ID, ""))
-	do(m.Move(a.ID, trips.ID, b.ID))
+	do(m.Move(c.ID, "", lisbon.ID, ""))
+	do(m.Move(a.ID, "", trips.ID, b.ID))
 	is("trips\n  a\n  b\n  lisbon\n    c\nw\n")
-	do(m.Move(lisbon.ID, "", trips.ID))
+	do(m.Move(lisbon.ID, "", "", trips.ID))
 	is("lisbon\n  c\ntrips\n  a\n  b\nw\n")
-	do(m.Move(trips.ID, lisbon.ID, c.ID))
+	do(m.Move(trips.ID, "", lisbon.ID, c.ID))
 	is("lisbon\n  trips\n    a\n    b\n  c\nw\n")
 	for what, err := range map[string]error{
-		"into itself":                  m.Move(lisbon.ID, lisbon.ID, ""),
-		"into a folder in it":          m.Move(lisbon.ID, trips.ID, ""),
-		"into a pin":                   m.Move(a.ID, c.ID, ""),
-		"before itself":                m.Move(a.ID, trips.ID, a.ID),
-		"before a row elsewhere":       m.Move(c.ID, "", a.ID),
-		"into another workspace's":     m.Move(w.ID, lisbon.ID, ""),
-		"before another workspace's":   m.Move(a.ID, "", w.ID),
+		"into itself":                  m.Move(lisbon.ID, "", lisbon.ID, ""),
+		"into a folder in it":          m.Move(lisbon.ID, "", trips.ID, ""),
+		"into a pin":                   m.Move(a.ID, "", c.ID, ""),
+		"before itself":                m.Move(a.ID, "", trips.ID, a.ID),
+		"before a row elsewhere":       m.Move(c.ID, "", "", a.ID),
+		"into another workspace's":     m.Move(w.ID, w.Workspace, lisbon.ID, ""),
+		"before another workspace's":   m.Move(a.ID, "", "", w.ID),
 		"unpinning a folder":           m.Remove(trips.ID),
 		"removing a pin as a folder":   m.RemoveFolder(a.ID),
 		"closing a pin":                m.SetClosed(a.ID, true),
@@ -139,6 +139,49 @@ func TestFoldersOfPins(t *testing.T) {
 	is("trips\n  A\n  b\nc\nw\n")
 	do(m.RemoveFolder(trips.ID))
 	is("A\nb\nc\nw\n")
+}
+
+// A row goes to another workspace, a folder with all in it: last there, before a row there, or
+// into a folder there; never into or before what is in a workspace other than the one named.
+func TestARowMovesToAnotherWorkspace(t *testing.T) {
+	dir := t.TempDir()
+	m := New(dir)
+	const work = "0a1b2c3d"
+	a, b := m.Add("", "https://a.test/", "a", ""), m.Add("", "https://b.test/", "b", "")
+	w := m.Add(work, "https://w.test/", "w", "")
+	trips, _ := m.Wrap(b.ID, "trips")
+	lisbon, _ := m.AddFolder("", "lisbon", trips.ID)
+	is := func(want string) {
+		t.Helper()
+		got := ""
+		for _, p := range New(dir).List() {
+			got += p.Workspace + ":" + p.Folder + ":" + p.Title + "\n"
+		}
+		if got != want {
+			t.Fatalf("the list is\n%swant\n%s", got, want)
+		}
+	}
+	for what, err := range map[string]error{
+		"into a folder left behind": m.Move(a.ID, work, trips.ID, ""),
+		"before a row left behind":  m.Move(a.ID, work, "", trips.ID),
+		"before a row in the other": m.Move(a.ID, "", "", w.ID),
+		"a folder into one in it":   m.Move(trips.ID, work, lisbon.ID, ""),
+	} {
+		if err == nil {
+			t.Errorf("%s was done", what)
+		}
+	}
+	if err := m.Move(trips.ID, work, "", w.ID); err != nil {
+		t.Fatal(err)
+	}
+	is("::a\n" + work + "::trips\n" + work + ":" + trips.ID + ":b\n" + work + ":" + trips.ID + ":lisbon\n" + work + "::w\n")
+	if err := m.Move(a.ID, work, lisbon.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Move(b.ID, "", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	is(work + "::trips\n" + work + ":" + trips.ID + ":lisbon\n" + work + ":" + lisbon.ID + ":a\n" + work + "::w\n::b\n")
 }
 
 // A pin with no title takes its page's as it shows, and a later one as its tab closes; never
