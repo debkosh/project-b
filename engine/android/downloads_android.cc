@@ -58,6 +58,9 @@ class NetworkListener : public download::NetworkStatusListener {
         Java_Networks_type(AttachCurrentThread()));
   }
   void Changed(net::NetworkChangeNotifier::ConnectionType type) {
+    if (Downloads* downloads = Downloads::Get()) {
+      downloads->NetworkChanged(type);
+    }
     if (observer_) {
       observer_->OnNetworkChanged(type);
     }

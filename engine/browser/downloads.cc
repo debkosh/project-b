@@ -202,6 +202,27 @@ void Downloads::OnDownloadCreated(content::DownloadManager* manager,
 #endif
 }
 
+#if BUILDFLAG(IS_ANDROID)
+void Downloads::NetworkChanged(net::NetworkChangeNotifier::ConnectionType type) {
+  if (!manager_ || type == net::NetworkChangeNotifier::CONNECTION_NONE ||
+      type == net::NetworkChangeNotifier::CONNECTION_BLUETOOTH) {
+    return;
+  }
+  const bool mobile = net::NetworkChangeNotifier::IsConnectionCellular(type);
+  content::DownloadManager::DownloadVector items;
+  manager_->GetAllDownloads(&items);
+  for (download::DownloadItem* item : items) {
+    // One that fetched something for nothing keeps Chromium's count of tries and of bytes, so a
+    // server that can't go on from the middle isn't asked for the whole file for ever.
+    if (item->GetState() == download::DownloadItem::INTERRUPTED && !item->IsPaused() &&
+        (!mobile || item->AllowMetered()) && item->GetBytesWasted() == 0 &&
+        download::IsInterruptedDownloadAutoResumable(item, kAutoResumeLimit)) {
+      item->Resume(/*user_resume=*/true);
+    }
+  }
+}
+#endif
+
 void Downloads::OnDownloadUpdated(download::DownloadItem* item) {
   Watch(item);
   // Go hands a finished file to the system itself (publish_file), once it knows the file

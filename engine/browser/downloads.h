@@ -15,6 +15,7 @@
 #include "build/build_config.h"
 #include "components/download/public/common/download_item.h"
 #include "content/public/common/referrer.h"
+#include "net/base/network_change_notifier.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/download_manager_delegate.h"
 #include "content/public/browser/web_contents.h"
@@ -54,6 +55,13 @@ class Downloads : public content::DownloadManagerDelegate,
   // Answers a download whose target Go held (target_download): json is the answer
   // PB_EVENT_DOWNLOAD_TARGET would have given. One not held, or gone, is ignored.
   void Target(uint32_t id, const std::string& json);
+
+#if BUILDFLAG(IS_ANDROID)
+  // The phone's network is type now: resumes each download that waited for it, with its
+  // tries anew. Chromium counts them over a download's whole life, so one that lost its
+  // network a fifth time would fail for good.
+  void NetworkChanged(net::NetworkChangeNotifier::ConnectionType type);
+#endif
 
   // content::DownloadManagerDelegate:
   void Shutdown() override;
