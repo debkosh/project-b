@@ -963,8 +963,33 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         hideNews()
     }
 
+    // Whether a finger is down in the shell, and whether its press is dropped until it lifts.
+    private var pressing = false
+    private var dropping = false
+
+    // A site's question is the topmost: a message or a question of ours over it takes the press.
+    private fun asksOnTop() = sheet == "ask" && dialogShown == null && confirmShown == null && leavingShown == null
+
+    // The press under way as a site's question comes up was for what is under it now, which
+    // would open as the finger lifts and dismiss the question: it ends here.
+    private fun dropPress() {
+        if (!pressing || dropping || !asksOnTop()) return
+        dropping = true
+        val now = android.os.SystemClock.uptimeMillis()
+        val end = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+        super.dispatchTouchEvent(end)
+        end.recycle()
+    }
+
     // A press anywhere in the shell but on the bar puts it away, as on the web shell.
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        val action = e.actionMasked
+        if (action == MotionEvent.ACTION_DOWN) {
+            // Until it is laid out, a question takes no touch, and what is under it would.
+            dropping = asksOnTop() && sheets.getChildAt(sheets.childCount - 1)?.isLaidOut == false
+        }
+        pressing = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL
+        if (dropping) return true
         if (e.actionMasked == MotionEvent.ACTION_DOWN && downloadBar.visibility == VISIBLE) {
             val r = android.graphics.Rect()
             downloadBar.getHitRect(r)
@@ -1011,6 +1036,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         }
         if (before != null) (made as? Sheet)?.replaces(before) ?: sheets.removeView(before)
         if (made != null) sheets.addView(made, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        if (name == "ask" && !again) dropPress()
         backClosesNow()
         draw()
     }
