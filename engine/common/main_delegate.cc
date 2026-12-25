@@ -82,7 +82,7 @@ void DisableChromeOnlyBlinkFeatures() {
                BUILDFLAG(PB_DISABLE_FEATURES));
 }
 
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
 // The media session may float a page's video itself, on a page with no handler for it, when Go
 // says its tab was left (docs/popout-video.md). Blink has it as an experiment, off, as the rest
 // of it is Chrome's, which ours stands in for.
@@ -94,7 +94,9 @@ void LetVideosFloat() {
   AppendToList(command_line, switches::kEnableFeatures,
                blink::features::kBrowserInitiatedAutomaticPictureInPicture.name);
 }
+#endif
 
+#if BUILDFLAG(IS_MAC)
 // A page's position comes from macOS alone (docs/location.md). By default Chromium asks a lookup
 // of its own at Google when Wi-Fi is off. tools/location_lookup.py holds this line.
 void LocationFromTheSystem() {
@@ -186,8 +188,10 @@ MainDelegate::~MainDelegate() = default;
 
 std::optional<int> MainDelegate::BasicStartupComplete() {
   DisableChromeOnlyBlinkFeatures();
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
   LetVideosFloat();
+#endif
+#if BUILDFLAG(IS_MAC)
   LocationFromTheSystem();
 #endif
 #if !BUILDFLAG(IS_ANDROID)

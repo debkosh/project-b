@@ -389,7 +389,7 @@ const layouts = [
   </Row>
 
   <!-- docs/popout-video.md. -->
-  <Row v-else-if="part === 'floatVideo'" v-slot="{ named }" tag="label" label="Float videos" hint="A video playing with sound moves to a small window when you leave its tab" words="picture in picture pip pop out popout mini player">
+  <Row v-else-if="part === 'floatVideo'" v-slot="{ named }" tag="label" label="Float videos" :hint="`A video playing with sound moves to a small window when you leave ${phone ? 'the app' : 'its tab'}`" words="picture in picture pip pop out popout mini player">
     <input
       v-bind="named"
       type="checkbox"

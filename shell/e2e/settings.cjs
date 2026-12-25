@@ -1534,6 +1534,12 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   check('on a phone, search finds what is there', await until(() => page.getByRole('radiogroup', { name: 'Address bar' }).isVisible()) && (await page.getByRole('radiogroup', { name: 'Theme' }).count()) === 0);
   await settle(page);
   await page.screenshot({ path: shot('settings-phone-search') });
+  // A phone floats a video as the app is left, not a tab (docs/popout-video.md).
+  await phoneSearch.fill('float videos');
+  check('on a phone, Float videos speaks of leaving the app', await until(() => page.getByRole('switch', { name: /Float videos/ }).isVisible()) && await page.getByText('when you leave the app').isVisible());
+  await settle(page);
+  await page.screenshot({ path: shot('settings-phone-float-videos') });
+  await phoneSearch.fill('address bar');
   // List suggestions from the top is there only while the bar is at the bottom.
   const fromTop = page.getByRole('switch', { name: /List suggestions from the top/ });
   const barAt = page.getByRole('radiogroup', { name: 'Address bar' });

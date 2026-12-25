@@ -50,6 +50,7 @@ static inline void call_reload(const PBEngineCalls* c, int64_t tab) { c->reload(
 static inline void call_reload_bypassing_cache(const PBEngineCalls* c, int64_t tab) { c->reload_bypassing_cache(tab); }
 static inline void call_stop(const PBEngineCalls* c, int64_t tab) { c->stop(tab); }
 static inline void call_set_muted(const PBEngineCalls* c, int64_t tab, int on) { c->set_muted(tab, on); }
+static inline void call_set_leave_video(const PBEngineCalls* c, int64_t tab) { if (c->set_leave_video) c->set_leave_video(tab); }
 static inline void call_set_video_floating(const PBEngineCalls* c, int64_t tab, int on) { if (c->set_video_floating) c->set_video_floating(tab, on); }
 static inline void call_set_zoom(const PBEngineCalls* c, int64_t tab, double factor) { c->set_zoom(tab, factor); }
 static inline double call_get_zoom(const PBEngineCalls* c, int64_t tab) { return c->get_zoom(tab); }
@@ -550,6 +551,10 @@ func (e *nativeEngine) SetDesktopSite(tab engine.TabID, on bool) {
 
 func (e *nativeEngine) SetMuted(tab engine.TabID, on bool) {
 	C.call_set_muted(e.calls, C.int64_t(tab), cbool(on))
+}
+
+func (e *nativeEngine) SetLeaveVideo(tab engine.TabID) {
+	C.call_set_leave_video(e.calls, C.int64_t(tab))
 }
 
 func (e *nativeEngine) SetVideoFloating(tab engine.TabID, on bool) {

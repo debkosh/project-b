@@ -2,7 +2,7 @@
 
 A playing video floats in a small window when you leave its tab, and the tab that is playing
 carries a sound mark that mutes it. The sound mark is on every platform; the floating window is on
-the Mac (2026-12-24), with Android to come and Linux waiting on its desktops.
+the Mac (2026-12-24), on Android as the app is left, and Linux waits on its desktops.
 
 ## What Chromium gives us
 
@@ -130,7 +130,7 @@ Chromium's rule. First run in the real app, in a macOS VM, on 2026-12-24.
 
 `main_delegate.cc` turns the feature on. Go decides when a video floats (`core/app/video.go`),
 and calls `set_video_floating`; event 95 says what a tab plays; the pref is `floatVideo`, Settings'
-Float videos, shown on the Mac alone. The shells draw `ui/SoundMark` and `ui/SoundBadge`, on every
+Float videos, shown on the Mac and on a phone. The shells draw `ui/SoundMark` and `ui/SoundBadge`, on every
 platform (docs/shells.md, rule 39).
 
 The controls stay AppKit's: they work, in the agreed look, and a page of ours over the video would
@@ -148,9 +148,74 @@ cost a renderer while one floats.
   found no word of it for GNOME. Under X11 a window can ask to stay on top, and Chromium does
   that already, but it isn't worth a window of its own. Look again when Chromium takes the
   protocol up; until then `requestPictureInPicture()` is refused there, as before.
-- **Android:** the system's own picture-in-picture, an activity of ours that shows the surface.
-  Chrome's (`PictureInPictureActivity`, `overlay_window_android.cc`) is in `chrome/`, so we
-  write a small one. The sound mark is Go's and the shells', so it comes with the Mac's.
+- **Android:** the system's own small window, picture-in-picture, as the person leaves the app;
+  next section. The sound mark is Go's and the shells', so it came with the Mac's.
+
+## Leaving the app, on Android
+
+Going Home or to another app floats the video that plays aloud on the screen; coming back, by
+Android's expand button, our icon or a link, puts it in its page, still playing. Android draws
+the window with its own close and expand; Pause and Mute are ours. Closing it pauses the video.
+The rules are the Mac's: a muted or paused video floats nothing, nor does Settings or a tab behind
+another. Nor does a page that something of ours covers, the tab switcher, a menu or another sheet:
+the shells keep such a page in their layout and claim all of it (`window.Covered`). Locking the screen floats nothing, nor does what opens as part
+of the page's own work: Android's share sheet, its question about a permission. Float videos
+turns it off, as does Android's own switch for the app.
+
+Leaving a tab doesn't float its video there, and a site's own button is refused with
+NotSupportedError. Android's window can only be opened over our app by another activity of ours,
+and every way we tried on Android 14 showed: the app's icon or a black box over a stretched
+picture as it opened, or an expand that can't be told from a close (2026-12-24).
+
+How it fits together:
+
+- **Go says ahead which tab** (`startLeaveVideo` in `core/app/video.go`, `set_leave_video`):
+  Android asks as the app is going, with no time to ask anyone.
+- **The video's place and shape are known ahead too**, or Android stretches the page and lays the
+  app's icon over it as it shrinks. While that tab plays, `LeaveVideo` in
+  `engine/android/video_window_android.cc` asks its page four times a second, in our own isolated
+  world, for its one playing video; no such video, no window. It finds none in a shadow root.
+- **The browser's own activity becomes the small window** (`FloatingVideo.java`): Android lets an
+  app that is being left open no other. The page keeps its size underneath, and the video lies
+  where it was in the page until Android has shrunk the window, then over all of it.
+- **From Android 12 the system starts the window itself** (`setAutoEnterEnabled`), from the place
+  and shape it was last told. Asked only as the app goes, it had by then begun to shrink the whole
+  page into our icon, and the video's window faded in after it (Android 17, 2026-12-24). It tells
+  us the app is small once it is, so ours starts at the pause that comes first.
+- **The page's last picture covers the change of hands** (`setStill`): the page stops drawing the
+  video before ours is on the screen, and its place was blank for a twentieth of a second. The
+  wait for it, 150 ms, is counted on our side: the copy's own limit is kept by the process that
+  draws. When that stood still the video came too late, and the window closed after 1.5 seconds,
+  the most a page has to hand its video over (Android 14, 2026-12-24).
+- **Each picture stays until the next is on the screen**, with a limit: the page is asked for its
+  video once that picture shows, and the picture stays over ours, small window or whole, until our
+  first frame shows. That frame waits for the video (`UseInfiniteDeadline`); after the usual four
+  it would go out black, as it did for two frames (Android 14, 2026-12-25).
+- **A video its page crops, or one scrolled part of the way out**, shrinks whole from the middle of
+  what shows. Android lays the app's icon over a place of another shape than the window's, and over
+  one smaller than the window: a small one is made larger first (`placeIn`).
+- **Nothing new is told to Android while it shrinks the app**, for the same reason; the buttons
+  come once it is small.
+- **On the way back** our video covers what shows of its place, cropped as the page crops it
+  (`showPart`), while the window grows and the page fades to its own video, under a second in all.
+  Chromium's words there, "Playing in picture-in-picture", are left out on a phone
+  (`ContentClient::GetLocalizedString`): they are untrue by the time anyone sees them.
+- **The app's surface is drawn at the small window's size** then (`shrinkSurface`): on Android 10
+  a strip of the page showed past the window's right and lower edges, and stayed.
+- **Known and left:** a strip of the page shows under the video at every leave as the window
+  settles, for up to a third of a second on Android 10 and a sixth on Android 14 and 16. Android 17
+  has none (2026-12-24, and 16 on 2026-12-26).
+- **Blank and black frames:** none on Android 16 in five recordings, leaving and coming back, of a
+  white page, a dark one, an upright video, one with black bars and one scrolled half away
+  (2026-12-26). Those seen on Android 14 before the cure above didn't show again without it either,
+  so that it cures them isn't proved. On Android 17 a build from before the cure left the page
+  blank for 28 to 74 thousandths of a second as the video left (2026-12-24); not looked at since.
+- **Seen on Android 10 and not explained:** coming back, the whole page shows squeezed into the
+  small window for up to a sixth of a second before it grows (2026-12-24, on an emulator).
+- **What opens on top of our own task** isn't leaving: that is how the share sheet and a permission
+  question are told from another app.
+- **Not in this version:** a small view of our own inside the app, for a tab left and for a site's
+  own button.
 
 ## Working with other features
 

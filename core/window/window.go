@@ -43,6 +43,7 @@ type Manager struct {
 	onColor   []func(string)
 	onEvent   []func(Event)
 	onShowing []func(w engine.WindowID, was, now []engine.TabID)
+	onLayout  []func()
 	// front says which window is in front, which the tabs manager keeps.
 	front func() engine.WindowID
 }
@@ -171,7 +172,33 @@ func (m *Manager) HandleShellLayout(id engine.WindowID, l ShellLayout) {
 	w.shell = l
 	m.update(id)
 	m.showingMaybeChanged(id, was)
+	for _, f := range m.onLayout {
+		f()
+	}
 }
+
+// Covered is whether the shell draws over all of a page it shows, as a phone's does with its
+// tab switcher, a sheet or a new tab: the page is still laid out, and nobody sees it.
+func (m *Manager) Covered(id engine.WindowID, tab engine.TabID) bool {
+	w := m.windows[id]
+	if w == nil {
+		return false
+	}
+	for _, v := range w.shell.Tabs {
+		if v.Tab != tab {
+			continue
+		}
+		return slices.ContainsFunc(w.shell.Shell, func(s engine.Rect) bool {
+			// A shell measures each to a fraction of a point.
+			return s.X < v.Rect.X+1 && s.Y < v.Rect.Y+1 && s.X+s.W > v.Rect.X+v.Rect.W-1 && s.Y+s.H > v.Rect.Y+v.Rect.H-1
+		})
+	}
+	return false
+}
+
+// OnLayout subscribes to every layout a shell reports, after the engine was told: Covered may
+// have changed.
+func (m *Manager) OnLayout(f func()) { m.onLayout = append(m.onLayout, f) }
 
 // Showing is the tabs whose pages are on screen in a window, as its shell last reported
 // them, a split's or a terminal's panes each among them, whichever shell it is. The active
