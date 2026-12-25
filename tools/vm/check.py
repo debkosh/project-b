@@ -816,9 +816,10 @@ PULLED = "/Users/admin/Desktop/pb-pulled.png"  # The file page_drag_checks drags
 PULLED_RGB = (214, 0, 170)
 
 
-def pull(*points):
+def pull(*points, cancel=False):
     """A drag as a hand makes it, through points on the screen: macOS starts one only after a
-    few points of movement with the button held, and a page hears of it as it moves."""
+    few points of movement with the button held, and a page hears of it as it moves. cancel
+    presses Esc before the button is let go."""
     desk.move(*map(int, points[0]), 0.3)
     desk.press()
     time.sleep(0.4)
@@ -826,19 +827,53 @@ def pull(*points):
         for i in range(1, 26):
             desk.move(int(x1 + (x2 - x1) * i / 25), int(y1 + (y2 - y1) * i / 25), 0.03)
         time.sleep(0.4)
+    if cancel:
+        desk.key("escape")
+        time.sleep(0.5)
     desk.release()
     time.sleep(0.8)
 
 
-def page_drag_checks(shell="pbshell"):
-    """What a person drags onto a page arrives there, and nowhere else: within the page, and a
-    file from the desktop. Up to 0.3.18 the shell's view took every drag on a Mac."""
-    # A plain picture, whose icon on the desktop is easy to find by its colour.
+def write_pulled():
+    """Puts the file to drag on the guest's desktop, a plain picture whose icon is easy to find
+    by its colour, and returns its size."""
     raw = b"".join(b"\0" + bytes(PULLED_RGB) * 256 for _ in range(256))
     chunk = lambda k, d: struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))
     png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 256, 256, 8, 2, 0, 0, 0))
            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
     guest("/bin/sh", "-c", f"echo {base64.b64encode(png).decode()} | /usr/bin/base64 -d > {PULLED}")
+    return len(png)
+
+
+def pulled_icon():
+    """The middle of that file's icon on the desktop, in points, or None."""
+    icon = until(lambda: np.argwhere(near(desk.image(), PULLED_RGB, 12)), lambda found: len(found) > 200, 20)
+    return tuple(icon.mean(axis=0)[::-1] / desk.scale) if len(icon) > 200 else None
+
+
+NOTE = (860, 500)  # Where open_note puts the note, beside the page's boxes.
+
+
+def open_note(word):
+    """TextEdit with one word in it, in front of the app's window, clear of the page's boxes."""
+    guest("/bin/sh", "-c", f"printf '%s' '{word}' > /tmp/pb-note.txt")
+    guest("/usr/bin/open", "-a", "TextEdit", "/tmp/pb-note.txt")
+    tell = lambda what: guest("/usr/bin/osascript", "-e", f'tell application "System Events" to {what}')
+    count = lambda: int(tell('get count of windows of process "TextEdit"') or 0)
+    until(count, bool, 15)
+    time.sleep(2)
+    # An empty document may open as well, and lies over the page until it is moved.
+    for i in range(1, count() + 1):
+        tell(f'tell process "TextEdit" to set position of window {i} to {{{NOTE[0]}, {NOTE[1]}}}')
+        tell(f'tell process "TextEdit" to set size of window {i} to {{420, 260}}')
+    tell('tell process "TextEdit" to perform action "AXRaise" of (first window whose name contains "pb-note")')
+    time.sleep(0.5)
+
+
+def page_drag_checks(shell="pbshell"):
+    """What a person drags onto a page arrives there, and nowhere else: within the page, and a
+    file from the desktop. Up to 0.3.18 the shell's view took every drag on a Mac."""
+    size = write_pulled()
     try:
         ask, js = on_shell(shell)
         win = window_or_stop(f"{shell} starts for the drag checks")
@@ -853,9 +888,9 @@ def page_drag_checks(shell="pbshell"):
             x, y = middle(page(f"{RECT}({name})"))
             return win[0] + frame[0] + min(x, 120), win[1] + frame[1] + y
 
-        def dropped(name, want, *points):
+        def dropped(name, want, *points, cancel=False):
             page("(heard.length=got.length=0)")
-            pull(*points)
+            pull(*points, cancel=cancel)
             got = until(lambda: page("got"), bool, 3)
             heard = page("heard")
             check(f"{shell}: {name}", got == want and "early" not in heard, f"the page got {got} and heard {heard}")
@@ -885,12 +920,33 @@ def page_drag_checks(shell="pbshell"):
         desk.dbl(int(x), int(y))
         dropped("a word dragged into a field is put there", ["Gingerbread"], (x, y), at("field"))
 
-        icon = until(lambda: np.argwhere(near(desk.image(), PULLED_RGB, 12)), lambda found: len(found) > 200, 20)
-        if len(icon) <= 200:
+        page("(field.value='',window.mouse=[],['mousedown','mouseup','click'].forEach((t)=>document.addEventListener(t,()=>mouse.push(t))),"
+             "document.addEventListener('mousemove',(e)=>window.held=e.buttons),1)")
+        x, y = at("word")
+        desk.dbl(int(x), int(y))
+        # This and the click after it pass on 0.3.17 too, whose pages heard no drag: they guard
+        # PBDropView, which stands before the page, and prove nothing of the fault it mended.
+        dropped("a word whose drag Esc ends, let go over a field, isn't put there", [], (x, y), at("field"), cancel=True)
+        page("(mouse.length=0,1)")
+        x, y = at("zone")
+        desk.click(int(x), int(y))
+        mouse = until(lambda: page("mouse"), lambda m: "click" in m, 3)
+        check(f"{shell}: and the next click presses, lets go and clicks, with no button held before it",
+              mouse == ["mousedown", "mouseup", "click"] and page("held") == 0, f"{mouse}, buttons held {page('held')}")
+
+        if shell == "pbshell":  # Once is enough for another app.
+            open_note("Cinnamon")
+            desk.dbl(NOTE[0] + 25, NOTE[1] + 40)
+            time.sleep(0.5)
+            shot("page-drags-note")
+            dropped("a word from another app is put in a field", ["Cinnamon"], (NOTE[0] + 25, NOTE[1] + 40), at("field"))
+            guest("/usr/bin/pkill", "-9", "-x", "TextEdit")
+
+        icon = pulled_icon()
+        if not icon:
             check(f"{shell}: the file's icon shows on the desktop", False, "not found by its colour")
             return
-        y, x = icon.mean(axis=0) / desk.scale
-        size = len(png)
+        x, y = icon
         dropped("a file from the desktop lands on a page's drop area", [f"pb-pulled.png {size}"], (x, y), at("zone"))
         dropped("a file from the desktop fills an upload box", ["pb-pulled.png"], (x, y), at("box"))
         tabs = lambda: js("document.querySelectorAll('[role=tab]').length")
@@ -913,6 +969,44 @@ def page_drag_checks(shell="pbshell"):
         heard = page("heard", behind)
         check(f"{shell}: the tab behind heard nothing of it all", heard == [], f"it heard {heard}")
         shot(f"page-drags-{shell}")
+        quit_app()
+    finally:
+        guest("/bin/rm", "-f", PULLED)
+
+
+def pane_drag_checks():
+    """A file let go over one of two pages side by side lands on that one alone, whichever is
+    the active one: the terminal shell's panes, until split view is in the others."""
+    size = write_pulled()
+    try:
+        ask, js = on_shell("tmshell")
+        win = window_or_stop("the terminal shell starts for the drags onto panes")
+        url = f"http://127.0.0.1:{PORT}/drops.html"
+        go_to(url)
+        until(titles, lambda t: t == ["Drops"])
+        split = js(f"{RECT}(document.querySelector('[aria-label=\"Split right\"]'))")
+        desk.click(win[0] + middle(split)[0], win[1] + middle(split)[1])
+        until(lambda: js("document.querySelectorAll('.pane:has(.page)').length"), lambda n: n == 2, 10)
+        go_to(url)
+        page = lambda tab, expr: json.loads(ask("evaltab", tab, expr) or "null")
+        frames = {str(v["tab"]): v["frame"] for v in json.loads(ask("visible"))}
+        for tab in frames:
+            until(lambda: page(tab, "document.readyState==='complete'&&!!window.heard"), bool)
+        active = str(js("document.querySelector('[role=tab][aria-selected=true]').dataset.tab"))
+        icon = pulled_icon()
+        if len(frames) != 2 or active not in frames or not icon:
+            check("two panes and the file show", False, f"panes {list(frames)}, active {active}, the icon at {icon}")
+            return
+        other = next(tab for tab in frames if tab != active)
+        for name, tab, rest in (("the pane that isn't active", other, active), ("the active pane", active, other)):
+            for each in frames:
+                page(each, "(heard.length=got.length=0)")
+            x, y = middle(page(tab, f"{RECT}(zone)"))
+            pull(icon, (win[0] + frames[tab][0] + min(x, 120), win[1] + frames[tab][1] + y))
+            got = until(lambda: page(tab, "got"), bool, 3)
+            check(f"a file let go over {name} lands there, and not on the other",
+                  got == [f"pb-pulled.png {size}"] and page(rest, "got") == [], f"it got {got}, the other {page(rest, 'got')}")
+        shot("page-drags-panes")
         quit_app()
     finally:
         guest("/bin/rm", "-f", PULLED)
@@ -2467,6 +2561,7 @@ if sys.argv[1:] == ["regions"]:
 if sys.argv[1:2] == ["drags"]:
     for name in sys.argv[2:] or ["pbshell", "arshell"]:
         page_drag_checks(name)
+    pane_drag_checks()
     finished = True
     sys.exit(1 if counts()["FAIL"] else 0)
 
@@ -3033,6 +3128,7 @@ state_checks()
 drag_image_checks()
 page_drag_checks()
 page_drag_checks("arshell")
+pane_drag_checks()
 profile_checks()
 picker_checks()
 workspace_checks()
