@@ -139,10 +139,15 @@ takes the whole height of the sidebar's foot and half the gap to the next. The t
 Space behind the one in view, which stays; the dot of its own Space does nothing. A pin or a
 folder goes last there with its open tabs, "Move to Work" in words. The menus of a tab, a pin and
 a folder have the same, in the same words (`shell/src/sdk/toWorkspace.js`). Go does it:
-`tabToWorkspace` {id, workspace}, and `movePin` with a `workspace` (`core/tabs/toworkspace.go`). A
-page with unsaved work asks "Leave site?" first, its tab in front, and one kept stays where it
-was, no longer the pin's if its pin has gone. Reopen Closed Tab brings the old tab back in its own
-Space, which is how to undo a slip.
+`tabToWorkspace` {id, workspace}, and `movePin` with a `workspace` (`core/tabs/toworkspace.go`).
+Reopen Closed Tab brings the old tab back in its own Space, which is how to undo a slip.
+
+**A page with unsaved work is asked about first** (with ux, 2026-12-25), by
+[leave-site.md](leave-site.md)'s one question, and only then does anything move: Stay means
+nothing happened, for a pin and a whole folder too. "Reopen in Work?" with Stay and Reopen for a
+tab, "Move to Work?" with Stay and Move for a pin or a folder, whose pages are listed. Stay has the
+keyboard and Escape is Stay; after it the first page named shows. Spaces that share their storage
+ask nothing, as nothing reloads. A long name is cut in the title.
 
 Later (ux, 2026-12-25): resting on a dot for 600 ms shows that Space, for a drop at a place of
 one's choosing, Escape going back; in Standard, resting on the workspace button opens its menu,
@@ -179,6 +184,6 @@ then the upper, then the left. The end the page is at isn't offered. The page st
 1. Go's model, its messages, the session and tests. Done.
 2. The engine's live resize on Mac and Linux. Done.
 3. Curve on Go's splits, splits in Standard, and dragging tabs into a page in both. Done.
-4. Dragging pinned tabs and their folders, then onto another Space.
+4. Dragging pinned tabs and their folders, then onto another Space. Done.
 
 Android's panes, Terminal's move and dragging into another window come after, if wanted.

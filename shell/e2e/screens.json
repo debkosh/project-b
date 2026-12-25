@@ -9550,7 +9550,7 @@
   "id": "dialog.leaving",
   "kind": "dialog",
   "name": "Quit Project B?",
-  "when": "Closing a window, quitting, relaunching, or closing a group or the other tabs, with a page that has unsaved work, or a quit with a download running, asks once for all of them.",
+  "when": "Closing a window, quitting, relaunching, closing a group or the other tabs, or taking a tab or a pin to another workspace, with a page that has unsaved work, or a quit with a download running, asks once for all of them.",
   "doc": "docs/leave-site.md",
   "covers": [],
   "steps": [

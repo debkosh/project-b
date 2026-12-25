@@ -1,7 +1,8 @@
 // Dropping on another Space in Curve (shell/src/ui/tabDrag.js, docs/split-view.md): a tab let
 // go on a Space's dot opens again there, a pin and a folder of pins go there, and one let go
 // on its own Space's dot does nothing. Reopen Closed Tab undoes a tab's, and the menus do the
-// same as the drops. Real pointer moves; what Go has is what is checked.
+// same as the drops. A page with unsaved work is asked about before anything moves. Real pointer
+// moves; what Go has is what is checked.
 // Run: node shell/e2e/shells/space-drop.cjs   (from the repo root, after `npm run build` in shell/)
 
 const fs = require('fs');
@@ -64,7 +65,8 @@ const send = (m) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', b
   const tabAt = async (u) => (await lib.regions()).tabs.find((t) => t.url.startsWith(`https://${u}.`));
   const rowAt = async (u) => ui.locator(`[role=tablist] [data-tab="${(await tabAt(u)).id}"]`);
   const pins = () => JSON.parse(fs.readFileSync(path.join(lib.profile, 'pins.json'), 'utf8'));
-  const inWork = () => pins().filter((p) => p.workspace === id).map((p) => p.title).join();
+  // By address, as a pin takes its page's title once open.
+  const inWork = () => pins().filter((p) => p.workspace === id).map((p) => (p.isFolder ? p.title : new URL(p.url).hostname.split('.')[0])).join();
   const listed = (u) => ui.locator('[role=tablist] [data-tab]', { hasText: u });
 
   check('both Spaces have a dot', (await dots.count()) === 2);
@@ -80,11 +82,32 @@ const send = (m) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', b
   await letGo();
   check('Escape leaves the tab', (await tabAt('two')).id === two);
 
+  // Its page has unsaved work: the question comes first, and staying leaves the tab as it was.
+  const card = ui.getByRole('alertdialog');
+  const stay = card.getByRole('button', { name: 'Stay', exact: true });
+  const asks = async (title, answer) => (await until(() => card.isVisible())) && (await card.innerText()).startsWith(title) && (await card.getByRole('button', { name: answer, exact: true }).count()) === 1;
+  const answered = async () => { await until(async () => (await card.count()) === 0); await settle(page); };
+  await lib.fire('unsaved', 'yes', { tab: two });
   await pick(await rowAt('two'));
   await over(work);
   await until(async () => (await say()) === 'Reopen in Work');
   await letGo();
-  check('let go there it is a new tab', await until(async () => { const t = await tabAt('two'); return t && t.id !== two; }), JSON.stringify((await lib.regions()).tabs));
+  check('with unsaved work it asks Reopen in Work? first', await asks('Reopen in Work?', 'Reopen'), await card.innerText().catch(() => 'no question'));
+  check('Stay has the keyboard', await until(() => stay.evaluate((b) => b === b.ownerDocument.activeElement)));
+  await shoot('asks');
+  await page.keyboard.press('Escape');
+  await answered();
+  check('Escape stays: the same tab, in Main, in front', (await tabAt('two')).id === two && (await tabAt('two')).workspace === '' && (await lib.regions()).active === two, JSON.stringify((await lib.regions()).tabs));
+
+  await pick(await rowAt('two'));
+  await over(work);
+  await until(async () => (await say()) === 'Reopen in Work');
+  await letGo();
+  await asks('Reopen in Work?', 'Reopen');
+  check('nothing has moved while it asks', (await tabAt('two')).id === two && (await lib.regions()).tabs.length === 2);
+  await card.getByRole('button', { name: 'Reopen', exact: true }).click();
+  await answered();
+  check('after Reopen it is a new tab', await until(async () => { const t = await tabAt('two'); return t && t.id !== two; }), JSON.stringify((await lib.regions()).tabs));
   check('the old Space stays in view, without it', (await main.getAttribute('aria-pressed')) === 'true' && (await until(async () => (await listed('two').count()) === 0)));
 
   check("and it is one of Work's, with Work's logins", (await tabAt('two')).workspace === id, JSON.stringify(await tabAt('two')));
@@ -124,10 +147,30 @@ const send = (m) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', b
   await shoot('pin');
   await letGo();
   check('a pin goes there', await until(() => inWork() === 'news'), inWork());
-  await pick(ui.locator('[role=tablist] [data-pin-folder="f1"]'));
-  await over(work);
-  await until(async () => (await say()) === 'Move to Work');
-  await letGo();
+  // A folder whose open page has unsaved work goes whole, or not at all.
+  await send({ t: 'openPin', pin: 'a2' });
+  await until(async () => (await tabAt('mail'))?.id === (await lib.regions()).active);
+  const mail = (await tabAt('mail')).id;
+  await lib.fire('unsaved', 'yes', { tab: mail });
+  const folderThere = async () => {
+    await pick(ui.locator('[role=tablist] [data-pin-folder="f1"]'));
+    await over(work);
+    await until(async () => (await say()) === 'Move to Work');
+    await letGo();
+  };
+  await folderThere();
+  check('a folder asks Move to Work? first', await asks('Move to Work?', 'Move'), await card.innerText().catch(() => 'no question'));
+  await shoot('folder-asks');
+  await stay.click();
+  await answered();
+  check('Stay leaves the folder and its tab', inWork() === 'news' && (await tabAt('mail')).id === mail, inWork());
+  await folderThere();
+  await asks('Move to Work?', 'Move');
+  await card.getByRole('button', { name: 'Move', exact: true }).click();
+  await answered();
+  check('after Move its tab is open in Work', await until(async () => { const t = await tabAt('mail'); return t && t.id !== mail && t.workspace === id; }), JSON.stringify((await lib.regions()).tabs));
+  await send({ t: 'closeTab', id: (await tabAt('mail')).id });
+  await until(async () => !(await tabAt('mail')));
   check('and a folder, with what is in it', (await until(() => inWork() === 'news,Trips,mail')) && pins().find((p) => p.id === 'a2').folder === 'f1', inWork());
   await page.screenshot({ path: path.join(lib.out, 'arshell-space-drop-done.png') });
   // A pin by its menu, back and there again.
