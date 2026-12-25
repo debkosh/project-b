@@ -3094,3 +3094,15 @@ the item's partition list before and after the update.
   dialog.
 - **Guard:** mwshell.cjs opens them in both orders, and taps the dialog's own button. drive_android's
   message_over_question does on a phone, in both layouts.
+
+## "Too soon" was said by a view TalkBack isn't told of, 2026-12-25
+
+- **Seen:** in review, before it shipped. An early double tap on a question's answer does nothing, and
+  TalkBack says "Too soon". The native layout says it through the question's root view, which "A sheet
+  opened in silence" had just marked not important to a screen reader.
+- **Cause:** Android sends a service nothing from such a view unless it asks for them all.
+- **Seam:** shell layers: the view that is looked through was also the one that speaks.
+- **Fix:** the question's title says it (`Wait`'s voice).
+- **Why it was missed:** two changes that each passed. No test listened for the words.
+- **Guard:** `Wait` can't be made without saying which view speaks. No test hears it: TalkBack takes
+  longer than the half second to reach an answer, so a test's double tap comes too late.
