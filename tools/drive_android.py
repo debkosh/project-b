@@ -2362,6 +2362,7 @@ def page_out_of_reach():
     finally:
         for k, v in rotation.items():
             adb("shell", "settings", "put", "system", k, v)
+        forget_answers()  # Its question is answered with Block.
         use_shell("")
 
 
@@ -4541,12 +4542,18 @@ def finger_rests(at):
     adb("emu", "event", "mouse", str(at[0]), str(at[1]), "0", "0")
 
 
-def never_answered():
-    """Starts with our site never answered, so it is asked about."""
+def forget_answers():
+    """Ends the app and drops what it keeps of our site: Block and Always allow outlast a part,
+    and the next one to ask from the same address would get no question."""
     adb("shell", "am", "force-stop", PACKAGE)
     kept = profile_json("sites.json")
     if kept.pop("http://" + BASE, None) is not None:
         profile_file("sites.json", kept)
+
+
+def never_answered():
+    """Starts with our site never answered, so it is asked about."""
+    forget_answers()
     launch()
 
 
