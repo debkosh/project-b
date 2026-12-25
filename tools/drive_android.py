@@ -3355,7 +3355,13 @@ def question_redrawn():
     (Sheet.replaces) and is a question still: a double tap on Allow this time as it comes in its new
     colours answers nothing, a calm tap after it answers the first time, and so does one with no
     early tap before it, the page hearing one answer. The question before was past its half second,
-    so one that kept that, or none, would be answered by the double tap."""
+    so one that kept that, or none, would be answered by the double tap.
+
+    Android fades the old colours out over the new ones, and drops a touch meanwhile without a
+    word to the app (from Android 12). A first tap dropped starts no half second again, so the
+    second is then counted from the change itself: one try answered rightly, just over half a
+    second after it, and was called a fault (2026-12-25). The taps wait for the fade, and most
+    must have reached the app."""
     night = lambda on: adb("shell", "cmd", "uimode", "night", "yes" if on else "no")
     wide = screen_size()[0]
     up = lambda: named("shell", "Allow this time")
@@ -3366,7 +3372,7 @@ def question_redrawn():
     if kept.pop("http://" + BASE, None) is not None:
         profile_file("sites.json", kept)
     use_shell("mkshell")
-    same, gone, slow, lost, dead, more = [], [], [], [], [], []
+    same, gone, slow, lost, dead, more, dropped = [], [], [], [], [], [], []
     tries = (0, 0.1, 0.2, 0.3, None, 0, 0.1, 0.2, 0.3, None)
     try:
         for n, gap in enumerate(tries):
@@ -3388,17 +3394,25 @@ def question_redrawn():
             # most of the half second.
             pixel = "$(screencap | tail -c +%d | head -c 4 | od -An -tx1)" % (17 + ((top + bottom) // 2 * wide + left + 20) * 4)
             one = "input tap %d %d; date +%%s%%N; " % place
+            since = adb("shell", "date '+%m-%d %H:%M:%S.000'").strip()
             out = adb("shell", "was=%s; last=$(date +%%s%%N); cmd uimode night %s >/dev/null; n=0; " % (pixel, "yes" if dark else "no")
-                      + "while [ $n -lt 60 ]; do t=$(date +%%s%%N); [ \"%s\" = \"$was\" ] || break; last=$t; n=$((n+1)); done; echo $n $last; " % pixel
+                      + "while [ $n -lt 60 ]; do t=$(date +%%s%%N); [ \"%s\" = \"$was\" ] || break; last=$t; n=$((n+1)); done; " % pixel
+                      # The fade is over once two pictures in a row have the same colour.
+                      + "now=; k=0; while [ $k -lt 6 ]; do p=%s; [ \"$p\" = \"$now\" ] && break; now=$p; k=$((k+1)); done; echo $n $last; " % pixel
                       + ("" if gap is None else one + "sleep %s; " % gap + one)).split()
             if int(out[0]) >= 60:
                 same.append(n)
             time.sleep(1.5)
             if gap is not None:
-                # From the last picture in the old colours, so never less than it really was.
+                # From the last picture in the old colours, so never less than it really was: to
+                # the first tap and on to the second, or all the way where the first was dropped.
                 at = [int(t) for t in out[1:]]
+                drops = adb("logcat", "-d", "-T", since, "-s", "InputDispatcher").count("Dropping untrusted touch")
+                if drops:
+                    dropped.append(n)
+                    at = [at[0], at[-1]]
                 apart = max((b - a) // 1000000 for a, b in zip(at, at[1:]))
-                if apart > 500:
+                if drops > 1 or apart > 500:
                     slow.append((n, apart, bool(said())))
                 elif said():
                     gone.append((n, gap, apart, served[:]))
@@ -3418,8 +3432,11 @@ def question_redrawn():
         taps = len([g for g in tries if g is not None])
         check("native: a question open as the phone goes dark or light is drawn in the new colours, %d of %d" % (len(tries), len(tries)), not same, same)
         check("native: and is still there", not lost, lost)
-        check("native: %d double taps within half a second of that answer nothing" % (taps - len(slow)),
+        # Only taps the app has seen count as refused: with one of a try's two dropped it saw one.
+        single = len([n for n in dropped if n not in [t[0] for t in slow]])
+        check("native: %d double taps and %d single ones within half a second of that answer nothing" % (taps - len(slow) - single, single),
               not gone and len(slow) <= taps // 2, "answered %s; too slow to count, in ms, and whether it answered: %s" % (gone, slow))
+        check("native: and most of them reached the app, both taps", len(dropped) <= taps // 2, "Android dropped a tap in %d of %d tries: %s" % (len(dropped), taps, dropped))
         check("native: a calm tap on it then answers the first time", not dead and not lost, dead + lost)
         check("native: and the page hears one answer, with no question left", not more, more)
     except TimeoutError:
