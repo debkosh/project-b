@@ -41,6 +41,7 @@
 #include "project_b/engine/browser/timeline.h"
 #include "project_b/engine/browser/window.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "url/gurl.h"
 
@@ -514,6 +515,14 @@ void ShellPage::PrimaryMainFrameRenderProcessGone(
                        }
                      },
                      weak_factory_.GetWeakPtr()));
+}
+
+// Only the mouse: a key pressed while a tab waits, as a second Cmd+W, is no wish to stay in
+// the shell.
+void ShellPage::DidGetUserInteraction(const blink::WebInputEvent& event) {
+  if (event.GetType() == blink::WebInputEvent::Type::kMouseDown) {
+    Engine::Get()->ShellPressed(window_);
+  }
 }
 
 // Go gets the key first; one it doesn't use goes to the menu bar.

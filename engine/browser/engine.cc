@@ -1850,6 +1850,14 @@ void Engine::FocusShell(int64_t window) {
   w->shell->contents()->Focus();
 }
 
+// A tab still waiting to be shown would take the keyboard after the press, from the field it
+// went to.
+void Engine::ShellPressed(int64_t window) {
+  if (AppWindow* w = this->window(window)) {
+    w->focus_waiting = 0;
+  }
+}
+
 void Engine::SendToShell(int64_t window, const char* json, size_t length) {
   AppWindow* w = this->window(window);
 #if BUILDFLAG(IS_ANDROID)

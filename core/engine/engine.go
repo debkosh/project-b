@@ -482,8 +482,8 @@ type Engine interface {
 	// FocusTab gives the keyboard to tab's page in window w. While w's layout doesn't show
 	// the tab yet, w's shell holds the keyboard, so a key still reaches Go, and the tab gets
 	// it once a layout of w shows it. FocusShell gives it to a window's shell page, which
-	// then places it inside itself; it, a press in a page, or another FocusTab for the
-	// window drops a tab still waiting (docs/windows.md#focus-is-gos-decided-2026-12-04).
+	// then places it inside itself; it, a press in a page or the shell, or another FocusTab for
+	// the window drops a tab still waiting (docs/windows.md#focus-is-gos-decided-2026-12-04).
 	FocusTab(w WindowID, tab TabID)
 	FocusShell(w WindowID)
 
