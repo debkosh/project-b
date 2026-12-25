@@ -4754,17 +4754,17 @@ def passkeys_on_the_phone():
         tap(middle(see("page", text="make")))
         check("a page making a passkey is asked to save it in Project B", see("shell", text="Save a passkey for localhost in Project B?") is not None)
         shot("passkey-save")
-        tap(middle(see("shell", text="Save")))
+        answer(see("shell", text="Save"))
         check("with no screen lock, Save says to set one", see("shell", text="Set a screen lock first") is not None)
         shot("passkey-no-screen-lock")
-        tap(middle(see("shell", text="Close")))
+        answer(see("shell", text="Close"))
         check("and the page is refused", asked("/said?make=" + urllib.parse.quote("refused NotAllowedError")), str(served))
 
         adb("shell", "locksettings", "set-pin", pin)
         check("a PIN is set for the run", until(locked) is not None, adb("shell", "locksettings", "get-disabled", "--old", pin))
         served.clear()
         tap(middle(see("page", text="make")))
-        tap(middle(see("shell", text="Save")))
+        answer(see("shell", text="Save"))
         check("Save brings Android's own check, named for saving", check_person("Save your passkey"))
         check("the PIN makes the passkey, and the page reads its transports, algorithm and key", asked("/said?make=" + urllib.parse.quote("made hybrid,internal -7 key")), str(served))
 
@@ -4773,13 +4773,13 @@ def passkeys_on_the_phone():
         row = until(lambda: first(lambda: find("shell", text=lambda t: t.startswith("Ada")), lambda: find("shell", label=lambda l: l.startswith("Ada"))), 20)
         check("signing in shows the passkey here as a row, under the site", row is not None and first(lambda: find("shell", text="Sign in to localhost"), lambda: find("shell", label=starts("Sign in to localhost"))) is not None)
         shot("passkey-own")
-        tap(middle(row))
+        answer(row)
         check("a tap on it brings the check, named for using", check_person("Use your passkey"))
         check("and the PIN signs in: the page gets its user handle", asked("/said?use=" + urllib.parse.quote("used ada")), str(served))
 
         served.clear()
         tap(middle(see("page", text="use")))
-        tap(middle(until(lambda: first(lambda: find("shell", text=lambda t: t.startswith("Ada")), lambda: find("shell", label=lambda l: l.startswith("Ada"))), 20)))
+        answer(until(lambda: first(lambda: find("shell", text=lambda t: t.startswith("Ada")), lambda: find("shell", label=lambda l: l.startswith("Ada"))), 20))
         until(lambda: system_node(text="Use your passkey"), 20)
         # Android 10 asks for the PIN on a screen with the keyboard up, and the first back
         # only puts the keyboard away.
@@ -5182,7 +5182,7 @@ def passwords_on_the_phone():
         check("once the page has loaded, the shell's sheet asks to save, with the username", sheet is not None and save_user in words, words[:40])
         check("and the typed password is nowhere in the shell", not any(save_password in w for w in words))
         shot("passwords-save-sheet")
-        tap(middle(see("shell", text="Save")))  # does: passwordSaveAnswer
+        answer(see("shell", text="Save"))  # does: passwordSaveAnswer
         check("Save takes the sheet away", until(lambda: named("shell", "Save password?") is None, 20) is not None)
         go(BASE + "/login")
         asked("/login")
@@ -5692,7 +5692,7 @@ def web_apis():
             # person over the page: Cancel, or it takes the tap.
             cancel = until(lambda: first(lambda: find("shell", text="Cancel"), lambda: find("shell", label="Cancel")), 5)
             if cancel is not None:
-                tap(middle(cancel))
+                answer(cancel)
             check("its call to make a passkey asks to save one, and Cancel takes the dialog away",
                   cancel is not None and until(lambda: find("shell", text="Save") is None and find("shell", label="Save") is None, 5) is not None)
             tap(middle(see("page")))

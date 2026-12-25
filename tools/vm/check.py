@@ -1776,6 +1776,7 @@ def passkey_checks():
     page("make()")
     check("a page making a passkey is offered Project B first", named("Create a passkey") and words() == "Save a passkey for localhost in Project B?", f"{words()}")
     shot("passkey-save")
+    time.sleep(0.7)  # the card takes no press in its first half second (sdk/question.js)
     desk.key("return")
     check("Enter saves: the card goes while macOS checks the person", bool(gone()))
     time.sleep(3)
@@ -1791,6 +1792,7 @@ def passkey_checks():
     focused = js("document.activeElement?.className")
     shot("passkey-own")
     check("as one row, with the keyboard on it", len(rows or []) == 1 and "Ada" in rows[0] and "account" in (focused or ""), f"{rows} {focused}")
+    time.sleep(0.7)
     desk.key("return")
     gone()
     person()
@@ -1799,6 +1801,7 @@ def passkey_checks():
 
     page("use()")
     named("Sign in to localhost")
+    time.sleep(0.7)
     desk.key("return")
     gone()
     person(says_yes=False)
