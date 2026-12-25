@@ -179,6 +179,16 @@ agents = []
 results = []
 
 
+def a_pdf():
+    """A PDF of one empty page: a viewer given a file that is none closes itself again."""
+    out, at = b"%PDF-1.4\n", []
+    for n, body in enumerate((b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>", b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]>>"), 1):
+        at.append(len(out))
+        out += b"%d 0 obj%sendobj\n" % (n, body)
+    table = b"".join(b"%010d 00000 n \n" % x for x in at)
+    return out + b"xref\n0 4\n0000000000 65535 f \n" + table + b"trailer<</Size 4/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % len(out)
+
+
 class Server(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("http://"):
@@ -241,7 +251,7 @@ class Server(http.server.BaseHTTPRequestHandler):
                 return
             path = ("/pic/" if path.endswith(".png") else "/dl/") + path[5:]
         if path.startswith("/dl/"):
-            data = b"Project B download check\n"
+            data = a_pdf() if path.endswith(".pdf") else b"Project B download check\n"
             self.send_response(200)
             # Its own name's type, as a server's is: the phone's shared Downloads takes a file
             # under a name that fits its type.
@@ -2628,7 +2638,7 @@ def stream_expired():
 def downloads():
     """A file the page downloads goes to the phone's Downloads, with a notification that
     says so and opens it at a tap; the menu's Downloads opens the Downloads page, which lists
-    it, Open opens a zip in another app, and Show in Downloads opens the phone's Downloads app;
+    it, Open opens a zip or a PDF in another app, and Show in Downloads opens the phone's Downloads app;
     a restart doesn't download it again; and Open shows a text file in a tab of the app's own,
     as the engine shows it itself."""
     # Its files are named by the time, and it leaves none behind: name (1) and the text file
@@ -2636,6 +2646,8 @@ def downloads():
     name = "pb-check-%d.zip" % int(time.time())
     again = name.replace(".zip", " (1).zip")
     text = "pb-text-%d.txt" % int(time.time())
+    pdf = "pb-pdf-%d.pdf" % int(time.time())
+    more = []
     try:
         adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
         launch()
@@ -2717,6 +2729,28 @@ def downloads():
               [f for f in files() if f.startswith(name[:-len(".zip")])])
         check("and leaves the same name's later copy", again in files() and find("page", label="Actions for " + again) is not None,
               [f for f in files() if f.startswith(name[:-len(".zip")])])
+        # A PDF, which the engine can't show: Open hands it to another app, or Android says that
+        # none can open it, and nothing downloads it again.
+        press("Close Downloads")
+        go(BASE + "/dl/" + pdf)
+        until(lambda: pdf in files(), 20)
+        menu("Downloads")
+        there = files()
+        tap(middle(see("page", text=lambda t: (t or "").startswith(pdf))))
+        opened = until(lambda: "Window{" in in_front_now() and "BrowserActivity" not in in_front_now(), 10)
+        # Once it has drawn, and still there: Back is for it, not for the app under it.
+        time.sleep(2)
+        shot("28-downloads-open-pdf")
+        front = in_front_now()
+        there_still = opened is not None and "BrowserActivity" not in front
+        check("Open hands a PDF to another app", there_still, front)
+        if there_still:
+            key(4)
+        until(lambda: "BrowserActivity" in in_front_now(), 10)
+        time.sleep(3)
+        # A copy had a name of its own, its number in the phone's store: 2726.pdf.
+        more = [f for f in files() if f not in there]
+        check("and doesn't download it again", pdf in there and not more, more)
         # A text file the engine shows itself: Open, a tap on its row, shows it in a tab here.
         press("Close Downloads")
         go(BASE + "/dl/" + text)
@@ -2728,7 +2762,7 @@ def downloads():
         check("Open shows a text file in a tab of the app's own", shown is not None and "BrowserActivity" in in_front_now(),
               (in_front_now(), sorted(screen_parts()), [t for t in (n.get("text") for n in (page.iter("node") if page is not None else ())) if t][:8]))
     finally:
-        for left in (name, again, text):
+        for left in (name, again, text, pdf, *more):
             delete_shared(left)
 
 
