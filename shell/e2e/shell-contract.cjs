@@ -1497,6 +1497,19 @@ const noNoticeYet = {
       }
       await page.keyboard.press('Escape');
       rule(40, 'Escape stays', await gone() && await kept());
+      // The page asks something of its own meanwhile, under the question.
+      await tell({ t: 'window', text: 'close' });
+      await up();
+      await fire('confirm', 'Still there?', { tab: other });
+      const both = await until(async () => (await ask.count()) === 2);
+      await lib.settle(page);
+      if (!shell.phone) rule(40, 'a dialog the page opens under it doesn\'t take the keyboard from Stay', both && await stay.evaluate((b) => b === b.ownerDocument.activeElement));
+      await page.keyboard.press('Escape');
+      const left = () => ask.allInnerTexts().then((all) => all.join(' | '));
+      rule(40, 'Escape answers the question on top, and the page\'s waits', both && await until(async () => (await ask.count()) === 1) && /Still there\?/.test(await left()) && await kept(), await left());
+      if (!shell.phone) rule(40, 'with the keyboard, now it is its turn', await until(() => ask.evaluate((d) => d.contains(d.ownerDocument.activeElement))));
+      await page.keyboard.press('Escape');
+      rule(40, 'and the next Escape answers that', await gone() && await kept());
       await tell({ t: 'window', text: 'close' });
       await up();
       const at = await ask.boundingBox();

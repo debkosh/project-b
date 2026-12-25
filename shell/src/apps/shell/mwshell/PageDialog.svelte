@@ -1,12 +1,14 @@
 <script>
   import { answerDialog, answerPasskey, dialogFor, focusPage, send, shell, state as go } from '@/sdk/svelte.svelte.js';
+  import { pushEscape } from '@/ui/escape.js';
   import { OVER_SHEETS } from '@/ui/top.js';
   import { over } from './over.js';
 
   // A page's alert, confirm, prompt, leave-page question or sign-in (docs/daily-driver.md),
   // in the middle of the screen over the dimmed window, as a phone's dialogs are. Only the
   // shown tab's: another tab's waits until its tab shows. Go words it; the page waits until
-  // it is answered. The phone's back key answers no (App's backKey calls cancel). Its title
+  // it is answered. The phone's back key answers no: it is a layer of escape.js's, over any
+  // sheet's, as "Leave site?" from a tab closed in one. Its title
   // and its buttons stay put, and what is between them scrolls when the card has little
   // room, as over the keyboard.
   //
@@ -30,16 +32,16 @@
     queueMicrotask(() => field?.focus());
   });
 
+  const id = $derived(dialog?.id);
+  $effect(() => {
+    if (id) return pushEscape(() => answer(false), OVER_SHEETS);
+  });
+
   function answer(yes) {
     const d = dialog;
     if (!d) return;
     answerDialog(d.id, yes, yes ? text : '', yes ? password : '');
     focusPage();
-  }
-
-  // The back key's way out: as Cancel.
-  export function cancel() {
-    answer(false);
   }
 
   function enter(e) {

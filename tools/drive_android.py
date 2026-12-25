@@ -1878,44 +1878,60 @@ def closing_stays_in_a_workspace():
 def leave():
     """Closing a tab whose page has unsaved work asks first, as Chrome does: its card's close
     in the tab switcher shows "Leave site?", Stay keeps the tab, and Leave closes it. The
-    close went straight to the engine, so the tab and its work went without a word."""
-    launch()
-    go(BASE + "/a")
-    asked("/a")
-    menu("New Tab")
-    see("shell", text="Frequently visited")
-    go(BASE + "/unsaved")
-    asked("/unsaved")
-    # A page's beforeunload asks only once a person has used it.
-    tap(middle(see("page", text="unsaved work")))
-    asked("/said?used=1")
-    cards = lambda: [n.get("content-desc") for n in screen_parts().get("shell", ET.Element("x")).iter("node")
-                     if (n.get("content-desc") or "").startswith("Close ")]
-    press("Tabs")
-    until(cards, 5)
-    before = cards()
-    press("Close Unsaved")
-    shown = until(lambda: find("shell", text="Leave site?"), 10)
-    shot("50-leave-site")
-    check("closing a tab whose page has unsaved work asks Leave site? first", shown is not None, before)
-    if shown is not None:
-        tap(middle(see("shell", text="Stay")))
-        until(lambda: find("shell", text="Leave site?") is None, 10)
-    time.sleep(1)
-    if not cards():
-        press("Tabs")
-        until(cards, 5)
-    check("and Stay keeps the tab", shown is not None and "Close Unsaved" in cards(), (before, cards()))
-    press("Close Unsaved")
-    left = until(lambda: find("shell", text="Leave site?"), 10) is not None
-    if left:
-        tap(middle(see("shell", text="Leave")))
-    if not cards():
-        press("Tabs")
-    check("and Leave closes it", left and until(lambda: cards() and "Close Unsaved" not in cards(), 10) is not None, cards())
-    key(4)
-    go(BASE + "/a")
-    asked("/a")
+    close went straight to the engine, so the tab and its work went without a word. In both Mobile
+    shells one press of the back key takes the question away and leaves the switcher up."""
+    for shell, name in (("mkshell", "native"), ("mwshell", "web")):
+        use_shell(shell)
+        try:
+            launch()
+            served.clear()
+            go(BASE + "/a")
+            asked("/a")
+            menu("New Tab")
+            see("shell", text="Frequently visited")
+            go(BASE + "/unsaved")
+            asked("/unsaved")
+            # A page's beforeunload asks only once a person has used it.
+            tap(middle(see("page", text="unsaved work")))
+            asked("/said?used=1")
+            cards = lambda: [n.get("content-desc") for n in screen_parts().get("shell", ET.Element("x")).iter("node")
+                             if (n.get("content-desc") or "").startswith("Close ")]
+            press("Tabs")
+            until(cards, 5)
+            before = cards()
+            press("Close Unsaved")
+            shown = until(lambda: find("shell", text="Leave site?"), 10)
+            shot("50-leave-site-" + shell)
+            check(name + ": closing a tab whose page has unsaved work asks Leave site? first", shown is not None, before)
+            key(4)
+            until(lambda: find("shell", text="Leave site?") is None, 10)
+            time.sleep(1)
+            check(name + ": the back key takes the question away, not the switcher behind it", shown is not None and find("shell", text="Leave site?") is None and "Close Unsaved" in cards(), (before, cards()))
+            if not cards():
+                press("Tabs")
+                until(cards, 5)
+            press("Close Unsaved")
+            shown = until(lambda: find("shell", text="Leave site?"), 10)
+            if shown is not None:
+                tap(middle(see("shell", text="Stay")))
+                until(lambda: find("shell", text="Leave site?") is None, 10)
+            time.sleep(1)
+            if not cards():
+                press("Tabs")
+                until(cards, 5)
+            check(name + ": and Stay keeps the tab", shown is not None and "Close Unsaved" in cards(), (before, cards()))
+            press("Close Unsaved")
+            left = until(lambda: find("shell", text="Leave site?"), 10) is not None
+            if left:
+                tap(middle(see("shell", text="Leave")))
+            if not cards():
+                press("Tabs")
+            check(name + ": and Leave closes it", left and until(lambda: cards() and "Close Unsaved" not in cards(), 10) is not None, cards())
+            key(4)
+            go(BASE + "/a")
+            asked("/a")
+        finally:
+            use_shell("")
 
 
 def group_with_unsaved_work():
@@ -1953,11 +1969,13 @@ def leave_group():
             words = shown_words("shell")
             check(name + ": closing a group with unsaved work asks, naming the page and its site",
                   shown is not None and "may not be saved" in str(words) and "Unsaved" in str(words) and "localhost" in str(words), str(words)[:400])
+            # One press each: the question, and the sheet it was asked from stays.
             key(4)
-            check(name + ": the back key keeps both tabs", until(lambda: named("shell", "Close 2 tabs?") is None, 10) and until(grouped, 10) is not None)
-            # The sheet it was asked from may be there still.
-            if until(lambda: named("shell", "Group options"), 3) is None:
-                tap(middle(see("shell", kind="android.widget.Button", label=starts("Group "))))
+            check(name + ": the back key takes the question away, and its sheet and both tabs stay",
+                  until(lambda: named("shell", "Close 2 tabs?") is None, 10) and until(lambda: named("shell", "Group options"), 10) is not None, shown_words("shell")[:300])
+            key(4)
+            check(name + ": the next closes the sheet, with both tabs there", until(lambda: named("shell", "Group options") is None and grouped(), 10) is not None, shown_words("shell")[:300])
+            tap(middle(see("shell", kind="android.widget.Button", label=starts("Group "))))
             tap(middle(until(lambda: named("shell", "Group options"), 10)))
             tap(middle(until(lambda: find("shell", text=starts("Close group")), 10)))
             tap(middle(see_named("shell", "Close tabs")))
