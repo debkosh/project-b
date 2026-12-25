@@ -49,10 +49,22 @@ var gives = map[string][]string{
 // What a row may say it needs to work as in Chrome.
 var needs = []string{"stay-off", "binder", "delegate", "go-manager", "prompt", "build"}
 
+// Groups is how many groups the ranks fall in, from everyday basics to what nobody sees; the
+// settings page names them.
+const Groups = 5
+
 // Feature is one row of registry.json.
 type Feature struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Rank is its place in the list a person sees, the most needed first: its group's
+	// thousand (Groups of them), then its place in the group, in tens to leave room.
+	Rank int `json:"rank"`
+	// What says what the feature is, to someone who has never heard its name.
+	What string `json:"what"`
+	// Now says what a person gets of it today, by platform, "all" standing for those not
+	// named. Every platform it doesn't simply work on has one.
+	Now map[string]string `json:"now,omitempty"`
 	// API is what a page calls, or does.
 	API string `json:"api"`
 	// Interface is the Mojo interface Blink asks the browser for, when there is one.
@@ -63,7 +75,7 @@ type Feature struct {
 	Permissions []string `json:"permissions,omitempty"`
 	// Status is what a page gets, by platform.
 	Status map[string]string `json:"status"`
-	// Why says, in a line a person can read, why it is so.
+	// Why says why it is so, for us; the settings page shows Now instead.
 	Why   string   `json:"why"`
 	Needs []string `json:"needs,omitempty"`
 	// Owner is our file and function that answers for it.
@@ -122,12 +134,16 @@ func Parse(b []byte) ([]Feature, error) {
 	if err := d.Decode(&rows); err != nil {
 		return nil, err
 	}
-	ids, probes := map[string]bool{}, map[string]bool{}
+	ids, probes, ranks := map[string]bool{}, map[string]bool{}, map[int]string{}
 	for _, f := range rows {
 		if ids[f.ID] {
 			return nil, fmt.Errorf("%q is used twice", f.ID)
 		}
 		ids[f.ID] = true
+		if other, ok := ranks[f.Rank]; ok {
+			return nil, fmt.Errorf("%s has rank %d, as %s has", f.ID, f.Rank, other)
+		}
+		ranks[f.Rank] = f.ID
 		for _, p := range f.Probe {
 			if probes[p.Name] {
 				return nil, fmt.Errorf("%s: probe %q is used twice", f.ID, p.Name)
@@ -161,8 +177,11 @@ func (f *Feature) check() error {
 	if !idPattern.MatchString(f.ID) {
 		return fmt.Errorf("an id is lower case words joined by -")
 	}
-	if f.Name == "" || f.API == "" || f.Why == "" {
-		return fmt.Errorf("name, api and why are required")
+	if f.Name == "" || f.What == "" || f.API == "" || f.Why == "" {
+		return fmt.Errorf("name, what, api and why are required")
+	}
+	if g := f.group(); g < 1 || g > Groups {
+		return fmt.Errorf("rank %d isn't in a group: 1000 to %d999", f.Rank, Groups)
 	}
 	if len(f.Status) != len(Platforms) {
 		return fmt.Errorf("status gives one for each of %v", Platforms)
@@ -175,6 +194,16 @@ func (f *Feature) check() error {
 		}
 		if s == Off {
 			off++
+		}
+	}
+	for p, now := range f.Now {
+		if p != "all" && !slices.Contains(Platforms, p) || now == "" {
+			return fmt.Errorf("now gives words for all or one of %v, not %q", Platforms, p)
+		}
+	}
+	for _, p := range Platforms {
+		if f.Status[p] != Works && f.now(p) == "" {
+			return fmt.Errorf("now says what a person gets on %s, where it is %s", p, f.Status[p])
 		}
 	}
 	switched := len(f.DisableBlinkFeatures) + len(f.DisableFeatures)
@@ -275,6 +304,15 @@ func (f *Feature) checkExpect(p Probe) error {
 	return nil
 }
 
+func (f *Feature) group() int { return f.Rank / 1000 }
+
+func (f *Feature) now(platform string) string {
+	if s, ok := f.Now[platform]; ok {
+		return s
+	}
+	return f.Now["all"]
+}
+
 func (f *Feature) hasProbe(name string) bool {
 	for _, p := range f.Probe {
 		if p.Name == name {
@@ -294,21 +332,26 @@ func Platform() string {
 	return "mac"
 }
 
-// Row is what the settings page shows of a feature: what a page gets of it on this
-// platform, and why.
+// Row is what the settings page shows of a feature: what it is, and what a person gets of
+// it on this platform.
 type Row struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
-	API    string `json:"api"`
+	Group  int    `json:"group"`
+	What   string `json:"what"`
 	Status string `json:"status"`
-	Why    string `json:"why"`
+	Now    string `json:"now,omitempty"`
 }
 
-// View is every row for this platform, in the registry's order.
-func View() []Row {
-	rows := make([]Row, 0, len(All))
-	for _, f := range All {
-		rows = append(rows, Row{ID: f.ID, Name: f.Name, API: f.API, Status: f.Status[Platform()], Why: f.Why})
+// View is every row for this platform, the most needed first.
+func View() []Row { return view(All, Platform()) }
+
+func view(all []Feature, platform string) []Row {
+	all = slices.Clone(all)
+	slices.SortFunc(all, func(a, b Feature) int { return a.Rank - b.Rank })
+	rows := make([]Row, 0, len(all))
+	for _, f := range all {
+		rows = append(rows, Row{ID: f.ID, Name: f.Name, Group: f.group(), What: f.What, Status: f.Status[platform], Now: f.now(platform)})
 	}
 	return rows
 }

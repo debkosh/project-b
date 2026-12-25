@@ -11,13 +11,22 @@ func TestTheRegistry(t *testing.T) {
 	if len(All) == 0 {
 		t.Fatal("no rows")
 	}
-	const row = `"name":"A","api":"a()","why":"w"`
+	const row = `"name":"A","rank":1010,"what":"a","now":{"all":"n"},"api":"a()","why":"w"`
 	const both = `"expect":{"mac":"resolved","linux":"resolved","android":"resolved"}`
 	for _, bad := range []string{
 		`[{"id":"a",` + row + `,"status":{"mac":"works"}}]`,
 		`[{"id":"a",` + row + `,"status":{"mac":"works","linux":"works","android":"fine"}}]`,
 		`[{"id":"a",` + row + `,"status":{"mac":"works","linux":"works","android":"works","windows":"works"}}]`,
-		`[{"id":"a","name":"A","api":"a()","status":{"mac":"works","linux":"works","android":"works"}}]`,
+		`[{"id":"a","name":"A","rank":1010,"what":"a","api":"a()","status":{"mac":"works","linux":"works","android":"works"}}]`,
+		// A row says what the feature is and has a place of its own in the list.
+		`[{"id":"a","name":"A","rank":1010,"api":"a()","why":"w","status":{"mac":"works","linux":"works","android":"works"}}]`,
+		`[{"id":"a","name":"A","what":"a","api":"a()","why":"w","status":{"mac":"works","linux":"works","android":"works"}}]`,
+		`[{"id":"a","name":"A","rank":6010,"what":"a","api":"a()","why":"w","status":{"mac":"works","linux":"works","android":"works"}}]`,
+		`[{"id":"a",` + row + `,"status":{"mac":"works","linux":"works","android":"works"}},{"id":"b",` + row + `,"status":{"mac":"works","linux":"works","android":"works"}}]`,
+		// And what a person gets wherever it doesn't simply work.
+		`[{"id":"a","name":"A","rank":1010,"what":"a","api":"a()","why":"w","status":{"mac":"works","linux":"quiet","android":"works"}}]`,
+		`[{"id":"a","name":"A","rank":1010,"what":"a","now":{"mac":"n"},"api":"a()","why":"w","status":{"mac":"works","linux":"quiet","android":"works"}}]`,
+		`[{"id":"a","name":"A","rank":1010,"what":"a","now":{"windows":"n"},"api":"a()","why":"w","status":{"mac":"works","linux":"works","android":"works"}}]`,
 		`[{"id":"A",` + row + `,"status":{"mac":"works","linux":"works","android":"works"}}]`,
 		`[{"id":"a",` + row + `,"status":{"mac":"works","linux":"works","android":"works"},"owner":"x","ownr":"y"}]`,
 		`[{"id":"a",` + row + `,"status":{"mac":"works","linux":"works","android":"works"}},{"id":"a",` + row + `,"status":{"mac":"works","linux":"works","android":"works"}}]`,
@@ -34,7 +43,7 @@ func TestTheRegistry(t *testing.T) {
 		`[{"id":"a",` + row + `,"status":{"mac":"works","linux":"works","android":"works"},"test":["basics:x"]}]`,
 		`[{"id":"a",` + row + `,"status":{"mac":"works","linux":"works","android":"works"},"test":["drive"]}]`,
 		`[{"id":"a",` + row + `,"status":{"mac":"works","linux":"works","android":"works"},"probe":[{"name":"p","call":"p()",` + both + `}]},` +
-			`{"id":"b",` + row + `,"status":{"mac":"works","linux":"works","android":"works"},"probe":[{"name":"p","call":"q()",` + both + `}]}]`,
+			`{"id":"b","name":"B","rank":1020,"what":"b","api":"b()","why":"w","status":{"mac":"works","linux":"works","android":"works"},"probe":[{"name":"p","call":"q()",` + both + `}]}]`,
 		// A probe says what its call gives on each platform, as its row's status allows, so a
 		// call that starts or stops working fails its probe until the row is changed.
 		`[{"id":"a",` + row + `,"status":{"mac":"works","linux":"works","android":"works"},"probe":[{"name":"p","call":"p()"}]}]`,
@@ -66,17 +75,43 @@ func TestTheRegistry(t *testing.T) {
 	}
 }
 
-// The settings page gets every row, with what a page gets of it on this platform.
+// The settings page gets every row, the most needed first, with what a person gets of it on
+// the platform: its own words there, or those for all.
 func TestTheView(t *testing.T) {
-	v := View()
-	if len(v) != len(All) {
-		t.Fatalf("%d rows for %d features", len(v), len(All))
-	}
-	for i, r := range v {
-		f := All[i]
-		if r.ID != f.ID || r.Name != f.Name || r.API != f.API || r.Why != f.Why || r.Status != f.Status[Platform()] {
-			t.Errorf("%s: %+v", f.ID, r)
+	for _, p := range Platforms {
+		v := view(All, p)
+		if len(v) != len(All) {
+			t.Fatalf("%d rows for %d features", len(v), len(All))
 		}
+		byID := map[string]Feature{}
+		for _, f := range All {
+			byID[f.ID] = f
+		}
+		last := 0
+		for _, r := range v {
+			f := byID[r.ID]
+			if f.Rank <= last {
+				t.Errorf("%s, rank %d, comes after rank %d", r.ID, f.Rank, last)
+			}
+			last = f.Rank
+			if r.Name != f.Name || r.What != f.What || r.Group != f.Rank/1000 || r.Status != f.Status[p] {
+				t.Errorf("%s on %s: %+v", f.ID, p, r)
+			}
+			if r.Status != Works && r.Now == "" {
+				t.Errorf("%s on %s is %s and says nothing of it", f.ID, p, r.Status)
+			}
+		}
+	}
+	rows, err := Parse([]byte(`[{"id":"a","name":"A","rank":2010,"what":"a","now":{"all":"n","linux":"l"},"api":"a()","why":"w","status":{"mac":"quiet","linux":"quiet","android":"works"}},` +
+		`{"id":"b","name":"B","rank":1010,"what":"b","api":"b()","why":"w","status":{"mac":"works","linux":"works","android":"works"}}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := view(rows, "linux"); v[0].ID != "b" || v[1].Now != "l" {
+		t.Errorf("on Linux: %+v", v)
+	}
+	if v := view(rows, "mac"); v[1].Now != "n" {
+		t.Errorf("on the Mac: %+v", v)
 	}
 }
 
