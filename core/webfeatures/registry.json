@@ -2,6 +2,9 @@
   {
     "id": "installed-apps",
     "name": "Installed related apps",
+    "rank": 5090,
+    "what": "Lets a site check whether you already have its app.",
+    "now": {"all": "Turned off."},
     "api": "navigator.getInstalledRelatedApps()",
     "interface": {"name": "blink.mojom.InstalledAppProvider", "scope": ["frame"]},
     "status": {"mac": "off", "linux": "off", "android": "off"},
@@ -14,6 +17,9 @@
   {
     "id": "digital-goods",
     "name": "Digital goods",
+    "rank": 5100,
+    "what": "Buying through the phone's app store inside a web app.",
+    "now": {"all": "Turned off."},
     "api": "getDigitalGoodsService()",
     "interface": {"name": "payments.mojom.DigitalGoodsFactory", "scope": ["frame"]},
     "status": {"mac": "off", "linux": "off", "android": "off"},
@@ -26,6 +32,9 @@
   {
     "id": "speech-on-device",
     "name": "On-device speech recognition",
+    "rank": 5080,
+    "what": "Speech to text without a server.",
+    "now": {"all": "Turned off."},
     "api": "SpeechRecognition.available({processLocally: true}), SpeechRecognition.install()",
     "interface": {"name": "media.mojom.OnDeviceSpeechRecognition", "scope": ["frame"]},
     "status": {"mac": "off", "linux": "off", "android": "off"},
@@ -41,6 +50,9 @@
   {
     "id": "payment-link",
     "name": "Facilitated payment links",
+    "rank": 5110,
+    "what": "Offers a payment app when a page shows a payment link.",
+    "now": {"all": "Turned off."},
     "api": "<link rel=\"facilitated-payment\">",
     "interface": {"name": "payments.facilitated.mojom.PaymentLinkHandler", "scope": ["frame"]},
     "status": {"mac": "off", "linux": "off", "android": "off"},
@@ -54,6 +66,9 @@
   {
     "id": "payment-request",
     "name": "Payment Request",
+    "rank": 3150,
+    "what": "Pay with a saved card or a wallet in one step.",
+    "now": {"all": "Turned off. Normal card forms still work."},
     "api": "new PaymentRequest()",
     "interface": {"name": "payments.mojom.PaymentRequest", "scope": ["frame"]},
     "status": {"mac": "off", "linux": "off", "android": "off"},
@@ -67,6 +82,9 @@
   {
     "id": "badge",
     "name": "App badge",
+    "rank": 3180,
+    "what": "A count on an installed site's icon, such as unread messages.",
+    "now": {"mac": "Shows once Project B may send notifications.", "linux": "Shows where your desktop has counts, as KDE does and GNOME doesn't."},
     "api": "navigator.setAppBadge(), navigator.clearAppBadge()",
     "interface": {"name": "blink.mojom.BadgeService", "scope": ["frame"]},
     "status": {"mac": "works", "linux": "works", "android": "works"},
@@ -82,6 +100,9 @@
   {
     "id": "badge-sw",
     "name": "App badge from a service worker",
+    "rank": 5040,
+    "what": "The same count on an icon, updated while the site is closed.",
+    "now": {"mac": "Shows once Project B may send notifications.", "linux": "Shows where your desktop has counts, as KDE does and GNOME doesn't."},
     "api": "navigator.setAppBadge() in a service worker",
     "interface": {"name": "blink.mojom.BadgeService", "scope": ["service_worker"]},
     "status": {"mac": "works", "linux": "works", "android": "works"},
@@ -93,15 +114,21 @@
   {
     "id": "view-source-wrap",
     "name": "Line wrap on view-source pages",
+    "rank": 5050,
+    "what": "Wraps long lines when you look at a page's code.",
+    "now": {"mac": "Works, but your choice isn't remembered.", "linux": "Works, but your choice isn't remembered."},
     "api": "The Line wrap box on a view-source: page",
     "interface": {"name": "blink.mojom.PersistentRendererPrefsService", "scope": ["frame"]},
-    "status": {"mac": "quiet", "linux": "quiet", "android": "works"},
+    "status": {"mac": "partly", "linux": "partly", "android": "works"},
     "why": "On Mac the box wraps lines but the choice goes to an empty binder and isn't kept; Android doesn't ask",
     "owner": "engine/browser/content_browser_client.cc:ContentBrowserClient::RegisterBrowserInterfaceBindersForFrame"
   },
   {
     "id": "sub-apps",
     "name": "Sub apps",
+    "rank": 5130,
+    "what": "One web app installing smaller ones. Made for managed work computers.",
+    "now": {"all": "Not for the Mac, Linux or Android."},
     "api": "navigator.subApps",
     "interface": {"name": "blink.mojom.SubAppsService", "scope": ["frame"]},
     "status": {"mac": "absent", "linux": "absent", "android": "absent"},
@@ -112,6 +139,9 @@
   {
     "id": "web-share",
     "name": "Web Share",
+    "rank": 3090,
+    "what": "A site's Share button that opens the phone's own share sheet.",
+    "now": {"all": "Not there."},
     "api": "navigator.share(), navigator.canShare()",
     "interface": {"name": "blink.mojom.ShareService", "scope": ["frame"]},
     "status": {"mac": "absent", "linux": "absent", "android": "absent"},
@@ -123,6 +153,9 @@
   {
     "id": "web-printing",
     "name": "Web Printing",
+    "rank": 5120,
+    "what": "Lets a site run printers directly. Made for Chromebooks.",
+    "now": {"all": "Not for the Mac, Linux or Android."},
     "api": "navigator.printing",
     "interface": {"name": "blink.mojom.WebPrintingService", "scope": ["frame"]},
     "status": {"mac": "absent", "linux": "absent", "android": "absent"},
@@ -131,6 +164,9 @@
   {
     "id": "credentials-password",
     "name": "Password and federated credentials",
+    "rank": 3060,
+    "what": "Lets a site ask the browser for a saved password directly, for one-tap login.",
+    "now": {"all": "Not answered. Filling the sign-in form still works."},
     "api": "navigator.credentials.get(), navigator.credentials.store() with passwords",
     "interface": {"name": "blink.mojom.CredentialManager", "scope": ["frame"]},
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -145,15 +181,21 @@
   {
     "id": "web-install",
     "name": "Web install",
+    "rank": 4140,
+    "what": "A button on a site that installs it as an app.",
+    "now": {"mac": "The button does nothing. Install the site from the browser's own menu.", "linux": "The button does nothing. Install the site from the browser's own menu.", "android": "Sites have no such button on Android."},
     "api": "navigator.install(), <install>",
     "interface": {"name": "blink.mojom.WebInstallService", "scope": ["frame"]},
-    "status": {"mac": "unknown", "linux": "unknown", "android": "unknown"},
-    "why": "Content's empty binder takes the call, so it likely never answers; not run",
+    "status": {"mac": "quiet", "linux": "quiet", "android": "absent"},
+    "why": "Content's empty binder drops the call, so install() never answers; Blink has it on the desktop only. Read in the code, not run",
     "needs": ["go-manager"]
   },
   {
     "id": "nostate-prefetch",
     "name": "Link prerender",
+    "rank": 5020,
+    "what": "Loads the next page early so it opens faster.",
+    "now": {"all": "This older way does nothing. The newer way works."},
     "api": "<link rel=prerender>",
     "interface": {"name": "blink.mojom.NoStatePrefetchProcessor", "scope": ["frame"]},
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -162,6 +204,9 @@
   {
     "id": "ai-prompt",
     "name": "Built-in AI: prompt, summarise, write",
+    "rank": 5060,
+    "what": "A small AI in the browser that a site can ask to write or summarise.",
+    "now": {"mac": "There is no such AI here, though a site may be told one can be downloaded.", "linux": "There is no such AI here, though a site may be told one can be downloaded.", "android": "Not on Android."},
     "api": "LanguageModel, Summarizer, Writer, Rewriter, Proofreader",
     "delegate": "ContentBrowserClient::BindAIManager",
     "status": {"mac": "quiet", "linux": "quiet", "android": "absent"},
@@ -176,6 +221,9 @@
   {
     "id": "ai-translator",
     "name": "Built-in AI: translate and detect language",
+    "rank": 5070,
+    "what": "A small AI in the browser that a site can ask to translate.",
+    "now": {"all": "Turned off."},
     "api": "Translator, LanguageDetector",
     "delegate": "ContentBrowserClient::BindTranslationManager",
     "status": {"mac": "off", "linux": "off", "android": "off"},
@@ -188,6 +236,8 @@
   {
     "id": "js-dialogs",
     "name": "Alert, confirm and prompt",
+    "rank": 1050,
+    "what": "The small boxes a site uses to tell you something, ask yes or no, or ask for a line of text.",
     "api": "alert(), confirm(), prompt()",
     "delegate": "WebContentsDelegate::GetJavaScriptDialogManager",
     "status": {"mac": "works", "linux": "works", "android": "works"},
@@ -198,6 +248,9 @@
   {
     "id": "beforeunload",
     "name": "Leave this page?",
+    "rank": 1120,
+    "what": "Asks before you leave a page, close it or quit, and lose something you typed.",
+    "now": {"android": "It can't ask when you swipe the app away."},
     "api": "beforeunload",
     "delegate": "JavaScriptDialogManager::RunBeforeUnloadDialog",
     "status": {"mac": "works", "linux": "works", "android": "works"},
@@ -209,6 +262,9 @@
   {
     "id": "file-input",
     "name": "File upload",
+    "rank": 1020,
+    "what": "The button on a site that lets you choose a file to upload.",
+    "now": {"linux": "It should open the system's file chooser, but nobody has tested it on Linux yet."},
     "api": "<input type=file>",
     "interface": {"name": "blink.mojom.FileChooser", "scope": ["frame"]},
     "delegate": "WebContentsDelegate::RunFileChooser",
@@ -220,6 +276,9 @@
   {
     "id": "fs-access",
     "name": "File System Access pickers",
+    "rank": 3030,
+    "what": "Lets a web editor open and save files or folders directly on your device.",
+    "now": {"all": "Turned off. The ordinary upload button still works, and saving is an ordinary download. Web editors can't open a whole folder and save into it."},
     "api": "showOpenFilePicker(), showSaveFilePicker(), showDirectoryPicker()",
     "delegate": "BrowserContext::GetFileSystemAccessPermissionContext",
     "status": {"mac": "off", "linux": "off", "android": "off"},
@@ -237,6 +296,8 @@
   {
     "id": "origin-private-files",
     "name": "A site's private files",
+    "rank": 5010,
+    "what": "Lets a site keep files of its own inside the browser, such as a web editor's drafts.",
     "api": "navigator.storage.getDirectory()",
     "status": {"mac": "works", "linux": "works", "android": "works"},
     "why": "Content keeps them with the site's other data; they are no files of the person's",
@@ -248,6 +309,8 @@
   {
     "id": "downloads",
     "name": "Downloads",
+    "rank": 1010,
+    "what": "Saving a file from a site to your device.",
     "api": "<a download>, Content-Disposition: attachment",
     "delegate": "BrowserContext::GetDownloadManagerDelegate",
     "status": {"mac": "works", "linux": "works", "android": "works"},
@@ -258,6 +321,8 @@
   {
     "id": "http-auth",
     "name": "Sign-in for HTTP and proxy auth",
+    "rank": 2140,
+    "what": "The user name and password box some work sites and routers show.",
     "api": "A 401 or 407 answer",
     "delegate": "ContentBrowserClient::CreateLoginDelegate",
     "status": {"mac": "works", "linux": "works", "android": "works"},
@@ -268,6 +333,8 @@
   {
     "id": "cert-error",
     "name": "Certificate errors",
+    "rank": 1030,
+    "what": "The warning when a site's security certificate is wrong or out of date.",
     "api": "A site with a bad certificate",
     "delegate": "ContentBrowserClient::AllowCertificateError",
     "status": {"mac": "works", "linux": "works", "android": "works"},
@@ -278,6 +345,9 @@
   {
     "id": "client-cert",
     "name": "Client certificates",
+    "rank": 3220,
+    "what": "Signing in with a certificate on your computer, used by some banks and offices.",
+    "now": {"all": "You can't pick one, so sites that insist on it won't let you in."},
     "api": "A site asking for a TLS client certificate",
     "delegate": "ContentBrowserClient::SelectClientCertificate",
     "status": {"mac": "partly", "linux": "partly", "android": "partly"},
@@ -288,6 +358,8 @@
   {
     "id": "popup-block",
     "name": "Pop-up blocking",
+    "rank": 1080,
+    "what": "Stops sites opening new tabs you didn't ask for.",
     "api": "window.open() without a click",
     "delegate": "WebContentsDelegate::AddNewContents",
     "status": {"mac": "works", "linux": "works", "android": "works"},
@@ -297,6 +369,8 @@
   {
     "id": "fullscreen",
     "name": "Full screen for a page",
+    "rank": 1070,
+    "what": "Lets a video, game or slide show fill the whole screen.",
     "api": "element.requestFullscreen()",
     "delegate": "WebContentsDelegate::EnterFullscreenModeForTab",
     "status": {"mac": "works", "linux": "works", "android": "works"},
@@ -307,8 +381,11 @@
   {
     "id": "orientation-lock",
     "name": "Screen orientation lock",
+    "rank": 3210,
+    "what": "Holds the screen upright or sideways for a game or a video.",
+    "now": {"mac": "A computer's screen doesn't turn, so there is nothing to hold.", "linux": "A computer's screen doesn't turn, so there is nothing to hold.", "android": "Only while the page fills the screen."},
     "api": "screen.orientation.lock()",
-    "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
+    "status": {"mac": "quiet", "linux": "quiet", "android": "partly"},
     "why": "On the desktop there is no orientation to lock, as in Chrome; on Android it needs the page in full screen",
     "needs": ["go-manager"],
     "probe": [{"name": "orientationLock", "expect": {"mac": "rejected:NotSupportedError", "linux": "rejected:NotSupportedError", "android": "rejected:SecurityError"}, "call": "screen.orientation.lock('landscape')"}],
@@ -317,6 +394,9 @@
   {
     "id": "pip-video",
     "name": "Picture in picture for video",
+    "rank": 3010,
+    "what": "Floats a video in a small window over other apps.",
+    "now": {"linux": "Not on Linux yet.", "android": "Not on Android yet."},
     "api": "video.requestPictureInPicture()",
     "delegate": "WebContentsDelegate::EnterPictureInPicture",
     "status": {"mac": "works", "linux": "quiet", "android": "quiet"},
@@ -328,6 +408,9 @@
   {
     "id": "pip-document",
     "name": "Document picture in picture",
+    "rank": 4080,
+    "what": "Floats a whole small panel, such as call controls or a timer, over other apps.",
+    "now": {"mac": "Opens as a normal tab.", "linux": "Opens as a normal tab.", "android": "Not on Android."},
     "api": "documentPictureInPicture.requestWindow()",
     "status": {"mac": "partly", "linux": "partly", "android": "absent"},
     "why": "On the desktop its window opens as a tab, not a small window over the others; off on Android",
@@ -336,6 +419,9 @@
   {
     "id": "camera-mic",
     "name": "Camera and microphone",
+    "rank": 2010,
+    "what": "Lets a site use your camera and microphone, for video calls.",
+    "now": {"linux": "The microphone works. The camera doesn't on Linux yet."},
     "api": "navigator.mediaDevices.getUserMedia()",
     "delegate": "WebContentsDelegate::RequestMediaAccessPermission",
     "status": {"mac": "works", "linux": "partly", "android": "works"},
@@ -346,6 +432,9 @@
   {
     "id": "screen-capture",
     "name": "Screen sharing",
+    "rank": 2030,
+    "what": "Shares your screen, a window or a tab in a video call.",
+    "now": {"all": "A call site can't share your screen yet."},
     "api": "navigator.mediaDevices.getDisplayMedia()",
     "delegate": "WebContentsDelegate::RequestMediaAccessPermission",
     "status": {"mac": "quiet", "linux": "quiet", "android": "absent"},
@@ -355,6 +444,9 @@
   {
     "id": "media-labels",
     "name": "Camera and microphone list",
+    "rank": 2020,
+    "what": "Lets a call site list your cameras and microphones, so you can pick one.",
+    "now": {"all": "Their names show once you've let the site use one."},
     "api": "navigator.mediaDevices.enumerateDevices()",
     "status": {"mac": "works", "linux": "works", "android": "works"},
     "why": "Lists the devices, without their names until a page is allowed the camera",
@@ -364,6 +456,8 @@
   {
     "id": "context-menu",
     "name": "Context menu",
+    "rank": 1090,
+    "what": "The menu on a right-click or a long press.",
     "api": "Right-click or long press on a page",
     "delegate": "WebContentsDelegate::HandleContextMenu",
     "status": {"mac": "works", "linux": "works", "android": "works"},
@@ -374,6 +468,9 @@
   {
     "id": "color-input",
     "name": "Colour picker",
+    "rank": 3140,
+    "what": "The colour chooser in drawing and design sites.",
+    "now": {"mac": "Nothing opens on the Mac.", "linux": "Nothing opens on Linux."},
     "api": "<input type=color>",
     "delegate": "WebContentsDelegate::OpenColorChooser",
     "status": {"mac": "quiet", "linux": "quiet", "android": "works"},
@@ -383,6 +480,9 @@
   {
     "id": "eye-dropper",
     "name": "Eye dropper",
+    "rank": 4090,
+    "what": "Picks a colour from anywhere on the screen, in design sites.",
+    "now": {"all": "Nothing opens."},
     "api": "new EyeDropper().open()",
     "delegate": "WebContentsDelegate::OpenEyeDropper",
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -394,6 +494,9 @@
   {
     "id": "pointer-lock",
     "name": "Pointer lock",
+    "rank": 3040,
+    "what": "Hides and holds the mouse, for games and 3D views.",
+    "now": {"all": "Refused, so games you look around in with the mouse don't work."},
     "api": "element.requestPointerLock()",
     "delegate": "WebContentsDelegate::RequestPointerLock",
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -403,6 +506,8 @@
   {
     "id": "keyboard-lock",
     "name": "Keyboard lock",
+    "rank": 3190,
+    "what": "Lets a full-screen game or remote desktop use most keys itself.",
     "api": "navigator.keyboard.lock()",
     "delegate": "WebContentsDelegate::RequestKeyboardLock",
     "status": {"mac": "works", "linux": "works", "android": "works"},
@@ -413,6 +518,9 @@
   {
     "id": "protocol-handler",
     "name": "Protocol handlers",
+    "rank": 3100,
+    "what": "Lets a site open certain links, such as a mail site opening mail links.",
+    "now": {"all": "Refused."},
     "api": "navigator.registerProtocolHandler()",
     "delegate": "WebContentsDelegate::RegisterProtocolHandler",
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -422,6 +530,9 @@
   {
     "id": "external-protocol",
     "name": "Links to other apps",
+    "rank": 1110,
+    "what": "Links that open another app, such as mail, phone or a meeting app.",
+    "now": {"linux": "It should open the app your system has for the link, but nobody has tested it on Linux yet."},
     "api": "Links to mailto:, tel: and other apps",
     "delegate": "ContentBrowserClient::HandleExternalProtocol",
     "status": {"mac": "works", "linux": "unknown", "android": "works"},
@@ -432,6 +543,9 @@
   {
     "id": "print",
     "name": "Printing",
+    "rank": 1130,
+    "what": "Prints a page, or saves it as a PDF.",
+    "now": {"linux": "Nothing happens on Linux yet."},
     "api": "window.print()",
     "status": {"mac": "works", "linux": "quiet", "android": "works"},
     "why": "The page prints through the system print panel, and through the print sheet on Android; on Linux nothing shows yet",
@@ -441,6 +555,9 @@
   {
     "id": "webauthn",
     "name": "Passkeys and security keys",
+    "rank": 2070,
+    "what": "Signing in with a passkey, fingerprint or security key instead of a password.",
+    "now": {"mac": "Passkeys saved in Project B work, and so do USB security keys and a phone by QR code. The Mac's own passkeys don't.", "linux": "Passkeys saved in Project B work. Security keys and a phone's passkeys don't.", "android": "Passkeys saved in Project B work. Security keys and the phone's own passkeys don't."},
     "api": "navigator.credentials.create({publicKey}), navigator.credentials.get({publicKey})",
     "delegate": "ContentBrowserClient::GetWebAuthenticationRequestDelegate",
     "status": {"mac": "partly", "linux": "partly", "android": "partly"},
@@ -454,6 +571,9 @@
   {
     "id": "fedcm",
     "name": "Federated sign-in (FedCM)",
+    "rank": 3070,
+    "what": "Signing in with an account you have elsewhere, picked from a list the browser draws.",
+    "now": {"all": "No list shows. The site's other ways to sign in still work."},
     "api": "navigator.credentials.get({identity})",
     "delegate": "ContentBrowserClient::CreateIdentityRequestDialogController",
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -466,6 +586,9 @@
   {
     "id": "web-otp",
     "name": "One-time codes from SMS",
+    "rank": 3080,
+    "what": "Fills a login code from a text message.",
+    "now": {"all": "Not there. You type the code."},
     "api": "navigator.credentials.get({otp})",
     "delegate": "WebContentsDelegate::CreateSmsPrompt",
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -477,6 +600,9 @@
   {
     "id": "contacts",
     "name": "Contact picker",
+    "rank": 4100,
+    "what": "Lets a site ask you to pick people from your phone's contacts.",
+    "now": {"mac": "Phones only.", "linux": "Phones only.", "android": "Nothing opens."},
     "api": "navigator.contacts.select()",
     "status": {"mac": "absent", "linux": "absent", "android": "quiet"},
     "why": "Android only, and there is no contact picker behind it: it rejects",
@@ -487,6 +613,9 @@
   {
     "id": "bluetooth",
     "name": "Web Bluetooth",
+    "rank": 4010,
+    "what": "A site talks to a Bluetooth device, such as a heart-rate strap.",
+    "now": {"mac": "No device is ever found.", "linux": "Not there on Linux.", "android": "No device is ever found."},
     "api": "navigator.bluetooth",
     "delegate": "ContentBrowserClient::GetBluetoothDelegate",
     "status": {"mac": "quiet", "linux": "absent", "android": "quiet"},
@@ -498,6 +627,9 @@
   {
     "id": "usb",
     "name": "WebUSB",
+    "rank": 4020,
+    "what": "A site talks to a USB device, such as a phone being repaired or a label printer.",
+    "now": {"all": "No device is ever found."},
     "api": "navigator.usb",
     "delegate": "ContentBrowserClient::GetUsbDelegate",
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -509,6 +641,9 @@
   {
     "id": "serial",
     "name": "Web Serial",
+    "rank": 4030,
+    "what": "A site programs small circuit boards plugged into your computer.",
+    "now": {"all": "No device is ever found."},
     "api": "navigator.serial",
     "delegate": "ContentBrowserClient::GetSerialDelegate",
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -520,6 +655,9 @@
   {
     "id": "hid",
     "name": "WebHID",
+    "rank": 4040,
+    "what": "A site sets up special keyboards, game pads and headsets.",
+    "now": {"all": "No device is ever found."},
     "api": "navigator.hid",
     "delegate": "ContentBrowserClient::GetHidDelegate",
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -531,6 +669,9 @@
   {
     "id": "local-fonts",
     "name": "Local fonts",
+    "rank": 4120,
+    "what": "Lets a design site use the fonts on your computer.",
+    "now": {"mac": "It gets none.", "linux": "It gets none.", "android": "Not on Android."},
     "api": "queryLocalFonts()",
     "delegate": "ContentBrowserClient::GetFontAccessDelegate",
     "permissions": ["LOCAL_FONTS"],
@@ -544,6 +685,9 @@
   {
     "id": "presentation",
     "name": "Presentation (cast)",
+    "rank": 3170,
+    "what": "Sends a video or a slide show from a site to a TV.",
+    "now": {"all": "No TV is ever found."},
     "api": "new PresentationRequest()",
     "delegate": "ContentBrowserClient::GetControllerPresentationServiceDelegate",
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -555,15 +699,21 @@
   {
     "id": "speech-cloud",
     "name": "Speech recognition",
+    "rank": 3130,
+    "what": "A site turns your speech into text.",
+    "now": {"all": "Nothing happens: what you say isn't turned into text."},
     "api": "new SpeechRecognition().start()",
     "delegate": "ContentBrowserClient::CreateSpeechRecognitionManagerDelegate",
-    "status": {"mac": "unknown", "linux": "unknown", "android": "unknown"},
-    "why": "Chrome's recognizer is a Google server with its keys; there is no delegate here; not run",
+    "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
+    "why": "Content's manager starts a session only once its delegate allows it, and there is none, so nothing ever comes back; Chrome's recognizer is a server that needs its keys. Read in the code, not run",
     "needs": ["stay-off"]
   },
   {
     "id": "speech-synthesis",
     "name": "Speech synthesis",
+    "rank": 3120,
+    "what": "A site reads text aloud.",
+    "now": {"mac": "No voices are listed on the Mac.", "linux": "No voices are listed on Linux."},
     "api": "speechSynthesis",
     "status": {"mac": "quiet", "linux": "quiet", "android": "works"},
     "why": "Android lists its voices; on the desktop no voice is listed",
@@ -573,6 +723,8 @@
   {
     "id": "notifications",
     "name": "Notifications",
+    "rank": 2050,
+    "what": "Lets a site show alerts, such as a new message.",
     "api": "Notification, ServiceWorkerRegistration.showNotification()",
     "delegate": "BrowserContext::GetPlatformNotificationService",
     "permissions": ["NOTIFICATIONS"],
@@ -586,6 +738,9 @@
   {
     "id": "push",
     "name": "Push messages",
+    "rank": 2060,
+    "what": "Alerts from a site even when it isn't open.",
+    "now": {"android": "Needs Google Play services on the phone."},
     "api": "PushManager.subscribe()",
     "delegate": "BrowserContext::GetPushMessagingService",
     "status": {"mac": "works", "linux": "works", "android": "works"},
@@ -597,6 +752,9 @@
   {
     "id": "background-sync",
     "name": "Background sync",
+    "rank": 3200,
+    "what": "Sends what you wrote offline once you're back online.",
+    "now": {"all": "Refused. It waits until you open the site again."},
     "api": "SyncManager, periodicSync",
     "delegate": "BrowserContext::GetBackgroundSyncController",
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -606,6 +764,9 @@
   {
     "id": "background-fetch",
     "name": "Background fetch",
+    "rank": 4110,
+    "what": "A large download by a site that goes on after you close it.",
+    "now": {"all": "Refused. Normal downloads aren't affected."},
     "api": "BackgroundFetchManager",
     "delegate": "BrowserContext::GetBackgroundFetchDelegate",
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -615,6 +776,9 @@
   {
     "id": "client-hints",
     "name": "Client hints kept across loads",
+    "rank": 5030,
+    "what": "Lets a site remember what kind of device you have, to send the right page.",
+    "now": {"all": "Remembered until you quit."},
     "api": "Accept-CH",
     "delegate": "BrowserContext::GetClientHintsControllerDelegate",
     "status": {"mac": "works", "linux": "works", "android": "works"},
@@ -623,6 +787,8 @@
   {
     "id": "local-network",
     "name": "Local network access",
+    "rank": 3110,
+    "what": "Lets a site reach devices at home, such as a printer or a TV, after asking.",
     "api": "A public page fetching localhost or a LAN address",
     "permissions": ["LOCAL_NETWORK_ACCESS", "LOCAL_NETWORK", "LOOPBACK_NETWORK"],
     "status": {"mac": "works", "linux": "works", "android": "works"},
@@ -632,6 +798,9 @@
   {
     "id": "sensors",
     "name": "Motion and orientation sensors",
+    "rank": 3050,
+    "what": "Tells a site how the phone tilts or moves, for games and panoramas.",
+    "now": {"all": "Refused, so nothing moves."},
     "api": "deviceorientation, devicemotion, Accelerometer",
     "permissions": ["SENSORS"],
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -641,6 +810,9 @@
   {
     "id": "clipboard-async",
     "name": "Clipboard",
+    "rank": 2100,
+    "what": "Lets a site copy for you, or read what you've copied.",
+    "now": {"all": "Copy buttons work. Reading what you've copied is refused."},
     "api": "navigator.clipboard.writeText(), navigator.clipboard.readText()",
     "permissions": ["CLIPBOARD_SANITIZED_WRITE", "CLIPBOARD_READ_WRITE"],
     "status": {"mac": "partly", "linux": "partly", "android": "partly"},
@@ -653,6 +825,9 @@
   {
     "id": "perm-geolocation",
     "name": "Location",
+    "rank": 2040,
+    "what": "Tells a site where you are, for maps, food and taxis.",
+    "now": {"all": "Refused without asking you."},
     "api": "navigator.geolocation.getCurrentPosition()",
     "permissions": ["GEOLOCATION", "GEOLOCATION_APPROXIMATE"],
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -665,6 +840,9 @@
   {
     "id": "perm-midi",
     "name": "MIDI",
+    "rank": 4050,
+    "what": "A music site plays with your keyboard or synthesiser.",
+    "now": {"all": "Refused without asking you."},
     "api": "navigator.requestMIDIAccess()",
     "permissions": ["MIDI", "MIDI_SYSEX"],
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -677,6 +855,9 @@
   {
     "id": "perm-persist",
     "name": "Persistent storage",
+    "rank": 3160,
+    "what": "A site asks that its saved data is never cleared to free up space.",
+    "now": {"all": "Refused."},
     "api": "navigator.storage.persist()",
     "permissions": ["PERSISTENT_STORAGE"],
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -688,6 +869,9 @@
   {
     "id": "perm-wake-lock",
     "name": "Screen wake lock",
+    "rank": 2130,
+    "what": "Keeps the screen on while you follow a recipe, a map or a ticket.",
+    "now": {"all": "Refused, so the screen can dim."},
     "api": "navigator.wakeLock.request()",
     "permissions": ["WAKE_LOCK_SCREEN", "WAKE_LOCK_SYSTEM"],
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -699,6 +883,9 @@
   {
     "id": "perm-idle",
     "name": "Idle detection",
+    "rank": 4150,
+    "what": "Tells a chat site that you've stepped away.",
+    "now": {"all": "Refused without asking you."},
     "api": "IdleDetector.requestPermission()",
     "permissions": ["IDLE_DETECTION"],
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -711,6 +898,9 @@
   {
     "id": "perm-nfc",
     "name": "NFC",
+    "rank": 4060,
+    "what": "A site reads or writes a tag you tap with your phone.",
+    "now": {"mac": "Phones only.", "linux": "Phones only.", "android": "Refused without asking you."},
     "api": "new NDEFReader().scan()",
     "permissions": ["NFC"],
     "status": {"mac": "absent", "linux": "absent", "android": "quiet"},
@@ -723,6 +913,9 @@
   {
     "id": "perm-window-mgmt",
     "name": "Window management",
+    "rank": 4130,
+    "what": "Lets a site place windows on several screens, for slides or trading.",
+    "now": {"all": "Refused without asking you."},
     "api": "getScreenDetails()",
     "permissions": ["WINDOW_MANAGEMENT"],
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -735,6 +928,9 @@
   {
     "id": "perm-storage-access",
     "name": "Storage access for embedded sites",
+    "rank": 3020,
+    "what": "Lets a login or comment box from another site, inside a page, remember you.",
+    "now": {"all": "Refused where the box needs it, so some of them may not keep you signed in."},
     "api": "document.requestStorageAccess()",
     "permissions": ["STORAGE_ACCESS_GRANT"],
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -747,6 +943,9 @@
   {
     "id": "perm-xr",
     "name": "Virtual and augmented reality",
+    "rank": 4070,
+    "what": "Virtual and augmented reality on a site.",
+    "now": {"all": "It won't start."},
     "api": "navigator.xr.requestSession()",
     "permissions": ["VR", "AR", "HAND_TRACKING"],
     "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
@@ -759,6 +958,8 @@
   {
     "id": "codecs-h264",
     "name": "H.264, AAC and MP4",
+    "rank": 1060,
+    "what": "The most common video and sound formats on the web.",
     "api": "<video src=x.mp4>, canPlayType('video/mp4')",
     "status": {"mac": "works", "linux": "works", "android": "works"},
     "why": "H.264 and AAC play everywhere: each build has Chromium's own decoders for them",
@@ -768,6 +969,9 @@
   {
     "id": "eme",
     "name": "Protected video (Widevine)",
+    "rank": 2080,
+    "what": "Copy protection that paid video services need.",
+    "now": {"all": "Most paid streaming won't play. It needs a licence we don't have."},
     "api": "navigator.requestMediaKeySystemAccess()",
     "status": {"mac": "partly", "linux": "partly", "android": "partly"},
     "why": "ClearKey plays; Widevine needs Google's licence and its component, so most paid streaming does not",
@@ -776,14 +980,20 @@
   {
     "id": "pdf",
     "name": "PDF viewer",
+    "rank": 2090,
+    "what": "Reading a PDF inside the browser.",
+    "now": {"all": "There's no built-in viewer, so a PDF is downloaded."},
     "api": "Opening a PDF in a tab",
     "status": {"mac": "absent", "linux": "absent", "android": "absent"},
-    "why": "The PDF viewer is Chrome's, so a page is told there is none (navigator.pdfViewerEnabled is false)",
+    "why": "The PDF viewer is Chrome's, so a page is told there is none (navigator.pdfViewerEnabled is false), and a link to a PDF is a download",
     "needs": ["build"]
   },
   {
     "id": "spellcheck",
     "name": "Spell check",
+    "rank": 2110,
+    "what": "Underlines misspelt words as you type.",
+    "now": {"all": "Not there yet."},
     "api": "Red underlines in text fields",
     "interface": {"name": "spellcheck.mojom.SpellCheckHost", "scope": ["frame"]},
     "status": {"mac": "absent", "linux": "absent", "android": "absent"},
@@ -793,6 +1003,9 @@
   {
     "id": "autofill",
     "name": "Autofill and saved passwords",
+    "rank": 1100,
+    "what": "Fills in your saved passwords, addresses and cards.",
+    "now": {"all": "Passwords are saved and filled. Addresses and cards aren't.", "android": "The Mobile (native) layout doesn't save or fill passwords yet."},
     "api": "Filling addresses, cards and passwords",
     "status": {"mac": "partly", "linux": "partly", "android": "partly"},
     "why": "Saved passwords fill and save; addresses and cards are not filled",
@@ -802,14 +1015,19 @@
   {
     "id": "translate",
     "name": "Translate this page",
+    "rank": 2120,
+    "what": "Translates a whole page into your language.",
+    "now": {"all": "Done on your own device: the page's words never leave it.", "android": "The Mobile (native) layout doesn't have it yet."},
     "api": "Translating a page",
-    "status": {"mac": "absent", "linux": "absent", "android": "absent"},
-    "why": "Page translation is Chrome's",
-    "needs": ["build"]
+    "status": {"mac": "works", "linux": "works", "android": "works"},
+    "why": "Ours, on the device, with Bergamot and Firefox's models (docs/translate.md); the native Mobile shell doesn't offer it yet"
   },
   {
     "id": "safe-browsing",
     "name": "Safe Browsing",
+    "rank": 1040,
+    "what": "The warning before a site known for malware or stealing passwords.",
+    "now": {"all": "Uses open lists, checked on your own device."},
     "api": "Malware and phishing warnings",
     "status": {"mac": "works", "linux": "works", "android": "works"},
     "why": "Our own, from open lists checked on the device (docs/blocking.md); on Android, drive_android's blocking part checks the malware warning",

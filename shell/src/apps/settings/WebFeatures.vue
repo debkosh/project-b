@@ -4,33 +4,30 @@ import { find } from '@/ui/filter.js';
 import { state } from './state.js';
 
 // The web-features registry (core/webfeatures/registry.json), as Go sends it for this
-// platform: each feature whose browser side is Chrome's, what a page gets of it here, and
-// why. It only shows; the registry changes with the code.
+// platform, the most needed first: each feature's name, what it is, how well it works here
+// and, where that isn't the whole of it, what a person gets. It only shows; the registry
+// changes with the code.
 
 const statusText = {
   works: 'Works',
+  partly: 'Partly works',
+  quiet: "Doesn't work",
+  absent: "Doesn't work",
   off: 'Turned off',
-  quiet: 'Fails quietly',
-  absent: 'Absent',
-  partly: 'Partly',
   kills: 'Crashes the page',
-  unknown: 'Not checked',
+  unknown: 'Not tested',
 };
-// The groups, worst first; a status not named here comes after these.
-const order = ['quiet', 'partly', 'off', 'absent', 'works'];
-const rank = (s) => (order.includes(s) ? order.indexOf(s) : order.length);
+// The groups by number, as the registry's ranks have them.
+const groupText = ['', 'Everyday basics', 'Needed most weeks', 'Useful now and then', 'For special sites and devices', 'Behind the scenes'];
 
-// The filter keeps the features whose name, reason or status has what was typed.
+// The filter keeps the features whose name, words or status has what was typed. What is
+// turned off or crashes doesn't work either, and people type "missing" for all of them.
+const lacks = (f) => ['quiet', 'absent', 'off', 'kills'].includes(f.status);
+const texts = (f) => [f.name, f.what, f.now, statusText[f.status], lacks(f) ? "Doesn't work, not working, missing" : ''];
 const filter = ref('');
 const groups = computed(() => {
-  const byStatus = new Map();
-  for (const f of find(state.webFeatures, (f) => [f.name, f.why, statusText[f.status]], filter.value)) {
-    if (!byStatus.has(f.status)) byStatus.set(f.status, []);
-    byStatus.get(f.status).push(f);
-  }
-  return [...byStatus.entries()]
-    .sort(([a], [b]) => rank(a) - rank(b))
-    .map(([status, rows]) => ({ status, title: `${statusText[status]} (${rows.length})`, rows }));
+  const found = find(state.webFeatures, texts, filter.value.replace(/\u2019/g, "'"));
+  return groupText.map((title, n) => ({ title, rows: found.filter((f) => f.group === n) })).filter((g) => g.rows.length);
 });
 
 // Escape in the filter empties it, or leaves it when it is empty; never the page.
@@ -43,7 +40,7 @@ function onFilterEscape(e) {
 
 <template>
   <div class="web-features">
-    <p class="intro">How web features behave in Project B, and why. Read-only.</p>
+    <p class="intro">What sites can do in Project B, the most needed first.</p>
     <section class="filter-section" aria-label="Filter">
       <input
         v-model="filter"
@@ -51,7 +48,7 @@ function onFilterEscape(e) {
         type="text"
         spellcheck="false"
         aria-label="Filter web features"
-        placeholder="Filter by name, reason or status"
+        placeholder="Filter, such as camera or doesn't work"
         @keydown.esc="onFilterEscape"
       />
     </section>
@@ -60,14 +57,18 @@ function onFilterEscape(e) {
         <div class="row empty">No features match</div>
       </div>
     </section>
-    <section v-for="g in groups" :key="g.status" :aria-label="g.title">
-      <h2 :class="{ quiet: g.status === 'quiet' }">{{ g.title }}</h2>
+    <section v-for="g in groups" :key="g.title" :aria-label="g.title">
+      <h2>{{ g.title }}</h2>
       <div class="card">
         <div v-for="f in g.rows" :key="f.id" class="row">
-          <span class="label">
-            <span class="name" :title="f.api">{{ f.name }}</span>
-            <span class="secondary why">{{ f.why }}</span>
-          </span>
+          <div class="label">
+            <div class="head">
+              <span class="name">{{ f.name }}</span>
+              <span class="status" :class="{ tag: f.status !== 'works' }">{{ statusText[f.status] }}</span>
+            </div>
+            <span class="secondary what">{{ f.what }}</span>
+            <span v-if="f.now" class="now">{{ f.now }}</span>
+          </div>
         </div>
       </div>
     </section>
@@ -93,20 +94,37 @@ function onFilterEscape(e) {
   color: var(--muted);
 }
 
-.name {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* The status is at the end of the name's line, or under the name where both don't fit. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
 }
 
-.why {
+.name {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-/* The group heading carries the status; only the features that fail without saying so
-   are marked. */
-h2.quiet {
-  color: var(--danger);
+/* What works says so quietly; anything less has a tag, so it is found by looking down the
+   edge. */
+.status:not(.tag) {
+  color: var(--muted);
+  font-size: calc(12rem / 16);
+  font-weight: 400;
+}
+
+.what,
+.now {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.now {
+  display: block;
+  font-size: calc(12rem / 16);
+  font-weight: 400;
 }
 </style>

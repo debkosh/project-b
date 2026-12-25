@@ -12,7 +12,7 @@ record of what a page gets of it. Everything that needs to know reads it:
 | GN (`engine/web_features.gni`) | The features the engine turns off, which `engine/buildflags` hands to `DisableChromeOnlyBlinkFeatures` in `engine/common/main_delegate.cc` |
 | The probes (`tools/web_features.py`) | The calls to make in a page, and what each row's status lets a call give |
 | `tools/web_features_bump.py` | The interfaces, delegates, features and permissions the rows name |
-| Go (`core/webfeatures`) | The whole file, embedded; it refuses a row that doesn't hold together, and sends the rows to the settings page |
+| Go (`core/webfeatures`) | The whole file, embedded; it refuses a row that doesn't hold together, and sends the rows to the settings page, the most needed first |
 
 It lives in `core/` because Go embeds it, and `go:embed` can't reach outside the module; GN
 and the tools read it from there, as they read `core/flags/registry.json`.
@@ -28,6 +28,9 @@ The inventory is a reading of Chromium 155 and Project B 0.2.61; the registry is
 {
   "id": "badge",
   "name": "App badge",
+  "rank": 3180,
+  "what": "A count on an installed site's icon, such as unread messages.",
+  "now": {"mac": "No count shows.", "linux": "No count shows."},
   "api": "navigator.setAppBadge(), navigator.clearAppBadge()",
   "interface": {"name": "blink.mojom.BadgeService", "scope": ["frame"]},
   "status": {"mac": "quiet", "linux": "quiet", "android": "works"},
@@ -46,9 +49,12 @@ The inventory is a reading of Chromium 155 and Project B 0.2.61; the registry is
 |---|---|---|
 | `id` | required | Lower-case words joined by `-`; the inventory's id |
 | `name` | required | What a person calls it, for the settings page |
+| `rank` | required | Its place in the list a person sees, the most needed first (below) |
+| `what` | required | What the feature is, to someone who has never heard its name |
+| `now` | where it doesn't simply work | What a person gets today: `all` is said on every platform, then `mac`, `linux` or `android` adds its own |
 | `api` | required | What a page calls or does |
 | `status` | required | What a page gets, for `mac`, `linux` and `android` (below) |
-| `why` | required | One line a person can read: why it is so |
+| `why` | required | One line: why it is so, for us; the settings page doesn't show it |
 | `interface` | | The Mojo interface Blink asks the browser for, and its scopes: `frame`, `service_worker`, `dedicated_worker`, `shared_worker` |
 | `delegate` | | The content method that decides it, `Class::Method` |
 | `permissions` | | The `blink::PermissionType` values that decide it |
@@ -57,6 +63,12 @@ The inventory is a reading of Chromium 155 and Project B 0.2.61; the registry is
 | `disable_blink_features`, `disable_features` | | The Blink runtime features and base features the engine turns off for it |
 | `probe` | | The calls the probes make: `name`, `call`, `expect` (below), `sees_nothing` for a call with no answer a page can see, and `tap_races` for one whose answer on a tap rides a race |
 | `test` | | The checks that prove the status: `probe:<name>`, `basics:<number>` (`tools/check_basics.py`), or `check:<a check's name>` |
+
+`rank` puts the features in the order people need them. Its thousand is the group: 1 everyday
+basics, 2 needed most weeks, 3 useful now and then, 4 for special sites and devices, 5 behind
+the scenes. Within a group the ranks go up in tens, so a new feature fits between two others.
+No two rows share one. The rows' order in the file is another matter: the probes call them in
+that order, and on a tap one call can use up the tap another needs, so it stays.
 
 A probe's `expect` says what its call gives on each platform, as the probes write it: the kind
 (`absent`, `resolved`, `rejected`, `pending`, `killed`), then a colon and the error's name or
@@ -67,22 +79,28 @@ gives on Android below that level, on load and on a tap, where Chromium leaves t
 is always `absent`, whatever the status (`eye-dropper`: since 160 only from Android 17, API
 37). Every probe but a `sees_nothing` one gives one for each platform, and its kind must be one the row's status allows there (below).
 
-A key Go doesn't know, a status that isn't one of the list, a probe name used twice, an
+A key Go doesn't know, a rank out of the groups or used twice, a platform the feature doesn't
+simply work on with no `now`, a status that isn't one of the list, a probe name used twice, an
 `expect` missing or out of its status, or a `test` that names a probe the row doesn't have fails `TestTheRegistry` (`go test -tags sqlite_fts5 ./...` in
 `core`), and stops the app at its start.
 
 ## In settings
 
-Settings, Web features lists every row, read only, with a filter by name, reason or status.
-The rows are grouped by what a page gets on the platform the app runs on, worst first, each
-heading with its count: Fails quietly, Partly, Turned off, Absent, Works, then any other
-(Crashes the page, Not checked). The heading carries the status, so a row has none of its
-own: the feature's name (its API in the tooltip) and the `why` line, which wraps. The Fails
-quietly heading is in `--danger`; the others are `--muted`. Go sends the rows in the settings
-snapshot (`webfeatures.View()`, for `runtime.GOOS`); the page never reads the file. The
-section is `shell/src/apps/settings/WebFeatures.vue`, and `shell/e2e/settings.cjs` checks it
-on the mock engine: every row in its group with the counts, the reasons, the heading
-colours, nothing to change, and the filter.
+Settings, Web features lists every row as one list, the most needed first, read only, under a
+heading for each group of ranks. A row has the feature's name, its status on the platform the
+app runs on, what it is, and what a person gets of it (`now`). `works` is said in muted words;
+the others have a tag, so they stand out down the edge: Partly works, Doesn't work (`quiet`
+and `absent`, which are one to a person), Turned off, Crashes the page, Not tested. No status
+is red. The `why` lines and the APIs are for us and aren't sent.
+
+The filter finds a name, words of what a feature is or what a person gets, and a status;
+"doesn't work" and "missing" find what is turned off too. In a narrow window the status goes
+under a name it doesn't fit beside.
+
+Go sends the rows in the settings snapshot (`webfeatures.View()`, for `runtime.GOOS`); the
+page never reads the file. The section is `shell/src/apps/settings/WebFeatures.vue`.
+`shell/e2e/settings.cjs` checks it on the mock engine, and `shell/e2e/settings-narrow.cjs`
+its widths.
 
 ## The statuses
 
@@ -107,8 +125,11 @@ isn't (seen on Android 14, 2026-11-26).
 ## Changing it
 
 - **A status changed** (a fix landed, a feature came or went): change the row's `status`,
-  `why` and its probes' `expect` in the same commit as the change. The probes fail until they
+  `now`, `why` and its probes' `expect` in the same commit as the change. The probes fail until they
   agree with what a page gets.
+- **A feature of ours** that does what the missing one does counts: the status is what a person
+  gets, whoever built it. Nothing fails when such a row goes stale, as no probe calls it, so
+  change it as the feature lands. Translation's row said absent for weeks after ours was built.
 - **Turning a feature off**: add its Blink runtime feature to `disable_blink_features`, or a
   base feature that sets it to `disable_features`, and make its status `off` on both
   platforms; the switches are global, so an entry with either list must be off everywhere,
@@ -116,8 +137,9 @@ isn't (seen on Android 14, 2026-11-26).
   `main_delegate.cc` passes the lists as `--disable-blink-features` and `--disable-features`,
   after any the command line already gave.
 - **A new feature**: add a row in its group (turned off; Mojo binders; delegates; permissions;
-  build parts). Give it a probe when a page can call it without a gesture or a system picker,
-  and the `test` that proves its status.
+  build parts), with `what` in plain words and a `rank` beside features people need as much. Give
+  it a probe when a page can call it without a gesture or a system picker, and the `test` that
+  proves its status.
 - **A probe call** throws at once only when the API isn't there: write it so (call the
   method, don't test `typeof`), and keep it from opening anything over the page.
 
