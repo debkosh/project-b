@@ -129,6 +129,9 @@ async function taskManager(w, id, { budget, recipes, weather }) {
     /610 MB/.test(said[0]) && /^2 tabs that share their memory 380 MB/.test(said[1]) && /140 MB/.test(said[4]) &&
     /inside 2 tabs.*90 MB/.test(said[5]) && /Sleeping$/.test(said[6]) && said.length === 7, JSON.stringify(said));
   check(`${id}: a tab that plays says why it stays awake`, said[0].includes('Playing, so it stays awake'), said[0]);
+  await page.locator('.total').hover(); // A row pointed at has its buttons in the bar's place.
+  const bars = await list.locator('.meter i').evaluateAll((l) => l.map((i) => Math.round((i.offsetWidth / i.parentElement.offsetWidth) * 100)));
+  check(`${id}: a tab's bar is measured against the biggest tab's`, bars[0] === 100 && Math.abs(bars[1] - 62) <= 1, JSON.stringify(bars));
   await shots(w.page, `${id}-tasks`);
 
   // The order holds while the pointer is over the list.
@@ -147,6 +150,8 @@ async function taskManager(w, id, { budget, recipes, weather }) {
     const parts = await page.getByRole('list', { name: 'Project B itself' }).innerText().catch(() => '');
     return parts.includes('Graphics') && parts.includes('Browser') && parts.includes('Network');
   }));
+  check(`${id}: with no bar of its own, and a word on why Graphics moves`, (await own.locator('.meter').count()) === 0 && (await page.getByRole('listitem').filter({ hasText: 'Graphics' }).innerText()).includes('macOS can take part of this back, so it goes up and down.'));
+  await shots(w.page, `${id}-tasks-own`);
 
   const rowOf = (host) => list.getByRole('listitem', { name: new RegExp(`^Mock ${host}`) });
   await rowOf('library.example').hover();

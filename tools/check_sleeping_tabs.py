@@ -48,7 +48,7 @@ class Server(http.server.BaseHTTPRequestHandler):
         if name not in PAGES:
             self.send_error(404)
             return
-        data = (f"<!doctype html><title>Page {name}</title><link rel=icon href=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><rect width='16' height='16' fill='teal'/></svg>\">"
+        data = (f"<!doctype html><title>Page {name}</title><link rel=icon href=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='teal'/></svg>\">"
                 f"<body style='height:6000px'><h1>{name}</h1>{PAGES[name]}").encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html")

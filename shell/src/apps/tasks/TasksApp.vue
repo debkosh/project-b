@@ -11,7 +11,8 @@ watchEffect(() => paintTheme(state.tones, state.theme));
 
 const own = computed(() => state.total - state.tabs);
 const opened = ref(false);
-const most = computed(() => Math.max(own.value, ...state.rows.map((r) => r.bytes), 1));
+// A bar compares the tabs with each other; the one on top has what we use ourselves.
+const most = computed(() => Math.max(...state.rows.map((r) => r.bytes), 1));
 const about = computed(() => {
   const mac = state.platform === 'mac';
   const line = `Project B's memory, of this ${mac ? 'Mac' : 'computer'}'s ${size(state.computer)}.`;
@@ -70,11 +71,10 @@ function embedded(row) {
           <button type="button" class="row fold" :aria-expanded="opened" aria-controls="own-parts" @click="opened = !opened">
             <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5" /></svg>
             <span class="name">Project B itself</span>
-            <span class="meter own" aria-hidden="true"><i :style="{ width: `${(own / most) * 100}%` }"></i></span>
             <span class="amount">{{ size(own) }}</span>
           </button>
           <ul v-if="opened" id="own-parts" role="list" aria-label="Project B itself">
-            <li v-for="part in state.own" :key="part.name" class="row part"><span class="name">{{ part.name }}</span><span class="amount">{{ size(part.bytes) }}</span></li>
+            <li v-for="part in state.own" :key="part.name" class="row part"><span class="lines"><span class="name">{{ part.name }}</span><span v-if="part.name === 'Graphics' && state.platform === 'mac'" class="note">macOS can take part of this back, so it goes up and down.</span></span><span class="amount">{{ size(part.bytes) }}</span></li>
           </ul>
         </section>
       </template>
@@ -147,8 +147,7 @@ ul {
   background: var(--accent);
 }
 
-i.own,
-.meter.own i {
+i.own {
   background: var(--icon);
 }
 
@@ -337,10 +336,6 @@ button.go:focus-visible,
   flex: 1;
 }
 
-.fold .meter {
-  margin-right: 4px;
-}
-
 .arrow {
   width: 16px;
   height: 16px;
@@ -356,9 +351,8 @@ button.go:focus-visible,
   transform: rotate(90deg);
 }
 
-.part .name {
-  flex: 1;
-  padding-left: 28px;
+.part .lines {
+  padding: 4px 0 4px 28px;
 }
 
 /* With little room the bars go: the figures say it. */
