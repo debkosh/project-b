@@ -42,6 +42,7 @@
 #include "ui/aura/window.h"
 #include "ui/aura/window_targeter.h"
 #include "ui/aura/window_tree_host.h"
+#include "ui/aura/window_tree_host_platform.h"
 #include "ui/base/ime/input_method.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_solid_color.h"
@@ -53,6 +54,7 @@
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/size_conversions.h"
+#include "ui/platform_window/platform_window_delegate.h"
 #include "ui/wm/public/activation_client.h"
 
 #if BUILDFLAG(PB_EXTENSIONS)
@@ -425,8 +427,12 @@ std::string Bounds(Window* window, const gfx::RectF& b, content::WebContents* pa
       c.height());
 }
 
+// The window manager's close, as its button or the desktop's own shortcut sends it: the window
+// asks Go, which closes it once it may.
 void PressClose(Window* window) {
-  window->Close();
+  static_cast<ui::PlatformWindowDelegate*>(
+      static_cast<aura::WindowTreeHostPlatform*>(RootOf(window)->GetHost()))
+      ->OnCloseRequest();
 }
 
 void SendModifiers(uint64_t flags) {

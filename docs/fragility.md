@@ -3259,3 +3259,17 @@ the item's partition list before and after the update.
   folder upload was only ever tried on a Mac.
 - **Guard:** `drive_android.py folder_upload` uploads a folder with one inside it, a space and an
   accent in the names, and reads each file's place as the page does.
+
+## The Linux driver closed windows past their question, 2026-12-25
+
+- **Seen:** in next-b8's Linux run. A window closed with unsaved work in its page asked nothing, and
+  after one of two windows closed the whole app was gone.
+- **Cause:** the driver's `close` on Linux took the window down itself, where the Mac's presses the
+  close button. The button asks Go first. The app went as the test then spoke to the window that had
+  closed, which the driver crashed on.
+- **Seam:** a driver that does what a press does by a way of its own.
+- **Fix:** the driver sends the window the window manager's own close request. A window that has
+  gone is an error it answers with.
+- **Missed:** the change to closing was run on a Mac only, and the Linux driver was never read for it.
+- **Guard:** drive_first_app's leaving part closes a window by the window manager's close and, on
+  Linux, by the Close button the shell draws.

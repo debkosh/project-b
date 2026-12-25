@@ -400,7 +400,12 @@ void Run(const std::string& line) {
     TheWindow()->ToggleFullScreen();
     Reply(id, "ok");
   } else if (cmd == "eval") {
-    Eval(id, Current()->shell->contents(), rest(2));
+    // The window may have closed: said, not crashed on.
+    if (Current()) {
+      Eval(id, Current()->shell->contents(), rest(2));
+    } else {
+      Reply(id, "ERR no window");
+    }
   } else if (cmd == "evalpage") {
     Eval(id, Focused()->contents(), rest(2));
   } else if (cmd == "evaltab") {
