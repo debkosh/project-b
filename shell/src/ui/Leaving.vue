@@ -1,10 +1,11 @@
 <script setup>
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { pushEscape } from '@/ui/escape.js';
+import { OVER_ALL } from '@/ui/top.js';
 // The design system's dialog styles: .ui-dialog, its title and its buttons.
 import '@/ui/Dialog.vue';
 import LeavingLists from '@/ui/LeavingLists.vue';
-import { leavingAnswer } from '@/ui/leaving.js';
+import { keepsKeyboard, leavingAnswer } from '@/ui/leaving.js';
 import { focusPage, send, state } from '@/sdk/vue.js';
 
 // Go's one question before this window's pages close together, or the app ends
@@ -14,26 +15,37 @@ const question = computed(() => state.leaving);
 const card = ref(null);
 const stay = ref(null);
 let pop = null;
+let release = null;
 
 watch(
   () => question.value?.id,
   async (id) => {
     pop?.();
     pop = null;
+    release?.();
+    release = null;
     if (!id) return;
-    pop = pushEscape(() => answer(false));
+    pop = pushEscape(() => answer(false), OVER_ALL);
     send({ t: 'focusShell' });
     await nextTick();
-    stay.value?.focus();
+    if (!stay.value) return;
+    stay.value.focus();
+    release = keepsKeyboard(card.value, stay.value);
   },
   { immediate: true },
 );
-onUnmounted(() => pop?.());
+onUnmounted(() => {
+  pop?.();
+  release?.();
+});
 
 function answer(leave) {
   if (!question.value) return;
   send(leavingAnswer(question.value, leave));
-  if (!leave) focusPage();
+  if (leave) return;
+  const wanted = release?.();
+  if (wanted) wanted.focus();
+  else focusPage();
 }
 
 // Tab goes round the two buttons.

@@ -3150,3 +3150,22 @@ the item's partition list before and after the update.
   tabs under it.
 - **Guard:** core/app's TestALinkFromOutsideLeavesTheKeyboardToTheQuestion. It fails without the fix.
 
+## The back key and Escape closed what was behind a question, 2026-12-25
+
+- **Seen:** on the emulator, in web Mobile. "Close 2 tabs?" came up over the group's sheet, and the
+  back key closed the sheet behind it; the question stayed, and took a second press. Read in the
+  code and then tried: a page's "Leave site?" over a sheet did the same, and a big folder's Open all
+  left the key to the page. In every layout, a page's own question opened under the one about unsaved
+  work took Escape and the keyboard from it.
+- **Cause:** a sheet is a layer of `escape.js`'s, and the back key closes the last layer before it
+  looks at anything else. These dialogs were no layers. And the last layer was the one opened last,
+  which a page can open under a question already up.
+- **Seam:** what is on top was kept in the order things opened, not in the order they are drawn.
+- **Fix:** each is a layer, and one drawn over the rest says so when it opens, so the one on top
+  closes first. The question about unsaved work keeps the keyboard until it is answered
+  (`keepsKeyboard`).
+- **Why it was missed:** the comment said the dialog went before any sheet, and the tests pressed the
+  back key on a dialog with nothing under it. The native layout had the order right.
+- **Guard:** mwshell.cjs counts the presses, a question over a page's own over a sheet: one each, the
+  top one first. The contract's rule 40 opens a page's question under the one about unsaved work, in
+  every shell. `drive_android.py leave_group` presses the key on a phone.

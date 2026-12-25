@@ -191,8 +191,7 @@
   $effect(() => {
     if (sheet !== 'switcher') query = '';
   });
-  // The shown tab's page dialog, which the back key answers no, before any sheet.
-  let pageDialog;
+  // Whether a dialog shows, the shown tab's page's or a computer's request.
   const asking = $derived(go.dialogs.some((d) => d.tab === go.active || d.sheet));
   // The shown tab's find bar, in the toolbar's place, which the back key closes.
   let findBar = $state();
@@ -213,15 +212,14 @@
   // A bar at the page's foot under a finger dragging it: the page's area over the bars.
   let lifted = $state(false);
   const aside = $derived(keyboard && !editing && !typing && !finding);
-  $effect(() => send({ t: 'backCloses', on: !!sheet || !!go.leaving || editing || asking || finding || !!permission || !!install }));
+  $effect(() => send({ t: 'backCloses', on: !!sheet || !!go.leaving || !!openAsk || editing || asking || finding || !!permission || !!install }));
 
-  // The phone's back key: what is open over a sheet closes, as the Custom colour sheet
-  // (escape.js), the page's dialog is answered no, the sheet open closes, or the editing
-  // ends.
+  // The phone's back key: of what has a layer (escape.js), as a sheet, the page's dialog and Go's
+  // question have, the one on top closes, a question answered no; else the site's question, the find
+  // bar or the editing ends.
   function backKey() {
     if (closeInnermost()) return;
-    if (asking) pageDialog.cancel();
-    else if (sheet) sheet = '';
+    if (sheet) sheet = '';
     else if (permission) answerPermission(permission, 'dismiss');
     else if (finding) findBar.close();
     else if (editing) {
@@ -895,7 +893,7 @@
     <OpenFolderAsk ask={openAsk} onanswer={answerOpen} />
   {/key}
 {/if}
-<PageDialog bind:this={pageDialog} />
+<PageDialog />
 <Leaving />
 
 <style>
