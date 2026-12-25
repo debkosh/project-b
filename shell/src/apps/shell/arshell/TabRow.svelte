@@ -1,6 +1,7 @@
 <script>
   import { pinIndent, send, state, tabLabel } from '@/sdk/svelte.svelte.js';
   import SoundMark from '@/ui/SoundMark.svelte';
+  import { asleep, asleepWords, tipOf } from '@/sdk/sleep.js';
   import { soundOf } from '@/sdk/sound.js';
   import Favicon from './Favicon.svelte';
   import Icon from './Icon.svelte';
@@ -32,7 +33,8 @@
   tabindex="0"
   data-tab={tab.id}
   aria-selected={selected}
-  title={label}
+  aria-label={asleep(tab) ? label + asleepWords(tab) : null}
+  title={tipOf(tab, label)}
   style:padding-left="{8 + pinIndent(depth, 20)}px"
   onclick={() => send({ t: 'activateTab', id: tab.id })}
   onkeydown={(e) => e.key === 'Enter' && send({ t: 'activateTab', id: tab.id })}

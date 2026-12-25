@@ -1,4 +1,5 @@
 <script setup>
+import { asleep, asleepWords, tipOf } from '@/sdk/sleep.js';
 import { soundOf } from '@/sdk/sound.js';
 import { paint } from '@/ui/hues.js';
 import { shown } from '@/keys.js';
@@ -101,8 +102,8 @@ function wheel(e) {
       :data-pin="it.pin?.id"
       tabindex="0"
       :aria-selected="it.tab.id === state.active"
-      :aria-label="it.pin ? pinnedLabel(it) : null"
-      :title="it.pin ? nameOf(it) : null"
+      :aria-label="it.pin ? pinnedLabel(it) : asleep(it.tab) ? tabLabel(it.tab) + asleepWords(it.tab) : null"
+      :title="it.pin ? nameOf(it) : asleep(it.tab) ? tipOf(it.tab, tabLabel(it.tab)) : null"
       @click="send({ t: 'activateTab', id: it.tab.id })"
       @keydown.enter="send({ t: 'activateTab', id: it.tab.id })"
       @keydown.shift.f10="openMenu('tab', it.tab.id, $event)"
@@ -111,7 +112,7 @@ function wheel(e) {
     >
       <span v-if="it.pin" class="icon"><PinMark :pin="it.pin" :tab="it.tab" /><SoundBadge :tab="it.tab" /><span v-if="waiting(it.tab)" class="waiting"></span></span>
       <template v-else>
-        <span v-if="it.tab.favicon || soundOf(it.tab)" class="icon" :class="{ 'only-badge': !it.tab.favicon }"><img v-if="it.tab.favicon" :src="it.tab.favicon" alt="" width="16" height="16" /><SoundBadge :tab="it.tab" narrow :alone="!it.tab.favicon" /></span>
+        <span v-if="it.tab.favicon || soundOf(it.tab)" class="icon" :class="{ 'only-badge': !it.tab.favicon }"><img v-if="it.tab.favicon" :class="{ 'tab-asleep': asleep(it.tab) }" :src="it.tab.favicon" alt="" width="16" height="16" /><SoundBadge :tab="it.tab" narrow :alone="!it.tab.favicon" /></span>
         <span class="title">{{ tabLabel(it.tab) }}</span>
         <span v-if="waiting(it.tab)" class="waiting" role="img" aria-label="Waiting for an answer" title="Waiting for an answer"></span>
         <span v-else-if="workspaceOf(it.tab)" class="workspace" role="img" :aria-label="`In ${workspaceOf(it.tab).name}`" :title="workspaceOf(it.tab).name" :style="{ background: paint(workspaceOf(it.tab).color) }"></span>

@@ -6,6 +6,7 @@ import { soundWords } from '@/sdk/sound.js';
 import { vNamesTip } from '@/ui/namesTip.js';
 import { vNarrowPart } from '@/ui/narrowPart.js';
 import SoundBadge from '@/ui/SoundBadge.vue';
+import { asleep, asleepWords, tipOf } from '@/sdk/sleep.js';
 import SoundMark from '@/ui/SoundMark.vue';
 import { openMenu } from './menu.js';
 import { waiting } from './state.js';
@@ -40,8 +41,8 @@ const activate = (t) => send({ t: 'activateTab', id: t.id });
       tabindex="0"
       :data-tab="p.tab.id"
       :aria-selected="p.tab.id === state.active"
-      :aria-label="`${tabLabel(p.tab)}, in a split${soundWords(p.tab)}${waiting(p.tab) ? ', waiting for an answer' : ''}`"
-      :title="tabLabel(p.tab)"
+      :aria-label="`${tabLabel(p.tab)}, in a split${asleepWords(p.tab)}${soundWords(p.tab)}${waiting(p.tab) ? ', waiting for an answer' : ''}`"
+      :title="tipOf(p.tab, tabLabel(p.tab))"
       @click="activate(p.tab)"
       @keydown.enter.self="activate(p.tab)"
       @keydown.shift.f10="openMenu('tab', p.tab.id, $event)"
@@ -49,8 +50,8 @@ const activate = (t) => send({ t: 'activateTab', id: t.id });
       @contextmenu="openMenu('tab', p.tab.id, $event)"
     >
       <span class="icon">
-        <img v-if="p.tab.favicon" :src="p.tab.favicon" alt="" width="16" height="16" />
-        <SiteMark v-else :url="p.tab.url" :letter="p.tab.url ? '' : tabLabel(p.tab).slice(0, 1).toUpperCase()" :on="p.tab.id === state.active ? 'surface' : 'bar'" />
+        <img v-if="p.tab.favicon" :class="{ 'tab-asleep': asleep(p.tab) }" :src="p.tab.favicon" alt="" width="16" height="16" />
+        <SiteMark v-else :class="{ 'tab-asleep': asleep(p.tab) }" :url="p.tab.url" :letter="p.tab.url ? '' : tabLabel(p.tab).slice(0, 1).toUpperCase()" :on="p.tab.id === state.active ? 'surface' : 'bar'" />
         <SoundBadge :tab="p.tab" :narrow="p.named" :inside="tabs.length > 4" />
         <span v-if="waiting(p.tab)" class="waiting" title="Waiting for an answer"></span>
       </span>

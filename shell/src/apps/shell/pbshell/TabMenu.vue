@@ -1,6 +1,7 @@
 <script setup>
 import { paint } from '@/ui/hues.js';
 import { computed } from 'vue';
+import { sleeps, sleepTab } from '@/sdk/sleep.js';
 import { soundOf, toggleMute } from '@/sdk/sound.js';
 import { soundPaths } from '@/ui/soundPaths.js';
 import ContextMenu from '@/ui/ContextMenu.vue';
@@ -28,6 +29,7 @@ const icons = {
   window: '<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M2.5 6h11"/>',
   split: '<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M8 3v10"/>',
   pin: '<path d="M6 2.5h4M7 2.5v4L4.5 9h7L9 6.5v-4M8 9v4.5"/>',
+  sleep: '<path d="M13.2 9.8A5.8 5.8 0 0 1 6.2 2.8a5.8 5.8 0 1 0 7 7z"/>',
   close: '<path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>',
 };
 
@@ -74,6 +76,7 @@ const items = computed(() => {
       : { label: 'Pin Tab', icon: icons.pin, key: keyLabel('tab.pin'), disabled: !t.url || !!t.page, run: () => pinTab(t.id) },
   ];
   if (soundOf(t)) out.push({ label: t.muted ? 'Unmute Tab' : 'Mute Tab', icon: `<path d="${soundPaths[t.muted ? 'sound' : 'muted']}"/>`, key: keyLabel('tab.mute'), run: () => toggleMute(t) });
+  if (sleeps(state, t)) out.push({ label: 'Put Tab to Sleep', icon: icons.sleep, run: () => sleepTab(t) });
   // A pinned tab is in no group (docs/windows.md, "Pinned tabs").
   if (!t.pin) out.push(
     {

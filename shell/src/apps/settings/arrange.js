@@ -39,6 +39,8 @@ const where = {
     !!state.prefs.secureDns && state.prefs.secureDns !== 'off' && (state.prefs.dnsProvider === 'custom' || state.dnsCustomOpen),
   // The Mac alone has the small window so far (docs/popout-video.md).
   floatVideo: () => !phone && state.keyboard.platform === 'mac',
+  // Android ends hidden pages itself (docs/sleeping-tabs.md).
+  sleepAfter: () => !phone,
   // The Mac has its own menu bar; a phone has none.
   menuBar: () => !phone && state.keyboard.platform !== 'mac',
   // Linux has one Flatpak branch, Stable, with no Dev to choose (docs/research/linux.md). A
@@ -187,7 +189,7 @@ const sectionList = () => [
     id: 'start',
     label: 'Start and search',
     icon: 'search',
-    cards: [['start', 'searchEngine']],
+    cards: [['start', 'sleepAfter', 'searchEngine']],
     summary: () => [named(startNames, state.start), state.searchEngines.find((e) => e.id === state.searchEngine)?.name].filter((x) => x).join(' · '),
   },
   { id: 'workspaces', label: 'Workspaces', icon: 'workspaces', cards: ['workspaces'], summary: lists.workspaces.summary },

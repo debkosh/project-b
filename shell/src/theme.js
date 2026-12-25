@@ -26,6 +26,7 @@ export function paintTheme(tones, theme) {
   for (const h of tones.hues || []) root.style.setProperty(`--hue-${h.hue}`, dark ? h.dark : h.light);
   setHues(tones.hues);
   root.style.colorScheme = dark ? 'dark' : 'light';
+  root.toggleAttribute('data-dark', dark);
   // The page's own icon, a line drawing its tab shows, is the theme's icon grey: the one it is
   // written with was too dim on a dark tab.
   const icon = document.querySelector('link[rel="icon"][href^="data:image/svg+xml"]');

@@ -12,6 +12,7 @@ import { named, naming } from './pins.js';
 import { toNewTab, view, waiting, workspaces } from './state.js';
 import PinMark from './PinMark.vue';
 import SidebarBookmarks from './SidebarBookmarks.vue';
+import { asleep, asleepWords, tipOf } from '@/sdk/sleep.js';
 import SoundMark from '@/ui/SoundMark.vue';
 import WorkspaceButton from './WorkspaceButton.vue';
 
@@ -153,6 +154,8 @@ watch(() => view.sidebar, (on) => on && opened.value++);
           :data-pin="r.pin?.id"
           tabindex="0"
           :aria-selected="r.tab.id === state.active"
+          :aria-label="asleep(r.tab) ? tabLabel(r.tab) + asleepWords(r.tab) : null"
+          :title="asleep(r.tab) ? tipOf(r.tab, tabLabel(r.tab)) : null"
           @click="send({ t: 'activateTab', id: r.tab.id })"
           @keydown.enter="send({ t: 'activateTab', id: r.tab.id })"
           @keydown.shift.f10="openMenu('tab', r.tab.id, $event)"
@@ -161,7 +164,7 @@ watch(() => view.sidebar, (on) => on && opened.value++);
         >
           <span class="icon">
             <PinMark v-if="r.pin" :pin="r.pin" :tab="r.tab" />
-            <img v-else-if="r.tab.favicon" :src="r.tab.favicon" alt="" width="16" height="16" />
+            <img v-else-if="r.tab.favicon" :class="{ 'tab-asleep': asleep(r.tab) }" :src="r.tab.favicon" alt="" width="16" height="16" />
           </span>
           <span class="title" :class="{ muted: !r.tab.title && !r.pin?.named }">{{ r.pin?.named ? r.pin.title : tabLabel(r.tab) }}</span>
           <span v-if="waiting(r.tab)" class="waiting" role="img" aria-label="Waiting for an answer" title="Waiting for an answer"></span>

@@ -75,6 +75,8 @@ type leave struct {
 	// quits: the app ends, and its downloads with it. always: the person is asked even with
 	// nothing to lose, as a phone asks before it closes a group.
 	quits, always bool
+	// line says what would be lost in place of the lists of pages and downloads.
+	line string
 	// systemEnds is a logout, a restart or a shutdown: a download alone is no reason to hold
 	// it up, and staying refuses it.
 	systemEnds bool
@@ -199,6 +201,9 @@ func (q *leavings) ask(l leave) {
 func (q *leavings) settle(lost loss) {
 	l := q.now
 	lists := q.lists(l.tabs, lost, l.quits)
+	if l.line != "" {
+		lists = []leaveList{{Kind: "words", Line: l.line, Items: []leaveRow{}}}
+	}
 	if !l.always && (len(lists) == 0 || l.systemEnds && len(lost.unsaved) == 0) {
 		q.end()
 		l.do()

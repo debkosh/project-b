@@ -5,6 +5,7 @@
   import { namesTip } from '@/ui/namesTip.js';
   import { narrowPart } from '@/ui/narrowPart.js';
   import SoundBadge from '@/ui/SoundBadge.svelte';
+  import { asleepWords, tipOf } from '@/sdk/sleep.js';
   import SoundMark from '@/ui/SoundMark.svelte';
   import Favicon from './Favicon.svelte';
   import Icon from './Icon.svelte';
@@ -47,8 +48,8 @@
       tabindex="0"
       data-tab={p.tab.id}
       aria-selected={p.tab.id === state.active}
-      aria-label="{label}, in a split{soundWords(p.tab)}"
-      title={label}
+      aria-label="{label}, in a split{asleepWords(p.tab)}{soundWords(p.tab)}"
+      title={tipOf(p.tab, label)}
       onclick={() => activate(p.tab)}
       onkeydown={(e) => e.key === 'Enter' && e.target === e.currentTarget && activate(p.tab)}
       onauxclick={(e) => e.button === 1 && g.closeTab(p.tab)}
