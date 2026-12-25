@@ -230,7 +230,7 @@ func init() {
 			if err := a.ours(u); err != nil {
 				return nil, err
 			}
-			a.tabs.Load(t.ID, u)
+			a.tabs.Unasked(func() { a.tabs.Load(t.ID, u) })
 		}
 		t, _ = a.tabs.Get(t.ID)
 		return a.tabFor(a.caller(c), t), nil

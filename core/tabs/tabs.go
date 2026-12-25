@@ -218,6 +218,7 @@ type Manager struct {
 	// onDateSettings opens the OS's date and time settings, nil where there are none to open.
 	onDateSettings func()
 	onList         []func()
+	onFilled       []func(engine.TabID)
 	// batching is set while Batch runs, and listed when the list changed meanwhile.
 	batching, listed bool
 	onClosed         []func(Tab)
@@ -254,6 +255,8 @@ type Manager struct {
 	typing bool
 	// fromApp says the loads asked for now are of links another app sent (FromApp).
 	fromApp bool
+	// unasked says the loads asked for now are ones no person asked for (Unasked).
+	unasked bool
 	// httpsFirst is HTTPS first's policy (https.go), and httpOnly each tab's http address
 	// whose https try failed, stopped for its notice to ask, until it navigates again.
 	httpsFirst HTTPSFirst
@@ -277,8 +280,23 @@ func (m *Manager) FromApp(f func()) {
 	f()
 }
 
+// Unasked runs f, whose loads no person asked for, as an extension's: they may come while
+// someone types on a new tab, so OnFilled doesn't hear of them.
+func (m *Manager) Unasked(f func()) {
+	m.unasked = true
+	defer func() { m.unasked = false }()
+	f()
+}
+
 // loadURL loads u in tab id, typed while Typed runs, from another app while FromApp runs.
 func (m *Manager) loadURL(id engine.TabID, u string) {
+	if m.Blank(id) && !m.unasked {
+		defer func() {
+			for _, f := range m.onFilled {
+				f(id)
+			}
+		}()
+	}
 	if t := m.tabs[id]; t != nil {
 		t.blank = false
 		t.typed = 0
@@ -350,6 +368,10 @@ func (m *Manager) OnTitleChanged(f func(Tab)) { m.onTitle = append(m.onTitle, f)
 
 // OnListChanged subscribes to a tab opening or closing, or a window's active tab changing.
 func (m *Manager) OnListChanged(f func()) { m.onList = append(m.onList, f) }
+
+// OnFilled subscribes to a load a person asked for starting in a tab that was Blank: a new
+// tab becoming a page's.
+func (m *Manager) OnFilled(f func(id engine.TabID)) { m.onFilled = append(m.onFilled, f) }
 
 // OnClosed subscribes to a tab closing, on its own or with its window.
 func (m *Manager) OnClosed(f func(Tab)) { m.onClosed = append(m.onClosed, f) }
