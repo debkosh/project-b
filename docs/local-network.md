@@ -43,6 +43,16 @@ so the fetch failed with nothing shown.
   question. It drew no other site question until now, and a local network one left undrawn
   would leave the page's fetch waiting for ever.
 
+- An extension's own pages and its worker count as this device, as in Chrome
+  (`DetermineAddressSpaceFromURL` and, for the worker,
+  `ShouldServiceWorkerInheritPolicyContainerFromCreator`,
+  `engine/extensions/browser/content_hooks.cc`), so their requests are never asked about,
+  whichever sites the extension is allowed on. One not allowed on the address is held by the web's
+  cross-site rules instead: it reads nothing unless the server agrees, and a request that needs
+  the server's yes first isn't sent without it. A plain GET does reach the server, though its
+  answer can't be read: Chrome does the same with the same extension (Chrome for Testing,
+  2026-12-26). A script it puts in a site's page is still the page's.
+
 ## Left out
 
 - **The Android OS permission.** We target SDK 34, so Android never refuses the connection
