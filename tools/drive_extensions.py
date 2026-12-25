@@ -603,7 +603,8 @@ def sites_checks():
                 "(async () => { const s = chrome.storage.sync, was = (await s.get('visits')).visits ?? 0; await s.set({ visits: was + 1 });\n"
                 "  const refused = await s.set({ big: 'x'.repeat(9000) }).then(() => '', (e) => e.message);\n"
                 "  return { was, now: (await s.get('visits')).visits, refused }; })().catch((e) => e.message).then((r) => (document.documentElement.dataset.pbSync = JSON.stringify(r)));\n")
-    app = App(new_profile())
+    profile = new_profile()
+    app = App(profile)
     open_extension_settings(app)
     app.cmd("choose", folder)
     settings_click(app, ".pbx-heading .text-button")
@@ -619,11 +620,11 @@ def sites_checks():
     check("chrome.i18n.getAcceptLanguages answers", len(languages) > 0, languages)
     kept = lambda: (app.wait("!!document.documentElement.dataset.pbSync", 20, page=True), json.loads(app.js("document.documentElement.dataset.pbSync", page=True)))[1]
     first = kept()
-    check("chrome.storage.sync keeps what is put in it, and refuses an item over Chrome's 8 KB", isinstance(first, dict) and (first["was"], first["now"]) == (0, 1) and "QUOTA_BYTES_PER_ITEM" in first["refused"], first)
+    check("chrome.storage.sync keeps what is put in it, and refuses an item over Chrome's 8 KB", isinstance(first, dict) and (first["was"], first["now"]) == (0, 1) and "quota exceeded" in first["refused"], first)
     others = [t for t in told if "its-own" not in t.get("url", "")]
     check("and nothing of a tab on another site but that it is there", bool(others) and not any(t.get("url") or t.get("title") or t.get("favIconUrl") for t in others), others)
     app.close()
-    app = App(app.profile)
+    app = App(profile)
     visit(app, PAGE.replace("127.0.0.1", "localhost") + "plain?again")
     again = kept()
     check("and has it after a restart", isinstance(again, dict) and again["was"] >= 1, again)
