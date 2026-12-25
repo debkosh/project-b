@@ -3244,3 +3244,18 @@ the item's partition list before and after the update.
 - **Seam:** Go and engine: a list of what the engine can do, kept apart from the engine.
 - **Fix:** PDFs are off the list, so Open hands one to the system's app, as any document.
 - **Guard:** drive_android.py downloads: Open on a PDF goes to another app, with no second copy.
+
+## A folder uploaded on Android lost its names and its order, 2026-12-25
+
+- **Seen:** on Android 14, in both Mobile layouts and in 0.3.18 too, a page that takes a whole folder
+  got every file's contents, but as its place `primary%3ADownload%2Fphotos%2Fa.jpg` for
+  `photos/a.jpg`. A site that keeps the folder's order has it wrong.
+- **Cause:** a phone's picker hands content addresses, which have no name and no folders in them.
+  Chromium's lister reads both and gives them beside each address; `FileChooser` kept the address
+  alone, and the page was given its last part.
+- **Seam:** engine and adapter: a path is a name on a computer, and only an address on a phone.
+- **Fix:** each file goes to the page with the name and the folders the lister read.
+- **Why it was missed:** the phone's test picked one file, where the picker gives the name, and the
+  folder upload was only ever tried on a Mac.
+- **Guard:** `drive_android.py folder_upload` uploads a folder with one inside it, a space and an
+  accent in the names, and reads each file's place as the page does.

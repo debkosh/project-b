@@ -608,6 +608,8 @@ PUSH_WORKER = ("onpush = (e) => e.waitUntil((async () => { const m = e.data.json
 PAGES["/upload"] = ("<title>Upload</title><input type=file id=f style='position:fixed;inset:0;width:100%;height:100%;opacity:0'><script>"
                     "f.onchange = () => fetch('/said?file=' + encodeURIComponent([...f.files].map(x => x.name + ':' + x.size).join(',')));"
                     "f.oncancel = () => fetch('/said?cancelled');</script>")
+# The same for a whole folder, which says each file's place in it and size.
+PAGES["/upload-folder"] = PAGES["/upload"].replace("type=file", "type=file webkitdirectory").replace("x.name + ", "x.webkitRelativePath + ").replace(".map(", ".sort((a, b) => a.name < b.name ? -1 : 1).map(")
 PAGES["/full"] = ("<title>Full</title><button id=f style='position:fixed;inset:0;width:100%;height:100%;font-size:40px;border:0;background:#2e9d5b;color:#fff'>full</button><script>"
                   "let n = 0;"
                   "const size = () => document.fullscreenElement && fetch('/full-size?' + Math.round(visualViewport.width * devicePixelRatio) + 'x' + Math.round(visualViewport.height * devicePixelRatio) + 'x' + ++n);"
@@ -4056,6 +4058,40 @@ def file_inputs():
     finally:
         adb("shell", "am", "force-stop", PACKAGE)
         clear_data()
+
+
+def folder_upload():
+    """A page that takes a whole folder gets every file in it by its place there, the folder's
+    own name first: a phone's picker hands content addresses, which have no folders in them, and
+    the page got the address's own coded path instead."""
+    folder = os.path.join(OUT, "Drive notes")
+    os.makedirs(os.path.join(folder, "May 2"), exist_ok=True)
+    for name, text in (("a one.txt", "one"), ("May 2/café two.txt", "two two")):
+        with open(os.path.join(folder, name), "w") as f:
+            f.write(text)
+    adb("push", folder, "/sdcard/Download/")
+    try:
+        launch()
+        go(BASE + "/upload-folder")
+        asked("/upload-folder")
+        tap(middle(screen_parts().get("page")))
+        refuse_android_question(picker_shows)
+        check("a page's folder input opens the phone's picker", until(picker_shows) is not None, in_front_now())
+        # It opens on the phone's storage, or where it was last.
+        if until(lambda: system_node(text="Drive notes"), 5) is None:
+            tap(middle(until(lambda: system_node(text="Download"))))
+        tap(middle(until(lambda: system_node(text="Drive notes"))))
+        until(lambda: system_node(text="a one.txt"))
+        # Android 10 says "Allow access to", later ones "Use this folder" and then ask again.
+        tap(middle(until(lambda: system_node(text=lambda t: t.lower().startswith(("use this folder", "allow access to"))))))
+        allow = until(lambda: system_node(text=lambda t: t.lower() == "allow"), 5)
+        if allow is not None:
+            tap(middle(allow))
+        want = "Drive notes/a one.txt:3,Drive notes/May 2/café two.txt:7"
+        check("the page gets each file by its place in the folder", asked("/said?file=" + urllib.parse.quote(want, safe="!'()*")), str([urllib.parse.unquote(s) for s in served]))
+    finally:
+        # A name of this part's own, so nothing else goes with it.
+        adb("shell", "rm", "-r", "'/sdcard/Download/Drive notes'")
 
 
 def file_input_checks():
@@ -8556,7 +8592,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, message_over_question, closing_stays_in_a_workspace, page_camera, question_wait, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, message_over_question, closing_stays_in_a_workspace, page_camera, question_wait, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:

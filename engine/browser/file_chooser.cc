@@ -8,6 +8,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/mime_util.h"
@@ -69,6 +70,14 @@ std::unique_ptr<ui::SelectFileDialog::FileTypeInfo> TypesOf(
     types->include_all_files = true;
   }
   return types;
+}
+
+// One file for the page: where it is, its name, and the folders it is in under the one chosen.
+blink::mojom::FileChooserFileInfoPtr FileOf(const base::FilePath& path,
+                                            std::u16string name,
+                                            std::vector<std::u16string> folders) {
+  return blink::mojom::FileChooserFileInfo::NewNativeFile(
+      blink::mojom::NativeFileInfo::New(path, std::move(name), std::move(folders)));
 }
 
 }  // namespace
@@ -148,11 +157,20 @@ void FileChooser::FileSelected(const ui::SelectedFileInfo& file, int index) {
     lister_->Start();
     return;
   }
-  Answer({file}, base::FilePath());
+  MultiFilesSelected({file});
 }
 
 void FileChooser::MultiFilesSelected(const std::vector<ui::SelectedFileInfo>& files) {
-  Answer(files, base::FilePath());
+  std::vector<blink::mojom::FileChooserFileInfoPtr> chosen;
+  for (const ui::SelectedFileInfo& file : files) {
+    // A phone's picker hands a content address, whose last part is no name: the file's
+    // own name comes with it.
+    std::u16string name = file.display_name.empty()
+                              ? file.local_path.BaseName().AsUTF16Unsafe()
+                              : base::FilePath(file.display_name).AsUTF16Unsafe();
+    chosen.push_back(FileOf(file.local_path, std::move(name), {}));
+  }
+  Answer(std::move(chosen), files.empty() ? base::FilePath() : files[0].local_path.DirName());
 }
 
 void FileChooser::FileSelectionCanceled() {
@@ -160,24 +178,30 @@ void FileChooser::FileSelectionCanceled() {
 }
 
 void FileChooser::OnListFile(const net::DirectoryLister::DirectoryListerData& data) {
-  if (!data.info.IsDirectory()) {
-    listed_.push_back(data.path);
+  if (data.info.IsDirectory()) {
+    return;
   }
+  std::vector<std::u16string> folders;
+#if BUILDFLAG(IS_ANDROID)
+  // A content address has no folders in it either: the page reads a file's place in the
+  // folder from these names, the chosen folder's own first.
+  for (const std::string& name : data.info.subdirs()) {
+    folders.push_back(base::UTF8ToUTF16(name));
+  }
+#endif
+  listed_.push_back(FileOf(data.path, data.info.GetName().AsUTF16Unsafe(), std::move(folders)));
 }
 
 void FileChooser::OnListDone(int error) {
   lister_.reset();
-  std::vector<ui::SelectedFileInfo> files;
-  if (!error) {
-    for (const base::FilePath& path : listed_) {
-      files.emplace_back(path);
-    }
+  if (error) {
+    listed_.clear();
   }
-  Answer(std::move(files), folder_);
+  Answer(std::move(listed_), folder_);
 }
 
-void FileChooser::Answer(std::vector<ui::SelectedFileInfo> files,
-                         const base::FilePath& base_dir) {
+void FileChooser::Answer(std::vector<blink::mojom::FileChooserFileInfoPtr> files,
+                         const base::FilePath& folder) {
   if (files.empty()) {
     listener_->FileSelectionCanceled();
   } else {
@@ -185,21 +209,10 @@ void FileChooser::Answer(std::vector<ui::SelectedFileInfo> files,
     hooks::Args args;
     args.Int(tab_);
     args.Int(static_cast<int64_t>(files.size()));
-    args.Str((mode_ == Mode::kUploadFolder ? base_dir : files[0].local_path.DirName())
-                 .AsUTF8Unsafe());
+    args.Str(folder.AsUTF8Unsafe());
     hooks::Fire(PB_EVENT_FILES_CHOSEN, args);
-    std::vector<blink::mojom::FileChooserFileInfoPtr> chosen;
-    for (const ui::SelectedFileInfo& file : files) {
-      // A phone's picker hands a content address, whose last part is no name: the file's
-      // own name comes with it.
-      std::u16string name = file.display_name.empty()
-                                ? file.local_path.BaseName().AsUTF16Unsafe()
-                                : base::FilePath(file.display_name).AsUTF16Unsafe();
-      chosen.push_back(blink::mojom::FileChooserFileInfo::NewNativeFile(
-          blink::mojom::NativeFileInfo::New(file.local_path, name,
-                                            std::vector<std::u16string>())));
-    }
-    listener_->FileSelected(std::move(chosen), base_dir, mode_);
+    listener_->FileSelected(std::move(files),
+                            mode_ == Mode::kUploadFolder ? folder : base::FilePath(), mode_);
   }
   listener_.reset();
   Release();
