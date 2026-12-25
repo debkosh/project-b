@@ -2524,6 +2524,20 @@ def voiceover_checks():
                 check(f"{shell}: VoiceOver says what a page's {kind} says, with its button", heard, lines)
                 js("[...document.querySelectorAll('[role=alertdialog] button')].pop().click()")
                 until(lambda: js("!document.querySelector('[role=alertdialog]')"), bool, 10)
+            # A page asks before it is left only once a person has pressed in it. Stay has the
+            # keyboard there, so Stay is what the words are said with.
+            ask("evaltab", tab, "window.onbeforeunload=(e)=>e.preventDefault();1")
+            win = window_or_stop(f"{shell}: the window with a page to leave")
+            desk.click(win[0] + win[2] / 2, win[1] + win[3] / 2)
+            time.sleep(1)
+            desk.key("cmd+w")
+            asked = until(lambda: js("document.querySelector('[role=alertdialog]')?.getAttribute('aria-label')==='Leave site?'"), bool, 10)
+            heard, lines = caption(f"voiceover-{shell}-leave", "Stay.*Changes you made")
+            check(f"{shell}: VoiceOver says what Leave site? says, with Stay", asked and heard, lines)
+            js("[...document.querySelectorAll('[role=alertdialog] button')].find((b)=>b.textContent.trim()==='Stay')?.click()")
+            until(lambda: js("!document.querySelector('[role=alertdialog]')"), bool, 10)
+            # Or the quit would ask too.
+            ask("evaltab", tab, "window.onbeforeunload=null;1")
             voiceover(False)
             after = until(mode, lambda m: "kScreenReader" not in m, 10)
             check(f"{shell}: Chromium drops a screen reader's needs once VoiceOver is off", "kScreenReader" not in after, after)
