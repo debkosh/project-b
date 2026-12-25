@@ -248,7 +248,8 @@ func TestPutTabToSleepAsksOnlyWhenSomethingIsLost(t *testing.T) {
 	r.e.Fire(1, 1, "awake", "typed")
 	r.shell(`{"t":"sleepTab","id":1}`)
 	q := r.leaving(t)
-	if title := q["title"].(string); !strings.HasSuffix(title, " to sleep? What you typed there will be lost.") || q["stay"] != "Keep Awake" || q["leave"] != "Put to Sleep" {
+	line := q["lists"].([]any)[0].(map[string]any)["line"]
+	if title := q["title"].(string); !strings.HasSuffix(title, " to sleep?") || line != "What you typed there will be lost." || q["stay"] != "Cancel" || q["leave"] != "Put to sleep" {
 		t.Fatalf("question %v", q)
 	}
 	r.shell(fmt.Sprintf(`{"t":"answerLeaving","id":%v,"leave":false}`, q["id"]))
@@ -311,7 +312,7 @@ func TestTheTaskManager(t *testing.T) {
 	}
 	rows := u["rows"].([]any)
 	first := rows[0].(map[string]any)["tabs"].([]any)[0].(map[string]any)
-	if first["id"] != 3.0 || first["note"] != "Stays awake: something typed in it" || first["sleeps"] != true || first["site"] != "b.test" {
+	if first["id"] != 3.0 || first["note"] != "You typed something there, so it stays awake" || first["sleeps"] != true || first["site"] != "b.test" {
 		t.Fatalf("first %v", first)
 	}
 	// Tab 1 sleeps, but what was read still has its process: its row shows it once.

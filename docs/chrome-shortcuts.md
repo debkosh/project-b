@@ -487,7 +487,7 @@ Platform-only keys are marked (W) Windows-only, (L) Linux-only.
 | dev.inspect | Inspect Elements | IDC_DEV_TOOLS_INSPECT | Cmd+Opt+C, Cmd+Shift+C | Ctrl+Shift+C | Ctrl+Shift+C | no | yes | content API: DevToolsAgentHost (inspect mode) |
 | dev.console | JavaScript Console | IDC_DEV_TOOLS_CONSOLE | Cmd+Opt+J | Ctrl+Shift+J | Ctrl+Shift+J | no | yes | content API: DevToolsAgentHost (console panel) |
 | dev.appleEventsJs | Allow JavaScript from Apple Events | IDC_TOGGLE_JAVASCRIPT_APPLE_EVENTS | none | n/a | n/a | no | yes | feature we don't have: AppleScript support |
-| dev.taskManager | Task Manager | IDC_TASK_MANAGER_MAIN_MENU / _APP_MENU / _SHORTCUT | none | Shift+Esc | Shift+Esc | no | yes | feature we don't have: task manager |
+| dev.taskManager | Task Manager | IDC_TASK_MANAGER_MAIN_MENU / _APP_MENU / _SHORTCUT | none | Shift+Esc | Shift+Esc | no | yes | works from the menu, `tasks.show`; Shift+Esc on Linux to come ([sleeping-tabs.md](sleeping-tabs.md)) |
 | dev.performance | Performance | IDC_PERFORMANCE | n/a | menu | menu | no | no | feature we don't have: performance settings (memory saver) |
 | dev.profiling | Profiling enabled | IDC_PROFILING_ENABLED | n/a | menu | menu | no | no | feature we don't have: profiling build support |
 | dev.chromeLabs | Chrome Labs… | IDC_SHOW_CHROME_LABS | n/a | menu | menu | no | no | feature we don't have: Chrome Labs |

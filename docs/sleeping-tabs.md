@@ -1,13 +1,36 @@
 # Sleeping tabs and the task manager
 
-A draft, 2026-12-23. Nothing in the app yet; a spike of the engine's part works on the Mac,
-and its memory is still to be measured. The
-owner has chosen the look.
+A first version, for the Mac and Linux, written 2026-12-25 ([below](#the-first-version)).
+The owner has chosen the look.
 
 His words, 2026-12-23: "i want us to close the gaps in ... sleeping tabs with a clean task
 manager to show how much meory we are using".
 
-## What we have
+## The first version
+
+Agreed with the orchestrator, 2026-12-25: good enough to use, not every measurement.
+
+- **Anything we can't tell keeps a tab awake.** Lost work is the one thing to be strict about: a
+  page that may have typed text, sound, a call or a download stays awake, and so does one the
+  engine doesn't know (`unknown`).
+- **Standard and Curve** draw a sleeping tab and have Put Tab to Sleep. In the other layouts tabs
+  sleep and wake too, and show it later.
+- **Later:** phones; Shift+Esc on Linux; extensions' `tabs.discard` and `discarded`; what a tab
+  freed, so its tip says "Sleeping" alone; and "Counted as Activity Monitor does", until measured.
+
+Seen in the real app on a Mac, 2026-12-25, by `tools/check_sleeping_tabs.py`: a page holding 80 MB
+gave it back and its process ended; shown again it was where it was scrolled to, its box still
+ticked. Text typed in a page or in a frame, sound, a call and a download each kept their tab awake.
+Not tried yet: the two hours passing by themselves (core's tests move the clock), and Linux.
+
+Where it is: the clock and rules in `core/sleep`, what the app adds to them in
+`core/app/sleeping.go`, the rows in `core/memory`, the page's half in `core/app/tasks.go`, the
+engine's in `engine/browser/tab_sleep.cc`, the page in `shell/src/apps/tasks`, and what a shell
+draws in `shell/src/sdk/sleep.js`.
+
+## What we had before
+
+From the design, 2026-12-23.
 
 - **Tabs that wait.** A restored tab behind the active one starts with no page and loads when
   it is first shown (`waiting` in `core/tabs`). It keeps its address and title, not its back
@@ -152,8 +175,8 @@ embedded content and Linux's line under the total came after, and are ux's calls
 ![Three looks for a sleeping tab](screenshots/sleeping-tabs/tab-looks.png)
 ![Two layouts for the task manager](screenshots/sleeping-tabs/task-manager-layouts.png)
 
-- **A sleeping tab:** its icon goes grey, at 45% in light and 65% in dark, and its title keeps its
-  ink. A restored tab not loaded yet looks the same. A pinned tab keeps its full icon always.
+- **A sleeping tab:** its icon goes grey, at 45% in light; in dark at 80% with half its contrast, so that a
+  dark icon still shows (ux, 2026-12-25). Its title keeps its ink. A restored tab not loaded yet looks the same. A pinned tab keeps its full icon always.
   Minimal, which has no icons, shows its loading square hollow, and Terminal's pane square gets a
   dotted outline. The tab's accessible name adds "sleeping".
 - **Resting on it:** its title, its site, then "Sleeping. Freed 224 MB", or "Sleeping" alone.
