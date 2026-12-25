@@ -3,7 +3,8 @@
 // nothing, starts the half second again and shows no button pressed; one held until after it
 // does nothing either; the first press after it answers. The next request, drawn in the same
 // place at once, has a half second of its own. Enter too early does nothing, is said once the
-// time is up, and Enter again answers. Escape works at once.
+// time is up, and Enter again answers. Escape works at once. One that lay under a page's message
+// waits anew once the message closes.
 // Run: node shell/e2e/question-wait.cjs [shell ...]
 
 const { chromium } = require('playwright');
@@ -127,6 +128,47 @@ async function inShell(browser, id) {
   const waited = await waits(q);
   await page.keyboard.press('Escape');
   check(`${id}: Escape dismisses it at once`, waited && (await until(async () => (await q.count()) === 0 && (await answers()).length === n + 1, 2000)), JSON.stringify(await answers()));
+
+  // 5. Under a page's message, its time long up: it starts again as the message closes.
+  host = await visit();
+  n = (await answers()).length;
+  await fire('permission', 'camera', { tab });
+  q = question(host, 'use your camera');
+  await q.waitFor();
+  [x, y] = await middle(button(q, 'Allow this time'));
+  await ready(q);
+  await fire('confirm', 'Go on?', { tab });
+  const message = ui.getByRole('alertdialog');
+  await message.waitFor();
+  await page.waitForTimeout(700);
+  check(`${id}: under a page's message, a question's time runs out`, !(await waits(q)));
+  await message.getByRole('button', { name: 'OK', exact: true }).click();
+  await until(async () => (await message.count()) === 0);
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(100);
+  check(`${id}: once that is answered it waits anew, and a quick press does nothing`, (await waits(q)) && (await still(q, n)), JSON.stringify(await answers()));
+  await ready(q);
+  await page.mouse.click(x, y);
+  check(`${id}: and a calm one answers it`, await until(async () => JSON.stringify((await answers())[n]) === '[1]'), JSON.stringify(await answers()));
+
+  // 6. A panel beside a question that a press outside it closes, as Standard's downloads that
+  // peeked: the press that closes it answers too, as nothing lay over the question.
+  if (id === 'pbshell') {
+    host = await visit();
+    n = (await answers()).length;
+    await fire('permission', 'camera', { tab });
+    q = question(host, 'use your camera');
+    await q.waitFor();
+    [x, y] = await middle(button(q, 'Allow this time'));
+    await fire('download', 'https://files.test/report.pdf', { tab });
+    const list = ui.getByRole('dialog', { name: 'Downloads' });
+    await list.waitFor();
+    await ready(q);
+    check(`${id}: a panel is open beside a question that is ready`, (await list.isVisible()) && !(await waits(q)));
+    await page.mouse.click(x, y);
+    check(`${id}: a press on a question that also closes the panel beside it answers it`, await until(async () => JSON.stringify((await answers())[n]) === '[1]', 2000), JSON.stringify(await answers()));
+    check(`${id}: and the panel is closed`, await until(async () => (await list.count()) === 0));
+  }
   check(`${id}: no error in the console`, w.errors.length === 0, JSON.stringify(w.errors));
   await w.page.context().close();
   await lib.stop();

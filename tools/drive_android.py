@@ -3324,6 +3324,64 @@ def question_redrawn():
         adb("shell", "pm", "revoke", PACKAGE, "android.permission.CAMERA")
 
 
+def question_wait_again():
+    """A question that waited under a page's message starts its half second again as the message
+    closes, in both Mobile shells: a tap where Allow this time comes to be, from a double tap's gap
+    after the tap that answered the message, answers nothing, and a calm one does. A site can
+    have both up at once, and its question's half second had long gone under the message."""
+    adb("shell", "pm", "grant", PACKAGE, "android.permission.CAMERA")
+    adb("shell", "cmd", "appops", "set", "--uid", PACKAGE, "CAMERA", "foreground")
+    for shell in ("mwshell", "mkshell"):
+        use_shell(shell)
+        try:
+            def both(tag):
+                """Both up, for longer than the half second. Where the message's OK is."""
+                # Allowed this time lasts while the app runs: each starts it anew.
+                launch()
+                go(BASE + "/both?" + tag)
+                asked("/both?" + tag)
+                served.clear()
+                tap(middle(screen_parts()["page"]))
+                ok = middle(see("shell", text="OK"))
+                time.sleep(2)
+                return ok
+
+            place = None
+            gone, slow, calm = [], [], []
+            for n, gap in enumerate((None, 0, 0.05, 0.1, 0.15, 0.2, 0.25)):
+                tag = "again%d-%s" % (n, shell)
+                ok = both(tag)
+                one = "input tap %d %d; date +%%s%%N; "
+                if place is None:
+                    tap(ok)
+                else:
+                    a, b = adb("shell", one % ok + "sleep %s; " % gap + one % place).split()
+                    apart = (int(b) - int(a)) // 1000000
+                    time.sleep(1.5)
+                    answered = [p for p in served if p.startswith("/said?camera=")] or named("shell", "Allow this time") is None
+                    if apart > 500:
+                        slow.append((apart, bool(answered)))
+                    elif answered:
+                        gone.append((gap, apart, served[:]))
+                        shot("55-question-again-%s-%d" % (shell, n))
+                if not asked("/said?both=" + tag + "-true"):
+                    calm.append((n, "the message", served[:]))
+                allow = see_named("shell", "Allow this time") if place is None or not gone else None
+                if allow is not None:
+                    place = middle(allow)
+                    time.sleep(1)
+                    tap(place)
+                    if not asked("/said?camera=" + tag + "-ok", 8):
+                        calm.append((n, "the question", served[:]))
+            judged = 6 - len(slow)
+            check("%s: %d taps where the question's answer is, half a second at most after the message over it is answered, leave it unanswered" % (shell, judged),
+                  not gone and judged >= 4, "answered %s; too slow to be one, in ms, and whether it answered: %s" % (gone, slow))
+            check(shell + ": a calm tap answers the message, and then the question, every time", not calm, calm)
+        finally:
+            use_shell("")
+    adb("shell", "pm", "revoke", PACKAGE, "android.permission.CAMERA")
+
+
 def native_site_questions():
     """What a site can ask a person for, in the native Mobile shell, which drew none of it once
     and left the page waiting (docs/fragility.md, "The native layout never asked"): the camera,
@@ -8610,7 +8668,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, message_over_question, closing_stays_in_a_workspace, page_camera, question_wait, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, message_over_question, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:

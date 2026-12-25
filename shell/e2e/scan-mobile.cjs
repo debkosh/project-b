@@ -71,6 +71,8 @@ const CODES = {
   await until(async () => (await card.count()) === 0);
 
   const sheet = (name) => w.ui.getByRole('dialog', { name });
+  // A step takes a press once its first half second is over.
+  const calm = (s) => until(async () => (await s.count()) === 0 || !(await s.evaluate((el) => el.hasAttribute('data-waiting'))));
   const words = async (s) => (await s.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
   const answered = async (action) => ((await regions()).passkeyAnswers || []).filter((a) => a.action === action);
   const scan = async (code) => {
@@ -101,11 +103,12 @@ const CODES = {
   const account = own.getByRole('button', { name: /^Asha Rao/ });
   check('the row is 56px high, inside the window', (await account.boundingBox()).height >= 56 && (await account.boundingBox()).x >= 16);
   await shot('sign-in');
+  await calm(own);
   await account.tap(); // does: answerPasskey
   const used = sheet('Passkey used');
   check('a press on it signs, and the sheet says so, with Done', await until(() => used.isVisible()) && (await words(used)) === 'Passkey used Finish on your computer. Done' && (await answered('signed')).length === 1, await words(used));
   await shot('used');
-  await w.page.waitForTimeout(400);
+  await calm(used);
   await used.getByRole('button', { name: 'Done' }).tap();
   check('it stays until Done', await until(async () => (await used.count()) === 0));
 
@@ -114,11 +117,18 @@ const CODES = {
   await until(() => connecting.isVisible());
   await lib.fire('computer', 'create site=shop.example user=work');
   const save = sheet('Create a passkey');
+  await save.waitFor();
+  const at = await save.getByRole('button', { name: 'Save' }).boundingBox();
+  await w.page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+  await w.page.waitForTimeout(100);
+  check('a press on a step in its first half second does nothing', (await save.isVisible()) && (await save.evaluate((el) => el.hasAttribute('data-waiting'))));
   check('a computer that makes a passkey: Save or Cancel, with the site in bold', await until(() => save.isVisible()) && (await words(save)) === 'Create a passkey Save a passkey for shop.example in Project B? Cancel Save' && (await save.locator('p b').innerText()) === 'shop.example', await words(save));
   await shot('save');
+  await calm(save);
   await save.getByRole('button', { name: 'Save' }).tap();
   const saved = sheet('Passkey saved');
   check('Save keeps it, and the sheet says so', await until(() => saved.isVisible()) && (await words(saved)) === 'Passkey saved Finish on your computer. Done', await words(saved));
+  await calm(saved);
   await saved.getByRole('button', { name: 'Done' }).tap();
   await until(async () => (await saved.count()) === 0);
 
@@ -130,8 +140,10 @@ const CODES = {
     await lib.fire('computer', `create site=${long} user=${user}`);
     await until(() => save.isVisible());
     if (user === 'asha') await shot('save-long');
+    await calm(save);
     await save.getByRole('button', { name: 'Save' }).tap();
     await until(() => saved.isVisible());
+    await calm(saved);
     await saved.getByRole('button', { name: 'Done' }).tap();
     await until(async () => (await saved.count()) === 0);
   }
@@ -142,10 +154,11 @@ const CODES = {
   await until(() => many.isVisible());
   await settle(w.page);
   await w.page.waitForTimeout(300);
-  const fits = await many.evaluate((e) => [e, ...e.querySelectorAll('*')].every((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5; }));
+  const fits = await many.evaluate((e) => [e, ...e.querySelectorAll('*:not(span[aria-live])')].every((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5; }));
   const last = await many.getByRole('button', { name: 'Cancel' }).boundingBox();
   check('a long site and four accounts fit, with Cancel on the screen', fits && (await many.locator('button').count()) === 5 && last.y + last.height <= 860, JSON.stringify({ fits, last, buttons: await many.locator('button').count() }));
   await shot('sign-in-many');
+  await calm(many);
   await many.getByRole('button', { name: 'Cancel' }).tap();
   await until(async () => (await many.count()) === 0);
 
@@ -162,6 +175,7 @@ const CODES = {
     const s = sheet(title);
     check(`${does.split(' ')[0]}: ${title}`, await until(() => s.isVisible()) && (await words(s)) === `${title} ${rest}`, await words(s));
     await shot(does.split(' ')[0]);
+    await calm(s);
     await s.getByRole('button', { name: 'Close' }).tap();
     check('and Close takes it away', await until(async () => (await s.count()) === 0));
   }
@@ -175,6 +189,7 @@ const CODES = {
   const refused = sheet('Project B can\'t use Bluetooth');
   check('Bluetooth refused: why, and the way to Android\'s settings', await until(() => refused.isVisible()) && (await words(refused)) === 'Project B can\'t use Bluetooth Your computer finds your phone over Bluetooth. Allow Nearby devices for Project B in Android\'s settings. Close Open settings', await words(refused));
   await shot('bluetooth');
+  await calm(refused);
   await refused.getByRole('button', { name: 'Close' }).tap();
   await until(async () => (await refused.count()) === 0);
   await lib.fire('bluetooth', 'none');
@@ -182,6 +197,7 @@ const CODES = {
   const none = sheet('This phone has no Bluetooth');
   check('a phone with no Bluetooth says so, with Close alone', await until(() => none.isVisible()) && (await words(none)) === 'This phone has no Bluetooth Your computer needs it to find your phone. On your computer, sign in another way. Close', await words(none));
   await shot('bluetooth-none');
+  await calm(none);
   await none.getByRole('button', { name: 'Close' }).tap();
   await until(async () => (await none.count()) === 0);
   await lib.fire('bluetooth', 'on');

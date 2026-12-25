@@ -9,7 +9,8 @@ import android.view.View
  * The first half second of a question, in which its answers take no press: the page chooses
  * when it asks, so a tap meant for the page could land on Allow. The web shells' is
  * sdk/question.js, and this is the same: it runs from when the question has come to rest and
- * starts again as the window comes back to the front. A finger or a mouse that comes too early
+ * starts again as the window comes back to the front, and as anything over the window closes,
+ * which the question may have lain under. A finger or a mouse that comes too early
  * does nothing, not even on the way up, and starts it again. Enter, Space and a screen
  * reader's press that come too early do nothing but leave it running, and a screen reader is
  * told once it is over. A key held down since before the question presses nothing. Back is
@@ -26,6 +27,8 @@ class Wait(private val root: View, private val voice: () -> View) {
     private var keyDown = false
     private var missed = false
     private var told = false
+
+    init { all.add(this) }
 
     private val waiting get() = SystemClock.uptimeMillis() < until
 
@@ -83,6 +86,17 @@ class Wait(private val root: View, private val voice: () -> View) {
 
     companion object {
         private const val MS = 500L
+        // Every one whose question is still there: a question holds its own.
+        private val all = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Wait, Boolean>())
+
+        /** Something over a window has closed (Over). */
+        fun again() = all.forEach {
+            // It is asked anew, so "Too soon" is said again.
+            if (it.told) it.missed = false
+            it.told = false
+            it.start()
+        }
+
         private val PRESSES = setOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_SPACE)
     }
 }
