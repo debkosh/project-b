@@ -176,7 +176,7 @@ gives the page the same two.
 | `extensions` | `extensions`: the buttons, the open popup and the prompt | While the Extensions flag is on: an extension changed, or the active tab did |
 | `profileData` | `profileData`: what this shell saved for the profile | A shell in any window of the profile saved it |
 | `prefs` | `prefs`: every one of Go's prefs by its name in the file (`frameColor`, `theme`, `tabLayout`, `shell`, `addressBarPosition`); the snapshot carries it too | Any pref changed, after the message of its own (`windowColor`, `theme`, ...) |
-| `background` | `id`, the ask's; `src`: the picture as a `data:` address, `""` for Plain | The answer to `background`, to the shell that asked |
+| `background` | `id`, the ask's; `src`: the picture as a `data:` address, `""` for Plain; `layer`, for the one behind the bars: how much of `--frame` lies over it, 0 to 1 | The answer to `background`, to the shell that asked |
 | `backgroundChoices` | `id`; `scenes`: each `{id, name, sky, moves, thumb, parts}`, a part `{label, own, shown}`; `sets`: each `{colours, strong, shown}`; `saving`, whether the device saves its battery, when nothing moves | The answer to `backgroundChoices` |
 | `backgroundMoves` | `id`; `seconds`; `moves`: each `{src, wide, high, stay, frames}`, a frame `[at, x, y, turn, flap, opacity]` | The answer to `backgroundMoves`: what moves over the picture for so many seconds, in the pixels of the size asked for. `at` is 0 to 1 of the play; one with `stay` rests where it stops. None while Movement is off |
 | `chooseBackground` | | Settings asks for the Background panel over the new tab it has just opened |
@@ -336,7 +336,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `profileData` | `data`: any JSON | Replaces what this shell keeps for the whole profile, on disk |
 | `relaunch`, `dismissCrash` | | The update bubble's and the crash notice's buttons |
 | `setPref` | `name`: a pref's name in `prefs`; `value` | Sets one of Go's prefs through its own setter, so with the same checks as the settings page's writes: a value it refuses, or a name that isn't a pref, changes nothing. Every window hears it |
-| `background` | `id`, `w`, `h`, `dark`; optional `show`, `choice` | Asks for the picture behind the new tab, `w` × `h` device pixels ([wallpapers.md](wallpapers.md)). `choice` is one to try before it is kept, in the pref's form; `show`, `sun`, `moon` or `phase`, has that one up whatever the time |
+| `background` | `id`, `w`, `h`, `dark`; optional `show`, `choice`, `behind` | Asks for the picture behind the new tab, `w` × `h` device pixels ([wallpapers.md](wallpapers.md)). `choice` is one to try before it is kept, in the pref's form; `show`, `sun`, `moon` or `phase`, has that one up whatever the time. `behind`, the device pixels in a point, asks for the one behind the bars |
 | `backgroundChoices` | `id`, `w`, `h`, `dark`, `round`; optional `choice` | Asks what the panel offers, its thumbnails `w` × `h`, its sets the `round`th six |
 | `backgroundMoves` | `id`, `w`, `h`, `dark`, `show`, `from`; optional `choice` | Asks what moves over that picture, `from` how many seconds the scene has moved before |
 | `setTabLayout` | `text`: `vertical` or `horizontal` | Sets the tab position pref, which only the standard shell reads |
@@ -777,7 +777,8 @@ active tab into view.
    `state.tabs` and the basic controls with their names; mark what is the shell's
    with `shell`, the top bar with `drag` (its gaps move the window, its controls stay the
    shell's), and each place a page shows with `page`. Ask for a band with `setFrame` if
-   the shell wants one.
+   the shell wants one. A bar in the frame's colour has the class `ui-behind`, so the scene shows behind it
+   when the person asks for that ([wallpapers.md](wallpapers.md#behind-the-bars)).
 4. Run it on the mock (below) and make the check pass.
 
 The shell to read first is Minimal, `shell/src/apps/shell/mnshell/`, the smallest, in
