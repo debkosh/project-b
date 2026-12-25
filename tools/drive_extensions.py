@@ -875,6 +875,130 @@ document.hasFocus() ? run() : addEventListener('focus', run, { once: true });
         app.close()
 
 
+def page_dialogs_checks():
+    """alert, confirm, prompt and the question before a page is left, from an extension's popup and
+    from its offscreen page, where nothing is shown and each is answered at once: alert returns,
+    confirm and prompt hear Cancel, and the page is left. The first of any of them ended the app
+    (docs/fragility.md), so each has a start of its own. From its options page, a tab, the question
+    shows as any page's does."""
+    def make(name, popup="", offscreen=""):
+        """An extension whose popup runs popup, and whose background opens a page that runs offscreen."""
+        folder = tempfile.mkdtemp(prefix="pb-dialogs-")
+        files = {
+            "manifest.json": json.dumps({"manifest_version": 3, "name": name, "version": "1.0", "permissions": ["offscreen"], "action": {"default_popup": "popup.html"},
+                                         "background": {"service_worker": "background.js"}, "options_ui": {"page": "options.html", "open_in_tab": True}}),
+            "background.js": "chrome.runtime.onMessage.addListener((m) => { if (m === 'open') chrome.offscreen.createDocument({ url: 'offscreen.html', reasons: ['DOM_PARSER'], justification: 'a test' }); });\n",
+            "popup.html": "<!doctype html><title>Popup</title><body style='width:260px;height:120px'><button id=go>Go</button><script src=popup.js></script>",
+            "popup.js": "const said = (v) => (document.body.dataset.said = JSON.stringify(v));\n" + popup,
+            "offscreen.html": "<!doctype html><script src=offscreen.js></script>",
+            "offscreen.js": offscreen,
+            "options.html": "<!doctype html><title>Options</title><script src=options.js></script>",
+            "options.js": "document.title = 'said ' + confirm('Reset the options?');\n",
+        }
+        for file, text in files.items():
+            with open(os.path.join(folder, file), "w") as f:
+                f.write(text)
+        return folder
+
+    def in_popup(app, expr):
+        """What expr is in the popup, or None while there is none, as between two pages of it."""
+        said = app.cmd("evalpopup", expr)
+        return None if not said or said.startswith("ERR") else json.loads(said)
+
+    def answered(app, seconds=20):
+        """What the popup says it heard, or None if it says nothing."""
+        deadline = time.time() + seconds
+        while time.time() < deadline:
+            said = in_popup(app, "document.body?.dataset.said||''")
+            if said:
+                return json.loads(said)
+            time.sleep(0.2)
+        return None
+
+    def closed(app, seconds=10):
+        deadline = time.time() + seconds
+        while popup_box(app)[2] != 0 and time.time() < deadline:
+            time.sleep(0.1)
+        return popup_box(app)[2] == 0
+
+    def press_go(app, box):
+        x, y = in_popup(app, "(()=>{const r=document.getElementById('go').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()")
+        app.cmd("click", box[0] + x, box[1] + y)
+
+    def hears(app, box):
+        return answered(app)
+
+    def leaves(app, box):
+        press_go(app, box)
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            if in_popup(app, "location.search") == "?left":
+                return in_popup(app, "localStorage.getItem('asked')")
+            time.sleep(0.2)
+        return "it stayed"
+
+    def closes(app, box):
+        press_go(app, box)
+        return closed(app)
+
+    def loops(app, box):
+        """The app answers while the popup asks without a pause, and closes it with a question open."""
+        press_go(app, box)
+        time.sleep(0.5)
+        started = time.time()
+        click(app, ".pbx-action")
+        gone = closed(app)
+        took = time.time() - started
+        time.sleep(4)  # Past the end of the popup's loop, had it stayed.
+        return gone and took < 2 and app.js("1+1") == 2
+
+    def in_a_tab(app, box):
+        app.wait("!!document.querySelector('[role=alertdialog]')", 20)
+        words = app.js("document.querySelector('[role=alertdialog]').innerText")
+        app.wait("!document.querySelector('[role=alertdialog][data-waiting]')", 5)
+        click(app, "[role=alertdialog] .primary")
+        app.wait("document.title.startsWith('said')", 10, page=True)
+        return ["Reset the options?" in words, app.js("document.title", page=True)]
+
+    asks = "addEventListener('beforeunload', (e) => { localStorage.setItem('asked', 'asked'); e.preventDefault(); });\n"
+    go = "document.getElementById('go').onclick = () => { %s };\n"
+    opens = "chrome.runtime.onMessage.addListener((m) => { if ('said' in m) said(m.said); });\nchrome.runtime.sendMessage('open');\n"
+    tells = "chrome.runtime.sendMessage({ said: [%s] });\n"
+    kinds = (
+        ("alert in a popup returns", make("Asks", "alert('Hello'); said(['returned']);\n"), hears, ["returned"]),
+        ("confirm in a popup hears Cancel", make("Asks", "said([confirm('Sure?')]);\n"), hears, [False]),
+        ("prompt in a popup hears Cancel", make("Asks", "said([prompt('Name?', 'Ada')]);\n"), hears, [None]),
+        ("a popup that asks before it is left is left", make("Asks", asks + go % "location.href = 'popup.html?left'"), leaves, "asked"),
+        ("a popup that asks before it is left closes itself", make("Asks", asks + go % "window.close()"), closes, True),
+        ("a popup that asks a hundred times hears a hundred answers", make("Asks", "let no = 0; for (let i = 0; i < 100; i++) no += confirm('Sure?') ? 0 : 1;\nsaid([no]);\n"), hears, [100]),
+        ("a popup that asks without a pause leaves the app free, and closes by its button", make("Asks", go % "const end = Date.now() + 4000; while (Date.now() < end) confirm('Sure?')"), loops, True),
+        ("alert in an offscreen page returns", make("Asks", opens, "alert('Hello');\n" + tells % "'returned'"), hears, ["returned"]),
+        ("confirm in an offscreen page hears Cancel", make("Asks", opens, tells % "confirm('Sure?')"), hears, [False]),
+        ("prompt in an offscreen page hears Cancel", make("Asks", opens, tells % "prompt('Name?', 'Ada')"), hears, [None]),
+        ("confirm in an options page shows, and hears OK", make("Asks", "chrome.runtime.openOptionsPage();\n"), in_a_tab, [True, "said true"]),
+    )
+    for name, folder, ask, want in kinds:
+        app = App(new_profile())
+        try:
+            open_extension_settings(app)
+            app.cmd("choose", folder)
+            settings_click(app, ".pbx-heading .text-button")
+            settings_wait(app, f"({INSTALLED}).includes('Asks')", 30)
+            close_settings(app)
+            pin(app, "Asks", True)
+            visit(app, PAGE + "plain")
+            got = ask(app, open_popup(app))
+            check(name, got == want and app.proc.poll() is None, got)
+        except (*drive_first_app.STOPS, ValueError) as e:
+            time.sleep(1)  # An app that ends does so a moment after it stops answering.
+            check(name, False, f"the app ended, exit {app.proc.poll()}" if app.proc.poll() is not None else f"{type(e).__name__}: {e}")
+            app.proc.kill()
+            app.proc.wait()
+            App.running.remove(app)
+            continue
+        app.close()
+
+
 def every_function_checks():
     """An extension with every permission calls every chrome.* function and listens to every event
     (tools/extension-sweep). //extensions takes services and prefs of its embedder for granted,
@@ -1367,7 +1491,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, workspace_checks, sites_checks, clipboard_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, workspace_checks, sites_checks, clipboard_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         parts = [p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])]
         app = App(new_profile())
         official = app.cmd("official") == "1"
