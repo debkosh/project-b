@@ -7473,7 +7473,8 @@ def paste_in_a_page():
     long_press(middle(see("page", text="Words to copy")))
     tap(middle(see_named("shell", "Copy link text")))
     until(lambda: named("shell", "Copy link text") is None, 5)
-    field = lambda: middle(see_named("page", "Paste field"))
+    # By its kind: Android 10 gives a web field no name.
+    field = lambda: middle(see("page", kind=FIELD))
     pasted = lambda before: until(lambda: "/pasted-text?Words%20to%20copy" in served[before:], 10) is not None
     for wait, how in ((0, "the bar over a held field"), (7, "the same bar, open for 7 seconds")):
         before = len(served)
@@ -7503,8 +7504,8 @@ def paste_in_a_page():
         tap(middle(offer))
         # A keyboard may put its words in as typed text, with no paste for the page to hear of.
         check("the copied words the keyboard offers go in the page",
-              until(lambda: (see_named("page", "Paste field").get("text") or "").count("Words to copy") >= 4, 10) is not None,
-              repr(see_named("page", "Paste field").get("text")))
+              until(lambda: (see("page", kind=FIELD).get("text") or "").count("Words to copy") >= 4, 10) is not None,
+              repr(see("page", kind=FIELD).get("text")))
     key(4)  # The keyboard.
     before = len(served)
     tap(middle(see("page", text="Read it")))
