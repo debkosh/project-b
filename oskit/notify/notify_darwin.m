@@ -30,7 +30,7 @@ static NSString* String(const char* s) {
   return [NSString stringWithUTF8String:s] ?: @"";
 }
 
-// The category of a note's buttons, by their ids, so notes with the same buttons share one.
+// The category of a note's buttons, by their ids and words, so notes with the same buttons share one.
 static NSString* const kCategoryPrefix = @"oskit.";
 
 // Shows notes while the app is in front too, and takes their clicks.
@@ -53,10 +53,8 @@ static NSString* const kCategoryPrefix = @"oskit.";
   NSString* identifier = response.notification.request.identifier;
   NSString* action = response.actionIdentifier;
   if ([action isEqualToString:UNNotificationDismissActionIdentifier]) {
-    completionHandler();
-    return;
-  }
-  if ([action isEqualToString:UNNotificationDefaultActionIdentifier]) {
+    action = @"closed";  // Closed: only a note that Closes has a category that tells it.
+  } else if ([action isEqualToString:UNNotificationDefaultActionIdentifier]) {
     action = @"";
   }
   dispatch_async(dispatch_get_main_queue(), ^{
@@ -86,20 +84,28 @@ void oskit_notify_listen(void) {
   });
 }
 
-// Adds category to the centre's own, keeping every other, then runs then.
+// Adds category to the centre's own, keeping every other, then runs then. Two notes at once each
+// add theirs to what the centre had, so ours are kept here and set together.
 static void AddCategory(UNUserNotificationCenter* center,
                         UNNotificationCategory* category,
                         dispatch_block_t then) {
+  static NSMutableDictionary<NSString*, UNNotificationCategory*>* ours;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    ours = [NSMutableDictionary dictionary];
+  });
   [center getNotificationCategoriesWithCompletionHandler:^(NSSet<UNNotificationCategory*>* existing) {
-    for (UNNotificationCategory* c in existing) {
-      if ([c.identifier isEqualToString:category.identifier]) {
-        then();
-        return;
+    @synchronized(ours) {
+      if (!ours[category.identifier]) {
+        ours[category.identifier] = category;
+        NSMutableDictionary* all = [NSMutableDictionary dictionary];
+        for (UNNotificationCategory* c in existing) {
+          all[c.identifier] = c;
+        }
+        [all addEntriesFromDictionary:ours];
+        [center setNotificationCategories:[NSSet setWithArray:all.allValues]];
       }
     }
-    NSMutableSet* all = [existing mutableCopy];
-    [all addObject:category];
-    [center setNotificationCategories:all];
     then();
   }];
 }
@@ -110,7 +116,8 @@ void oskit_notify_show(const char* id,
                        const char* body,
                        const char** action_ids,
                        const char** action_labels,
-                       int n_actions) {
+                       int n_actions,
+                       int closes) {
   if (!HasBundle()) {
     return;
   }
@@ -120,7 +127,7 @@ void oskit_notify_show(const char* id,
   content.body = String(body);
   content.threadIdentifier = String(subtitle);
   UNNotificationCategory* category = nil;
-  if (n_actions > 0) {
+  if (n_actions > 0 || closes) {
     NSMutableArray<UNNotificationAction*>* actions = [NSMutableArray array];
     NSMutableArray<NSString*>* ids = [NSMutableArray array];
     for (int i = 0; i < n_actions; i++) {
@@ -128,12 +135,15 @@ void oskit_notify_show(const char* id,
                                                               title:String(action_labels[i])
                                                             options:UNNotificationActionOptionForeground]];
       [ids addObject:String(action_ids[i])];
+      [ids addObject:String(action_labels[i])];
     }
-    NSString* name = [kCategoryPrefix stringByAppendingString:[ids componentsJoinedByString:@"\n"]];
+    NSString* name = [NSString stringWithFormat:@"%@%d.%@", kCategoryPrefix, closes,
+                                                [ids componentsJoinedByString:@"\n"]];
     category = [UNNotificationCategory categoryWithIdentifier:name
                                                       actions:actions
                                             intentIdentifiers:@[]
-                                                      options:0];
+                                                      options:closes ? UNNotificationCategoryOptionCustomDismissAction
+                                                                     : UNNotificationCategoryOptionNone];
     content.categoryIdentifier = name;
   }
   UNNotificationRequest* request = [UNNotificationRequest requestWithIdentifier:String(id)

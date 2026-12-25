@@ -232,7 +232,12 @@ type Notification struct {
 	Ongoing  bool
 	Progress float64
 	Quiet    bool
+	// Closes has the person's closing it come as a click on the action NoteClosed, on the Mac.
+	Closes bool
 }
+
+// NoteClosed is the person closing a notification, as oskit/notify's.
+const NoteClosed = "closed"
 
 // NoteAction is a button on a notification: its action as a click names it, and its words.
 type NoteAction struct{ ID, Label string }

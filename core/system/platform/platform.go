@@ -68,7 +68,7 @@ func (s *System) NotificationsAllowed() bool { return s.notes.Allowed() }
 func (s *System) AskNotifications(answered func(allowed bool)) { s.notes.Ask(answered) }
 
 func (s *System) ShowNotification(n system.Notification) {
-	note := notify.Note{ID: n.ID, Group: n.Group, Title: n.Title, Subtitle: n.Subtitle, Body: n.Body, Ongoing: n.Ongoing, Progress: n.Progress, Quiet: n.Quiet}
+	note := notify.Note{ID: n.ID, Group: n.Group, Title: n.Title, Subtitle: n.Subtitle, Body: n.Body, Ongoing: n.Ongoing, Progress: n.Progress, Quiet: n.Quiet, Closes: n.Closes}
 	for _, a := range n.Actions {
 		note.Actions = append(note.Actions, notify.Action{ID: a.ID, Label: a.Label})
 	}
