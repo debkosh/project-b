@@ -2,9 +2,7 @@ package sync_test
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/debkosh/project-b/browserdata"
@@ -41,8 +39,8 @@ func TestSavedLoginsSync(t *testing.T) {
 	a.startSync(s)
 	b.startSync(s)
 	a.passwords.Import([]browserdata.Login{
-		{Origin: "https://mail.example", Username: "asha", Password: "correct horse"},
-		{Origin: "https://mail.example", Username: "asha", Password: "an older one"},
+		{Origin: "https://mail.example", Username: "asha.fernandez", Password: "correct horse"},
+		{Origin: "https://mail.example", Username: "asha.fernandez", Password: "an older one"},
 		{Origin: "https://bank.example", Username: "", Password: "staple battery"},
 	})
 	a.settle()
@@ -53,17 +51,14 @@ func TestSavedLoginsSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.settle()
-	want := []string{"https://bank.example  staple battery", "https://mail.example asha an older one", "https://mail.example asha correct horse"}
+	want := []string{"https://bank.example  staple battery", "https://mail.example asha.fernandez an older one", "https://mail.example asha.fernandez correct horse"}
 	if got := b.logins(); !slices.Equal(got, want) {
 		t.Fatalf("b's logins: %q", got)
 	}
 	n := 0
 	for _, it := range s.items("tok") {
-		raw, _ := json.Marshal(it)
-		for _, secret := range []string{"mail.example", "asha", "correct horse", "staple", "bank"} {
-			if strings.Contains(string(raw), secret) {
-				t.Fatalf("the server can read %q: %s", secret, raw)
-			}
+		if found := readable(it, "mail.example", "asha.fernandez", "correct horse", "an older one", "staple battery", "bank.example"); found != "" {
+			t.Fatalf("the server can read %s", found)
 		}
 		if it.Collection == passwords.Collection {
 			n++
@@ -101,9 +96,9 @@ func TestTheSameLoginOnTwoDevicesIsOne(t *testing.T) {
 	a, b := newProfile(t), newProfile(t)
 	a.startSync(s)
 	b.startSync(s)
-	both := browserdata.Login{Origin: "https://mail.example", Username: "asha", Password: "correct horse"}
+	both := browserdata.Login{Origin: "https://mail.example", Username: "asha.fernandez", Password: "correct horse"}
 	a.passwords.Import([]browserdata.Login{both, {Origin: "https://only-a.example", Username: "a", Password: "one"}})
-	b.passwords.Import([]browserdata.Login{both, {Origin: "https://mail.example", Username: "asha", Password: "b's other one"}})
+	b.passwords.Import([]browserdata.Login{both, {Origin: "https://mail.example", Username: "asha.fernandez", Password: "b's other one"}})
 	a.settle()
 	b.settle()
 	if err := a.connect(s.bearer(), "tok", "pass phrase"); err != nil {
@@ -113,7 +108,7 @@ func TestTheSameLoginOnTwoDevicesIsOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	run(t, a, b, a, b)
-	want := []string{"https://mail.example asha b's other one", "https://mail.example asha correct horse", "https://only-a.example a one"}
+	want := []string{"https://mail.example asha.fernandez b's other one", "https://mail.example asha.fernandez correct horse", "https://only-a.example a one"}
 	for name, p := range map[string]*profile{"a": a, "b": b} {
 		if got := p.logins(); !slices.Equal(got, want) {
 			t.Fatalf("%s's logins: %q", name, got)

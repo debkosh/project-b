@@ -7,7 +7,6 @@ import (
 	"crypto/elliptic"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"math/big"
 	"strings"
@@ -24,7 +23,7 @@ func TestAPasskeySyncs(t *testing.T) {
 	a.startSync(s)
 	b.startSync(s)
 	ctx := context.Background()
-	id, cose, err := a.passkeys.Make(ctx, true, "secret.example", passkeys.User{Handle: []byte("handle-1"), Name: "asha@secret.example", DisplayName: "Asha Rao"}, nil)
+	id, cose, err := a.passkeys.Make(ctx, true, "secret.example", passkeys.User{Handle: []byte("handle-of-asha"), Name: "asha@secret.example", DisplayName: "Asha Fernandez"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,14 +36,11 @@ func TestAPasskeySyncs(t *testing.T) {
 
 	n := 0
 	for _, it := range s.items("tok") {
-		raw, _ := json.Marshal(it)
 		if it.Collection == passkeys.Collection {
 			n++
 		}
-		for _, secret := range []string{"secret.example", "asha", "Asha", "handle-1"} {
-			if strings.Contains(string(raw), secret) {
-				t.Fatalf("the server can read %q: %s", secret, raw)
-			}
+		if found := readable(it, "secret.example", "asha@secret.example", "Asha Fernandez", "handle-of-asha"); found != "" {
+			t.Fatalf("the server can read %s", found)
 		}
 	}
 	if n != 1 {
@@ -63,7 +59,7 @@ func TestAPasskeySyncs(t *testing.T) {
 	}
 
 	list, err := b.passkeys.List(ctx, true, "secret.example", nil)
-	if err != nil || len(list) != 1 || !bytes.Equal(list[0].ID, id) || list[0].UserName != "asha@secret.example" || list[0].DisplayName != "Asha Rao" || string(list[0].UserHandle) != "handle-1" || !list[0].ByCode {
+	if err != nil || len(list) != 1 || !bytes.Equal(list[0].ID, id) || list[0].UserName != "asha@secret.example" || list[0].DisplayName != "Asha Fernandez" || string(list[0].UserHandle) != "handle-of-asha" || !list[0].ByCode {
 		t.Fatalf("b's passkeys: %+v, %v", list, err)
 	}
 	data := append(passkeys.AssertionData("secret.example", true), bytes.Repeat([]byte{3}, 32)...)
@@ -73,7 +69,7 @@ func TestAPasskeySyncs(t *testing.T) {
 	}
 	digest := sha256.Sum256(data)
 	public := &ecdsa.PublicKey{Curve: elliptic.P256(), X: new(big.Int).SetBytes(cose[10:42]), Y: new(big.Int).SetBytes(cose[45:])}
-	if !ecdsa.VerifyASN1(public, digest[:], sig) || string(handle) != "handle-1" {
+	if !ecdsa.VerifyASN1(public, digest[:], sig) || string(handle) != "handle-of-asha" {
 		t.Fatalf("b's signature doesn't verify with the key a's site was given (handle %q)", handle)
 	}
 
