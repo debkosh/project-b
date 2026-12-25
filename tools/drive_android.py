@@ -913,12 +913,12 @@ def new_tab():
     keyboard_away()
 
 
-def copy_link():
-    """Copy link, in the sheet shown, and the system's own card for what was copied gone: from
+def copy_link(row="Copy link"):
+    """Copy link, or another row that copies, in the sheet shown, and the system's own card for what was copied gone: from
     Android 13 it lies over the bar at the foot for some seconds, and a hold there went to its
     Quick Share."""
-    tap(middle(see_named("shell", "Copy link")))
-    until(lambda: named("shell", "Copy link") is None, 5)
+    tap(middle(see_named("shell", row)))
+    until(lambda: named("shell", row) is None, 5)
     card = lambda: "ClipboardOverlay" in adb("shell", "dumpsys", "window", "windows")
     if until(card, 3):
         until(lambda: not card(), 20)
@@ -7463,6 +7463,20 @@ def in_any_window(text, package=None):
     return None
 
 
+def paste_over(field, name):
+    """Where Paste is in the bar Android shows over a held field, or None. Android 10 reads only
+    the app's own window out: there it is pressed by its place, its left end just over the
+    field, and what is pasted says whether it was there. A picture is kept as it stands."""
+    bar = until(lambda: in_any_window("Paste"), 10)
+    shot(name)
+    if bar is not None:
+        return middle(bar)
+    if int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0) > 29:
+        return None
+    left, top, _, _ = box(field())
+    return left + 110, top - 65
+
+
 def paste_in_a_page():
     """Pasting copied text in a page by the bar Android shows over a held field, also once the bar
     has been open for 7 seconds, by the keyboard's key, and by the copied words the keyboard
@@ -7471,24 +7485,26 @@ def paste_in_a_page():
     launch()
     go(BASE + "/paste-here")
     long_press(middle(see("page", text="Words to copy")))
-    tap(middle(see_named("shell", "Copy link text")))
-    until(lambda: named("shell", "Copy link text") is None, 5)
+    copy_link("Copy link text")
     # By its kind: Android 10 gives a web field no name.
-    field = lambda: middle(see("page", kind=FIELD))
+    page_field = lambda: see("page", kind=FIELD)
+    field = lambda: middle(page_field())
     pasted = lambda before: until(lambda: "/pasted-text?Words%20to%20copy" in served[before:], 10) is not None
     for wait, how in ((0, "the bar over a held field"), (7, "the same bar, open for 7 seconds")):
+        go(BASE + "/paste-here")  # Its field empty again.
         before = len(served)
         tap(field())
         time.sleep(1)
         long_press(field())
-        bar = until(lambda: in_any_window("Paste"), 10)
+        bar = paste_over(page_field, "50-paste-bar-%d" % wait)
         if wait:
             time.sleep(wait)
-        shot("50-paste-bar-%d" % wait)
+            shot("50-paste-bar-%d" % wait)
         if bar is not None:
-            tap(middle(bar))
+            tap(bar)
         check("copied text is pasted in a page by " + how, bar is not None and pasted(before),
               "no bar with Paste" if bar is None else str(served[before:]))
+        key(4)  # The keyboard, which is over the address field.
     before = len(served)
     tap(field())
     time.sleep(1)
@@ -7500,12 +7516,12 @@ def paste_in_a_page():
     if offer is None:
         print("SKIP the keyboard's own strip pastes in a page -> %s offers no copied words here" % keyboard, flush=True)
     else:
-        before = len(served)
+        had = (page_field().get("text") or "").count("Words to copy")
         tap(middle(offer))
         # A keyboard may put its words in as typed text, with no paste for the page to hear of.
         check("the copied words the keyboard offers go in the page",
-              until(lambda: (see("page", kind=FIELD).get("text") or "").count("Words to copy") >= 4, 10) is not None,
-              repr(see("page", kind=FIELD).get("text")))
+              until(lambda: (page_field().get("text") or "").count("Words to copy") > had, 10) is not None,
+              repr(page_field().get("text")))
     key(4)  # The keyboard.
     before = len(served)
     tap(middle(see("page", text="Read it")))
@@ -7519,10 +7535,9 @@ def paste_in_a_page():
             bar = middle(type_in_bar("x"))
             key(67)
             long_press(bar)
-            paste = until(lambda: in_any_window("Paste"), 10)
-            shot("50-paste-address-" + shell)
+            paste = paste_over(lambda: see("shell", kind=FIELD), "50-paste-address-" + shell)
             if paste is not None:
-                tap(middle(paste))
+                tap(paste)
             check(shell + ": copied text is pasted in the address field by the bar over it",
                   paste is not None and until(lambda: find("shell", kind=FIELD, text="Words to copy") is not None, 10) is not None,
                   "no bar with Paste" if paste is None else repr(see("shell", kind=FIELD).get("text")))
