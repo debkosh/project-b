@@ -55,7 +55,7 @@ func TestTheCardReadsOverEveryScene(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				under := extreme(t, s, dark)
+				under := extreme(t, s, dark, false)
 				p := tones.Neutral(dark)
 				var r, g, b int
 				var part float64
@@ -76,7 +76,8 @@ func TestTheCardReadsOverEveryScene(t *testing.T) {
 }
 
 // extreme is the pixel hardest to read over: a scene's darkest in light, its brightest in dark.
-func extreme(t *testing.T, s *sature.Scene, dark bool) rgb {
+// Bare is the picture behind the bars.
+func extreme(t *testing.T, s *sature.Scene, dark, bare bool) rgb {
 	looks := []sature.Look{{}}
 	for round := range 2 {
 		for _, set := range sature.Sets(round) {
@@ -91,7 +92,7 @@ func extreme(t *testing.T, s *sature.Scene, dark bool) rgb {
 		looks = append(looks, look)
 	}
 	skies := []sature.Sky{{}}
-	if s.HasSky() {
+	if s.HasSky() && !bare {
 		skies = nil
 		for _, hour := range []float64{10, 17.5, 21} {
 			skies = append(skies, Choice{Held: true, Hour: hour, Phase: 0.5}.sky(at, ""))
@@ -101,7 +102,9 @@ func extreme(t *testing.T, s *sature.Scene, dark bool) rgb {
 	most := -1.0
 	for _, look := range looks {
 		for _, sky := range skies {
-			px, err := s.Draw(look, sature.Page(72, 144), dark, sky)
+			v := sature.Page(72, 144)
+			v.Bare = bare
+			px, err := s.Draw(look, v, dark, sky)
 			if err != nil {
 				t.Error(err)
 				return worst

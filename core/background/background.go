@@ -29,6 +29,11 @@ type Choice struct {
 	Phase float64 `json:"phase"`
 	// Moving has what can move in a scene do so for a while on each new tab.
 	Moving bool `json:"moving"`
+	// Behind has the scene behind the shell's bars too, blurred under a layer of the frame's
+	// colour. Blur and Tint are how much of each: where their sliders are, 0 to 1.
+	Behind bool    `json:"behind"`
+	Blur   float64 `json:"blur"`
+	Tint   float64 `json:"tint"`
 }
 
 // Look is a scene's colours, "#rrggbb" for each of its parts, "" for the scene's own.
@@ -38,14 +43,17 @@ type Look struct {
 }
 
 // Default is the plain page.
-func Default() Choice { return Choice{Looks: map[string]Look{}, Hour: 10, Phase: 0.5} }
+func Default() Choice {
+	return Choice{Looks: map[string]Look{}, Hour: 10, Phase: 0.5, Blur: 0.5, Tint: 0.5}
+}
 
 var hex = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
 // Clean is the choice with only what can be drawn: known scenes, a colour or "" for each part,
 // and an hour and phase in their ranges.
 func (c Choice) Clean() Choice {
-	out := Choice{Scene: c.Scene, Looks: map[string]Look{}, Held: c.Held, Hour: within(c.Hour, 24), Phase: within(c.Phase, 1), Moving: c.Moving}
+	out := Choice{Scene: c.Scene, Looks: map[string]Look{}, Held: c.Held, Hour: within(c.Hour, 24), Phase: within(c.Phase, 1), Moving: c.Moving,
+		Behind: c.Behind, Blur: within(c.Blur, 1), Tint: within(c.Tint, 1)}
 	if sature.Named(c.Scene) == nil {
 		out.Scene = ""
 	}
@@ -104,12 +112,14 @@ func (c Choice) sky(t time.Time, show string) sature.Sky {
 	return s
 }
 
-// Ask is a picture asked for: the choice, its size in device pixels, and the scheme.
+// Ask is a picture asked for: the choice, its size in device pixels, and the scheme. Behind is 0
+// for the page's own picture; for the one behind the bars, the device pixels in a point.
 type Ask struct {
 	Choice Choice
 	W, H   int
 	Dark   bool
 	Show   string
+	Behind float64
 }
 
 // The largest picture drawn on a side, past any screen's.
@@ -123,7 +133,7 @@ type Drawer struct {
 	kept map[string]string
 }
 
-const keep = 3
+const keep = 4
 
 // Picture is the picture as a data: address, "" for the plain page.
 func (d *Drawer) Picture(a Ask, t time.Time) (string, error) {
@@ -135,17 +145,21 @@ func (d *Drawer) Picture(a Ask, t time.Time) (string, error) {
 		return "", fmt.Errorf("background: no picture is %d × %d", a.W, a.H)
 	}
 	sky := a.Choice.sky(t, a.Show)
-	if !s.HasSky() {
+	if !s.HasSky() || a.Behind > 0 {
 		sky = sature.Sky{}
 	}
 	look := a.Choice.look(s.ID)
-	key := fmt.Sprint(s.ID, look, a.W, a.H, a.Dark, sky)
+	v, blur := sature.Page(a.W, a.H), 0.0
+	if a.Behind > 0 {
+		v, blur = behind(a)
+	}
+	key := fmt.Sprint(s.ID, look, v, a.Dark, sky, blur)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if src, ok := d.kept[key]; ok {
 		return src, nil
 	}
-	src, err := draw(s, look, sature.Page(a.W, a.H), a.Dark, sky)
+	src, err := draw(s, look, v, a.Dark, sky, blur)
 	if err != nil {
 		return "", err
 	}
@@ -160,12 +174,13 @@ func (d *Drawer) Picture(a Ask, t time.Time) (string, error) {
 	return src, nil
 }
 
-func draw(s *sature.Scene, look sature.Look, v sature.View, dark bool, sky sature.Sky) (string, error) {
+func draw(s *sature.Scene, look sature.Look, v sature.View, dark bool, sky sature.Sky, blur float64) (string, error) {
 	px, err := s.Draw(look, v, dark, sky)
 	if err != nil {
 		return "", err
 	}
 	w := v.X1 - v.X0
+	soften(px, w, v.H, blur)
 	var b bytes.Buffer
 	// JPEG: a full window's PNG is ten times the size and takes over a second to make.
 	if err := jpeg.Encode(&b, &image.RGBA{Pix: px, Stride: w * 4, Rect: image.Rect(0, 0, w, v.H)}, &jpeg.Options{Quality: 92}); err != nil {
@@ -212,7 +227,7 @@ func Choices(c Choice, dark bool, round, w, h int) ([]Scene, []Set, error) {
 	var scenes []Scene
 	for _, s := range sature.All() {
 		look := c.look(s.ID)
-		thumb, err := draw(s, look, v, dark, sky)
+		thumb, err := draw(s, look, v, dark, sky, 0)
 		if err != nil {
 			return nil, nil, err
 		}

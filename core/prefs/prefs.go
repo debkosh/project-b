@@ -854,7 +854,7 @@ func (m *Manager) Set(name, value string) bool {
 	case "nameDownloads":
 		m.SetNameDownloads(value)
 	case "background":
-		var c background.Choice
+		c := background.Default()
 		if json.Unmarshal([]byte(value), &c) == nil {
 			m.SetBackground(c)
 		}
