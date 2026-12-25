@@ -703,6 +703,10 @@ var (
 	profile profiles.Choice
 	owner   *instance.Owner
 	theApp  *app.App
+	// stopped says the app has stopped (PBStop). The adapter then takes its windows and tabs
+	// down, and what they still tell is dropped here, at the one way in: what Go would do about
+	// it calls an engine that is going (docs/fragility.md).
+	stopped bool
 	// The addresses the command line named, or the installed app (--app), which this copy
 	// opens as it starts when it owns its profile; otherwise they are handed to the copy that
 	// does.
@@ -952,6 +956,7 @@ func PBStop() {
 	if theApp != nil {
 		theApp.Stop()
 	}
+	stopped = true
 	owner.Close()
 	timeline.Close()
 }
@@ -1005,6 +1010,9 @@ func PBRunPosted() {
 //
 //export PBHook
 func PBHook(id C.int32_t, args *C.PBValue, count C.size_t, result *C.PBValue) C.int {
+	if stopped {
+		return 0
+	}
 	values := make([]content.Value, int(count))
 	for i, a := range unsafe.Slice(args, int(count)) {
 		values[i].I = int64(a.i)

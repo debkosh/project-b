@@ -140,6 +140,24 @@ class Pages(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if self.path.startswith("/login?"):
+            # Signs in at the first visit alone: a tab a start restores loads this again, and
+            # would sign in by itself. The title is the cookie the visit came with.
+            body = f"<!doctype html><title>login {self.headers.get('Cookie') or 'none'}</title>".encode()
+            self.send_response(200)
+            if Pages.seen.count("127.0.0.1" + self.path) == 1:
+                self.send_header("Set-Cookie", "session=yes; Max-Age=31536000; Path=/")
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if self.path == "/signin":
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="Kitchen"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if self.path.startswith("/media/"):
             # A clip of one codec (tools/media), whole: a 200 with no ranges is enough for
             # Chromium's player to play a file this small.
@@ -5300,6 +5318,85 @@ def plant_reopen_question():
     return f"macOS keeps no windows for {ident}"
 
 
+def quit_at_message_checks():
+    """Quitting while a page's message, or a question of ours about a page, waits for its answer
+    ends the app cleanly. The engine takes a message down with its tab, after Go has stopped, and
+    said so to Go, which sent the news to a shell that had gone: such a quit was a crash
+    (docs/fragility.md)."""
+    says = lambda kind: lambda app: app.js(f"setTimeout(()=>{kind}('Dinner is ready'),200);1", page=True)
+
+    def close_unsaved(app):
+        # A page's beforeunload asks only once a person has used it.
+        page_click(app, "body")
+        app.wait("document.title==='clicked'", 10, page=True)
+        app.js("(chrome.send('shell',[JSON.stringify({t:'closeTab'})]),1)")
+
+    kinds = (
+        ("a page's alert", PAGES, says("alert"), "Dinner is ready"),
+        ("a page's confirm", PAGES, says("confirm"), "Dinner is ready"),
+        ("a page's prompt", PAGES, says("prompt"), "Dinner is ready"),
+        ("Leave site?", PAGES + "unsaved", close_unsaved, "Leave site?"),
+        ("a site's sign-in", PAGES + "store", lambda app: app.cmd("opentab", "", PAGES + "signin"), "asks for a username and password"),
+        ("a page's passkey request", OTHER + "/passkey", lambda app: app.js("make('ada');1", page=True), "Create a passkey"),
+        ("a page's camera question", PAGES + "store", lambda app: app.js("navigator.mediaDevices.getUserMedia({video:true}).catch(()=>0);1", page=True), "camera"),
+    )
+    for name, url, ask, words in kinds:
+        app = App(tempfile.mkdtemp(prefix="pb-profile-"), ["--use-fake-device-for-media-stream"])
+        visit(app, url)
+        ask(app)
+        # Without it the quit below is any quit, and proves nothing.
+        up = "[...document.querySelectorAll('[role=alertdialog],[role=dialog]')].map(e=>(e.getAttribute('aria-label')||'')+' '+e.innerText).join(' | ')"
+        check(f"{name} shows", holds(app, f"({up}).includes({json.dumps(words)})", 10), app.js(up))
+        press_quit(app)
+        code, deadline = None, time.time() + 20
+        while code is None and time.time() < deadline:
+            # A page with unsaved work has the quit ask first.
+            if "unsaved" in url:
+                try:
+                    app.js("([...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Quit')?.click(),1)", timeout=2)
+                except (OSError, RuntimeError, TimeoutError):
+                    pass
+            time.sleep(0.5)
+            code = app.proc.poll()
+        if code is None:
+            code = "still running after 20 s"
+            app.proc.kill()
+            app.proc.wait()
+        App.running.remove(app)
+        check(f"a quit with {name} open ends the app, cleanly", code == 0, code)
+
+
+def quit_keeps_a_sign_in_checks():
+    """A sign-in made a second before a quit is there at the next start, its cookie and what the
+    page itself stored, with a page's alert open at the quit as without. The crash at such a quit
+    took both: Chromium writes them down every half minute, and as it ends."""
+    for kind in ("none", "alert"):
+        profile = tempfile.mkdtemp(prefix="pb-profile-")
+        app = App(profile)
+        visit(app, PAGES + "login?" + kind)
+        app.js("localStorage.setItem('who','me');1", page=True)
+        before = app.js("[document.cookie,localStorage.getItem('who')]", page=True)
+        if kind == "alert":
+            app.js("setTimeout(()=>alert('Dinner is ready'),0);1", page=True)
+            check("a page's alert shows, right after a sign-in", holds(app, "!!document.querySelector('[role=alertdialog]')", 5))
+        time.sleep(1)
+        press_quit(app)
+        try:
+            code = app.proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            code = "still running after 20 s"
+            app.proc.kill()
+            app.proc.wait()
+        App.running.remove(app)
+        app = App(profile)
+        visit(app, PAGES + "login?" + kind)
+        after = app.js("[document.cookie,localStorage.getItem('who')]", page=True)
+        told = app.js("document.title", page=True)
+        check(f"a sign-in a second before a quit is kept, with {'a page' if kind == 'alert' else 'no page'}'s message open", code == 0 and before == ["session=yes", "me"] and after == before and told == "login session=yes",
+              (code, before, after, told))
+        app.close()
+
+
 def quit_at_question_checks():
     """Cmd+Q ends the app while macOS asks, after a crash soon after a start, whether to reopen
     its windows (docs/fragility.md). The question's own loop runs before the app's, and the quit
@@ -5909,12 +6006,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_question_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, window_checks, last_tab_checks, leave_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)
