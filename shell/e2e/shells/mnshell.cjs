@@ -135,7 +135,7 @@ const names = ['Example Domain', 'Mail · Work', 'Project B on GitHub', 'Weather
   check('with the tabs down the side there is no tab bar, and a list of the tabs', (await ui.locator('.tabbar').count()) === 0 && (await ui.locator('.side [role=tab]').count()) === 1);
   let toolbar = await box('.toolbar');
   let side = await box('.side');
-  const back = await ui.getByRole('button', { name: 'Back' }).boundingBox();
+  const back = await ui.getByRole('button', { name: 'Back', exact: true }).boundingBox();
   const c = r.window.Controls;
   // The top row is as tall as centring the window buttons takes: their top's distance
   // above them and below.

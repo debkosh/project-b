@@ -72,7 +72,7 @@ const stopServer = lib.stop;
   await settle(page);
   await page.screenshot({ path: path.join(out, '1-empty.png') });
 
-  const back = ui.getByRole('button', { name: 'Back' });
+  const back = ui.getByRole('button', { name: 'Back', exact: true });
   const forward = ui.getByRole('button', { name: 'Forward' });
   const reload = ui.getByRole('button', { name: 'Reload' });
   check('opens with nothing to go back to or reload', (await back.isDisabled()) && (await forward.isDisabled()) && (await reload.isDisabled()));
