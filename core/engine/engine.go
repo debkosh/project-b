@@ -325,6 +325,16 @@ type Engine interface {
 	// half a second for a page that hangs, which then counts as having nothing. None comes
 	// for a tab that closes first, or one still at its own "Leave site?".
 	AskUnsaved(tab TabID) bool
+	// KeepsAwake is what of a tab's page keeps it from sleeping (docs/sleeping-tabs.md):
+	// package sleep's words, none for a page that may, and "unknown" where it can't be told.
+	KeepsAwake(tab TabID) []string
+	// SleepTab gives a hidden tab's page back, whatever keeps it awake, and says whether it
+	// did. The tab keeps its title, icon and history, and its page loads again once the tab is
+	// next shown.
+	SleepTab(tab TabID) bool
+	// ReadMemory reads the memory of every process of ours. MemoryRead follows. Nothing on
+	// Android, where no tab sleeps yet either.
+	ReadMemory()
 	// RefuseQuit tells a logout, a restart or a shutdown that QuitAsked told of that the
 	// person stays, which stops it. With none waiting it does nothing.
 	RefuseQuit()
@@ -591,6 +601,33 @@ const BlankURL = "about:blank"
 // tab is muted, and Floating while a video of its page is in the small window.
 type Sound struct{ Audible, Muted, Floating bool }
 
+// Memory is what each process of ours uses, of the computer's memory in bytes.
+type Memory struct {
+	Computer  int64     `json:"computer"`
+	Processes []Process `json:"processes"`
+}
+
+// Process is one process of ours. Bytes is its private memory: on a Mac its physical
+// footprint, elsewhere what of it no other process shares, in memory or swapped out.
+type Process struct {
+	Kind  string `json:"kind"`
+	Bytes int64  `json:"bytes"`
+	// Tabs are the tabs with a page or a frame in it, and Pages those whose own page is.
+	Tabs  []TabID `json:"tabs"`
+	Pages []TabID `json:"pages"`
+	// Sites are the hosts of the frames it has that are inside other pages.
+	Sites []string `json:"sites"`
+}
+
+// The kinds of process that are told apart. Any other is the engine's own word for it.
+const (
+	ProcessBrowser   = "browser"
+	ProcessRenderer  = "renderer"
+	ProcessGraphics  = "gpu"
+	ProcessNetwork   = "network"
+	ProcessExtension = "extension"
+)
+
 // Listener is what an engine tells the app. There is exactly one.
 type Listener interface {
 	// ShellMessage is one message from a window's shell page.
@@ -674,6 +711,8 @@ type Listener interface {
 	CloseRequested(tab TabID)
 	// UnsavedAnswered is AskUnsaved's answer: whether the tab's page would lose something.
 	UnsavedAnswered(tab TabID, unsaved bool)
+	// MemoryRead is what ReadMemory read, with no process when it failed.
+	MemoryRead(m Memory)
 	ActivateRequested(tab TabID)
 
 	// Key asks about one key press in any of our pages, at either phase. Returning true

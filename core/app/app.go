@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/debkosh/project-b/browserdata"
 
@@ -113,6 +114,10 @@ type Config struct {
 	// and what a crash report says of the device. The real one in the app, mocksystem's in
 	// the mock.
 	System system.System
+	// SleepNow and SleepLater are the sleeping tabs' clock (sleep.Env), a test's own; the real
+	// one when nil.
+	SleepNow   func() time.Time
+	SleepLater func(d time.Duration, f func()) (stop func())
 	// DeviceKey is the device key that wraps the profile's key (docs/sync.md): the keychain's
 	// for a listed profile, nil for a folder named outright, which keeps a key of its own.
 	DeviceKey keys.Device
@@ -241,6 +246,9 @@ type App struct {
 	leavings *leavings
 	// otherCopies asks the running copies of the other profiles (Config.OtherCopies).
 	otherCopies func() []relaunch.Loss
+	// sleepers puts unused tabs to sleep (sleeping.go), and tasks is the task manager.
+	sleepers *sleepers
+	tasks    *tasks
 	// finds are the tabs' open searches.
 	finds *pageFinds
 	// fulls are the windows whose page fills the screen.
@@ -429,6 +437,8 @@ func Start(e engine.Engine, cfg Config) *App {
 	a.fulls = newPageFulls(a, e)
 	a.Shell.OnBack(a.fulls.back)
 	a.pages = newOurPages(a, e)
+	a.startSleeping(e, cfg)
+	a.tasks = newTasks(a, e)
 	a.reports = report.NewKeeper()
 	a.reportPages = newReportPages(a, e)
 	a.Shell.OnCrashDetails(a.reportPages.crashDetails)
@@ -913,6 +923,7 @@ func (a *App) LoadProgressChanged(tab engine.TabID, progress float64) {
 }
 
 func (a *App) PageCrashed(tab engine.TabID)              { a.Tabs.HandlePageCrashed(tab) }
+func (a *App) MemoryRead(m engine.Memory)                { a.tasks.heard(m) }
 func (a *App) TabSound(tab engine.TabID, s engine.Sound) { a.Tabs.HandleSound(tab, s) }
 func (a *App) DesktopSite(tab engine.TabID, on bool)     { a.Tabs.HandleDesktopSite(tab, on) }
 
@@ -1045,6 +1056,8 @@ func (a *App) PageMessage(tab engine.TabID, page engine.Page, msg []byte) {
 		a.Settings.Handle(tab, msg)
 	case "history", "bookmarks", "downloads":
 		a.pages.handle(tab, page, msg)
+	case tasksPage:
+		a.tasks.handle(tab, msg)
 	case reportPage:
 		a.reportPages.handle(tab, msg)
 	case welcomePage:
@@ -1132,6 +1145,7 @@ func (a *App) DownloadTarget(r engine.DownloadRequest) engine.DownloadTarget {
 // downloadTarget is where a download goes, now or once the person has said to download it
 // again.
 func (a *App) downloadTarget(r engine.DownloadRequest) engine.DownloadTarget {
+	a.sleepers.saves(r.Tab)
 	t := a.Downloads.Target(r)
 	// A stream's playlist is the app's to read, wherever its MP4 goes: no panel asks of it.
 	t.Prompt = !a.Downloads.IsStream(r.ID) && (t.Prompt || t.Path != "" && a.Prefs.All().AskWhereToSave)

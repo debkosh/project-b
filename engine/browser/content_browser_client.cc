@@ -87,6 +87,11 @@
 #include "base/apple/foundation_util.h"
 #endif
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "components/performance_manager/embedder/binders.h"
+#include "components/performance_manager/embedder/performance_manager_registry.h"
+#endif
+
 namespace project_b {
 
 ContentBrowserClient::ContentBrowserClient() = default;
@@ -204,7 +209,27 @@ void ContentBrowserClient::ExposeInterfacesToRenderer(
     content::RenderProcessHost* render_process_host) {
   site_features::ExposeTo(associated_registry, render_process_host);
   blocker::ExposeTo(registry);
+#if !BUILDFLAG(IS_ANDROID)
+  auto* performance = performance_manager::PerformanceManagerRegistry::GetInstance();
+  performance->CreateProcessNode(render_process_host);
+  performance->GetBinders().ExposeInterfacesToRendererProcess(registry, render_process_host);
+#endif
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+void ContentBrowserClient::OnWebContentsCreated(content::WebContents* web_contents) {
+  performance_manager::PerformanceManagerRegistry::GetInstance()
+      ->MaybeCreatePageNodeForWebContents(web_contents);
+  ContentBrowserClientHooks::OnWebContentsCreated(web_contents);
+}
+
+void ContentBrowserClient::ExposeInterfacesToChild(
+    mojo::BinderMapWithContext<content::BrowserChildProcessHost*>* map) {
+  performance_manager::PerformanceManagerRegistry::GetInstance()
+      ->GetBinders()
+      .ExposeInterfacesToBrowserChildProcess(map);
+}
+#endif
 
 void ContentBrowserClient::RegisterAssociatedInterfaceBindersForRenderFrameHost(
     content::RenderFrameHost& render_frame_host,
@@ -536,6 +561,11 @@ void DropReceiver(Context, mojo::PendingReceiver<Interface>) {}
 void ContentBrowserClient::RegisterBrowserInterfaceBindersForFrame(
     content::RenderFrameHost* render_frame_host,
     mojo::BinderMapWithContext<content::RenderFrameHost*>* map) {
+#if !BUILDFLAG(IS_ANDROID)
+  performance_manager::PerformanceManagerRegistry::GetInstance()
+      ->GetBinders()
+      .ExposeInterfacesToRenderFrame(map);
+#endif
   // navigator.setAppBadge, which chat and mail pages call. It has no feature to turn off.
   map->Add<blink::mojom::BadgeService>(&badges::BindForFrame);
   // The line wrap box on a view-source: page.

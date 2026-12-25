@@ -34,6 +34,8 @@ func (a *App) registerActions(e engine.Engine) {
 	add("history.show", "Show All History", func() { a.Tabs.OpenPage(a.Tabs.Front(), "history") })
 	add("bookmarks.show", "Bookmark Manager", func() { a.Tabs.OpenPage(a.Tabs.Front(), "bookmarks") })
 	add("downloads.show", "Downloads", func() { a.Tabs.OpenPage(a.Tabs.Front(), "downloads") })
+	phone := shells.OnAndroid // Once: a test changes it while an app runs.
+	add("tasks.show", "Task Manager", func() { a.Tabs.OpenPage(a.Tabs.Front(), tasksPage) }).Absent = func() bool { return phone }
 	// Cmd+D bookmarks the page into the folder last saved in, and the star's panel shows,
 	// to change its name or folder (docs/bookmark-folders.md).
 	bookmark := add("bookmarks.toggle", "Bookmark This Page…", func() {

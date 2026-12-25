@@ -121,4 +121,6 @@ engine_desktop_browser_sources = [
   "$engine_dir/browser/driver_platform.h",
   "$engine_dir/browser/passkeys.cc",
   "$engine_dir/browser/passkeys.h",
+  "$engine_dir/browser/tab_sleep.cc",
+  "$engine_dir/browser/tab_sleep.h",
 ]

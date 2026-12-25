@@ -12,10 +12,13 @@ import (
 	"projectb/search"
 	"projectb/securedns"
 	"projectb/shells"
+	"projectb/sleep"
 	"projectb/timeline"
 	"projectb/tones"
 	"regexp"
 	"slices"
+	"strconv"
+	"time"
 )
 
 // Tab layouts.
@@ -111,6 +114,9 @@ type Prefs struct {
 	// FloatVideo: a video playing with sound floats in a small window when the person leaves
 	// its tab (docs/popout-video.md).
 	FloatVideo bool `json:"floatVideo"`
+	// SleepAfter is how many minutes a tab goes unused before it sleeps, one of sleep.Choices,
+	// 0 for never (docs/sleeping-tabs.md).
+	SleepAfter int `json:"sleepAfter"`
 	// WarnDangerous is Safe Browsing: a site the dangerous sites' lists name is refused, with
 	// a warning, before it opens; off, nothing is asked and those lists aren't downloaded.
 	// BlockLists is the block lists the person turned on or off, by id, only where that
@@ -167,7 +173,7 @@ type Prefs struct {
 // Defaults are the settings before the user changes any.
 func Defaults() Prefs {
 	return Prefs{TabLayout: TabsVertical, FrameColor: tones.Brand, Theme: ThemeSystem, Shell: shells.Default(), PhoneShell: shells.DefaultPhone(), AddressBarPosition: AddressBottom, Density: DensityCompact, SwitcherView: SwitcherList, SearchEngine: search.Default, Start: StartContinue,
-		BookmarksNewTab: true, BookmarksCommandBox: true, BlockAds: true, FloatVideo: true, WarnDangerous: true, BlockLists: map[string]bool{}, KeepCookies: []string{},
+		BookmarksNewTab: true, BookmarksCommandBox: true, BlockAds: true, FloatVideo: true, SleepAfter: int(sleep.Default / time.Minute), WarnDangerous: true, BlockLists: map[string]bool{}, KeepCookies: []string{},
 		SecureDNS: securedns.Off, DNSProvider: securedns.Default, WarnHTTP: true, NameDownloads: NamesAuto,
 		TranslateOffer: true, TranslateRead: []string{}, TranslateAlways: []string{}, TranslateNever: []string{}}
 }
@@ -226,6 +232,9 @@ func New(dir string) *Manager {
 			}
 			if !frameColor.MatchString(s.FrameColor) {
 				s.FrameColor = Defaults().FrameColor
+			}
+			if !slices.Contains(sleep.Choices, time.Duration(s.SleepAfter)*time.Minute) {
+				s.SleepAfter = Defaults().SleepAfter
 			}
 			if !isTheme(s.Theme) {
 				s.Theme = ThemeSystem
@@ -569,6 +578,17 @@ func (m *Manager) SecureDNSTemplate() string {
 // SetFloatVideo sets whether a video floats when the person leaves its tab.
 func (m *Manager) SetFloatVideo(on bool) { m.setSwitch(&m.prefs.FloatVideo, on) }
 
+// SetSleepAfter sets how many minutes a tab goes unused before it sleeps, one of
+// sleep.Choices; any other is ignored.
+func (m *Manager) SetSleepAfter(minutes int) {
+	if minutes == m.prefs.SleepAfter || !slices.Contains(sleep.Choices, time.Duration(minutes)*time.Minute) {
+		return
+	}
+	m.prefs.SleepAfter = minutes
+	m.save()
+	m.changed()
+}
+
 // SetBlockAds turns the ad blocker on or off on every site.
 func (m *Manager) SetBlockAds(on bool) { m.setSwitch(&m.prefs.BlockAds, on) }
 
@@ -789,6 +809,10 @@ func (m *Manager) Set(name, value string) bool {
 		if value == "true" || value == "false" {
 			m.SetFloatVideo(value == "true")
 		}
+	case "sleepAfter":
+		if n, err := strconv.Atoi(value); err == nil {
+			m.SetSleepAfter(n)
+		}
 	case "warnDangerous":
 		if value == "true" || value == "false" {
 			m.SetWarnDangerous(value == "true")
@@ -868,6 +892,7 @@ func (m *Manager) Apply(values json.RawMessage) error {
 	m.SetBookmarksBarFolder(p.BookmarksBarFolder)
 	m.SetBlockAds(p.BlockAds)
 	m.SetFloatVideo(p.FloatVideo)
+	m.SetSleepAfter(p.SleepAfter)
 	m.SetWarnDangerous(p.WarnDangerous)
 	m.SetBlockLists(p.BlockLists)
 	m.SetAskWhereToSave(p.AskWhereToSave)

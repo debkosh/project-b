@@ -9,7 +9,7 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Twenty-three so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Twenty-four so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
@@ -22,7 +22,7 @@ The seams:
   a quit that ended macOS's question and not the app,
   a quit that crashed on a message to an extension that never started,
   a question about an extension that lost the keyboard to a press just as it opened,
-  a Mac app VoiceOver found nothing in.
+  a Mac app VoiceOver found nothing in, a task manager with no figures and a crash at quit.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -3373,3 +3373,19 @@ the item's partition list before and after the update.
 - **Guard:** drive_android's page_out_of_reach, in both layouts: the page isn't in Android's tree some
   seconds after each has opened, and is again once it is gone. The tree is read compressed: the
   whole one, uiautomator's own way, lists hidden views too, and failed in web, which has no fault.
+
+## The task manager read nothing, and the app then crashed as it quit, 2026-12-25
+
+- **Seen:** in the first run of sleeping tabs in the real app, before any release: Task Manager
+  only said "The memory couldn't be read. Trying again.", and quitting stopped on Chromium's dangling pointer check.
+- **Cause:** two, both in the engine's reading of memory. It wrote its figures as 274877906944.0,
+  which Go doesn't read as a whole number, so each reading was dropped. And it asked for the
+  extensions' process map of our own pages' profile too: asking makes one, it is never taken down
+  there, and it kept a pointer to the profile past its end.
+- **Seam:** engine and adapter: what crosses to Go, and Chromium's services by profile.
+- **Fix:** whole numbers are written whole, and the map is asked for only in the profile extensions
+  run in, as `content_hooks.cc` does since 2026-12-05.
+- **Missed:** the mock engine hands Go its own figures, never the engine's text, and the engine's
+  part had only been compiled. The second is the same fault as the extensions' loader factory's.
+- **Guard:** `tools/check_sleeping_tabs.py`, in `tools/test.sh app`, reads the figures from the
+  page and fails on a quit that isn't clean. core/abi's tests hold the form the engine writes.

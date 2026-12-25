@@ -11,6 +11,7 @@
 #include "base/path_service.h"
 #include "build/build_config.h"
 #include "components/crash/core/common/crash_key.h"
+#include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "net/http/http_network_session.h"
 #include "net/socket/client_socket_pool_manager.h"
@@ -41,7 +42,6 @@
 #include "base/files/file.h"
 #include "base/posix/global_descriptors.h"
 #include "content/public/browser/android/compositor.h"
-#include "content/public/common/content_features.h"
 #include "content/public/browser/browser_main_runner.h"
 #include "project_b/engine/android/descriptors.h"
 #endif
@@ -96,6 +96,28 @@ void LetVideosFloat() {
 }
 #endif
 
+#if !BUILDFLAG(IS_ANDROID)
+// A tab can give its page's memory back and stay a tab (docs/sleeping-tabs.md). Content has
+// it on for Android; Chrome turns it on for the desktop, as this does.
+void AllowDiscard() {
+  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+  if (!command_line->HasSwitch(switches::kProcessType)) {
+    AppendToList(command_line, switches::kEnableFeatures, features::kWebContentsDiscard.name);
+  }
+}
+
+// Pages say when something is typed in them or a call begins, which keeps a tab awake
+// (docs/sleeping-tabs.md). Blink says it only with this on, which Chrome's renderer client does;
+// without it the browser hears nothing, and a half-filled form would sleep. Content passes the
+// switch to every renderer.
+void HearWhatIsTyped() {
+  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+  if (!command_line->HasSwitch(switches::kProcessType)) {
+    AppendToList(command_line, switches::kEnableBlinkFeatures, "PerformanceManagerInstrumentation");
+  }
+}
+#endif
+
 #if BUILDFLAG(IS_ANDROID)
 // A phone's pages raster on the GPU without multisampling. With content's default of four
 // samples, a page with SVG paths inside a rounded box left tiles of its own undrawn, stale
@@ -145,6 +167,10 @@ std::optional<int> MainDelegate::BasicStartupComplete() {
   DisableChromeOnlyBlinkFeatures();
 #if BUILDFLAG(IS_MAC)
   LetVideosFloat();
+#endif
+#if !BUILDFLAG(IS_ANDROID)
+  AllowDiscard();
+  HearWhatIsTyped();
 #endif
   TwelveConnectionsPerSite();
 #if BUILDFLAG(IS_ANDROID)

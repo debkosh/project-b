@@ -17,6 +17,9 @@ static inline void call_erase_workspace(const PBEngineCalls* c, const char* work
 static inline void call_list_site_data(const PBEngineCalls* c, const char* workspace) { c->list_site_data(workspace); }
 static inline void call_set_quit_erasure(const PBEngineCalls* c, const char* const* workspaces, size_t count, const PBErasure* erasure) { c->set_quit_erasure(workspaces, count, erasure); }
 static inline void call_close_tab(const PBEngineCalls* c, int64_t tab) { c->close_tab(tab); }
+static inline char* call_keeps_awake(const PBEngineCalls* c, int64_t tab) { return c->keeps_awake ? c->keeps_awake(tab) : NULL; }
+static inline int call_sleep_tab(const PBEngineCalls* c, int64_t tab) { return c->sleep_tab ? c->sleep_tab(tab) : 0; }
+static inline void call_read_memory(const PBEngineCalls* c) { if (c->read_memory) c->read_memory(); }
 static inline int call_ask_unsaved(const PBEngineCalls* c, int64_t tab) { return c->ask_unsaved(tab); }
 static inline void call_refuse_quit(const PBEngineCalls* c) { c->refuse_quit(); }
 static inline int call_ask_to_close_tab(const PBEngineCalls* c, int64_t tab) { return c->ask_to_close_tab(tab); }
@@ -131,6 +134,7 @@ import (
 	"projectb/relaunch"
 	"projectb/securedns"
 	"projectb/shellfiles"
+	"projectb/sleep"
 	"projectb/system/platform"
 	"projectb/timeline"
 )
@@ -229,6 +233,22 @@ func (e *nativeEngine) ListSiteData(workspace string) {
 }
 
 func (e *nativeEngine) CloseTab(tab engine.TabID) { C.call_close_tab(e.calls, C.int64_t(tab)) }
+
+// KeepsAwake of an engine that has no word for it, as Android's, is that nothing can be told.
+func (e *nativeEngine) KeepsAwake(tab engine.TabID) []string {
+	why := C.call_keeps_awake(e.calls, C.int64_t(tab))
+	if why == nil {
+		return []string{string(sleep.Unknown)}
+	}
+	defer C.call_free_string(e.calls, why)
+	return strings.Fields(C.GoString(why))
+}
+
+func (e *nativeEngine) SleepTab(tab engine.TabID) bool {
+	return C.call_sleep_tab(e.calls, C.int64_t(tab)) != 0
+}
+
+func (e *nativeEngine) ReadMemory() { C.call_read_memory(e.calls) }
 
 func (e *nativeEngine) AskUnsaved(tab engine.TabID) bool {
 	return C.call_ask_unsaved(e.calls, C.int64_t(tab)) != 0

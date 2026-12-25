@@ -502,6 +502,10 @@
           "action": "downloads.show"
         },
         {
+          "action": "tasks.show",
+          "desktop": true
+        },
+        {
           "separator": true
         },
         {

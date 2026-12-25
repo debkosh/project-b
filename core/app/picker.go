@@ -205,6 +205,7 @@ func (p *Picker) FaviconChanged(engine.TabID, string)                           
 func (p *Picker) TabOpened(engine.TabID, engine.TabID, string, string, bool, bool, bool) {}
 func (p *Picker) TabFocused(engine.TabID)                                                {}
 func (p *Picker) UnsavedAnswered(engine.TabID, bool)                                     {}
+func (p *Picker) MemoryRead(engine.Memory)                                               {}
 func (p *Picker) CloseRequested(engine.TabID)                                            {}
 func (p *Picker) ActivateRequested(engine.TabID)                                         {}
 func (p *Picker) ProcessCrashed(engine.ProcessCrash)                                     {}

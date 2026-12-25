@@ -281,9 +281,13 @@ typedef enum PBEvent {
                                         // inside a tab's page starts and on each redirect
   PB_EVENT_UNSAVED_ANSWERED = 97,       // i: tab, i: 1 when its page would lose something
                                         // (ask_unsaved)
+  PB_EVENT_MEMORY_READ = 98,            // s: json, what read_memory read: {"computer": the
+                                        // computer's memory in bytes, "processes": [{"kind",
+                                        // "bytes", "tabs", "pages", "sites"}]}, as
+                                        // engine.Memory has them, none when it failed
   PB_EVENT_PAGE_MESSAGE = 23,           // i: tab, s: the page's name ("settings",
-                                        // "history", "bookmarks", "downloads", "report",
-                                        // "welcome"), s: json, from the page of ours
+                                        // "history", "bookmarks", "downloads", "tasks",
+                                        // "report", "welcome"), s: json, from the page of ours
                                         // the tab shows
 } PBEvent;
 
@@ -583,6 +587,17 @@ typedef struct PBEngineCalls {
   // counts as having nothing. None comes for a tab that closes first, or one whose
   // ask_to_close_tab is still waiting for the person.
   int (*ask_unsaved)(int64_t tab);
+  // What of a tab's page keeps it from sleeping (docs/sleeping-tabs.md): core/sleep's words,
+  // a space between, "" for one that may, and "unknown" among them when that can't be told.
+  // Never NULL; the caller frees it with free_string.
+  char* (*keeps_awake)(int64_t tab);
+  // Gives a hidden tab's page back, whatever keeps it awake, and returns 1, or 0 when content
+  // leaves it be. The tab keeps its title, icon and history, and its page loads again once
+  // the tab is next shown.
+  int (*sleep_tab)(int64_t tab);
+  // Reads the private memory of every process of ours; PB_EVENT_MEMORY_READ follows. These
+  // three are null on Android, where nothing sleeps yet.
+  void (*read_memory)(void);
   // The person stays: a logout, a restart or a shutdown that waits on PB_EVENT_QUIT_ASKED is
   // told no, and macOS says what stopped it. Nothing with none waiting.
   void (*refuse_quit)(void);

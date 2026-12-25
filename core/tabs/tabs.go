@@ -42,7 +42,7 @@ type Tab struct {
 	Blocked  bool    `json:"blocked"`
 	Crashed  bool    `json:"crashed"`
 	// Asleep says it has no page in memory, only its address, title and place: a restored tab
-	// not shown yet. It loads once it is first made active.
+	// not shown yet, or one put to sleep (docs/sleeping-tabs.md). It loads once it is shown.
 	Asleep bool `json:"asleep,omitempty"`
 	// Desktop says its page was loaded as the site's desktop site, on Android
 	// (docs/desktop-site.md): the Desktop site item's check.
@@ -162,7 +162,7 @@ type Tab struct {
 type Gate func(url string) bool
 
 // Pages are our pages a tab of ours can show, each at the engine's address for it.
-var Pages = []string{"settings", "history", "bookmarks", "downloads", "welcome", "report"}
+var Pages = []string{"settings", "history", "bookmarks", "downloads", "tasks", "welcome", "report"}
 
 // PageOf is which of Pages an address is, whichever of its sections it names, or "" for
 // any other address.
@@ -1878,6 +1878,10 @@ func (m *Manager) HandlePageCrashed(id engine.TabID) {
 	if t == nil {
 		return
 	}
+	if t.Asleep {
+		// Its process ended with its page, as it should.
+		return
+	}
 	t.Crashed, t.Loading = true, false
 	m.changed(t)
 }
@@ -1889,6 +1893,29 @@ func (m *Manager) HandleDesktopSite(id engine.TabID, on bool) {
 		return
 	}
 	t.Desktop = on
+	m.changed(t)
+}
+
+// Slept records that the engine gave a tab's page back.
+func (m *Manager) Slept(id engine.TabID) {
+	if t := m.tabs[id]; t != nil && !t.Asleep {
+		t.Asleep, t.Loading, t.Audible, t.Floating = true, false, false, false
+		m.changed(t)
+	}
+}
+
+// Woken records that a tab asleep is on screen, which loads its page: the engine's own work for
+// one put to sleep, and this one's for a restored tab not shown yet.
+func (m *Manager) Woken(id engine.TabID) {
+	t := m.tabs[id]
+	if t == nil || !t.Asleep {
+		return
+	}
+	if u, ok := m.waiting[id]; ok {
+		delete(m.waiting, id)
+		m.loadURL(id, u)
+	}
+	t.Asleep = false
 	m.changed(t)
 }
 

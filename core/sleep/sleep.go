@@ -28,6 +28,8 @@ const (
 	Document      Reason = "document"      // A PDF, whose place would be lost.
 	DevTools      Reason = "devtools"      // Developer tools are open on it.
 	Device        Reason = "device"        // It is connected to a USB, serial, HID or Bluetooth device.
+	Shown         Reason = "shown"         // Its page is on screen.
+	Unknown       Reason = "unknown"       // What its page has can't be told, so it may have any of these.
 )
 
 // Choices are how long the setting lets a tab go unused before it sleeps; 0 is Never.
