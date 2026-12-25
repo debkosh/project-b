@@ -192,8 +192,8 @@ lib.watch = (page, errors) => {
 //   errors        every error the window and its frames logged
 //   waiting()     with held, whether the shell has said ready and waits for the snapshot
 //   release()     with held, lets its ready through, and the snapshot comes
-lib.openWindow = async (browser, { window = 1, viewport = { width: 1100, height: 700 }, hasTouch = false, held = false } = {}) => {
-  const page = await browser.newPage({ viewport, hasTouch });
+lib.openWindow = async (browser, { window = 1, viewport = { width: 1100, height: 700 }, hasTouch = false, held = false, scale = 1 } = {}) => {
+  const page = await browser.newPage({ viewport, hasTouch, deviceScaleFactor: scale });
   const errors = [];
   lib.watch(page, errors);
   const sends = (url) => url.pathname === '/shell/send';
