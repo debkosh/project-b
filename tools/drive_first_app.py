@@ -6023,6 +6023,7 @@ def filling_checks(shell="", extensions=False):
     sx, sy = app.js(f"(()=>{{const r={PANEL}.getBoundingClientRect();return [r.x,r.y]}})()")
     check("the panel is the shell's own area over the page", holds_hit(app, sx + 20, sy + 60), app.cmd("hit", sx + 20, sy + 60))
     print(app.cmd("capture", os.path.join(OUT, "saving-panel.png")), flush=True)
+    time.sleep(0.7)  # it takes no press in its first half second (sdk/question.js)
     click(app, "[role=dialog][aria-label=\"Save password?\"] button[type=submit]")
     app.wait(f"!{PANEL}&&!{KEY}", 10)
     check("Save takes the panel and the key away", True)
