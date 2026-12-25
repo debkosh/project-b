@@ -17,7 +17,8 @@ tests hold it to dlauncher's own pictures. A new scene goes there.
 
 ## What a person gets
 
-- A background on the new tab page, in every shell, desktop and phone. Nowhere else yet.
+- A background on the new tab page, in every shell, desktop and phone, and behind the shell's own
+  bars too when they choose it ([below](#behind-the-bars)).
 - Plain, the page as it always was, until they choose one.
 - Light or dark follows the app.
 - Over a scene, what the page holds starts lower, so the sky stays in view, and sits on a card of
@@ -76,6 +77,32 @@ the Mac app, on 2026-12-25, all its processes together took 0.7% of one core wit
 with Clouds still, 6.7% while Clouds moved, and 0.7% again at rest (two readings of 10 seconds
 each, one window). What it costs a battery hasn't been measured.
 
+## Behind the bars
+
+Sudipta, 2026-12-23, on the scene behind the whole app: "Yes go woth c and we can give option to
+blur how much and overlay how opaque".
+
+- **A switch** in the panel, for any scene: "Show behind the tabs too", on a phone "Show behind the
+  bars too". Off until it is turned on.
+- **One picture for the window.** The new tab shows its part of it and each bar its own, so hills
+  run on from one to the other. Over a web page the bars alone have it.
+- **No sun, moon or stars behind the bars,** where one would sit under a tab's name.
+- **Blur and Tint,** under the switch, both starting in the middle, with one undo for both once
+  either has moved. Blur goes from none, by 26 in the middle, to 60 points; Tint, how much of the
+  frame's colour lies over the scene, from 35% (30% in dark), by 55 (40), to 90.
+- **Tint's least is where words still read:** 4.5 to 1 with no blur, over every scene and set, light and
+  dark, in many colours of the window. `core/background/behind_test.go` holds the tones to it, and
+  `shell/e2e/curve-tones.cjs` Curve's own. On these bars every word and icon has the text's own colour,
+  as muted fell short. In dark Curve lays more over the scene and makes its rows more solid,
+  for a white Space.
+- **On a phone** the panel stops above the bars at the foot, so they show what the sliders do.
+
+Go blurs the picture itself (`behind.go`), smaller the more blur there is, and the layer is a flat
+colour. So nothing is blurred on the screen as a page scrolls, and Android 10 has it too. In
+the web shells `ui/behind.js` asks for it and puts it on the root, and a bar takes it with the
+class `ui-behind`; in the native one it is `Behind` in `Background.kt`. The band the window draws round a
+shell (`setFrame`) is left out while the scene is behind it, and the shell's own strips show there.
+
 ## How it works
 
 Go draws the picture (`core/background`, on sature) and the shell shows it as an image, so there
@@ -94,7 +121,8 @@ is one renderer for the web shells and the native one.
   full picture, and the choice kept, when it is let go.
 
 The choice is the pref `background`: `scene`, `""` for Plain; `looks`, each scene's `colours`,
-`""` for the scene's own, and `strong`; `held` with `hour` and `phase`; and `moving`.
+`""` for the scene's own, and `strong`; `held` with `hour` and `phase`; `moving`; and `behind`, with `blur` and
+`tint`, where the sliders are, 0 to 1.
 
 ## Speed
 
@@ -113,8 +141,4 @@ smaller.
 
 ## Later
 
-- The scene behind the whole app, blurred under a layer, with both his to set: "Yes go woth c and
-  we can give option to blur how much and overlay how opaque" (2026-12-23). On a branch of its own. The picture behind the bars leaves out the sun, moon and
-  stars; it is drawn at full size at little or no blur, where half size would look soft, and at
-  half once the blur hides it.
 - A picture of the person's own.
