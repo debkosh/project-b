@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "content/public/browser/permission_controller_delegate.h"
 #include "content/public/browser/web_contents_delegate.h"
 
@@ -25,6 +26,10 @@ class Permissions : public content::PermissionControllerDelegate {
   // Go's answer to a request: a PBPermissionStatus for each of its kinds. A request
   // answered already is ignored.
   static void Answer(uint32_t request, const int32_t* statuses, size_t count);
+
+  // What sites are allowed has changed: every page that uses or watches a permission is told
+  // of its new answer, once Go's call has returned.
+  static void Changed();
 
   // A page's download about to start (docs/video-streams.md), asked of Go as a request of
   // our own kind, "automatic-downloads", from the origin of contents' page: clicked says a
@@ -69,8 +74,16 @@ class Permissions : public content::PermissionControllerDelegate {
   void ResetPermission(blink::PermissionType permission,
                        const GURL& requesting_origin,
                        const GURL& embedding_origin) override;
+  void OnPermissionStatusChangeSubscriptionAdded(
+      content::PermissionController::SubscriptionId subscription_id) override;
 
  private:
+  // Tells the pages of this profile whose answer has changed.
+  void TellSubscribers();
+  // A subscription's answer as Go gives it now.
+  static blink::mojom::PermissionStatus StatusNow(
+      const content::PermissionResultSubscription& subscription);
+
   // A kind's status for origin in tab's page, 0 for none, as Go says it.
   static blink::mojom::PermissionStatus StatusOf(
       const blink::mojom::PermissionDescriptorPtr& descriptor,
@@ -79,6 +92,8 @@ class Permissions : public content::PermissionControllerDelegate {
   static blink::mojom::PermissionStatus StatusOf(const std::string& kind,
                                                  int64_t tab,
                                                  const url::Origin& origin);
+
+  base::WeakPtrFactory<Permissions> weak_factory_{this};
 };
 
 }  // namespace project_b

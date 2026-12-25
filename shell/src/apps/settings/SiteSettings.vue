@@ -206,7 +206,7 @@ const uid = useId();
     </Dialog>
   </section>
   <section v-else aria-label="Site settings">
-    <p class="intro">Sites that keep cookies or data, or asked to use your camera, microphone or notifications, and what you chose.</p>
+    <p class="intro">Sites that keep cookies or data, or asked to use your camera, microphone, location or notifications, and what you chose.</p>
     <input
       v-if="state.sites.length > filterAfter"
       v-model="filter"

@@ -36,10 +36,15 @@ func code(kind string) C.int {
 }
 
 func (a *android) Allowed(kind string) bool {
+	if kind == Location {
+		return false
+	}
 	yes := false
 	jni.Do(func(env unsafe.Pointer) { yes = C.oskit_media_allowed((*C.JNIEnv)(env), code(kind)) != 0 })
 	return yes
 }
+
+func (a *android) Off(string) bool { return false }
 
 func (a *android) Ask(kinds []string, answered func(map[string]bool)) {
 	camera, microphone := C.int(0), C.int(0)

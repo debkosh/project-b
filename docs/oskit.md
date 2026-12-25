@@ -37,6 +37,9 @@ oskit/
   and answers when a test says, built on every OS with no cgo. Tests in core and in oskit run on
   the fakes.
 - The Mac's halves are Objective-C beside the Go through cgo, as core/system/platform is now.
+  **A new framework goes in two places:** the `#cgo LDFLAGS` line, and `frameworks` of `core_lib` in
+  `engine/BUILD.gn`. The app links Go's archive itself and doesn't see the first, so without the
+  second Go's tests pass and only the app's own link fails (location, 2026-12-25).
 - Android's halves call Java through JNI from Go itself (`internal/jni`), not through
   go_table.c. The Java lives in `oskit/android/java`, and engine/android/BUILD.gn builds it as an
   `android_library("oskit_java")` from `//project_b/oskit/android/java`, as it builds amarit's

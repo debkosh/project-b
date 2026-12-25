@@ -46,4 +46,8 @@ check("a request no longer dropped is named", lookup.chromium(CLIENT, DEVICE.rep
 check("a loader from somewhere else is named", lookup.chromium(CLIENT, DEVICE.replace("base::MakeRefCounted<DeviceServiceURLLoaderFactory>()", "Other()"), FILES), "somewhere else")
 check("the lookup used from a new file is named", lookup.chromium(CLIENT, DEVICE, {**FILES, "new.cc": "NetworkLocationProvider p;"}), "new.cc")
 check("a comment that names it isn't a use", lookup.chromium(CLIENT, DEVICE, {**FILES, "handle.h": "// NetworkLocationProvider's"}), "")
+FEATURES = 'BASE_FEATURE(kLocationProviderManager, x);\n{Mode::kPlatformOnly,\n "PlatformOnly"}, "LocationProviderManagerMode"'
+check("the Mac set to the system alone passes", lookup.mode(lookup.MODE, FEATURES), "")
+check("the Mac left to Chromium's own choice is named", lookup.mode("", FEATURES), "no longer sets")
+check("a mode Chromium has renamed is named", lookup.mode(lookup.MODE, FEATURES.replace('"PlatformOnly"', '"System"')), "no longer knows")
 sys.exit(1 if failed else 0)

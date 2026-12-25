@@ -59,6 +59,7 @@ export function permissionAsk(prompt) {
   if (prompt.kinds.includes('microphone')) use.push('microphone');
   const parts = [];
   if (use.length) parts.push('use your ' + use.join(' and '));
+  if (prompt.kinds.includes('geolocation')) parts.push('use your location');
   if (prompt.kinds.includes('notifications')) parts.push('show notifications');
   // Chrome's words for local network access (docs/local-network.md).
   if (prompt.kinds.includes('local-network')) parts.push('access other devices on your local network');
@@ -66,20 +67,21 @@ export function permissionAsk(prompt) {
   return parts.join(' and ');
 }
 
-// permissionGlyph is the picture of what is asked: a camera, a microphone, a download, a
-// network or a bell.
+// permissionGlyph is the picture of what is asked: a camera, a microphone, a pin, a download,
+// a network or a bell.
 export function permissionGlyph(prompt) {
   const k = prompt.kinds;
   if (k.includes('download-again')) return 'download';
   if (k.includes('camera')) return 'camera';
   if (k.includes('microphone')) return 'microphone';
+  if (k.includes('geolocation')) return 'location';
   if (k.includes('automatic-downloads')) return 'download';
   if (k.includes('local-network') || k.includes('loopback-network')) return 'network';
   return 'bell';
 }
 
-// A prompt with os set is the OS refusing what the site is allowed, its camera, microphone or
-// notifications
+// A prompt with os set is the OS refusing what the site is allowed, its camera, microphone,
+// location or notifications
 // (docs/media-permissions.md): osTitle and osLine are its words, ux's, for Android and macOS.
 // Its answers are 'settings', which opens the OS's settings and keeps it, and 'dismiss',
 // Not now.
@@ -88,11 +90,12 @@ function osName(prompt) {
 }
 
 function devices(prompt) {
-  return ['camera', 'microphone'].filter((k) => prompt.kinds.includes(k));
+  return ['camera', 'microphone', 'geolocation'].filter((k) => prompt.kinds.includes(k)).map((k) => (k === 'geolocation' ? 'location' : k));
 }
 
 export function osTitle(prompt) {
   if (prompt.kinds.includes('notifications')) return `${osName(prompt)} hasn't let Project B show notifications`;
+  if (prompt.osOff) return 'Location is off on this Mac';
   return `${osName(prompt)} hasn't let Project B use your ${devices(prompt).join(' and ')}`;
 }
 
@@ -102,8 +105,9 @@ export function osLine(prompt) {
   }
   const both = devices(prompt).length > 1;
   const so = `So ${permissionHost(prompt)} can't use ${both ? 'them' : 'it'}, though you've allowed ${both ? 'them' : 'it'}.`;
+  if (prompt.osOff) return `${so} Turn on Location Services in System Settings › Privacy & Security.`;
   if (prompt.os === 'macos') {
-    const pane = devices(prompt).map((k) => k[0].toUpperCase() + k.slice(1)).join(' and ');
+    const pane = devices(prompt).map((k) => (k === 'location' ? 'Location Services' : k[0].toUpperCase() + k.slice(1))).join(' and ');
     return `${so} Turn on Project B in System Settings › Privacy & Security › ${pane}.`;
   }
   return `${so} Turn ${both ? 'them' : 'it'} on in Project B's app settings.`;
@@ -113,10 +117,11 @@ export function osLine(prompt) {
 // (setting.osOff, docs/media-permissions.md), or '' when it doesn't: ux's words.
 export function osOffNote(setting) {
   if (!setting.osOff || setting.value !== 'allow') return '';
+  if (setting.osOffForAll) return 'Turned off in System Settings';
   return `Turned off for Project B in ${setting.osOff === 'macos' ? 'System Settings' : 'Android settings'}`;
 }
 
-// openMediaSettings opens the OS's settings at kind, the camera or the microphone, where the
+// openMediaSettings opens the OS's settings at kind, the camera, the microphone or location, where the
 // person can let the app use it.
 export function openMediaSettings(kind) {
   send({ t: 'openMediaSettings', kind });

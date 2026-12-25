@@ -161,6 +161,10 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
       WebSocketOptions options) override;
   std::string GetProduct() override;
 #if BUILDFLAG(IS_MAC)
+  // macOS's Location Services, and whether they let the app know where it is. Go asks macOS
+  // for that, once a site is allowed (docs/location.md).
+  device::GeolocationSystemPermissionManager* GetGeolocationSystemPermissionManager()
+      override;
   // The window a tab's video floats in.
   std::unique_ptr<content::VideoOverlayWindow> CreateWindowForVideoPictureInPicture(
       content::VideoPictureInPictureWindowController* controller) override;

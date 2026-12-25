@@ -5787,6 +5787,144 @@
   }
  },
  {
+  "id": "permission.location",
+  "kind": "popup",
+  "name": "Location permission prompt",
+  "when": "A site asks to use the person's location, on a Mac.",
+  "doc": "docs/location.md",
+  "covers": [
+   "permission:geolocation"
+  ],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://maps.example/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "geolocation"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "/^maps\\.example wants to use your location$/"
+  }
+ },
+ {
+  "id": "permission.os.macos-location",
+  "kind": "popup",
+  "name": "macOS refused location",
+  "when": "The site is allowed, but macOS hasn't let Project B use the location.",
+  "doc": "docs/location.md",
+  "covers": [
+   "permissionOS:macos"
+  ],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://maps.example/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "geolocation"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Always allow"
+    }
+   },
+   {
+    "fire": [
+     "mediaOS",
+     "refuse geolocation"
+    ]
+   },
+   {
+    "fire": [
+     "permission",
+     "geolocation"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "macOS hasn't let Project B use your location"
+  }
+ },
+ {
+  "id": "permission.os.macos-location-off",
+  "kind": "popup",
+  "name": "Location off on this Mac",
+  "when": "The site is allowed, but Location Services are off for the whole Mac.",
+  "doc": "docs/location.md",
+  "covers": [
+   "permissionOS:macos"
+  ],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://maps.example/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "geolocation"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Always allow"
+    }
+   },
+   {
+    "fire": [
+     "mediaOS",
+     "off geolocation"
+    ]
+   },
+   {
+    "fire": [
+     "permission",
+     "geolocation"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Location is off on this Mac"
+  }
+ },
+ {
   "id": "password.fill",
   "kind": "popup",
   "name": "Saved passwords list",

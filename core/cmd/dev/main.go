@@ -40,6 +40,7 @@ import (
 	"projectb/prefs"
 	"projectb/profiles"
 	"projectb/shells"
+	"projectb/sites"
 	"projectb/system"
 	"projectb/tabs"
 	"projectb/timeline"
@@ -143,6 +144,7 @@ func main() {
 	e := mockengine.New()
 	e.NoControls = *platform != "" && *platform != "mac"
 	sys := mocksystem.New(e.Post)
+	sites.OnMac = *platform == "" || *platform == "mac"
 	// The OS keeps its own camera and microphone permission, allowing both until a test's
 	// mediaOS fire refuses them.
 	if *platform == "android" {
@@ -410,6 +412,8 @@ func main() {
 			switch what {
 			case "refuse":
 				sys.SetMediaRefused(strings.Fields(rest)...)
+			case "off": // For every app: "off geolocation".
+				sys.SetMediaOff(rest)
 			case "return":
 				sys.Return()
 			case "unasked":

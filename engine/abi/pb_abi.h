@@ -686,6 +686,10 @@ typedef struct PBEngineCalls {
   // Answers PB_EVENT_PERMISSION_REQUEST: a PBPermissionStatus for each of its kinds, in
   // their order. A request answered already, or whose page has gone, is ignored.
   void (*answer_permission)(uint32_t request, const int32_t* statuses, size_t count);
+  // What sites are allowed has changed. Once this call has returned, PB_EVENT_PERMISSION_STATUS
+  // is asked again for each permission a page uses or watches, and the page is told of one
+  // whose answer is another now.
+  void (*permissions_changed)(void);
   // Makes a window and the page covering it, chrome://<page>/: a shell, "shell/<id>", or
   // "picker" in a copy that hasn't chosen its profile. It puts it on screen with its first layout, a
   // little down and right of window near, or where a first window goes when near is 0.

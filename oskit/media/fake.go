@@ -7,6 +7,7 @@ import "sync"
 type Fake struct {
 	mu       sync.Mutex
 	allowed  map[string]bool
+	off      map[string]bool
 	asked    [][]string
 	answers  []func(map[string]bool)
 	opened   []string
@@ -35,6 +36,22 @@ func (f *Fake) Set(kind string, allowed bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.allowed[kind] = allowed
+}
+
+// SetOff is the OS having kind off for every app, or no longer.
+func (f *Fake) SetOff(kind string, off bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.off == nil {
+		f.off = map[string]bool{}
+	}
+	f.off[kind] = off
+}
+
+func (f *Fake) Off(kind string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.off[kind]
 }
 
 // Ask waits for the test's Answer.

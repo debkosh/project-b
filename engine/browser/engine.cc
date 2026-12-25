@@ -496,6 +496,11 @@ void CallAnswerPermission(uint32_t request, const int32_t* statuses, size_t coun
   Permissions::Answer(request, statuses, count);
 }
 
+void CallPermissionsChanged() {
+  CheckMainThread();
+  Permissions::Changed();
+}
+
 void CallSendToPage(int64_t tab, const char* json, size_t length) {
   CheckMainThread();
   g_engine->SendToPage(tab, json, length);
@@ -965,6 +970,7 @@ const PBEngineCalls* Engine::Calls() {
       .click_notification = CallClickNotification,
       .check_pushes = CallCheckPushes,
       .answer_permission = CallAnswerPermission,
+      .permissions_changed = CallPermissionsChanged,
       .create_window = CallCreateWindow,
       .set_window_page = CallSetWindowPage,
       .set_window_app = CallSetWindowApp,

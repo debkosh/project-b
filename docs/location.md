@@ -1,9 +1,31 @@
 # A page asking where the person is
 
-Today every page is refused at once, with no question, on every platform and layout: `geolocation`
-isn't among the kinds Go can ask about (`core/sites`, `sites.Kinds`). Whether to offer it is the
-owner's to decide. This page is what was read about it, on Chromium 160.0.8195.60, on 2026-12-24.
-Nothing here has been built or run, except the check below.
+On a Mac a site asks, as it does for the camera, and the page gets the position from macOS's
+Location Services alone. On Android and Linux every page is still refused at once, with no
+question: the kind is marked `Mac` in `core/sites` (`sites.Kinds`). What each still needs is below,
+as read in Chromium 160.0.8195.60 on 2026-12-24, and not run.
+
+## How it works on a Mac
+
+1. A page asks. Go asks the person, with the camera's three answers, and keeps the answer for the
+   site.
+2. Once the site is allowed, Go asks macOS for the app (`oskit/media`, its `Location` kind). macOS
+   shows its own question the first time only. A no there, or Location Services off for the whole
+   Mac, is said in our card, with the way to System Settings, and in the site panel's row
+   ([media-permissions.md](media-permissions.md)).
+3. Chromium takes the position from macOS: the mode is `PlatformOnly`, set in
+   `engine/common/main_delegate.cc`, and `engine/browser/location_mac.mm` gives content macOS's
+   permission.
+
+**A page that follows the person stops when its site is blocked.** Content asks once, at the
+start. So a changed setting has the engine ask Go again for every page that listens
+(`Engine.PermissionsChanged`, `Permissions::TellSubscribers`), and content ends the position on a no.
+
+**Testing it.** Nobody but the person answers macOS's question, on a test Mac too. So the `location`
+part of `tools/drive_first_app.py` starts the app with `--pb-made-up-location`, with which Go doesn't
+ask macOS, and gives the page a made-up position through DevTools. The switch gives no page a real
+position: macOS still keeps that from an app it hasn't allowed. What only a person can try is
+macOS's question, and a real position after it.
 
 ## Nothing is sent to Google
 
@@ -13,10 +35,10 @@ nothing but the request's own address, to `https://www.googleapis.com/geolocatio
 its requests through the loader content's device service hands it, which asks the content client's
 `GetSystemSharedURLLoaderFactory` each time and drops the request when there is none
 (`content/browser/device/device_service.cc`). Content's own client returns none and ours doesn't
-override it. Go's refusal comes before all of that.
+override it. And on a Mac, with the mode below, the lookup is never made at all.
 
-`tools/location_lookup.py` holds it. It fails when our engine names that method or the hooks carry
-it, and, where Chromium's source is present, when Chromium changes any of the above. The mock group runs it,
+`tools/location_lookup.py` holds it. It fails when the Mac's mode is gone, when our engine names that
+method or the hooks carry it, and, where Chromium's source is present, when Chromium changes any of the above. The mock group runs it,
 and `tools/chromium-upgrade.sh` runs it on each new Chromium.
 
 **So never override `GetSystemSharedURLLoaderFactory`** without first setting the mode below.
@@ -26,29 +48,21 @@ and `tools/chromium-upgrade.sh` runs it on each new Chromium.
 `LocationProviderManager` picks it by a mode, from the feature `LocationProviderManager` and its
 parameter `LocationProviderManagerMode` (`services/device/public/cpp/device_features.cc`):
 
-| Platform | Mode today | What it does |
+| Platform | Chromium's own mode | What it does |
 |---|---|---|
 | Mac | `HybridPlatform` | macOS's Location Services, and the lookup when Wi-Fi is off |
 | Android | platform only, fixed in the code | Android's location service |
 | Linux | `NetworkOnly`, the feature being off | only the lookup, so in our app no position at all |
 
-If location is offered, the Mac and Linux are set to `PlatformOnly`, in
-`engine/common/main_delegate.cc` beside the other features. Linux needs it to have a position at
-all. With the Mac on it, a page asking with Wi-Fi off would probably hear "position unavailable".
+We set the Mac to `PlatformOnly`. A page asking with Wi-Fi off would then probably hear "position
+unavailable"; not tried. Linux needs the same mode, when it is offered there, to have a position at all.
 
-## What each platform needs
+## What Android and Linux still need
 
-Common to all: a row in `sites.Kinds`; the words and an icon in every layout, which
-`core/shells/questions_test.go` insists on once native-questions has landed; the "system refused"
-question; Site settings; tests. The question is the camera's, with the same three choices.
-Chromium also has `geolocation-approximate`, a permission type of its own, to be decided with it.
+The question, its words and its icon are in every layout already, and so are Site settings.
+Chromium also has `geolocation-approximate`, a permission type of its own, to be decided with
+Android's.
 
-- **Mac.** macOS asks once for the app, and needs `NSLocationWhenInUseUsageDescription` in
-  `tools/package.sh`, beside the camera's. Our content client returns no
-  `GeolocationSystemPermissionManager`; Chromium has the Mac's
-  (`SystemGeolocationSourceApple::CreateGeolocationSystemPermissionManager`), to be made and
-  returned. We don't sign with the hardened runtime, so no entitlement should be needed. To try:
-  whether macOS shows its question for an app signed with our own certificate.
 - **Android.** `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` in the manifest, and location in
   the step that asks Android for the camera. Android lets the person pick approximate only.
   Chromium uses Google Play services' location only if `ShouldUseGmsCoreGeolocationProvider` says
@@ -73,8 +87,7 @@ approximate only, and content then keeps every precise position from it
   `GeolocationSetting` ends the app on a CHECK** (`GetPermissionLevel`), so `Permissions` has to give one
   from the first day location is allowed on Android.
 - **It is each site's own**, as the answer is, and can change while a page watches:
-  `HandlePermissionResultChange` takes the new level at once, either way. Our `Permissions` tells no
-  subscriber of a change today, so that is ours to add, or the page has it at its next request.
+  `HandlePermissionResultChange` takes the new level at once, either way.
 - **A site can ask for approximate only**, with `accuracyMode`, on by default on Android. It comes as
   `GEOLOCATION_APPROXIMATE`.
 - **The catch: the position itself.** Chromium's provider on Android's own location service
@@ -107,4 +120,4 @@ can't be averaged to the real spot, and the lines aren't known. Ours does the sa
 What is left: over many weeks a site visited from the same place can still narrow it down slowly, as
 it can with Android's own.
 
-The order, if it is offered: Mac, Android, Linux.
+The order: Mac, then Android, then Linux.

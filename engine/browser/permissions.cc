@@ -12,6 +12,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/strings/string_util.h"
+#include "base/containers/id_map.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/media_capture_devices.h"
 #include "content/public/browser/media_stream_request.h"
@@ -19,6 +20,7 @@
 #include "content/public/browser/permission_descriptor_util.h"
 #include "content/public/browser/permission_request_description.h"
 #include "content/public/browser/permission_result.h"
+#include "content/public/browser/permission_status_subscription.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
@@ -48,6 +50,12 @@ std::map<uint32_t, Pending>& PendingRequests() {
 }
 
 uint32_t g_last_request = 0;
+
+// Every profile's own, which Changed reaches.
+std::vector<Permissions*>& All() {
+  static base::NoDestructor<std::vector<Permissions*>> all;
+  return *all;
+}
 
 // A kind as Go names it, as the Permissions API does: content's types stay here.
 std::string KindOf(blink::PermissionType type) {
@@ -179,9 +187,70 @@ void GiveDevices(content::MediaStreamRequest request,
 
 }  // namespace
 
-Permissions::Permissions() = default;
+Permissions::Permissions() {
+  All().push_back(this);
+}
 
-Permissions::~Permissions() = default;
+Permissions::~Permissions() {
+  std::erase(All(), this);
+}
+
+// static
+void Permissions::Changed() {
+  for (Permissions* p : All()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&Permissions::TellSubscribers,
+                                  p->weak_factory_.GetWeakPtr()));
+  }
+}
+
+// static
+blink::mojom::PermissionStatus Permissions::StatusNow(
+    const content::PermissionResultSubscription& subscription) {
+  // By the frame's own origin, as its request was asked: content gives the page's for a
+  // position, also when a frame inside it asked.
+  content::RenderFrameHost* frame = content::RenderFrameHost::FromID(
+      subscription.render_process_id, subscription.render_frame_id);
+  return StatusOf(subscription.permission_descriptor, TabOf(frame),
+                  frame ? frame->GetLastCommittedOrigin()
+                        : url::Origin::Create(subscription.requesting_origin));
+}
+
+void Permissions::OnPermissionStatusChangeSubscriptionAdded(
+    content::PermissionController::SubscriptionId subscription_id) {
+  content::PermissionResultSubscription* subscription =
+      subscriptions()->Lookup(subscription_id);
+  if (subscription) {
+    subscription->permission_result =
+        content::PermissionResult(StatusNow(*subscription));
+  }
+}
+
+void Permissions::TellSubscribers() {
+  if (!subscriptions()) {
+    return;
+  }
+  // Run once the walk is over: a page told may end a subscription. Content looks each up
+  // again before it tells the page.
+  std::vector<base::OnceClosure> tell;
+  for (content::PermissionController::SubscriptionsMap::iterator it(subscriptions());
+       !it.IsAtEnd(); it.Advance()) {
+    content::PermissionResultSubscription* subscription = it.GetCurrentValue();
+    if (!subscription || !subscription->permission_result) {
+      continue;
+    }
+    content::PermissionResult now(StatusNow(*subscription));
+    if (now.status == subscription->permission_result->status) {
+      continue;
+    }
+    subscription->permission_result = now;
+    tell.push_back(base::BindOnce(subscription->callback, now,
+                                  /*ignore_status_override=*/false));
+  }
+  for (auto& t : tell) {
+    std::move(t).Run();
+  }
+}
 
 // static
 void Permissions::Answer(uint32_t request, const int32_t* statuses, size_t count) {

@@ -4,7 +4,7 @@ import { againButtons, againTitle, answerPermission, osLine, osTitle, permission
 import { vQuestion } from '@/sdk/vue.js';
 import { pushEscape } from './escape.js';
 
-// A site asking to use its camera, microphone or notifications (docs/daily-driver.md): the
+// A site asking to use its camera, microphone, location or notifications (docs/daily-driver.md): the
 // floating surface of the design system, a dialog named by its question, led by a glyph of
 // what is asked. Where Go offers this time, the buttons are Block, Always allow and Allow
 // this time, the primary; otherwise Block and Allow. Escape dismisses it. It takes no
@@ -19,7 +19,7 @@ const props = defineProps({ prompt: Object });
 const question = computed(() => promptQuestion(props.prompt));
 const answer = (choice) => answerPermission(props.prompt, choice);
 
-// The glyph: a camera, a microphone, a download, a network or a bell.
+// The glyph: a camera, a microphone, a pin, a download, a network or a bell.
 const glyph = computed(() => permissionGlyph(props.prompt));
 
 let pop = null;
@@ -40,6 +40,9 @@ onUnmounted(() => pop());
         <template v-else-if="glyph === 'microphone'">
           <rect x="5.75" y="1.75" width="4.5" height="8" rx="2.25" />
           <path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.25" />
+        </template>
+        <template v-else-if="glyph === 'location'">
+          <path d="M8 14.25c3-3.2 4.5-5.6 4.5-7.5a4.5 4.5 0 0 0-9 0c0 1.9 1.5 4.3 4.5 7.5z" /><circle cx="8" cy="6.75" r="1.5" />
         </template>
         <template v-else-if="glyph === 'download'">
           <path d="M8 2.25v8M4.75 7.25 8 10.5l3.25-3.25M3 13.25h10" />

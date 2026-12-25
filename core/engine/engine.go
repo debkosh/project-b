@@ -452,6 +452,10 @@ type Engine interface {
 	// AnswerPermission answers a page's PermissionRequested, one status for each of its
 	// kinds, in their order.
 	AnswerPermission(id PermissionID, statuses []PermissionStatus)
+	// PermissionsChanged says what sites are allowed has changed: the engine asks again
+	// (PermissionStatusOf) for every page that uses or watches a permission, so one that
+	// follows where the person is stops as its site is blocked.
+	PermissionsChanged()
 
 	// CreateWindow makes window w, with its page, and puts it on screen with its first
 	// layout, a little down and right of window near, or where a first window goes when
