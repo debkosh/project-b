@@ -2549,6 +2549,37 @@ def voiceover_checks():
             said += [line for line in lines if "button" in line and line not in said]
         return False, said
 
+    def pressed_too_soon(shell, js, title):
+        """VoiceOver's own press on a site's question in its first half second, which must
+        answer nothing and be told, and its press after that, which must answer. A key from
+        this Mac can take longer than half a second to arrive, so the half second is started
+        again, as a resize starts it, until the app has the press."""
+        focused = lambda: js("(document.activeElement?.innerText||'').trim()") or ""
+        for _ in range(70):
+            if focused().startswith("Always allow"):
+                break
+            desk.key("tab")
+            time.sleep(0.3)
+        check(f"{shell}: Tab brings VoiceOver to Always allow", focused().startswith("Always allow"), focused())
+        time.sleep(2)  # VoiceOver's cursor follows the keyboard.
+        armed = js("(()=>{window.early=0;const again=setInterval(()=>dispatchEvent(new Event('resize')),100);"
+                   "addEventListener('click',()=>{early++;clearInterval(again)},{capture:true,once:true});return 'armed'})()")
+        if armed != "armed":
+            sys.exit(f"{shell}: the question's half second isn't being started again: {armed}")
+        time.sleep(0.3)
+        desk.key("ctrl+option+space")
+        came = until(lambda: js("early"), bool, 5)
+        time.sleep(1)
+        told = js("[...document.querySelectorAll('[aria-live]')].map(e=>e.textContent).filter(Boolean)")
+        shot(f"voiceover-{shell}-early")
+        waits = js("[...document.querySelectorAll('button')].some(b=>/^Always allow/.test(b.innerText.trim())&&b.getBoundingClientRect().width)")
+        check(f"{shell}: VoiceOver's press in the question's first half second answers nothing",
+              came and waits and "camera on" not in title(), f"press came: {came}, question still there: {waits}, page: {title()}")
+        check(f"{shell}: and it is told so", any("Too soon" in t for t in told), told)
+        desk.key("ctrl+option+space")
+        answered = until(title, lambda t: "camera on" in t, 6)
+        check(f"{shell}: its next press answers", "camera on" in answered, answered)
+
     if not voiceover(False):
         sys.exit("VoiceOver is on in the VM and doesn't go off")
     try:
@@ -2566,11 +2597,12 @@ def voiceover_checks():
             missing, count = found(["AXButton.*New Tab", "\\| Address", "AXWebArea", "AXStaticText.*Alpha"])
             check(f"{shell}: it finds New Tab, the address field and the page's words", not missing,
                   f"not found: {missing}, of {count} things")
-            ask("evaltab", tab, "navigator.mediaDevices.getUserMedia({video:true}).catch(()=>0);1")
+            ask("evaltab", tab, "navigator.mediaDevices.getUserMedia({video:true}).then(()=>document.title='camera on').catch(()=>0);1")
             missing, count = found(["AXButton.*(Block|Never allow)"])
             shot(f"voiceover-{shell}")
             check(f"{shell}: it finds a site's question", not missing, f"not found: {missing}, of {count} things")
-            # A page of its own: the question above still waits over the first.
+            pressed_too_soon(shell, js, lambda: ask("evaltab", tab, "document.title"))
+            # A page of its own, as the first has the camera on now.
             tab = ask("opentab", "", ALPHA)
             time.sleep(PAGE_LOAD)
             for kind in ("alert", "confirm"):
