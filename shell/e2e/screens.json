@@ -4171,6 +4171,150 @@
   }
  },
  {
+  "id": "permission.android-location",
+  "kind": "sheet",
+  "name": "Location question on a phone",
+  "when": "A site asks to use the person's location, on Android.",
+  "doc": "docs/location.md",
+  "covers": [
+   "permission:geolocation"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://maps.example/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "geolocation"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "/^maps\\.example wants to use your location$/"
+  },
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  }
+ },
+ {
+  "id": "permission.os.android-location",
+  "kind": "sheet",
+  "name": "Android refused location",
+  "when": "The site is allowed, but Android hasn't let Project B use the location.",
+  "doc": "docs/location.md",
+  "covers": [
+   "permissionOS:android"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://maps.example/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "geolocation"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Always allow"
+    }
+   },
+   {
+    "fire": [
+     "mediaOS",
+     "refuse geolocation"
+    ]
+   },
+   {
+    "fire": [
+     "permission",
+     "geolocation"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Android hasn't let Project B use your location"
+  },
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  }
+ },
+ {
+  "id": "permission.os.android-location-off",
+  "kind": "sheet",
+  "name": "Location off on this phone",
+  "when": "The site is allowed, but Location is off for the whole phone.",
+  "doc": "docs/location.md",
+  "covers": [
+   "permissionOS:android"
+  ],
+  "steps": [
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://maps.example/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "permission",
+     "geolocation"
+    ]
+   },
+   {
+    "click": {
+     "role": "button",
+     "name": "Always allow"
+    }
+   },
+   {
+    "fire": [
+     "mediaOS",
+     "off geolocation"
+    ]
+   },
+   {
+    "fire": [
+     "permission",
+     "geolocation"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "dialog",
+   "name": "Location is off on this phone"
+  },
+  "start": {
+   "args": [
+    "-platform=android"
+   ]
+  }
+ },
+ {
   "id": "page.fullscreen",
   "kind": "sheet",
   "name": "Page full screen",

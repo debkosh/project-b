@@ -1,9 +1,9 @@
 # A page asking where the person is
 
-On a Mac a site asks, as it does for the camera, and the page gets the position from macOS's
-Location Services alone. On Android and Linux every page is still refused at once, with no
-question: the kind is marked `Mac` in `core/sites` (`sites.Kinds`). What each still needs is below,
-as read in Chromium 160.0.8195.60 on 2026-12-24, and not run.
+On a Mac and on Android a site asks, as it does for the camera, and the page gets the position from
+the system's own location service alone. On Linux every page is still refused at once, with no
+question (`sites.LocationHere`). What it still needs is below, as read in Chromium 160.0.8195.60 on
+2026-12-24, and not run.
 
 ## How it works on a Mac
 
@@ -27,6 +27,44 @@ ask macOS, and gives the page a made-up position through DevTools. The switch gi
 position: macOS still keeps that from an app it hasn't allowed. What only a person can try is
 macOS's question, and a real position after it.
 
+## How it works on Android
+
+1. A page asks, and Go asks the person, as on a Mac.
+2. Once the site is allowed, Go asks Android for the app, by its two permissions together
+   (`oskit/media`, Media.java). Android's question, from Android 12, has Precise and Approximate, and
+   the person picks for the whole app. A no there, or Location off for the whole phone, is said in our
+   sheet. Open settings opens the app's details, or Android's page of Location while that is off.
+3. Chromium takes the position from Android's location service (`LocationProviderAndroid`), and never
+   from Google Play services' own (`ShouldUseGmsCoreGeolocationProvider` says no by default).
+
+**Every allowed site gets what Android gives the app**, approximate or precise. Chromium's own level
+for each site, `ApproximateGeolocationPermission`, is on by default on Android, and we turn it off
+(`engine/common/main_delegate.cc`). With it on, a grant without a level ends the app on a CHECK, and
+approximate fails once the app has precise (below). With it off a site can't ask for approximate
+only: `accuracyMode` isn't there, so it asks as any site does. `tools/location_lookup.py` holds the
+line.
+
+**Its native half is ours to link.** Chromium's reader asks that feature through
+`PermissionsAndroidFeatureMap`, whose native code is in `//components/permissions`, with Chrome's
+prompts, which we don't link. The APK builds without it, as a missing one becomes a stub, and would
+end at the first position. So `engine/android/BUILD.gn` builds that one file
+(`location_features`).
+
+**A known limit: an ordinary request waits for Wi-Fi positioning.** A page that doesn't ask for high
+accuracy, as most don't, has Android use its balanced source. With no Wi-Fi positioning that gives
+nothing, and the page waits until its own time limit, though the satellites could answer. Seen on an
+Android 17 emulator, 2026-12-26; a phone with that turned off, or without Google's services, probably
+does the same, not tried. It is Chromium's and Android's way, and we add no fall back to the satellites.
+
+**A page's time limit runs while the person is asked.** Chromium counts from the request, so a page
+with a short one may give up before an answer.
+
+**Testing it.** `page_location` in `tools/drive_android.py` answers Android's question itself, in both
+Mobile shells, with a made-up position: the emulator's satellites for a page that asks for high
+accuracy, and Android's own test position for an ordinary request and for approximate, which its
+command gives from Android 12. It passed on emulators with Android 10 and 17 on 2026-12-26. A real position on
+a real phone is not tried.
+
 ## Nothing is sent to Google
 
 Chromium has a location lookup of its own. It sends the Wi-Fi networks around the computer, or
@@ -37,7 +75,7 @@ its requests through the loader content's device service hands it, which asks th
 (`content/browser/device/device_service.cc`). Content's own client returns none and ours doesn't
 override it. And on a Mac, with the mode below, the lookup is never made at all.
 
-`tools/location_lookup.py` holds it. It fails when the Mac's mode is gone, when our engine names that
+`tools/location_lookup.py` holds it. It fails when the Mac's mode or Android's line above is gone, when our engine names that
 method or the hooks carry it, and, where Chromium's source is present, when Chromium changes any of the above. The mock group runs it,
 and `tools/chromium-upgrade.sh` runs it on each new Chromium.
 
@@ -57,27 +95,22 @@ parameter `LocationProviderManagerMode` (`services/device/public/cpp/device_feat
 We set the Mac to `PlatformOnly`. A page asking with Wi-Fi off would then probably hear "position
 unavailable"; not tried. Linux needs the same mode, when it is offered there, to have a position at all.
 
-## What Android and Linux still need
+## What Linux still needs
 
 The question, its words and its icon are in every layout already, and so are Site settings.
-Chromium also has `geolocation-approximate`, a permission type of its own, to be decided with
-Android's.
-
-- **Android.** `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` in the manifest, and location in
-  the step that asks Android for the camera. Android lets the person pick approximate only.
-  Chromium uses Google Play services' location only if `ShouldUseGmsCoreGeolocationProvider` says
-  so, and it says no by default.
-- **Linux.** `location_provider_linux_portal.cc` asks the desktop's portal,
-  `org.freedesktop.portal.Location`, which a Flatpak should reach with no new permission. To try: GNOME and
-  KDE, and a desktop with no location service, which gives "position unavailable".
+`location_provider_linux_portal.cc` asks the desktop's portal,
+`org.freedesktop.portal.Location`, which a Flatpak should reach with no new permission. To try: GNOME and
+KDE, and a desktop with no location service, which gives "position unavailable".
 
 The system's own service may ask its maker or another provider, by the person's system settings:
 Apple on a Mac, often Google on Android, on Linux whichever the distribution chose. That is general
 knowledge, not read in a source.
 
-## Approximate or precise, on Android
+## Approximate or precise for each site, not built
 
-Read in the same source on 2026-12-24, and not run. A site's plain request can be answered with
+A choice in our own question, on Android, only if he wants it: he has been shown a drawing and never
+asked for it (2026-12-26). It would need Chromium's level for each site turned on again, and a reader
+of our own. Read in the same source on 2026-12-24, and not run. A site's plain request can be answered with
 approximate only, and content then keeps every precise position from it
 (`GeolocationImpl::OnLocationUpdate`).
 

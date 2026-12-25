@@ -6,7 +6,7 @@ and Android's no is the same card, "Android hasn't let Project B show notificati
 Status: agreed 2026-11-23 ("we should ask them when we need them if possible": the OS is asked
 only when a page a site allows first needs the camera or microphone, never at start); built.
 
-A site's location takes the same way on a Mac, with a third answer from macOS, off for every app
+A site's location takes the same way on a Mac and Android, with a third answer from the system, off for every app
 ([location.md](location.md)).
 
 **The gap.** A page's camera and microphone (getUserMedia, video calls) can't work on Android:

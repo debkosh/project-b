@@ -96,8 +96,6 @@ type Kind struct {
 	Domain bool
 	// Android kinds are offered only there.
 	Android bool
-	// Mac kinds are offered only there so far, and refused without asking elsewhere.
-	Mac bool
 }
 
 // initial is one of our own kinds' default.
@@ -124,7 +122,7 @@ const AdsDefault = On
 var Kinds = []Kind{
 	{Name: Camera, Title: "Camera", Requested: true, Askable: true, Once: true},
 	{Name: Microphone, Title: "Microphone", Requested: true, Askable: true, Once: true},
-	{Name: Location, Title: "Location", Requested: true, Askable: true, Once: true, Mac: true},
+	{Name: Location, Title: "Location", Requested: true, Askable: true, Once: true},
 	{Name: Notifications, Title: "Notifications", Requested: true, Askable: true, Gesture: true},
 	// As every browser grants it: Blink holds it to a focused page.
 	{Name: ClipboardWrite, Title: "Clipboard", Requested: true, Default: engine.PermissionGranted},
@@ -147,8 +145,9 @@ var Kinds = []Kind{
 // OnAndroid is whether the app runs on Android, where the Android kinds are offered.
 var OnAndroid = runtime.GOOS == "android"
 
-// OnMac is whether the app runs on a Mac, where the Mac kinds are offered.
-var OnMac = runtime.GOOS == "darwin"
+// LocationHere is whether the system gives the app a position so far: on a Mac and on Android
+// (docs/location.md). Elsewhere Location is refused without asking, and settings has no row for it.
+var LocationHere = runtime.GOOS == "darwin" || runtime.GOOS == "android"
 
 // DesktopDefault is whether a site with no Desktop site setting loads as its desktop site.
 func DesktopDefault() bool {
@@ -182,7 +181,7 @@ func adsChoices() []string {
 // kindOf is the kind named name, and whether the manager knows it.
 func kindOf(name string) (Kind, bool) {
 	i := slices.IndexFunc(Kinds, func(k Kind) bool { return k.Name == name })
-	if i < 0 || Kinds[i].Mac && !OnMac {
+	if i < 0 || name == Location && !LocationHere {
 		return Kind{}, false
 	}
 	return Kinds[i], true
@@ -324,6 +323,10 @@ func (m *Manager) Returned() {
 		}
 		if !slices.ContainsFunc(p.Kinds, func(k string) bool { return !m.osMedia.Allowed(k) }) {
 			m.close(m.open[p.Tab], engine.PermissionGranted)
+		} else if off := slices.ContainsFunc(p.Kinds, m.osMedia.Off); off != p.OSOff {
+			// Location turned on for the phone, say, and still not for the app: the other words.
+			m.open[p.Tab].OSOff = off
+			m.changed()
 		}
 	}
 }
@@ -630,7 +633,7 @@ func (m *Manager) SettingsOf(origin string) []Setting {
 func Settable() []Setting {
 	list := []Setting{}
 	for _, k := range Kinds {
-		if k.Android && !OnAndroid || k.Mac && !OnMac {
+		if k.Android && !OnAndroid || k.Name == Location && !LocationHere {
 			continue
 		}
 		if k.Askable && !k.Session || len(k.Choices) > 0 {

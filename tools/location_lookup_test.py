@@ -50,4 +50,10 @@ FEATURES = 'BASE_FEATURE(kLocationProviderManager, x);\n{Mode::kPlatformOnly,\n 
 check("the Mac set to the system alone passes", lookup.mode(lookup.MODE, FEATURES), "")
 check("the Mac left to Chromium's own choice is named", lookup.mode("", FEATURES), "no longer sets")
 check("a mode Chromium has renamed is named", lookup.mode(lookup.MODE, FEATURES.replace('"PlatformOnly"', '"System"')), "no longer knows")
+OFF = 'AppendToList(command_line, switches::kDisableFeatures, "ApproximateGeolocationPermission");'
+HAS = "BASE_FEATURE(kApproximateGeolocationPermission,"
+check("a level for each site turned off passes", lookup.levels(OFF, HAS), "")
+check("one left on is named", lookup.levels("", HAS), "no longer turns")
+check("one turned on instead is named", lookup.levels(OFF.replace("kDisable", "kEnable"), HAS), "no longer turns")
+check("a feature Chromium has renamed is named", lookup.levels(OFF, "BASE_FEATURE(kOther,"), "no longer has")
 sys.exit(1 if failed else 0)

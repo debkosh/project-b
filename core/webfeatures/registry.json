@@ -827,14 +827,14 @@
     "name": "Location",
     "rank": 2040,
     "what": "Tells a site where you are, for maps, food and taxis.",
-    "now": {"linux": "Refused without asking you.", "android": "Refused without asking you."},
+    "now": {"linux": "Refused without asking you."},
     "api": "navigator.geolocation.getCurrentPosition()",
     "permissions": ["GEOLOCATION", "GEOLOCATION_APPROXIMATE"],
-    "status": {"mac": "works", "linux": "quiet", "android": "quiet"},
-    "why": "On a Mac the site asks first, then macOS gives the position; elsewhere the permission is denied with no prompt: error 1, User denied",
+    "status": {"mac": "works", "linux": "quiet", "android": "works"},
+    "why": "The site asks first, then macOS or Android gives the position; on Linux the permission is denied with no prompt: error 1, User denied",
     "needs": ["go-manager", "prompt"],
     "owner": "engine/browser/permissions.cc:Permissions",
-    "test": ["check:allowed, it hears the position", "check:drive_android page_permissions"]
+    "test": ["check:allowed, it hears the position", "check:drive_android page_location"]
   },
   {
     "id": "perm-midi",

@@ -1140,11 +1140,13 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         } else if (p.optString("os").isNotEmpty()) {
             // sdk/sites.js osTitle's and osLine's words, for Android.
             val alerts = "notifications" in kinds
-            val both = "camera" in kinds && "microphone" in kinds
-            val it = if (both) "them" else "it"
-            question = "Android hasn't let Project B " + if (alerts) "show notifications" else "use your " + devices(kinds)
+            val off = p.optBoolean("osOff") // Location, off for the whole phone.
+            val used = listOf("camera", "microphone", "geolocation").filter { it in kinds }.map { if (it == "geolocation") "location" else it }
+            val it = if (used.size > 1) "them" else "it"
+            question = if (off) "Location is off on this phone"
+                else "Android hasn't let Project B " + if (alerts) "show notifications" else "use your " + used.joinToString(" and ")
             line = if (alerts) "So $host can't show them, though you've allowed it to. Turn them on in Project B's app settings."
-                else "So $host can't use $it, though you've allowed $it. Turn $it on in Project B's app settings."
+                else "So $host can't use $it, though you've allowed $it. Turn $it on in " + if (off) "Android's settings." else "Project B's app settings."
             bold = question.length
             choices = listOf("Not now" to "dismiss", "Open settings" to "settings")
             icon = askIcon(kinds)

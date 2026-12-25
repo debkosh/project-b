@@ -212,7 +212,7 @@ func TestOriginIsTheEnginesForm(t *testing.T) {
 }
 
 func TestSettingsSetsAnAskableKindForASite(t *testing.T) {
-	onMac(t, false)
+	locationHere(t, false)
 	m, _, got := setup(t, t.TempDir())
 	m.Set("https://meet.test", Camera, Block)
 	m.Set("https://meet.test", ClipboardWrite, Block) // not askable: ignored
@@ -229,7 +229,7 @@ func TestSettingsSetsAnAskableKindForASite(t *testing.T) {
 }
 
 func TestOurOwnKindsKeepOnlyWhatIsntTheirDefault(t *testing.T) {
-	onMac(t, false)
+	locationHere(t, false)
 	m, _, _ := setup(t, t.TempDir())
 	o := "https://news.test"
 	if m.Value(o, Ads) != On || m.Value(o, Links) != Allow || m.Value(o, Sparks) != On {
@@ -499,25 +499,25 @@ func (o *fakeOS) Ask(kinds []string, answered func(map[string]bool)) {
 }
 func (o *fakeOS) OpenSettings(kind string) { o.opened = append(o.opened, kind) }
 
-func onMac(t *testing.T, on bool) {
-	was := OnMac
-	OnMac = on
-	t.Cleanup(func() { OnMac = was })
+func locationHere(t *testing.T, here bool) {
+	was := LocationHere
+	LocationHere = here
+	t.Cleanup(func() { LocationHere = was })
 }
 
-// A site asks for location as for the camera, on a Mac; elsewhere it is refused with no
+// A site asks for location as for the camera, on a Mac and Android; elsewhere it is refused with no
 // question, and settings has no row for it (docs/location.md).
-func TestASiteAsksForLocationOnAMacOnly(t *testing.T) {
-	onMac(t, false)
+func TestASiteAsksForLocationWhereTheSystemHasIt(t *testing.T) {
+	locationHere(t, false)
 	m, _, got := setup(t, t.TempDir())
 	m.Set("https://meet.test", Location, Allow)
 	ask(m, 1, 1, "https://meet.test", true, Location)
 	want(t, got, 1, D)
 	if slices.ContainsFunc(Settable(), func(s Setting) bool { return s.Kind == Location }) {
-		t.Fatal("settings has Location off a Mac")
+		t.Fatal("settings has Location where no site may ask")
 	}
 
-	OnMac = true
+	LocationHere = true
 	if s := Settable(); s[1].Kind != Microphone || s[2].Kind != Location || s[2].Title != "Location" || s[3].Kind != Notifications {
 		t.Fatalf("settable %+v", s)
 	}
@@ -538,7 +538,7 @@ func TestASiteAsksForLocationOnAMacOnly(t *testing.T) {
 }
 
 func TestLocationOffForTheWholeMacIsSaidSo(t *testing.T) {
-	onMac(t, true)
+	locationHere(t, true)
 	for _, off := range []string{"", Location} {
 		m, _, _ := setup(t, t.TempDir())
 		m.UseOS(&fakeOS{allowed: map[string]bool{}, off: off}, "macos")
@@ -548,6 +548,28 @@ func TestLocationOffForTheWholeMacIsSaidSo(t *testing.T) {
 			t.Fatalf("off %q: prompts %+v", off, p)
 		}
 	}
+}
+
+// Location off for the phone, turned on there, and still refused to the app: the question says
+// the app's settings now, and once those allow it the page has it.
+func TestLocationTurnedOnForThePhoneButNotTheApp(t *testing.T) {
+	locationHere(t, true)
+	m, _, got := setup(t, t.TempDir())
+	phone := &fakeOS{allowed: map[string]bool{}, off: Location}
+	m.UseOS(phone, "android")
+	m.Set("https://meet.test", Location, Allow)
+	ask(m, 1, 1, "https://meet.test", true, Location)
+	if p := m.Prompts(); len(p) != 1 || !p[0].OSOff {
+		t.Fatalf("prompts %+v", p)
+	}
+	phone.off = ""
+	m.Returned()
+	if p := m.Prompts(); len(p) != 1 || p[0].OSOff {
+		t.Fatalf("turned on for the phone: prompts %+v", p)
+	}
+	phone.allowed[Location] = true
+	m.Returned()
+	want(t, got, 1, G)
 }
 
 func TestNotificationsASiteMayShowNeedTheOSToo(t *testing.T) {
