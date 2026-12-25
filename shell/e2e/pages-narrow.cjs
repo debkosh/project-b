@@ -167,6 +167,10 @@ function past() {
   };
   await act(rows.filter({ hasText: 'site-22.test' }), 'Move to…');
   await page.getByRole('dialog').getByText('Reading', { exact: true }).click();
+  check('its folders\' marks stand level with their names', await page.locator('.target').first().evaluate((e) => {
+    const middle = (x) => x.getBoundingClientRect().top + x.getBoundingClientRect().height / 2;
+    return Math.abs(middle(e.querySelector('.glyph')) - middle(e.querySelector('span'))) < 2;
+  }));
   await shoot('340-move');
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   check('and Move to… moves one too', await until(() => parentOf('site-22') === 'Reading'), String(parentOf('site-22')));
