@@ -187,6 +187,15 @@ func TestAShellTakesTabsAndPinsToAnotherWorkspace(t *testing.T) {
 	r.waitForTab(func(t map[string]any) bool {
 		return t["url"] == "https://a.test/" && t["workspace"] == work && t["loading"] == false
 	})
+	// Each is a new tab in Work's own storage, so no login of Main's comes along.
+	for _, x := range r.tabsNow(1) {
+		var in string
+		r.e.Post(func() { in = r.e.Workspace(x.ID) })
+		r.e.Settle()
+		if in != work || x.ID == 1 || x.ID == b {
+			t.Errorf("%s is tab %d in the storage %q, want a new tab in Work's", x.URL, x.ID, in)
+		}
+	}
 	if in, now := where(), r.tabsNow(1); len(now) != 2 || in["https://a.test/"] != work || in["https://b.test/"] != work || now[0].Pin != pin {
 		t.Fatalf("both in Work: %+v", now)
 	}
