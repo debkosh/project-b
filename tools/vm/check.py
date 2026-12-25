@@ -845,10 +845,59 @@ def write_pulled():
     return len(png)
 
 
-def pulled_icon():
-    """The middle of that file's icon on the desktop, in points, or None."""
-    icon = until(lambda: np.argwhere(near(desk.image(), PULLED_RGB, 12)), lambda found: len(found) > 200, 20)
-    return tuple(icon.mean(axis=0)[::-1] / desk.scale) if len(icon) > 200 else None
+def pulled_icons():
+    """The middles, in points, of the patches of that file's colour on the screen, its icon's and
+    any copy's, once there is one."""
+    def patches():
+        cell = int(8 * desk.scale)
+        img = near(desk.image(), PULLED_RGB, 12)
+        h, w = (n // cell * cell for n in img.shape)
+        counts = img[:h, :w].reshape(h // cell, cell, w // cell, cell).sum(axis=(1, 3))
+        left = {(int(y), int(x)) for y, x in np.argwhere(counts > cell)}
+        found = []
+        while left:
+            patch = [left.pop()]
+            for y, x in patch:  # It grows as its neighbours are found.
+                beside = {(y + a, x + b) for a in (-1, 0, 1) for b in (-1, 0, 1)} & left
+                left -= beside
+                patch += beside
+            weights = [int(counts[at]) for at in patch]
+            if sum(weights) > 200:
+                y, x = np.average(patch, axis=0, weights=weights)
+                found.append(((x + 0.5) * 8, (y + 0.5) * 8))
+        return found
+    return until(patches, bool, 20)
+
+
+def desktop_clear(shell):
+    """No window of Finder's on the screen, and the app in front. As TextEdit ends macOS puts the
+    next app in front, and Finder's comes with its windows: one that opens at each start lay over
+    the page's boxes and took the file (docs/fragility.md)."""
+    until(lambda: guest("/usr/bin/pgrep", "-x", "TextEdit"), lambda pid: not pid, 15)
+    front = lambda which: guest("/usr/bin/osascript", "-e", f'tell application "System Events" to set frontmost of ({which}) to true')
+    theirs = lambda: [w[2:] for w in desk.target.windows() if w[0] == "Finder"]
+    front('first process whose name is "Finder"')
+    time.sleep(0.5)
+    if theirs():
+        desk.key("cmd+alt+w")  # Close All.
+    left = until(theirs, lambda ws: not ws, 10)
+    front(f'first process whose bundle identifier is "{BUNDLE_ID}"')
+    ours = lambda first: first[:1] in (["Project B"], ["project_b"])
+    first = until(lambda: [w[0] for w in desk.target.windows()], ours, 10)
+    check(f"{shell}: before a file is dragged no Finder window is open, and the app is in front", not left and ours(first),
+          f"Finder's windows {left}, front to back {first}")
+
+
+def file_at(shell, drag):
+    """Where the file's icon is, found anew before each drag, with a shot; None if it doesn't
+    show, or a second does, which fails a check: a copy was let go somewhere it shows."""
+    icons = pulled_icons()
+    name = f"page-drags-{shell}-file-{drag}"
+    shot(name)
+    if len(icons) != 1:
+        check(f"{shell}: the file's icon shows once, before file drag {drag}", False, f"by its colour at {icons}, see {name}")
+        return None
+    return icons[0]
 
 
 NOTE = (860, 500)  # Where open_note puts the note, beside the page's boxes.
@@ -942,20 +991,24 @@ def page_drag_checks(shell="pbshell"):
             dropped("a word from another app is put in a field", ["Cinnamon"], (NOTE[0] + 25, NOTE[1] + 40), at("field"))
             guest("/usr/bin/pkill", "-9", "-x", "TextEdit")
 
-        icon = pulled_icon()
-        if not icon:
-            check(f"{shell}: the file's icon shows on the desktop", False, "not found by its colour")
+        desktop_clear(shell)
+        if not (icon := file_at(shell, 1)):
             return
-        x, y = icon
-        dropped("a file from the desktop lands on a page's drop area", [f"pb-pulled.png {size}"], (x, y), at("zone"))
-        dropped("a file from the desktop fills an upload box", ["pb-pulled.png"], (x, y), at("box"))
+        dropped("a file from the desktop lands on a page's drop area", [f"pb-pulled.png {size}"], icon, at("zone"))
+        if not (icon := file_at(shell, 2)):
+            return
+        dropped("a file from the desktop fills an upload box", ["pb-pulled.png"], icon, at("box"))
+        if not (icon := file_at(shell, 3)):
+            return
         tabs = lambda: js("document.querySelectorAll('[role=tab]').length")
         before = tabs()
-        dropped("a file let go over our own controls opens nothing", [], (x, y), side if frame[0] > 100 else (win[0] + win[2] / 2, win[1] + 10))
+        dropped("a file let go over our own controls opens nothing", [], icon, side if frame[0] > 100 else (win[0] + win[2] / 2, win[1] + 10))
         after = tabs()
         check(f"{shell}: and no tab opens for it", before == after, f"{before} tabs, then {after}")
         # As in Chrome: where a page takes no files, the file opens beside it, in a new tab.
-        pull((x, y), at("link"))
+        if not (icon := file_at(shell, 4)):
+            return
+        pull(icon, at("link"))
         shown = until(lambda: json.loads(ask("visible")), lambda v: v and str(v[0]["tab"]) != front, 5)
         opened = page("location.href", str(shown[0]["tab"]))
         check(f"{shell}: a file let go where the page takes none opens in a tab of its own",
@@ -993,7 +1046,7 @@ def pane_drag_checks():
         for tab in frames:
             until(lambda: page(tab, "document.readyState==='complete'&&!!window.heard"), bool)
         active = str(js("document.querySelector('[role=tab][aria-selected=true]').dataset.tab"))
-        icon = pulled_icon()
+        icon = file_at("tmshell", 1)
         if len(frames) != 2 or active not in frames or not icon:
             check("two panes and the file show", False, f"panes {list(frames)}, active {active}, the icon at {icon}")
             return
