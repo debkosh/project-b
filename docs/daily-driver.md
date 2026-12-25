@@ -396,7 +396,7 @@ Go lets it open while the page's address is one policy allows, and names the fol
 files were last chosen from in this run, or the system's choice. The engine then shows the
 open panel as a sheet on the page's window, limited to the accepted types with All Files
 still offered, and hands the page what was chosen; a folder upload gets every file under
-it. The engine tells Go where they came from (`PB_EVENT_FILES_CHOSEN`) for the next panel.
+it, by its name and its place in the folder. The engine tells Go where they came from (`PB_EVENT_FILES_CHOSEN`) for the next panel.
 Cancelling, or a refusal, answers the page with nothing, as a cancelled panel does.
 
 **Android.** The phone's own picker already opens through content, without Go. Bringing it

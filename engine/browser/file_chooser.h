@@ -45,8 +45,10 @@ class FileChooser : public base::RefCounted<FileChooser>,
   void Open(content::WebContents* contents,
             const blink::mojom::FileChooserParams& params,
             const base::FilePath& folder);
-  // Answers the page with files, or with nothing when files is empty, and lets go.
-  void Answer(std::vector<ui::SelectedFileInfo> files, const base::FilePath& base_dir);
+  // Answers the page with files, or with nothing when files is empty, and lets go. folder is
+  // where they came from.
+  void Answer(std::vector<blink::mojom::FileChooserFileInfoPtr> files,
+              const base::FilePath& folder);
 
   // ui::SelectFileDialog::Listener:
   void FileSelected(const ui::SelectedFileInfo& file, int index) override;
@@ -66,7 +68,7 @@ class FileChooser : public base::RefCounted<FileChooser>,
   // A folder upload's listing, while it runs.
   std::unique_ptr<net::DirectoryLister> lister_;
   base::FilePath folder_;
-  std::vector<base::FilePath> listed_;
+  std::vector<blink::mojom::FileChooserFileInfoPtr> listed_;
 };
 
 }  // namespace project_b
