@@ -3273,3 +3273,18 @@ the item's partition list before and after the update.
 - **Missed:** the change to closing was run on a Mac only, and the Linux driver was never read for it.
 - **Guard:** drive_first_app's leaving part closes a window by the window manager's close and, on
   Linux, by the Close button the shell draws.
+
+## A file dragged from the desktop landed in a Finder window, 2026-12-25
+
+- **Seen:** in a macOS VM, `check.py`'s drags in Standard. A file dragged from the desktop reached
+  the page and left it again without landing; the next two drags of it the page didn't hear at all.
+  The same app had passed them in another VM an hour before.
+- **Cause:** the test. This VM opens a Finder window at each start. The test ends TextEdit, macOS
+  puts the next app in front, and when that is Finder its window lies over the page's boxes and
+  takes the file. The app had no part in it.
+- **Missed:** the check named what the page heard and not what was on the screen, and its own
+  picture, which had the file in that window, was looked at last.
+- **Seam:** a VM's other apps, their windows and their order, are not what a check left them at.
+- **Guard:** before the first file drag the check closes Finder's windows and puts the app back in
+  front, and fails by name if it can't. It finds the file's icon anew before each drag, with a shot,
+  and fails by name if it shows twice.
