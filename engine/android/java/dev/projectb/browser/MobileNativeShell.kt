@@ -437,10 +437,12 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             }
             // Go's menu for a long press on a link or an image, or null once it has gone. The
             // same menu again brings its image's picture: the sheet takes it where it is, and a
-            // sheet closed stays closed.
+            // sheet closed stays closed. One held as a site's question came up opens nothing, as
+            // it would dismiss the question.
             "contextMenu" -> m.optJSONObject("contextMenu")?.let { menu ->
                 val again = menu.optInt("id") == pressed?.optInt("id")
-                if (menu.optLong("tab") == active && (!again || sheet == "link")) {
+                if (sheet == "ask") send(JSONObject().put("t", "contextMenuClose").put("id", menu.optInt("id")))
+                else if (menu.optLong("tab") == active && (!again || sheet == "link")) {
                     pressed = menu
                     open("link")
                 }
