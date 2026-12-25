@@ -8740,6 +8740,17 @@ def new_tab_background():
     far = lambda a, b: sum(abs(x - y) for x, y in zip(a[:3], b[:3]))
     for shell in ("mwshell", "mkshell"):
         use_shell(shell)
+        prefs = profile_json("prefs.json")
+        prefs.pop("background", None)  # the shell before left Movement on, and it is one for all
+        profile_file("prefs.json", prefs)
+
+        def turned(want):
+            """Whether Movement is on, or off, as wanted: in the choice kept, and in native on the
+            switch too. uiautomator prints a web page's switch as off always."""
+            kept = until(lambda: bool((profile_json("prefs.json").get("background") or {}).get("moving")) == want, 5)
+            switch = named("shell", "Movement") if shell == "mkshell" else None
+            return kept is not None and (shell != "mkshell" or switch is not None and switch.get("checked") == str(want).lower())
+
         try:
             launch()
             new_tab()
@@ -8781,7 +8792,7 @@ def new_tab_background():
             check(shell + ": Peak has a Movement switch", switch is not None)
             if switch is None:
                 raise TimeoutError("no Movement switch, so what follows would say nothing")
-            time.sleep(1)
+            check(shell + ": it is off at first", turned(False))
             low = lambda: pixels_at(range(0, int(size[0]), int(size[0]) // 96), int(size[1]) * 34 // 100)
             off = low()
             time.sleep(3)
@@ -8789,10 +8800,12 @@ def new_tab_background():
             tap(middle(switch))
             check(shell + ": on, they drift", until(lambda: sum(far(p, q) > 6 for p, q in zip(low(), off)) >= 2, 10) is not None)
             shot("77-background-moving-" + shell)
+            check(shell + ": and the switch is on", turned(True))
             tap(middle(still(lambda: named("shell", "Movement"))))
-            check(shell + ": off again, the picture is as it was", until(lambda: all(far(p, q) <= 3 for p, q in zip(low(), off)), 10) is not None)
+            check(shell + ": off again, the picture is as it was", turned(False) and until(lambda: all(far(p, q) <= 3 for p, q in zip(low(), off)), 10) is not None)
             # On again, a new tab plays it; not in Battery Saver, nor with animations removed.
             tap(middle(still(lambda: named("shell", "Movement"))))
+            check(shell + ": on once more", turned(True))
             key(4)
             until(lambda: named("shell", "Movement") is None)
 
