@@ -2432,6 +2432,9 @@ def leaving_checks():
         app.wait("document.title==='clicked'", 10, page=True)
 
     ways = {"the close button": lambda app: app.cmd("close"), "Cmd+Q": lambda app: app.send("key", "cmd+q" if MAC else "ctrl+shift+q")}
+    if not MAC:
+        # The shell draws the window's buttons on Linux, so this is the one a person presses.
+        ways["the shell's Close button"] = lambda app: click(app, "button[aria-label=Close][title=Close]")
     if MAC:
         ways["the Dock's Quit"] = lambda app: subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", TERMINATE % app.pid], capture_output=True, timeout=20)
     for name, go in ways.items():
@@ -2531,6 +2534,12 @@ def leaving_checks():
     if shown:
         button(app, "Close window")
     check("Close window closes it, and the app goes on", left(1) and app.proc.poll() is None, windows())
+    # The driver still points at the window that went: it says so, where it took the app with it.
+    try:
+        said = app.js("1")
+    except (RuntimeError, TimeoutError) as e:
+        said = str(e)
+    check("the driver says a window has gone, and the app goes on", "no window" in str(said) and app.proc.poll() is None, said)
     app.cmd("window", 2)
     app.close()
 
