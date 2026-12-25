@@ -171,7 +171,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `findNext` | mkshell | **no** | `find_test.go` |
 | `findText` | mkshell | **no** | `find_test.go` |
 | `focusShell` | app, arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | **no** | exempt: not a person's action: a shell asks for the keyboard back when its bar or panel opens |
-| `focusTab` | mkshell | **no** | `app_test.go`, `leaving_test.go`, `first-app.cjs`, `shell-contract.cjs` and 4 more |
+| `focusTab` | mkshell | **no** | `app_test.go`, `leaving_test.go`, `first-app.cjs`, `shell-contract.cjs` and 5 more |
 | `forgetClosed` | mkshell, mwshell | **no** | `mwshell-holds.cjs` |
 | `forgetPage` | mkshell, mwshell | **no** | `mwshell-holds.cjs` |
 | `forgetSite` | mkshell, mwshell | **no** | `suggest_test.go` |
