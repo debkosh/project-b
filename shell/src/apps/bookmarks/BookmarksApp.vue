@@ -11,13 +11,14 @@ import { phone } from '@/phone.js';
 import { folderTile, siteTile } from '@/ui/tint.js';
 import { useTints } from '@/ui/useTints.js';
 import { searchBookmarks, send, showFolders, state } from './state.js';
+import { keepTop } from '@/ui/keepTop.js';
 
 // The Bookmarks page (docs/bookmark-folders.md): the folders on the left, Bookmarks at the
 // top with the folders under it, each with how many bookmarks it holds, and New folder at
 // the foot; the folder chosen on the right, its folders first, then its bookmarks, a path
 // above it back to the top. Search looks in every folder, in Go. An entry moves by a drag onto a
 // folder, or with its menu's Move to…; its menu also opens, edits and deletes it. A
-// phone has no room for the left: the path and New folder are above the list, and the
+// phone, and a page with less than 40rem of its own, has no room for the left: the path and New folder are above the list, and on a phone the
 // density (docs/design-system.md, On a phone) draws the folder's entries: Compact's 30px
 // squares five to a row, Tiles' 56px four, each a letter tile in its site's colour or a
 // folder's mark over a one-line name, a hold giving its menu; List's one-line rows. Search
@@ -222,6 +223,10 @@ const hostOf = (u) => {
     return u;
   }
 };
+
+// Scrolled, the row at the top stays there as the page's width changes its rows.
+const content = ref(null);
+keepTop(content);
 </script>
 
 <template>
@@ -277,7 +282,7 @@ const hostOf = (u) => {
         <input v-model="text" class="text-field search" type="search" aria-label="Search bookmarks" placeholder="Search bookmarks" />
       </header>
 
-      <main class="content">
+      <main ref="content" class="content">
         <form v-if="naming" class="naming" @submit.prevent="makeFolder" @keydown.esc.stop="naming = false">
           <input ref="newField" v-model="newName" class="text-field" aria-label="New folder name" :placeholder="`New folder in ${here.title}`" />
           <button type="submit" class="text-button primary">Make</button>
@@ -381,6 +386,7 @@ body {
 .page {
   display: flex;
   height: 100%;
+  container-type: inline-size;
 }
 
 .tree {
@@ -594,16 +600,28 @@ body {
   opacity: 1;
 }
 
-.title {
+.title,
+.host,
+.in {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* A long host leaves the title half the row. */
 .host,
 .in {
   flex: none;
+  max-width: 50%;
   color: var(--muted);
+}
+
+.link:has(.in) .host {
+  max-width: 30%;
+}
+
+.link:has(.in) .in {
+  max-width: 20%;
 }
 
 .in {
@@ -710,6 +728,65 @@ body {
 
 .touch .act {
   opacity: 1;
+}
+
+/* A desktop page with little room, however the window, a split or the sidebar gives it: as on
+   a phone, the folders are in the list and the path leads back up. A row is two lines, the
+   title over its host or count and its folder; in rem, so larger text counts as less room. */
+@container (width < 40rem) {
+  html:not(.touch) .tree {
+    display: none;
+  }
+
+  html:not(.touch) .header {
+    flex-wrap: wrap;
+    padding: 12px 16px 0;
+  }
+
+  html:not(.touch) .new-here {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  html:not(.touch) .search {
+    flex: 1 1 100%;
+    width: auto;
+  }
+
+  html:not(.touch) .content {
+    padding: 12px 16px 24px;
+  }
+
+  html:not(.touch) .link {
+    display: grid;
+    grid-template-columns: 16px auto minmax(0, 1fr);
+    gap: 2px 8px;
+    padding: 6px 0;
+  }
+
+  html:not(.touch) .title {
+    grid-column: 2 / -1;
+  }
+
+  html:not(.touch) .link :is(.host, .in) {
+    grid-row: 2;
+    max-width: none;
+    margin: 0;
+    font-size: calc(12rem / 16);
+  }
+
+  html:not(.touch) .host {
+    grid-column: 2;
+  }
+
+  html:not(.touch) .edit,
+  html:not(.touch) .naming {
+    flex-wrap: wrap;
+  }
+
+  html:not(.touch) :is(.edit, .naming) .text-field {
+    flex-basis: 100%;
+  }
 }
 
 .touch .row {

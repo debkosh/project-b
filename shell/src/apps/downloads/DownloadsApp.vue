@@ -1,11 +1,12 @@
 <script setup>
-import { computed, reactive, watchEffect } from 'vue';
+import { computed, reactive, ref, watchEffect } from 'vue';
 import { paintTheme } from '@/theme.js';
 import { phone } from '@/phone.js';
 import { nameParts, revealWords, vCutMiddle } from '@/ui/downloads.js';
 import { act, clear, state } from './state.js';
 import { status } from './words.js';
 import PhoneDownloads from './PhoneDownloads.vue';
+import { keepTop } from '@/ui/keepTop.js';
 
 // The Downloads page (docs/daily-driver.md): the profile's downloads, newest first. A
 // running one shows how far it has got, with Pause or Resume and Cancel; a finished one
@@ -35,6 +36,10 @@ function copyLink(d) {
 const savedIn = (d) => (phone ? 'Downloads' : d.path.slice(0, d.path.lastIndexOf('/')) || '/');
 
 const share = (d) => (d.total > 0 ? Math.min(1, d.received / d.total) : 0);
+
+// Scrolled, the row at the top stays there as the page's width changes its rows.
+const content = ref(null);
+keepTop(content);
 </script>
 
 <template>
@@ -46,7 +51,7 @@ const share = (d) => (d.total > 0 ? Math.min(1, d.received / d.total) : 0);
       <span class="count">{{ state.downloads.length ? `${state.downloads.length} ${state.downloads.length === 1 ? 'file' : 'files'}` : '' }}</span>
       <button v-if="finished" type="button" class="text-button quiet clear" @click="clear">Clear all</button>
     </header>
-    <main class="content"><div class="column">
+    <main ref="content" class="content"><div class="column">
       <p v-if="!state.downloads.length" class="empty">Files you download show here.</p>
       <ul v-else class="card" role="list">
         <li v-for="d in state.downloads" :key="d.id" class="row" role="listitem" :aria-label="d.name" :class="d.state">
@@ -131,6 +136,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 100%;
+  container-type: inline-size;
 }
 
 .header {
@@ -337,6 +343,35 @@ body {
 
 .header.column {
   max-width: 768px;
+}
+
+/* A desktop page with little room: a row's actions go under its name, which has the width;
+   in rem, so larger text counts as less room. */
+@container (width < 30rem) {
+  html:not(.touch) .header {
+    padding: 0 16px;
+  }
+
+  html:not(.touch) .content {
+    padding: 0 16px 24px;
+  }
+
+  html:not(.touch) .lines {
+    flex-basis: calc(100% - 28px);
+    box-sizing: border-box;
+  }
+
+  html:not(.touch) .mark + .lines + :is(.text-button, .more) {
+    margin-left: 20px;
+  }
+
+  html:not(.touch) .more {
+    margin-left: auto;
+  }
+
+  html:not(.touch) .details {
+    padding-left: 28px;
+  }
 }
 
 /* A phone: the page's sides are the screen's, each control a finger's 48px, and a row's

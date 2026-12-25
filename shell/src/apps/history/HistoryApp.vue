@@ -6,6 +6,7 @@ import { phone } from '@/phone.js';
 import ActionSheet from '@/ui/ActionSheet.vue';
 import LineIcon from '@/ui/LineIcon.vue';
 import { send, state } from './state.js';
+import { keepTop } from '@/ui/keepTop.js';
 
 // The History page: the pages visited, the latest first and grouped by day, a search, a
 // row's removal, and Clear for the last hour, today or all of it (docs/daily-driver.md).
@@ -100,6 +101,10 @@ const hostOf = (u) => {
     return u;
   }
 };
+
+// Scrolled, the row at the top stays there as the page's width changes its rows.
+const content = ref(null);
+keepTop(content);
 </script>
 
 <template>
@@ -117,7 +122,7 @@ const hostOf = (u) => {
         </div>
       </div>
     </header>
-    <main class="content"><div class="column">
+    <main ref="content" class="content"><div class="column">
       <p v-if="!state.items.length" class="empty">{{ state.text ? 'No pages in your history match.' : 'Pages you visit show here.' }}</p>
       <section v-for="d in days" :key="d.day" :aria-label="d.day">
         <h2>{{ d.day }}</h2>
@@ -149,6 +154,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 100%;
+  container-type: inline-size;
 }
 
 .header {
@@ -244,14 +250,17 @@ h2 {
   text-decoration: none;
 }
 
-.title {
+.title,
+.host {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* A long host leaves the title half the row. */
 .host {
   flex: none;
+  max-width: 50%;
   color: var(--muted);
 }
 
@@ -320,6 +329,39 @@ h2 {
 
 .touch .when {
   display: inline;
+}
+
+/* A desktop page with little room: a row is two lines, the title over the host, its time
+   beside them; in rem, so larger text counts as less room. */
+@container (width < 40rem) {
+  html:not(.touch) .header {
+    height: auto;
+    min-height: 52px;
+    padding: 8px 16px;
+  }
+
+  html:not(.touch) .search {
+    min-width: 0;
+  }
+
+  html:not(.touch) .content {
+    padding: 8px 16px 24px;
+  }
+
+  html:not(.touch) .row {
+    height: auto;
+    padding-block: 6px;
+  }
+
+  html:not(.touch) .link {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  html:not(.touch) .host {
+    max-width: none;
+    font-size: calc(12rem / 16);
+  }
 }
 
 /* The tab and the address area name the page, so its heading is for screen readers. */
