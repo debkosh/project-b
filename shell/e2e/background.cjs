@@ -28,7 +28,8 @@ const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":""
     const phone = id === 'mwshell';
     fs.rmSync(path.join(lib.profile, 'prefs.json'), { force: true });
     await lib.start([`-use=${id}`]);
-    let w = await lib.openWindow(browser, phone ? { viewport: { width: 412, height: 915 }, hasTouch: true } : {});
+    // Two pixels for each point, as a Retina Mac and a phone have.
+    let w = await lib.openWindow(browser, phone ? { viewport: { width: 412, height: 915 }, hasTouch: true, scale: 2 } : { scale: 2 });
     const { page, ui } = w;
     page.setDefaultTimeout(5000);
     const named = (what) => `${id}: ${what}`;
@@ -127,6 +128,21 @@ const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":""
     await until(async () => (await picture()).includes('data:'));
     await settle(page);
     await page.screenshot({ path: shot(`${id}-light`) });
+    // Down the page's left edge, clear of its cards, the screen has what the picture has there.
+    const seen = await page.screenshot({ clip: await back.boundingBox() });
+    const apart = await page.evaluate(async (srcs) => {
+      const [a, b] = await Promise.all(srcs.map(async (src) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const c = Object.assign(document.createElement('canvas'), { width: 100, height: 100 }).getContext('2d');
+        c.drawImage(image, 0, 0, 100, 100);
+        return c.getImageData(1, 0, 1, 80).data;
+      }));
+      return Math.round(a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / 80);
+    }, [`data:image/png;base64,${seen.toString('base64')}`, (await whole()).slice(5, -2)]);
+    check(named('the whole scene shows, not a corner of it'), apart < 12, `${apart} apart`);
+    if (process.env.APART) console.log(`     ${id}: ${apart} apart`);
     // Read before dark is asked for: it can come at once.
     const light = await whole();
     await send({ t: 'setPref', name: 'theme', value: 'dark' });
