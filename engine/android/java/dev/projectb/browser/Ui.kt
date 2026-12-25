@@ -57,6 +57,14 @@ class Palette(json: JSONObject?, hueList: org.json.JSONArray? = null, dark: Bool
         p.tokens["--icon"] = this["--scene-icon"]
     }
 
+    /** On a bar over the scene behind it: every word and icon in the text's colour (ui/background.css). */
+    fun onBars() = Palette(null).also { p ->
+        p.tokens.putAll(tokens)
+        p.hues.addAll(hues)
+        p.tokens["--muted"] = text
+        p.tokens["--icon"] = text
+    }
+
     operator fun get(name: String): Int = tokens[name] ?: Color.TRANSPARENT
 
     fun sameAs(other: Palette) = tokens == other.tokens
@@ -361,6 +369,11 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
 
     val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val panel = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+
+    /** Room left under it, for the bars at the foot to stay in view. */
+    fun over(room: Int) {
+        panel.layoutParams = (panel.layoutParams as LayoutParams).apply { bottomMargin = room }
+    }
 
     /** What draws the sheet's title, where one does: a screen reader goes to it, not told the name. */
     var title: View? = null
