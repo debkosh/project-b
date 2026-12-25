@@ -2,9 +2,7 @@ package app
 
 import (
 	"encoding/json"
-	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"projectb/engine"
@@ -182,39 +180,35 @@ var awakeWords = []struct {
 	why   sleep.Reason
 	words string
 }{
-	{sleep.Call, "in a call"},
-	{sleep.Playing, "playing"},
-	{sleep.Floating, "its video floats"},
-	{sleep.Typed, "something typed in it"},
-	{sleep.Leave, "changes not saved"},
-	{sleep.Downloading, "downloading"},
-	{sleep.Asking, "waiting for an answer"},
-	{sleep.Pinned, "pinned"},
-	{sleep.Notifications, "can send notifications"},
-	{sleep.Document, "a PDF"},
-	{sleep.DevTools, "developer tools open"},
-	{sleep.Device, "using a device"},
-	{sleep.Unknown, "can't tell if something is typed in it"},
+	{sleep.Call, "In a call"},
+	{sleep.Playing, "Playing"},
+	{sleep.Floating, "Its video is floating"},
+	{sleep.Typed, "You typed something there"},
+	{sleep.Leave, "Changes there aren't saved"},
+	{sleep.Downloading, "Downloading"},
+	{sleep.Asking, "Waiting for an answer"},
+	{sleep.Pinned, "Pinned"},
+	{sleep.Notifications, "It may send notifications"},
+	{sleep.Document, "A PDF"},
+	{sleep.DevTools, "Developer tools are open"},
+	{sleep.Device, "Using a device"},
+	{sleep.Unknown, "Something may be typed there"},
 }
 
 // awakeNote is a tab's second line: why it stays awake, or how long it has gone unused.
 func awakeNote(why []sleep.Reason, unused time.Duration) string {
-	var words []string
 	for _, w := range awakeWords {
 		if slices.Contains(why, w.why) {
-			words = append(words, w.words)
+			return w.words + ", so it stays awake"
 		}
-	}
-	if len(words) > 0 {
-		return "Stays awake: " + strings.Join(words, ", ")
 	}
 	switch {
 	case unused < time.Minute:
 		return "Looked at just now"
 	case unused < time.Hour:
-		return fmt.Sprintf("Looked at %s ago", count(int(unused/time.Minute), "minute"))
+		return "Not looked at for " + count(int(unused/time.Minute), "minute")
 	case unused < 24*time.Hour:
-		return fmt.Sprintf("Looked at %s ago", count(int(unused/time.Hour), "hour"))
+		return "Not looked at for " + count(int(unused/time.Hour), "hour")
 	}
-	return fmt.Sprintf("Looked at %s ago", count(int(unused/(24*time.Hour)), "day"))
+	return "Not looked at for " + count(int(unused/(24*time.Hour)), "day")
 }

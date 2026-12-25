@@ -35,6 +35,12 @@ func TestAShellGetsTheMenuBarsMenus(t *testing.T) {
 			t.Errorf("no %q in %v", want, titles)
 		}
 	}
+	// Both one press away: with Task Manager left in Window, Downloads went into a submenu.
+	for _, want := range []string{"downloads.show", "tasks.show"} {
+		if !slices.ContainsFunc(menu, func(x any) bool { return x.(map[string]any)["action"] == want }) {
+			t.Errorf("%s isn't at the menu's top level: %v", want, menu)
+		}
+	}
 	for _, out := range []string{"Quit Project B", "About Project B", "Copy", "Paste", "Minimize", "Select Next Tab"} {
 		if slices.Contains(titles, out) {
 			t.Errorf("%q is in the shell's menu: %v", out, titles)

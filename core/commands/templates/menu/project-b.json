@@ -503,7 +503,8 @@
         },
         {
           "action": "tasks.show",
-          "desktop": true
+          "desktop": true,
+          "shell": "top"
         },
         {
           "separator": true
