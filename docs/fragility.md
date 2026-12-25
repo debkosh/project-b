@@ -29,9 +29,10 @@ The seams:
   back has to close what is open before it leaves. The menu under the crash
   page, the back key out of Settings, a download bar lost under the keyboard, Curve's menus
   under its New Tab. And what a tap and a hold do needs one rule across the shell, not one per
-  control. And who has the keyboard is Go's to say, not each field's to ask for. Six so far: the
-  four above, phone taps and holds that did nothing or the wrong thing, and a page opened from
-  Standard's new tab that didn't have the keyboard.
+  control. And who has the keyboard is Go's to say, not each field's to ask for. Seven so far: the
+  four above, phone taps and holds that did nothing or the wrong thing, a page opened from
+  Standard's new tab that didn't have the keyboard, and web Mobile's menu closed by the press
+  that opened it.
 - **Tooling and test machines.** Shared folders, long-lived emulators, and how the driver
   types. Eighteen so far: the mixed package, the emulators' memory, a pushed file another
   install's, typed keys a Wayland desktop drops, a log permission left to the next part, a
@@ -131,6 +132,26 @@ The seams:
   still there after the app has ended, and a press on it starts the app again: what it needs
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
+
+## Web Mobile's menu closed by the press that opened it, 2026-12-26
+
+- **Seen:** by drive_android's new_tab_background, on Android 16: on a new tab in web Mobile, ⋮
+  pressed once opened the menu's More page. By hand, a press as long as a finger's opened More,
+  or the menu came and went and ⋮ seemed dead, with animations and without. In the published
+  Dev too, and in every one since 2026-12-08.
+- **Cause:** while the address is edited, as on every new tab, ⋮ and the tab count act as the
+  finger goes down, as the bar drops from under it once the keyboard goes (92360a458). The
+  lift's click was let go only if it came to the button. But the sheet lies under the finger by
+  then, so it came to the dim behind it, which closes it, or to More, its last row, just where ⋮
+  was.
+- **Seam:** shell layers.
+- **Fix:** Toolbar.svelte lets that one click go wherever it lands. The count shares the code and so
+  the fix; it wasn't seen to fail without it.
+- **Why it was missed:** the fix of 2026-12-08 was tested on the count alone, and in the mock with
+  a press and a click given to the button itself, where a real lift doesn't always land. The
+  driver's menu() pressed ⋮ again when nothing opened, and took it for a tap lost in drawing.
+- **Guard:** press-opens-mobile.cjs: a real touch, down, a wait and up, on ⋮ and on the count while
+  the address is edited, with animations and with them removed.
 
 ## A shell that went on measuring itself with nothing moving, 2026-12-25
 
