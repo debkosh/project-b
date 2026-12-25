@@ -4200,6 +4200,7 @@ def passkey_checks():
             return False
 
     def press(find, what):
+        time.sleep(0.7)  # the card takes no press in its first half second (sdk/question.js)
         at = app.js(f"(()=>{{const r=({find})?.getBoundingClientRect();return r?[r.x+r.width/2,r.y+r.height/2]:null}})()")
         if not at:
             print(f"note nothing to press for {what}", flush=True)
