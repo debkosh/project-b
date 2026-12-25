@@ -38,19 +38,18 @@ in a worktree of its own (main's checkout stays on main, since the release reads
 - Check the diff and the commit messages for the names in CLAUDE.md's rule before building:
   `git diff origin/main <tip> | grep -ciE '<names>'`, and the same over `git log --format=%B`.
 
-## The release run
+## The full run
 
-The cut-back run, Sudipta's standard from 0.2.64, on the packaged app and the APK, not on
-`out/pb`:
+Sunday's, on main as it is, and no release waits for it. What a release needs is in
+[roles/release.md](../roles/release.md), "How much to test". On the packaged app and the APK, not
+on `out/pb`:
 
 - `PB_BIN=<pkg>/Contents/MacOS/project_b tools/test.sh app`: the driver, ChromeDriver and
   extensions.
 - `PB_DMG=<dmg> tools/test.sh vm`: the VM. Run it after the app group, not beside it, since the
   app's windows can cover the VM's.
 - `PB_APK=<apk> EMULATORS='project-b-emu-37:5606 project-b-emu-29:5604' tools/test.sh android`.
-  And on emu-16k (Android 16 with 16 KB pages, `project-b-emu-16k:5602`): at least a launch of
-  the APK on every Android gate, and all of drive_android there before a Stable (the
-  orchestrator, 2026-11-26, after a Dev build that aborted at start reached a phone).
+  And on emu-16k (Android 16 with 16 KB pages, `project-b-emu-16k:5602`).
 - `tools/test.sh basics` (32 of 41 areas; it exits 1 by design) and the tester's
   `quit_after_download.py` on the packaged app.
 - Before a Stable, the update from the last Stable on both platforms, with that release's DMG
@@ -76,13 +75,12 @@ the failed parts run again. Android 17's one known flake is the blank-shell star
 
 ## Dev builds
 
-A finished branch lands on main as it comes, rebased, once Go's tests and the mock suite pass
-on it, and `tools/release.sh dev` publishes it to the Dev channel from the main checkout,
+A finished branch lands on main as it comes, rebased, once its own tests pass on it, and `tools/release.sh dev` publishes it to the Dev channel from the main checkout,
 as the `pb-release` job below ([release-channels.md](release-channels.md)). It runs Go's tests
-and the mock suite again on main first, and stops at a failure; no tag, no test report, no
+again on main first, and stops at a failure; no tag, no test report, no
 release notes to write: `tools/dev_notes.py` writes them from the `Notes:` lines of the commits
 since the Dev build before it. Send the orchestrator the DMG and APK links from its `RESULT=ok` line. Stable
-is cut from main later, with the full run.
+is cut from main later ([roles/release.md](../roles/release.md), "How much to test").
 
 The gate runs what ships. At its start, `tools/release.sh version dev` gives the Dev version, and
 the gate writes it into its worktree's `VERSION` (uncommitted) before any build, so every
@@ -110,9 +108,9 @@ yet. Unset, it is both, as before; a Stable release is always both.
   so the first half stops unless `PB_LEAVES_OUT` names the platform that waits
   (`PB_LEAVES_OUT=android` beside `PB_PLATFORMS=mac`), and the second half follows at once, also
   when the build brings that platform nothing new. The second half needs no `PB_LEAVES_OUT`.
-- The second platform's publish skips the mock when the version's published notes name main
+- The second platform's publish skips Go's tests when the version's published notes name main
   HEAD as their commit: the first platform's publish ran it on that commit. The publish log says
-  so ("mock skipped: ..."); the build, symbols and launch check still run.
+  so ("Go's tests skipped: ..."); the build, symbols and launch check still run.
 
 ## Rolling Dev back
 

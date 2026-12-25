@@ -14,50 +14,46 @@ published is in `docs/releasing.md`; keep it current as the way you work changes
 - Report each release to the orchestrator: the links, one line on what's new, one on the tests.
   Send the owners the link.
 - Two channels ([docs/release-channels.md](../docs/release-channels.md)). A finished branch
-  lands on main as it comes, once Go's tests and the mock suite pass on it, and goes out at
-  once with `tools/release.sh dev`; send the orchestrator its DMG and APK links. Stable is cut
-  from main with the full run, as above.
+  lands on main as it comes, once its own tests pass on it, and goes out at once with
+  `tools/release.sh dev`; send the orchestrator its DMG and APK links.
 
 - Read each release's `lists-vs-brave:` lines and send any catalogue change they call for as its
   own commit ([docs/releasing.md](../docs/releasing.md), [docs/blocking.md](../docs/blocking.md#the-catalogue)).
   When they say the lists were last published a day or more ago, tell the orchestrator within
   the hour: the Lists workflow is failing, and no failed scheduled run tells anyone (it failed
   from 2026-12-07 to 12-09 unseen).
-- A hotfix runs Go's tests and the mock suite alone, not the desk and Android groups, so
-  several can go out in one release and work stays quick: Sudipta, 2026-11-20, "yes hotfixes
-  skip tests so that we can merge multiple in one release... and keep our development speedy".
-- Every Android gate also launches its APK on emu-16k (Android 16, 16 KB pages), and a Stable
-  runs all of drive_android there. A gate builds with the version it will publish
+- The launch check starts the APK on emu-16k (Android 16, 16 KB pages) too. A gate builds with the version it will publish
   (docs/releasing.md, "Dev builds"), and nothing is published that wasn't installed and
   launched first: the first Chromium 158 Dev build aborted at every start on Android, while
   every gate had run a build that said 0.3.10 (2026-11-26).
 
 ## How much to test
 
-Sudipta, 2026-12-07, "we over-test". The gate is release's; a hand-over brings only the
-feature's own tests and one platform's app run, and no full run of its own.
+Sudipta, 2026-12-25: "we can move fast and break things more". This replaces the rules of
+2026-12-07.
 
-- A full gate (desk, VM, Linux, drive_android on emu-37, emu-29 and emu-16k) only for engine
-  or native changes. A Go-only or shell-only change gets Go, the mock, and the part it touches
-  on one platform.
-- A test-only fix rides in the next batch, with no gate of its own.
-- A one-off failure gets one rerun. If that passes, note it in the publish log and go on; dig in
-  only if it fails twice, or if a person would see the problem.
-- Dev publishes each platform as it passes.
-- A gate's desk part runs on the official Mac build, the one published: its app comes from
-  `RELEASE=1 OUT=out/rel tools/build.sh` and `OUT=out/rel tools/package.sh`, run as one under
-  `out/.pb-build.lock`, so a publish can't build or pack in out/rel between them. Every gate had
-  run a plain build, and a published Mac copy's crash reports lacked the CHECK message they all
-  had (the orchestrator, 2026-12-08). Android and Linux have no official build: the gate's is
-  the one published.
-- A check that prints SKIP, a public test host's load failing before any certificate came (a
-  reset, a timeout, a name that won't resolve), doesn't fail a gate. A batch that touches
-  certificates, the error page or the verifier must see those checks run, not skip, once
-  before it publishes: rerun the part until they do. badssl.com reset its connections in
-  gate-om's phone drives (the orchestrator, 2026-12-08).
-- These stay whatever the change: the Go step's race guard, the panic and FATAL checks, the
-  symbols kept for each release, and the install-and-launch check and download check of the
-  published files.
+- **Only these hold a release:** the app doesn't start or crashes in ordinary use; a person's
+  data can be lost; the update to the next version could break; a safety hole that is new.
+  Something that used to work and now doesn't goes in the notes and is fixed next, unless he
+  would meet it every day.
+- **A Dev goes out** as soon as the feature's own tests, one start and one update pass. No full
+  mock or phone run before it. When the engine or Chromium changed: one Mac run and one phone.
+- **One feature per Dev,** out when it's ready. No batches to wait for.
+- **A Stable is a Dev that has been out about a day** with nothing from the first rule: no gate
+  of its own, only the update and launch checks on its own files.
+- **The full runs are Sunday's,** on main as it is, and the tester's. They hold no release.
+- **Fix forward or revert.** A one-off failure isn't repeated to explain it; it goes on the
+  tester's list of small flaws.
+- **Neither channel waits for a go.** Publish when the above is met, then send the orchestrator
+  the links.
+- **After each Stable,** the "Now" part of memd's Project B task page and its line in the index
+  say the version, the date and what's in it.
+- A run on the Mac uses the official build, the one published: `RELEASE=1 OUT=out/rel
+  tools/build.sh` and `OUT=out/rel tools/package.sh`, run as one under `out/.pb-build.lock`.
+- These stay whatever the change: Go's tests, the panic and FATAL checks, the symbols kept for
+  each release, and the install-and-launch check and download check of the published files.
+- A phone run on the version just published can update itself in the middle, as 0.3.19's did:
+  stop phone runs before a publish.
 
 ## Learned
 
