@@ -37,6 +37,8 @@ are read in the code only.
 | Quit, or close the last window | Quit Project B? | Stay, Quit |
 | Relaunch for an update or a setting | Relaunch Project B? | Stay, Relaunch |
 | Close a group, or Close Other Tabs | Close 4 tabs? | Stay, Close tabs; Cancel where a phone already asks |
+| Take a tab to another workspace with its own storage | Reopen in Work? | Stay, Reopen |
+| Take a pin or a folder of them there, with its open tabs | Move to Work? | Stay, Move |
 | Delete a workspace | its own question in Settings, with the pages added | Cancel, Delete |
 
 Under the title: "Changes on this page may not be saved:" or "Changes on these pages may not be
