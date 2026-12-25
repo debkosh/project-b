@@ -528,6 +528,11 @@ PAGES["/create-account"] = ("<title>Create an account</title><style>input{displa
 # how it ended, the stream's track or the error's name.
 # Asks for the camera at the first touch, before the finger is up, as a page that wants the
 # second tap to land on Allow would (question_wait).
+# Asks for the camera 2 s after a tap on it.
+PAGES["/asks-soon"] = ("<title>Soon</title><body style='margin:0;height:100vh'>press<script>"
+                       "addEventListener('pointerdown', () => setTimeout(() => navigator.mediaDevices.getUserMedia({video: true})"
+                       ".then((s) => { s.getTracks().forEach((t) => t.stop()); return 'ok'; }, (e) => e.name)"
+                       ".then((v) => fetch('/said?soon=' + encodeURIComponent(v))), 2000), {once: true});</script>")
 PAGES["/quick"] = ("<title>Quick</title><body style='margin:0;height:100vh'>press<script>"
                    "let asked; addEventListener('pointerdown', () => { if (asked) return; asked = 1; fetch('/said?quick=asked');"
                    "navigator.mediaDevices.getUserMedia({video: true}).then("
@@ -3611,6 +3616,36 @@ def question_wait_again():
         finally:
             use_shell("")
     adb("shell", "pm", "revoke", PACKAGE, "android.permission.CAMERA")
+
+
+def question_under_a_press():
+    """A site's question that comes up while a finger is down on native Mobile's menu button isn't
+    dismissed as the finger lifts, and a calm tap answers it. The menu opened then, which closes a
+    question."""
+    adb("shell", "pm", "grant", PACKAGE, "android.permission.CAMERA")
+    adb("shell", "cmd", "appops", "set", "--uid", PACKAGE, "CAMERA", "foreground")
+    use_shell("mkshell")
+    try:
+        launch()
+        go(BASE + "/asks-soon")
+        page, menu = middle(screen_parts()["page"]), middle(see_named("shell", "Menu"))
+        served.clear()
+        # The page asks 2 s after its tap. The phone does it all by itself, as adb's way there
+        # and back takes long, and says how long after the tap the finger was down.
+        a, b = adb("shell", "date +%%s%%N; input tap %d %d; input motionevent DOWN %d %d; date +%%s%%N; sleep 4; input motionevent UP %d %d" % (page + menu + menu)).split()
+        down = (int(b) - int(a)) // 1000000
+        time.sleep(1.5)
+        said = [p for p in served if p.startswith("/said?soon=")]
+        up = named("shell", "Allow this time")
+        check("native: a question that comes up as a finger is on the menu's button is still there once it lifts",
+              up is not None and not said and down < 1900, "%s; the finger was down %d ms after the page's tap" % (served, down))
+        shot("55-question-under-a-press")
+        if up is not None:
+            answer(up)
+            check("native: and a calm tap answers it", asked("/said?soon=ok", 8), str(served))
+    finally:
+        use_shell("")
+        adb("shell", "pm", "revoke", PACKAGE, "android.permission.CAMERA")
 
 
 def native_site_questions():
@@ -8922,7 +8957,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_under_a_press, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:

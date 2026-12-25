@@ -3146,6 +3146,22 @@ the item's partition list before and after the update.
 - **Guard:** mwshell.cjs opens them in both orders, and taps the dialog's own button. drive_android's
   message_over_question does on a phone, in both layouts.
 
+## A site's question closed as a finger lifted from the bar, 2026-12-25
+
+- **Seen:** on Android 17, in native Mobile, once in six tries: a tap 25 ms after a page's message was
+  answered opened the address, and the camera question that came up meanwhile was dismissed.
+- **Cause:** a page can't ask while its message holds it, so its question comes up just after the message
+  closes. A press begun on the bar before that goes on to the bar as the finger lifts, whatever lies over it by
+  then, and opening the address, the menu or the tabs closes a question. A question not yet laid out
+  takes no touch either.
+- **Seam:** Android gives the whole of a press to the view it began on.
+- **Fix:** a press under way as a question comes up ends there, and one begun before the question is laid out
+  is dropped (`MobileNativeShell.dispatchTouchEvent`). Web Mobile keeps a question whatever opens over it.
+- **Why it was missed:** the half second guards a question's own answers, not what lies under it; and
+  drive_android's question_wait_again took the question to be up under the message, where it wasn't yet.
+- **Guard:** drive_android's question_under_a_press, and question_wait_again with the question up before the
+  message and after it.
+
 ## "Too soon" was said by a view TalkBack isn't told of, 2026-12-25
 
 - **Seen:** in review, before it shipped. An early double tap on a question's answer does nothing, and
