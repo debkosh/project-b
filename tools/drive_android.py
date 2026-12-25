@@ -8820,7 +8820,9 @@ def new_tab_background():
             finally:
                 adb("shell", "cmd", "power", "set-mode", "0")
                 adb("shell", "dumpsys", "battery", "reset")
-                if scale in ("", "null"):
+                if scale in ("", "null"):  # deleted alone, Android goes on with the 0
+                    adb("shell", "settings", "put", "global", "animator_duration_scale", "1")
+                    time.sleep(1)
                     adb("shell", "settings", "delete", "global", "animator_duration_scale")
                 else:
                     adb("shell", "settings", "put", "global", "animator_duration_scale", scale)
