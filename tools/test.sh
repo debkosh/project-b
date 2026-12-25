@@ -128,8 +128,9 @@ mock() {
     # Not core/perf's timing test: it holds wall-clock times to limits, and a mock mostly runs
     # beside other work on the same Mac. A plain go test and a gate's own Go step run it.
     local quiet='^TestABigProfileIsAsQuick$'
-    # Under the race detector, here alone: two goroutines on one value with nothing between
-    # fail the step, in the app or in a test (docs/fragility.md, the 57 races).
+    # Under the race detector, here and in the run with what's built in: two goroutines on one
+    # value with nothing between fail the step, in the app or in a test (docs/fragility.md, the
+    # 57 races).
     run "Go managers, under the race detector" go -C core test -race -tags sqlite_fts5 -skip "$quiet" ./...
     run "reading other browsers" go -C browserdata test ./...
     run "the homepage's demo builds for the browser (core/cmd/webdemo, GOOS=js)" env GOOS=js GOARCH=wasm go -C core build -tags sqlite_fts5 -o /dev/null ./cmd/webdemo
@@ -141,7 +142,7 @@ mock() {
     run "the blocking lists against Brave's catalogue (tools/lists-vs-brave.py)" python3 -I tools/lists/lists_vs_brave_test.py
     run "the lists release keeps a list one run after its manifest (tools/lists/prune.sh)" tools/lists/prune_test.sh
     run "the translation models' mirror (tools/translatemodels, docs/translate.md)" go -C tools/translatemodels test ./...
-    [ -n "$BUILT" ] && run "Go managers, with $BUILT" go -C core test -tags "sqlite_fts5,$BUILT" -skip "$quiet" ./...
+    [ -n "$BUILT" ] && run "Go managers, with $BUILT, under the race detector" go -C core test -race -tags "sqlite_fts5,$BUILT" -skip "$quiet" ./...
     run "Go's core passes go vet as Android builds it (tools/vet-android.sh)" tools/vet-android.sh "sqlite_fts5${BUILT:+,$BUILT}"
     run "every action a person can take has a test (docs/action-coverage.md)" python3 tools/action_coverage.py --check
     run "docs/screens.md is the screen catalogue's (shell/e2e/screens.json, tools/screens_doc.py)" python3 tools/screens_doc.py --check
