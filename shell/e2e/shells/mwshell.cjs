@@ -1393,6 +1393,21 @@ const H = 915;
     await lib.settle(page);
     await question.getByRole('button', { name: 'Block' }).tap();
     check('Block answers it, and nothing is left out of reach', await until(async () => (await question.count()) === 0 && (await ui.locator('[inert]').count()) === 0));
+    // The other way round: a site's question comes up under a dialog already there.
+    await fire('confirm', 'Still there?');
+    await until(() => over.isVisible());
+    await fire('permission', 'microphone', { tab: (await regions()).active });
+    const asks = await until(() => ui.locator('body').evaluate((body) => !!body.querySelector('[role="dialog"][aria-label$="wants to use your microphone"]')));
+    await lib.settle(page);
+    const next = ui.getByRole('dialog', { name: /wants to use your microphone$/ });
+    const reached = await over.evaluate((d) => ({ out: !!d.closest('[inert]'), at: d.contains(d.ownerDocument.activeElement) }), null, { timeout: 2000 }).catch(() => ({ out: true }));
+    check('a site\'s question that comes up under a dialog leaves the dialog in reach, and waits out of it', asks && !reached.out && reached.at && await next.evaluate((d) => !!d.closest('[inert]')), JSON.stringify({ asks, ...reached }));
+    await over.getByRole('button').first().tap();
+    check('so a tap answers the dialog, and the question is next, with the keyboard', await until(async () => (await over.count()) === 0 && (await next.count()) === 1 && (await reader()).within));
+    await lib.settle(page);
+    await page.waitForTimeout(600);
+    await next.getByRole('button', { name: 'Block' }).tap();
+    check('and nothing is left out of reach after it', await until(async () => (await next.count()) === 0 && (await ui.locator('[inert]').count()) === 0));
   }
   await field.tap();
   await until(inField);

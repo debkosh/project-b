@@ -2,6 +2,7 @@
   import { pushEscape } from '@/ui/escape.js';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
+  import { OVER_ALL } from '@/ui/top.js';
   import { over } from './over.js';
 
   // A held thing's sheet that is not a page's: its name on top, then its rows, each acting
@@ -76,7 +77,7 @@
 </Sheet>
 
 {#if asking}
-  <dialog use:over use:escapes aria-label={asking.label} oncancel={(e) => { e.preventDefault(); asking = null; }}>
+  <dialog use:over={OVER_ALL} use:escapes aria-label={asking.label} oncancel={(e) => { e.preventDefault(); asking = null; }}>
     <h2>{asking.ask.title}</h2>
     <div class="ask">
       <button class="text-button" onclick={() => (asking = null)}>Cancel</button>

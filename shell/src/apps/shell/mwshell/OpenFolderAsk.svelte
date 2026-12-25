@@ -1,4 +1,5 @@
 <script>
+  import { OVER_ALL } from '@/ui/top.js';
   import { over } from './over.js';
 
   // Go's question before a big folder's Open all (docs/bookmark-folders.md, Open all): a
@@ -7,7 +8,7 @@
   let { ask, onanswer } = $props();
 </script>
 
-<dialog use:over aria-label={ask.title} oncancel={(e) => { e.preventDefault(); onanswer(false); }}>
+<dialog use:over={OVER_ALL} aria-label={ask.title} oncancel={(e) => { e.preventDefault(); onanswer(false); }}>
   <h2>{ask.title}</h2>
   <p>{ask.line}</p>
   <div class="ask">

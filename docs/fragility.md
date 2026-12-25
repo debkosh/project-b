@@ -3078,3 +3078,19 @@ the item's partition list before and after the update.
 - **Why it was missed:** the app had never been used with VoiceOver on, and the checks of names
   and roles read the shell's page in a browser, where they are right.
 - **Guard:** the VM's voiceover checks (docs/vm-testing.md), in Standard and Curve.
+
+## A site's question under a page's dialog put both out of reach, 2026-12-25
+
+- **Seen:** on the mock engine, in web Mobile, before it shipped. With a page's confirm up, a site's
+  camera question came up under it, and a tap on the dialog's own OK did nothing. Only the back key
+  answered it.
+- **Cause:** what is up is kept in a list, and all but the last is put out of reach. The last was the
+  one opened last, here the question, drawn under the dialog. The dialog had put it out of reach too.
+- **Seam:** what is on top was kept in the order things opened, not in the order they are drawn.
+- **Fix:** one drawn over the rest says so (`top.js`), and the one on top alone stays in reach. The
+  native layout's `Over` had the same list, so TalkBack, though not a finger, and a prompt's
+  keyboard went to what opened last. It is ordered so too, and what waited is read in its turn.
+- **Why it was missed:** the test opened the dialog over the question, never the question under the
+  dialog.
+- **Guard:** mwshell.cjs opens them in both orders, and taps the dialog's own button. drive_android's
+  message_over_question does on a phone, in both layouts.
