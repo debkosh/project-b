@@ -158,6 +158,7 @@ mock() {
     run "the net log reader names each host the engine reached that nobody allowed (tools/net_hosts.py)" python3 -I tools/net_hosts_test.py
     run "a crash of the app's processes on a phone fails the Android driver's run (tools/go_panics.py)" python3 tools/go_panics_test.py
     run "the Android driver tells the shell's renderer from a page's by which started first (tools/drive_android.py)" python3 tools/renderer_order_test.py
+    run "the Android driver tells an item TalkBack says once more from a menu opened again and from the page behind (tools/drive_android.py)" python3 tools/talkback_said_test.py
     run "the field matching built into the form script is the one recorded (docs/password-autofill.md, Detection)" tools/form-matching.sh check
     run "build the shell" npm --prefix shell run build
     run "every wait for --motion reads the built CSS's .1s as 100ms (shell/src/ui/motion.js)" node tools/motion_read_check.mjs
