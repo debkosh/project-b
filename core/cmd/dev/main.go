@@ -144,7 +144,7 @@ func main() {
 	e := mockengine.New()
 	e.NoControls = *platform != "" && *platform != "mac"
 	sys := mocksystem.New(e.Post)
-	sites.OnMac = *platform == "" || *platform == "mac"
+	sites.LocationHere = *platform != "linux"
 	// The OS keeps its own camera and microphone permission, allowing both until a test's
 	// mediaOS fire refuses them.
 	if *platform == "android" {

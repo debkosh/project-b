@@ -14,7 +14,7 @@ import (
 const (
 	Camera     = "camera"
 	Microphone = "microphone"
-	// Location is the Mac's alone so far: Android's and Linux's say no.
+	// Location is not on Linux so far, which says no.
 	Location = "geolocation"
 )
 
@@ -23,13 +23,14 @@ type Media interface {
 	// Allowed says whether the OS lets the app use kind now. A device with none of kind has
 	// nothing to allow, and says yes, so the page gets the engine's own answer.
 	Allowed(kind string) bool
-	// Off says the OS has kind off for every app: the Mac's Location Services.
+	// Off says the OS has kind off for every app: the Mac's Location Services, Android's Location.
 	Off(kind string) bool
 	// Ask asks the OS for kinds, which may ask the person: Android's question, macOS's.
 	// answered runs once, through oskit.Post, with whether each is allowed now. A kind the
 	// person refused for good is answered no at once.
 	Ask(kinds []string, answered func(allowed map[string]bool))
-	// OpenSettings opens where the person can let the app use kind: Android's app details,
+	// OpenSettings opens where the person can let the app use kind: Android's app details, or its
+	// Location while that is off,
 	// the Mac's Privacy & Security at Camera, Microphone or Location Services.
 	OpenSettings(kind string)
 	// OnReturn is how the app hears it came back to the front, as after the OS's settings:

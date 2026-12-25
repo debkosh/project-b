@@ -560,17 +560,25 @@ PAGES["/camera"] = ("<title>Camera</title><button id=c style='position:fixed;ins
 
 
 # A site's questions (native_site_questions): a tap asks for what the address names, the camera,
-# the microphone or both (video, audio, videoaudio), notifications (alerts) or the location, and
+# the microphone or both (video, audio, videoaudio), or notifications (alerts), and
 # the page tells the server how it ended, with the address's own tag. One ending in -hidden asks by
 # itself, 3 s after its tab is left, and tells the server as it does.
 PAGES["/asks"] = ("<title>Asks</title><button id=c style='position:fixed;inset:0;width:100%;height:100%;font-size:40px'>ask</button><script>"
                   "const q = location.search.slice(1), what = q.split('-')[0]; document.title = 'Asks ' + what;"
-                  "const ask = { alerts: () => Notification.requestPermission(),"
-                  "location: () => new Promise((r) => navigator.geolocation.getCurrentPosition(() => r('ok'), (e) => r('refused' + e.code))) };"
+                  "const ask = { alerts: () => Notification.requestPermission() };"
                   "const media = () => navigator.mediaDevices.getUserMedia({video: what.includes('video'), audio: what.includes('audio')})"
                   ".then((s) => { s.getTracks().forEach((t) => t.stop()); return 'ok'; }, (e) => e.name);"
                   "c.onclick = () => (ask[what] || media)().then((v) => fetch('/said?asks=' + q + '-' + v));"
                   "if (q.endsWith('-hidden')) document.addEventListener('visibilitychange', () => setTimeout(() => { fetch('/asking?' + q); c.onclick(); }, 3000), {once: true});</script>")
+
+
+# A page's position (page_location): a tap asks for it afresh, and the page tells the server what it
+# heard, the place and how sure Android was, or the error's number. It asks for high accuracy, which
+# has Android use its GPS; one at an address with "plain" doesn't, as most sites don't.
+PAGES["/where"] = ("<title>Where</title><button id=c style='position:fixed;inset:0;width:100%;height:100%;font-size:40px'>where</button><script>"
+                   "c.onclick = () => new Promise((r) => navigator.geolocation.getCurrentPosition("
+                   "(p) => r(['at', p.coords.latitude, p.coords.longitude, p.coords.accuracy].join('_')), (e) => r('refused' + e.code), {maximumAge: 0, timeout: 180000, enableHighAccuracy: !location.search.includes('plain')}))"
+                   ".then((v) => fetch('/said?where=' + location.search.slice(1) + '=' + v));</script>")
 
 
 # A page's own message and its camera question at one tap: the message at once, or 2 s later, over
@@ -3708,7 +3716,7 @@ def native_site_questions():
     tab's question shows with its own tab only. Allowing it goes on to Android's own question:
     allowed there too, the page gets it; refused there, the sheet says so, and Not now tells the
     page no. Open settings leaves the sheet waiting, and turned on there, the page gets it. The
-    location, which Go refuses with no question, is refused at once."""
+    location is page_location's."""
     media = {"video": ("camera", ["CAMERA"]), "audio": ("microphone", ["RECORD_AUDIO"]), "videoaudio": ("camera and microphone", ["CAMERA", "RECORD_AUDIO"])}
     allow_ids = ["com.android.permissioncontroller:id/permission_allow_foreground_only_button", "com.android.permissioncontroller:id/permission_allow_button"]
     asks_alerts = int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0) >= 33
@@ -3905,16 +3913,207 @@ def native_site_questions():
             check("native: and Not now tells the page no", said() == "denied" and gone(refused), str(served[-5:]))
 
         two_tabs()
-        fresh()
-        said = ask("location")
-        check("native: a page asking for the location is refused at once, with no question",
-              said(5) == "refused1" and find("shell", text=lambda t: "wants to" in (t or "")) is None, str(served[-5:]))
     except TimeoutError:
         stopped_here("native_site_questions")
         raise
     finally:
         adb("shell", "cmd", "uimode", "night", "no")
         fresh()
+        use_shell("")
+
+
+def page_location():
+    """A page asks where the person is (docs/location.md), in both Mobile shells, with a made-up
+    position given to the emulator. The site's question has the camera's three answers; Block
+    tells the page no. Allowed, Android asks for the app's own location: the page then gets the
+    position, precise or, from Android 12, approximate as the person picks there. Refused there, the
+    sheet says so. With Location off for the whole phone the sheet says that, Open settings opens
+    Android's page of it, and turned on there the page gets the position."""
+    leaves = ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"]
+    allow = "com.android.permissioncontroller:id/permission_allow_foreground_only_button"
+    words = "wants to use your location"
+    lat, lon = 40.4168, -3.7038
+    new = int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0) >= 31
+    turn = [0]
+    was_on = adb("shell", "settings", "get", "secure", "location_mode").strip() != "0"
+
+    def phone_location(on):
+        """Location on or off for the whole phone, as its settings have it."""
+        adb("shell", "settings", "put", "secure", "location_mode", "3" if on else "0")
+        until(lambda: adb("shell", "settings", "get", "secure", "location_mode").strip() == ("3" if on else "0"), 5)
+
+    def fresh():
+        """The app stopped, the site never answered, Android never asked, Location on."""
+        forget_answers()
+        for leave in leaves:
+            adb("shell", "pm", "revoke", PACKAGE, leave)
+            adb("shell", "pm", "clear-permission-flags", PACKAGE, leave, "user-set", "user-fixed")
+        phone_location(True)
+
+    def android_place(on):
+        """Android's own made-up position, for what the emulator's GPS can't give: a plain request
+        waits for Wi-Fi's, which an emulator hasn't. Android makes it approximate for an app with
+        that alone, as it does a real one. Android 10 has no such command."""
+        if on:
+            for words in ("add-test-provider fused", "set-test-provider-enabled fused true"):
+                adb("shell", "cmd location providers " + words)
+        else:
+            adb("shell", "cmd location providers remove-test-provider fused")
+
+    def ask(plain=False):
+        """The page opened and pressed; gives what it says it heard, once it has. The made-up
+        position is given again as it waits: it is passed on only while someone listens."""
+        turn[0] += 1
+        launch()
+        at = "/where?%d%s" % (turn[0], "plain" if plain else "")
+        go(BASE + at)
+        asked(at)
+        tap(middle(screen_parts().get("page")))
+        said = "/said?where=%s=" % at.split("?")[1]
+
+        def heard(timeout=15):
+            def look():
+                if plain:
+                    adb("shell", "cmd location providers set-test-provider-location fused --location %s,%s --accuracy 5" % (lat, lon))
+                else:
+                    adb("emu", "geo", "fix", str(lon), str(lat))
+                return next((s[len(said):] for s in served if s.startswith(said)), None)
+            return until(look, timeout)
+        return heard
+
+    def there(text):
+        return until(lambda: find("shell", text=lambda t: text in (t or "")), 15) is not None
+
+    def close_to(heard, degrees):
+        """Whether the page heard a position this near the made-up one; what it heard is its detail."""
+        parts = (heard or "").split("_")
+        return len(parts) == 4 and parts[0] == "at" and abs(float(parts[1]) - lat) < degrees and abs(float(parts[2]) - lon) < degrees
+
+    def in_dark(picture, text):
+        """A picture of the sheet that says text, asked for again in dark: an open one keeps its colours."""
+        adb("shell", "cmd", "uimode", "night", "yes")
+        ask()
+        there(text)
+        time.sleep(1)
+        shot(picture)
+        key(4)
+        adb("shell", "cmd", "uimode", "night", "no")
+
+    def allow_app():
+        """The app allowed both, as Android's question does it: pm's grant alone leaves Android 10
+        refusing an app it calls allowed, as its app op stays at ignore after a Deny."""
+        for leave in leaves:
+            adb("shell", "pm", "grant", PACKAGE, leave)
+            adb("shell", "cmd", "appops", "set", "--uid", PACKAGE, leave.split("ACCESS_")[1], "foreground")
+
+    def pick(accuracy):
+        """Precise ("fine") or Approximate ("coarse") in Android's question, from Android 12: it
+        opens on the one picked last, even once the app has been refused it."""
+        at = system_node(**{"resource-id": "com.android.permissioncontroller:id/permission_location_accuracy_radio_" + accuracy})
+        if at is not None:
+            tap(middle(at))
+            time.sleep(1)
+
+    def android_question():
+        return until(lambda: system_node(**{"resource-id": allow}), 15)
+
+    try:
+        for shell, name in (("", "web"), ("mkshell", "native")):
+            use_shell(shell)
+            fresh()
+            heard = ask()
+            check(name + ": a page asking for the location brings the site's question, with Block, Always allow and Allow this time",
+                  there(words) and all(named("shell", b) is not None for b in ("Block", "Always allow", "Allow this time")), shown_words("shell")[:300])
+            shot("location-ask-" + name)
+            answer(see_named("shell", "Block"))
+            check(name + ": Block tells the page no", heard() == "refused1", str(served[-5:]))
+
+            fresh()
+            in_dark("location-ask-dark-" + name, words)
+            fresh()
+            heard = ask()
+            there(words)
+            answer(see_named("shell", "Allow this time"))
+            yes = android_question()
+            check(name + ": allowed, Android asks for the app's own location", yes is not None, in_front_now())
+            shot("location-android-" + name)
+            pick("fine")
+            if yes is not None:
+                tap(middle(yes))
+            got = heard(45)
+            check(name + ": and allowed there too, the page gets the position", close_to(got, 0.001), got)
+
+            if new:
+                fresh()
+                android_place(True)
+                heard = ask(plain=True)
+                there(words)
+                answer(see_named("shell", "Allow this time"))
+                android_question()
+                pick("coarse")
+                yes = android_question()
+                if yes is not None:
+                    tap(middle(yes))
+                got = heard(45)
+                held = [leave for leave in leaves if "%s: granted=true" % leave in adb("shell", "dumpsys", "package", PACKAGE)]
+                check(name + ": Approximate picked in Android's question, the app has that alone", held == leaves[1:], str(held))
+                check(name + ": with no sheet that says Android refused it", find("shell", text=lambda t: "hasn't let" in (t or "")) is None, shown_words("shell")[:300])
+                check(name + ": and the page gets the approximate position, sure of no less than a kilometre",
+                      close_to(got, 0.05) and float(got.split("_")[3]) >= 1000, got)
+                # Precise too, by a plain request: what most sites make.
+                allow_app()
+                heard = ask(plain=True)
+                there(words)
+                answer(see_named("shell", "Allow this time"))
+                got = heard(30)
+                check(name + ": a plain request, with precise allowed, gets the precise position", close_to(got, 0.001), got)
+                android_place(False)
+
+            fresh()
+            heard = ask()
+            there(words)
+            answer(see_named("shell", "Always allow"))
+            refused = "Android hasn't let Project B use your location"
+            refuse_android_question(lambda: find("shell", text=refused))
+            check(name + ": Android refusing it, the sheet says so, with Not now and Open settings",
+                  there(refused) and there("on in Project B's app settings.") and named("shell", "Open settings") is not None, shown_words("shell")[:300])
+            shot("location-refused-" + name)
+            answer(see_named("shell", "Open settings"))
+            check(name + ": Open settings opens Android's page of our app",
+                  until(lambda: "settings" in in_front_now().lower() and system_node(text="Project B") is not None, 15) is not None, in_front_now())
+            shot("location-app-settings-" + name)
+            key(4)
+            check(name + ": back with nothing turned on, the sheet still waits", there(refused) and heard(1) is None, shown_words("shell")[:300])
+            answer(see_named("shell", "Not now"))
+            check(name + ": and Not now tells the page no", heard() == "refused1", str(served[-5:]))
+
+            # The site stays allowed, and the app too, but the phone's Location is off.
+            allow_app()
+            phone_location(False)
+            off = "Location is off on this phone"
+            in_dark("location-off-dark-" + name, off)
+            heard = ask()
+            check(name + ": Location off for the phone, the sheet says that, and where to turn it on",
+                  there(off) and there("Turn it on in Android's settings."), shown_words("shell")[:300])
+            shot("location-off-" + name)
+            answer(see_named("shell", "Open settings"))
+            check(name + ": Open settings opens Android's page of Location",
+                  until(lambda: "settings" in in_front_now().lower() and system_node(text=lambda t: "location" in (t or "").lower()) is not None, 15) is not None, in_front_now())
+            shot("location-settings-" + name)
+            phone_location(True)
+            key(4)
+            got = heard(45)
+            check(name + ": and turned on there, the page gets the position and the sheet goes",
+                  close_to(got, 0.001) and until(lambda: find("shell", text=off) is None, 10) is not None, got)
+    except TimeoutError:
+        stopped_here("page_location")
+        raise
+    finally:
+        adb("shell", "cmd", "uimode", "night", "no")
+        if new:
+            android_place(False)
+        fresh()
+        phone_location(was_on)
         use_shell("")
 
 
@@ -9156,7 +9355,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:

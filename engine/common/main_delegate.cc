@@ -142,6 +142,17 @@ void RasterWithoutMultisampling() {
   command_line->AppendSwitchASCII(blink::switches::kGpuRasterizationMSAASampleCount, "0");
 }
 
+// A site that is allowed gets the position Android gives the app, approximate or precise as the
+// person answered Android (docs/location.md). With this on, a site would have a level of its own:
+// a grant without one ends the app on a CHECK, and approximate fails once the app has precise.
+// tools/location_lookup.py holds this line.
+void PositionAsAndroidGivesIt() {
+  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+  if (!command_line->HasSwitch(switches::kProcessType)) {
+    AppendToList(command_line, switches::kDisableFeatures, "ApproximateGeolocationPermission");
+  }
+}
+
 // A name a control takes from another element, a label around it or aria-labelledby, goes
 // to Android's text, as it did in Chrome until Chromium put it in Android 16's supplemental
 // description instead. TalkBack 16 doesn't speak a control's supplemental description, so
@@ -187,6 +198,7 @@ std::optional<int> MainDelegate::BasicStartupComplete() {
 #if BUILDFLAG(IS_ANDROID)
   RasterWithoutMultisampling();
   NamesFromOtherElementsAsText();
+  PositionAsAndroidGivesIt();
 #endif
 #if BUILDFLAG(IS_MAC)
   // Inside an app, content looks for its files under the "framework bundle". We have

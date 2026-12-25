@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**356 screens, 69 not yet brought up by the runner.**
+**359 screens, 69 not yet brought up by the runner.**
 
 ## Pages
 
@@ -269,6 +269,12 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   start with `-platform=android`; the shell sends `{"t": "navigate", "text": "https://os.test/call"}`; wait for the page to load; fire `permission camera`; click the button **Always allow**; fire `mediaOS refuse camera`; fire `permission camera`.
 - **Android refused notifications** `permission.os.android-notifications` ([doc](media-permissions.md)): The site is allowed, but Android hasn't let Project B show notifications.
   start with `-platform=android`; the shell sends `{"t": "navigate", "text": "https://os.test/chat"}`; wait for the page to load; fire `permission notifications`; click the button **Allow**; fire `mediaOS refuse notifications`; fire `permission notifications`.
+- **Location question on a phone** `permission.android-location` ([doc](location.md)): A site asks to use the person's location, on Android.
+  start with `-platform=android`; the shell sends `{"t": "navigate", "text": "https://maps.example/"}`; wait for the page to load; fire `permission geolocation`.
+- **Android refused location** `permission.os.android-location` ([doc](location.md)): The site is allowed, but Android hasn't let Project B use the location.
+  start with `-platform=android`; the shell sends `{"t": "navigate", "text": "https://maps.example/"}`; wait for the page to load; fire `permission geolocation`; click the button **Always allow**; fire `mediaOS refuse geolocation`; fire `permission geolocation`.
+- **Location off on this phone** `permission.os.android-location-off` ([doc](location.md)): The site is allowed, but Location is off for the whole phone.
+  start with `-platform=android`; the shell sends `{"t": "navigate", "text": "https://maps.example/"}`; wait for the page to load; fire `permission geolocation`; click the button **Always allow**; fire `mediaOS off geolocation`; fire `permission geolocation`.
 - **Page full screen** `page.fullscreen` ([doc](daily-driver.md#video-full-screen)): A page, such as a video, asks to fill the screen; the shell draws nothing.
   the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `pageFullscreen`.
 - **Menu** `menu.mobile` ([doc](shells.md#the-mobile-shell)): A tap on ⋯ in the Mobile bar.

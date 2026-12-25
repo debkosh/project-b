@@ -95,7 +95,7 @@ function devices(prompt) {
 
 export function osTitle(prompt) {
   if (prompt.kinds.includes('notifications')) return `${osName(prompt)} hasn't let Project B show notifications`;
-  if (prompt.osOff) return 'Location is off on this Mac';
+  if (prompt.osOff) return `Location is off on this ${prompt.os === 'macos' ? 'Mac' : 'phone'}`;
   return `${osName(prompt)} hasn't let Project B use your ${devices(prompt).join(' and ')}`;
 }
 
@@ -105,7 +105,7 @@ export function osLine(prompt) {
   }
   const both = devices(prompt).length > 1;
   const so = `So ${permissionHost(prompt)} can't use ${both ? 'them' : 'it'}, though you've allowed ${both ? 'them' : 'it'}.`;
-  if (prompt.osOff) return `${so} Turn on Location Services in System Settings › Privacy & Security.`;
+  if (prompt.osOff) return `${so} ${prompt.os === 'macos' ? 'Turn on Location Services in System Settings › Privacy & Security.' : "Turn it on in Android's settings."}`;
   if (prompt.os === 'macos') {
     const pane = devices(prompt).map((k) => (k === 'location' ? 'Location Services' : k[0].toUpperCase() + k.slice(1))).join(' and ');
     return `${so} Turn on Project B in System Settings › Privacy & Security › ${pane}.`;
@@ -117,7 +117,7 @@ export function osLine(prompt) {
 // (setting.osOff, docs/media-permissions.md), or '' when it doesn't: ux's words.
 export function osOffNote(setting) {
   if (!setting.osOff || setting.value !== 'allow') return '';
-  if (setting.osOffForAll) return 'Turned off in System Settings';
+  if (setting.osOffForAll) return `Turned off in ${setting.osOff === 'macos' ? 'System Settings' : 'Android settings'}`;
   return `Turned off for Project B in ${setting.osOff === 'macos' ? 'System Settings' : 'Android settings'}`;
 }
 

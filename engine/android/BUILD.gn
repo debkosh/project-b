@@ -72,6 +72,26 @@ source_set("phone_as_key") {
   ]
 }
 
+# What Chromium's reader of Android's location (LocationProviderAndroid.java) asks its features
+# through. Its native half is in //components/permissions, Chrome's prompts, which we don't link:
+# without it the app would end at a page's first position.
+source_set("location_features") {
+  p = "//components/permissions"
+  sources = [
+    "$p/android/permissions_android_feature_map.cc",
+    "$p/android/permissions_android_feature_map.h",
+  ]
+  deps = [
+    "$p:permissions_common",
+    "$p/android:core_jni",
+    "//base",
+    "//components/content_settings/core/common",
+    "//media",
+    "//third_party/blink/public/common",
+    "//third_party/jni_zero",
+  ]
+}
+
 source_set("browser") {
   # The shared lists (engine/sources.gni), and the APK's own.
   sources = engine_common_sources + engine_browser_sources + [
@@ -113,6 +133,7 @@ source_set("browser") {
     "//printing",
     "//printing/mojom",
     ":jni_headers",
+    ":location_features",
     ":phone_as_key",
     "//base",
     "//components/cbor",
