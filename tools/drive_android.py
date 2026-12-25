@@ -4276,8 +4276,21 @@ def talkback_questions():
     was = adb("shell", "cat", TALKBACK_PREFS)
 
     def prefs(text):
+        # Its process outlives being turned off: it wouldn't read the file again, and writes its own over it.
+        adb("shell", "am", "force-stop", "com.google.android.marvin.talkback")
         adb_run(["shell", "cat > " + TALKBACK_PREFS], input=text, text=True)
 
+    # Only a TalkBack newer than Android 16's may log nothing: on an older one that is a failure.
+    logs = int(adb("shell", "getprop", "ro.build.version.sdk").strip()) < 37
+
+    def hears(name, ok, info=""):
+        # Where TalkBack logs nothing of what it says, a check of its words can't tell either way.
+        if logs:
+            check(name, ok, info)
+        else:
+            print("note: not testable on Android %s, whose TalkBack logs nothing it says: %s" % (adb("shell", "getprop", "ro.build.version.release").strip(), name), flush=True)
+
+    talkback(False)
     # Its log says what it speaks only at the lowest level, "2".
     prefs(re.sub(r'\s*<string name="pref_log_level">.*?</string>', "", was).replace("</map>", '    <string name="pref_log_level">2</string>\n</map>'))
     try:
@@ -4288,18 +4301,20 @@ def talkback_questions():
             go(BASE + "/asks?" + tag)
             asked("/asks?" + tag)
             page, menu_at = middle(screen_parts().get("page")), middle(see_named("shell", "Menu"))
+            adb("logcat", "-c")
             talkback(True)
             time.sleep(8)
+            logs = logs or bool(re.search(r"^[VD]/talkback", adb("logcat", "-d", "-v", "brief"), re.M))
             heard = talkback_says(lambda: tap(page))
             shot("talkback-question-" + shell)
-            check("%s: a site's question is heard as it opens" % name, any("wants to use your camera" in t for t in heard), str(heard))
+            hears("%s: a site's question is heard as it opens" % name, any("wants to use your camera" in t for t in heard), str(heard))
             talkback(False)
             answers = [(a, middle(see_named("shell", a))) for a in ("Block", "Allow this time")]
             talkback(True)
             time.sleep(8)
             for answer, at in answers:
                 heard = talkback_says(lambda: finger_rests(at), 3)
-                check("%s: a finger resting on %s reads it" % (name, answer), any(t.startswith(answer) for t in heard), str(heard))
+                hears("%s: a finger resting on %s reads it" % (name, answer), any(t.startswith(answer) for t in heard), str(heard))
             talkback(False)
             key(4)
             check("%s: the back key still tells the page no" % name, asked("/said?asks=%s-NotAllowedError" % tag), str(served[-5:]))
@@ -4309,16 +4324,16 @@ def talkback_questions():
             time.sleep(8)
             heard = talkback_says(lambda: tap(menu_at))
             shot("talkback-menu")
-            check("native: the menu is heard as it opens", any("Menu" in t for t in heard), str(heard))
+            hears("native: the menu is heard as it opens", any("Menu" in t for t in heard), str(heard))
             # Its own words last: heard first and then left for the page behind, it passed the check above.
-            check("native: and TalkBack stays in the menu, not on the page behind", not any(t == "Webview" or t.startswith("Asks") for t in heard), str(heard))
+            hears("native: and TalkBack stays in the menu, not on the page behind", not any(t == "Webview" or t.startswith("Asks") for t in heard), str(heard))
             # The phone going dark draws the menu anew: TalkBack stays where it was in it, and
             # hears that at most once more, never the page behind. The app's name is Android's
             # own, said as the phone goes dark with no menu open too.
             at = heard[-1:]
             heard = talkback_says(lambda: adb("shell", "cmd", "uimode", "night", "yes"))
             shot("talkback-menu-dark")
-            check("native: the menu drawn anew in dark isn't said as one opened again", [t for t in heard if t != "Project B"] in ([], at), "%s, was on %s" % (heard, at))
+            hears("native: the menu drawn anew in dark isn't said as one opened again", [t for t in heard if t != "Project B"] in ([], at), "%s, was on %s" % (heard, at))
             adb("shell", "cmd", "uimode", "night", "no")
             talkback(False)
             key(4)
@@ -4330,11 +4345,11 @@ def talkback_questions():
                 at = middle(see("page", text=kind))
                 talkback(True)
                 time.sleep(8)
-                heard = talkback_says(lambda: tap(at), words=words)
+                heard = talkback_says(lambda: tap(at), words=words if logs else None)
                 shot("talkback-%s-%s" % (kind, shell))
                 # A prompt's words may come with its field, which is named by them.
                 site = any(" says" in t for t in heard) or (kind == "prompt" and shell == "mwshell")
-                check("%s: a page's %s is heard with the page's own words" % (name, kind), site and any(words in t for t in heard), str(heard))
+                hears("%s: a page's %s is heard with the page's own words" % (name, kind), site and any(words in t for t in heard), str(heard))
                 talkback(False)
                 # The first back key takes only the keyboard away while a prompt has it.
                 for i in range(3):
@@ -4349,7 +4364,7 @@ def talkback_questions():
             talkback(True)
             time.sleep(8)
             heard = talkback_says(lambda: finger_rests(ok), 3)
-            check("%s: a finger resting on a message's OK reads it, with a site's question under it" % name, any(t.startswith("OK") for t in heard), str(heard))
+            hears("%s: a finger resting on a message's OK reads it, with a site's question under it" % name, any(t.startswith("OK") for t in heard), str(heard))
             talkback(False)
             # What a sheet opens over itself: the group sheet's own menu.
             launch()
@@ -4363,24 +4378,25 @@ def talkback_questions():
             time.sleep(8)
             heard = talkback_says(lambda: tap(at))
             shot("talkback-group-menu-" + shell)
-            check("%s: the group sheet's own menu is heard as it opens, from its first row" % name, any("Rename" in t and "group" not in t for t in heard), str(heard))
+            hears("%s: the group sheet's own menu is heard as it opens, from its first row" % name, any("Rename" in t and "group" not in t for t in heard), str(heard))
             talkback(False)
             key(4)
             PAGES["/now"] = "wait"
             at = group_with_unsaved_work("/later")
             talkback(True)
             time.sleep(8)
-            heard = talkback_says(lambda: tap(at), words="may not be saved")
+            heard = talkback_says(lambda: tap(at), words="may not be saved" if logs else None)
             shot("talkback-leave-group-" + shell)
-            check("%s: the question before a group with unsaved work closes is heard as it opens" % name, any("Close 2 tabs?" in t for t in heard) and any("may not be saved" in t for t in heard), str(heard))
+            hears("%s: the question before a group with unsaved work closes is heard as it opens" % name, any("Close 2 tabs?" in t for t in heard) and any("may not be saved" in t for t in heard), str(heard))
             # The page asks for something under it meanwhile, with a field: neither TalkBack nor
             # the keyboard goes there before its turn.
             heard = talkback_says(lambda: PAGES.update({"/now": "ask"}), 6)
             shot("talkback-under-question-" + shell)
-            check("%s: a page's prompt that opens under it isn't heard, and brings no keyboard" % name, not any("Name?" in t for t in heard) and not keyboard_shown(), str(heard))
-            heard = talkback_says(lambda: key(4), words="Name?")
+            hears("%s: a page's prompt that opens under it isn't heard" % name, not any("Name?" in t for t in heard), str(heard))
+            check("%s: a page's prompt that opens under it brings no keyboard" % name, not keyboard_shown())
+            heard = talkback_says(lambda: key(4), words="Name?" if logs else None)
             shot("talkback-next-in-turn-" + shell)
-            check("%s: once that is answered the prompt is heard" % name, any("Name?" in t for t in heard), str(heard))
+            hears("%s: once that is answered the prompt is heard" % name, any("Name?" in t for t in heard), str(heard))
             # Web's field takes the keyboard at a tap, after such a wait.
             if shell == "mkshell":
                 check("native: and has the keyboard", until(keyboard_shown, 5) is not None)
