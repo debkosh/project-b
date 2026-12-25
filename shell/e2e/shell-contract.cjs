@@ -571,6 +571,13 @@ const noNoticeYet = {
         await fire('confirm', 'Go on?');
         rule(15, 'a confirm shows as an alertdialog with its words', await until(async () => (await ask.isVisible()) && (await ask.innerText()).includes('Go on?')));
         rule(15, "with Go's buttons, OK and Cancel, by name", (await ask.getByRole('button', { name: 'OK' }).count()) === 1 && (await ask.getByRole('button', { name: 'Cancel' }).count()) === 1);
+        // A screen reader reads the control with the keyboard, not the words above it.
+        if (!registry.find((s) => s.id === id).phone) {
+          rule(15, 'the button with the keyboard is described by the words', await until(() => ask.evaluate((card) => {
+            const at = card.ownerDocument.activeElement;
+            return card.contains(at) && at.tagName === 'BUTTON' && card.ownerDocument.getElementById(at.getAttribute('aria-describedby'))?.innerText === 'Go on?';
+          })));
+        }
         const home = (await regions()).active;
         await openTab();
         rule(15, 'another tab shown hides it', await until(async () => (await regions()).active !== home && (await ask.count()) === 0));

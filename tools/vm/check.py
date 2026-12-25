@@ -2254,6 +2254,27 @@ def voiceover_checks():
             return [w for w in wanted if not any(re.search(w, s) for s in said)], len(said)
         return until(missing, lambda m: not m[0], 20)
 
+    def caption(name, wanted):
+        """What VoiceOver says, from the caption it draws on the screen: whether a line has
+        wanted in one of a few shots, as the caption goes on to how to press a button, and the
+        lines read. The dialog's own words are on the screen too, so wanted is one line of both
+        the button and the words, which only the caption has."""
+        names = [f"{name}-{i}" for i in range(6)]
+        for n in names:
+            shot(n)
+            time.sleep(0.3)
+        said = []
+        for n in names:
+            read = subprocess.run(["swift", os.path.join(os.path.dirname(os.path.abspath(__file__)), "words.swift"),
+                                   f"{SHOTS}/{n}.png"], capture_output=True, text=True, timeout=120)
+            if read.returncode:
+                sys.exit(f"no text read from a picture: {read.stderr[-300:]}")
+            lines = read.stdout.splitlines()
+            if any(re.search(wanted, line) for line in lines):
+                return True, lines
+            said += [line for line in lines if "button" in line and line not in said]
+        return False, said
+
     if not voiceover(False):
         sys.exit("VoiceOver is on in the VM and doesn't go off")
     try:
@@ -2275,6 +2296,16 @@ def voiceover_checks():
             missing, count = found(["AXButton.*(Block|Never allow)"])
             shot(f"voiceover-{shell}")
             check(f"{shell}: it finds a site's question", not missing, f"not found: {missing}, of {count} things")
+            # A page of its own: the question above still waits over the first.
+            tab = ask("opentab", "", ALPHA)
+            time.sleep(PAGE_LOAD)
+            for kind in ("alert", "confirm"):
+                ask("evaltab", tab, f"setTimeout(()=>{{document.title='said '+{kind}('Dinner is ready')}},500);1")
+                until(lambda: js("!!document.querySelector('[role=alertdialog]')"), bool, 10)
+                heard, lines = caption(f"voiceover-{shell}-{kind}", "OK.*Dinner is ready")
+                check(f"{shell}: VoiceOver says what a page's {kind} says, with its button", heard, lines)
+                js("[...document.querySelectorAll('[role=alertdialog] button')].pop().click()")
+                until(lambda: js("!document.querySelector('[role=alertdialog]')"), bool, 10)
             voiceover(False)
             after = until(mode, lambda m: "kScreenReader" not in m, 10)
             check(f"{shell}: Chromium drops a screen reader's needs once VoiceOver is off", "kScreenReader" not in after, after)

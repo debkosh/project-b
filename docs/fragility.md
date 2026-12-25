@@ -3002,6 +3002,21 @@ the item's partition list before and after the update.
   on top may be inert, or outside the modal element that has the keyboard (`unheard`, lib.cjs).
   drive_android's talkback_questions opens the menu and hears its first row.
 
+## VoiceOver didn't say what a page's alert or confirm said, 2026-12-25
+
+- **Seen:** by the split view session, trying VoiceOver on the build that first worked with it.
+  A page's alert was heard as "OK, button, example.com says, alert dialog". What it said, and
+  what a confirm asked, had to be looked for by moving VoiceOver's cursor back.
+- **Cause:** a screen reader reads the control the keyboard goes to and the name of the dialog
+  round it. The name was who asks; the words were a line above that nothing pointed to.
+- **Seam:** shell layers.
+- **Fix:** the dialog-message-read branch. The words describe the OK button, or a sign-in's
+  first field, in every layout for a computer. A prompt's field had them for its name already.
+- **Why it was missed:** the contract looked for the words on the card and for the buttons'
+  names, which a person who sees has, and nobody had heard a dialog.
+- **Guard:** the shell contract's rule 15, and the VM's voiceover checks, which read the caption
+  VoiceOver draws, in Standard and Curve.
+
 ## VoiceOver found nothing in the Mac app, 2026-12-25
 
 - **Seen:** by testing, in every version tried. With VoiceOver on, the window had its three

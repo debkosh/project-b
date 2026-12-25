@@ -14,6 +14,9 @@
   let card = $state();
   let field = $state();
   let ok = $state();
+  // The message describes the control the keyboard goes to, as VoiceOver reads that one and
+  // not the words above it; a prompt's field has them for its name.
+  const wordsId = $derived(dialog?.message ? `g-dialog-words-${dialog.id}` : undefined);
   // Where the host asking sits in a sign-in's words, set in bold; -1 for none.
   const hostAt = $derived(dialog?.host ? dialog.message.indexOf(dialog.host) : -1);
 
@@ -72,7 +75,7 @@
       <div bind:this={card} class="card" role="alertdialog" aria-modal="true" aria-label={dialog.title} tabindex="-1" onkeydown={trap}>
         <h2>{dialog.title}</h2>
         {#if dialog.message}
-          <p class="words">
+          <p id={wordsId} class="words">
             {#if hostAt >= 0}{dialog.message.slice(0, hostAt)}<b>{dialog.host}</b>{dialog.message.slice(hostAt + dialog.host.length)}{:else}{dialog.message}{/if}
           </p>
         {/if}
@@ -83,7 +86,7 @@
           {#if dialog.realm}<p class="realm">The site says: “{dialog.realm}”</p>{/if}
           <div class="group">
             <label for="g-sign-in-user-{tab}">Username</label>
-            <input id="g-sign-in-user-{tab}" bind:this={field} bind:value={text} class="text-field" type="text" autocomplete="username" spellcheck="false" onkeydown={enter} />
+            <input id="g-sign-in-user-{tab}" bind:this={field} bind:value={text} class="text-field" type="text" autocomplete="username" spellcheck="false" aria-describedby={wordsId} onkeydown={enter} />
           </div>
           <div class="group">
             <label for="g-sign-in-password-{tab}">Password</label>
@@ -93,7 +96,7 @@
         {/if}
         <div class="buttons">
           {#if dialog.cancel}<button type="button" class="text-button" onclick={() => answer(false)}>{dialog.cancel}</button>{/if}
-          <button bind:this={ok} type="button" class="text-button primary" onclick={() => answer(true)}>{dialog.ok}</button>
+          <button bind:this={ok} type="button" class="text-button primary" aria-describedby={dialog.kind === 'prompt' ? undefined : wordsId} onclick={() => answer(true)}>{dialog.ok}</button>
         </div>
       </div>
     {/key}
