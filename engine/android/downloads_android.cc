@@ -9,12 +9,13 @@
 #include "base/android/jni_string.h"
 #include "base/functional/callback.h"
 #include "base/time/default_clock.h"
-#include "components/download/network/android/network_status_listener_android.h"
+#include "components/download/network/network_status_listener.h"
 #include "components/download/public/common/android/auto_resumption_handler.h"
 #include "components/download/public/task/empty_task_scheduler.h"
 #include "components/download/public/task/task_manager_impl.h"
 #include "project_b/engine/abi/pb_abi.h"
 #include "project_b/engine/android/jni_headers/Downloads_jni.h"
+#include "project_b/engine/android/jni_headers/Networks_jni.h"
 #include "project_b/engine/browser/downloads.h"
 #include "project_b/engine/browser/hooks.h"
 
@@ -30,9 +31,51 @@ void ChooseSavePath(content::WebContents* contents,
   std::move(chosen).Run(suggested);
 }
 
-// As Chrome's DownloadManagerService makes it, but for the scheduler: Chrome's own has Android
-// start Chrome again to resume. Our engine knows no download of an earlier run (Go keeps the
-// list, and Retry starts one over), so there would be nothing to resume, and none is scheduled.
+namespace {
+
+// Tells the resumer of the phone's networks what Networks.java is told. Chromium's own listener
+// asks Android as one goes, and Android 10 can name one already gone (docs/fragility.md).
+class NetworkListener;
+NetworkListener* g_network_listener = nullptr;
+
+class NetworkListener : public download::NetworkStatusListener {
+ public:
+  NetworkListener() = default;
+  ~NetworkListener() override { Stop(); }
+
+  void Start(download::NetworkStatusListener::Observer* observer) override {
+    observer_ = observer;
+    g_network_listener = this;
+  }
+  void Stop() override {
+    observer_ = nullptr;
+    if (g_network_listener == this) {
+      g_network_listener = nullptr;
+    }
+  }
+  net::NetworkChangeNotifier::ConnectionType GetConnectionType() override {
+    return static_cast<net::NetworkChangeNotifier::ConnectionType>(
+        Java_Networks_type(AttachCurrentThread()));
+  }
+  void Changed(net::NetworkChangeNotifier::ConnectionType type) {
+    if (observer_) {
+      observer_->OnNetworkChanged(type);
+    }
+  }
+};
+
+}  // namespace
+
+static void JNI_Networks_Changed(JNIEnv* env, int32_t type) {
+  if (g_network_listener) {
+    g_network_listener->Changed(static_cast<net::NetworkChangeNotifier::ConnectionType>(type));
+  }
+}
+
+// As Chrome's DownloadManagerService makes it, but for the listener above and the scheduler:
+// Chrome's own has Android start Chrome again to resume. Our engine knows no download of an
+// earlier run (Go keeps the list, and Retry starts one over), so there would be nothing to
+// resume, and none is scheduled.
 void MakeAutoResume() {
   if (download::AutoResumptionHandler::Get()) {
     return;
@@ -40,7 +83,7 @@ void MakeAutoResume() {
   auto config = std::make_unique<download::AutoResumptionHandler::Config>();
   config->auto_resumption_size_limit = kAutoResumeLimit;
   download::AutoResumptionHandler::Create(
-      std::make_unique<download::NetworkStatusListenerAndroid>(),
+      std::make_unique<NetworkListener>(),
       std::make_unique<download::TaskManagerImpl>(std::make_unique<download::EmptyTaskScheduler>()),
       std::move(config), base::DefaultClock::GetInstance());
   // It resumes nothing until told the downloads of earlier runs: there are none.
@@ -94,3 +137,4 @@ static void JNI_Downloads_Command(JNIEnv* env, int64_t id, int32_t command) {
 }  // namespace project_b
 
 DEFINE_JNI(Downloads)
+DEFINE_JNI(Networks)

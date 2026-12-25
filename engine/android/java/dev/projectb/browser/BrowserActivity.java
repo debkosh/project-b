@@ -15,7 +15,6 @@ import org.chromium.base.PathUtils;
 import org.chromium.base.library_loader.LibraryLoader;
 import org.chromium.base.library_loader.LibraryProcessType;
 import org.chromium.content_public.browser.BrowserStartupController;
-import org.chromium.net.NetworkChangeNotifier;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.IntentRequestTracker;
 
@@ -125,8 +124,7 @@ public final class BrowserActivity extends Activity {
      * tells no one it changed.
      */
     static void watchNetworks() {
-        NetworkChangeNotifier.init();
-        NetworkChangeNotifier.setAutoDetectConnectivityState(true);
+        Networks.watch();
     }
 
     // The app ran on with no screen for a download, after the last activity went: Go and
