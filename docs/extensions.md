@@ -657,8 +657,8 @@ Left as they are:
   - Grammarly shows itself where you type; its corrections weren't tried.
   - React Developer Tools finds React in a page, but its panel has nowhere to show, as there is no
     developer tools window; the app says so.
-  - 1Password's background doesn't start, for want of `notifications`, and it needs
-    `nativeMessaging` too; the app says that it doesn't fully work.
+  - 1Password's background starts, now that there is `notifications`. It looks for its desktop app by
+    `nativeMessaging`, which is refused. Its popup and its filling aren't judged yet.
   - Bitwarden's and LastPass's filling needs an account, so it isn't judged.
 - **What the first launch after a link costs.** Twice, the first start of a freshly linked
   extensions build printed nothing for a minute, and the next start was normal. Not looked into.
