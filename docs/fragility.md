@@ -3174,3 +3174,21 @@ the item's partition list before and after the update.
 - **Guard:** mwshell.cjs counts the presses, a question over a page's own over a sheet: one each, the
   top one first. The contract's rule 40 opens a page's question under the one about unsaved work, in
   every shell. `drive_android.py leave_group` presses the key on a phone.
+
+## A quit with a page's message open crashed, 2026-12-25
+
+- **Seen:** in a test Mac. Cmd+Q while a page's alert or confirm waited for its answer: the app
+  crashed as it ended, two of two, and the next start said it had. The windows and tabs were
+  written by then, but a sign-in made 1 or 10 seconds before was gone, its cookie and the page's
+  own storage: Chromium writes those every half minute, and as it ends.
+- **Cause:** the engine stops Go first and then takes its tabs down. A tab takes its message down
+  with it and tells Go, which sent the news to the window's shell through an engine already
+  half gone.
+- **Seam:** the end of a run: Go has stopped, and the engine still tells it things.
+- **Fix:** nothing the engine tells reaches Go once it has stopped. It is one check, where every
+  event and hook comes in, so it holds for whatever else a tab says as it goes.
+- **Missed:** no test quit with a page's message open. With a site's question open the app ends
+  cleanly, so quitting at a question looked covered.
+- **Guard:** drive_first_app's quit part quits with a page's alert, confirm, prompt,
+  "Leave site?", sign-in, passkey request and camera question open. Each has to end with exit 0.
+  And a sign-in made a second before such a quit has to be there at the next start.
