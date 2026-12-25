@@ -955,12 +955,12 @@ def page_drag_checks(shell="pbshell"):
                 dropped(f"a tab let go over a page's {place} isn't dropped there", [], on(front), at(place))
                 check(f"{shell}: and the page heard nothing of the tab, over its {place}", page("heard") == [], f"it heard {page('heard')}")
             x, y = on(behind)
-            pull(on(front), (x, y - row(behind)[3] / 4))
+            pull(on(front), (x, y - row(behind)[3] / 3))  # A row's top quarter is the place before it.
             now = until(order, lambda o: o.index(front) < o.index(behind), 5)
             check(f"{shell}: a tab dragged onto another moves before it", now.index(front) < now.index(behind), f"the order is {now}")
             # A page can give a drag any text, the number of a tab of ours too.
             page(f"(card.ondragstart=(e)=>e.dataTransfer.setData('text/plain','{behind}'),1)")
-            dropped("a page's drag that names a tab of ours moves none", [], at("card"), (on(front)[0], on(front)[1] - row(front)[3] / 4))
+            dropped("a page's drag that names a tab of ours moves none", [], at("card"), (on(front)[0], on(front)[1] - row(front)[3] / 3))
             check(f"{shell}: and the tabs stay in their order", order() == now, f"the order is {order()}")
             page("(card.ondragstart=(e)=>e.dataTransfer.setData('text/plain','a card'),1)")
         x, y = at("word")
@@ -1025,20 +1025,26 @@ def page_drag_checks(shell="pbshell"):
         guest("/bin/rm", "-f", PULLED)
 
 
-def pane_drag_checks():
+def pane_drag_checks(shell="tmshell"):
     """A file let go over one of two pages side by side lands on that one alone, whichever is
-    the active one: the terminal shell's panes, until split view is in the others."""
+    the active one: the terminal shell's panes, or a split of Standard's or Curve's (docs/split-view.md)."""
     size = write_pulled()
     try:
-        ask, js = on_shell("tmshell")
-        win = window_or_stop("the terminal shell starts for the drags onto panes")
+        ask, js = on_shell(shell)
+        win = window_or_stop(f"{shell} starts for the drags onto panes")
         url = f"http://127.0.0.1:{PORT}/drops.html"
-        go_to(url)
-        until(titles, lambda t: t == ["Drops"])
-        split = js(f"{RECT}(document.querySelector('[aria-label=\"Split right\"]'))")
-        desk.click(win[0] + middle(split)[0], win[1] + middle(split)[1])
-        until(lambda: js("document.querySelectorAll('.pane:has(.page)').length"), lambda n: n == 2, 10)
-        go_to(url)
+        if shell == "tmshell":
+            go_to(url)
+            until(titles, lambda t: t == ["Drops"])
+            split = js(f"{RECT}(document.querySelector('[aria-label=\"Split right\"]'))")
+            desk.click(win[0] + middle(split)[0], win[1] + middle(split)[1])
+            until(lambda: js("document.querySelectorAll('.pane:has(.page)').length"), lambda n: n == 2, 10)
+            go_to(url)
+        else:
+            one, two = (ask("opentab", "", url) for _ in range(2))
+            asked = json.dumps(json.dumps({"t": "splitTab", "id": int(two), "with": int(one), "side": "right"}))
+            js(f"(chrome.send('shell',[{asked}]),1)")
+            until(lambda: json.loads(ask("visible")), lambda v: {str(t["tab"]) for t in v} == {one, two}, 10)
         page = lambda tab, expr: json.loads(ask("evaltab", tab, expr) or "null")
         frames = {str(v["tab"]): v["frame"] for v in json.loads(ask("visible"))}
         for tab in frames:
@@ -1046,7 +1052,7 @@ def pane_drag_checks():
         active = str(js("document.querySelector('[role=tab][aria-selected=true]').dataset.tab"))
         icon = file_at("tmshell", 1)
         if len(frames) != 2 or active not in frames or not icon:
-            check("two panes and the file show", False, f"panes {list(frames)}, active {active}, the icon at {icon}")
+            check(f"{shell}: two panes and the file show", False, f"panes {list(frames)}, active {active}, the icon at {icon}")
             return
         other = next(tab for tab in frames if tab != active)
         for name, tab, rest in (("the pane that isn't active", other, active), ("the active pane", active, other)):
@@ -1055,9 +1061,9 @@ def pane_drag_checks():
             x, y = middle(page(tab, f"{RECT}(zone)"))
             pull(icon, (win[0] + frames[tab][0] + min(x, 120), win[1] + frames[tab][1] + y))
             got = until(lambda: page(tab, "got"), bool, 3)
-            check(f"a file let go over {name} lands there, and not on the other",
+            check(f"{shell}: a file let go over {name} lands there, and not on the other",
                   got == [f"pb-pulled.png {size}"] and page(rest, "got") == [], f"it got {got}, the other {page(rest, 'got')}")
-        shot("page-drags-panes")
+        shot(f"page-drags-panes-{shell}")
         quit_app()
     finally:
         guest("/bin/rm", "-f", PULLED)
@@ -2661,7 +2667,9 @@ if sys.argv[1:] == ["regions"]:
 if sys.argv[1:2] == ["drags"]:
     for name in sys.argv[2:] or ["pbshell", "arshell"]:
         page_drag_checks(name)
-    pane_drag_checks()
+    for name in sys.argv[2:] or ["tmshell", "pbshell", "arshell"]:
+        if name in ("tmshell", "pbshell", "arshell"):
+            pane_drag_checks(name)
     finished = True
     sys.exit(1 if counts()["FAIL"] else 0)
 
@@ -3229,6 +3237,8 @@ drag_image_checks()
 page_drag_checks()
 page_drag_checks("arshell")
 pane_drag_checks()
+pane_drag_checks("pbshell")
+pane_drag_checks("arshell")
 profile_checks()
 picker_checks()
 workspace_checks()
