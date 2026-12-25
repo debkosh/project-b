@@ -24,7 +24,12 @@ type Note struct {
 	Ongoing  bool
 	Progress float64
 	Quiet    bool
+	// Closes has the person's closing it told too, as the action Closed. Only the Mac tells it.
+	Closes bool
 }
+
+// Closed is the action OnClick names when the person closed a note that Closes.
+const Closed = "closed"
 
 // Action is a button on a note.
 type Action struct{ ID, Label string }

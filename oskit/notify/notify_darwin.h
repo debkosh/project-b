@@ -5,7 +5,8 @@
 #define OSKIT_NOTIFY_NOTIFY_DARWIN_H_
 
 // Posts a note to the notification centre, replacing one with its id. actions are n_actions
-// button ids and labels. macOS asks the person once whether the app may notify; until then,
+// button ids and labels. With closes, the person's closing it is a click too, as the action
+// "closed". macOS asks the person once whether the app may notify; until then,
 // and if they say no, it shows nothing. A bare binary, as tests run, has no bundle and posts
 // nothing.
 void oskit_notify_show(const char* id,
@@ -14,7 +15,8 @@ void oskit_notify_show(const char* id,
                        const char* body,
                        const char** action_ids,
                        const char** action_labels,
-                       int n_actions);
+                       int n_actions,
+                       int closes);
 void oskit_notify_remove(const char* id);
 // Shows label on the app's Dock icon, or nothing for "". A packaged app's shows only once the
 // person allows its notifications, which a label asks if nothing has; a bare binary's always.

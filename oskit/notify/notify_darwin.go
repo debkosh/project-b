@@ -53,7 +53,11 @@ func (m *mac) Show(n Note) {
 			idv[i], labelv[i] = cs(a.ID), cs(a.Label)
 		}
 	}
-	C.oskit_notify_show(cs(n.ID), cs(n.Title), cs(n.Subtitle), cs(n.Body), ids, labels, C.int(len(n.Actions)))
+	closes := C.int(0)
+	if n.Closes {
+		closes = 1
+	}
+	C.oskit_notify_show(cs(n.ID), cs(n.Title), cs(n.Subtitle), cs(n.Body), ids, labels, C.int(len(n.Actions)), closes)
 }
 
 func (m *mac) Remove(id string) {
