@@ -560,7 +560,7 @@ PAGES["/asks"] = ("<title>Asks</title><button id=c style='position:fixed;inset:0
 PAGES["/both"] = ("<title>Both</title><button id=c style='position:fixed;inset:0;width:100%;height:100%;font-size:40px'>both</button><script>"
                   "const q = location.search.slice(1), say = () => { const yes = confirm('Go on?'); fetch('/said?both=' + q + '-' + yes); };"
                   "c.onclick = () => { navigator.mediaDevices.getUserMedia({video: true}).then((s) => { s.getTracks().forEach((t) => t.stop()); return 'ok'; }, (e) => e.name)"
-                  ".then((v) => fetch('/said?camera=' + q + '-' + v)); q.startsWith('later') ? setTimeout(say, 2000) : say(); };</script>")
+                  ".then((v) => fetch('/said?camera=' + q + '-' + v)); q.startsWith('later') ? setTimeout(say, 2000) : q.startsWith('under') ? setTimeout(say, 6000) : say(); };</script>")
 
 
 # A field being typed in as the page asks for the camera, 2 s after the field is tapped. Its text
@@ -3557,55 +3557,57 @@ def question_wait_again():
     """A question that waited under a page's message starts its half second again as the message
     closes, in both Mobile shells: a tap where Allow this time comes to be, from a double tap's gap
     after the tap that answered the message, answers nothing, and a calm one does. A site can
-    have both up at once, and its question's half second had long gone under the message."""
+    have both up at once, and its question's half second had long gone under the message.
+
+    So too with the message first. The page can't ask while its message holds it, so the question
+    comes up just after the tap on OK, and the next one can land on the bar before it, where it
+    must not dismiss the question (Android 17, 2026-12-25)."""
     adb("shell", "pm", "grant", PACKAGE, "android.permission.CAMERA")
     adb("shell", "cmd", "appops", "set", "--uid", PACKAGE, "CAMERA", "foreground")
     for shell in ("mwshell", "mkshell"):
         use_shell(shell)
         try:
-            def both(tag):
-                """Both up, for longer than the half second. Where the message's OK is."""
-                # Allowed this time lasts while the app runs: each starts it anew.
-                launch()
-                go(BASE + "/both?" + tag)
-                asked("/both?" + tag)
-                served.clear()
-                tap(middle(screen_parts()["page"]))
-                ok = middle(see("shell", text="OK"))
-                time.sleep(2)
-                return ok
-
-            place = None
-            gone, slow, calm = [], [], []
-            for n, gap in enumerate((None, 0, 0.05, 0.1, 0.15, 0.2, 0.25)):
-                tag = "again%d-%s" % (n, shell)
-                ok = both(tag)
-                one = "input tap %d %d; date +%%s%%N; "
-                if place is None:
-                    tap(ok)
-                else:
-                    a, b = adb("shell", one % ok + "sleep %s; " % gap + one % place).split()
-                    apart = (int(b) - int(a)) // 1000000
-                    time.sleep(1.5)
-                    answered = [p for p in served if p.startswith("/said?camera=")] or named("shell", "Allow this time") is None
-                    if apart > 500:
-                        slow.append((apart, bool(answered)))
-                    elif answered:
-                        gone.append((gap, apart, served[:]))
-                        shot("55-question-again-%s-%d" % (shell, n))
-                if not asked("/said?both=" + tag + "-true"):
-                    calm.append((n, "the message", served[:]))
-                allow = see_named("shell", "Allow this time") if place is None or not gone else None
-                if allow is not None:
-                    place = middle(allow)
+            for order, words in (("under", "under it"), ("first", "after it")):
+                place = None
+                gone, slow, calm = [], [], []
+                for n, gap in enumerate((None, 0, 0.02, 0.05, 0.1, 0.15, 0.2, 0.25)):
+                    tag = "%s%d-%s" % (order, n, shell)
+                    # Allowed this time lasts while the app runs: each starts it anew.
+                    launch()
+                    go(BASE + "/both?" + tag)
+                    asked("/both?" + tag)
+                    served.clear()
+                    tap(middle(screen_parts()["page"]))
+                    if order == "under":
+                        place = middle(see_named("shell", "Allow this time"))
+                    ok = middle(see("shell", text="OK"))
+                    time.sleep(2)
+                    one = "input tap %d %d; date +%%s%%N; "
+                    if place is None or gap is None:
+                        tap(ok)
+                    else:
+                        a, b = adb("shell", one % ok + "sleep %s; " % gap + one % place).split()
+                        apart = (int(b) - int(a)) // 1000000
+                        time.sleep(1.5)
+                        answered = [p for p in served if p.startswith("/said?camera=")] or named("shell", "Allow this time") is None
+                        if apart > 500:
+                            slow.append((apart, bool(answered)))
+                        elif answered:
+                            gone.append((gap, apart, served[:]))
+                            shot("55-question-again-%s-%s-%d" % (shell, order, n))
+                        if answered:
+                            continue
+                    if not asked("/said?both=" + tag + "-true"):
+                        calm.append((n, "the message", served[:]))
+                    place = middle(see_named("shell", "Allow this time"))
                     time.sleep(1)
                     tap(place)
                     if not asked("/said?camera=" + tag + "-ok", 8):
                         calm.append((n, "the question", served[:]))
-            judged = 6 - len(slow)
-            check("%s: %d taps where the question's answer is, half a second at most after the message over it is answered, leave it unanswered" % (shell, judged),
-                  not gone and judged >= 4, "answered %s; too slow to be one, in ms, and whether it answered: %s" % (gone, slow))
-            check(shell + ": a calm tap answers the message, and then the question, every time", not calm, calm)
+                judged = 7 - len(slow)
+                check("%s: a question %s: %d taps where its answer is, half a second at most after a page's message is answered, leave it unanswered" % (shell, words, judged),
+                      not gone and judged >= 4, "answered %s; too slow to be one, in ms, and whether it answered: %s" % (gone, slow))
+                check("%s: a question %s: a calm tap answers the message, and then the question, every time" % (shell, words), not calm, calm)
         finally:
             use_shell("")
     adb("shell", "pm", "revoke", PACKAGE, "android.permission.CAMERA")
