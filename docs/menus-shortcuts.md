@@ -409,6 +409,8 @@ what doesn't make sense there; approved as built, with the defaults below.
   owner, 2026-11-16: "print can be under file in system menu.. but for app menu it can be
   direct... our menu data structure should somehow encode this". Print… is the first: under
   File in the menu bar, one press away in Standard's ☰ and the phone's ⋯ sheet.
+  Task Manager is lifted too, 2026-12-25, so that Window still holds one action there and
+  Downloads stays one press away.
 - **A phone** leaves out the entries marked `"desktop": true`: New Window, Close Window, Tabs on
   Side and on Top, Full Screen, the zooms, Move Tab to New Window.
 - **Shells' own actions** show only the shell's, as in the menu bar while it is on.
