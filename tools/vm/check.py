@@ -1050,7 +1050,7 @@ def pane_drag_checks(shell="tmshell"):
         for tab in frames:
             until(lambda: page(tab, "document.readyState==='complete'&&!!window.heard"), bool)
         active = str(js("document.querySelector('[role=tab][aria-selected=true]').dataset.tab"))
-        icon = file_at("tmshell", 1)
+        icon = file_at(shell, 1)
         if len(frames) != 2 or active not in frames or not icon:
             check(f"{shell}: two panes and the file show", False, f"panes {list(frames)}, active {active}, the icon at {icon}")
             return
