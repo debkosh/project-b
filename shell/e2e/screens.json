@@ -787,7 +787,7 @@
   "todo": "on Linux only: web-apps.cjs has its pictures",
   "shows": {
    "role": "alertdialog",
-   "name": "Couldn\u2019t install Recipes"
+   "name": "Couldn’t install Recipes"
   }
  },
  {
@@ -1494,6 +1494,39 @@
   "shows": {
    "role": "listitem",
    "name": "report.pdf"
+  },
+  "in": "page"
+ },
+ {
+  "id": "tasks",
+  "kind": "page",
+  "name": "Task Manager",
+  "when": "Someone opens Task Manager from the menu, to see how much memory the app uses.",
+  "doc": "docs/sleeping-tabs.md#the-look",
+  "covers": [],
+  "steps": [
+   {
+    "desktop": true
+   },
+   {
+    "send": {
+     "t": "navigate",
+     "text": "https://example.com/"
+    }
+   },
+   {
+    "wait": "loaded"
+   },
+   {
+    "fire": [
+     "menu",
+     "tasks.show"
+    ]
+   }
+  ],
+  "shows": {
+   "role": "button",
+   "name": "/^Project B itself/"
   },
   "in": "page"
  },

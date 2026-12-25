@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**350 screens, 69 not yet brought up by the runner.**
+**351 screens, 69 not yet brought up by the runner.**
 
 ## Pages
 
@@ -104,6 +104,8 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   fire `menu downloads.show`.
 - **Downloads** `downloads` ([doc](daily-driver.md#downloads)): Someone opens the Downloads page after downloading a file.
   fire `download https://example.com/files/report.pdf`; wait 1500 ms; fire `menu downloads.show`.
+- **Task Manager** `tasks` ([doc](sleeping-tabs.md#the-look)): Someone opens Task Manager from the menu, to see how much memory the app uses.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://example.com/"}`; wait for the page to load; fire `menu tasks.show`.
 - **Search downloads (phone)** `downloads.phone.search` ([doc](daily-driver.md#downloads)): On a phone, someone presses Search on the Downloads page.
   on a phone; fire `menu downloads.show`; click the button **Search**.
 - **Welcome** `welcome.hello` ([doc](onboarding.md#the-pages)): The first start of a new profile, or Run setup again, opens the welcome.

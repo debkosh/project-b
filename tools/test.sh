@@ -190,6 +190,7 @@ mock() {
     run "the crash report on the mock engine" node shell/e2e/crash-report.cjs
     run "the menu bar off the Mac, on the mock engine as Linux" node shell/e2e/menu-bar.cjs
     run "a download's details, on the desktop and a phone" node shell/e2e/download-details.cjs
+    run "sleeping tabs, the task manager and their setting, in Standard and Curve" node shell/e2e/sleeping-tabs.cjs
     run "the Video downloader spark finds a page's streams (docs/video-streams.md)" node shell/e2e/video-downloader.cjs
     run "a page's camera and microphone when the OS says no, in Standard, Curve and a phone" node shell/e2e/media-permissions.cjs
     run "a site's question takes no press in its first half second, in every shell" node shell/e2e/question-wait.cjs
@@ -242,6 +243,7 @@ app() {
     run "the real app through ChromeDriver" python3 tools/drive_chromedriver.py
     # It puts an app of its own in ~/Applications, and takes it away.
     [ "$(uname)" != Darwin ] || run "a site installed as an app" env PB_BIN="$BIN" python3 tools/check_web_apps.py
+    run "sleeping tabs and the task manager" env PB_BIN="$BIN" python3 tools/check_sleeping_tabs.py
     # Real pushes, through Google's service.
     [ "$(uname)" != Darwin ] || run "pushes to a site" env PB_BIN="$BIN" python3 tools/check_push.py
     if built extensions; then
