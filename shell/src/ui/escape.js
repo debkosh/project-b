@@ -15,6 +15,9 @@ import { place } from './top.js';
 
 // Those open, {close, over}, the one on top last.
 const layers = [];
+// Told as a layer closes, for what comes to the top then (sdk/question.js).
+const onClosed = [];
+export const whenClosed = (f) => onClosed.push(f);
 // Set by pageHistory: this document is one of our pages, whose history is its own.
 let paged = false;
 // Backs asked for by layers that closed themselves, not yet arrived. Until they have,
@@ -53,6 +56,7 @@ export function pushEscape(close, over = 0) {
     const i = layers.indexOf(layer);
     if (i < 0) return;
     layers.splice(i, 1);
+    for (const f of onClosed) f();
     if (paged && (history.state?.layer || 0) > layers.length + backs) {
       backs++;
       history.back();

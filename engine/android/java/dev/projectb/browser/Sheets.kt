@@ -633,7 +633,7 @@ class PageNotice(context: Context, private val act: (String) -> Unit, private va
         }
         if (quiet.childCount > 0) actions.addView(quiet, LinearLayout.LayoutParams(FILL, WRAP))
         if (!past) actions.wait = null
-        else if (another || actions.wait == null) actions.wait = Wait(actions) { actions }
+        else if (another || actions.wait == null) actions.wait = Wait(actions) { said }
         more.visibility = if (under == null) GONE else if (open) VISIBLE else INVISIBLE
         if (under != null) details(palette, under, kind == "certificate" && certificate)
     }
@@ -665,7 +665,7 @@ class PageNotice(context: Context, private val act: (String) -> Unit, private va
             turned()
             if (open) showOpened(b)
             // Its half second runs from here.
-            more.wait = Wait(more) { more }
+            more.wait = Wait(more) { said }
         }
         b.contentDescription = "Details"
         b.accessibilityDelegate = object : View.AccessibilityDelegate() {

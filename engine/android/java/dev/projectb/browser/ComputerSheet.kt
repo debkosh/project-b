@@ -20,7 +20,8 @@ import org.json.JSONObject
  * A computer's passkey request, from its QR code (docs/passkeys.md, The sheet): a dialog of no
  * tab, as one bottom sheet from the scan to the end. Go words each step, and [show] draws it in
  * the sheet that is up. Swiped down, or the back key, is the step's Cancel; a tap beside it
- * does nothing, as the person's eyes are on the computer.
+ * does nothing, as the person's eyes are on the computer. Each step's first half second takes no
+ * press (Wait).
  */
 @SuppressLint("ViewConstructor")
 class ComputerSheet(context: Context, private val palette: Palette, private val send: (JSONObject) -> Unit) : FrameLayout(context) {
@@ -37,6 +38,8 @@ class ComputerSheet(context: Context, private val palette: Palette, private val 
 
     fun show(dialog: JSONObject) {
         id = dialog.opt("id")
+        val wait = Wait(sheet) { sheet.title ?: sheet }
+        sheet.wait = wait
         val step = dialog.optJSONObject("passkey")
         val c = sheet.content
         c.removeAllViews()
@@ -63,12 +66,12 @@ class ComputerSheet(context: Context, private val palette: Palette, private val 
         step?.optJSONArray("accounts")?.let { accounts ->
             // Many accounts scroll, so Cancel stays on the screen.
             val rows = accountRows(context, palette, accounts, host) { i ->
-                send(JSONObject().put("t", "answerPasskey").put("id", id).put("action", "account").put("text", i.toString()))
+                if (!wait.early()) send(JSONObject().put("t", "answerPasskey").put("id", id).put("action", "account").put("text", i.toString()))
             }
             place(Scroller(context, resources.displayMetrics.heightPixels / 2).apply { addView(rows) }, 12)
         }
         val buttons = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
-        fun button(words: String, primary: Boolean, yes: Boolean) = buttons.addView(textButton(context, palette, words, primary, outlined = !primary) { answer(yes) },
+        fun button(words: String, primary: Boolean, yes: Boolean) = buttons.addView(textButton(context, palette, words, primary, outlined = !primary) { if (!wait.early()) answer(yes) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)).apply { marginStart = dp(8) })
         dialog.optString("cancel").let { if (it.isNotEmpty()) button(it, false, false) }
         dialog.optString("ok").let { if (it.isNotEmpty()) button(it, true, true) }

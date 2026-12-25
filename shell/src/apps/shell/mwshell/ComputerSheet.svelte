@@ -5,7 +5,8 @@
   // A computer's passkey request, from its QR code (docs/passkeys.md, The sheet): a dialog
   // of no tab, as one bottom sheet from the scan to the end. Go words each step, and this
   // draws it in the sheet that is up. Swiped down, or the back key, is the step's Cancel; a
-  // tap beside it does nothing, as the person's eyes are on the computer.
+  // tap beside it does nothing, as the person's eyes are on the computer. Each step's first
+  // half second takes no press (Sheet's asks).
   const dialog = $derived(sheetDialog(go));
   const step = $derived(dialog?.passkey);
   // Where the site sits in the words, set in bold; -1 for none.
@@ -16,7 +17,7 @@
 </script>
 
 {#if dialog}
-  <Sheet label={dialog.title} beside={false} onclose={() => answer(false)}>
+  <Sheet label={dialog.title} beside={false} asks={`${dialog.id}:${step.seq}`} onclose={() => answer(false)}>
     <div class="step">
       {#if step.busy}<div class="wait" role="progressbar" aria-label={dialog.title}><i></i></div>{/if}
       <h2 aria-live="polite">{dialog.title}</h2>

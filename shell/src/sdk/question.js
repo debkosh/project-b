@@ -9,8 +9,8 @@
 //
 // The half second runs from when the question has come to rest: it starts again as its slide
 // ends, as it or the window changes size, but not as the person's own typing in it takes a line
-// away, and as the window shows again. The buttons look as they always
-// do. A press of the mouse or a finger that comes too early does nothing and starts the half
+// away, as the window shows again, and as anything closes that may have lain over it. The
+// buttons look as they always do. A press of the mouse or a finger that comes too early does nothing and starts the half
 // second again, so a page that has someone press fast gains nothing. Enter, Space or a screen
 // reader's press that comes too early does nothing either, but leaves the time running, and
 // once it is up a screen reader is told, once per question. A key held down since before
@@ -18,6 +18,8 @@
 // controls and work at once.
 //
 // A press from a script (el.click()) isn't a person's, and passes.
+
+import { whenClosed } from '@/ui/escape.js';
 
 const WAIT = 500;
 const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -35,6 +37,26 @@ function style() {
 }
 
 const guards = new Map();
+const again = () => guards.forEach((g) => g !== pressed && (g.told ? g.asked() : g.start()));
+whenClosed(again);
+
+// The question a press on the way is in, past its half second: nothing lies over it there. A
+// panel beside it that this press closes, as one that closes at any press outside it, mustn't
+// make the press come too early. Heard before the panel's own listener, which is added later.
+let pressed = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', (e) => {
+    pressed = null;
+    for (const g of guards.values()) if (!g.el.hasAttribute('data-waiting') && g.parts.some((p) => p.contains(e.target))) pressed = g;
+  }, true);
+  // Its click comes right after it is let go.
+  const over = () => {
+    const g = pressed;
+    if (g) setTimeout(() => pressed === g && (pressed = null), 50);
+  };
+  window.addEventListener('pointerup', over, true);
+  window.addEventListener('pointercancel', over, true);
+}
 
 class Guard {
   constructor(el, { key, also } = {}) {
@@ -165,7 +187,8 @@ export const question = {
   },
   unmark(el) {
     guards.get(el)?.stop();
-    guards.delete(el);
+    // One that is no layer of Escape's, as an extension's, may have lain over another.
+    if (guards.delete(el)) again();
   },
 };
 

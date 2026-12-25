@@ -267,6 +267,7 @@ class Over private constructor() {
     fun closed(v: View) {
         up.removeAll { it.v === v }
         reach()
+        Wait.again()
         // In a moment, as another sheet often opens in this one's place.
         v.rootView.post {
             heard(0)
