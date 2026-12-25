@@ -16,9 +16,11 @@ import android.view.View
  * not the question's and works at once.
  *
  * The question's own root view gives it what it is given: touch, key and windowFocus. An answer
- * asks early() first, which only a screen reader's press gets to before the time.
+ * asks early() first, which only a screen reader's press gets to before the time. voice is the view
+ * a screen reader is told through: Android passes nothing on from one marked not important to it,
+ * as the root is.
  */
-class Wait(private val root: View) {
+class Wait(private val root: View, private val voice: () -> View) {
     private var until = SystemClock.uptimeMillis() + MS
     private var dropping = false
     private var keyDown = false
@@ -76,7 +78,7 @@ class Wait(private val root: View) {
     private val say = Runnable {
         if (told || !root.isAttachedToWindow) return@Runnable
         told = true
-        root.announceForAccessibility("Too soon, so nothing was chosen. Tap again.")
+        voice().announceForAccessibility("Too soon, so nothing was chosen. Tap again.")
     }
 
     companion object {

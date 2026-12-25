@@ -195,7 +195,7 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
     private var password: EditText? = null
     private val card = LinearLayout(context)
     private var over: Over? = null
-    private val wait = if (dialog.optJSONObject("passkey") != null) Wait(this) else null
+    private val wait = if (dialog.optJSONObject("passkey") != null) Wait(this) { card } else null
 
     init {
         setBackgroundColor(Palette.alpha(palette.bar, 0.7f))
@@ -444,7 +444,7 @@ class DownloadBar(
     fun show(palette: Palette, m: JSONObject) {
         news = m
         val now = "${m.opt("id")} ${m.optString("state")}"
-        if (now != shown) wait = Wait(this)
+        if (now != shown) wait = Wait(this) { this }
         shown = now
         background = rounded(palette.surface, dpf(8), palette.line, dp(1))
         removeAllViews()

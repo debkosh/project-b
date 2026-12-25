@@ -644,7 +644,7 @@ class PageNotice(context: Context, private val act: (String) -> Unit, private va
         }
         if (quiet.childCount > 0) actions.addView(quiet, LinearLayout.LayoutParams(FILL, WRAP))
         if (!past) actions.wait = null
-        else if (another || actions.wait == null) actions.wait = Wait(actions)
+        else if (another || actions.wait == null) actions.wait = Wait(actions) { actions }
         more.visibility = if (under == null) GONE else if (open) VISIBLE else INVISIBLE
         if (under != null) details(palette, under, kind == "certificate" && certificate)
     }
@@ -676,7 +676,7 @@ class PageNotice(context: Context, private val act: (String) -> Unit, private va
             turned()
             if (open) showOpened(b)
             // Its half second runs from here.
-            more.wait = Wait(more)
+            more.wait = Wait(more) { more }
         }
         b.contentDescription = "Details"
         b.accessibilityDelegate = object : View.AccessibilityDelegate() {
@@ -1020,7 +1020,7 @@ fun bookmarkSheet(s: Sheet, palette: Palette, bookmark: JSONObject, added: Boole
  */
 fun questionSheet(s: Sheet, palette: Palette, question: String, bold: Int, choices: List<Pair<String, String>>, icon: String, line: String, answer: (String) -> Unit) {
     val context = s.context
-    val wait = Wait(s)
+    val wait = Wait(s) { s.title ?: s }
     s.wait = wait
     val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
     head.setPadding(head.dp(20), head.dp(4), head.dp(20), head.dp(8))
