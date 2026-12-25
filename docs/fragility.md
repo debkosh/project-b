@@ -3212,3 +3212,17 @@ the item's partition list before and after the update.
   go on from the middle, and not one that has failed.
 - **Guard:** drive_android.py download_outlives_many_losses, which failed at its fifth loss
   before; and download_gives_up_on_a_server, so that a broken server still ends it.
+
+## Open on a downloaded PDF downloaded it again, 2026-12-25
+
+- **Seen:** by reading, then tried on the Mac and on Android 17: Open on a PDF in the downloads
+  list left an empty tab and a second copy of the file, on the phone under a number for a name.
+  The other twelve kinds that open in a tab here, tried one by one on both, each showed.
+- **Cause:** the list of files the engine shows itself (`shownHere`, core/downloads) had PDFs,
+  since 2026-11-22. Chrome shows them with a viewer of its own, which isn't in content, so our
+  engine takes one for a download wherever it is loaded from.
+- **Why it was missed:** the Go tests check that Open asks for a tab, against the mock engine,
+  which loads anything; the driver opened only a text file. No one opened a PDF in the real app.
+- **Seam:** Go and engine: a list of what the engine can do, kept apart from the engine.
+- **Fix:** PDFs are off the list, so Open hands one to the system's app, as any document.
+- **Guard:** drive_android.py downloads: Open on a PDF goes to another app, with no second copy.

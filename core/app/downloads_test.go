@@ -66,13 +66,13 @@ func TestADownloadGoesToTheFolderAndIsListed(t *testing.T) {
 		t.Fatalf("the second should be numbered: %v", first(list))
 	}
 
-	// Open shows a file the engine shows itself, a PDF, in a tab of the app's own, and reveal
-	// asks the OS; remove leaves the file.
+	// Open hands a PDF, which the engine can't show, to the OS's app for it, in no tab here,
+	// and reveal asks the OS; remove leaves the file.
 	r.shell(fmt.Sprintf(`{"t":"downloadAction","id":%v,"action":"open"}`, first(list)["id"]))
 	r.shell(fmt.Sprintf(`{"t":"downloadAction","id":%v,"action":"reveal"}`, first(list)["id"]))
 	r.e.Settle()
 	pdf := (&url.URL{Scheme: "file", Path: filepath.Join(dir, "report (1).pdf")}).String()
-	if want := []string{filepath.Join(dir, "report (1).pdf")}; len(r.sys.Opened()) != 0 || !slices.Contains(r.urls(), pdf) || !slices.Equal(r.sys.Shown(), want) {
+	if want := []string{filepath.Join(dir, "report (1).pdf")}; !slices.Equal(r.sys.Opened(), want) || slices.Contains(r.urls(), pdf) || !slices.Equal(r.sys.Shown(), want) {
 		t.Fatalf("opened %v, tabs %v, shown %v", r.sys.Opened(), r.urls(), r.sys.Shown())
 	}
 	r.shell(fmt.Sprintf(`{"t":"downloadAction","id":%v,"action":"remove"}`, first(list)["id"]))

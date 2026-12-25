@@ -342,7 +342,7 @@ func Start(e engine.Engine, cfg Config) *App {
 		}
 		return downloads.Naming{Mode: how, Linked: downloads.LinkedTitle(r.URL), Title: title, Page: page}
 	})
-	// A downloaded page, PDF, image or text opens in a tab here; anything else goes to the OS.
+	// A downloaded page, image or text opens in a tab here; anything else goes to the OS.
 	a.Downloads.OpenHere(func(address string) {
 		if a.noWindow() {
 			return

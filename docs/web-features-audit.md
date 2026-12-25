@@ -69,7 +69,7 @@ camera, all of which work.
 | bluetooth | unknown / quiet | quiet / **absent** / quiet | `getAvailability()` false; on Linux `navigator.bluetooth` isn't there |
 | background-fetch | unknown / unknown | quiet everywhere | Go denies its permission |
 | speech-synthesis | unknown / works | Mac and Linux: no voices seen / works (92 voices) | To settle with `voiceschanged` |
-| pdf | unknown / unknown | absent (`pdfViewerEnabled` false, Mac and Android) | What Open on a downloaded PDF shows is still to see |
+| pdf | unknown / unknown | absent (`pdfViewerEnabled` false, Mac and Android) | Open on a downloaded PDF hands it to the system's app (since 2026-12-25) |
 
 ### Rows right in status, with a wrong reason
 
@@ -110,7 +110,8 @@ changes, so each carries a Notes line.
    since; closing a window, a group or a workspace and quitting still don't.)
 2. Android: a page allowed notifications shows none. (Built 2026-12-15.)
 3. Linux: print does nothing; no camera. (H.264 and AAC: built in since.)
-4. PDFs: no viewer; check what a PDF link and Open do.
+4. PDFs: no viewer; a PDF link downloads it. (Open showed an empty tab and downloaded it
+   again; it hands it to the system's app since.)
 5. The address bar shows a URL's password. (Fixed since.)
 6. The Mac and Linux expose content's echo model as built-in AI. Turn it off, as its row says.
 7. Document picture-in-picture opens as a tab.
