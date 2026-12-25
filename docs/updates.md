@@ -124,7 +124,7 @@ manager is doing and its one button, the automatic updates switch, and the relea
 ## Publishing
 
     tools/release.sh       # Stable
-    tools/release.sh dev   # Dev: main after Go's tests and the mock suite
+    tools/release.sh dev   # Dev: main after Go's tests
 
 Every copy reads `releases/download/channels/releases.json`, the manifest of both channels
 on the pre-release tagged `channels` ([release-channels.md](release-channels.md)). A Stable

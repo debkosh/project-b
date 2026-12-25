@@ -5,7 +5,7 @@
 # Android build's VM and the signing keys are. Flat on purpose.
 #
 #   tools/release.sh       # Stable: VERSION, after the full run (docs/releasing.md)
-#   tools/release.sh dev   # Dev: main as it is, after Go's tests and the mock suite
+#   tools/release.sh dev   # Dev: main as it is, after Go's tests
 #   tools/release.sh version dev   # prints the next Dev version, for a gate to build and run
 #
 # A Dev build publishes the version and commit its gate ran: PB_APP_VERSION, from
@@ -55,7 +55,7 @@ fi
 [ "$(git branch --show-current)" = "$FROM" ] || { echo "the checkout is not on $FROM ($(git rev-parse --short HEAD)); a release is $FROM"; exit 1; }
 git fetch -q origin "$FROM"
 [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$FROM")" ] || { echo "$FROM is not origin/$FROM; push the bump first, or fast-forward to origin/$FROM"; exit 1; }
-# Before the 20 minutes of tests: a Dev build is the version and commit its gate ran.
+# Before the tests: a Dev build is the version and commit its gate ran.
 if [ "$CHANNEL" = dev ] && { [ -z "${PB_APP_VERSION:-}" ] || [ "${PB_GATED_COMMIT:-}" != "$(git rev-parse HEAD)" ]; }; then
   echo "a Dev build needs PB_APP_VERSION and PB_GATED_COMMIT (main, $(git rev-parse --short HEAD)) from the gate that ran it: see the top of this file"; exit 1
 fi
@@ -78,7 +78,8 @@ fi
 for pkg in vite playwright; do
   [ -d "shell/node_modules/$pkg" ] || { echo "RESULT=failed shell/node_modules has no $pkg: run npm install in this checkout's shell/ (docs/releasing.md, Traps)"; exit 1; }
 done
-# A Dev build's tests, before the build lock: Go's and the mock suite, which build nothing in out/.
+# A Dev build's tests, before the build lock: Go's, which build nothing in out/. The mock suite is
+# the feature's own, for what it touched, and Sunday's in full (roles/release.md).
 # The second platform of the Dev build out now skips them when that build's notes name this very
 # commit: its first platform's publish ran them on it (docs/releasing.md, "One platform at a time").
 if [ "$CHANNEL" = dev ] && [ "${PB_BUILD_LOCKED:-}" != 1 ]; then
@@ -88,11 +89,11 @@ if [ "$CHANNEL" = dev ] && [ "${PB_BUILD_LOCKED:-}" != 1 ]; then
       sed -n 's/^<!-- commit: \([0-9a-f]*\) -->$/\1/p') || published=""
   fi
   if [ -n "$published" ] && [ "$published" = "$(git rev-parse HEAD)" ]; then
-    echo "=== $(date '+%F %T') mock skipped: $PB_APP_VERSION's first platform was published from this commit, $published, after the mock passed on it"
+    echo "=== $(date '+%F %T') Go's tests skipped: $PB_APP_VERSION's first platform was published from this commit, $published, after they passed on it"
   else
-    echo "=== $(date '+%F %T') Go's tests and the mock suite"
+    echo "=== $(date '+%F %T') Go's tests"
     mkdir -p build
-    tools/test.sh mock > build/dev-tests.log 2>&1 || { tail -40 build/dev-tests.log; echo "RESULT=failed tests; build/dev-tests.log"; exit 1; }
+    { go -C core vet -tags sqlite_fts5 ./... && go -C core test -tags sqlite_fts5 ./...; } > build/dev-tests.log 2>&1 || { tail -40 build/dev-tests.log; echo "RESULT=failed tests; build/dev-tests.log"; exit 1; }
   fi
 fi
 # The release builds into the shared out/, so it holds out/.pb-build.lock from here to the end,
