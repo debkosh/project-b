@@ -252,6 +252,30 @@ const noNoticeYet = {
       rule(2, `${when}: once the layout shows the active tab, no keyboard waits for it`, waiting === 0, String(waiting));
       await insideAndApart(when);
     };
+    // 2, with the shell's frames held back: change makes another tab active, and the layout with
+    // its page comes with no frame between. Until it does, the window shows no page. The frames
+    // asked for before run first, as one of them would send that layout.
+    const showsWithNoFrame = async (when, change) => {
+      const before = (await regions()).active;
+      await w.shell().evaluate(() => {
+        const next = window.requestAnimationFrame;
+        const held = [];
+        window.requestAnimationFrame = (f) => held.push(f);
+        window.giveFrames = () => {
+          window.requestAnimationFrame = next;
+          held.forEach((f) => next.call(window, f));
+        };
+        return new Promise((done) => next.call(window, () => next.call(window, done)));
+      });
+      await change();
+      const ok = await until(async () => {
+        const r = await regions();
+        return r.active !== before && shows(r);
+      });
+      const r = await regions();
+      await w.shell().evaluate(() => window.giveFrames());
+      rule(2, `${when}: the layout with the active tab's page waits for no frame`, ok, JSON.stringify({ before, active: r.active, visible: r.visible }));
+    };
     const tabCount = async (n) => until(async () => (await regions()).tabs.length === n && (await drawn()).length === n);
     // The settings page opens in a tab of the window, which becomes active.
     const settingsShown = () => until(async () => {
@@ -326,14 +350,16 @@ const noNoticeYet = {
         await openTab();
         await tabCount(3);
         await activeShows('after another');
-        await fire('menu', 'tab.select1');
-        await until(async () => (await regions()).active === (await regions()).tabs[0].id);
-        await activeShows('after another tab was made active');
+        // A shell may put new tabs first or last (newTabsAt), so the active one is either.
         let r = await regions();
+        const another = r.active === r.tabs[0].id ? 'tab.selectLast' : 'tab.select1';
+        await showsWithNoFrame('as another tab is made active', () => fire('menu', another));
+        await activeShows('after another tab was made active');
+        r = await regions();
         await fire('open', 'https://opened.test/', { tab: r.active });
         await tabCount(4);
         await activeShows('after a page opened a tab');
-        await fire('menu', 'tab.close');
+        await showsWithNoFrame('as the active tab closes', () => fire('menu', 'tab.close'));
         await tabCount(3);
         await activeShows('after the active tab closed');
         await page.setViewportSize({ width: 900, height: 600 });

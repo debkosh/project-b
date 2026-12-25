@@ -21,6 +21,7 @@ const draggable = new Map();
 // Each element marked page, and the tab whose page shows there: 0 or none for no tab.
 const pages = new Map();
 let scheduled = false;
+let soon = false;
 let animations = 0;
 let last = '';
 // The band around the window's edge the shell wants, in CSS pixels: setFrame sets it.
@@ -49,6 +50,17 @@ function schedule() {
     scheduled = true;
     requestAnimationFrame(() => measure());
   }
+}
+
+// The layout once the view has drawn the change it is in, with no frame's wait: a framework
+// draws a change whole before any other microtask, one element going and another coming.
+function measureSoon() {
+  if (soon) return;
+  soon = true;
+  queueMicrotask(() => {
+    soon = false;
+    measure();
+  });
 }
 
 // The layout as it is now, sent even if it hasn't changed: the shell sends it before it
@@ -141,13 +153,15 @@ export function pageRect(tab) {
 }
 
 // page: tab's page shows in this element; 0 for none. It isn't shell, so a press on it
-// reaches the page. update(el, tab) shows another tab there, and that goes in the layout
-// at once, so the window shows it before anything asks for its keyboard.
+// reaches the page. Another tab there, by update(el, tab) or as a new element in the old
+// one's place, goes in the layout at once, not a frame later: until the layout has it, the
+// window shows no page and the keyboard is in no page.
 export const page = {
   mark(el, tab) {
     pages.set(el, tab);
     observer.observe(el);
-    schedule();
+    if (tab) measureSoon();
+    else schedule();
   },
   update(el, tab) {
     if (pages.get(el) !== tab) {
