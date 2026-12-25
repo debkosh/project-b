@@ -910,7 +910,7 @@ fun bookmarkSheet(s: Sheet, palette: Palette, bookmark: JSONObject, added: Boole
  */
 fun questionSheet(s: Sheet, palette: Palette, question: String, bold: Int, choices: List<Pair<String, String>>, icon: String, line: String, answer: (String) -> Unit) {
     val context = s.context
-    val wait = Wait(s)
+    val wait = Wait(s) { s.title ?: s }
     s.wait = wait
     val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
     head.setPadding(head.dp(20), head.dp(4), head.dp(20), head.dp(8))
