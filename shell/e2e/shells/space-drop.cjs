@@ -83,6 +83,16 @@ const send = (m) => fetch(`${lib.base}/shell/send?window=1`, { method: 'POST', b
   check('let go there it is a new tab', await until(async () => { const t = await tabAt('two'); return t && t.id !== two; }), JSON.stringify((await lib.regions()).tabs));
   check('the old Space stays in view, without it', (await main.getAttribute('aria-pressed')) === 'true' && (await until(async () => (await listed('two').count()) === 0)));
 
+  check("and it is one of Work's, with Work's logins", (await tabAt('two')).workspace === id, JSON.stringify(await tabAt('two')));
+
+  // A pin on its own Space's dot stays, its place too.
+  const before = JSON.stringify(pins());
+  await pick(ui.locator('[role=tablist] [data-pin="a1"]'));
+  await over(main);
+  check('a pin over its own Space says nothing', (await say()) === '' && !(await ui.locator('.tab-ring').isVisible()), await say());
+  await letGo();
+  check('and stays where it was', JSON.stringify(pins()) === before, JSON.stringify(pins()));
+
   // A pin, then a folder with a pin in it.
   await pick(ui.locator('[role=tablist] [data-pin="a1"]'));
   await over(work);
