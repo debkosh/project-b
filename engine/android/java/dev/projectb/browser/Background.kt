@@ -21,6 +21,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.util.Base64
 import android.view.Gravity
@@ -298,6 +299,22 @@ class Picture(private val bitmap: Bitmap, private val radius: Float = 0f) : Draw
     override fun getOpacity() = if (radius == 0f) PixelFormat.OPAQUE else PixelFormat.TRANSLUCENT
 }
 
+/**
+ * A switch's dot, in the middle of half its track. Not an InsetDrawable: Switch takes an inset for the
+ * dot's shadow, so it stretched the dot over it and drew the track that much smaller.
+ */
+private class Dot(colour: Int, private val w: Int, private val h: Int, private val radius: Float) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colour }
+
+    override fun getIntrinsicWidth() = w
+    override fun getIntrinsicHeight() = h
+    override fun draw(canvas: Canvas) = canvas.drawCircle(bounds.exactCenterX(), bounds.exactCenterY(), radius, paint)
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(f: ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
 /** A colour's hue, in degrees, and strength in OKLCH, and the colour of an OKLCH: ui/hues.js. */
 object Hues {
     fun of(hex: String): Pair<Double, Double> {
@@ -426,9 +443,20 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
 
     private fun row() = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private fun toggle(s: Switch, name: String, turned: (Boolean) -> Unit) {
-        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-        s.thumbTintList = android.content.res.ColorStateList(states, intArrayOf(palette.accentFill, palette.muted))
-        s.trackTintList = android.content.res.ColorStateList(states, intArrayOf(palette.accentSoft, palette.line))
+        // The design system's switch, 36 by 20 with a 12 dot (design.css .switch), at half when it is off for good.
+        fun drawn(shape: (Boolean) -> Drawable) = StateListDrawable().apply {
+            for (on in listOf(true, false)) for (enabled in listOf(true, false)) {
+                val state = { attr: Int, set: Boolean -> if (set) attr else -attr }
+                addState(intArrayOf(state(android.R.attr.state_checked, on), state(android.R.attr.state_enabled, enabled)), shape(on).apply { alpha = if (enabled) 255 else 128 })
+            }
+        }
+        s.trackDrawable = drawn { on ->
+            rounded(if (on) palette.accentFill else Color.TRANSPARENT, s.dpf(10), if (on) palette.accentFill else palette.muted, s.dp(1)).apply { setSize(s.dp(36), s.dp(20)) }
+        }
+        s.thumbDrawable = drawn { on ->
+            Dot(if (on) palette.onAccent else palette.muted, s.dp(18), s.dp(20), s.dpf(6))
+        }
+        s.switchMinWidth = s.dp(36)
         s.text = name
         s.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f)
         s.setTextColor(palette.text)
