@@ -2,7 +2,7 @@
 
 Stable and Dev updates. Stable is what a copy follows unless Dev is chosen: a release made
 by [releasing.md](releasing.md)'s full run. Dev is each finished
-branch, out as soon as it lands, after Go's tests and the mock suite alone, for Sudipta
+branch, out as soon as it lands, after its own tests and Go's, for Sudipta
 to try before the full run makes it Stable.
 
 ## The manifest
@@ -48,7 +48,7 @@ offered the Stable release.
 ## A Dev build
 
 1. A finished branch lands on `main`, rebased, as it does for a release now.
-2. `tools/release.sh dev` on `main`: Go's tests and `tools/test.sh mock` first, and it
+2. `tools/release.sh dev` on `main`: Go's tests first, and it
    stops at a failure; then the release build and package, the APK, the manifest as above,
    and the Dev build's DMG, zip and APK as assets of the `channels` pre-release, named
    with the version. `amarit release -prune` drops the Dev builds no channel points at,

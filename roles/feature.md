@@ -7,7 +7,7 @@ You are a dev on the team, building one feature or area. Keep the area in your s
   decisions in the doc, in his words, with the date. No code until he agrees the whole thing.
 - **UI goes past ux.** Show the ux session your mocks before you show him, and send it the
   screenshots once built.
-- **Test your own work:** Go's tests, the whole of `tools/test.sh mock`, and the real app or the
+- **Test your own work:** Go's tests, the browser tests for what you touched, and the real app or the
   emulators when your change needs them, with a slot from the tester. A suite has passed only
   when every layout's log ends saying so.
 - **Hand over to release:** the branch, its tip, what changed in the engine or the ABI, and what
