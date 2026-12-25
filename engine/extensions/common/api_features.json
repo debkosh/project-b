@@ -85,6 +85,10 @@
     "dependencies": ["permission:contextMenus"],
     "contexts": ["privileged_extension"]
   },
+  "notifications": {
+    "dependencies": ["permission:notifications"],
+    "contexts": ["privileged_extension"]
+  },
   "webNavigation": {
     "dependencies": ["permission:webNavigation"],
     "contexts": ["privileged_extension"]

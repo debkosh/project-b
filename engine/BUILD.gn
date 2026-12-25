@@ -224,6 +224,7 @@ if (project_b_extensions) {
     "contextMenus",
     "downloads",
     "extension",
+    "notifications",
     "tabs",
     "webNavigation",
     "windows",
@@ -242,7 +243,10 @@ if (project_b_extensions) {
   ]
 
   # Those of them whose schema Chrome writes as WebIDL, not JSON.
-  project_b_go_webidl_apis = [ "downloads" ]
+  project_b_go_webidl_apis = [
+    "downloads",
+    "notifications",
+  ]
   _go_apis_inc = []
   foreach(api, project_b_go_apis) {
     _go_apis_inc += [ "\"$api\"," ]

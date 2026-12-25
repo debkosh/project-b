@@ -23,7 +23,7 @@ const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { m
   for (const shell of (process.env.SHELLS || 'pbshell fxshell tmshell arshell mnshell').split(' ')) {
     const is = (what, ok, detail) => check(`${shell}: ${what}`, ok, detail);
     fs.rmSync(store, { recursive: true, force: true });
-    execFileSync('python3', [path.join(lib.root, 'tools/pack-test-extension.py'), '1.0', 'userScripts', '--store', store]);
+    execFileSync('python3', [path.join(lib.root, 'tools/pack-test-extension.py'), '1.0', 'userScripts', 'notifications', '--store', store]);
     await lib.start([`-use=${shell}`, `-store=${store}`]);
     const w = await lib.openWindow(browser);
     await until(async () => (await regions()).shell === shell);
@@ -89,9 +89,17 @@ const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { m
     await settle(w.page);
     is('in a narrow window too', await apart());
     await pictures('scripts-narrow');
+    const under = details.getByRole('switch', { name: `Show notifications from ${name}` });
+    const [text, turn] = [await details.getByText('Each one shows').boundingBox(), await under.boundingBox()];
+    is('the words on notifications wrap beside their switch', text.x + text.width <= turn.x && text.width >= 120, JSON.stringify([text, turn]));
     await w.page.setViewportSize(size);
     await allow.click();
     is('turned on, it stays on', await until(() => allow.isChecked()));
+    const notes = details.getByRole('switch', { name: `Show notifications from ${name}` });
+    is('its notifications have a switch, on', await notes.isChecked());
+    await notes.click();
+    is('turned off, it stays off, and user scripts on', (await until(async () => !(await notes.isChecked()))) && (await allow.isChecked()));
+    await pictures('notifications');
     await fire('failed', '1');
     await says("Doesn't fully work");
 

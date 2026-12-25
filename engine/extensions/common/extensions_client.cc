@@ -60,6 +60,7 @@ class APIProvider : public extensions::ExtensionsAPIProvider {
     static constexpr APIPermissionInfo::InitInfo permissions[] = {
         {APIPermissionID::kContextMenus, "contextMenus"},
         {APIPermissionID::kDownloads, "downloads"},
+        {APIPermissionID::kNotifications, "notifications"},
         {APIPermissionID::kScripting, "scripting",
          APIPermissionInfo::kFlagRequiresManagementUIWarning},
         {APIPermissionID::kTab, "tabs",

@@ -308,6 +308,7 @@ func (e *Engine) Extensions() []engine.Extension { return slices.Clone(e.extensi
 // lists them: it stops on any other, and so does the mock.
 var events = []string{
 	"action.onClicked", "commands.onCommand", "contextMenus.onClicked",
+	"notifications.onButtonClicked", "notifications.onClicked", "notifications.onClosed", "notifications.onPermissionLevelChanged",
 	"tabs.onActivated", "tabs.onAttached", "tabs.onCreated", "tabs.onDetached", "tabs.onRemoved", "tabs.onUpdated",
 	"windows.onBoundsChanged", "windows.onCreated", "windows.onFocusChanged", "windows.onRemoved",
 }
