@@ -28,7 +28,7 @@ export function hiddenTabs(state, g) {
 // (docs/windows.md, "Pinned tabs"): { tab, pin } for one with its tab in this window,
 // { pin } for one without, then { pinsEnd } once if there were any. With folders, as the
 // sidebar has them, each has its depth, and there are { folder, depth } for a folder of pins
-// and { empty, depth } under an open one with nothing in it; the strip leaves folders out.
+// and { empty, emptyIn, depth } under an open one, emptyIn, with nothing in it; the strip leaves folders out.
 // Then { tab } for a tab in no group, and { group, tabs } for a group, tabs being the ones it
 // shows. With workspace, only that workspace's; a group is in one workspace, so it comes
 // whole or not at all.
@@ -38,7 +38,7 @@ export function entries(state, workspace = null, folders = false) {
   const tabOf = (pin) => shown.find((t) => t.pin === pin.id);
   const row = (pin, depth) => ({ pin, depth, ...(tabOf(pin) && { tab: tabOf(pin) }) });
   const out = folders
-    ? pinRows(pins, (p) => tabOf(p)?.id === state.active).map((r) => (r.empty ? { empty: r.key, depth: r.depth } : r.pin.isFolder ? { folder: r.pin, depth: r.depth } : row(r.pin, r.depth)))
+    ? pinRows(pins, (p) => tabOf(p)?.id === state.active).map((r) => (r.empty ? { empty: r.key, emptyIn: r.empty, depth: r.depth } : r.pin.isFolder ? { folder: r.pin, depth: r.depth } : row(r.pin, r.depth)))
     : pins.filter((p) => !p.isFolder).map((p) => row(p, 0));
   if (out.length) out.push({ pinsEnd: true });
   const byId = new Map(shown.map((t) => [t.id, t]));

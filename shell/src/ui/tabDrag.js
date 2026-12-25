@@ -5,17 +5,23 @@
 // goes, and a ring the folder that takes it. Let go anywhere else it does nothing, and the tab
 // active before is active again, as on Escape.
 //
+// A pin, or a folder of them, drags in the list alone: beside another, into a folder, and a pin
+// with its tab in this window among the tabs, which unpins it. A tab let go among the pins is
+// pinned there.
+//
 // Pointer events and not the browser's own drag, which would offer the tab to the page under
 // the pointer. And by hand: a drag library holds the pointer by the row pressed, which goes
 // when a rested tab opens and the list is drawn anew, and brings its own picture, marks and
 // words, all of which are ours here.
 //
 // It reads what the shells' markup has: a list is a [role=tablist], a tab's row [data-tab], a
-// split's [data-split] with its drawing .drawing, a group's header [data-group], and a page's
-// pane [data-page]. Its looks are .tab-hand, .tab-line, .tab-rest, .tab-veil and .tab-box in design.css.
+// split's [data-split] with its drawing .drawing, a group's header [data-group], a pin's
+// [data-pin], a folder of pins' [data-pin-folder], the row that says it is empty
+// [data-pin-empty], and a page's pane [data-page]. Its looks are .tab-hand, .tab-line, .tab-rest, .tab-veil and .tab-box in design.css.
 
 import { onChange, send, state, tabLabel } from '@/sdk/shell.js';
 import { boxAt, splitBoxes } from '@/sdk/splitBoxes.js';
+import { closePinFolder, movePin, pinHolds, pinIndent, pinPlace, pinTab, unpin } from '@/sdk/pins.js';
 import { moveSplit, splitOf, splitTab, tabsOf } from '@/sdk/splits.js';
 import { pushEscape } from './escape.js';
 
@@ -25,6 +31,9 @@ const slop = 5;
 const rest = 600;
 // How near a list's end the pointer scrolls it, and by how much a frame.
 const nearEnd = 24;
+// How far past its edge a place among the pins holds, so that a hand that shakes there doesn't
+// see the line jump.
+const hold = 3;
 const step = 8;
 
 const svg = 'http://www.w3.org/2000/svg';
@@ -55,28 +64,60 @@ function sideIcon(side) {
 const at = (el, x, y, w, h) => Object.assign(el.style, { left: `${x}px`, top: `${y}px`, ...(w === undefined ? {} : { width: `${w}px`, height: `${h}px` }) });
 const inside = (r, x, y) => x >= r.left && x < r.right && y >= r.top && y < r.bottom;
 const tabOf = (id) => state.tabs.find((t) => t.id === id);
+const pinOf = (id) => state.pins.find((p) => p.id === id);
+const pinRows = '[data-pin], [data-pin-folder], [data-pin-empty]';
+// rowOf is the row in the list of what is in hand.
+const rowOf = ({ pin, split, tab }) =>
+  document.querySelector(pin ? `[role=tablist] :is([data-pin="${pin}"], [data-pin-folder="${pin}"])` : split ? `[role=tablist] [data-split="${split}"]` : `[role=tablist] [data-tab="${tab}"]`);
 
 // tabDrag starts it for the document. gap is the pixels between two pages of a split, along
-// says how a list lies, 'y' or 'x', and group what the shell calls one with no name. It returns the function that ends it.
+// says how a list lies, 'y' or 'x', group what the shell calls one with no name, and level how
+// many pixels further in a folder's pins are. It returns the function that ends it.
 //
 // lifted is called as a tab is lifted, and ended when it is let go, with the tab that is then
 // to be the active one, 0 where Go says which.
-export function tabDrag({ gap, along, group: noun, lifted, ended }) {
-  // The press, or null: what it is on, {tab} or {split}, and where it began. on, once it
+export function tabDrag({ gap, along, group: noun, level, lifted, ended }) {
+  // The press, or null: what it is on, {tab}, {split} or {pin, tab} with the tab a pin has in
+  // this window, 0 for none, and where it began. on, once it
   // has moved far enough to be a drag, is all it draws and knows.
   let press = null;
   let on = null;
 
-  // rowsIn is a list's places: each tab alone, split or group header with its rectangle.
+  // rowsIn is a list's places: each pin's row, tab alone, split or group header with its rectangle.
   function rowsIn(list) {
-    return [...list.querySelectorAll('[data-group], [data-split], [data-tab]')]
-      .filter((el) => el.matches('[data-split]') || !el.closest('[data-split]'))
+    return [...list.querySelectorAll(pinRows + ', [data-group], [data-split], [data-tab]')]
+      .filter((el) => el.matches('[data-split], [data-pin]') || !el.closest('[data-split], [data-pin]'))
       .map((el) => ({ el, r: el.getBoundingClientRect() }))
       .filter(({ r }) => r.width && r.height);
   }
 
   // whole is what moves in the list: the tab, or its split's tabs.
   const whole = () => (on.split ? tabsOf(state.splits.find((s) => s.id === on.split)?.root ?? { tab: 0 }) : [on.tab]);
+
+  // pinsAt is listAt for a pin's row: {pins}, the place there as movePin has it, with its line,
+  // or its ring for a folder that takes what is in hand.
+  function pinsAt(el, r, part, found) {
+    const at = pinOf(el.dataset.pin || el.dataset.pinFolder || el.dataset.pinEmpty);
+    if (!at || (on.pin && pinHolds(state.pins, on.pin, at.id))) return found;
+    const tab = tabOf(on.tab);
+    const its = state.tabs.find((t) => t.pin === at.id);
+    // A pin goes in no page, so no tab need open for it.
+    if (its && !on.pin) found.rest = { key: `t${its.id}`, r, quiet: its.id === state.active, run: () => open(its.id) };
+    const fits = on.pin ? pinOf(on.pin)?.workspace === at.workspace : tab && !tab.page && tab.url && tab.workspace === at.workspace;
+    if (!fits) return found;
+    if (at.isFolder && at.closed) found.rest = { key: `p${at.id}`, r, run: () => closePinFolder(at.id, false) };
+    // Under an open folder's row is its first pin's place, so all but its top takes one in.
+    const empty = !!el.dataset.pinEmpty;
+    if (empty ? part < 2 / 3 : at.isFolder && part >= 0.25 && (part < 0.75 || !at.closed)) {
+      if (pinOf(on.pin)?.folder === at.id) return found;
+      return { ...found, ring: r, pins: { folder: at.id, before: '' }, say: `Add to ${at.title}` };
+    }
+    // Under the row that says Empty is after its folder.
+    const place = pinPlace(state.pins, at, empty ? 1 : part, on.pin);
+    if (!place) return found;
+    const into = place.folder && pinOf(on.pin)?.folder !== place.folder;
+    return { ...found, line: { r, before: place.above, inset: found.down ? pinIndent(place.depth, level) : 0 }, pins: place, say: into ? `Add to ${pinOf(place.folder).title}` : on.pin ? 'Move here' : 'Pin here' };
+  }
 
   // listAt is where the list has the pointer: {rest}, what resting there opens; {line, move},
   // a line and the place among the window's tabs it stands for; or {ring, group}.
@@ -89,7 +130,11 @@ export function tabDrag({ gap, along, group: noun, lifted, ended }) {
     const over = places.find(({ r }) => inside(r, x, y));
     const last = places[places.length - 1];
     const past = last && (down ? y >= last.r.bottom : x >= last.r.right);
-    const { el, r } = over || (past ? last : {});
+    // The space under the last pin's row, up to the next thing, is that row's: after it, and
+    // after the folder it ends.
+    const above = over || !down ? null : places.findLast((p) => p.r.bottom <= y);
+    const under = above?.el.matches(pinRows) && !document.elementFromPoint(x, y)?.closest('button') && above;
+    const { el, r } = over || under || (past ? last : {});
     if (!el) return { list, down };
     const part = over ? (down ? (y - r.top) / r.height : (x - r.left) / r.width) : 1;
     const mine = whole();
@@ -97,6 +142,15 @@ export function tabDrag({ gap, along, group: noun, lifted, ended }) {
 
     let ids;
     const found = { list, down, rest: null };
+    if (el.matches(pinRows)) {
+      const key = (f) => JSON.stringify([el.dataset, f.pins, !!f.ring]);
+      const [here, ...near] = [0, -hold, hold].map((by) => pinsAt(el, r, part + by / (down ? r.height : r.width), { ...found }));
+      const kept = near.find((f) => key(f) === on.place) || here;
+      on.place = key(kept);
+      return kept;
+    }
+    // Among the tabs a pin is its tab, and with none there is nothing to put there.
+    if (on.pin && !tabOf(on.tab)) return found;
     if (el.dataset.group) {
       const group = state.groups.find((g) => g.id === el.dataset.group);
       if (!group) return { list, down };
@@ -104,6 +158,7 @@ export function tabDrag({ gap, along, group: noun, lifted, ended }) {
       const folded = group.collapsed;
       if (over && folded) found.rest = { key: `g${group.id}`, r, run: () => send({ t: 'editGroup', group: group.id, collapsed: false }) };
       // Under an open group's header is its first tab's place, so all but its top takes the tab in.
+      if (on.pin && part >= 0.25) return found;
       if (over && part >= 0.25 && (part < 0.75 || !folded)) {
         if (mine.every((id) => tabOf(id)?.group === group.id) || mine.some((id) => tabOf(id)?.page)) return found;
         return { ...found, ring: r, group, say: `Add to ${group.name || noun}` };
@@ -113,20 +168,20 @@ export function tabDrag({ gap, along, group: noun, lifted, ended }) {
       ids = split ? tabsOf(split.root) : [+el.dataset.tab];
       const hit = over && (split ? [...el.querySelectorAll('[data-tab]')].find((p) => inside(p.getBoundingClientRect(), x, y)) : el);
       const id = hit ? +hit.dataset.tab : 0;
-      if (id && !mine.includes(id)) found.rest = { key: `t${id}`, r: hit.getBoundingClientRect(), quiet: id === state.active, run: () => open(id) };
+      if (id && !mine.includes(id) && !on.pin) found.rest = { key: `t${id}`, r: hit.getBoundingClientRect(), quiet: id === state.active, run: () => open(id) };
       if (over && part >= 0.25 && part < 0.75) return found;
     }
 
-    // A pinned tab's place is its pin's, and a tab beside itself or its own split stays.
+    // A tab beside itself or its own split stays.
     const near = ids.filter((id) => others.includes(id));
-    if (!near.length || near.some((id) => tabOf(id)?.pin)) return found;
+    if (!near.length) return found;
     const before = part < 0.5;
     const index = before ? others.indexOf(near[0]) : others.indexOf(near[near.length - 1]) + 1;
     const now = state.tabs.findIndex((t) => t.id === mine[0]);
     // A tab in a group, or taken from a split, can stay at its place and still leave it.
-    const stays = index === now && !(tabOf(mine[0])?.group || tabOf(ids[0])?.group) && (on.split || !splitOf(state, on.tab));
+    const stays = !on.pin && index === now && !(tabOf(mine[0])?.group || tabOf(ids[0])?.group) && (on.split || !splitOf(state, on.tab));
     if (stays) return found;
-    return { ...found, line: { r, before }, index, next: others[index] || 0, say: 'Move here' };
+    return { ...found, line: { r, before }, index, next: others[index] || 0, say: on.pin ? 'Unpin here' : 'Move here' };
   }
 
   // open makes a tab active for the pointer to go on into its page, the keyboard staying the
@@ -161,7 +216,7 @@ export function tabDrag({ gap, along, group: noun, lifted, ended }) {
     const { x, y } = on;
     const outside = x < 0 || y < 0 || x > innerWidth || y > innerHeight;
     const list = outside ? null : listAt(x, y);
-    const pages = on.split || outside ? [] : pagesNow();
+    const pages = on.split || on.pin || outside ? [] : pagesNow();
     const page = list ? null : pages.find(({ rect: r }) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
     if (page) on.boxes = true;
     const box = page && boxAt(page.boxes, x, y);
@@ -174,7 +229,7 @@ export function tabDrag({ gap, along, group: noun, lifted, ended }) {
     const { width, height } = on.hand.getBoundingClientRect();
     at(on.hand, Math.max(4, Math.min(x + 12, innerWidth - width - 4)), Math.max(4, Math.min(y + 12, innerHeight - height - 4)));
     // The rows are drawn anew as tabs open, so the mark goes on whichever is there now.
-    const mine = document.querySelector(on.split ? `[role=tablist] [data-split="${on.split}"]` : `[role=tablist] [data-tab="${on.tab}"]`);
+    const mine = rowOf(on);
     if (mine !== on.row) {
       on.row?.removeAttribute('data-dragged');
       mine?.setAttribute('data-dragged', '');
@@ -238,9 +293,9 @@ export function tabDrag({ gap, along, group: noun, lifted, ended }) {
     on.ring.hidden = !ring;
     if (ring) at(on.ring, ring.left, ring.top, ring.width, ring.height);
     if (!line) return;
-    const { r, before } = line;
+    const { r, before, inset = 0 } = line;
     on.line.dataset.along = down ? 'y' : 'x';
-    if (down) at(on.line, r.left, (before ? r.top : r.bottom) - 1, r.width, 2);
+    if (down) at(on.line, r.left + inset, (before ? r.top : r.bottom) - 1, r.width - inset, 2);
     else at(on.line, (before ? r.left : r.right) - 1, r.top, 2, r.height);
   }
 
@@ -260,13 +315,14 @@ export function tabDrag({ gap, along, group: noun, lifted, ended }) {
   }
 
   function begin(e) {
-    const icons = (el) => [...(el?.querySelectorAll('img, .letter') || [])].map((i) => i.cloneNode(true));
+    const icons = (el) => [...(el?.querySelectorAll('img, .letter, .folder-icon') || [])].map((i) => i.cloneNode(true));
     const hand = make('tab-hand');
-    const row = document.querySelector(press.split ? `[role=tablist] [data-split="${press.split}"]` : `[role=tablist] [data-tab="${press.tab}"]`);
+    const row = rowOf(press);
     if (press.split) hand.append(row.querySelector('.drawing').cloneNode(true), ...icons(row));
     else {
       const name = make('name');
-      name.textContent = tabLabel(tabOf(press.tab));
+      const pin = pinOf(press.pin);
+      name.textContent = pin && (pin.isFolder || pin.named || !press.tab) ? pin.title || pin.url : tabLabel(tabOf(press.tab));
       hand.append(...icons(row).slice(0, 1), name);
     }
     const say = make('say');
@@ -318,7 +374,12 @@ export function tabDrag({ gap, along, group: noun, lifted, ended }) {
       splitTab(d.tab, page.id, box.side);
       return d.tab;
     }
-    if (list?.line) {
+    if (list?.pins) {
+      const { folder, before } = list.pins;
+      if (d.pin) movePin(d.pin, folder, before);
+      else pinTab(d.tab, folder, before);
+    } else if (list?.line) {
+      if (d.pin) unpin(d.pin);
       if (d.split) moveSplit(d.split, list.next);
       else send({ t: 'moveTab', id: d.tab, index: list.index });
     } else if (list?.ring) send({ t: 'addToGroup', id: d.tab || tabsOf(state.splits.find((s) => s.id === d.split).root)[0], group: list.group.id });
@@ -337,10 +398,16 @@ export function tabDrag({ gap, along, group: noun, lifted, ended }) {
     if (e.button !== 0 || e.pointerType === 'touch' || state.platform === 'android' || on) return;
     const grip = e.target.closest?.('.split-handle .grip');
     const drawing = e.target.closest?.('[role=tablist] [data-split] .drawing');
-    const row = !e.target.closest?.('button') && e.target.closest?.('[role=tablist] [data-tab]');
+    // A folder's row is a button itself; one inside a row is its ×.
+    const pin = e.target.closest?.('[role=tablist] :is([data-pin], [data-pin-folder])');
+    const button = e.target.closest?.('button, input');
+    const row = !button && e.target.closest?.('[role=tablist] [data-tab]');
     const tab = +(grip ? grip.closest('[data-page]') : row || null)?.dataset[grip ? 'page' : 'tab'] || 0;
-    if (drawing) press = { split: drawing.closest('[data-split]').dataset.split, tab: 0 };
-    else if (tab && tabOf(tab) && !tabOf(tab).pin) press = { tab, split: '' };
+    if (drawing) press = { split: drawing.closest('[data-split]').dataset.split, pin: '', tab: 0 };
+    else if (pin && (!button || button === pin)) {
+      const id = pin.dataset.pin || pin.dataset.pinFolder;
+      press = { pin: id, tab: state.tabs.find((t) => t.pin === id)?.id || 0, split: '' };
+    } else if (tab && tabOf(tab) && !tabOf(tab).pin) press = { pin: '', tab, split: '' };
     else return;
     Object.assign(press, { x: e.clientX, y: e.clientY, id: e.pointerId });
   }
@@ -378,9 +445,9 @@ export function tabDrag({ gap, along, group: noun, lifted, ended }) {
   const no = (e) => press && e.preventDefault();
   const events = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: cancel, dragstart: no, selectstart: no };
   for (const [name, fn] of Object.entries(events)) window.addEventListener(name, fn, true);
-  // The tab in hand closed meanwhile, by its page or a key.
+  // What is in hand went meanwhile: a tab closed, by its page or a key, or a pin unpinned.
   onChange((fields) => {
-    if (on && fields.tabs && !whole().some(tabOf)) end(null);
+    if (on?.pin ? fields.pins && !pinOf(on.pin) : on && fields.tabs && !whole().some(tabOf)) end(null);
   });
 
   return () => {

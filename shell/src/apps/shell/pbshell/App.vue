@@ -30,7 +30,7 @@ const pageFull = computed(() => state.pageFullScreen !== 0 && state.pageFullScre
 const whole = computed(() => pageFull.value || !!state.webApp);
 watchEffect(() => setFrame(whole.value ? 0 : 4));
 let endDrag = null;
-onMounted(() => (endDrag = tabDrag({ gap, along: (list) => (list.closest('.strip') ? 'x' : 'y'), group: 'Group' })));
+onMounted(() => (endDrag = tabDrag({ gap, along: (list) => (list.closest('.strip') ? 'x' : 'y'), group: 'Group', level: 12 })));
 onUnmounted(() => endDrag());
 // The welcome of a first start has the window to itself but for the frame's band, which
 // takes its colour as it is picked, and a strip across the top to move the window by,

@@ -5,9 +5,10 @@
 import { send } from './channel.js';
 
 // pinTab pins tab id: a pin of its address at the end of its workspace's, with the tab open
-// for it. A tab of ours, or one with no address yet, isn't pinned.
-export function pinTab(id) {
-  send({ t: 'pinTab', id });
+// for it; or, as movePin has them, in a folder and before another row there. A tab of ours,
+// or one with no address yet, isn't pinned.
+export function pinTab(id, folder = '', before = '') {
+  send({ t: 'pinTab', id, folder, before });
 }
 
 // unpin removes a pin, by its id. A tab open for it stays, as an ordinary tab.
@@ -46,7 +47,8 @@ export function removePinFolder(pin) {
 }
 
 // pinRows is the rows a list shows for one workspace's pins, in order: {key, pin, depth}
-// for a pin or a folder, and {key, empty, depth} under an open folder with nothing in it.
+// for a pin or a folder, and {key, empty, depth} under an open folder with nothing in it, empty
+// being its id.
 // What is in a closed folder is left out, but for the pin isActive says the person is on,
 // which shows right under it.
 export function pinRows(pins, isActive) {
@@ -63,7 +65,7 @@ export function pinRows(pins, isActive) {
       continue;
     }
     rows.push({ key: pin.id, pin, depth });
-    if (pin.isFolder && !pin.closed && !full.has(pin.id)) rows.push({ key: pin.id + '-empty', empty: true, depth: depth + 1 });
+    if (pin.isFolder && !pin.closed && !full.has(pin.id)) rows.push({ key: pin.id + '-empty', empty: pin.id, depth: depth + 1 });
   }
   return rows;
 }
@@ -77,6 +79,38 @@ export function pinsIn(pins, folder) {
 // pinIndent is how far in a row at depth sits, a level being step pixels: past three levels
 // they are 8, so a name keeps some room.
 export const pinIndent = (depth, step) => step * Math.min(depth, 3) + 8 * Math.max(0, depth - 3);
+
+// pinPlace is where a row dropped on row at goes: {folder, before} as movePin has them, depth,
+// how many folders deep, and above, whether that is above at. part is how far down at it is
+// dropped, 0 to 1: above it in its upper half, else below; but on the last row of a folder the
+// upper third is above it, the middle one below it, and the lower one after the folder, which
+// has no other place at the end of the list. moved is the row in hand, '' for a tab not pinned
+// yet; null is where that already is.
+export function pinPlace(pins, at, part, moved = '') {
+  const get = (id) => pins.find((p) => p.id === id);
+  const beside = (row) => pins.filter((p) => p.folder === row.folder && p.workspace === row.workspace);
+  const after = (row, rows) => rows[rows.indexOf(row) + 1]?.id || '';
+  const others = (row) => beside(row).filter((p) => p === row || p.id !== moved);
+  let next = after(at, others(at));
+  const last = !next && !!get(at.folder);
+  const above = part < (last ? 1 / 3 : 1 / 2);
+  if (above) next = at.id;
+  while (last && part >= 2 / 3 && !next && get(at.folder)) {
+    at = get(at.folder);
+    next = after(at, others(at));
+  }
+  const mine = get(moved);
+  if (mine && mine.folder === at.folder && next === after(mine, beside(mine))) return null;
+  let depth = 0;
+  for (let up = get(at.folder); up; up = get(up.folder)) depth++;
+  return { folder: at.folder, before: next, depth, above };
+}
+
+// pinHolds says whether row id is the pin or folder top, or in it at any depth.
+export function pinHolds(pins, top, id) {
+  for (let p = pins.find((q) => q.id === id); p; p = pins.find((q) => q.id === p.folder)) if (p.id === top) return true;
+  return false;
+}
 
 // pinItems is what a pin's menu has of its name and folder, each {label, run} or with items
 // of its own; name(id) starts naming a row and newFolder(where) makes a folder to name.

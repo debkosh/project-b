@@ -187,7 +187,7 @@
       {@const p = r.pin}
       {@const inset = pinIndent(r.depth, 20)}
       {#if r.empty}
-        <div class="g-row empty" style:padding-left="{8 + inset}px">Empty</div>
+        <div class="g-row empty" data-pin-empty={r.empty} style:padding-left="{8 + inset}px">Empty</div>
       {:else if g.ui.naming === p.id}
         <div class="g-row naming" data-pin={p.isFolder ? undefined : p.id} data-pin-folder={p.isFolder ? p.id : undefined} style:padding-left="{(p.isFolder ? 4 : 8) + inset}px">
           {#if p.isFolder}

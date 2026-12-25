@@ -54,7 +54,7 @@ watch(() => view.sidebar, (on) => on && opened.value++);
       <div :key="`${view.workspace} ${opened}`" v-tab-in-view class="tabs" role="tablist" aria-label="Open tabs">
         <template v-for="r in rows" :key="key(r)">
         <div v-if="r.pinsEnd" class="pins-end" role="separator"></div>
-        <div v-else-if="r.empty" class="row empty" :style="inset(r)"><span class="icon"></span><span class="title muted">Empty</span></div>
+        <div v-else-if="r.empty" class="row empty" :data-pin-empty="r.emptyIn" :style="inset(r)"><span class="icon"></span><span class="title muted">Empty</span></div>
         <!-- A pin or a folder being named: Return or leaving the box keeps what is typed,
              Escape the name it had. -->
         <div v-else-if="isNaming(r)" class="row naming" :data-pin="r.pin?.id" :data-pin-folder="r.folder?.id" :style="inset(r)">

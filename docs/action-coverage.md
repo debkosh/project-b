@@ -142,7 +142,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `close` | page:downloads, page:report | **no** | `pages_test.go`, `download-details.cjs`, `shell-contract.cjs`, `mwshell.cjs` |
 | `closeCloses` | arshell | **no** | `app_test.go` |
 | `closeGroup` | arshell, mkshell, mwshell | **no** | `app_test.go`, `leaving_test.go` |
-| `closeTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `fullscreen_test.go`, `onewindow_test.go`, `pins_test.go` and 8 more |
+| `closeTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `fullscreen_test.go`, `onewindow_test.go`, `pins_test.go` and 9 more |
 | `closeTabs` | pbshell | **no** | `leaving_test.go`, `shell-contract.cjs` |
 | `contextMenuChoose` | mkshell | **no** | `contextmenu_test.go` |
 | `contextMenuClose` | mkshell | **no** | `contextmenu_test.go` |
@@ -190,9 +190,9 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `moveTab` | pbshell, tmshell, ui | **no** | `app_test.go`, `lib.cjs`, `shell-contract.cjs`, `pbshell-tabs.cjs` |
 | `moveWorkspace` | page:settings | **no** | `app_test.go` |
 | `muteTab` | mkshell | **no** | `video_test.go`, `arshell-splits.cjs`, `sound-mark.cjs` |
-| `navigate` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `blocking_test.go`, `contextmenu_test.go`, `dialogs_test.go` and 40 more |
+| `navigate` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `blocking_test.go`, `contextmenu_test.go`, `dialogs_test.go` and 41 more |
 | `newFolder` | page:bookmarks | **no** | `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs` |
-| `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `extensions_test.go`, `focus_test.go`, `fullscreen_test.go` and 37 more |
+| `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `dialogs_test.go`, `extensions_test.go`, `focus_test.go` and 39 more |
 | `newTabsAt` | arshell, mnshell, pbshell | **no** | `app_test.go` |
 | `noticeAction` | mkshell | **no** | `blocking_test.go`, `https_first_test.go`, `report_page_test.go` |
 | `notificationsOffered` | mkshell, mwshell | **no** | `download_offer_test.go` |
@@ -259,7 +259,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `setSiteSetting` | page:settings | yes | `downloads_test.go`, `http3_test.go`, `settings_messages_test.go`, `sitefeatures_test.go` and 3 more |
 | `setSparkOn` | page:welcome | **no** | `welcome_test.go` |
 | `setStart` | page:settings | **no** | `settings_messages_test.go` |
-| `setTabLayout` | page:settings, pbshell | **no** | `app_test.go`, `large-screens.cjs` |
+| `setTabLayout` | page:settings, pbshell | **no** | `app_test.go`, `large-screens.cjs`, `pin-drag.cjs` |
 | `setTheme` | page:settings | **no** | `app_test.go` |
 | `setWorkspaces` | page:welcome | **no** | `welcome_test.go` |
 | `share` | page:report | **no** | `crash-report.cjs` |

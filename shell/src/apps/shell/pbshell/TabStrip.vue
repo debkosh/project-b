@@ -98,6 +98,7 @@ function wheel(e) {
       :style="it.group ? { '--group': paint(it.group.color) } : null"
       role="tab"
       :data-tab="it.tab.id"
+      :data-pin="it.pin?.id"
       tabindex="0"
       :aria-selected="it.tab.id === state.active"
       :aria-label="it.pin ? pinnedLabel(it) : null"
