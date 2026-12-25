@@ -150,3 +150,32 @@ func TestOneThatIsOnlyADeveloperToolsPanelSaysItDoesntWork(t *testing.T) {
 		}
 	}
 }
+
+// 1Password starts, and can't reach its app on this computer, so it is said once and on its row; one
+// that only has the permission to reach an app says nothing.
+func TestOneThatNeedsItsAppSaysItDoesntFullyWork(t *testing.T) {
+	for id, want := range map[string]bool{"aeblfdkhhhdcdjpifhhbdiojplfjncoa": true, "ddkjiahejlhfcafbddmgiahcphecmpfh": false} {
+		e := &installs{}
+		m := New(e, t.TempDir(), func() engine.TabID { return 1 })
+		m.HandlePrompt(engine.InstallPrompt{ID: 1, Extension: id, Name: "Passwords"})
+		m.AnswerPrompt(true)
+		e.list = []engine.Extension{{ID: id, Name: "Passwords", Enabled: true, Permissions: []string{"nativeMessaging"}}}
+		m.HandleChanged()
+		if p := m.Partly(); (p != nil) != want || want && *p != (Partly{id, "Passwords", false, false}) {
+			t.Errorf("%s, just added: %+v, want said %v", id, p, want)
+		}
+		if got := m.View().Installed[0].NeedsApp; got != want {
+			t.Errorf("%s: its row says %v, want %v", id, got, want)
+		}
+		m.DismissPartly()
+		m.HandleChanged()
+		if m.Partly() != nil {
+			t.Errorf("%s: said a second time", id)
+		}
+		e.list[0].Enabled = false
+		m.HandleChanged()
+		if m.View().Installed[0].NeedsApp {
+			t.Errorf("%s: off, its row still says it", id)
+		}
+	}
+}

@@ -463,6 +463,12 @@ ours don't load extensions. Its details say so. One whose whole job is such a pa
 Tools, says on its row and once as it is added that it doesn't work; those are in `panelsOnly`
 (`core/extensions`), by their ids in the store, as no manifest tells them apart.
 
+1Password starts, and leans on its app on this computer, which it reaches in Chrome by native messaging.
+We don't have that, so its row and the word as it is added say that it doesn't fully work, and its
+details why. Those are in `haveApps` (`core/extensions`), by their ids in the store: others have the
+`nativeMessaging` permission for something beside their job. Until 2026-12-25 it was said of 1Password
+only because its background failed for want of `notifications`, and went with that.
+
 A script manager, such as Tampermonkey, does nothing until the person allows user scripts, a switch
 in its details that is off at first. So the same word comes once, right after it is added, "User
 scripts are off until you allow them.", and its row says so while they are off. That is for the
@@ -658,7 +664,8 @@ Left as they are:
   - React Developer Tools finds React in a page, but its panel has nowhere to show, as there is no
     developer tools window; the app says so.
   - 1Password's background starts, now that there is `notifications`. It looks for its desktop app by
-    `nativeMessaging`, which is refused. Its popup and its filling aren't judged yet.
+    `nativeMessaging`, which is refused, and the app says that it doesn't fully work. Its button
+    opens its page to sign in; what follows, and its filling, needs an account, so it isn't judged.
   - Bitwarden's and LastPass's filling needs an account, so it isn't judged.
 - **What the first launch after a link costs.** Twice, the first start of a freshly linked
   extensions build printed nothing for a minute, and the next start was normal. Not looked into.

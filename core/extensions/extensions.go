@@ -62,6 +62,8 @@ type Row struct {
 	Panel string `json:"panel"`
 	// Notifications is "on" or "off" for one that asks to show them, and "" for any other.
 	Notifications string `json:"notifications"`
+	// NeedsApp is one that leans on an app on this computer, which it can't reach yet.
+	NeedsApp bool `json:"needsApp"`
 }
 
 // scriptManagers are the extensions whose whole job is the person's scripts, by their ids in the
@@ -91,6 +93,17 @@ func panel(e engine.Extension) string {
 	}
 	return "too"
 }
+
+// haveApps are the extensions that lean on an app of theirs on this computer, by their ids in the store.
+// Chrome lets them talk to it by native messaging, which we don't have: they start and look fine, and
+// a password manager that looks fine is trusted. The permission alone doesn't tell, as others have it
+// for something beside their job. As with scriptManagers, only ones tried in the real app are here.
+var haveApps = map[string]bool{
+	"aeblfdkhhhdcdjpifhhbdiojplfjncoa": true, // 1Password 8.12.50.20, 2026-12-25.
+}
+
+// needsApp is Row's: one that is off does nothing, and its row says that alone.
+func needsApp(e engine.Extension) bool { return e.Enabled && haveApps[e.ID] }
 
 // View is everything the extension manager in settings shows.
 type View struct {
@@ -162,7 +175,7 @@ type Refused struct {
 
 // Partly is an extension just added that doesn't do its job yet: its background couldn't start, or,
 // with ScriptsOff, it's a script manager whose scripts aren't allowed, or, with PanelOnly, all it does
-// is a panel our developer tools don't show. The shell says so once, as
+// is a panel our developer tools don't show, or it needs an app it can't reach. The shell says so once, as
 // that's when a person decides whether to rely on it. Settings' row says it from then on.
 type Partly struct {
 	ID         string `json:"id"`
@@ -233,7 +246,7 @@ func (m *Manager) View() View {
 	// Lists go to the page as lists, never null.
 	rows := []Row{}
 	for _, e := range m.list {
-		rows = append(rows, Row{e, Words(slices.Concat(e.Permissions, e.Sites), false), scriptsOff(e), panel(e), m.notifications(e)})
+		rows = append(rows, Row{e, Words(slices.Concat(e.Permissions, e.Sites), false), scriptsOff(e), panel(e), m.notifications(e), needsApp(e)})
 	}
 	return View{
 		Installed: rows,
@@ -257,7 +270,7 @@ func (m *Manager) HandleChanged() {
 			m.added = time.Time{}
 		}
 		// Whoever has gone on to another page isn't stopped there.
-		if (failed || !had && (scriptsOff(e) || panel(e) == "only")) && m.over == m.activeTab() {
+		if (failed || !had && (scriptsOff(e) || panel(e) == "only" || needsApp(e))) && m.over == m.activeTab() {
 			m.partly = &Partly{e.ID, e.Name, !failed && scriptsOff(e), !failed && panel(e) == "only"}
 		}
 	}
