@@ -3007,30 +3007,30 @@ def page_camera():
     camera = "android.permission.CAMERA"
     adb("shell", "pm", "revoke", PACKAGE, camera)
     adb("shell", "pm", "clear-permission-flags", PACKAGE, camera, "user-set", "user-fixed")
-    launch()
-    go(BASE + "/camera")
-    asked("/camera")
-    tap(middle(screen_parts().get("page")))
-    site = until(lambda: find("shell", text="Always allow"), 15)
-    check("a page asking for the camera brings the site's question, as a sheet", site is not None and find("shell", text=lambda t: "wants to use your camera" in (t or "")) is not None)
-    shot("50-camera-site")
-    if site is None:
-        return
-    answer(site)
-    allow_ids = ["com.android.permissioncontroller:id/permission_allow_foreground_only_button",
-                 "com.android.permissioncontroller:id/permission_allow_button"]
-    question = until(lambda: next((n for n in (system_node(**{"resource-id": i}) for i in allow_ids) if n is not None), None), 15)
-    check("allowed there, Android asks for the app's own camera permission", question is not None, in_front_now())
-    shot("51-camera-android")
-    if question is not None:
-        tap(middle(question))
-    check("and allowed there too, the page gets the camera", asked("/said?camera=ok", 20), str(served[-5:]))
-
-    # Refused at Android's question, which Android 10 always asks again (it has no
-    # permission flags to fix a refusal with): the sheet says why.
-    adb("shell", "am", "force-stop", PACKAGE)
-    adb("shell", "pm", "revoke", PACKAGE, camera)
     try:
+        never_answered()
+        go(BASE + "/camera")
+        asked("/camera")
+        tap(middle(screen_parts().get("page")))
+        site = until(lambda: find("shell", text="Always allow"), 15)
+        check("a page asking for the camera brings the site's question, as a sheet", site is not None and find("shell", text=lambda t: "wants to use your camera" in (t or "")) is not None)
+        shot("50-camera-site")
+        if site is None:
+            return
+        answer(site)
+        allow_ids = ["com.android.permissioncontroller:id/permission_allow_foreground_only_button",
+                     "com.android.permissioncontroller:id/permission_allow_button"]
+        question = until(lambda: next((n for n in (system_node(**{"resource-id": i}) for i in allow_ids) if n is not None), None), 15)
+        check("allowed there, Android asks for the app's own camera permission", question is not None, in_front_now())
+        shot("51-camera-android")
+        if question is not None:
+            tap(middle(question))
+        check("and allowed there too, the page gets the camera", asked("/said?camera=ok", 20), str(served[-5:]))
+
+        # Refused at Android's question, which Android 10 always asks again (it has no
+        # permission flags to fix a refusal with): the sheet says why.
+        adb("shell", "am", "force-stop", PACKAGE)
+        adb("shell", "pm", "revoke", PACKAGE, camera)
         launch()
         go(BASE + "/camera")
         asked("/camera")
@@ -3048,7 +3048,8 @@ def page_camera():
         stopped_here("page_camera")
         raise
     finally:
-        # The next run sees Android's question again.
+        # The next part to ask, and the next run, see the site's question and Android's again.
+        forget_answers()
         for p in (camera, "android.permission.RECORD_AUDIO"):
             adb("shell", "pm", "clear-permission-flags", PACKAGE, p, "user-set", "user-fixed")
             adb("shell", "pm", "revoke", PACKAGE, p)
