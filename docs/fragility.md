@@ -2843,6 +2843,26 @@ the item's partition list before and after the update.
   try of the most used ones judged SponsorBlock by the part it skips, and not by its options.
 - **Guard:** drive_extensions.py, sites: `sync` keeps a value over a restart, and refuses an item over 8 KB.
 
+## An extension's message box ended the app, 2026-12-25
+
+- **Seen:** trying the most used extensions on the build for a Stable. Tampermonkey's popup ended the
+  app some seconds after it opened, every time, and in the builds before it too.
+- **Cause:** an extension's popup, background page and offscreen page send alert, confirm, prompt and
+  the question before a page is left to Chromium's `AppModalDialogManager`, which draws none itself:
+  it runs a factory its embedder sets, unchecked. We never set one.
+- **Seam:** `ExtensionHost` answers `GetJavaScriptDialogManager` itself, so what we do for a tab
+  (engine/browser/dialogs.h) never reaches a page of an extension that isn't in a tab.
+- **Fix:** a factory whose dialogs answer themselves, a task later, with nothing shown: alert returns,
+  confirm and prompt hear Cancel, and a page that asks before it is left is left
+  (engine/extensions/browser/page_dialogs.cc).
+- **Missed:** the sweep of every chrome.* function runs in a tab, where the question is ours, and asks
+  nothing that isn't a chrome.* function. Tampermonkey didn't ask every time: a try of it earlier
+  that day, on a build that ends with it too, went by.
+- **Guard:** drive_extensions.py, page_dialogs: each question from a popup and from an offscreen
+  page, a hundred in a row, and one open as its popup is closed.
+- **Known limit:** the person isn't shown the question, so what an extension asks this way can't be
+  agreed to from its popup. From its options page, a tab, it shows.
+
 ## An extension could end the app, two ways, 2026-12-24
 
 - **Seen:** trying the most used extensions. Adding Google Translate ended the app as it was

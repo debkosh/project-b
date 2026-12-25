@@ -90,6 +90,7 @@
 #include "project_b/engine/extensions/browser/extension_system.h"
 #include "project_b/engine/extensions/browser/extension_updates.h"
 #include "project_b/engine/extensions/browser/extensions_browser_client.h"
+#include "project_b/engine/extensions/browser/page_dialogs.h"
 #include "project_b/engine/extensions/browser/popup.h"
 #include "project_b/engine/extensions/browser/store_package.h"
 #include "project_b/engine/extensions/common/new_permissions.h"
@@ -287,6 +288,7 @@ Extensions::Extensions(content::BrowserContext* browser_context)
   // chrome.system.storage asks this one, whose absence ends the app. It watches the disks from
   // the first extension that asks.
   storage_monitor::StorageMonitor::Create();
+  AnswerExtensionPageDialogs();
   extensions::EnsureBrowserContextKeyedServiceFactoriesBuilt();
   ExtensionSystemFactory::GetInstance();
 
