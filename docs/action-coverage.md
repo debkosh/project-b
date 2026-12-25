@@ -4,13 +4,13 @@ Every action a person can take, where the app offers it, and the tests that do i
 `tools/action_coverage.py` from the code; `tools/test.sh mock` fails while an action has no
 test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 
-**279 actions and messages, 271 with a test, 8 exempt with a reason, 0 with none; 29 of Go's actions done by no test of the real app.**
+**280 actions and messages, 272 with a test, 8 exempt with a reason, 0 with none; 29 of Go's actions done by no test of the real app.**
 
 ## Go's actions: the menu bar, keys and the shells' own menus
 
 | Action | Offered in | Real app | Tests |
 |---|---|---|---|
-| `address.focus` Open Location… | menu bar, keys (arshell, chrome, firefox, project-b), arshell, page:welcome | yes | `drive_first_app.py` |
+| `address.focus` Open Location… | menu bar, keys (arshell, chrome, firefox, project-b), arshell, page:welcome | yes | `arshell.cjs`, `drive_first_app.py` |
 | `app.about` About Project B | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `menu_test.go`, `barmenu_test.go`, `shellmenu_test.go`, `menu-bar.cjs` and 1 more |
 | `app.checkUpdate` Check for Updates… | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | `barmenu_test.go`, `imports.cjs` |
 | `app.extensions` Extensions | menu bar, fxshell | yes | `extensions_test.go`, `barmenu_test.go`, `extension-updates.cjs`, `extensions.cjs` and 7 more |
@@ -19,7 +19,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `app.install` Install This Site… | menu bar, mwshell | **no** | `onewindow_test.go`, `webapps_test.go`, `web-apps.cjs` |
 | `app.menuBar` Open the Menu Bar |  | **no** | `commands_test.go`, `menu-bar.cjs` |
 | `app.quit` Quit Project B | menu bar | **no** | `menu_test.go`, `barmenu_test.go`, `commands_test.go`, `shellmenu_test.go` and 2 more |
-| `app.settings` Settings… | menu bar, arshell, fxshell, mnshell, mwshell, pbshell, tmshell, mkshell | yes | `app_test.go`, `appwindow_test.go`, `menu_test.go`, `no_window_test.go` and 24 more |
+| `app.settings` Settings… | menu bar, arshell, fxshell, mnshell, mwshell, pbshell, tmshell, mkshell | yes | `app_test.go`, `appwindow_test.go`, `menu_test.go`, `no_window_test.go` and 25 more |
 | `app.showAll` Show All | menu bar, keys (arshell, chrome, firefox, project-b) | **no** | exempt: macOS's own: AppKit shows the hidden apps |
 | `arshell.commandBar` Open Command Bar | menu bar, keys (arshell), arshell, page:welcome | yes | `app_test.go`, `settings.cjs`, `arshell.cjs`, `drive_first_app.py` |
 | `arshell.copyAddress` Copy Address | menu bar, keys (arshell, chrome, firefox, project-b), arshell | yes | `arshell.cjs`, `check_clipboard.py`, `drive_first_app.py` |
@@ -66,12 +66,12 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `page.print` Print… | menu bar, keys (arshell, chrome, firefox, project-b), mwshell, mkshell | **no** | `contextmenu_test.go`, `print_test.go`, `shellmenu_test.go`, `mwshell.cjs` |
 | `profile.picker` Profiles… | menu bar | yes | `barmenu_test.go`, `drive_first_app.py`, `check.py` |
 | `scan.code` Scan QR code | menu bar, mwshell, mkshell | yes | `scan_test.go`, `scan-mobile.cjs`, `sync.cjs`, `drive_android.py` |
-| `tab.close` Close Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, pbshell | yes | `commands_test.go`, `shellmenu_test.go`, `settings.cjs`, `shell-contract.cjs` and 4 more |
+| `tab.close` Close Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, pbshell | yes | `app_test.go`, `commands_test.go`, `shellmenu_test.go`, `settings.cjs` and 6 more |
 | `tab.duplicate` Duplicate Tab | menu bar, keys (arshell, chrome, firefox, project-b), pbshell | yes | `app_test.go`, `settings_messages_test.go`, `suggest_test.go`, `pbshell-groups.cjs` and 1 more |
 | `tab.moveToNewWindow` Move Tab to New Window | menu bar, keys (arshell, chrome, firefox, project-b), pbshell | yes | `app_test.go`, `video_test.go`, `drive_first_app.py` |
 | `tab.mute` Mute Tab | menu bar, arshell, pbshell | yes | `video_test.go`, `pbshell-strip-pins.cjs`, `drive_android.py` |
 | `tab.new` New Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, fxshell, mnshell, pbshell, tmshell, page:welcome | yes | `app_test.go`, `appwindow_test.go`, `menu_test.go`, `no_window_test.go` and 23 more |
-| `tab.next` Select Next Tab | menu bar, keys (arshell, chrome, firefox, project-b), page:welcome | yes | `menu_test.go`, `drive_first_app.py` |
+| `tab.next` Select Next Tab | menu bar, keys (arshell, chrome, firefox, project-b), page:welcome | yes | `menu_test.go`, `arshell.cjs`, `drive_first_app.py` |
 | `tab.pin` Pin Tab | menu bar, keys (arshell, chrome, firefox, project-b), arshell, pbshell | yes | `pins_test.go`, `arshell-tabs.cjs`, `arshell.cjs`, `pbshell-pins.cjs` and 1 more |
 | `tab.previous` Select Previous Tab | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `pbshell-tabs.cjs`, `drive_first_app.py` |
 | `tab.recentNext` Select Recent Tab | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
@@ -138,6 +138,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `clearDownloads` | page:downloads | **no** | `downloads_test.go`, `pages_test.go` |
 | `clearSiteData` | page:settings | **no** | `site_data_settings_test.go` |
 | `close` | page:downloads, page:report | **no** | `pages_test.go`, `download-details.cjs`, `shell-contract.cjs`, `mwshell.cjs` |
+| `closeCloses` | arshell | **no** | `app_test.go` |
 | `closeGroup` | arshell, mkshell, mwshell | **no** | `app_test.go` |
 | `closeTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `fullscreen_test.go`, `onewindow_test.go`, `pins_test.go` and 8 more |
 | `contextMenuChoose` | mkshell | **no** | `contextmenu_test.go` |

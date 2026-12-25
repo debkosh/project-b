@@ -82,18 +82,18 @@
   // A tab that becomes active with nothing in it opens the Command Bar to say where to go;
   // one with a page has the keyboard from Go, as it changes
   // (docs/windows.md#focus-is-gos-decided-2026-12-04); the first, as the shell is made, as
-  // when it reloads, asks for it here. With no tabs left, a bar opened on a tab's address,
-  // with nothing typed, went with the tab.
+  // when it reloads, asks for it here. A bar opened on a tab's address goes with the tab,
+  // whatever is typed in it: Enter would take another tab there.
   function activated() {
     if (go.active === active) return;
     const made = !active;
     active = go.active;
     if (!go.active) {
-      if (g.ui.bar?.mode === 'address' && !g.ui.bar.typed) g.ui.bar = null;
+      if (g.ui.bar?.mode === 'address') g.ui.bar = null;
       return;
     }
     if (activeTab(go).url === '') openBar('address');
-    else if (g.ui.bar?.mode === 'address' && !g.ui.bar.typed) closeBar();
+    else if (g.ui.bar?.mode === 'address') closeBar();
     else if (made && !g.ui.bar) focusPage();
   }
 
@@ -110,6 +110,11 @@
     g.ui.bar = null;
     if (go.active) focusPage();
   }
+
+  // Close Tab closes the bar alone when it is for a new tab: it would close the tab behind.
+  // Go asks the shell while this says so.
+  const newTabBar = $derived(g.ui.bar?.mode === 'new');
+  $effect(() => send({ t: 'closeCloses', on: newTabBar }));
 
   // Curve's own actions, as the registry lists them: Go sends each while Curve is on.
   const actions = {
@@ -164,6 +169,7 @@
     },
     focusAddressBar: () => openBar('address'),
     focusFind: () => find?.focus(),
+    closeKey: () => newTabBar && closeBar(),
     suggestions: (m) => {
       bar?.suggestions(m);
       newTabSuggestions(m);

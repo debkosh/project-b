@@ -167,6 +167,7 @@ gives the page the same two.
 | `pasteTarget` | `row`: an `address` or a `search`, as in `suggestions`, or `null`; `unread` | In answer to `pasteTarget`: what the copied text opens, `unread` when another app copied it and the shell didn't ask to read it, or none with nothing copied, more than 8 KB, or a clip marked as a secret, as a copied password is |
 | `contextMenu` | `contextMenu`: the open right-click menu, or `null` | A right click in a tab's page, or a long press on a link or an image on a phone: what it was on and the actions that can run there ([daily-driver.md](daily-driver.md#right-click)); `null` once it is answered, or its tab closes, navigates or is no longer shown |
 | `backKey` | | The phone's back key, while the shell said it closes something (`backCloses`) |
+| `closeKey` | | Close Tab was chosen, while the shell said it closes something of its own (`closeCloses`): no tab closes |
 | `keyboard` | `on` | The phone's soft keyboard came up or went: while it is up, the bars under the page step aside, but for the shell's own field that has it (docs/design-system.md, On a phone) |
 | `scroll` | `tab`, `direction`: `down` or `up` | A tab's page began to scroll down, or back up (content's `DidChangeVerticalScrollDirection`) |
 | `extensions` | `extensions`: the buttons, the open popup and the prompt | While the Extensions flag is on: an extension changed, or the active tab did |
@@ -330,6 +331,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 | `clearDownloads` | | Takes every finished download off the list |
 | `crashDetails` | | The last run's crash notice's Details: Go opens the crash report in the window's Report tab ([crash-and-error-reports.md](crash-and-error-reports.md)), where the person can copy, save or share it. Nothing leaves the device unless the user sends it |
 | `backCloses` | `on` | While on, the phone's back key comes to the shell as `backKey`, before the page's history: the shell has a sheet open, or the address in edit |
+| `closeCloses` | `on` | While on, Close Tab, its key or its menu item, comes to the shell as `closeKey` and closes no tab: Curve's Command Bar for a new tab is open |
 | `extensionClick` | `extension`, `rect` | A press on an extension's button at `rect`: Go opens its popup under it, closes it when it is the one open, or tells the extension it was clicked |
 | `extensionPin` | `extension`, `on` | Puts the extension's button on the toolbar, or takes it off |
 | `extensionsManage` | | Opens settings at its Extensions section |

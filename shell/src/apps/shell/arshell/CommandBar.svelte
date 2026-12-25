@@ -9,7 +9,7 @@
   // search typed: Go's one list of suggestions. Opened on the address (Cmd+L, the address bar, a new empty tab), Enter
   // takes the active tab there; opened empty (Open Command Bar), it opens a new tab in the
   // Space. Cmd+Enter opens it in a split beside the active tab instead. Up and Down choose,
-  // Escape or a press outside closes.
+  // as do Shift+Tab and Tab; Escape or a press outside closes.
   let { close } = $props();
   const bar = g.ui.bar;
   let input;
@@ -92,9 +92,10 @@
   }
 
   function onkeydown(e) {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Tab') {
       e.preventDefault();
-      if (rows.length) chosen = (chosen + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
+      const down = e.key === 'Tab' ? !e.shiftKey : e.key === 'ArrowDown';
+      if (rows.length) chosen = (chosen + (down ? 1 : -1) + rows.length) % rows.length;
     } else if (e.key === 'Enter') {
       e.preventDefault();
       run(rows[chosen], e.metaKey || e.ctrlKey);

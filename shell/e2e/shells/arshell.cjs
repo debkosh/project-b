@@ -84,6 +84,51 @@ const { check, fire, regions, settle, until } = lib;
   check('a leading / lists actions by name, with their keys', await until(() => ui.getByRole('option', { name: /Zoom In/ }).isVisible()));
   await page.keyboard.press('Escape');
   check('Escape closes the bar', await until(async () => !(await bar.isVisible())));
+
+  // Tab and Shift+Tab choose as the arrows do, round both ends, and the field keeps the keyboard.
+  await command('/zoom', { enter: false });
+  const rows = bar.getByRole('option');
+  await until(async () => (await rows.count()) >= 3);
+  const last = (await rows.count()) - 1;
+  const chosen = () => rows.evaluateAll((all) => all.findIndex((o) => o.getAttribute('aria-selected') === 'true'));
+  const pressed = async (...keys) => {
+    for (const k of keys) await page.keyboard.press(k);
+    return chosen();
+  };
+  check('Tab chooses the next line in the bar', (await chosen()) === 0 && (await pressed('Tab')) === 1 && (await pressed('Tab')) === 2, await chosen());
+  check('Shift+Tab goes back, and from the first line to the last', (await pressed('Shift+Tab', 'Shift+Tab')) === 0 && (await pressed('Shift+Tab')) === last, await chosen());
+  check('and Tab from the last to the first, as the arrows do', (await pressed('Tab')) === 0 && (await pressed('ArrowUp')) === last && (await pressed('ArrowDown')) === 0, await chosen());
+  await field.fill('/no such thing');
+  await until(async () => (await rows.count()) === 0);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  const typing = () => field.evaluate((e) => e.getRootNode().activeElement === e);
+  check('with no list Tab does nothing, and the field keeps the keyboard', (await typing()) && (await field.inputValue()) === '/no such thing');
+
+  // Close Tab closes the bar alone when it is for a new tab.
+  const count = async () => (await regions()).tabs.length;
+  const two = await count();
+  await fire('menu', 'tab.close');
+  check('Close Tab with the bar for a new tab closes only the bar', (await until(async () => !(await bar.isVisible()))) && (await count()) === two && (await regions()).active === t1, await count());
+  // On a page's address it closes the tab and the bar, typed in or not.
+  for (const typed of ['', 'half an addr']) {
+    await command('gone.test');
+    await at('https://gone.test');
+    await fire('menu', 'address.focus');
+    await field.waitFor();
+    if (typed) await field.fill(typed);
+    await fire('menu', 'tab.close');
+    check(`Close Tab with the bar on a page's address closes both${typed ? ', with something typed too' : ''}`, await until(async () => (await count()) === two && !(await bar.isVisible())), await count());
+    check('and no bar comes up on the next tab', !(await bar.isVisible()) && (await active()).url !== '');
+  }
+  // Another tab becoming the active one closes a bar opened on an address.
+  await fire('menu', 'address.focus');
+  await field.waitFor();
+  await field.fill('half an addr');
+  await fire('menu', 'tab.next');
+  check('a bar on an address closes when the tab behind it changes', await until(async () => !(await bar.isVisible())));
+  if ((await regions()).active !== t1) await tab(t1).click();
+  await until(async () => (await regions()).active === t1);
   await shoot('command-bar-closed');
 
   // A favourite whose tab is open switches to it.

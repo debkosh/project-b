@@ -112,6 +112,8 @@ type Manager struct {
 	// outlives a shell that crashed and reloaded, and goes with the shell, the window, or
 	// a reset to a template.
 	data map[engine.WindowID]json.RawMessage
+	// closing is the windows whose shell has something of its own open that Close Tab closes.
+	closing map[engine.WindowID]bool
 	// listed is the tabs each window's shell was last sent, by window. The tabs message
 	// carries no favicons, a data URL each that it would send again on every change to
 	// every window, so a tab new to a window's list is sent with its favicon on its own.
@@ -138,7 +140,7 @@ func (m *Manager) AddPart(p Part) { m.parts = append(m.parts, p) }
 // New returns a manager. run runs an action by id, as a menu item would; keys says the key
 // each action shows, on platform os, for the shell's hints.
 func New(eng engine.Engine, t *tabs.Manager, s *suggest.Manager, w *window.Manager, p *prefs.Manager, u *update.Manager, c *crash.Manager, run func(action string), keys func() map[string]string, os string) *Manager {
-	return &Manager{eng: eng, tabs: t, suggest: s, window: w, prefs: p, update: u, crash: c, run: run, keys: keys, os: os, heard: map[engine.WindowID]bool{}, without: map[engine.WindowID]map[string]bool{}, data: map[engine.WindowID]json.RawMessage{}, listed: map[engine.WindowID]map[engine.TabID]bool{}}
+	return &Manager{eng: eng, tabs: t, suggest: s, window: w, prefs: p, update: u, crash: c, run: run, keys: keys, os: os, heard: map[engine.WindowID]bool{}, without: map[engine.WindowID]map[string]bool{}, data: map[engine.WindowID]json.RawMessage{}, closing: map[engine.WindowID]bool{}, listed: map[engine.WindowID]map[engine.TabID]bool{}}
 }
 
 // OnCloseWindow names what a shell's own close button does.
@@ -169,8 +171,13 @@ func (m *Manager) typed(c command, load func()) {
 }
 
 // CloseTab is Close Tab in window w: it closes the active tab, and with the last one the
-// window.
+// window. While the shell has something of its own open for Close Tab to close, the shell
+// hears it instead.
 func (m *Manager) CloseTab(w engine.WindowID) {
+	if m.closing[w] {
+		m.send(w, map[string]any{"t": "closeKey"})
+		return
+	}
 	m.Interaction(w, "tab.close", func() { m.tabs.AskToClose(m.tabs.ActiveIn(w), false) })
 }
 
@@ -200,6 +207,7 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 		m.heard[w] = true
 		// A shell that doesn't say has New Tab after the tabs.
 		m.tabs.NewTabsFirst(w, false)
+		delete(m.closing, w)
 		m.without[w] = map[string]bool{}
 		for _, t := range c.Without {
 			m.without[w][t] = true
@@ -369,6 +377,8 @@ func (m *Manager) Handle(w engine.WindowID, msg []byte) {
 		m.prefs.SetAddressBarPosition(c.Text)
 	case "backCloses":
 		m.eng.SetShellBack(w, c.On)
+	case "closeCloses":
+		m.closing[w] = c.On
 	case "backKey":
 		// The phone's back key, which the engine reports on this channel while the shell
 		// said it closes something: the shell hears it.
@@ -629,12 +639,16 @@ func (m *Manager) send(w engine.WindowID, v any) {
 
 // HandleShellCrashed waits for window w's reloaded shell to say it's ready, as the first
 // did. Every other window's shell goes on hearing.
-func (m *Manager) HandleShellCrashed(w engine.WindowID) { delete(m.heard, w) }
+func (m *Manager) HandleShellCrashed(w engine.WindowID) {
+	delete(m.heard, w)
+	delete(m.closing, w)
+}
 
 // ShellChanged waits for every window's new shell to say it's ready, as after a crash: each
 // window is loading another one, which starts from Go's data alone.
 func (m *Manager) ShellChanged() {
 	clear(m.heard)
+	clear(m.closing)
 	m.ForgetData()
 }
 
@@ -647,6 +661,7 @@ func (m *Manager) ForgetData() { clear(m.data) }
 func (m *Manager) WindowClosed(w engine.WindowID) {
 	delete(m.heard, w)
 	delete(m.data, w)
+	delete(m.closing, w)
 	delete(m.listed, w)
 }
 

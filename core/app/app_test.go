@@ -1029,6 +1029,40 @@ func TestMovingATabToAnotherWindow(t *testing.T) {
 	}
 }
 
+// Close Tab goes to a shell with something of its own open, and closes no tab, until the shell
+// says that is gone. A shell that crashed has nothing open, so it can't keep the key.
+func TestCloseTabGoesToAShellThatClosesSomething(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.shell(`{"t":"newTab"}`)
+	r.waitFor(isTabs(2))
+	r.shell(`{"t":"newTab"}`)
+	r.waitFor(isTabs(3))
+	tabs := func() (n int) {
+		r.e.Post(func() { n = len(r.a.Tabs.AllIn(1)) })
+		r.e.Settle()
+		return n
+	}
+	closeTab := func() { r.e.Post(func() { r.a.MenuChosen("tab.close") }) }
+
+	r.shell(`{"t":"closeCloses","on":true}`)
+	closeTab()
+	r.waitFor(func(m map[string]any) bool { return m["t"] == "closeKey" })
+	if n := tabs(); n != 3 {
+		t.Fatalf("%d tabs, with the shell's own to close; want 3", n)
+	}
+	r.shell(`{"t":"closeCloses","on":false}`)
+	closeTab()
+	r.waitFor(isTabs(2))
+
+	r.shell(`{"t":"closeCloses","on":true}`)
+	r.e.Post(func() { r.a.Shell.HandleShellCrashed(1) })
+	closeTab()
+	if n := tabs(); n != 1 {
+		t.Fatalf("%d tabs, after the shell crashed; want 1", n)
+	}
+}
+
 // Tab, Move Tab to New Window moves the active tab of the window in front into a window
 // of its own.
 func TestMoveTabToNewWindowFromTheMenu(t *testing.T) {
