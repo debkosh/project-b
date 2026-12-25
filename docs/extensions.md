@@ -466,7 +466,8 @@ Tools, says on its row and once as it is added that it doesn't work; those are i
 1Password starts, and leans on its app on this computer, which it reaches in Chrome by native messaging.
 We don't have that, so its row and the word as it is added say that it doesn't fully work, and its
 details why. Those are in `haveApps` (`core/extensions`), by their ids in the store: others have the
-`nativeMessaging` permission for something beside their job. Until 2026-12-25 it was said of 1Password
+`nativeMessaging` permission for something beside their job. What it would take is in
+docs/research/native-messaging.md. Until 2026-12-25 it was said of 1Password
 only because its background failed for want of `notifications`, and went with that.
 
 A script manager, such as Tampermonkey, does nothing until the person allows user scripts, a switch
