@@ -222,9 +222,28 @@
     "name": "File System Access pickers",
     "api": "showOpenFilePicker(), showSaveFilePicker(), showDirectoryPicker()",
     "delegate": "BrowserContext::GetFileSystemAccessPermissionContext",
-    "status": {"mac": "unknown", "linux": "unknown", "android": "unknown"},
-    "why": "No permission context for file access; needs a click to try, and not run",
-    "needs": ["delegate", "prompt"]
+    "status": {"mac": "off", "linux": "off", "android": "off"},
+    "why": "Not built yet; a page's ordinary upload button works",
+    "needs": ["delegate", "prompt"],
+    "owner": "engine/common/main_delegate.cc:DisableChromeOnlyBlinkFeatures",
+    "disable_blink_features": ["FileSystemAccessLocal"],
+    "probe": [
+      {"name": "showOpenFilePicker", "expect": {"mac": "absent:TypeError", "linux": "absent:TypeError", "android": "absent:TypeError"}, "call": "showOpenFilePicker()"},
+      {"name": "showSaveFilePicker", "expect": {"mac": "absent:TypeError", "linux": "absent:TypeError", "android": "absent:TypeError"}, "call": "showSaveFilePicker()"},
+      {"name": "showDirectoryPicker", "expect": {"mac": "absent:TypeError", "linux": "absent:TypeError", "android": "absent:TypeError"}, "call": "showDirectoryPicker()"}
+    ],
+    "test": ["probe:showOpenFilePicker", "probe:showSaveFilePicker", "probe:showDirectoryPicker"]
+  },
+  {
+    "id": "origin-private-files",
+    "name": "A site's private files",
+    "api": "navigator.storage.getDirectory()",
+    "status": {"mac": "works", "linux": "works", "android": "works"},
+    "why": "Content keeps them with the site's other data; they are no files of the person's",
+    "probe": [
+      {"name": "getDirectory", "expect": {"mac": "resolved:FileSystemDirectoryHandle", "linux": "resolved:FileSystemDirectoryHandle", "android": "resolved:FileSystemDirectoryHandle"}, "call": "navigator.storage.getDirectory()"}
+    ],
+    "test": ["probe:getDirectory"]
   },
   {
     "id": "downloads",
