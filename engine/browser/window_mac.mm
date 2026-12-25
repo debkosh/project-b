@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/apple/foundation_util.h"
 #include "base/command_line.h"
 #include "base/functional/callback.h"
 #include "base/strings/sys_string_conversions.h"
@@ -139,6 +140,8 @@ NSColor* Hex(uint32_t rgb) {
 
 @end
 
+@class PBDropView;
+
 // Answers the OS hit test by walking the layout's regions. Content's own views ask this
 // same question, so a view that loses the answer ignores the event (see
 // shouldIgnoreMouseEvent: in content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm).
@@ -156,6 +159,8 @@ NSColor* Hex(uint32_t rgb) {
 // Holds every page view the window has shown; those it shows now are the only ones not
 // hidden.
 @property(nonatomic, strong) NSView* pages;
+// Over every other view that takes drags.
+@property(nonatomic, strong) PBDropView* dropView;
 // Runs when the window turns light or dark, by its theme or the system's.
 @property(nonatomic, copy) void (^onAppearance)(void);
 - (void)setRegions:(std::vector<project_b::Window::Region>)regions;
@@ -172,6 +177,7 @@ NSColor* Hex(uint32_t rgb) {
 @synthesize popupView = _popupView;
 #endif
 @synthesize pages = _pages;
+@synthesize dropView = _dropView;
 @synthesize onAppearance = _onAppearance;
 
 - (void)viewDidChangeEffectiveAppearance {
@@ -251,6 +257,77 @@ NSColor* Hex(uint32_t rgb) {
   // hitTest: skips hidden views, so this finds the shown page there or nothing.
   NSView* page = [self.pages hitTest:p];
   return page && page != self.pages ? page : self;
+}
+
+@end
+
+// Takes every drag over the window and hands it to the view a press there would reach.
+//
+// AppKit never asks hitTest: where a drag goes: it gives it to the topmost view that takes
+// drags, which was the shell's, over every page. So this view is the topmost, and asks the
+// container. It draws nothing, takes no presses and claims no part of the title bar.
+//
+// It only passes the drag on. What a page may learn of it, and when, stays content's to say.
+// A drag of the shell's own, such as a tab, stays with the shell: no page hears of it.
+@interface PBDropView : NSView
+@end
+
+@implementation PBDropView {
+  __weak NSView* _over;
+}
+
+- (NSView*)hitTest:(NSPoint)point {
+  return nil;
+}
+
+- (NSRect)_opaqueRectForWindowMoveWhenInTitlebar {
+  return NSZeroRect;
+}
+
+// The view under the drag that takes drags, or nil: a page, the shell, an extension's popup.
+- (NSView*)targetOf:(id<NSDraggingInfo>)sender {
+  PBContainerView* container =
+      base::apple::ObjCCastStrict<PBContainerView>(self.superview);
+  NSView* source = base::apple::ObjCCast<NSView>(sender.draggingSource);
+  PBContainerView* home =
+      base::apple::ObjCCast<PBContainerView>(source.window.contentView);
+  if (home && home.shellView == source) {
+    return container.shellView;
+  }
+  NSView* view =
+      [container hitTest:[container.superview convertPoint:sender.draggingLocation
+                                                  fromView:nil]];
+  while (view && view != container && !view.registeredDraggedTypes.count) {
+    view = view.superview;
+  }
+  return view == container ? nil : view;
+}
+
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
+  return [self draggingUpdated:sender];
+}
+
+// A drag that crosses from one view to another leaves the first and enters the second.
+- (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender {
+  NSView* target = [self targetOf:sender];
+  if (target == _over) {
+    return target ? [target draggingUpdated:sender] : NSDragOperationNone;
+  }
+  [_over draggingExited:sender];
+  _over = target;
+  return target ? [target draggingEntered:sender] : NSDragOperationNone;
+}
+
+- (void)draggingExited:(id<NSDraggingInfo>)sender {
+  [_over draggingExited:sender];
+  _over = nil;
+}
+
+// The drop goes to the view that last answered for the drag, and to no other.
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
+  NSView* target = _over;
+  _over = nil;
+  return target ? [target performDragOperation:sender] : NO;
 }
 
 @end
@@ -643,6 +720,10 @@ Window::Window(base::OnceClosure on_close,
   impl_->container.pages.alphaValue = 0;
   [impl_->container addSubview:impl_->container.pages];
 
+  impl_->container.dropView = [[PBDropView alloc] initWithFrame:impl_->container.bounds];
+  impl_->container.dropView.autoresizingMask =
+      NSViewWidthSizable | NSViewHeightSizable;
+
   if (base::CommandLine::ForCurrentProcess()->HasSwitch("pb-show-regions")) {
     impl_->outline =
         [[PBRegionOutlineView alloc] initWithFrame:impl_->container.bounds];
@@ -707,6 +788,9 @@ void Window::SetShellView(gfx::NativeView view) {
   shell.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   impl_->container.shellView = shell;
   [impl_->container addSubview:shell];
+  // The shell's view is content's, as each page's is, so they all take the same types.
+  [impl_->container.dropView registerForDraggedTypes:shell.registeredDraggedTypes];
+  [impl_->container addSubview:impl_->container.dropView];
   impl_->Outline();
 }
 
@@ -787,6 +871,7 @@ void Window::SetPopupView(gfx::NativeView view,
     [holder addSubview:contents];
     container.popupView = holder;
     [container addSubview:holder];
+    [container addSubview:container.dropView];
   }
   // Under the anchor with a 4 point gap, right edges together, inside the window.
   const NSRect bounds = container.bounds;

@@ -172,6 +172,24 @@ The seams:
   TestAnExtensionsLoadInANewTabLeavesTheKeyboard, and drive_first_app's "and its page has
   the keyboard", after the first address typed on a new tab.
 
+## Nothing could be dropped on a page on a Mac, 2026-12-25
+
+- **Seen:** by the ux session, with a real mouse in a test Mac. A page heard a drag of its own start
+  and end, and never that anything was over it or dropped. So a file from Finder, a card on a board
+  and a bookmark moved onto a folder all did nothing, in 0.3.17 and 0.3.18 alike.
+- **Cause:** AppKit finds where a drag goes by itself. It takes the topmost view that accepts drags,
+  and never asks our `hitTest:`, which is what sends a press to the page. Topmost was the shell's
+  view, which lies over every page, so the shell got every drag.
+- **Seam:** engine and adapter.
+- **Fix:** the page-drags branch. A view of ours lies over them all (`PBDropView` in
+  `window_mac.mm`), takes every drag, and passes it to the view a press there would reach. A drag
+  that began in the shell stays with it: Standard's tabs carry their number as text, and without
+  that a page that takes any drop was given the number.
+- **Why it was missed:** we took the container's `hitTest:` for the one answer to what is under the
+  pointer. The one check that dragged in a page with a real mouse asked only whether the app was
+  still running afterwards, not whether anything landed.
+- **Guard:** the VM's drags checks (`tools/vm/check.py`), with the real mouse and a file from Finder.
+
 ## Cmd+Q while macOS asked about reopening windows left the app for good, 2026-12-24
 
 - **Seen:** by testing, on macOS 26.6.2 in a test Mac. The app had crashed just after a start,

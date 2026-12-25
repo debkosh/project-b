@@ -263,6 +263,17 @@ by macOS's own text recognition (`tools/vm/words.swift`); the sound is not heard
 
 Only in a VM: never turn VoiceOver on on a Mac someone uses.
 
+### Drags onto a page
+
+With the real mouse, on a page that writes down all it hears: a card dragged within the page lands,
+also after a trip over our own controls; a word dragged into a field is put there; a file from the
+desktop lands on a drop area and fills an upload box, and the page has nothing of it before it is
+let go. A file let go over our controls opens nothing, and one let go where a page takes none opens
+in a tab of its own, as in Chrome. A tab behind hears nothing, and neither does a page a tab of
+Standard's is dragged over. A whole run does it in Standard and Curve; alone, in the shells named:
+
+    tools/vm/run.sh <DMG path or URL> drags [pbshell arshell tmshell fxshell mnshell]
+
 ### The regions flag
 
 The Show window regions flag ([windows.md](windows.md#seeing-the-regions)) gets a run of its
