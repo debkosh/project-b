@@ -2261,6 +2261,107 @@ def message_over_question():
             use_shell("")
 
 
+def page_out_of_reach():
+    """Nothing behind what lies over the page can be reached with a screen reader, in both Mobile
+    shells, for as long as it is up: the menu, a site's question, a page's message, one over the
+    other, the new tab page and a notice in the page's place. Each time the page is back once that
+    is gone, after a turn of the phone and a return from the background too. Read from Android's
+    tree, so no TalkBack is needed: compressed, as the whole one lists what a screen reader is kept
+    from as well."""
+    def seen(title):
+        """Whether the page so titled, or with None any page, is in the tree. None while the
+        screen can't be read."""
+        out = adb("exec-out", "uiautomator", "dump", "--compressed", "/dev/tty")
+        if "</hierarchy>" not in out:
+            return None
+        views = [n for n in ET.fromstring(out[:out.rindex("</hierarchy>") + len("</hierarchy>")]).iter("node")]
+        return any(n.get("class") == "android.webkit.WebView" and (n.get("text") == title if title else n.get("text") != SHELL_TITLE) for n in views)
+
+    def hidden(name, what):
+        # Looked at twice, some seconds apart: it was hidden as the sheet opened and back in reach
+        # a moment later, once the shell had told its layout.
+        gone = until(lambda: seen(None) is False, 5)
+        time.sleep(3)
+        check("%s: %s, the page behind is out of a screen reader's reach, and stays so" % (name, what), gone is not None and until(lambda: seen(None) is False, 5) is not None)
+
+    def back(name, title, what):
+        check("%s: %s, the page is in reach again" % (name, what), until(lambda: seen(title) is True, 8) is not None)
+
+    adb("shell", "pm", "grant", PACKAGE, "android.permission.CAMERA")
+    adb("shell", "cmd", "appops", "set", "--uid", PACKAGE, "CAMERA", "foreground")
+    rotation = {k: adb("shell", "settings", "get", "system", k).strip() for k in ("accelerometer_rotation", "user_rotation")}
+    try:
+        for shell, name in (("mkshell", "native"), ("mwshell", "web")):
+            use_shell(shell)
+            never_answered()
+            go(BASE + "/dialogs?reach-" + shell)
+            asked("/dialogs?reach-" + shell)
+            back(name, "Dialogs", "with nothing over it")
+            press("Menu")
+            hidden(name, "the menu open")
+            # Not turn(): it waits for the page's new shape, and the page is out of the tree.
+            adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+            adb("shell", "settings", "put", "system", "user_rotation", "1")
+            time.sleep(3)
+            hidden(name, "the menu open and the phone turned")
+            adb("shell", "settings", "put", "system", "user_rotation", "0")
+            time.sleep(3)
+            key(3)
+            time.sleep(2)
+            adb("shell", "am", "start", "-W", "-n", PACKAGE + "/" + ACTIVITY)
+            time.sleep(2)
+            if named("shell", "New Tab") is not None:
+                hidden(name, "the menu open and the app back from the background")
+                key(4)
+            back(name, "Dialogs", "the menu closed after that")
+            # Two sheets, one after the other: the menu twice, and then the bookmark's in its place.
+            press("Menu")
+            see_named("shell", "New Tab")
+            key(4)
+            until(lambda: named("shell", "New Tab") is None, 5)
+            menu("Bookmark")
+            see("shell", text="Bookmarked")
+            hidden(name, "a second sheet in the menu's place")
+            tap(middle(see_named("shell", "Remove")))
+            back(name, "Dialogs", "both sheets gone")
+            for way in ("1", "0"):
+                adb("shell", "settings", "put", "system", "user_rotation", way)
+                time.sleep(3)
+                back(name, "Dialogs", "the phone turned with nothing open" if way == "1" else "and turned back")
+            tap(middle(see("page", text="confirm")))
+            see("shell", text="OK")
+            hidden(name, "a page's message up")
+            tap(middle(see("shell", text="OK")))
+            back(name, "Dialogs", "the message answered")
+            tag = "reach-" + shell
+            go(BASE + "/both?" + tag)
+            asked("/both?" + tag)
+            tap(middle(see("page", text="both")))
+            see("shell", text="OK")
+            hidden(name, "a message over a site's question")
+            tap(middle(see("shell", text="OK")))
+            block = see_named("shell", "Block")
+            hidden(name, "the question alone")
+            answer(block)
+            back(name, "Both", "the question answered")
+            # A new tab's own page lies where the page is, and a notice for a page that didn't load.
+            new_tab()
+            hidden(name, "a new tab in front")
+            go(BASE + "/dialogs?again-" + shell)
+            asked("/dialogs?again-" + shell)
+            back(name, "Dialogs", "a page opened in it")
+            go("http://127.0.0.1:81/refused")
+            see_named("shell", "Details")
+            hidden(name, "a notice in the page's place")
+            go(BASE + "/dialogs?after-" + shell)
+            asked("/dialogs?after-" + shell)
+            back(name, "Dialogs", "a page opened after one that didn't load")
+    finally:
+        for k, v in rotation.items():
+            adb("shell", "settings", "put", "system", k, v)
+        use_shell("")
+
+
 def in_front_now():
     """The window Android shows in front: its package and activity."""
     return adb("shell", "dumpsys", "window", "displays").split("mCurrentFocus", 1)[-1].split("\n", 1)[0]
@@ -8794,7 +8895,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:

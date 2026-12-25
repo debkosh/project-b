@@ -382,10 +382,11 @@ final class BrowserWindow extends FrameLayout {
         return false;
     }
 
-    // The web shell has all of this place to itself. A native one's sheets see to it themselves
-    // (Ui.kt, Over).
+    // The shell has all of this place to itself: under a sheet or a message, the new tab page or
+    // a notice in the page's place. A native shell's sheets hide the page at once as they open
+    // (Ui.kt, Over), and this comes after it and must say the same.
     private boolean covers(double x, double y, double w, double h) {
-        for (int i = 0; shellView != null && i + 4 < regions.length; i += 5) {
+        for (int i = 0; i + 4 < regions.length; i += 5) {
             if (regions[i + 4] != AREA_PAGE
                     && regions[i] <= x
                     && regions[i + 1] <= y

@@ -3336,3 +3336,23 @@ the item's partition list before and after the update.
 - **Guard:** core/app's TestAPageAskingToLeaveIsShown and
   TestTabsAskingToLeaveAskOneAfterAnother, core/tabs' TestATabThatAsksComesToTheFront
   and the shell contract's rule 15, on every shell. On a phone, drive_android's leave_behind.
+
+## TalkBack left a sheet for the page behind it, 2026-12-25
+
+- **Seen:** on Android 16 and 17, on a busy Mac, by talkback_questions. In native Mobile the menu
+  opened and was heard, and then TalkBack was on the page behind, in 2 openings of 5. A swipe past
+  the end of the menu, of a site's question or of a page's message went to the page every time.
+- **Cause:** a page under a sheet was hidden from a screen reader for a moment only. `Over` hides it as
+  the sheet opens. The sheet then tells its layout, and BrowserWindow.setLayout sets the same
+  property on the page again: it asked whether the shell covers the page, and with a native shell the
+  answer was always no. So the page could be reached under every sheet, question and message there.
+  TalkBack went there by itself when, half a second after a pane has opened, it took itself to be on
+  nothing: it goes to the first thing in the window that can be reached, and that was the page.
+- **Seam:** two places set one property of a view, and the later one didn't know of the first.
+- **Fix:** the question is answered from the layout for a native shell too, which already says that a
+  sheet, a message, the new tab page or a notice has the page's place.
+- **Missed:** "A sheet opened in silence" (above) hid the page rightly, and a later step undid it. Its
+  checks listened to what is said as a sheet opens; none asked whether the page stays out of reach.
+- **Guard:** drive_android's page_out_of_reach, in both layouts: the page isn't in Android's tree some
+  seconds after each has opened, and is again once it is gone. The tree is read compressed: the
+  whole one, uiautomator's own way, lists hidden views too, and failed in web, which has no fault.
