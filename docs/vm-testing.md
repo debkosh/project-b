@@ -270,7 +270,10 @@ also after a trip over our own controls; a word dragged into a field is put ther
 desktop lands on a drop area and fills an upload box, and the page has nothing of it before it is
 let go. A file let go over our controls opens nothing, and one let go where a page takes none opens
 in a tab of its own, as in Chrome. A tab behind hears nothing, and neither does a page a tab of
-Standard's is dragged over. A whole run does it in Standard and Curve; alone, in the shells named:
+Standard's is dragged over. After a drag that Esc ends, letting go over a field puts nothing in it,
+and the next click is whole. A word from TextEdit goes into a field, and a file let go over one of
+two panes lands on that one alone. A whole run does it in Standard and Curve; alone, in the shells
+named, and the panes always:
 
     tools/vm/run.sh <DMG path or URL> drags [pbshell arshell tmshell fxshell mnshell]
 
