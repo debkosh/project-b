@@ -668,7 +668,9 @@ Left as they are:
     opens its page to sign in; what follows, and its filling, needs an account, so it isn't judged.
   - Bitwarden signs in, shows its vault and fills a sign-in form from its popup, as in Chrome: tried
     with a made-up server on the same computer and made-up logins, 2026-12-26. It needs the local
-    server fix (docs/local-network.md). Its own list at a page's field isn't judged.
+    server fix (docs/local-network.md). Its own list at a page's field isn't judged. By the code, an
+    extension added before that fix gets its worker's half when it is next updated or added again;
+    not tried on an old profile.
   - LastPass's filling needs an account, so it isn't judged.
 - **What the first launch after a link costs.** Twice, the first start of a freshly linked
   extensions build printed nothing for a minute, and the next start was normal. Not looked into.
