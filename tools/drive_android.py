@@ -2299,6 +2299,9 @@ def page_out_of_reach():
             back(name, "Dialogs", "with nothing over it")
             press("Menu")
             hidden(name, "the menu open")
+            if shell == "mwshell":
+                # Any other web view counts as the page, so the shell's own must be known by its name.
+                check(name + ": the shell's own view is in the tree as " + SHELL_TITLE, until(lambda: seen(SHELL_TITLE) is True, 8) is not None)
             # Not turn(): it waits for the page's new shape, and the page is out of the tree.
             adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
             adb("shell", "settings", "put", "system", "user_rotation", "1")
