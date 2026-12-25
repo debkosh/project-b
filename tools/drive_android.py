@@ -4527,7 +4527,9 @@ def talkback_questions():
                 at = middle(see("page", text=kind))
                 talkback(True)
                 time.sleep(8)
-                heard = talkback_says(lambda: tap(at), words=words if logs else None)
+                # A prompt's field can be heard first, by the page's words alone: the native shell's message
+                # has the site and the words in one, so that is waited for.
+                heard = talkback_says(lambda: tap(at), words=("says. " + words if shell == "mkshell" else words) if logs else None)
                 shot("talkback-%s-%s" % (kind, shell))
                 # A prompt's words may come with its field, which is named by them.
                 site = any(" says" in t for t in heard) or (kind == "prompt" and shell == "mwshell")
