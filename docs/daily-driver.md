@@ -399,6 +399,13 @@ still offered, and hands the page what was chosen; a folder upload gets every fi
 it, by its name and its place in the folder. The engine tells Go where they came from (`PB_EVENT_FILES_CHOSEN`) for the next panel.
 Cancelling, or a refusal, answers the page with nothing, as a cancelled panel does.
 
+**The newer pickers are off.** `showOpenFilePicker()`, `showSaveFilePicker()` and
+`showDirectoryPicker()` are missing on every platform (row `fs-access` of
+[web-features.md](web-features.md)'s registry), so a site falls back to the ordinary upload box,
+and saves as a download. What people lose: a web editor that works in a folder of theirs in
+place, as VS Code on the web does, can't open one; it says so and opens single files.
+A site's own private files (`navigator.storage.getDirectory()`) are not affected.
+
 **Android.** The phone's own picker already opens through content, without Go. Bringing it
 through Go's policy comes with the Android pass.
 
