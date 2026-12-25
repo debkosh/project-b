@@ -114,7 +114,7 @@ function pinChoices(pin) {
   return pin ? pinItems(pin, g.pins(pin.workspace), g.namePin, g.newFolder) : [];
 }
 
-export const pinFolderMenu = (folder) => pinFolderItems(folder, g.namePin, g.newFolder);
+export const pinFolderMenu = (folder) => pinFolderItems(folder, g.pins(folder.workspace), g.namePin, g.newFolder);
 
 export function pinMenu(entry) {
   return [

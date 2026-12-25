@@ -112,28 +112,35 @@ export function pinHolds(pins, top, id) {
   return false;
 }
 
-// pinItems is what a pin's menu has of its name and folder, each {label, run} or with items
-// of its own; name(id) starts naming a row and newFolder(where) makes a folder to name.
-// pins is its workspace's.
-export function pinItems(pin, pins, name, newFolder) {
+// moveItems is a row's Move to Folder, pins being its workspace's: the folders it can go into,
+// each by its path, and Top Level for a row in one. With nowhere to go there is no such item.
+function moveItems(row, pins) {
   const path = (f) => {
     const up = pins.find((p) => p.id === f.folder);
     return (up ? path(up) + ' › ' : '') + f.title;
   };
-  const folders = pins.filter((p) => p.isFolder && p.id !== pin.folder).map((f) => ({ label: path(f), run: () => movePin(pin.id, f.id) }));
-  if (pin.folder) folders.unshift({ label: 'Top Level', run: () => movePin(pin.id, '') });
+  const items = pins.filter((p) => p.isFolder && p.id !== row.folder && !pinHolds(pins, row.id, p.id)).map((f) => ({ label: path(f), run: () => movePin(row.id, f.id) }));
+  if (row.folder) items.unshift({ label: 'Top Level', run: () => movePin(row.id, '') });
+  return items.length ? [{ label: 'Move to Folder', items }] : [];
+}
+
+// pinItems is what a pin's menu has of its name and folder, each {label, run} or with items
+// of its own; name(id) starts naming a row and newFolder(where) makes a folder to name.
+// pins is its workspace's.
+export function pinItems(pin, pins, name, newFolder) {
   return [
     { label: 'Rename…', run: () => name(pin.id) },
     { label: 'New Folder with This', run: () => newFolder({ pin: pin.id }) },
-    ...(folders.length ? [{ label: 'Move to Folder', items: folders }] : []),
+    ...moveItems(pin, pins),
   ];
 }
 
-// pinFolderItems is a folder's menu.
-export function pinFolderItems(folder, name, newFolder) {
+// pinFolderItems is a folder's menu, pins its workspace's.
+export function pinFolderItems(folder, pins, name, newFolder) {
   return [
     { label: 'Rename…', run: () => name(folder.id) },
     { label: 'New Folder Inside', run: () => newFolder({ folder: folder.id }) },
+    ...moveItems(folder, pins),
     { separator: true },
     { label: 'Remove Folder', run: () => removePinFolder(folder.id) },
   ];
