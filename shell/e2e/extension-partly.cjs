@@ -70,6 +70,18 @@ const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { m
     is('one that fails again is the row\'s to say', await says("Doesn't fully work"));
     is('and no dialog\'s', (await added.count()) === 0);
 
+    // One with a developer tools panel beside its job: its details say so, and its row doesn't.
+    await fire('failed', '0');
+    await fire('panel', '1');
+    is("its details say its developer tools panel doesn't show", await until(async () => (await details.innerText()).includes("Its panel in the developer tools doesn't show in Project B yet.")));
+    is('and its row says nothing of it', !/doesn't/i.test(await row.innerText()), await row.innerText());
+    await pictures('panel');
+    await fire('failed', '1');
+    is('one that also failed says that first, then the panel', await until(async () => /An update may fix that\. Its panel in/.test(await details.innerText())), await details.innerText());
+    is("and its row says it doesn't fully work", await says("Doesn't fully work in Project B yet"));
+    await fire('failed', '0');
+    await fire('panel', '0');
+
     // It asks for user scripts, and isn't a script manager: the switch, and no word about it.
     await fire('failed', '0');
     await says('1.0 · ');

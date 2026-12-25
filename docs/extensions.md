@@ -458,6 +458,11 @@ ids that failed until they are unloaded, and `engine.Extension.Failed` has it.
 
 The words are ux's, 2026-12-24.
 
+An extension that adds a panel to the developer tools (`devtools_page` in its manifest) gets no panel:
+ours don't load extensions. Its details say so. One whose whole job is such a panel, as React Developer
+Tools, says on its row and once as it is added that it doesn't work; those are in `panelsOnly`
+(`core/extensions`), by their ids in the store, as no manifest tells them apart.
+
 A script manager, such as Tampermonkey, does nothing until the person allows user scripts, a switch
 in its details that is off at first. So the same word comes once, right after it is added, "User
 scripts are off until you allow them.", and its row says so while they are off. That is for the
@@ -651,7 +656,7 @@ Left as they are:
     Dark Reader, and Tampermonkey once Allow user scripts is on.
   - Grammarly shows itself where you type; its corrections weren't tried.
   - React Developer Tools finds React in a page, but its panel has nowhere to show, as there is no
-    developer tools window.
+    developer tools window; the app says so.
   - 1Password's background doesn't start, for want of `notifications`, and it needs
     `nativeMessaging` too; the app says that it doesn't fully work.
   - Bitwarden's and LastPass's filling needs an account, so it isn't judged.

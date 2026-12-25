@@ -66,6 +66,16 @@ const list = ref(null);
 
 // Removing takes the row away once Go says so; focus then goes to the row that took its
 // place, or to Load unpacked… when none is left.
+// problem is what an extension's details say doesn't work (ux, 2026-12-25): the part that couldn't
+// start first, then the panel our developer tools don't show.
+function problem(e) {
+  const says = [];
+  if (e.failed) says.push("Part of it couldn't start. It probably needs something Project B doesn't have yet, so some or all of it won't work. An update may fix that.");
+  if (e.panel === 'only') says.push("It works through a panel in the developer tools, and Project B doesn't show those yet.");
+  if (e.panel === 'too') says.push("Its panel in the developer tools doesn't show in Project B yet.");
+  return says.join(' ');
+}
+
 function remove() {
   const e = removing.value;
   const at = installed.value.findIndex((x) => x.id === e.id);
@@ -113,10 +123,10 @@ function remove() {
               <span class="pbx-name" :title="e.name">{{ e.name }}</span>
               <span v-if="e.mark" class="secondary pbx-line">{{ e.enabled ? onFor(e.mark) : offFor(e.mark) }}</span>
               <span v-else-if="e.asks?.length" class="secondary pbx-line">Off: its update asks for more permissions</span>
-              <span v-else-if="e.failed" class="secondary pbx-line pbx-partly">
+              <span v-else-if="e.failed || e.panel === 'only'" class="secondary pbx-line pbx-partly">
                 {{ e.version }} ·
                 <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5" /><path d="M8 4.75v3.75M8 11.25v.01" /></svg>
-                Doesn't fully work in Project B yet
+                {{ e.failed ? "Doesn't fully work" : "Doesn't work" }} in Project B yet
               </span>
               <span v-else-if="e.scriptsOff" class="secondary pbx-line">{{ e.version }} · User scripts are off: allow them in Details</span>
               <span v-else class="secondary pbx-line" :title="e.description">{{ e.version }}<template v-if="e.description"> · {{ e.description }}</template></span>
@@ -133,9 +143,9 @@ function remove() {
             <RowMenu :ref="(m) => (menus[e.id] = m)" :label="`Actions for ${e.name}`" :items="items(e)" />
           </div>
           <dl v-if="open === e.id" class="pbx-details" :aria-label="`Details of ${e.name}`">
-            <template v-if="e.failed">
+            <template v-if="e.failed || e.panel">
               <dt>Problem</dt>
-              <dd>Part of it couldn't start. It probably needs something Project B doesn't have yet, so some or all of it won't work. An update may fix that.</dd>
+              <dd>{{ problem(e) }}</dd>
             </template>
             <template v-if="e.userScripts">
               <div class="pbx-option pbx-scripts">
@@ -313,6 +323,13 @@ function remove() {
   margin-bottom: 4px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
+}
+
+/* A switch straight after a fact, as after Problem: the same line and room as between two switches. */
+.pbx-details > dd + .pbx-option {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
 }
 
 .pbx-details .pbx-option dt {
