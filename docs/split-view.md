@@ -132,7 +132,21 @@ and the old tab goes to Recently Closed, which keeps its address and title but n
 Workspaces that share their storage, as those brought from one Arc profile do, are the exception:
 the tab moves as it is, with no reload. Go decides when the drop arrives (`Workspaces.StorageOf`),
 and the shell's tab in hand says "Reopen in Work" only where the target's `sharesWith` doesn't
-list the tab's workspace. Both come with the branch `arc-import`.
+list the tab's workspace, and "Move to Work" there.
+
+In Curve the drop is on a Space's dot, which has the ring a folder has. Dots are small, so each
+takes the whole height of the sidebar's foot and half the gap to the next. The tab goes to the
+Space behind the one in view, which stays; the dot of its own Space does nothing. A pin or a
+folder goes last there with its open tabs, "Move to Work" in words. The menus of a tab, a pin and
+a folder have the same, in the same words (`shell/src/sdk/toWorkspace.js`). Go does it:
+`tabToWorkspace` {id, workspace}, and `movePin` with a `workspace` (`core/tabs/toworkspace.go`). A
+page with unsaved work asks "Leave site?" first, its tab in front, and one kept stays where it
+was, no longer the pin's if its pin has gone. Reopen Closed Tab brings the old tab back in its own
+Space, which is how to undo a slip.
+
+Later (ux, 2026-12-25): resting on a dot for 600 ms shows that Space, for a drop at a place of
+one's choosing, Escape going back; in Standard, resting on the workspace button opens its menu,
+whose names take a drop. A whole split on a dot does nothing.
 
 Pins and their folders drag with the same code. A drop sends `movePin` {pin, folder, before}, or
 `pinTab` {id, folder, before} for an open tab dropped among the pins; Go refuses what can't be.

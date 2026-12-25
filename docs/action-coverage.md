@@ -76,7 +76,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `tab.previous` Select Previous Tab | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `pbshell-tabs.cjs`, `drive_first_app.py` |
 | `tab.recentNext` Select Recent Tab | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
 | `tab.recentPrevious` Select Recent Tab Backward | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
-| `tab.reopenClosed` Reopen Closed Tab | menu bar, keys (arshell, chrome, firefox, project-b), page:welcome | yes | `session_test.go`, `drive_first_app.py` |
+| `tab.reopenClosed` Reopen Closed Tab | menu bar, keys (arshell, chrome, firefox, project-b), page:welcome | yes | `session_test.go`, `space-drop.cjs`, `drive_first_app.py` |
 | `tab.select1` Tab 1 | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `commands_test.go`, `shell-contract.cjs`, `fxshell.cjs`, `mnshell.cjs` and 2 more |
 | `tab.select2` Tab 2 | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `mwshell.cjs`, `drive_first_app.py` |
 | `tab.select3` Tab 3 | menu bar, keys (arshell, chrome, firefox, project-b) | yes | `drive_first_app.py` |
@@ -143,7 +143,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `close` | page:downloads, page:report | **no** | `pages_test.go`, `download-details.cjs`, `shell-contract.cjs`, `mwshell.cjs` |
 | `closeCloses` | arshell | **no** | `app_test.go` |
 | `closeGroup` | arshell, mkshell, mwshell | **no** | `app_test.go`, `leaving_test.go` |
-| `closeTab` | arshell, fxshell, mkshell, mnshell, mwshell, page:tasks, pbshell, tmshell, ui | yes | `app_test.go`, `fullscreen_test.go`, `onewindow_test.go`, `pins_test.go` and 10 more |
+| `closeTab` | arshell, fxshell, mkshell, mnshell, mwshell, page:tasks, pbshell, tmshell, ui | yes | `app_test.go`, `fullscreen_test.go`, `onewindow_test.go`, `pins_test.go` and 11 more |
 | `closeTabs` | pbshell | **no** | `leaving_test.go`, `shell-contract.cjs` |
 | `contextMenuChoose` | mkshell | **no** | `contextmenu_test.go` |
 | `contextMenuClose` | mkshell | **no** | `contextmenu_test.go` |
@@ -153,7 +153,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `crashDetails` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell | **no** | `downloads_test.go`, `crash-report.cjs`, `download-details.cjs` |
 | `create` | page:picker | **no** | `picker_test.go` |
 | `createGroup` | arshell, mkshell, pbshell | yes | `video_test.go`, `closed-sound.cjs`, `shell-contract.cjs`, `arshell-tabs.cjs` and 6 more |
-| `createWorkspace` | arshell, page:settings | yes | `app_test.go`, `lifecycle_test.go`, `pins_test.go`, `suggest_test.go` and 1 more |
+| `createWorkspace` | arshell, page:settings | yes | `app_test.go`, `lifecycle_test.go`, `pins_test.go`, `suggest_test.go` and 2 more |
 | `delete` | page:history | **no** | `pages_test.go` |
 | `deleteDownload` | page:downloads | **no** | `pages_test.go` |
 | `deleteWorkspace` | page:settings | **no** | `app_test.go`, `pins_test.go`, `shared_storage_test.go`, `pbshell-workspaces.cjs` |
@@ -191,9 +191,9 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `moveTab` | pbshell, tmshell, ui | **no** | `app_test.go`, `lib.cjs`, `shell-contract.cjs`, `pbshell-tabs.cjs` |
 | `moveWorkspace` | page:settings | **no** | `app_test.go` |
 | `muteTab` | mkshell | **no** | `video_test.go`, `arshell-splits.cjs`, `sound-mark.cjs` |
-| `navigate` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `blocking_test.go`, `contextmenu_test.go`, `dialogs_test.go` and 41 more |
+| `navigate` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `blocking_test.go`, `contextmenu_test.go`, `dialogs_test.go` and 42 more |
 | `newFolder` | page:bookmarks | **no** | `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs` |
-| `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `dialogs_test.go`, `extensions_test.go`, `focus_test.go` and 41 more |
+| `newTab` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell | yes | `app_test.go`, `dialogs_test.go`, `extensions_test.go`, `focus_test.go` and 42 more |
 | `newTabsAt` | arshell, mnshell, pbshell | **no** | `app_test.go` |
 | `noticeAction` | mkshell | **no** | `blocking_test.go`, `https_first_test.go`, `report_page_test.go` |
 | `notificationsOffered` | mkshell, mwshell | **no** | `download_offer_test.go` |
@@ -239,7 +239,7 @@ test and no reason in `tools/action-coverage-exempt.json` (roles/tester.md).
 | `resetAction` | page:settings | **no** | `settings_messages_test.go` |
 | `resetProfile` | page:settings | **no** | `profile_test.go` |
 | `retryUpdate` | fxshell, page:settings | **no** | `settings_messages_test.go` |
-| `run` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `desktop_site_test.go`, `leaving_test.go`, `scan_test.go` and 4 more |
+| `run` | arshell, fxshell, mkshell, mnshell, mwshell, pbshell, tmshell, ui | yes | `app_test.go`, `desktop_site_test.go`, `leaving_test.go`, `scan_test.go` and 5 more |
 | `save` | page:report | **no** | `downloads_test.go`, `report_page_test.go`, `crash-report.cjs`, `download-details.cjs` |
 | `saveBookmark` | mkshell | **no** | `pages_test.go`, `mwshell-holds.cjs`, `mwshell.cjs`, `pbshell-bookmarks.cjs` |
 | `search` | page:history | **no** | `pages_test.go` |

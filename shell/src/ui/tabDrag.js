@@ -19,12 +19,13 @@
 // It reads what the shells' markup has: a list is a [role=tablist], a tab's row [data-tab], a
 // split's [data-split] with its drawing .drawing, a group's header [data-group], a pin's
 // [data-pin], a folder of pins' [data-pin-folder], the row that says it is empty
-// [data-pin-empty], a workspace's button [data-workspace], and a page's pane [data-page]. Its looks are .tab-hand, .tab-line, .tab-rest, .tab-veil and .tab-box in design.css.
+// [data-pin-empty], a workspace's button [data-workspace] in a row of them [data-workspaces], and a page's pane [data-page]. Its looks are .tab-hand, .tab-line, .tab-rest, .tab-veil and .tab-box in design.css.
 
 import { onChange, send, state, tabLabel } from '@/sdk/shell.js';
 import { boxAt, splitBoxes } from '@/sdk/splitBoxes.js';
-import { closePinFolder, movePin, pinHolds, pinIndent, pinPlace, pinTab, pinToWorkspace, unpin } from '@/sdk/pins.js';
+import { closePinFolder, movePin, pinHolds, pinIndent, pinPlace, pinTab, unpin } from '@/sdk/pins.js';
 import { moveSplit, splitOf, splitTab, tabsOf } from '@/sdk/splits.js';
+import { toWorkspace } from '@/sdk/toWorkspace.js';
 import { pushEscape } from './escape.js';
 
 // How far a press moves before it is a drag, in pixels, and how long the pointer rests on a
@@ -186,15 +187,22 @@ export function tabDrag({ gap, along, group: noun, level, lifted, ended }) {
     return { ...found, line: { r, before }, index, next: others[index] || 0, say: on.pin ? 'Unpin here' : 'Move here' };
   }
 
-  // spaceAt is the workspace whose button the pointer is on, for one that what is in hand can
-  // go to: {to, ring, say}. A tab opens again there but where the two share their storage.
+  // spaceAt is the workspace whose button the pointer is at, for one that what is in hand can go
+  // to: {ring, say, run}. The buttons are small, so each has the whole height of its row and half
+  // the gap to the next; not where another button is over it.
   function spaceAt(x, y) {
-    const el = document.elementFromPoint(x, y)?.closest('[data-workspace]');
+    const under = document.elementFromPoint(x, y);
+    const row = under?.closest('[data-workspaces]');
+    if (!row || under.closest('button:not([data-workspace])')) return null;
+    const el = [...row.querySelectorAll('[data-workspace]')].find((b) => {
+      const r = b.getBoundingClientRect();
+      const more = parseFloat(getComputedStyle(b.parentElement).columnGap) / 2 || 0;
+      return x >= r.left - more && x < r.right + more;
+    });
     const to = el && state.workspaces.find((w) => w.id === el.dataset.workspace);
     const mine = on.pin ? pinOf(on.pin) : tabOf(on.tab);
-    if (!to || !mine || mine.page || mine.workspace === to.id) return null;
-    const loads = !on.pin && !to.sharesWith?.includes(mine.workspace);
-    return { to: to.id, ring: el.getBoundingClientRect(), say: `${loads ? 'Reopen in' : 'Move to'} ${to.name}` };
+    const goes = to && mine && toWorkspace(mine, to, !!on.pin);
+    return goes ? { ring: el.getBoundingClientRect(), say: goes.label, run: goes.run } : null;
   }
 
   // open makes a tab active for the pointer to go on into its page, the keyboard staying the
@@ -389,8 +397,7 @@ export function tabDrag({ gap, along, group: noun, level, lifted, ended }) {
       return d.tab;
     }
     if (space) {
-      if (d.pin) pinToWorkspace(d.pin, space.to);
-      else send({ t: 'tabToWorkspace', id: d.tab, workspace: space.to });
+      space.run();
       // The tab that takes over from the one gone is Go's to say.
       if (d.was === d.tab) return 0;
     } else if (list?.pins) {
