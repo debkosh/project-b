@@ -3156,10 +3156,12 @@ the item's partition list before and after the update.
   takes no touch either.
 - **Seam:** Android gives the whole of a press to the view it began on.
 - **Fix:** a press under way as a question comes up ends there, and one begun before the question is laid out
-  is dropped (`MobileNativeShell.dispatchTouchEvent`). Web Mobile keeps a question whatever opens over it.
+  is dropped (`MobileNativeShell.dispatchTouchEvent`). A press on the page stays the page's, so a link or a
+  picture held as the question comes up opens no menu, which closed it too. Web Mobile keeps a question
+  whatever opens over it.
 - **Why it was missed:** the half second guards a question's own answers, not what lies under it; and
   drive_android's question_wait_again took the question to be up under the message, where it wasn't yet.
-- **Guard:** drive_android's question_under_a_press, and question_wait_again with the question up before the
+- **Guard:** drive_android's question_under_a_press and question_under_a_hold, and question_wait_again with the question up before the
   message and after it.
 
 ## "Too soon" was said by a view TalkBack isn't told of, 2026-12-25
