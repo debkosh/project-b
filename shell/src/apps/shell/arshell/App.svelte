@@ -200,7 +200,7 @@
     action: (m) => actions[m.id]?.(),
   });
 
-  onMount(() => tabDrag({ gap: g.gap, along: () => 'y', group: 'Folder', lifted: () => (inHand = true), ended: letGo }));
+  onMount(() => tabDrag({ gap: g.gap, along: () => 'y', group: 'Folder', level: 20, lifted: () => (inHand = true), ended: letGo }));
 </script>
 
 <svelte:window

@@ -119,6 +119,8 @@ accent ring, no title bars.
 | A folder or group | Joins it | by its neighbours only | new |
 | A Space, or a page in another workspace | Opens again there, see below | new | new |
 | Outside the window | A window of its own | has it | new |
+| Among the pins | Pins it there | new | new |
+| A pin, among the tabs | Unpins its tab there; with no tab open, nothing | new | new |
 
 **Moving a tab between Spaces is not only a drag.** A workspace has its own cookies and storage
 and the engine fixes it when a tab is made. So the address has to open in a new tab there and
@@ -134,11 +136,14 @@ list the tab's workspace. Both come with the branch `arc-import`.
 
 Pins and their folders drag with the same code. A drop sends `movePin` {pin, folder, before}, or
 `pinTab` {id, folder, before} for an open tab dropped among the pins; Go refuses what can't be.
-Their rows carry `data-pin` and `data-pin-folder`, in Go's order, a folder's right after it. Two
-rows need care: an open empty folder's "Empty" row has neither, and a drop on it goes into that
-folder; a closed folder's active tab still shows under it, and may be in a folder deeper down,
-so a drop beside it goes by the pin's own folder, not by the row above. These come with the
-branch `pin-folders`.
+Their rows carry `data-pin` and `data-pin-folder`, in Go's order, a folder's right after it, and an
+open empty folder's "Empty" row `data-pin-empty`, a drop on it going into that folder. A closed
+folder's active tab still shows under it, and may be in a folder deeper down, so a drop beside it
+goes by the pin's own folder, not by the row above. A folder's last row goes by thirds: above it,
+below it and still in the folder, and after the folder, as is the space under the last pin. The line
+says which, further left after the folder, and holds its place for 3 pixels past an edge; at the end of the list no other place would be (`pinPlace` in `shell/src/sdk/pins.js`). The words go with it, "Add to
+Trips" or "Move here" (ux, 2026-12-25). The strip shows no folders, and a drop there goes by the
+folder of the pin it is beside. A pin goes in no page, so no boxes come up for it.
 
 **The handle** (ux's picture 5) comes up where the pointer rests on the middle of a page's top
 edge: a card to drag the page by, Take Out of Split and Close Tab. The page gets every pointer

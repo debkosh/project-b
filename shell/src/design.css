@@ -631,6 +631,12 @@ input[type='checkbox'] {
   opacity: 0.45;
 }
 
+/* The keyboard's ring, which a key pressed just before leaves on the row. */
+[data-tab-drag] [data-dragged]:focus-visible,
+[data-tab-drag] [data-dragged] :focus-visible {
+  box-shadow: none !important;
+}
+
 .tab-hand {
   display: flex;
   align-items: center;
@@ -659,6 +665,9 @@ input[type='checkbox'] {
 
 .tab-hand .say {
   flex: none;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding-left: 9px;
   border-left: 1px solid var(--line);
   color: var(--accent);
