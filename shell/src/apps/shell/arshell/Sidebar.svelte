@@ -259,6 +259,7 @@
         <button
           class="g-icon space"
           class:on={s.id === space.id}
+          data-workspace={s.id}
           aria-label="Space {s.name}"
           aria-pressed={s.id === space.id}
           title={hint(s.name, i < 9 ? 'arshell.space' + (i + 1) : '')}

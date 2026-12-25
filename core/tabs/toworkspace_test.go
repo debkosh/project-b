@@ -73,6 +73,11 @@ func TestATabGoesAsItIsWhereStorageIsShared(t *testing.T) {
 	if l := m.AllIn(1); len(l) != 1 || l[0].ID != a || l[0].Workspace != work || len(e.loads) != loads || len(e.closed) != 0 {
 		t.Fatalf("the tabs are %+v, loads %v, closed %v", l, e.loads, e.closed)
 	}
+	b, c := inMain(m, "https://b.test/"), inMain(m, "https://c.test/")
+	m.ToWorkspace(c, work)
+	if m.ActiveIn(1) != b || len(m.AllIn(1)) != 3 {
+		t.Fatalf("the active tab gone from Main, %d is active, want %d", m.ActiveIn(1), b)
+	}
 	m.Bind(a, "p")
 	m.PinToWorkspace("p", "")
 	if g, _ := m.Get(a); g.Workspace != "" || g.Pin != "p" {
