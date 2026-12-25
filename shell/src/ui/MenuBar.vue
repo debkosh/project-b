@@ -148,7 +148,7 @@ watch(shown, (on) => on && requestBarMenu(), { immediate: true });
     v-if="shown"
     v-shell
     ref="bar"
-    class="menu-bar"
+    class="menu-bar ui-behind"
     :class="{ moment: !kept }"
     :style="!kept && cover ? { height: cover + 'px' } : null"
     role="menubar"

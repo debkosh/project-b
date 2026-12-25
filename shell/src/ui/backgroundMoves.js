@@ -81,6 +81,9 @@ export function play(el, host, ask) {
     if (over || document.hidden || !answer.moves.length) return;
     ({ seconds } = answer);
     const scale = window.devicePixelRatio;
+    // What they were made for: the page, or the window, of which the page is a part.
+    const r = el.getBoundingClientRect();
+    const [left, top] = ask.whole ? [r.left, r.top] : [0, 0];
     moves = answer.moves.map((m) => {
       const piece = document.createElement('div');
       piece.style.cssText = `width:${m.wide / scale}px;height:${m.high / scale}px;background-image:url("${m.src}")`;
@@ -91,7 +94,7 @@ export function play(el, host, ask) {
     el.append(layer);
     for (const m of moves) {
       m.run = m.piece.animate(m.frames.map(([offset, x, y, turn, flap, opacity]) => ({
-        offset, opacity, transform: `translate(${x / scale}px, ${y / scale}px) rotate(${turn}deg) scaleY(${flap})`,
+        offset, opacity, transform: `translate(${x / scale - left}px, ${y / scale - top}px) rotate(${turn}deg) scaleY(${flap})`,
       })), { duration: seconds * 1000, fill: 'both' });
     }
     moves[0].run.finished.then(rest, () => {});

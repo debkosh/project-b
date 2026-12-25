@@ -43,7 +43,7 @@ function wheel(e) {
 </script>
 
 <template>
-  <div v-shell v-drag class="strip">
+  <div v-shell v-drag class="strip ui-behind">
     <div class="space" :style="{ width: controls.left }"></div>
     <WorkspaceButton v-if="workspaces.length" class="strip-ws" compact />
     <div :key="view.workspace" v-shell v-tab-in-view class="tabs" role="tablist" aria-label="Open tabs" @wheel="wheel">

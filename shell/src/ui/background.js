@@ -10,6 +10,7 @@ import { askPicture, onWantPanel, takeWant } from '@/sdk/background.js';
 import { isDark, onSystemTheme } from '@/theme.js';
 import { openPanel } from './backgroundPanel.js';
 import { play, wantsStill } from './backgroundMoves.js';
+import { isBehind, tryBehind } from './behind.js';
 import './background.css';
 
 const step = 5 * 60 * 1000;
@@ -47,7 +48,17 @@ function make(el, { sheet = false, onopen = () => {} }) {
     const r = el.getBoundingClientRect();
     // A draft follows a drag: half the size draws four times as fast.
     const scale = window.devicePixelRatio * (trying?.draft ? 0.5 : 1);
-    return { w: Math.round(r.width * scale), h: Math.round(r.height * scale), dark: isDark(state.theme), show: trying?.show || '', choice: choice() };
+    // Blur and Tint change nothing here: nothing is asked for again as they are moved.
+    const { blur, tint, ...own } = choice();
+    // With the scene behind the bars too, this is a part of the window's one picture.
+    const whole = isBehind(own);
+    const [w, h] = whole ? [window.innerWidth, window.innerHeight] : [r.width, r.height];
+    // A phone's page slides, and what is fixed to the window jumps then.
+    if (whole && sheet) {
+      el.style.setProperty('background-position', `${-r.left}px ${-r.top}px`, 'important');
+      el.style.setProperty('background-size', `${w}px ${h}px`, 'important');
+    } else for (const name of ['background-position', 'background-size']) el.style.removeProperty(name);
+    return { w: Math.round(w * scale), h: Math.round(h * scale), dark: isDark(state.theme), show: trying?.show || '', choice: own, whole };
   }
 
   function show(next) {
@@ -60,6 +71,7 @@ function make(el, { sheet = false, onopen = () => {} }) {
     if (gone) return;
     const on = !!choice()?.scene;
     el.toggleAttribute('data-scene', on);
+    el.toggleAttribute('data-whole', isBehind(choice()));
     if (!on) {
       still();
       return show('');
@@ -110,9 +122,11 @@ function make(el, { sheet = false, onopen = () => {} }) {
     el,
     sheet,
     draw,
+    // A draft of the bars alone, as Blur and Tint are dragged, leaves the page as it is.
     try(next) {
-      trying = next;
+      trying = next?.draft === 'bars' ? { ...next, draft: false } : next;
       draw();
+      tryBehind(next);
     },
     host: null,
     close: null,

@@ -7,7 +7,7 @@
   // scrolls.
 </script>
 
-<div class="side" use:shell>
+<div class="side ui-behind" use:shell>
   <button class="new" title={hint('New Tab', 'tab.new')} onclick={() => send({ t: 'newTab' })}>
     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v12M2 8h12" /></svg>
     New Tab

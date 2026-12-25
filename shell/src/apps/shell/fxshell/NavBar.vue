@@ -21,8 +21,8 @@ function act(msg) {
 </script>
 
 <template>
-  <div v-shell class="nav">
-    <div class="bar">
+  <div v-shell class="nav ui-behind">
+    <div class="bar ui-behind">
       <div class="side start">
         <ContextMenu v-if="history.at.value && history.items.value.length" v-shell :items="history.items.value" :x="history.at.value.x" :y="history.at.value.y" label="History" :max-width="360" @close="history.at.value = null" />
         <button class="icon-button" type="button" aria-label="Back" :title="withKey('Back', 'nav.back')" :disabled="!activeTab.canGoBack" @click="history.held() || act({ t: 'back' })" @contextmenu.prevent="history.open('back', $event.currentTarget)" @pointerdown="history.press('back', $event)" @pointerup="history.release()" @pointerleave="history.release()">

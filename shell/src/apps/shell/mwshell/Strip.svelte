@@ -113,7 +113,7 @@
   });
 </script>
 
-<div class="strip" use:shell role="group" aria-label="Group {groupLabel(group)}" style:--group={paint(group.color)}>
+<div class="strip ui-behind" use:shell role="group" aria-label="Group {groupLabel(group)}" style:--group={paint(group.color)}>
   <button class="open" aria-label="Group {groupLabel(group)}" aria-haspopup="dialog" onclick={onsheet}><Icon name="up" /></button>
   <div class="tabs" role="tablist" aria-label="Tabs in the group" bind:this={strip}>
     {#each tabs as tab (tab.id)}

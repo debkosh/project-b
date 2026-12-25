@@ -27,6 +27,8 @@ const animating = new Map();
 let last = '';
 // The band around the window's edge the shell wants, in CSS pixels: setFrame sets it.
 export let frame = 0;
+let asked = 0;
+let unpainted = false;
 
 function rectOf(el) {
   const r = el.getBoundingClientRect();
@@ -189,8 +191,17 @@ export const page = {
 // and the pages, so the shell keeps its pages inside it; the width goes on the root as
 // --frame-width for the shell's own strips.
 export function setFrame(width) {
-  frame = width;
+  asked = width;
+  frame = unpainted ? 0 : asked;
   document.documentElement.style.setProperty('--frame-width', width + 'px');
+  schedule();
+}
+
+// leaveFrame has the window paint no band while on, as the shell's own strips under it show
+// something else: the scene behind the bars (ui/behind.js). They keep their width.
+export function leaveFrame(on) {
+  unpainted = on;
+  frame = unpainted ? 0 : asked;
   schedule();
 }
 

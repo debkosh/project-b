@@ -142,3 +142,14 @@
   display: none;
   opacity: 0;
 }
+
+/* Over the scene behind the bars (ui/background.css) in dark, a pale Space's frame needs more of
+   its colour to read on, and the rows, a thin wash of white, are most of the way to solid as they
+   are in light: a name on them reads at 4.5:1 over every scene (e2e/curve-tones.cjs). */
+:root[data-behind] .arshell.dark .ui-behind {
+  --behind-part: calc(var(--behind-layer) * 0.85 + 15%);
+  --g-tile: color-mix(in srgb, color-mix(in srgb, #ffffff 7%, var(--g-frame)) 60%, transparent);
+  --g-row-hover: var(--g-tile);
+  --g-field: color-mix(in srgb, color-mix(in srgb, #ffffff 8%, var(--g-frame)) 60%, transparent);
+  --g-row-active: color-mix(in srgb, color-mix(in srgb, #ffffff 15%, var(--g-frame)) 60%, transparent);
+}

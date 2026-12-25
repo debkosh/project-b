@@ -157,7 +157,7 @@ watch(
 </script>
 
 <template>
-  <footer v-shell class="line">
+  <footer v-shell class="line ui-behind">
     <button class="tool" type="button" aria-label="Back" :disabled="!activeTab.canGoBack" @click="act('back')">
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 1.5 1 6l4.5 4.5M1.5 6H11"/></svg>
     </button>

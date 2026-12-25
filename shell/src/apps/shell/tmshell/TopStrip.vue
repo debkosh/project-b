@@ -16,7 +16,7 @@ import { chips, shown } from './panes.js';
 </script>
 
 <template>
-  <div v-shell class="strip">
+  <div v-shell class="strip ui-behind">
     <div v-drag class="space" :style="{ width: controlSpace.left }"></div>
     <div v-tab-in-view="'.chip'" class="chips" role="tablist" aria-label="Windows">
       <div v-for="(chip, n) in chips" :key="chip.tabs[0].id" class="chip" :class="{ shown: chip.root === shown }">

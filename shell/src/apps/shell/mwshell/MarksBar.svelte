@@ -18,7 +18,7 @@
 </script>
 
 {#if entries.length}
-  <div class="marks-bar" class:top use:shell role="toolbar" aria-label="Bookmarks bar">
+  <div class="marks-bar ui-behind" class:top use:shell role="toolbar" aria-label="Bookmarks bar">
     {#each entries as e (e.id)}
       {#if e.kind === 'folder'}
         <button class="chip" aria-haspopup="dialog" onclick={() => onfolder(e.id)}><span class="tint" style:color={($tints, folderMark(e.id, 'bar'))}><Icon name="folder" size={18} /></span><span class="name">{e.title}</span></button>
@@ -44,7 +44,14 @@
     border-top: 1px solid var(--line);
   }
 
+  /* Its place in the window, for the scene behind it (App.svelte): over the group's strip, or
+     under the toolbar. */
+  .marks-bar:not(:last-child) {
+    --behind-at: left 0 bottom calc(-49px - var(--foot)) / 100vw 100vh;
+  }
+
   .marks-bar.top {
+    --behind-at: left 0 top -48px / 100vw 100vh;
     border-top: 0;
     border-bottom: 1px solid var(--line);
   }

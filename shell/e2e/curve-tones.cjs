@@ -66,6 +66,20 @@ const spaces = ['', ...colours];
   for (const dark of [false, true]) {
     const scheme = dark ? 'dark' : 'light';
     const all = spaces.map((c) => [c || 'no colour', arshellTones(c, neutral[scheme], dark)]);
+    // With the scene behind the bars too: the least Tint with no blur, over the colour hardest to
+    // read on in any scene, as core/background/behind_test.go prints it. In dark the layer is
+    // thicker here, 30% being 40.5% (arshell.css).
+    const [least, scene] = dark ? [0.3 * 0.85 + 0.15, [1, 164, 144]] : [0.35, [190, 70, 183]];
+    for (const [what, , under] of words) {
+      const read = all.map(([name, t]) => {
+        const solid = rgba(t['--g-frame']);
+        const frame = over([...solid, least], scene);
+        // In dark a row is 60% of what it is on the frame (arshell.css).
+        const row = under && (dark ? [...over(rgba(t[under]), solid), 0.6] : rgba(t[under]));
+        return [name, wcag(rgba(t['--g-ink']), row ? over(row, frame) : frame)];
+      }).sort((m, n) => m[1] - n[1])[0];
+      check(`${scheme}: ${what} reads over every scene, ${read[1].toFixed(2)} to 1 at the least`, read[1] >= 4.5, `on ${read[0]}`);
+    }
     for (const [what, ink, under] of words) {
       const read = all.map(([name, t]) => {
         const frame = rgba(t['--g-frame']);

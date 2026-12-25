@@ -128,7 +128,7 @@
   {/if}
 {/snippet}
 
-<aside class="sidebar" use:shell style:width="{g.sidebarWidth()}px" onpointerdowncapture={(e) => g.ui.bar && !(e.button === 0 && e.target.closest('[data-tab], [data-split]')) && onclosebar()} onclickcapture={() => g.ui.bar && onclosebar()}>
+<aside class="sidebar ui-behind" use:shell style:width="{g.sidebarWidth()}px" onpointerdowncapture={(e) => g.ui.bar && !(e.button === 0 && e.target.closest('[data-tab], [data-split]')) && onclosebar()} onclickcapture={() => g.ui.bar && onclosebar()}>
   <div class="top" class:mac={state.platform === 'mac'} use:drag style:padding-left={controlSpace(state).left}>
     <span class="gap"></span>
     <button class="g-icon" aria-label="Hide Sidebar" title={hint('Hide Sidebar', 'arshell.sidebar')} onclick={() => g.showSidebar(false)}><Icon name="sidebar" /></button>
@@ -273,7 +273,7 @@
     <button class="g-icon" aria-label="Settings" title={hint('Settings', 'app.settings')} onclick={() => send({ t: 'run', text: 'app.settings' })}><Icon name="gear" /></button>
   </div>
 </aside>
-<div class="edge" use:shell role="separator" aria-orientation="vertical" aria-label="Resize sidebar" onpointerdown={grab} onpointermove={move} onpointerup={release} onpointercancel={release} ondblclick={() => ((g.win.width = 240), g.save())}></div>
+<div class="edge ui-behind" use:shell role="separator" aria-orientation="vertical" aria-label="Resize sidebar" onpointerdown={grab} onpointermove={move} onpointerup={release} onpointercancel={release} ondblclick={() => ((g.win.width = 240), g.save())}></div>
 
 <style>
   .icon {
@@ -532,11 +532,11 @@
     top: 0;
     z-index: 1;
     color: var(--g-ink-muted);
-    background: var(--g-frame);
+    background: var(--behind, var(--g-frame));
   }
 
   .list > .new:hover {
-    background: linear-gradient(var(--g-row-hover), var(--g-row-hover)), var(--g-frame);
+    background: linear-gradient(var(--g-row-hover), var(--g-row-hover)), var(--behind, var(--g-frame));
   }
 
   .chevron,

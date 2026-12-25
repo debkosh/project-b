@@ -7,6 +7,36 @@
   background-size: cover !important;
 }
 
+/* The scene behind the bars too (behind.js). Each part of the frame and bars paints the window's
+   one picture where it lies itself, under a layer of the frame's colour, Curve's own where it has
+   one. What slides, as a phone's bars do, says where the window is from it in --behind-at: a
+   picture fixed to the window jumps as it slides. Every word and icon on them is in the text's
+   colour, as muted ones don't read over every scene; what they open has its own again. */
+:root[data-behind] {
+  --own-muted: var(--muted);
+  --own-icon: var(--icon);
+}
+
+:root[data-behind] .ui-behind {
+  --behind-colour: color-mix(in srgb, var(--g-frame, var(--frame)) var(--behind-part, var(--behind-layer)), transparent);
+  --behind: linear-gradient(var(--behind-colour), var(--behind-colour)), var(--behind-picture) var(--behind-at, center / cover fixed);
+  --muted: var(--text);
+  --icon: var(--text);
+  --g-ink-muted: var(--g-ink);
+  --g-icon: var(--g-ink);
+  background: var(--behind);
+}
+
+:root[data-behind] .ui-behind :is([role='menu'], [role='dialog'], [role='listbox'], dialog) {
+  --muted: var(--own-muted);
+  --icon: var(--own-icon);
+}
+
+/* A phone's new tab says where the window is itself (background.js). */
+[data-whole]:not(.new-tab) {
+  background-attachment: fixed !important;
+}
+
 /* What moves: on the picture, under all the page holds. Only transform and opacity change, so
    nothing is laid out or painted again. */
 :where([data-scene]) {
@@ -150,7 +180,7 @@
   inset: 0 0 0 auto;
   width: min(288px, 100%);
   box-sizing: border-box;
-  padding: 12px 16px 16px;
+  padding: 0 16px 16px;
   overflow-y: auto;
   background: var(--surface);
   color: var(--text);
@@ -165,11 +195,18 @@
   display: none !important;
 }
 
+/* Stays as the rest scrolls, so in a short window Close stays in reach. The space over it is
+   its own, or what scrolls would show there. */
 .ui-background-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin: 0 -16px 8px;
+  padding: 12px 16px 0;
+  background: var(--surface);
 }
 
 .ui-background-head h2 {
@@ -311,6 +348,18 @@
   height: 100%;
 }
 
+/* Blur and Tint, and one undo for both. */
+.ui-background-bars {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ui-background-bars > div {
+  flex: 1;
+  min-width: 0;
+}
+
 .ui-background-row {
   display: flex;
   align-items: center;
@@ -382,7 +431,7 @@ dialog.ui-background-panel {
   max-width: 100%;
   max-height: 72vh;
   margin: 0;
-  padding: 8px 16px 16px;
+  padding: 0 16px 16px;
   border: 0;
   border-radius: 16px 16px 0 0;
   font-size: calc(14rem / 16);
@@ -391,6 +440,10 @@ dialog.ui-background-panel {
 
 dialog.ui-background-panel::backdrop {
   background: none;
+}
+
+dialog.ui-background-panel .ui-background-head {
+  padding-top: 8px;
 }
 
 dialog.ui-background-panel .ui-background-head h2 {

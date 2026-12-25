@@ -58,9 +58,9 @@ connect({
   <div class="splash" :aria-busy="!state.loaded">Project B</div>
   <div v-if="state.loaded" class="app">
     <MenuBar :hidden="pageFull" />
-    <div v-show="!pageFull" v-drag class="band across top"></div>
+    <div v-show="!pageFull" v-drag class="band ui-behind across top"></div>
     <div class="middle">
-      <div v-show="!pageFull" class="band side"></div>
+      <div v-show="!pageFull" class="band ui-behind side"></div>
       <div class="inner">
         <TopStrip v-show="!pageFull" />
         <div class="body">
@@ -69,9 +69,9 @@ connect({
         </div>
         <PromptLine v-show="!pageFull" />
       </div>
-      <div v-show="!pageFull" class="band side"></div>
+      <div v-show="!pageFull" class="band ui-behind side"></div>
     </div>
-    <div v-show="!pageFull" class="band across"></div>
+    <div v-show="!pageFull" class="band ui-behind across"></div>
     <PageMenu />
     <!-- The saved logins Go offers at a page's field, under it: in this shell's ink, square,
          its rows as its other lists', without the key. -->

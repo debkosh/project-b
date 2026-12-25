@@ -58,7 +58,7 @@ function hint(name, action) {
 
 <template>
   <div ref="box" class="pane">
-    <div v-shell class="title" :class="{ active }" :data-pane="id" @pointerdown="press">
+    <div v-shell class="title" :class="{ active, 'ui-behind': !active }" :data-pane="id" @pointerdown="press">
       <span class="label">{{ tabLabel(tab) }}</span>
       <span v-if="host" class="host">{{ host }}</span>
       <span v-if="status" class="status">{{ status }}</span>

@@ -15,7 +15,8 @@ function ask(t, request) {
 
 // askPicture asks for the picture, w × h in device pixels, for dark or light; choice is one to
 // try before it is kept, and show 'sun', 'moon' or 'phase' has that one up whatever the time.
-// The answer's src is its address, '' for none.
+// The answer's src is its address, '' for none. With behind, the device pixels in a point, it is
+// the one behind the bars, and layer is how much of the frame's colour lies over it, 0 to 1.
 export const askPicture = (request) => ask('background', request);
 
 // askChoices asks what the panel offers: scenes, each {id, name, sky, moves, thumb, parts}, a

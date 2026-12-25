@@ -43,8 +43,8 @@ watch(() => view.sidebar, (on) => on && opened.value++);
 <template>
   <!-- Hidden, it is still here, no wider than nothing: inert keeps the Tab key and a screen
        reader out of what nobody sees. -->
-  <nav v-shell class="sidebar" :class="{ closed: !view.sidebar }" :inert="!view.sidebar" aria-label="Tabs">
-    <div class="inner">
+  <nav v-shell class="sidebar ui-behind" :class="{ closed: !view.sidebar }" :inert="!view.sidebar" aria-label="Tabs">
+    <div class="inner ui-behind">
       <button class="row new-tab" type="button" @click="toNewTab">
         <span class="icon">
           <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6.44.75v11.39M.75 6.19h11.39"/></svg>
