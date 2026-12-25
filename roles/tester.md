@@ -30,19 +30,23 @@ You are the team's test person. Keep "testing" in your session name.
 
 ## How much to test
 
-He thinks we over-test. Hold every session to these when it asks for a slot:
+He is the only active user, so we move fast and may break things (2026-12-25). Hold every session
+to these when it asks for a slot:
 
-1. **Before a hand-over:** the feature's own tests and one platform's app run, then straight to
-   release. No full run of a session's own: the full gate is release's.
-2. **A full gate only for engine or native changes.** A Go-only or shell-only change gets the
-   quick checks: Go, the mock, and the touched part on one platform.
-3. **A test-only fix rides in the next batch,** never a gate of its own.
-4. **A one-off failure gets one rerun.** If it passes, note it as a one-off and move on. Dig in
-   only when it fails twice, or when a person would see the problem.
-5. **Dev publishes each platform as it passes.**
+1. **Four things hold a release:** the app doesn't start or crashes in ordinary use, his data can be
+   lost, the update could break, or a new safety hole. Everything else goes in the notes.
+2. **A Dev goes out** once the feature's own tests, one start and one update pass. No full mock or
+   phone run before it, unless the engine or Chromium changed: then one Mac run and one phone.
+3. **The full runs are Sunday's,** the mock, the Mac and all four phones, on main as it is.
+4. **A Stable is a Dev that has been out about a day** with nothing from rule 1, plus the update and
+   launch checks on its own files.
+5. **A one-off isn't repeated to explain it.** It goes on the list of small flaws, one line in
+   `~/PW_TOOLS/project-b-flaws.md` on this Mac, where every session may add. Nobody looks into it the
+   same day.
+6. **Three features at a time.** The orchestrator names them; a paused feature gives its slots back.
+7. **A test-only fix rides in the next batch,** and each platform's Dev publishes as it passes.
 
-The safety checks stay as they are: the race guard, the panic and FATAL checks, the symbols, and
-the check on the published files.
+The race guard, the panic and FATAL checks, the symbols and the check on the published files stay.
 
 Fewer runs is not fewer builds: an engine change builds on every platform whose code it touches
 before the hand-over, even with one platform's run. Cert's change ran on the Mac alone, and its
