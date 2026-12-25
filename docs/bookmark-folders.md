@@ -122,8 +122,11 @@ How Standard shows them (`shell/src/apps/shell/pbshell/`, `bookmarks.js` for wha
   a folder), Edit… (Rename…), Move to…, which asks for a folder in a dialog, and Delete
   ([mock](screenshots/bookmarks/mock-b2.png)).
 - **Delete:** a folder that holds anything asks first, saying how many bookmarks go with it.
-- **On a phone** the page has no room for the left: the path leads back up, New folder is by
-  the search, and each row's ⋯ shows at once.
+- **On a phone**, and on a desktop where the page has less than 40rem of its own (a narrow
+  window, a split), there is no room for the left: the folders are in the list, the path leads
+  back up and takes a drag, and New folder is by the heading. On a phone each row's ⋯ shows at
+  once; on a desktop a row is two lines, the title over its host. The folder, its scroll and a
+  search stay as the width changes.
 - **Imports** (slice 3) come in as a folder named after the browser, "From Chrome", holding
   that browser's own tree.
 
