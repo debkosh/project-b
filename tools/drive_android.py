@@ -2068,6 +2068,98 @@ def leave_group():
             use_shell("")
 
 
+def leave_behind():
+    """Closing a tab that is behind another, with unsaved work in its page, brings it to the front
+    and asks, in both Mobile shells: from the group's sheet, where the shell goes to the group's
+    next tab first, and from the tab switcher, for two such tabs closed one after the other. It
+    asked behind the tab shown, so nothing was seen and the tab only stayed (docs/fragility.md)."""
+    asks = lambda: find("shell", text="Leave site?") is not None
+    front = lambda path: said("shell", path) is not None
+
+    def answer(word):
+        tap(middle(see("shell", text=word)))
+        until(lambda: not asks(), 10)
+        time.sleep(1)
+
+    def tab_with_work(path):
+        menu("New Tab")
+        see("shell", text="Frequently visited")
+        served.clear()
+        go(BASE + path)
+        asked(path)
+        # A page's beforeunload asks only once a person has used it.
+        tap(middle(see("page", text="unsaved work")))
+        asked("/said?used=1")
+
+    def close_in_sheet():
+        """The x of the open tab's row in the group's sheet; the strip under it has one too."""
+        if named("shell", "Group options") is None:
+            tap(middle(see("shell", kind="android.widget.Button", label=starts("Group "))))
+            see_named("shell", "Group options")
+            time.sleep(1)
+        at = [middle(n) for n in screen_parts()["shell"].iter("node") if "Close Unsaved" in (n.get("content-desc"), n.get("text"))]
+        tap(max(at))
+
+    for shell, name in (("mkshell", "native"), ("mwshell", "web")):
+        use_shell(shell)
+        try:
+            group_with_unsaved_work()
+            key(4)
+            time.sleep(1)
+            for word in ("Stay", "Leave"):
+                close_in_sheet()
+                for n in range(3):
+                    shot("52-behind-%s-%s-%d" % (word, shell, n))
+                shown = until(asks, 8) is not None
+                shot("52-behind-%s-%s-asks" % (word, shell))
+                check("%s, group's sheet: the open tab's x asks, over the sheet (%s next)" % (name, word), shown, shown_words("shell")[:300])
+                if not shown:
+                    break
+                answer(word)
+                if word == "Leave":
+                    # Web's sheet hides the bar from Android, with the address in it.
+                    until(lambda: named("shell", "Close Unsaved") is None, 5)
+                    key(4)
+                    until(lambda: named("shell", "Group options") is None, 5)
+                kept = find("page", text="unsaved work") is not None
+                check("%s, group's sheet: %s" % (name, "Stay keeps it, in front" if word == "Stay" else "Leave closes it, and the group's other tab is in front"),
+                      kept if word == "Stay" else not kept and until(lambda: front("/b"), 10) is not None, shown_words("shell")[:300])
+            # Two tabs behind the one shown, both with unsaved work, closed one after the other.
+            launch()
+            tab_with_work("/unsaved?one")
+            tab_with_work("/unsaved?two")
+            menu("New Tab")
+            see("shell", text="Frequently visited")
+            go(BASE + "/c")
+            asked("/c")
+            press("Tabs")
+            cards = lambda: [middle(n) for n in screen_parts()["shell"].iter("node") if n.get("content-desc") == "Close Unsaved"]
+            both = until(lambda: len(cards()) == 2 and cards(), 10) or []
+            check(name + ", switcher: both tabs are there", len(both) == 2, shown_words("shell")[:300])
+            # One right after the other: the second x may be under the first's question by then.
+            for at in both:
+                tap(at)
+            shown = until(asks, 8) is not None
+            shot("52-behind-switcher-" + shell)
+            check(name + ", switcher: a tab behind asks, and it is seen", shown, shown_words("shell")[:300])
+            answers = 0
+            while asks() and answers < 3:
+                answer("Leave")
+                answers += 1
+            print(name, "switcher:", answers, "asked,", len(cards()), "of 2 cards left", flush=True)
+            check(name + ", switcher: every tab whose x was taken has asked, and goes once left", answers >= 1 and len(cards()) == 2 - answers, (answers, cards()))
+            shot("52-behind-switcher-after-" + shell)
+            for _ in range(2 - answers):
+                if not cards():
+                    press("Tabs")
+                    until(cards, 5)
+                tap(cards()[0])
+                until(asks, 8)
+                answer("Leave")
+        finally:
+            use_shell("")
+
+
 def page_dialogs():
     """A page's confirm, prompt and alert show in the shell, and its answer reaches the page;
     the back key answers no; a site's sign-in takes a username and password."""
@@ -8668,7 +8760,7 @@ def main():
     atexit.register(go_reader.kill)
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
-    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, message_over_question, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
+    every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
              the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
