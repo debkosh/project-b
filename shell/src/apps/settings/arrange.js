@@ -67,7 +67,7 @@ export const lists = {
   },
   sites: {
     label: 'Sites',
-    hint: 'Cookies and site data, camera, microphone, notifications, each site\'s ad blocker and links',
+    hint: 'Cookies and site data, camera, microphone, location, notifications, each site\'s ad blocker and links',
     summary: () => {
       if (!state.sites.length) return '';
       const bytes = state.sites.reduce((n, s) => n + s.bytes, 0);

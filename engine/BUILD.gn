@@ -127,7 +127,7 @@ if (is_mac) {
     # browserdata reads other browsers' databases with macOS's own SQLite, core/system asks
     # AppKit for the Dock, Finder and the default browser, oskit's notify the notification
     # centre for a page's notifications, and oskit's media AVFoundation for the camera and
-    # microphone permission; and the blocker's and translation's libraries, whose functions
+    # microphone permission and CoreLocation for the location; and the blocker's and translation's libraries, whose functions
     # core calls.
     libs = [
       "$target_gen_dir/libcore.a",
@@ -139,6 +139,7 @@ if (is_mac) {
       "AVFoundation.framework",
       "AppKit.framework",
       "CoreFoundation.framework",
+      "CoreLocation.framework",
       "LocalAuthentication.framework",
       "Security.framework",
       "UserNotifications.framework",
@@ -328,6 +329,7 @@ source_set("browser") {
       "browser/driver_mac.mm",
       "browser/mac_app.h",
       "browser/mac_app.mm",
+      "browser/location_mac.mm",
       "browser/printing_mac.mm",
       "browser/video_window.h",
       "browser/video_window_mac.mm",
@@ -411,8 +413,9 @@ source_set("browser") {
       "QuartzCore.framework",
     ]
 
-    # The floating video's compositor (video_window_mac.mm).
+    # The floating video's compositor (video_window_mac.mm), and macOS's Location Services.
     deps += [
+      "//services/device/public/cpp/geolocation",
       "//ui/accelerated_widget_mac",
       "//ui/compositor",
     ]

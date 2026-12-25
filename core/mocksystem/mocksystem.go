@@ -29,6 +29,7 @@ type System struct {
 	// returned OnMediaReturn's func.
 	mediaOS      string
 	mediaRefused map[string]bool
+	mediaOff     map[string]bool
 	mediaAsked   [][]string
 	mediaOpened  []string
 	returned     func()
@@ -306,10 +307,23 @@ func (s *System) NotificationsUnasked() {
 func (s *System) SetMediaRefused(kinds ...string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.mediaRefused = map[string]bool{}
+	s.mediaRefused, s.mediaOff = map[string]bool{}, nil
 	for _, k := range kinds {
 		s.mediaRefused[k] = true
 	}
+}
+
+// SetMediaOff is the OS having kind off for every app, which refuses this one too.
+func (s *System) SetMediaOff(kind string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mediaRefused, s.mediaOff = map[string]bool{kind: true}, map[string]bool{kind: true}
+}
+
+func (s *System) MediaOff(kind string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.mediaOff[kind]
 }
 
 func (s *System) MediaAllowed(kind string) bool {

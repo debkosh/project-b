@@ -94,6 +94,16 @@ void LetVideosFloat() {
   AppendToList(command_line, switches::kEnableFeatures,
                blink::features::kBrowserInitiatedAutomaticPictureInPicture.name);
 }
+
+// A page's position comes from macOS alone (docs/location.md). By default Chromium asks a lookup
+// of its own at Google when Wi-Fi is off. tools/location_lookup.py holds this line.
+void LocationFromTheSystem() {
+  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+  if (!command_line->HasSwitch(switches::kProcessType)) {
+    AppendToList(command_line, switches::kEnableFeatures,
+                 "LocationProviderManager:LocationProviderManagerMode/PlatformOnly");
+  }
+}
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -167,6 +177,7 @@ std::optional<int> MainDelegate::BasicStartupComplete() {
   DisableChromeOnlyBlinkFeatures();
 #if BUILDFLAG(IS_MAC)
   LetVideosFloat();
+  LocationFromTheSystem();
 #endif
 #if !BUILDFLAG(IS_ANDROID)
   AllowDiscard();

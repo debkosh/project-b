@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"projectb/engine"
 )
@@ -25,6 +26,7 @@ type permissionLog struct {
 	last    engine.PermissionID
 	kinds   map[engine.PermissionID][]string
 	answers []PermissionAnswer
+	changed atomic.Int32
 }
 
 // requestPermission is a page in tab asking for kinds, from a press when gesture. Main
@@ -55,6 +57,12 @@ func (e *Engine) AnswerPermission(id engine.PermissionID, statuses []engine.Perm
 	e.perms.answers = append(e.perms.answers, PermissionAnswer{ID: id, Kinds: e.perms.kinds[id], Statuses: statuses})
 	delete(e.perms.kinds, id)
 }
+
+// PermissionsChanged is only counted: no mock page uses a permission it was given.
+func (e *Engine) PermissionsChanged() { e.perms.changed.Add(1) }
+
+// PermissionChanges is how many times PermissionsChanged ran. Any goroutine.
+func (e *Engine) PermissionChanges() int { return int(e.perms.changed.Load()) }
 
 // PermissionAnswers is every answer the app gave, in order. Any goroutine.
 func (e *Engine) PermissionAnswers() []PermissionAnswer {

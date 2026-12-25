@@ -6,7 +6,7 @@ show each one isn't kept here: `node shell/e2e/screens.cjs` brings every entry u
 light and dark, and writes `build/screens/index.html` and each shell's own list,
 `build/screens/<shell>.json`.
 
-**353 screens, 69 not yet brought up by the runner.**
+**356 screens, 69 not yet brought up by the runner.**
 
 ## Pages
 
@@ -388,6 +388,12 @@ light and dark, and writes `build/screens/index.html` and each shell's own list,
   the shell sends `{"t": "navigate", "text": "https://files.test/list"}`; wait for the page to load; fire `permissionQuiet automatic-downloads`; fire `permissionQuiet automatic-downloads`.
 - **macOS refused camera/mic** `permission.os.macos` ([doc](media-permissions.md)): The site is allowed, but macOS hasn't let Project B use the camera or microphone.
   the shell sends `{"t": "navigate", "text": "https://os.test/call"}`; wait for the page to load; fire `permission camera`; click the button **Always allow**; fire `mediaOS refuse camera`; fire `permission camera`.
+- **Location permission prompt** `permission.location` ([doc](location.md)): A site asks to use the person's location, on a Mac.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://maps.example/"}`; wait for the page to load; fire `permission geolocation`.
+- **macOS refused location** `permission.os.macos-location` ([doc](location.md)): The site is allowed, but macOS hasn't let Project B use the location.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://maps.example/"}`; wait for the page to load; fire `permission geolocation`; click the button **Always allow**; fire `mediaOS refuse geolocation`; fire `permission geolocation`.
+- **Location off on this Mac** `permission.os.macos-location-off` ([doc](location.md)): The site is allowed, but Location Services are off for the whole Mac.
+  on a desktop; the shell sends `{"t": "navigate", "text": "https://maps.example/"}`; wait for the page to load; fire `permission geolocation`; click the button **Always allow**; fire `mediaOS off geolocation`; fire `permission geolocation`.
 - **Saved passwords list** `password.fill` ([doc](password-autofill.md#the-ui)): The person presses a sign-in field on a site that has saved logins.
   on a desktop; fire `logins …`; the shell sends `{"t": "navigate", "text": "https://shop.example/login"}`; wait for the page to load; fire `form …`; fire `form …`.
 - **Save password?** `password.save` ([doc](password-autofill.md#the-ui)): The person signed in with a new login and the tab went on to another page: Save password?, with the username in a field to correct and the password as dots, with Show.

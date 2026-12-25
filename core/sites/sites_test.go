@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	"projectb/engine"
@@ -133,7 +134,7 @@ func TestANotificationsRequestWithoutAPressGetsNoPrompt(t *testing.T) {
 
 func TestClipboardWriteIsGrantedAndOtherKindsDeniedWithoutAsking(t *testing.T) {
 	m, _, got := setup(t, t.TempDir())
-	ask(m, 1, 1, "https://meet.test", true, ClipboardWrite, "geolocation")
+	ask(m, 1, 1, "https://meet.test", true, ClipboardWrite, "midi")
 	want(t, got, 1, G, D)
 	if len(m.Prompts()) != 0 {
 		t.Fatal("prompted")
@@ -211,6 +212,7 @@ func TestOriginIsTheEnginesForm(t *testing.T) {
 }
 
 func TestSettingsSetsAnAskableKindForASite(t *testing.T) {
+	onMac(t, false)
 	m, _, got := setup(t, t.TempDir())
 	m.Set("https://meet.test", Camera, Block)
 	m.Set("https://meet.test", ClipboardWrite, Block) // not askable: ignored
@@ -227,6 +229,7 @@ func TestSettingsSetsAnAskableKindForASite(t *testing.T) {
 }
 
 func TestOurOwnKindsKeepOnlyWhatIsntTheirDefault(t *testing.T) {
+	onMac(t, false)
 	m, _, _ := setup(t, t.TempDir())
 	o := "https://news.test"
 	if m.Value(o, Ads) != On || m.Value(o, Links) != Allow || m.Value(o, Sparks) != On {
@@ -482,9 +485,11 @@ type fakeOS struct {
 	grants  bool
 	asked   [][]string
 	opened  []string
+	off     string // The kind it has off for every app.
 }
 
 func (o *fakeOS) Allowed(kind string) bool { return o.allowed[kind] }
+func (o *fakeOS) Off(kind string) bool     { return o.off == kind }
 func (o *fakeOS) Ask(kinds []string, answered func(map[string]bool)) {
 	o.asked = append(o.asked, kinds)
 	for _, k := range kinds {
@@ -493,6 +498,57 @@ func (o *fakeOS) Ask(kinds []string, answered func(map[string]bool)) {
 	answered(o.allowed)
 }
 func (o *fakeOS) OpenSettings(kind string) { o.opened = append(o.opened, kind) }
+
+func onMac(t *testing.T, on bool) {
+	was := OnMac
+	OnMac = on
+	t.Cleanup(func() { OnMac = was })
+}
+
+// A site asks for location as for the camera, on a Mac; elsewhere it is refused with no
+// question, and settings has no row for it (docs/location.md).
+func TestASiteAsksForLocationOnAMacOnly(t *testing.T) {
+	onMac(t, false)
+	m, _, got := setup(t, t.TempDir())
+	m.Set("https://meet.test", Location, Allow)
+	ask(m, 1, 1, "https://meet.test", true, Location)
+	want(t, got, 1, D)
+	if slices.ContainsFunc(Settable(), func(s Setting) bool { return s.Kind == Location }) {
+		t.Fatal("settings has Location off a Mac")
+	}
+
+	OnMac = true
+	if s := Settable(); s[1].Kind != Microphone || s[2].Kind != Location || s[2].Title != "Location" || s[3].Kind != Notifications {
+		t.Fatalf("settable %+v", s)
+	}
+	mac := &fakeOS{allowed: map[string]bool{}, grants: true}
+	m.UseOS(mac, "macos")
+	ask(m, 2, 1, "https://meet.test", false, Location)
+	p := m.Prompts()
+	if len(p) != 1 || !p[0].Once || len(mac.asked) != 0 {
+		t.Fatalf("prompts %+v, macOS asked %v", p, mac.asked)
+	}
+	m.Answer(p[0].ID, Once)
+	want(t, got, 2, G)
+	if !reflect.DeepEqual(mac.asked, [][]string{{Location}}) {
+		t.Fatalf("macOS was asked %v", mac.asked)
+	}
+	ask(m, 3, 1, "https://meet.test", true, "geolocation-approximate")
+	want(t, got, 3, D)
+}
+
+func TestLocationOffForTheWholeMacIsSaidSo(t *testing.T) {
+	onMac(t, true)
+	for _, off := range []string{"", Location} {
+		m, _, _ := setup(t, t.TempDir())
+		m.UseOS(&fakeOS{allowed: map[string]bool{}, off: off}, "macos")
+		m.Set("https://meet.test", Location, Allow)
+		ask(m, 1, 1, "https://meet.test", true, Location)
+		if p := m.Prompts(); len(p) != 1 || p[0].OS != "macos" || p[0].OSOff != (off != "") {
+			t.Fatalf("off %q: prompts %+v", off, p)
+		}
+	}
+}
 
 func TestNotificationsASiteMayShowNeedTheOSToo(t *testing.T) {
 	m, _, got := setup(t, t.TempDir())

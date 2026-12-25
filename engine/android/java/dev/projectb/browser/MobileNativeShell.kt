@@ -1087,6 +1087,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         "automatic-downloads" to "download several files",
         "camera" to "camera",
         "microphone" to "microphone",
+        "geolocation" to "use your location",
         "notifications" to "show notifications",
         "local-network" to "access other devices on your local network",
         "loopback-network" to "access other apps and services on this device",
@@ -1111,6 +1112,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private fun askIcon(kinds: List<String>) = when {
         "camera" in kinds -> "camera"
         "microphone" in kinds -> "microphone"
+        "geolocation" in kinds -> "location"
         "automatic-downloads" in kinds -> "download"
         "local-network" in kinds || "loopback-network" in kinds -> "network"
         else -> "bell"

@@ -30,6 +30,7 @@ func (o osOf) Allowed(kind string) bool {
 	}
 	return o.s.MediaAllowed(kind)
 }
+func (o osOf) Off(kind string) bool { return o.s.MediaOff(kind) }
 func (o osOf) Ask(kinds []string, answered func(map[string]bool)) {
 	if slices.Contains(kinds, sites.Notifications) {
 		o.s.AskNotifications(func(yes bool) { answered(map[string]bool{sites.Notifications: yes}) })
@@ -79,6 +80,7 @@ func (a *App) startSites(e engine.Engine, dir string) {
 		sendOpen()
 	})
 	a.Sites.OnSitesChanged(func() {
+		e.PermissionsChanged()
 		a.Settings.Send(map[string]any{"t": "siteSettings", "siteSettings": a.Sites.Sites()})
 		sendOpen()
 	})
@@ -138,7 +140,7 @@ func (a *App) startSites(e engine.Engine, dir string) {
 					Kind string `json:"kind"`
 				}
 				json.Unmarshal(msg, &c)
-				if c.Kind == sites.Camera || c.Kind == sites.Microphone {
+				if c.Kind == sites.Camera || c.Kind == sites.Microphone || c.Kind == sites.Location {
 					a.System.OpenMediaSettings(c.Kind)
 				}
 			case "openSiteSettings":
@@ -212,8 +214,8 @@ func (a *App) openSites() map[string]openSite {
 			}
 			if os := a.System.MediaOS(); os != "" {
 				for i, s := range list {
-					if slices.Contains(sites.OSKinds, s.Kind) && !(osOf{a.System}).Allowed(s.Kind) {
-						list[i].OSOff = os
+					if s.Value == sites.Allow && slices.Contains(sites.OSKinds, s.Kind) && !(osOf{a.System}).Allowed(s.Kind) {
+						list[i].OSOff, list[i].OSOffForAll = os, a.System.MediaOff(s.Kind)
 					}
 				}
 			}

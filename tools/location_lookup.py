@@ -4,7 +4,8 @@
 It sends the Wi-Fi networks around the computer to googleapis.com. It asks for them through the
 one loader content's device service hands it, which is whatever the content client's
 GetSystemSharedURLLoaderFactory returns: none, as nothing of ours overrides it, so a request is
-dropped before it starts. This fails when our engine names that method, when the hooks carry it,
+dropped before it starts. And on the Mac, where sites may ask, Chromium is set to take a position
+from the system alone. This fails when that is gone, when our engine names that method, when the hooks carry it,
 or, with Chromium's source here, when the device service no longer drops a request without a
 loader or the lookup is used from somewhere else.
 
@@ -17,6 +18,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 METHOD = "GetSystemSharedURLLoaderFactory"
+# The mode in which Chromium takes a position from the system alone and never makes the lookup.
+MODE = "LocationProviderManager:LocationProviderManagerMode/PlatformOnly"
 # Chromium's files that may name the lookup's request, tests aside. The public_ip ones place the
 # computer by its address alone, through the same request and the same loader.
 LOOKUP = {"public_ip_address_geolocator.cc", "public_ip_address_geolocator.h", "public_ip_address_location_notifier.cc",
@@ -45,6 +48,18 @@ def ours(engine, hooks):
     return found
 
 
+def mode(delegate, features):
+    """Whether the Mac, where sites may ask for location, is set to the system alone. features is
+    Chromium's device_features.cc, None where its source isn't here."""
+    found = []
+    if MODE not in delegate:
+        found.append("engine/common/main_delegate.cc no longer sets %s, so with Wi-Fi off the Mac falls back on the lookup" % MODE)
+    if features is not None and not ("BASE_FEATURE(kLocationProviderManager," in features and '"LocationProviderManagerMode"' in features
+                                     and re.search(r'kPlatformOnly,\s*"PlatformOnly"', features)):
+        found.append("Chromium no longer knows the mode %s" % MODE)
+    return found
+
+
 def chromium(client, device, folder):
     """What in Chromium's source has changed about how the lookup gets its network."""
     found = []
@@ -64,6 +79,8 @@ def chromium(client, device, folder):
 def main():
     found = ours(os.path.join(ROOT, "engine"), read(os.path.join(ROOT, "docs/content-hooks.md")))
     src = os.path.join(ROOT, "chromium/src")
+    features = os.path.join(src, "services/device/public/cpp/device_features.cc")
+    found += mode(read(os.path.join(ROOT, "engine/common/main_delegate.cc")), read(features) if os.path.exists(features) else None)
     lookup = os.path.join(src, "services/device/geolocation")
     if os.path.isdir(lookup):
         found += chromium(read(os.path.join(src, "content/public/browser/content_browser_client.cc")),

@@ -1,6 +1,6 @@
-// Package media is the OS's own permission for the app's camera and microphone: Android's
+// Package media is the OS's own permission for the app's camera, microphone and location: Android's
 // runtime permissions, macOS's Privacy & Security. An app asks it once a page it allows wants
-// either, as Chrome does, and sends the person to the OS's settings when the OS says no.
+// one, as Chrome does, and sends the person to the OS's settings when the OS says no.
 package media
 
 import (
@@ -14,19 +14,23 @@ import (
 const (
 	Camera     = "camera"
 	Microphone = "microphone"
+	// Location is the Mac's alone so far: Android's and Linux's say no.
+	Location = "geolocation"
 )
 
-// Media is the OS's camera and microphone permission.
+// Media is the OS's camera, microphone and location permission.
 type Media interface {
 	// Allowed says whether the OS lets the app use kind now. A device with none of kind has
 	// nothing to allow, and says yes, so the page gets the engine's own answer.
 	Allowed(kind string) bool
+	// Off says the OS has kind off for every app: the Mac's Location Services.
+	Off(kind string) bool
 	// Ask asks the OS for kinds, which may ask the person: Android's question, macOS's.
 	// answered runs once, through oskit.Post, with whether each is allowed now. A kind the
 	// person refused for good is answered no at once.
 	Ask(kinds []string, answered func(allowed map[string]bool))
 	// OpenSettings opens where the person can let the app use kind: Android's app details,
-	// the Mac's Privacy & Security at Camera or Microphone.
+	// the Mac's Privacy & Security at Camera, Microphone or Location Services.
 	OpenSettings(kind string)
 	// OnReturn is how the app hears it came back to the front, as after the OS's settings:
 	// Android's activity resumed, the Mac app became active. Set once, as the app starts.

@@ -85,11 +85,71 @@ async function inShell(browser, id, os, viewport, hasTouch) {
   await lib.stop();
 }
 
+// A site asking for the person's location, on the mock Mac (docs/location.md): the question,
+// macOS's no to the app, Location Services off for the whole Mac, and the site panel's row.
+async function location(browser, id) {
+  fs.rmSync(path.join(lib.profile, 'sites.json'), { force: true });
+  await lib.start([`-use=${id}`]);
+  const w = await lib.openWindow(browser, { viewport: { width: 1100, height: 700 } });
+  await until(async () => (await regions()).active);
+  const tab = (await regions()).active;
+  await fire('navigate', 'https://maps.example/near', { tab });
+  await until(async () => {
+    const t = (await regions()).tabs.find((x) => x.id === tab);
+    return t?.url === 'https://maps.example/near' && !t.loading;
+  });
+  const answers = async () => JSON.stringify((await regions()).permissions.map((p) => p.statuses));
+  await fire('permission', 'geolocation', { tab });
+  const site = w.ui.getByRole('dialog', { name: 'maps.example wants to use your location' });
+  check(`${id}: a site asks for the location, with the camera's three answers`,
+    (await until(() => site.isVisible())) &&
+      JSON.stringify(await site.getByRole('button').allInnerTexts()) === '["Block","Always allow","Allow this time"]');
+  await shots(w.page, `${id}-location-question`);
+  await site.getByRole('button', { name: 'Always allow', exact: true }).click();
+  check(`${id}: allowed by the site and macOS, the page has it`, await until(async () => (await answers()) === '[[1]]'), await answers());
+
+  for (const [what, fired, title, line, note] of [
+    ['refused', 'refuse geolocation', "macOS hasn't let Project B use your location",
+      "So maps.example can't use it, though you've allowed it. Turn on Project B in System Settings › Privacy & Security › Location Services.",
+      'Turned off for Project B in System Settings'],
+    ['off', 'off geolocation', 'Location is off on this Mac',
+      "So maps.example can't use it, though you've allowed it. Turn on Location Services in System Settings › Privacy & Security.",
+      'Turned off in System Settings'],
+  ]) {
+    // Not now is kept for the page, so each asks on a page of its own.
+    await fire('navigate', `https://maps.example/${what}`, { tab });
+    await until(async () => {
+      const t = (await regions()).tabs.find((x) => x.id === tab);
+      return t?.url === `https://maps.example/${what}` && !t.loading;
+    });
+    await fire('mediaOS', fired);
+    const before = JSON.parse(await answers()).length;
+    await fire('permission', 'geolocation', { tab });
+    const card = w.ui.getByRole('dialog', { name: title });
+    check(`${id}: ${what}, macOS's no in its words`, (await until(() => card.isVisible())) && (await card.innerText()).includes(line));
+    await shots(w.page, `${id}-location-${what}`);
+    await card.getByRole('button', { name: 'Not now' }).click();
+    check(`${id}: ${what}, Not now denies the page`, await until(async () => JSON.stringify(JSON.parse(await answers())[before]) === '[2]'), await answers());
+    // Curve has no site panel (docs/shells.md).
+    if (id !== 'pbshell') continue;
+    await w.ui.getByRole('button', { name: 'Site settings', exact: true }).click();
+    const row = w.ui.locator('.ui-site-row').filter({ has: w.ui.getByText('Location', { exact: true }) });
+    check(`${id}: ${what}, the site panel's row says so`, (await until(() => row.isVisible())) && (await row.innerText()).includes(note), await row.allInnerTexts().then(String));
+    await shots(w.page, `${id}-location-${what}-panel`);
+    await w.page.keyboard.press('Escape');
+  }
+  check('no errors in the page', w.errors.length === 0, w.errors.join(' | '));
+  await w.page.close();
+  await lib.stop();
+}
+
 (async () => {
   const browser = await chromium.launch();
   await inShell(browser, 'pbshell', 'macOS', { width: 1100, height: 700 }, false);
   await inShell(browser, 'arshell', 'macOS', { width: 1100, height: 700 }, false);
   await inShell(browser, 'mwshell', 'Android', { width: 412, height: 915 }, true);
+  await location(browser, 'pbshell');
+  await location(browser, 'arshell');
   await browser.close();
   await lib.done();
 })();

@@ -81,6 +81,7 @@ static inline void call_answer_sign_in(const PBEngineCalls* c, int64_t dialog, i
 static inline void call_answer_passkey(const PBEngineCalls* c, int64_t dialog, const char* action, const char* text) { c->answer_passkey(dialog, action, text); }
 static inline void call_answer_computer(const PBEngineCalls* c, int64_t dialog, const char* code) { c->answer_computer(dialog, code); }
 static inline void call_answer_dialog(const PBEngineCalls* c, int64_t dialog, int ok, const char* text) { c->answer_dialog(dialog, ok, text); }
+static inline void call_permissions_changed(const PBEngineCalls* c) { c->permissions_changed(); }
 static inline void call_answer_permission(const PBEngineCalls* c, uint32_t id, const int32_t* statuses, size_t count) { c->answer_permission(id, statuses, count); }
 static inline void call_send_to_page(const PBEngineCalls* c, int64_t tab, const char* json, size_t length) { c->send_to_page(tab, json, length); }
 static inline void call_set_menu(const PBEngineCalls* c, const char* json, size_t length) { c->set_menu(json, length); }
@@ -464,6 +465,8 @@ func (e *nativeEngine) AnswerPermission(id engine.PermissionID, statuses []engin
 	}
 	C.call_answer_permission(e.calls, C.uint32_t(id), &s[0], C.size_t(len(statuses)))
 }
+
+func (e *nativeEngine) PermissionsChanged() { C.call_permissions_changed(e.calls) }
 
 func (e *nativeEngine) SendToPage(tab engine.TabID, msg []byte) {
 	if len(msg) == 0 {

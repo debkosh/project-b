@@ -30,6 +30,7 @@ import (
 const (
 	Camera         = "camera"
 	Microphone     = "microphone"
+	Location       = "geolocation"
 	Notifications  = "notifications"
 	ClipboardWrite = "clipboard-write"
 	// A secure page fetching an address on the local network, or on this device, as
@@ -95,6 +96,8 @@ type Kind struct {
 	Domain bool
 	// Android kinds are offered only there.
 	Android bool
+	// Mac kinds are offered only there so far, and refused without asking elsewhere.
+	Mac bool
 }
 
 // initial is one of our own kinds' default.
@@ -121,6 +124,7 @@ const AdsDefault = On
 var Kinds = []Kind{
 	{Name: Camera, Title: "Camera", Requested: true, Askable: true, Once: true},
 	{Name: Microphone, Title: "Microphone", Requested: true, Askable: true, Once: true},
+	{Name: Location, Title: "Location", Requested: true, Askable: true, Once: true, Mac: true},
 	{Name: Notifications, Title: "Notifications", Requested: true, Askable: true, Gesture: true},
 	// As every browser grants it: Blink holds it to a focused page.
 	{Name: ClipboardWrite, Title: "Clipboard", Requested: true, Default: engine.PermissionGranted},
@@ -142,6 +146,9 @@ var Kinds = []Kind{
 
 // OnAndroid is whether the app runs on Android, where the Android kinds are offered.
 var OnAndroid = runtime.GOOS == "android"
+
+// OnMac is whether the app runs on a Mac, where the Mac kinds are offered.
+var OnMac = runtime.GOOS == "darwin"
 
 // DesktopDefault is whether a site with no Desktop site setting loads as its desktop site.
 func DesktopDefault() bool {
@@ -175,7 +182,7 @@ func adsChoices() []string {
 // kindOf is the kind named name, and whether the manager knows it.
 func kindOf(name string) (Kind, bool) {
 	i := slices.IndexFunc(Kinds, func(k Kind) bool { return k.Name == name })
-	if i < 0 {
+	if i < 0 || Kinds[i].Mac && !OnMac {
 		return Kind{}, false
 	}
 	return Kinds[i], true
@@ -211,6 +218,8 @@ type Prompt struct {
 	// microphone or notifications: "android" or "macos", whose words the shell uses. Such a prompt answers
 	// Settings, which opens the OS's settings and keeps it, or Dismiss ("Not now").
 	OS string `json:"os,omitempty"`
+	// OSOff says the OS has them off for every app, not only this one.
+	OSOff bool `json:"osOff,omitempty"`
 
 	req engine.PermissionRequest
 	// answers are the statuses of the request's kinds decided before the prompt, by kind.
@@ -236,6 +245,8 @@ type Setting struct {
 	// OSOff names the OS, "android" or "macos", while it refuses the app the camera, the
 	// microphone or the notifications this setting is of: the site panel says so, with the way to its settings.
 	OSOff string `json:"osOff,omitempty"`
+	// OSOffForAll says the OS has the kind off for every app.
+	OSOffForAll bool `json:"osOffForAll,omitempty"`
 }
 
 // Tabs is what the manager reads of the tabs.
@@ -278,6 +289,8 @@ type Manager struct {
 // do.
 type OS interface {
 	Allowed(kind string) bool
+	// Off says the OS has kind off for every app: letting this one use it wouldn't do.
+	Off(kind string) bool
 	Ask(kinds []string, answered func(allowed map[string]bool))
 	OpenSettings(kind string)
 }
@@ -289,7 +302,7 @@ type quiet struct {
 }
 
 // OSKinds are the kinds the OS may keep a permission of its own for.
-var OSKinds = []string{Camera, Microphone, Notifications}
+var OSKinds = []string{Camera, Microphone, Location, Notifications}
 
 // Settings is an OS prompt's answer: open the OS's settings, the prompt staying until the OS
 // allows or the person says Not now (Dismiss).
@@ -617,7 +630,7 @@ func (m *Manager) SettingsOf(origin string) []Setting {
 func Settable() []Setting {
 	list := []Setting{}
 	for _, k := range Kinds {
-		if k.Android && !OnAndroid {
+		if k.Android && !OnAndroid || k.Mac && !OnMac {
 			continue
 		}
 		if k.Askable && !k.Session || len(k.Choices) > 0 {
@@ -761,7 +774,7 @@ func (m *Manager) reply(r engine.PermissionRequest, answers map[string]engine.Pe
 			m.send(r, deny(answers, refused))
 		default:
 			m.last++
-			m.open[r.Tab] = &Prompt{ID: m.last, Tab: r.Tab, Origin: r.Origin, Kinds: refused, OS: m.osName, req: r, answers: answers, url: page(u)}
+			m.open[r.Tab] = &Prompt{ID: m.last, Tab: r.Tab, Origin: r.Origin, Kinds: refused, OS: m.osName, OSOff: slices.ContainsFunc(refused, m.osMedia.Off), req: r, answers: answers, url: page(u)}
 			m.changed()
 		}
 	})

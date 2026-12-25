@@ -9,6 +9,9 @@ package platform
 import "C"
 
 import (
+	"os"
+	"slices"
+
 	"github.com/debkosh/project-b/oskit/launcher"
 	"github.com/debkosh/project-b/oskit/media"
 	"github.com/debkosh/project-b/oskit/notify"
@@ -17,6 +20,10 @@ import (
 	"projectb/system"
 	"projectb/timeline"
 )
+
+// madeUpLocation is the switch of a driven run that gives its pages a made-up position, through
+// DevTools: macOS isn't asked then, and goes on keeping the real one.
+const madeUpLocation = "--pb-made-up-location"
 
 // System is this OS's system.System. There is one, as there is one OS: New returns it.
 type System struct {
@@ -88,7 +95,10 @@ func (s *System) OpenLink(link string, answered func(bool)) {
 func (s *System) OpenDateSettings()                     { s.opener.OpenDateSettings() }
 func (s *System) IsDefaultBrowser() bool                { return s.opener.IsDefaultBrowser() }
 func (s *System) AskDefaultBrowser(answered func(bool)) { s.opener.AskDefaultBrowser(answered) }
-func (s *System) MediaAllowed(kind string) bool         { return s.media.Allowed(kind) }
+func (s *System) MediaAllowed(kind string) bool {
+	return kind == media.Location && slices.Contains(os.Args, madeUpLocation) || s.media.Allowed(kind)
+}
+func (s *System) MediaOff(kind string) bool { return s.media.Off(kind) }
 func (s *System) AskMedia(kinds []string, answered func(map[string]bool)) {
 	s.media.Ask(kinds, answered)
 }
