@@ -4310,6 +4310,8 @@ def talkback_questions():
             heard = talkback_says(lambda: tap(menu_at))
             shot("talkback-menu")
             check("native: the menu is heard as it opens", any("Menu" in t for t in heard), str(heard))
+            # Its own words last: heard first and then left for the page behind, it passed the check above.
+            check("native: and TalkBack stays in the menu, not on the page behind", not any(t == "Webview" or t.startswith("Asks") for t in heard), str(heard))
             # The phone going dark draws the menu anew: TalkBack stays where it was in it, and
             # hears that at most once more, never the page behind. The app's name is Android's
             # own, said as the phone goes dark with no menu open too.
