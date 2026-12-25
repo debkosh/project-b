@@ -260,12 +260,12 @@ func (m *Manager) Streams(f streams.Fetcher, workspaceOf func(engine.TabID) stri
 // at the address it gives. Set as the app starts; until then every file goes to the OS.
 func (m *Manager) OpenHere(open func(address string)) { m.openHere = open }
 
-// shownHere are the files the engine shows itself, by extension: pages, PDFs, images and
-// plain text. Open opens these in a tab of the app's own, and everything else, a zip or a
-// document, in the OS's app for it (oskit/open).
+// shownHere are the files the engine shows itself, by extension: pages, images and plain
+// text. Open opens these in a tab of the app's own, and everything else, a zip or a document,
+// in the OS's app for it (oskit/open). Not a PDF: the engine has no viewer, and a tab on one
+// stays empty and downloads it again.
 var shownHere = map[string]bool{
 	".html": true, ".htm": true, ".xhtml": true, ".svg": true,
-	".pdf": true,
 	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true, ".avif": true,
 	".txt": true, ".json": true,
 }

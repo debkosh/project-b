@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
 const lib = require('./lib.cjs');
 const { check, fire, regions, settle, until } = lib;
 
-// A zip, which Open hands to the OS: a page, PDF, image or text would open in a tab here.
+// A zip, which Open hands to the OS: a page, image or text would open in a tab here.
 const url = 'https://example.com/files/2026/quarterly-report.zip';
 
 async function shots(page, what, clip) {

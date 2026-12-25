@@ -174,10 +174,12 @@ The shell asks for one action at a time, `downloadAction {id, action}`: `open` t
 
 **Open: here or in the OS.** The app decides first, and only what it doesn't keep reaches oskit.
 A file the engine shows itself opens in a new tab of the app's own, in the window in front: a
-page (.html, .htm, .xhtml, .svg), a PDF, an image (.png, .jpg, .jpeg, .gif, .webp, .avif) or
+page (.html, .htm, .xhtml, .svg), an image (.png, .jpg, .jpeg, .gif, .webp, .avif) or
 plain text (.txt, .json), by its file:// address on the desktop and its content:// copy on a
-phone (`downloads.ShowsItself`). Anything else, a zip or a document, goes to the OS's app for
-it through oskit/open (his call, 2026-11-22).
+phone (`downloads.ShowsItself`). Anything else, a zip, a document or a PDF, goes to the OS's app
+for it through oskit/open (his call, 2026-11-22); a phone with no app for it says so itself.
+A PDF was to open here too, but the engine has no viewer for one: a tab on it stays empty and
+downloads it, as it does for a PDF handed to the app from outside, which it doesn't offer to open.
 
 **The shell.** A control named Downloads shows once the list has one, and opens the list:
 each download a `listitem` by its file name, its progress while it runs, Open and Show in
