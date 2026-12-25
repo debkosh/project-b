@@ -13,7 +13,7 @@
   const row = $derived(topRow(state));
 </script>
 
-<div class="tabbar" use:shell style:height="{row + 1}px">
+<div class="tabbar ui-behind" use:shell style:height="{row + 1}px">
   {#if row > TAB}
     <div class="lift" use:drag style:left={controlSpace(state).left} style:height="{row - TAB}px"></div>
   {/if}

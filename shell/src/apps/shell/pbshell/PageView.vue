@@ -64,7 +64,7 @@ const blank = (p) => p.tab !== state.active && isNewTab(p.page);
         v-for="(d, k) in placed.dividers"
         :key="'d' + k"
         v-shell
-        class="gap"
+        class="gap ui-behind"
         :class="d.dir"
         :style="d.style"
         role="separator"

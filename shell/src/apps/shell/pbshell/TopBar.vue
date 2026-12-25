@@ -22,11 +22,11 @@ function switchLayout() {
 <template>
   <!-- The bar and the frame's bands around it drag the window in their gaps. It stays the
        shell's too, so in full screen, where nothing drags, a press there reaches no page. -->
-  <header v-shell v-drag class="top" :class="{ toolbar: !titleBar }">
+  <header v-shell v-drag class="top ui-behind" :class="{ toolbar: !titleBar }">
     <div v-if="titleBar" class="band top"></div>
     <div class="row">
     <div class="band side"></div>
-    <div class="bar">
+    <div class="bar ui-behind">
     <template v-if="titleBar">
       <div class="space" :style="{ width: controls.left }"></div>
       <button
@@ -83,6 +83,8 @@ function switchLayout() {
 /* None under a kept menu bar, which is the window's top then (ui/MenuBar.vue). */
 .band.top {
   height: var(--top-band, var(--frame-width));
+  /* The header's own paint is under it. */
+  background: none;
 }
 
 .row {

@@ -1,6 +1,6 @@
 // The Background panel (docs/wallpapers.md): the scenes, a colour for each part of the one
 // chosen on one slider, the ready-made sets, whether the sun and moon follow the time, and
-// whether what can move does. At the side of a computer's new tab, a sheet from the foot on a phone. Everything shows on the
+// whether what can move does, and the scene behind the bars too, with its blur and tint. At the side of a computer's new tab, a sheet from the foot on a phone. Everything shows on the
 // page at once, and is kept when a slider is let go. It has no framework in it, so a Vue and a
 // Svelte shell open the same one.
 
@@ -72,12 +72,24 @@ export function openPanel(page, onclose) {
   moving.disabled = wantsStill();
   const movingName = el('span', {}, 'Movement');
   const movingRow = el('label', { class: 'ui-background-row' }, movingName, moving);
+  const behind = el('input', { type: 'checkbox', role: 'switch', class: 'switch' });
+  const behindRow = el('label', { class: 'ui-background-row' }, el('span', {}, page.sheet ? 'Show behind the bars too' : 'Show behind the tabs too'), behind);
+  const slider = (name) => el('input', { type: 'range', min: 0, max: 1, step: 0.01, 'aria-label': name });
+  const blur = slider('Blur');
+  const tint = slider('Tint');
+  const bothBack = button('Reset Blur and Tint', icons.undo, () => {
+    choice = { ...choice, blur: 0.5, tint: 0.5 };
+    keep();
+    blur.focus();
+  });
+  const barsRow = el('div', { class: 'ui-background-bars' },
+    el('div', {}, ...[blur, tint].map((s) => el('label', { class: 'ui-background-row' }, el('span', {}, s.getAttribute('aria-label')), s))), bothBack);
   const hueRow = el('div', { class: 'ui-background-line' }, hue, undo);
   const setsRow = el('div', { class: 'ui-background-line' }, looks, button('Shuffle', icons.shuffle, () => { round++; offer(); }));
   const shut = button('Close', icons.close, () => close());
   const box = el(page.sheet ? 'dialog' : 'section', { class: 'ui-background-panel', 'aria-label': 'Background' },
     el('div', { class: 'ui-background-head' }, el('h2', {}, 'Background'), shut),
-    thumbs, parts, hueRow, setsRow, followRow, timeRow, moonRow, movingRow);
+    thumbs, parts, hueRow, setsRow, followRow, timeRow, moonRow, movingRow, behindRow, barsRow);
 
   // offer asks Go for what the panel shows, for the choice as it is; only the last ask's
   // answer is drawn.
@@ -171,7 +183,11 @@ export function openPanel(page, onclose) {
       else b.append(icon(icons.none));
       return b;
     }));
-    for (const e of [parts, hueRow, setsRow]) e.hidden = !s;
+    for (const e of [parts, hueRow, setsRow, behindRow]) e.hidden = !s;
+    barsRow.hidden = !s || !choice.behind;
+    behind.checked = !!choice.behind;
+    behind.setAttribute('aria-checked', String(behind.checked));
+    drawBars();
     followRow.hidden = !s?.sky;
     movingRow.hidden = !s?.moves;
     moving.checked = !!choice.moving && !moving.disabled;
@@ -206,6 +222,16 @@ export function openPanel(page, onclose) {
     follow.checked = !choice.held;
     follow.setAttribute('aria-checked', String(follow.checked));
     drawHeld();
+  }
+
+  function drawBars() {
+    for (const [input, at] of [[blur, choice.blur], [tint, choice.tint]]) {
+      input.value = String(at);
+      input.style.setProperty('--at', String(at));
+      input.setAttribute('aria-valuetext', `${Math.round(at * 100)}%`);
+    }
+    // Its room is kept: the sliders would shrink under the pointer that first moves one.
+    bothBack.disabled = choice.blur === 0.5 && choice.tint === 0.5;
   }
 
   function drawHeld() {
@@ -246,6 +272,19 @@ export function openPanel(page, onclose) {
     choice = { ...choice, moving: moving.checked };
     keep();
   });
+  behind.addEventListener('change', () => {
+    choice = { ...choice, behind: behind.checked };
+    keep();
+    if (behind.checked) barsRow.scrollIntoView({ block: 'nearest' });
+  });
+  for (const [input, field] of [[blur, 'blur'], [tint, 'tint']]) {
+    input.addEventListener('input', () => {
+      choice = { ...choice, [field]: Number(input.value) };
+      drawBars();
+      page.try({ choice, show, draft: 'bars' });
+    });
+    input.addEventListener('change', keep);
+  }
   for (const [input, field, shows] of [[time, 'hour', ''], [moon, 'phase', 'phase']]) {
     input.addEventListener('input', () => {
       choice = { ...choice, [field]: Number(input.value) };
@@ -255,6 +294,9 @@ export function openPanel(page, onclose) {
     });
     input.addEventListener('change', keep);
   }
+
+  // Until the scenes are in, which rows there are isn't known.
+  for (const row of [parts, hueRow, setsRow, followRow, timeRow, moonRow, movingRow, behindRow, barsRow]) row.hidden = true;
 
   let closed = false;
   let pop = null;
@@ -280,8 +322,10 @@ export function openPanel(page, onclose) {
       e.preventDefault();
       close();
     });
-    // A tap outside the sheet lands on the dialog itself, above its box.
-    box.addEventListener('click', (e) => e.target === box && e.clientY < box.getBoundingClientRect().top && close());
+    // A tap outside the sheet lands on the dialog itself, over or under its box.
+    box.addEventListener('click', (e) => e.target === box && !inside(e.clientY, box.getBoundingClientRect()) && close());
+    // Over the bars at the foot, not on them: they show what Blur and Tint do.
+    box.style.marginBottom = `${Math.max(0, window.innerHeight - page.el.getBoundingClientRect().bottom)}px`;
     document.body.append(box);
     region.mark(box);
     box.showModal();
@@ -292,5 +336,7 @@ export function openPanel(page, onclose) {
   return close;
 }
 
+const inside = (y, r) => y >= r.top && y <= r.bottom;
+
 // plain is the pref with no framework's wrapping, and whole when there is none yet.
-const plain = (c) => JSON.parse(JSON.stringify({ scene: '', looks: {}, held: false, hour: 10, phase: 0.5, moving: false, ...c }));
+const plain = (c) => JSON.parse(JSON.stringify({ scene: '', looks: {}, held: false, hour: 10, phase: 0.5, moving: false, behind: false, blur: 0.5, tint: 0.5, ...c }));

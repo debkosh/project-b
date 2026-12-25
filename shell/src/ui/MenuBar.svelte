@@ -187,7 +187,7 @@
 {#if shown}
   <div
     bind:this={bar}
-    class="menu-bar"
+    class="menu-bar ui-behind"
     class:moment={!kept}
     style:height={!kept && cover ? `${cover}px` : null}
     use:shell

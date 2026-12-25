@@ -76,12 +76,12 @@
 </script>
 
 <section class="panes" class:full={hidden} style:--card-radius="{radius}px">
-  <div class="band top" use:drag></div>
+  <div class="band ui-behind top" use:drag></div>
   <div class="middle">
-    {#if hidden}<div class="band side"></div>{/if}
+    {#if hidden}<div class="band ui-behind side"></div>{/if}
     <div class="room" bind:this={row}>
     {#each placed.dividers as d, k (k)}
-      <div class="gap {d.dir}" style:left={d.style.left} style:top={d.style.top} style:width={d.style.width} style:height={d.style.height} use:shell role="separator" aria-orientation={d.dir === 'row' ? 'vertical' : 'horizontal'} aria-label="Resize" onpointerdown={(e) => grab(e, k)} onpointermove={move} onpointerup={release} onpointercancel={release}></div>
+      <div class="gap ui-behind {d.dir}" style:left={d.style.left} style:top={d.style.top} style:width={d.style.width} style:height={d.style.height} use:shell role="separator" aria-orientation={d.dir === 'row' ? 'vertical' : 'horizontal'} aria-label="Resize" onpointerdown={(e) => grab(e, k)} onpointermove={move} onpointerup={release} onpointercancel={release}></div>
     {/each}
     {#each cards as { tab: id, style } (id)}
       <div class="card" data-page={id} style:left={style.left} style:top={style.top} style:width={style.width} style:height={style.height} class:focused={cards.length > 1 && id === go.active}>
@@ -101,15 +101,15 @@
         <Prompt tab={id} />
         {#if id === go.active}<Leaving />{/if}
         {#if id === go.active}<FindBar bind:this={find} />{/if}
-        <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+        <span class="corner ui-behind tl"></span><span class="corner ui-behind tr"></span><span class="corner ui-behind bl"></span><span class="corner ui-behind br"></span>
         <span class="ring"></span>
         {#if cards.length > 1}<div use:splitHandle={id}></div>{/if}
       </div>
     {/each}
     </div>
-    <div class="band side"></div>
+    <div class="band ui-behind side"></div>
   </div>
-  <div class="band bottom"></div>
+  <div class="band ui-behind bottom"></div>
 </section>
 
 <style>
@@ -189,31 +189,32 @@
     position: absolute;
     width: var(--card-radius);
     height: var(--card-radius);
+    background: var(--g-frame);
     pointer-events: none;
   }
 
   .tl {
     top: 0;
     left: 0;
-    background: radial-gradient(circle at 100% 100%, transparent calc(var(--card-radius) - 0.5px), var(--g-frame) var(--card-radius));
+    mask: radial-gradient(circle at 100% 100%, transparent calc(var(--card-radius) - 0.5px), #000000 var(--card-radius));
   }
 
   .tr {
     top: 0;
     right: 0;
-    background: radial-gradient(circle at 0 100%, transparent calc(var(--card-radius) - 0.5px), var(--g-frame) var(--card-radius));
+    mask: radial-gradient(circle at 0 100%, transparent calc(var(--card-radius) - 0.5px), #000000 var(--card-radius));
   }
 
   .bl {
     bottom: 0;
     left: 0;
-    background: radial-gradient(circle at 100% 0, transparent calc(var(--card-radius) - 0.5px), var(--g-frame) var(--card-radius));
+    mask: radial-gradient(circle at 100% 0, transparent calc(var(--card-radius) - 0.5px), #000000 var(--card-radius));
   }
 
   .br {
     bottom: 0;
     right: 0;
-    background: radial-gradient(circle at 0 0, transparent calc(var(--card-radius) - 0.5px), var(--g-frame) var(--card-radius));
+    mask: radial-gradient(circle at 0 0, transparent calc(var(--card-radius) - 0.5px), #000000 var(--card-radius));
   }
 
   /* A hairline round the card, drawn outside the page, on the frame. */

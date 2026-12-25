@@ -696,7 +696,7 @@
 
 <div class="window" data-settling={settling || undefined} data-bars={shown ? 'shown' : 'hidden'} style:--head="{headHeight}px" style:--strip="{stripHeight}px" style:--foot="{app ? 0 : footHeight}px" style:--covered="{over && !away ? stripHeight + footHeight : 0}px">
   {#if clear && !full}
-    <div class="clear" use:shell use:drag style:height="{clear}px"></div>
+    <div class="clear ui-behind" use:shell use:drag style:height="{clear}px"></div>
   {/if}
   {#if app}
     {#if app.away && !full}<AppBar {tab} name={app.name} />{/if}
@@ -967,6 +967,20 @@
     display: flex;
     flex-direction: column;
     transition: transform var(--motion) var(--ease);
+  }
+
+  /* Where the window is from each bar, for the scene behind them (ui/background.css): the bars
+     slide, so it goes with them. */
+  .head {
+    --behind-at: left 0 top 0 / 100vw 100vh;
+  }
+
+  .strip {
+    --behind-at: left 0 bottom calc(-1 * var(--foot)) / 100vw 100vh;
+  }
+
+  .foot {
+    --behind-at: left 0 bottom 0 / 100vw 100vh;
   }
 
   /* Over the page, which has their room: each bar's margin takes its own height back, so

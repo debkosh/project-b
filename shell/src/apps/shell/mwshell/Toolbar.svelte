@@ -166,7 +166,7 @@
   const ring = 2 * Math.PI * 13;
 </script>
 
-<div class="toolbar" role="group" aria-label="Toolbar" class:top class:tabs class:editing={busy || (tabs && query)} class:easing bind:this={bar} use:shell use:drag use:swipeAway={{ ways, follow: false, reach: (way) => (way === 'sideways' ? ARM_SIDE : ARM_PULL), progress, armed, back: short, close, held: (on) => on && (editedAtPress = busy) }} style:transform={lift ? `translateY(${-(Math.min(lift, ARM_PULL) + Math.max(0, lift - ARM_PULL) / 3)}px)` : undefined}>
+<div class="toolbar ui-behind" role="group" aria-label="Toolbar" class:top class:tabs class:editing={busy || (tabs && query)} class:easing bind:this={bar} use:shell use:drag use:swipeAway={{ ways, follow: false, reach: (way) => (way === 'sideways' ? ARM_SIDE : ARM_PULL), progress, armed, back: short, close, held: (on) => on && (editedAtPress = busy) }} style:transform={lift ? `translateY(${-(Math.min(lift, ARM_PULL) + Math.max(0, lift - ARM_PULL) / 3)}px)` : undefined}>
   <div class="slide" class:sliding={side || switching} bind:clientWidth={slideWidth}>
   <div class="moving" class:armed={lit === 'sideways'} class:out={switching} style:transform={switching ? `translateX(${switching > 0 ? -100 : 100}%)` : side ? `translateX(${side}px)` : undefined}>
   {#if tabs}

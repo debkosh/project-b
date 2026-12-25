@@ -56,11 +56,11 @@ watchEffect(() => {
     <MenuBar :hidden="bare" />
     <TabStrip v-if="tabsOnTop" v-show="!bare" />
     <TopBar v-show="!bare" />
-    <div v-if="welcome" class="edge top"></div>
+    <div v-if="welcome" class="edge ui-behind top"></div>
     <div v-if="welcome" v-drag class="welcome-drag"></div>
     <AppBar v-if="state.webApp?.away && !pageFull" />
     <div class="body">
-      <div v-show="!whole" class="edge left"></div>
+      <div v-show="!whole" class="edge ui-behind left"></div>
       <Sidebar v-if="!tabsOnTop" v-show="!bare" />
       <!-- The bookmarks bar, when on, takes the top of the page's column, so the page is
            laid out under it and its region measured there. -->
@@ -68,9 +68,9 @@ watchEffect(() => {
         <BookmarkBar v-if="state.prefs.bookmarksBar" v-show="!bare" />
         <PageView />
       </div>
-      <div v-show="!whole" class="edge right"></div>
+      <div v-show="!whole" class="edge ui-behind right"></div>
     </div>
-    <div v-show="!whole" class="edge bottom"></div>
+    <div v-show="!whole" class="edge ui-behind bottom"></div>
     <FloatMenu />
     <PasswordOffer />
     <PageMenu :translate="askTranslate" />

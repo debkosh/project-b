@@ -105,7 +105,7 @@ const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":""
 
     // Another scene, and back: each keeps its own colours.
     await press('Aura');
-    check(named('a scene with no sky has no sun and moon switch'), await until(async () => !(await panel.getByRole('switch').isVisible())));
+    check(named('a scene with no sky has no sun and moon switch'), await until(async () => !(await panel.getByRole('switch', { name: 'Sun and moon follow the time' }).isVisible())));
     await press('Dunes');
     check(named('back on Dunes, its colours are as they were'), await until(() => saved().scene === 'dunes' && !!saved().looks?.dunes?.strong));
 

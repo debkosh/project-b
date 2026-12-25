@@ -37,7 +37,7 @@ watchEffect(() => setFrame(pageFull.value ? 0 : 4));
     <CrashBar v-show="!pageFull" />
     <UpdateBar v-show="!pageFull" />
     <div class="body">
-      <div v-show="!pageFull" class="edge side"></div>
+      <div v-show="!pageFull" class="edge ui-behind side"></div>
       <div v-page="state.active" class="page">
         <!-- A new tab loads nothing, so no page shows here: the new tab's sections, on the
              surface (docs/design-system.md, "No shell opens a new tab on a blank page"). -->
@@ -48,9 +48,9 @@ watchEffect(() => setFrame(pageFull.value ? 0 : 4));
         <InstallApp :tab="state.active" />
         <Leaving />
       </div>
-      <div v-show="!pageFull" class="edge side"></div>
+      <div v-show="!pageFull" class="edge ui-behind side"></div>
     </div>
-    <div v-show="!pageFull" class="edge foot"></div>
+    <div v-show="!pageFull" class="edge ui-behind foot"></div>
     <PageMenu />
     <!-- The saved logins Go offers at a page's field, under it. -->
     <PasswordOffer />

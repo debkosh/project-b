@@ -101,7 +101,7 @@ const hidden = computed(() => entries.value.slice(fits.value));
 </script>
 
 <template>
-  <div v-shell class="bookmark-bar" role="toolbar" aria-label="Bookmarks bar">
+  <div v-shell class="bookmark-bar ui-behind" role="toolbar" aria-label="Bookmarks bar">
     <div ref="row" class="chips">
       <button
         v-for="(e, i) in entries"
