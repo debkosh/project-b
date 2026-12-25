@@ -444,6 +444,13 @@ func (e *Engine) FireExtension(kind, extension, value string) {
 			}
 		}
 		e.extensions.listener.ExtensionsChanged()
+	case "id": // It is the store's extension with the id value from now on: some are known by their ids.
+		for i := range e.extensions.list {
+			if e.extensions.list[i].ID == extension {
+				e.extensions.list[i].ID = value
+			}
+		}
+		e.extensions.listener.ExtensionsChanged()
 	case "more": // It asks for the JSON list value, as chrome.permissions.request does.
 		e.Post(func() {
 			for _, x := range e.extensions.list {

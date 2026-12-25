@@ -119,6 +119,19 @@ const fire = (kind, value = '') => fetch(`${lib.base}/mock/extensions/fire`, { m
     await box.click();
     is('off, the row is as usual', await until(async () => !(await box.isChecked()) && !(await row.innerText()).includes("Doesn't fully")));
 
+    // 1Password starts, and can't reach its app on this computer: known by its id in the store. Last, as
+    // an id that changes is an extension gone and another come.
+    await fire('failed', '0');
+    await box.click();
+    await until(() => box.isChecked());
+    await fire('id', 'aeblfdkhhhdcdjpifhhbdiojplfjncoa');
+    is("one that needs its app says on its row that it doesn't fully work", await says("Doesn't fully work in Project B yet"));
+    if (!(await details.isVisible())) await row.click({ button: 'right' }).then(() => s.getByRole('menuitem', { name: 'Details' }).click());
+    is('and in its details why', await until(async () => (await details.innerText()).includes("Project B can't connect it to its app on this computer yet, so some of it won't work.")));
+    await pictures('needs-app');
+    await box.click();
+    is('and off, its row is as usual too', await until(async () => !(await box.isChecked()) && !(await row.innerText()).includes("Doesn't fully")), await row.innerText());
+
     is('no errors', w.errors.length === 0, w.errors.join(' | '));
     await w.page.close();
     await lib.stop();
