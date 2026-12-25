@@ -2243,8 +2243,12 @@ def split_checks():
             check(f"{shell}: at {w} by {h} each page is at its pane", placed([a, b, c, d]), (views(), panes()))
         check(f"{shell}: and no page lay over another on the way", not seen, seen)
         sizes = {v["tab"]: v["frame"] for v in views()}
-        inner = {t: json.loads(app.cmd("evaltab", t, "[innerWidth, innerHeight]")) for t in (a, b, c, d)}
-        check(f"{shell}: and each page has its own pane's size", all(abs(inner[t][0] - sizes[t][2]) <= 1.5 and abs(inner[t][1] - sizes[t][3]) <= 1.5 for t in inner), (inner, sizes))
+        # A page hears of its new size a few frames after its view has it: up to 41 ms in 200 resizes.
+        fits = lambda i: all(abs(i[t][0] - sizes[t][2]) <= 1.5 and abs(i[t][1] - sizes[t][3]) <= 1.5 for t in i)
+        end = time.time() + 5
+        while not fits(inner := {t: json.loads(app.cmd("evaltab", t, "[innerWidth, innerHeight]")) for t in (a, b, c, d)}) and time.time() < end:
+            time.sleep(0.05)
+        check(f"{shell}: and each page has its own pane's size", fits(inner), (inner, sizes))
 
         for t in (a, d):
             x, y, w, h = sizes[t]
