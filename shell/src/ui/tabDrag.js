@@ -9,6 +9,8 @@
 // with its tab in this window among the tabs, which unpins it. A tab let go among the pins is
 // pinned there.
 //
+// On a workspace's button a tab, a pin or a folder of pins goes to that workspace.
+//
 // Pointer events and not the browser's own drag, which would offer the tab to the page under
 // the pointer. And by hand: a drag library holds the pointer by the row pressed, which goes
 // when a rested tab opens and the list is drawn anew, and brings its own picture, marks and
@@ -17,11 +19,11 @@
 // It reads what the shells' markup has: a list is a [role=tablist], a tab's row [data-tab], a
 // split's [data-split] with its drawing .drawing, a group's header [data-group], a pin's
 // [data-pin], a folder of pins' [data-pin-folder], the row that says it is empty
-// [data-pin-empty], and a page's pane [data-page]. Its looks are .tab-hand, .tab-line, .tab-rest, .tab-veil and .tab-box in design.css.
+// [data-pin-empty], a workspace's button [data-workspace], and a page's pane [data-page]. Its looks are .tab-hand, .tab-line, .tab-rest, .tab-veil and .tab-box in design.css.
 
 import { onChange, send, state, tabLabel } from '@/sdk/shell.js';
 import { boxAt, splitBoxes } from '@/sdk/splitBoxes.js';
-import { closePinFolder, movePin, pinHolds, pinIndent, pinPlace, pinTab, unpin } from '@/sdk/pins.js';
+import { closePinFolder, movePin, pinHolds, pinIndent, pinPlace, pinTab, pinToWorkspace, unpin } from '@/sdk/pins.js';
 import { moveSplit, splitOf, splitTab, tabsOf } from '@/sdk/splits.js';
 import { pushEscape } from './escape.js';
 
@@ -184,6 +186,17 @@ export function tabDrag({ gap, along, group: noun, level, lifted, ended }) {
     return { ...found, line: { r, before }, index, next: others[index] || 0, say: on.pin ? 'Unpin here' : 'Move here' };
   }
 
+  // spaceAt is the workspace whose button the pointer is on, for one that what is in hand can
+  // go to: {to, ring, say}. A tab opens again there but where the two share their storage.
+  function spaceAt(x, y) {
+    const el = document.elementFromPoint(x, y)?.closest('[data-workspace]');
+    const to = el && state.workspaces.find((w) => w.id === el.dataset.workspace);
+    const mine = on.pin ? pinOf(on.pin) : tabOf(on.tab);
+    if (!to || !mine || mine.page || mine.workspace === to.id) return null;
+    const loads = !on.pin && !to.sharesWith?.includes(mine.workspace);
+    return { to: to.id, ring: el.getBoundingClientRect(), say: `${loads ? 'Reopen in' : 'Move to'} ${to.name}` };
+  }
+
   // open makes a tab active for the pointer to go on into its page, the keyboard staying the
   // shell's, for Escape.
   function open(id) {
@@ -215,6 +228,7 @@ export function tabDrag({ gap, along, group: noun, level, lifted, ended }) {
   function look() {
     const { x, y } = on;
     const outside = x < 0 || y < 0 || x > innerWidth || y > innerHeight;
+    const space = outside ? null : spaceAt(x, y);
     const list = outside ? null : listAt(x, y);
     const pages = on.split || on.pin || outside ? [] : pagesNow();
     const page = list ? null : pages.find(({ rect: r }) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
@@ -223,8 +237,8 @@ export function tabDrag({ gap, along, group: noun, level, lifted, ended }) {
 
     resting(list?.rest);
     drawBoxes(on.boxes ? pages : [], page, box);
-    drawLine(list);
-    on.say.textContent = box ? box.label : page?.say || list?.say || '';
+    drawLine(space || list);
+    on.say.textContent = box ? box.label : page?.say || space?.say || list?.say || '';
     at(on.hand, 0, 0);
     const { width, height } = on.hand.getBoundingClientRect();
     at(on.hand, Math.max(4, Math.min(x + 12, innerWidth - width - 4)), Math.max(4, Math.min(y + 12, innerHeight - height - 4)));
@@ -235,7 +249,7 @@ export function tabDrag({ gap, along, group: noun, level, lifted, ended }) {
       mine?.setAttribute('data-dragged', '');
       on.row = mine;
     }
-    return { outside, list, page, box };
+    return { outside, list, page, box, space };
   }
 
   function resting(what) {
@@ -369,12 +383,17 @@ export function tabDrag({ gap, along, group: noun, level, lifted, ended }) {
 
   // drop does what is there, and returns the tab that is then to be the active one, 0 where
   // Go says which.
-  function drop(d, { box, page, list, outside }) {
+  function drop(d, { box, page, list, outside, space }) {
     if (box) {
       splitTab(d.tab, page.id, box.side);
       return d.tab;
     }
-    if (list?.pins) {
+    if (space) {
+      if (d.pin) pinToWorkspace(d.pin, space.to);
+      else send({ t: 'tabToWorkspace', id: d.tab, workspace: space.to });
+      // The tab that takes over from the one gone is Go's to say.
+      if (d.was === d.tab) return 0;
+    } else if (list?.pins) {
       const { folder, before } = list.pins;
       if (d.pin) movePin(d.pin, folder, before);
       else pinTab(d.tab, folder, before);

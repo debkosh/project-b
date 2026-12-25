@@ -32,6 +32,12 @@ export function movePin(pin, folder, before = '') {
   send({ t: 'movePin', pin, folder, before });
 }
 
+// pinToWorkspace puts a pin, or a folder with what is in it, last in another workspace, its
+// open tabs with it.
+export function pinToWorkspace(pin, workspace) {
+  send({ t: 'movePin', pin, workspace });
+}
+
 // newPinFolder makes a folder round a pin, in its place, or last inside another folder.
 export function newPinFolder({ pin = '', folder = '' }) {
   send({ t: 'newPinFolder', pin, folder });
