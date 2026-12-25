@@ -141,7 +141,10 @@ The seams:
   the app ends once it has launched.
 - **What stays:** macOS still asks. Marking our windows as not for it to restore, the one setting
   Apple documents, didn't stop it, so we don't. And while the question is up, Quit in the app's
-  menu and a quit from outside the app do nothing until it is answered, as before.
+  menu and a quit from outside the app do nothing until it is answered, as before. Nor does the
+  window's red close button: two real clicks left the window and the question as they were, and
+  with no question one click closed the window (0.3.18 in a test Mac, 2026-12-25). Whether the
+  button works once the question is answered is not tested.
 - **Why it was missed:** every quit we test comes long after the launch, and macOS asks only when
   the last crash came within a few seconds of a start.
 - **Guard:** drive_first_app's quit part, on a packed app in a test Mac. It makes macOS ask, checks
