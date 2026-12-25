@@ -133,6 +133,18 @@ The seams:
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
 
+## Aurora's moon lay low on the left, unlit, 2026-12-26
+
+- **Seen:** by ux, in the pictures of the new backgrounds in dark: a dull grey disc low on the left,
+  where the other scenes have a bright moon. It never moved, and was there by day too.
+- **Cause:** a scene is given the time only if it has a sky, and sature took that for having a sun.
+  Aurora has a moon alone, so it was drawn with no time: the start of the moon's way, at new moon.
+- **Seam:** a library's answer that means less than its name.
+- **Fix:** sature 0.2.1: a sun or a moon is a sky.
+- **Why it was missed:** the scene's own tool draws it with a time, so it looked right there; the
+  grey disc was in the app's pictures, and was taken for the moon as drawn.
+- **Guard:** sature's TestAMoonAloneIsASky.
+
 ## Web Mobile's menu closed by the press that opened it, 2026-12-26
 
 - **Seen:** by drive_android's new_tab_background, on Android 16: on a new tab in web Mobile, ⋮
