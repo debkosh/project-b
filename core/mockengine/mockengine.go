@@ -81,6 +81,8 @@ type tab struct {
 	zoom    float64
 	// sound is what the tab plays, which a test sets with Fire's "sound".
 	sound engine.Sound
+	// awake is what keeps it from sleeping, which a test sets with Fire's "awake".
+	awake string
 	// workspace is the app's id for the workspace the tab is in, "" for the profile's own storage.
 	workspace string
 	// internal says it is one of ours, in our pages' context, and page is which of our
@@ -113,8 +115,12 @@ type Engine struct {
 	// unsaved is the tabs whose pages a test gave unsaved work: "yes", or "silent" for one
 	// that never answers. Main thread.
 	unsaved map[engine.TabID]string
-	first   string
-	erased  []Erase
+	// slept are the tabs SleepTab put to sleep, and memory what ReadMemory reads.
+	slept  []engine.TabID
+	asleep map[engine.TabID]bool // Those of them not shown since.
+	memory *engine.Memory
+	first  string
+	erased []Erase
 	// siteData is what each workspace's storage holds, by host, and what a quit would
 	// erase (sitedata.go).
 	siteData       map[string][]engine.SiteData
@@ -510,6 +516,49 @@ func (e *Engine) EraseWorkspace(workspace string, r engine.Erasure) {
 // Erased are the erases the app asked for, in order. Main thread.
 func (e *Engine) Erased() []Erase { return slices.Clone(e.erased) }
 
+// KeepsAwake is what a test said of the tab's page with Fire's "awake".
+func (e *Engine) KeepsAwake(id engine.TabID) []string {
+	if t := e.tabs[id]; t != nil {
+		return strings.Fields(t.awake)
+	}
+	return []string{"unknown"}
+}
+
+// SleepTab gives the page of a tab not shown back, as the real one does, until it shows again.
+func (e *Engine) SleepTab(id engine.TabID) bool {
+	t := e.tabs[id]
+	if t == nil || t.awake == "shown" || e.asleep[id] {
+		return false
+	}
+	if e.asleep == nil {
+		e.asleep = map[engine.TabID]bool{}
+	}
+	e.slept, e.asleep[id] = append(e.slept, id), true
+	return true
+}
+
+// Slept are the tabs put to sleep, in order. Main thread.
+func (e *Engine) Slept() []engine.TabID { return slices.Clone(e.slept) }
+
+// ReadMemory is what a test said with Fire's "memory", or a process for each tab with a page,
+// of sizes that differ, and the browser's own.
+func (e *Engine) ReadMemory() {
+	m := e.memory
+	if m == nil {
+		const mb = 1 << 20
+		m = &engine.Memory{Computer: 16 << 30, Processes: []engine.Process{
+			{Kind: engine.ProcessBrowser, Bytes: 180 * mb}, {Kind: engine.ProcessGraphics, Bytes: 240 * mb},
+			{Kind: engine.ProcessNetwork, Bytes: 40 * mb}, {Kind: engine.ProcessRenderer, Bytes: 90 * mb},
+		}}
+		for _, id := range slices.Sorted(maps.Keys(e.tabs)) {
+			if e.tabs[id].current != "" && !e.tabs[id].internal && !e.asleep[id] {
+				m.Processes = append(m.Processes, engine.Process{Kind: engine.ProcessRenderer, Bytes: (60 + 37*int64(id)) * mb, Tabs: []engine.TabID{id}, Pages: []engine.TabID{id}})
+			}
+		}
+	}
+	e.Post(func() { e.listener.MemoryRead(*m) })
+}
+
 // AskUnsaved: a page answers on a later turn, as the real one's process does.
 func (e *Engine) AskUnsaved(id engine.TabID) bool {
 	switch e.unsaved[id] {
@@ -694,6 +743,7 @@ func (e *Engine) SetWindowLayout(w engine.WindowID, l engine.WindowLayout) {
 	for _, v := range l.Tabs {
 		if e.tabs[v.Tab] != nil {
 			visible = append(visible, v.Tab)
+			delete(e.asleep, v.Tab)
 		}
 	}
 	// Our tabs it shows are its now, and no other window's.
@@ -1356,6 +1406,11 @@ func (e *Engine) Fire(w engine.WindowID, tab engine.TabID, kind, value string) {
 		case "sound": // "on" while the page plays, "" once it stops.
 			t.sound.Audible = value == "on"
 			e.listener.TabSound(shown, t.sound)
+		case "awake": // package sleep's words, a space between.
+			t.awake = value
+		case "memory": // What ReadMemory reads from now on, an engine.Memory as JSON.
+			e.memory = &engine.Memory{}
+			json.Unmarshal([]byte(value), e.memory)
 		case "favicon":
 			e.listener.FaviconChanged(shown, value)
 		case "manifest":

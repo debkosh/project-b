@@ -104,6 +104,7 @@ func (r *adapterRecorder) FaviconChanged(tab engine.TabID, dataURL string) {
 func (r *adapterRecorder) TabOpened(opener, tab engine.TabID, url, workspace string, foreground, newWindow, tapped bool) {
 	r.note(fmt.Sprint("opened ", url, " in ", workspace, " new window ", newWindow, " tapped ", tapped))
 }
+func (r *adapterRecorder) MemoryRead(m engine.Memory) { r.note(fmt.Sprintf("memory %+v", m)) }
 func (r *adapterRecorder) UnsavedAnswered(tab engine.TabID, on bool) {
 	r.note(fmt.Sprintf("unsaved %d %v", tab, on))
 }

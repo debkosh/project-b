@@ -49,6 +49,7 @@
 #include "project_b/engine/browser/forms.h"
 #include "project_b/engine/browser/go.h"
 #include "base/strings/string_split.h"
+#include "base/strings/string_util.h"
 #include "components/url_formatter/url_formatter.h"
 #include "project_b/engine/abi/pb_content_abi.h"
 #include "project_b/engine/browser/printing.h"
@@ -65,6 +66,7 @@
 #include "project_b/engine/android/passkeys_android.h"
 #else
 #include "project_b/engine/browser/passkeys.h"
+#include "project_b/engine/browser/tab_sleep.h"
 #endif
 #include "project_b/engine/browser/push.h"
 #include "project_b/engine/browser/secure_dns.h"
@@ -231,6 +233,25 @@ int CallAskUnsaved(int64_t tab) {
   CheckMainThread();
   return g_engine->AskUnsaved(tab) ? 1 : 0;
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+char* CallKeepsAwake(int64_t tab) {
+  CheckMainThread();
+  content::WebContents* contents = g_engine->WebTabContents(tab);
+  return strdup(contents ? base::JoinString(AwakeReasons(contents), " ").c_str() : "unknown");
+}
+
+int CallSleepTab(int64_t tab) {
+  CheckMainThread();
+  content::WebContents* contents = g_engine->WebTabContents(tab);
+  return contents && SleepTab(contents) ? 1 : 0;
+}
+
+void CallReadMemory() {
+  CheckMainThread();
+  ReadMemory();
+}
+#endif
 
 void CallRefuseQuit() {
   CheckMainThread();
@@ -905,6 +926,11 @@ const PBEngineCalls* Engine::Calls() {
       .close_tab = CallCloseTab,
       .ask_to_close_tab = CallAskToCloseTab,
       .ask_unsaved = CallAskUnsaved,
+#if !BUILDFLAG(IS_ANDROID)
+      .keeps_awake = CallKeepsAwake,
+      .sleep_tab = CallSleepTab,
+      .read_memory = CallReadMemory,
+#endif
       .refuse_quit = CallRefuseQuit,
       .load_url = CallLoadURL,
       .load_url_from_app = CallLoadURLFromApp,

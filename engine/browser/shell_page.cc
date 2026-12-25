@@ -65,6 +65,7 @@ constexpr App kApps[] = {
     {"history", PB_EVENT_PAGE_MESSAGE, true},
     {"bookmarks", PB_EVENT_PAGE_MESSAGE, true},
     {"downloads", PB_EVENT_PAGE_MESSAGE, true},
+    {"tasks", PB_EVENT_PAGE_MESSAGE, true},
     {"welcome", PB_EVENT_PAGE_MESSAGE, true},
     {"report", PB_EVENT_PAGE_MESSAGE, true},
     {"picker", PB_EVENT_PICKER_MESSAGE, false},

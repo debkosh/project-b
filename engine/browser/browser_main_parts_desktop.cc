@@ -14,11 +14,13 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/result_codes.h"
 #include "project_b/engine/browser/browser_context.h"
 #include "project_b/engine/browser/child_processes.h"
 #include "project_b/engine/browser/devtools.h"
 #include "project_b/engine/browser/driver.h"
 #include "project_b/engine/browser/engine.h"
+#include "project_b/engine/browser/tab_sleep.h"
 #include "project_b/engine/browser/go.h"
 #include "project_b/engine/browser/hooks.h"
 #include "project_b/engine/browser/hooks_gen.h"
@@ -75,6 +77,11 @@ base::FilePath ChromiumDataDir() {
 
 BrowserMainParts::BrowserMainParts() = default;
 BrowserMainParts::~BrowserMainParts() = default;
+
+int BrowserMainParts::PostCreateThreads() {
+  performance_manager_ = StartPerformanceManager();
+  return content::RESULT_CODE_NORMAL_EXIT;
+}
 
 int BrowserMainParts::PreMainMessageLoopRun() {
   const base::CommandLine* command_line =
@@ -152,6 +159,7 @@ void BrowserMainParts::PostMainMessageLoopRun() {
 #endif
   browser_context_.reset();
   pages_context_.reset();
+  performance_manager_.reset();
   screen_.reset();
 }
 

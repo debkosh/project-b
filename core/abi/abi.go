@@ -66,6 +66,7 @@ const (
 	TabSound          Event = 95
 	FrameStarting     Event = 96
 	UnsavedAnswered   Event = 97
+	MemoryRead        Event = 98
 )
 
 var names = map[Event]string{
@@ -105,6 +106,7 @@ var names = map[Event]string{
 	TabSound:               "engine.TabSound",
 	FrameStarting:          "engine.FrameStarting",
 	UnsavedAnswered:        "engine.UnsavedAnswered",
+	MemoryRead:             "engine.MemoryRead",
 }
 
 // linksAndImagesOnly is a phone's way: only a long press on a link or an image is the
@@ -202,6 +204,13 @@ func (e *Events) Dispatch(id Event, args []Value) (Value, bool) {
 		l.TabSound(engine.TabID(r.int()), engine.Sound{Audible: r.bool(), Muted: r.bool(), Floating: r.bool()})
 	case UnsavedAnswered:
 		l.UnsavedAnswered(engine.TabID(r.int()), r.bool())
+	case MemoryRead:
+		var m engine.Memory
+		if err := json.Unmarshal([]byte(r.str()), &m); err != nil {
+			timeline.Errorf("abi: the memory read: %v", err)
+			m = engine.Memory{}
+		}
+		l.MemoryRead(m)
 	case CloseRequested:
 		l.CloseRequested(engine.TabID(r.int()))
 	case ActivateRequested:
