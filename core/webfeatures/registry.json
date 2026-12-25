@@ -228,9 +228,9 @@
     "owner": "engine/common/main_delegate.cc:DisableChromeOnlyBlinkFeatures",
     "disable_blink_features": ["FileSystemAccessLocal"],
     "probe": [
-      {"name": "showOpenFilePicker", "expect": {"mac": "absent:TypeError", "linux": "absent:TypeError", "android": "absent:TypeError"}, "call": "showOpenFilePicker()"},
-      {"name": "showSaveFilePicker", "expect": {"mac": "absent:TypeError", "linux": "absent:TypeError", "android": "absent:TypeError"}, "call": "showSaveFilePicker()"},
-      {"name": "showDirectoryPicker", "expect": {"mac": "absent:TypeError", "linux": "absent:TypeError", "android": "absent:TypeError"}, "call": "showDirectoryPicker()"}
+      {"name": "showOpenFilePicker", "expect": {"mac": "absent:ReferenceError", "linux": "absent:ReferenceError", "android": "absent:ReferenceError"}, "call": "showOpenFilePicker()"},
+      {"name": "showSaveFilePicker", "expect": {"mac": "absent:ReferenceError", "linux": "absent:ReferenceError", "android": "absent:ReferenceError"}, "call": "showSaveFilePicker()"},
+      {"name": "showDirectoryPicker", "expect": {"mac": "absent:ReferenceError", "linux": "absent:ReferenceError", "android": "absent:ReferenceError"}, "call": "showDirectoryPicker()"}
     ],
     "test": ["probe:showOpenFilePicker", "probe:showSaveFilePicker", "probe:showDirectoryPicker"]
   },
