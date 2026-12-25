@@ -56,6 +56,16 @@ nothing, and the page waits until its own time limit, though the satellites coul
 Android 17 emulator, 2026-12-26; a phone with that turned off, or without Google's services, probably
 does the same, not tried. It is Chromium's and Android's way, and we add no fall back to the satellites.
 
+What the person sees: they allow the site, Android has allowed Project B, and still no place comes. No
+sheet of ours says why. The site says it couldn't find them, if it set a time limit; if not, it goes on
+waiting. A site that asks for high accuracy can still get a place, best with a view of the sky.
+
+What to switch on, on a phone with Google's services: Settings, Location, Location services, Location
+Accuracy, Improve Location Accuracy. On Android 11 and older it is under Advanced instead of Location
+services, and names differ by phone. It is Google's own service, and
+[Google collects from it](https://support.google.com/android/answer/15157297): with it on, the phone
+sends Google the signals around it from time to time. That is the phone's setting, not the browser's.
+
 **A page's time limit runs while the person is asked.** Chromium counts from the request, so a page
 with a short one may give up before an answer.
 
