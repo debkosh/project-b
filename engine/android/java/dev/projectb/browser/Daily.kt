@@ -272,12 +272,16 @@ class PageDialog(context: Context, palette: Palette, private val dialog: JSONObj
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        over = Over.of(this).also { it.opened(this) { card } }
+        over = Over.of(this).also { it.opened(this, Over.SHEETS, turn = { takeKeyboard() }) { card } }
         // It fades in, never grows, so its 48dp targets are 48dp from the first frame.
         alpha = 0f
         animate().alpha(1f).setDuration(Motion.ms(context)).setInterpolator(Motion.ease).start()
         wait?.start()
         send(JSONObject().put("t", "focusShell"))
+    }
+
+    // Its field's, once nothing lies over it.
+    private fun takeKeyboard() {
         first?.let { f ->
             f.post {
                 f.requestFocus()
@@ -364,7 +368,8 @@ class Confirm(context: Context, palette: Palette, title: String, line: String, y
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        over = Over.of(this).also { it.opened(this) { card } }
+        // In a sheet it is as far up as the sheet.
+        over = Over.of(this).also { it.opened(this, if (parent is Sheet) 0 else Over.ALL) { card } }
         // It fades in, never grows, so its 48dp targets are 48dp from the first frame.
         alpha = 0f
         animate().alpha(1f).setDuration(Motion.ms(context)).setInterpolator(Motion.ease).start()
