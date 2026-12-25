@@ -1897,7 +1897,8 @@ def closing_stays_in_a_workspace():
         go(BASE + "/a")
         asked("/a")
         served.clear()
-        in_workspace("Work", "/b")
+        # Not /b, which the field completes to a /both… visited before, asked for as it seems.
+        in_workspace("Work", "/b?work")
         served.clear()
         in_workspace("Main", "/c")
         press("Tabs")
