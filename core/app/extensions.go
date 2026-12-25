@@ -41,6 +41,10 @@ func startExtensions(a *App, e engine.Engine, cfg Config) {
 	api.SetLanguageOf(func(tab engine.TabID) string { return a.translator.languages[tab] })
 	api.KeepMenus(cfg.ProfileDir, e.Post)
 	m.OnChanged(api.DropMenus)
+	api.SetNotifier(a.System)
+	m.OnChanged(api.NotesChanged)
+	m.OnNotifying(api.NotifyingChanged)
+	a.onExtensionNote = api.NoteClicked
 	a.onStop = api.WriteMenus
 	a.menus.extensions = func(t tabs.Tab, cm engine.ContextMenu) []menuAction {
 		return extensionActions(api.MenuRows(t, cm))
@@ -245,6 +249,8 @@ func extensionsSettingsPart(a *App, m *extensions.Manager) settings.Part {
 				m.SetEnabled(c.ID, c.On)
 			case "extensionSetUserScripts":
 				m.SetUserScripts(c.ID, c.On)
+			case "extensionSetNotifications":
+				m.SetNotifications(c.ID, c.On)
 			case "extensionPin":
 				m.Pin(c.ID, c.On)
 			default:

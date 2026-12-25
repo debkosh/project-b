@@ -47,6 +47,15 @@ the submenu takes the menu's place, under a row that goes back. The items are ke
 the extension's button (`action`) or for a tab (`tab`) are taken and not shown, as neither has a menu
 an extension can add to, and each item needs an id, as Chrome asks of one with a service worker.
 
+`chrome.notifications` shows an extension's notifications on the system, under the extension's name,
+by Chrome's rules (`core/extensions/chromeapi/notifications.go`). macOS draws a title, a line under
+it, a text and buttons, so a list and a progress go in the words, the first two buttons show, and an
+icon or an image isn't drawn; Chrome names the extension nowhere on a Mac. The question before adding
+one that can says "Show notifications", and its details in Settings have a switch, on at first: off,
+what it showed goes, and it is told, as Chrome tells it. A press goes to the extension alone, also
+one that starts the app, which waits until the extension has loaded. macOS's own setting for the
+app's notifications comes before all of it.
+
 ## The layers
 
 Three layers, and each knows only the one below it.
@@ -57,7 +66,7 @@ Three layers, and each knows only the one below it.
    `webRequest`, `alarms`, `offscreen`, `permissions`, `i18n` and the rest of
    `extensions/browser/api`. Our embedder for it is `engine/extensions/`.
 2. **The APIs about the browser itself are answered in Go**: `tabs`, `windows`, `action`,
-   `commands` and `contextMenus`. Chrome implements these in `//chrome`, against its own `Browser` and tab strip,
+   `commands`, `contextMenus` and `notifications`. Chrome implements these in `//chrome`, against its own `Browser` and tab strip,
    which we don't have. Ours are in `core/extensions/chromeapi`, against Go's tabs and window.
 3. **The shell draws all extension UI from Go's state**: the toolbar buttons, the puzzle menu,
    the extension manager in settings, the install prompt. The one thing it doesn't draw is an
@@ -472,6 +481,9 @@ The extension checks are part of two of the existing groups, unless `WITHOUT=ext
   (`marks.json` in its folder).
 - `shell/e2e/extension-partly.cjs`, beside it: one whose background can't start, said once as it is
   added, and in Settings' row until a load where it starts.
+- `core/app/extension_notifications_test.go`: `chrome.notifications` up to what the system is given,
+  and a press back. `notification_checks` in `tools/drive_extensions.py` has the real engine's half;
+  what macOS draws is looked at by hand.
 - `tools/linux/headless.sh --extensions`: the same `tools/drive_extensions.py` on the Linux app,
   in the container. It needs a Linux app built with extensions, which none has been yet: on one
   without, it stops at the first install, as the store's page has no store API.

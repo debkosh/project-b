@@ -1,7 +1,7 @@
 //go:build extensions
 
 // Package chromeapi answers the chrome.* calls that are about the browser itself: tabs,
-// windows, action, commands, contextMenus and downloads. Chromium's extension runtime carries a call here with
+// windows, action, commands, contextMenus, notifications and downloads. Chromium's extension runtime carries a call here with
 // its name and its arguments as JSON, and this package answers from Go's own tabs and
 // windows, in the shapes Chrome's API documents. Everything shaped by Chrome's API is in
 // this package and nowhere else in core/.
@@ -67,6 +67,8 @@ type API struct {
 	languageOf func(engine.TabID) string
 	// menus are the extensions' items in a page's menu (contextmenus.go).
 	menus menus
+	// notes are the extensions' notifications (notifications.go).
+	notes notes
 
 	// What the extensions were last told about the tabs: each tab, the window it is in,
 	// and each window's active tab.

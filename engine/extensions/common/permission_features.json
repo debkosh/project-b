@@ -13,6 +13,10 @@
     "channel": "stable",
     "extension_types": ["extension"]
   },
+  "notifications": {
+    "channel": "stable",
+    "extension_types": ["extension"]
+  },
   "scripting": {
     "channel": "stable",
     "extension_types": ["extension"],

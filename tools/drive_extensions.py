@@ -1357,6 +1357,75 @@ def user_scripts_checks():
     app.close()
 
 
+def notification_checks():
+    """chrome.notifications: an extension's worker shows one, hears of nothing it refuses, and shows
+    none once the person turns that off in its details in Settings. What the system draws, and the
+    presses on it, are the person's to try: no driver sees the notification centre."""
+    folder = tempfile.mkdtemp(prefix="pb-notes-")
+    with open(os.path.join(folder, "manifest.json"), "w") as f:
+        json.dump({"manifest_version": 3, "name": "Notes", "version": "1.0", "permissions": ["notifications", "storage"], "background": {"service_worker": "background.js"},
+                   "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}]}, f)
+    with open(os.path.join(folder, "background.js"), "w") as f:
+        # As 1Password does, it listens at the top: an event that isn't there stops the worker.
+        f.write("""for (const event of ['onClicked', 'onButtonClicked', 'onClosed', 'onPermissionLevelChanged'])
+  chrome.notifications[event].addListener(async (...args) => {
+    const { heard = [] } = await chrome.storage.local.get('heard');
+    await chrome.storage.local.set({ heard: [...heard, [event, ...args]] });
+  });
+chrome.runtime.onMessage.addListener((m, from, answer) => {
+  const said = async (f) => { try { return await f(); } catch (e) { return 'refused: ' + e.message; } };
+  const n = chrome.notifications, basic = { type: 'basic', iconUrl: 'icon.png', title: 'Saved', message: 'One more' };
+  (async () => answer({
+    level: await said(() => n.getPermissionLevel()),
+    made: await said(() => n.create('a', { ...basic, buttons: [{ title: 'Open' }] })),
+    named: await said(() => n.create(basic)),
+    bare: await said(() => n.create('b', { type: 'basic', title: 'No icon', message: '' })),
+    updated: await said(() => n.update('a', { title: 'Saved twice' })),
+    all: Object.keys(await said(() => n.getAll())).length,
+    cleared: [await said(() => n.clear('a')), await said(() => n.clear('a'))],
+    heard: (await chrome.storage.local.get('heard')).heard || [],
+  }))();
+  return true;
+});
+""")
+    with open(os.path.join(folder, "content.js"), "w") as f:
+        f.write("chrome.runtime.sendMessage('go').then((r) => (document.documentElement.dataset.pbNotes = JSON.stringify(r)));\n")
+    app = App(new_profile())
+    open_extension_settings(app)
+    app.cmd("choose", folder)
+    settings_click(app, ".pbx-heading .text-button")
+    settings_wait(app, f"({INSTALLED}).includes('Notes')", 30)
+
+    def asked():
+        close_settings(app)
+        visit(app, PAGE + "plain")
+        app.wait("!!document.documentElement.dataset.pbNotes", 20, page=True)
+        return json.loads(app.js("document.documentElement.dataset.pbNotes", page=True))
+
+    def turn(on):
+        """Turns its notifications on or off, in its details."""
+        open_extension_settings(app)
+        switch = "document.querySelector('.pbx-details [aria-label=\"Show notifications from Notes\"]')"
+        if not settings(app, f"!!{switch}"):
+            settings(app, "[...document.querySelectorAll('.pbx-extension')].find(r=>r.getAttribute('aria-label')==='Notes').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));0")
+            settings_wait(app, "(e=>e&&(e.click(),1))([...document.querySelectorAll('[role=menu] [role=menuitem]')].find(e=>e.textContent.trim()==='Details'))", 10)
+        settings_wait(app, f"!!{switch}", 10)
+        settings(app, f"{switch}.click();0")
+        settings_wait(app, f"{switch}.getAttribute('aria-checked')==='{str(on).lower()}'", 10)
+
+    got = asked()
+    check("an extension that may notify shows a notification, and one with no id gets one", got["level"] == "granted" and got["made"] == "a" and len(got["named"]) > 10 and got["all"] == 2, got)
+    check("one without an icon is refused, as in Chrome", "required properties" in got["bare"], got["bare"])
+    check("it can change one it showed, and clear it once", got["updated"] is True and got["cleared"] == [True, False], got)
+    turn(False)
+    got = asked()
+    check("turned off in Settings, it shows none and is told so", got["level"] == "denied" and got["made"].startswith("refused") and ["onPermissionLevelChanged", "denied"] in got["heard"], got)
+    turn(True)
+    got = asked()
+    check("and on again it does", got["level"] == "granted" and got["made"] == "a", got)
+    app.close()
+
+
 def page_dialogs_checks():
     """alert, confirm, prompt and the question before a page is left, from an extension's popup and
     from its offscreen page, where nothing is shown and each is answered at once: alert returns,
@@ -1973,7 +2042,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, import_beside_a_question_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, clipboard_checks, own_module_checks, user_scripts_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, import_beside_a_question_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, clipboard_checks, own_module_checks, user_scripts_checks, notification_checks, page_dialogs_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         parts = [p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])]
         app = App(new_profile())
         official = app.cmd("official") == "1"

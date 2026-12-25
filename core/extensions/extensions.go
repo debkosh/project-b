@@ -23,6 +23,8 @@ type saved struct {
 	KeptOff map[string][]string `json:"keptOff,omitempty"`
 	// ToldMark is the store's mark on an extension whose question opened by itself, by its id.
 	ToldMark map[string]string `json:"toldMark,omitempty"`
+	// Silent is the extensions whose notifications the person turned off.
+	Silent []string `json:"silent,omitempty"`
 }
 
 // Button is one extension's toolbar button as a tab shows it.
@@ -55,6 +57,8 @@ type Row struct {
 	Can []Can `json:"can"`
 	// ScriptsOff is a script manager whose scripts the person hasn't allowed, which the row says.
 	ScriptsOff bool `json:"scriptsOff"`
+	// Notifications is "on" or "off" for one that asks to show them, and "" for any other.
+	Notifications string `json:"notifications"`
 }
 
 // scriptManagers are the extensions whose whole job is the person's scripts, by their ids in the
@@ -106,6 +110,8 @@ type Manager struct {
 	activeTab func() engine.TabID
 	onChanged []func()
 	onClicked func(id string, tab engine.TabID)
+	// onNotifying hears that the person turned an extension's notifications on or off.
+	onNotifying func(id string, on bool)
 
 	// queue is the extensions an import installs from the store, one at a time, the
 	// first being installed; each ends with done.
@@ -205,7 +211,7 @@ func (m *Manager) View() View {
 	// Lists go to the page as lists, never null.
 	rows := []Row{}
 	for _, e := range m.list {
-		rows = append(rows, Row{e, Words(slices.Concat(e.Permissions, e.Sites), false), scriptsOff(e)})
+		rows = append(rows, Row{e, Words(slices.Concat(e.Permissions, e.Sites), false), scriptsOff(e), m.notifications(e)})
 	}
 	return View{
 		Installed: rows,
@@ -235,6 +241,10 @@ func (m *Manager) HandleChanged() {
 	}
 	if kept := slices.DeleteFunc(slices.Clone(m.saved.Pinned), func(id string) bool { return !has(id) }); len(kept) != len(m.saved.Pinned) {
 		m.saved.Pinned = kept
+		m.save()
+	}
+	if kept := slices.DeleteFunc(slices.Clone(m.saved.Silent), func(id string) bool { return !has(id) }); len(kept) != len(m.saved.Silent) {
+		m.saved.Silent = kept
 		m.save()
 	}
 	for id := range m.saved.KeptOff {
@@ -296,6 +306,44 @@ func (m *Manager) SetEnabled(id string, on bool) {
 // SetUserScripts lets an extension run the scripts the person gives it, or no longer, as its switch
 // in Settings asks.
 func (m *Manager) SetUserScripts(id string, on bool) { m.eng.SetUserScripts(id, on) }
+
+// notifications is Row's: they are on from the start, as the question before adding one says it
+// can show them, and the switch in its details turns them off.
+func (m *Manager) notifications(e engine.Extension) string {
+	switch {
+	case !slices.Contains(e.Permissions, "notifications"):
+		return ""
+	case slices.Contains(m.saved.Silent, e.ID):
+		return "off"
+	}
+	return "on"
+}
+
+// Notifies says whether an extension may show notifications now.
+func (m *Manager) Notifies(id string) bool {
+	e, _ := m.Get(id)
+	return e.Enabled && m.notifications(e) == "on"
+}
+
+// OnNotifying has f hear of an extension whose notifications the person turned on or off.
+func (m *Manager) OnNotifying(f func(id string, on bool)) { m.onNotifying = f }
+
+// SetNotifications lets an extension show notifications, or no longer, as its switch in Settings
+// asks.
+func (m *Manager) SetNotifications(id string, on bool) {
+	e, _ := m.Get(id)
+	if is := m.notifications(e); is == "" || on == (is == "on") {
+		return
+	}
+	if on {
+		m.saved.Silent = slices.DeleteFunc(m.saved.Silent, func(s string) bool { return s == id })
+	} else {
+		m.saved.Silent = append(m.saved.Silent, id)
+	}
+	m.save()
+	m.changed()
+	m.onNotifying(id, on)
+}
 
 // Allow opens the question of an extension in Asking, from the Extensions menu.
 func (m *Manager) Allow(id string) {

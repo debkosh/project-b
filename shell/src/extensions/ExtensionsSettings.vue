@@ -138,10 +138,10 @@ function remove() {
               <dd>Part of it couldn't start. It probably needs something Project B doesn't have yet, so some or all of it won't work. An update may fix that.</dd>
             </template>
             <template v-if="e.userScripts">
-              <div class="pbx-scripts">
+              <div class="pbx-option pbx-scripts">
                 <dt>Allow user scripts</dt>
                 <dd :id="`pbx-scripts-${e.id}`">Let it run scripts you add to it. Nobody has checked them, and they can read and change the pages they run on. Reload open pages to see it work.</dd>
-                <dd class="pbx-scripts-switch"><input
+                <dd class="pbx-option-switch"><input
                   type="checkbox"
                   role="switch"
                   class="switch"
@@ -150,6 +150,22 @@ function remove() {
                   :checked="e.userScripts === 'on'"
                   :aria-checked="String(e.userScripts === 'on')"
                   @change="send({ t: 'extensionSetUserScripts', extension: e.id, on: $event.target.checked })"
+                /></dd>
+              </div>
+            </template>
+            <template v-if="e.notifications">
+              <div class="pbx-option">
+                <dt>Show notifications</dt>
+                <dd :id="`pbx-notes-${e.id}`">Each one shows the extension's name. If none appear, allow Project B's notifications in System Settings.</dd>
+                <dd class="pbx-option-switch"><input
+                  type="checkbox"
+                  role="switch"
+                  class="switch"
+                  :aria-label="`Show notifications from ${e.name}`"
+                  :aria-describedby="`pbx-notes-${e.id}`"
+                  :checked="e.notifications === 'on'"
+                  :aria-checked="String(e.notifications === 'on')"
+                  @change="send({ t: 'extensionSetNotifications', extension: e.id, on: $event.target.checked })"
                 /></dd>
               </div>
             </template>
@@ -287,8 +303,8 @@ function remove() {
   list-style: none;
 }
 
-/* The one thing here that a person can change: a setting's row, over the facts. */
-.pbx-details .pbx-scripts {
+/* What a person can change here: a setting's row each, over the facts. */
+.pbx-details .pbx-option {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: 1fr auto;
@@ -299,15 +315,15 @@ function remove() {
   border-bottom: 1px solid var(--line);
 }
 
-.pbx-details .pbx-scripts dt {
+.pbx-details .pbx-option dt {
   color: var(--text);
 }
 
-.pbx-details .pbx-scripts dd {
+.pbx-details .pbx-option dd {
   color: var(--muted);
 }
 
-.pbx-details .pbx-scripts .pbx-scripts-switch {
+.pbx-details .pbx-option .pbx-option-switch {
   grid-area: 1 / 2 / 3;
   display: flex;
 }

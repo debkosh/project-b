@@ -150,6 +150,9 @@ type App struct {
 	onBegun func()
 	// onStop is what the extensions still have to write as the app ends, nil with none.
 	onStop func()
+	// onExtensionNote takes a click on an extension's notification, and says whether it is one;
+	// nil with no extensions.
+	onExtensionNote func(id, action string) bool
 	// menuRead is what the menu last read of the front window's active tab.
 	menuRead menuRead
 	// siteData is what each workspace's storage held when the engine last counted it, by
@@ -557,6 +560,8 @@ func Start(e engine.Engine, cfg Config) *App {
 			a.Update.NoteClicked(action)
 		} else if origin, ok := strings.CutPrefix(id, silentNote); ok {
 			a.Settings.OpenSection(a.browserWindow(e, true), "sites/"+origin)
+		} else if a.onExtensionNote != nil && a.onExtensionNote(id, action) {
+			// The extension was told.
 		} else if action == "" {
 			a.notificationClicked(e, id)
 		}
