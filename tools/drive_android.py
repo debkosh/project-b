@@ -297,6 +297,34 @@ class Server(http.server.BaseHTTPRequestHandler):
             except OSError:
                 pass  # Its network went, or the app stopped.
             return
+        # A server that breaks: 1 MB of the file, then every connection closed with no answer,
+        # until BREAKS is cleared (download_gives_up_on_a_server).
+        if path.startswith("/breaks/"):
+            span = re.match(r"bytes=(\d+)-", self.headers.get("Range", ""))
+            at = int(span.group(1)) if span else 0
+            broken_from.append(at)
+            if BREAKS.is_set() and len(broken_from) > 1:
+                self.close_connection = True
+                return
+            part = RANGED[:4000000]
+            self.send_response(206 if span else 200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Disposition", 'attachment; filename="%s"' % path[8:])
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("ETag", '"breaks"')
+            if span:
+                self.send_header("Content-Range", "bytes %d-%d/%d" % (at, len(part) - 1, len(part)))
+            self.send_header("Content-Length", str(len(part) - at))
+            self.end_headers()
+            try:
+                self.wfile.write(part[at:at + 1000000] if BREAKS.is_set() else part[at:])
+            except OSError:
+                pass
+            if BREAKS.is_set():
+                # A reset, as a server that dies gives: an orderly end would be a short file.
+                self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                self.close_connection = True
+            return
         if path.startswith("/slow/"):
             chunk = b"x" * 250000
             self.send_response(200)
@@ -587,6 +615,9 @@ PAGES["/paint"] = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 # /ranged/'s file, no two parts of it alike, and where each request for it began.
 RANGED = b"".join(hashlib.sha256(b"%d" % n).digest() for n in range(40000000 // 32))
 ranged_from = []
+# The same for /breaks/, whose server breaks while BREAKS is set.
+broken_from = []
+BREAKS = threading.Event()
 # Set when /slowstream/'s pieces may come (stream_download).
 PIECES_GO = threading.Event()
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
@@ -6304,6 +6335,102 @@ def download_waits_for_its_network():
             use_shell("")
 
 
+def download_outlives_many_losses():
+    """One download loses its Wi-Fi seven times, with mobile data off, and each time waits and
+    goes on from where it got to, and arrives whole; the page beside it hears every loss
+    (docs/daily-driver.md, "Its network goes"). Chromium counts its tries over a download's
+    whole life, so the fifth loss was its end on every Android; and Android 10, asked as a
+    network goes, can still name it, which spent every try in seconds at any loss and left
+    pages believing they were online. The page is told over adb's reverse, which needs no
+    network. An emulator only, as download_waits_for_its_network."""
+    gone = lambda: "Active default network: none" in adb("shell", "dumpsys", "connectivity")
+    adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
+    name = "pb-losses-%d.bin" % int(time.time())
+    says = lambda: "%s | %s" % (notification_of(name), notification_sub(name))
+    told = lambda: [s.split("=")[1] for s in served if s.startswith("/said?online-change=")]
+    lasted, waited, went_on, heard = 0, [], [], []
+    try:
+        launch()
+        go(BASE + "/a")
+        see("page", label="to b")
+        ranged_from.clear()
+        go("http://10.0.2.2:%d/ranged/%s" % (PORT, name))
+        check("a download over Wi-Fi starts", until(lambda: (notification_of(name) or "").endswith(" of 40 MB"), 25) is not None, says())
+        served.clear()
+        go(BASE + "/online")
+        check("a page beside it hears it is online", asked("/said?online-load=true", 20), served[-4:])
+        adb("shell", "svc", "data", "disable")
+        time.sleep(3)
+        for loss in range(1, 8):
+            adb("shell", "svc", "wifi", "disable")
+            if until(gone, 20) is None:
+                check("loss %d: the phone has no network" % loss, False)
+                break
+            heard.append(until(lambda: told()[2 * loss - 2:] == ["false"], 5) is not None)
+            time.sleep(3)
+            waited.append(notification_sub(name) == "Waiting for Wi-Fi")
+            asks = len(ranged_from)
+            adb("shell", "svc", "wifi", "enable")
+            went_on.append(until(lambda: len(ranged_from) > asks, 40) is not None and ranged_from[-1] > 0)
+            if (notification_of(name) or "").startswith("Download failed"):
+                break
+            lasted = loss
+            # Some of the file comes between two losses.
+            time.sleep(3)
+        check("it outlives seven losses of its Wi-Fi", lasted == 7, "%d; %s" % (lasted, says()))
+        check("at each it waits for Wi-Fi", len(waited) == 7 and all(waited), waited)
+        check("and goes on from where it got to", len(went_on) == 7 and all(went_on) and ranged_from == sorted(ranged_from), "%s %s" % (went_on, ranged_from))
+        # Once each way: a page that is online is never told otherwise, as one with a service
+        # worker would answer from its cache alone.
+        check("the page hears it is offline at each, and online after, once each", len(heard) == 7 and all(heard) and told() == ["false", "true"] * 7, "%s %s" % (heard, told()))
+        check("the download arrives", until(lambda: (notification_of(name) or "").startswith("Downloaded"), 150) is not None, says())
+        got = adb("shell", "sha256sum", "/sdcard/Download/" + name).split()[:1]
+        check("whole", got == [hashlib.sha256(RANGED).hexdigest()], got)
+    finally:
+        for radio in ("data", "wifi"):
+            adb("shell", "svc", radio, "enable")
+        delete_shared(name)
+
+
+def download_gives_up_on_a_server():
+    """A server that breaks off and then closes every connection with no answer, the network
+    there all along, is asked four times more and no further: the download fails, and a network
+    that goes and comes back doesn't wake it. Once the server works, Retry goes on from where
+    it got to, and it arrives whole. An emulator only, as the part above."""
+    adb("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
+    name = "pb-breaks-%d.bin" % int(time.time())
+    try:
+        launch()
+        go(BASE + "/a")
+        see("page", label="to b")
+        broken_from.clear()
+        BREAKS.set()
+        go("http://10.0.2.2:%d/breaks/%s" % (PORT, name))
+        check("a download whose server breaks fails", until(lambda: (notification_of(name) or "").startswith("Download failed"), 60) is not None, "%s %s" % (notification_of(name), broken_from))
+        # Chromium's count reaches five as the fifth is due, and that one isn't made.
+        check("after four more tries", len(broken_from) == 5, broken_from)
+        asks = len(broken_from)
+        adb("shell", "svc", "wifi", "disable")
+        time.sleep(5)
+        adb("shell", "svc", "wifi", "enable")
+        time.sleep(20)
+        check("Wi-Fi going and coming back doesn't wake it", len(broken_from) == asks and (notification_of(name) or "").startswith("Download failed"), "%s %s" % (broken_from, notification_of(name)))
+        BREAKS.clear()
+        menu("Downloads")
+        retry = until(lambda: first(lambda: find("page", label=lambda t: (t or "").startswith("Retry")), lambda: find("page", text="Retry")), 20)
+        check("the Downloads page has Retry", retry is not None)
+        if retry is not None:
+            tap(middle(retry))
+        check("and it arrives", until(lambda: (notification_of(name) or "").startswith("Downloaded"), 60) is not None, notification_of(name))
+        check("from where it got to", len(broken_from) > asks and broken_from[-1] > 0, broken_from)
+        got = adb("shell", "sha256sum", "/sdcard/Download/" + name).split()[:1]
+        check("whole", got == [hashlib.sha256(RANGED[:4000000]).hexdigest()], got)
+    finally:
+        BREAKS.clear()
+        adb("shell", "svc", "wifi", "enable")
+        delete_shared(name)
+
+
 def local_network_asks():
     """A secure public page reaching this device asks first, as Chrome's local network access
     does (docs/local-network.md), in both Mobile shells, the web one and the native one. The
@@ -8395,7 +8522,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, message_over_question, closing_stays_in_a_workspace, page_camera, question_wait, question_redrawn, native_site_questions, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
