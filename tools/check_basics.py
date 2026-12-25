@@ -532,7 +532,13 @@ def a18(app):
     go(app, P + "/fs")
     d.page_click(app, "#b")
     time.sleep(2)
-    return title(app) == "full", f"requestFullscreen gave {title(app)!r}"
+    got = title(app)
+    # macOS can keep the empty full-screen Space of an app that ends in full screen in front,
+    # and every other window of the desktop is out of sight then.
+    app.js("(document.fullscreenElement && document.exitFullscreen(), 0)", page=True)
+    app.wait("!document.fullscreenElement", 5, page=True)
+    time.sleep(2)
+    return got == "full", f"requestFullscreen gave {got!r}"
 
 
 def a19(app):
