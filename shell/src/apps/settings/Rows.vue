@@ -118,6 +118,14 @@ const customError = computed(() => {
 });
 
 // How a download is named (docs/daily-driver.md, "Naming downloads").
+const sleepChoices = [
+  { value: '30', label: 'After 30 minutes' },
+  { value: '60', label: 'After 1 hour' },
+  { value: '120', label: 'After 2 hours' },
+  { value: '360', label: 'After 6 hours' },
+  { value: '0', label: 'Never' },
+];
+
 const namings = [
   { value: 'auto', label: 'Automatic' },
   { value: 'title', label: 'Title and file name' },
@@ -258,6 +266,13 @@ const layouts = [
 
   <Row v-else-if="part === 'start'" label="On start, open">
     <Segmented label="On start, open" :options="starts" :model-value="state.start" @update:model-value="send({ t: 'setStart', text: $event })" />
+  </Row>
+
+  <!-- docs/sleeping-tabs.md. -->
+  <Row v-else-if="part === 'sleepAfter'" label="Sleeping tabs" hint="A tab you haven't looked at for this long gives its memory back, and loads again when you open it" for="sleep-after" words="memory discard suspend unload ram">
+    <select id="sleep-after" :value="String(state.prefs.sleepAfter ?? 120)" @change="setPref('sleepAfter', $event.target.value)">
+      <option v-for="s in sleepChoices" :key="s.value" :value="s.value">{{ s.label }}</option>
+    </select>
   </Row>
 
   <Row v-else-if="part === 'searchEngine'" label="Search engine" for="search-engine">

@@ -1,5 +1,6 @@
 <script>
   import { tabLabel } from '@/sdk/svelte.svelte.js';
+  import { asleep } from '@/sdk/sleep.js';
   import { siteHost } from '@/ui/tint.js';
 
   // A tab's or a saved address's icon: its favicon, else its site's first letter on the
@@ -10,9 +11,9 @@
 </script>
 
 {#if tab.favicon}
-  <img src={tab.favicon} alt="" width={size} height={size} />
+  <img class:tab-asleep={asleep(tab)} src={tab.favicon} alt="" width={size} height={size} />
 {:else}
-  <span class="letter" style:width="{size}px" style:height="{size}px" style:font-size="{Math.round(size * 0.62)}px">{letter}</span>
+  <span class="letter" class:tab-asleep={asleep(tab)} style:width="{size}px" style:height="{size}px" style:font-size="{Math.round(size * 0.62)}px">{letter}</span>
 {/if}
 
 <style>

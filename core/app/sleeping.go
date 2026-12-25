@@ -198,7 +198,7 @@ func (s *sleepers) ask(w engine.WindowID, id engine.TabID) {
 	why := s.keeps(id)
 	for _, l := range losses {
 		if slices.Contains(why, l.why) && !slices.Contains(why, sleep.Shown) {
-			s.a.leavings.ask(leave{title: fmt.Sprintf("Put %s to sleep? %s", titleOf(t), l.what), stay: "Keep Awake", leave: "Put to Sleep",
+			s.a.leavings.ask(leave{title: fmt.Sprintf("Put %s to sleep?", titleOf(t)), line: l.what, stay: "Cancel", leave: "Put to sleep",
 				window: w, always: true, do: func() { s.sleep(id); s.a.tasks.soon() }})
 			return
 		}

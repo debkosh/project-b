@@ -3,6 +3,7 @@
 // Curve's Menu draws them.
 
 import { activeTab, openPin, pinFolderItems, pinItems, pinTab, send, state, unpin } from '@/sdk/svelte.svelte.js';
+import { sleeps, sleepTab } from '@/sdk/sleep.js';
 import { soundOf, toggleMute } from '@/sdk/sound.js';
 import { next } from '@/ui/hues.js';
 import { moveInSplit, takeOut } from '@/ui/splitActions.js';
@@ -18,6 +19,7 @@ export function tabMenu(tab) {
   if (pinned) items.push(...pinChoices(state.pins.find((p) => p.id === tab.pin)), { label: 'Unpin Tab', run: () => unpin(tab.pin), action: 'tab.pin' });
   else if (tab.url && !tab.page) items.push({ label: 'Pin Tab', run: () => pinTab(tab.id), action: 'tab.pin' });
   if (soundOf(tab)) items.push({ label: tab.muted ? 'Unmute Tab' : 'Mute Tab', run: () => toggleMute(tab), action: 'tab.mute' });
+  if (sleeps(state, tab)) items.push({ label: 'Put Tab to Sleep', run: () => sleepTab(tab) });
   if (tab.url) {
     items.push(
       g.isFavorite(tab)

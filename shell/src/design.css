@@ -32,6 +32,18 @@ body {
   }
 }
 
+/* A sleeping tab's icon, or its letter (docs/sleeping-tabs.md): grey. In dark its contrast is
+   halved, so that a dark icon still shows. */
+.tab-asleep {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+:root[data-dark] .tab-asleep {
+  filter: grayscale(1) contrast(0.5);
+  opacity: 0.8;
+}
+
 /* An icon alone: a flat 28px square with a 6px radius. */
 .icon-button {
   flex: none;
