@@ -56,6 +56,7 @@ class ShellPage : public content::WebContentsObserver,
   void DidFinishNavigation(content::NavigationHandle* handle) override;
   void PrimaryMainFrameRenderProcessGone(
       base::TerminationStatus status) override;
+  void DidGetUserInteraction(const blink::WebInputEvent& event) override;
 
   // Watches a load of the shell's page on Android until it commits: one whose renderer
   // never attaches (Android kills a sandboxed process that doesn't attach within ten

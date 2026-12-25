@@ -3495,3 +3495,21 @@ the item's partition list before and after the update.
   asks the page at once.
 - **Guard:** the shell contract's rule 2, which holds the shell's frames back while another tab is
   made active and while the active one closes, and drive_first_app's browsing part.
+
+## A press in the shell just after a tab closed lost the keyboard, 2026-12-25
+
+- **Seen:** on the Mac, twice in one run of drive_extensions on a busy Mac, right after the settings
+  tab had closed: Enter in the address field did nothing, and the Extensions button showed no menu.
+- **Cause:** Go gives the keyboard to the tab left as a tab closes. The engine holds that back until the
+  window shows the tab, and then gives it to the page. A press in the address field in between didn't
+  drop the tab that waited, so the page took the keyboard from the field. The moment is some
+  milliseconds long, and longer on a busy Mac.
+- **Seam:** who has the keyboard: the engine dropped the waiting tab for a press in a page and for the
+  shell's own request, and never heard of a press in the shell.
+- **Fix:** a press of the mouse in the shell drops the waiting tab (`Engine::ShellPressed`). A key
+  doesn't: a second Cmd+W comes to the shell in that moment too.
+- **Missed:** the checks of that moment only pressed keys, and the drivers that close a tab and then
+  press got there too late to meet it, all but once.
+- **Guard:** drive_first_app's press_after_close_checks holds the shell's layout for half a second and
+  presses the address field in that time. Before the fix the typing was lost in five runs of five.
+  A press after the tab was shown kept it each time.

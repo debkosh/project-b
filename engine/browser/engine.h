@@ -230,6 +230,8 @@ class Engine {
   void CloseWindow(int64_t window);
   void FocusTab(int64_t window, int64_t tab);
   void FocusShell(int64_t window);
+  // A press of the mouse in a window's shell page, which has the keyboard from then on.
+  void ShellPressed(int64_t window);
   void SendToShell(int64_t window, const char* json, size_t length);
 
   // A tab's page, or null for an id that isn't a tab's.

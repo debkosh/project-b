@@ -296,10 +296,10 @@ and the rest of it would go to the page (`tabs.Unasked`).
 show yet gives the window's shell the keyboard at once and remembers the tab; the layout
 that shows it gives it the tab. Keys in between go to the shell's page, whose
 `PreHandleKeyboardEvent` hands them to Go as a page's does, so a second Cmd+W closes the
-next tab. A press in a page, `FocusShell`, or another `FocusTab` for the window drops the
-tab it remembered. Letters typed in that frame or two land in the shell, not the next
-page; carrying them over is not worth an engine queue. The mock does the same
-(`FocusWaiting`).
+next tab. A press in a page, a press of the mouse in the shell, `FocusShell`, or another
+`FocusTab` for the window drops the tab it remembered. Letters typed in that frame or two
+land in the shell, not the next page; carrying them over is not worth an engine queue. The
+mock does the same (`FocusWaiting`).
 
 **Before, the shells decided it.** Each watched `state.active` and, once it had drawn the
 new tab, sent `focusTab`. Between Go's change and that message nothing had the keyboard:
