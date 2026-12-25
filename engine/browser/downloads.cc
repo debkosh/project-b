@@ -5,6 +5,8 @@
 #include <utility>
 
 #include "build/build_config.h"
+#include "base/logging.h"
+#include "base/strings/stringprintf.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
@@ -74,6 +76,25 @@ int32_t StateOf(const download::DownloadItem* item) {
       return PB_DOWNLOAD_PROGRESS;
   }
 }
+
+#if BUILDFLAG(IS_ANDROID)
+// TRIAL: what each interruption and each resuming looked like, in Android's log.
+void LogState(const download::DownloadItem* item) {
+  static std::map<uint32_t, std::string>* said = new std::map<uint32_t, std::string>();
+  const std::string now = base::StringPrintf(
+      "state=%d shown=%d reason=%s tries=%d wasted=%lld metered=%d paused=%d",
+      static_cast<int>(item->GetState()), StateOf(item),
+      download::DownloadInterruptReasonToString(item->GetLastReason()).c_str(),
+      item->GetAutoResumeCount(), static_cast<long long>(item->GetBytesWasted()),
+      item->AllowMetered(), item->IsPaused());
+  std::string& last = (*said)[item->GetId()];
+  if (last != now) {
+    last = now;
+    LOG(WARNING) << "download trial: " << item->GetId() << " " << now
+                 << " received=" << item->GetReceivedBytes();
+  }
+}
+#endif
 
 // Why a download failed, in Go's words (engine.Download.Reason): "connection" when its
 // connection failed or dropped, "server" when the server refused it, "disk" when there was
@@ -224,6 +245,9 @@ void Downloads::NetworkChanged(net::NetworkChangeNotifier::ConnectionType type) 
 #endif
 
 void Downloads::OnDownloadUpdated(download::DownloadItem* item) {
+#if BUILDFLAG(IS_ANDROID)
+  LogState(item);
+#endif
   Watch(item);
   // Go hands a finished file to the system itself (publish_file), once it knows the file
   // is one to keep: a stream's playlist is read instead.

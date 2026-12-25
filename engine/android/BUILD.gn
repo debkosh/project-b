@@ -350,6 +350,7 @@ android_library("java") {
     "//base:base_java",
     "//base:process_launcher_java",
     "//build/android:build_java",
+    "//components/download/network:network_java",
     "//components/embedder_support/android:content_view_java",
     "//components/embedder_support/android:web_contents_delegate_java",
     "//components/gcm_driver/android:gcm_driver_java",

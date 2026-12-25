@@ -9,7 +9,10 @@
 #include "base/android/jni_string.h"
 #include "base/functional/callback.h"
 #include "base/time/default_clock.h"
+#include "base/logging.h"
+#include "components/download/network/android/network_status_listener_android.h"
 #include "components/download/network/network_status_listener.h"
+#include "net/base/network_change_notifier.h"
 #include "components/download/public/common/android/auto_resumption_handler.h"
 #include "components/download/public/task/empty_task_scheduler.h"
 #include "components/download/public/task/task_manager_impl.h"
@@ -35,6 +38,32 @@ namespace {
 
 // Tells the resumer of the phone's networks what Networks.java is told. Chromium's own listener
 // asks Android as one goes, and Android 10 can name one already gone (docs/fragility.md).
+// TRIAL: Chromium's own two listeners, the downloads' and the pages', beside ours, in the log.
+class Beside : public download::NetworkStatusListener::Observer,
+               public net::NetworkChangeNotifier::ConnectionTypeObserver {
+ public:
+  Beside() {
+    theirs_.Start(this);
+    net::NetworkChangeNotifier::AddConnectionTypeObserver(this);
+  }
+  void OnNetworkStatusReady(net::NetworkChangeNotifier::ConnectionType type) override {
+    Say("chromium's ready", type);
+  }
+  void OnNetworkChanged(net::NetworkChangeNotifier::ConnectionType type) override {
+    Say("chromium's told", type);
+  }
+  void OnConnectionTypeChanged(net::NetworkChangeNotifier::ConnectionType type) override {
+    Say("the page's told", type);
+  }
+  static void Say(const char* who, net::NetworkChangeNotifier::ConnectionType type) {
+    LOG(WARNING) << "download trial: " << who << " "
+                 << net::NetworkChangeNotifier::ConnectionTypeToString(type);
+  }
+
+ private:
+  download::NetworkStatusListenerAndroid theirs_;
+};
+
 class NetworkListener;
 NetworkListener* g_network_listener = nullptr;
 
@@ -46,6 +75,9 @@ class NetworkListener : public download::NetworkStatusListener {
   void Start(download::NetworkStatusListener::Observer* observer) override {
     observer_ = observer;
     g_network_listener = this;
+    static Beside* beside = new Beside();
+    (void)beside;
+    Beside::Say("ours ready", GetConnectionType());
   }
   void Stop() override {
     observer_ = nullptr;
@@ -58,6 +90,7 @@ class NetworkListener : public download::NetworkStatusListener {
         Java_Networks_type(AttachCurrentThread()));
   }
   void Changed(net::NetworkChangeNotifier::ConnectionType type) {
+    Beside::Say("ours told", type);
     if (Downloads* downloads = Downloads::Get()) {
       downloads->NetworkChanged(type);
     }
