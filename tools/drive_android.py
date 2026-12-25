@@ -4120,15 +4120,22 @@ def talkback(on):
 TALKBACK_PREFS = "/data/user_de/0/com.google.android.marvin.talkback/shared_prefs/com.google.android.marvin.talkback_preferences.xml"
 
 
-def talkback_says(do, wait=8):
-    """What TalkBack says from do() on, for wait seconds, from its own log. Nothing reads the
-    screen meanwhile, as uiautomator suspends every accessibility service. The whole log is read:
-    the tag has a colon of its own ("talkback: SpeechControllerImpl"), so logcat can't pick it."""
+def talkback_says(do, wait=8, words=None):
+    """What TalkBack says from do() on, for wait seconds, from its own log, or, given words it is
+    to say, until it has said them, up to 25 seconds: Android 16's emulator takes four seconds for
+    a site's name. Nothing reads the screen meanwhile, as uiautomator suspends every
+    accessibility service. The whole log is read: the tag has a colon of its own ("talkback:
+    SpeechControllerImpl"), so logcat can't pick it."""
+    def said():
+        # Android 16's writes text="…", utteranceId=…; the older one text "…" with spans ….
+        return re.findall(r'Speaking fragment text[ =]"?(.+?)"?(?: with spans| with speech|, |$)', adb("logcat", "-d", "-v", "raw"), re.M)
     adb("logcat", "-c")
     do()
-    time.sleep(wait)
-    # Android 16's writes text="…", utteranceId=…; the older one text "…" with spans ….
-    return re.findall(r'Speaking fragment text[ =]"?(.+?)"?(?: with spans| with speech|, |$)', adb("logcat", "-d", "-v", "raw"), re.M)
+    if words is None:
+        time.sleep(wait)
+    else:
+        until(lambda: words in " ".join(said()), 25)
+    return said()
 
 
 def finger_rests(at):
@@ -4212,7 +4219,7 @@ def talkback_questions():
                 at = middle(see("page", text=kind))
                 talkback(True)
                 time.sleep(8)
-                heard = talkback_says(lambda: tap(at))
+                heard = talkback_says(lambda: tap(at), words=words)
                 shot("talkback-%s-%s" % (kind, shell))
                 # A prompt's words may come with its field, which is named by them.
                 site = any(" says" in t for t in heard) or (kind == "prompt" and shell == "mwshell")
@@ -4252,7 +4259,7 @@ def talkback_questions():
             at = group_with_unsaved_work("/later")
             talkback(True)
             time.sleep(8)
-            heard = talkback_says(lambda: tap(at))
+            heard = talkback_says(lambda: tap(at), words="may not be saved")
             shot("talkback-leave-group-" + shell)
             check("%s: the question before a group with unsaved work closes is heard as it opens" % name, any("Close 2 tabs?" in t for t in heard) and any("may not be saved" in t for t in heard), str(heard))
             # The page asks for something under it meanwhile, with a field: neither TalkBack nor
@@ -4260,7 +4267,7 @@ def talkback_questions():
             heard = talkback_says(lambda: PAGES.update({"/now": "ask"}), 6)
             shot("talkback-under-question-" + shell)
             check("%s: a page's prompt that opens under it isn't heard, and brings no keyboard" % name, not any("Name?" in t for t in heard) and not keyboard_shown(), str(heard))
-            heard = talkback_says(lambda: key(4), 6)
+            heard = talkback_says(lambda: key(4), words="Name?")
             shot("talkback-next-in-turn-" + shell)
             check("%s: once that is answered the prompt is heard" % name, any("Name?" in t for t in heard), str(heard))
             # Web's field takes the keyboard at a tap, after such a wait.
