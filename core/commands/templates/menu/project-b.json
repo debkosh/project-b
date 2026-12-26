@@ -327,6 +327,9 @@
           "items": [
             {
               "action": "dev.viewSource"
+            },
+            {
+              "action": "dev.tools"
             }
           ]
         },

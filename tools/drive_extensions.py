@@ -1520,6 +1520,57 @@ window.pbWorker=JSON.stringify([await ask('/plain'),await ask('{here}site-worker
     server.shutdown()
 
 
+def tools_address_checks():
+    """An extension doesn't get the developer tools at their own address (docs/devtools.md), by a
+    tab or a window it opens there, by sending its tab there, or in a frame of its page. The Mac
+    only, as they are."""
+    if sys.platform != "darwin":
+        return
+    folder = tempfile.mkdtemp(prefix="pb-tools-")
+    with open(os.path.join(folder, "manifest.json"), "w") as f:
+        json.dump({"manifest_version": 3, "name": "Tools", "version": "1.0", "permissions": ["tabs"], "background": {"service_worker": "background.js"}}, f)
+    with open(os.path.join(folder, "background.js"), "w") as f:
+        f.write("chrome.runtime.onInstalled.addListener(() => chrome.tabs.create({ url: 'page.html' }));\n")
+    with open(os.path.join(folder, "page.html"), "w") as f:
+        f.write(f"<!doctype html><title>Tools</title><p>Tools<iframe src='{drive_first_app.TOOLS}'></iframe><script src=page.js></script>")
+    with open(os.path.join(folder, "page.js"), "w") as f:
+        f.write(f"""const url = '{drive_first_app.TOOLS}';
+const said = async (what) => {{ try {{ await what(); return 'done'; }} catch (e) {{ return String(e.message || e); }} }};
+(async () => {{
+  const own = await chrome.tabs.create({{ url: 'about:blank', active: false }});
+  document.documentElement.dataset.pbTools = JSON.stringify({{ tab: await said(() => chrome.tabs.create({{ url, active: false }})),
+    window: await said(() => chrome.windows.create({{ url, focused: false }})), update: await said(() => chrome.tabs.update(own.id, {{ url }})) }});
+}})();
+""")
+    profile = new_profile()
+    app = App(profile, ["--remote-debugging-port=0"])
+    port = open(os.path.join(profile, "DevToolsActivePort")).read().split()[0]
+    open_extension_settings(app)
+    app.cmd("choose", folder)
+    settings_click(app, ".pbx-heading .text-button")
+    asked, deadline = None, time.time() + 40
+    while not asked and time.time() < deadline:
+        for t in json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list")):
+            if t["url"].startswith("chrome-extension:") and t["url"].endswith("/page.html"):
+                page = drive_first_app.ws_open(t["webSocketDebuggerUrl"])[0]
+                asked = drive_first_app.cdp(page, 1, "Runtime.evaluate", {"expression": "document.documentElement.dataset.pbTools", "returnByValue": True})["result"]["result"].get("value")
+                page.close()
+        time.sleep(0.2)
+    check("an extension asks for the developer tools' address each way", bool(asked), asked)
+    print("note the extension heard:", asked, flush=True)
+    seen, deadline = [], time.time() + 3
+    while not seen and time.time() < deadline:
+        seen = drive_first_app.tools_seen(port)
+        time.sleep(0.2)
+    there = [(t["type"], t["url"]) for t in json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list"))]
+    print("note open after it:", there, "not asked:", sorted(set(drive_first_app.TOOLS_SKIPPED)), flush=True)
+    check("and gets them in no tab, window or frame", bool(asked) and not seen, seen)
+    # It opened a window of its own, so the app quits as it does at a logout.
+    app.proc.terminate()
+    check("and the app quits cleanly", app.proc.wait(timeout=30) == 0, app.proc.returncode)
+    App.running.remove(app)
+
+
 def page_dialogs_checks():
     """alert, confirm, prompt and the question before a page is left, from an extension's popup and
     from its offscreen page, where nothing is shown and each is answered at once: alert returns,
@@ -2136,7 +2187,7 @@ if __name__ == "__main__":
     MOCK_STORE = store_switches(STORE) + UNSIGNED
     try:
         # One part by name, such as "fonts_ninja", or all of them.
-        parts = [extension_checks, import_checks, import_beside_a_question_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, clipboard_checks, own_module_checks, user_scripts_checks, notification_checks, page_dialogs_checks, local_server_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
+        parts = [extension_checks, import_checks, import_beside_a_question_checks, workspace_checks, sites_checks, navigation_checks, menu_checks, press_checks, more_checks, clipboard_checks, own_module_checks, user_scripts_checks, notification_checks, page_dialogs_checks, local_server_checks, tools_address_checks, internal_checks, every_function_checks, extension_quit_checks, update_checks, mark_checks, signature_checks, flag_off_checks, fonts_ninja_checks, web_store_checks]
         parts = [p for p in parts if sys.argv[1:] in ([], [p.__name__.removesuffix("_checks")])]
         app = App(new_profile())
         official = app.cmd("official") == "1"

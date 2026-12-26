@@ -101,6 +101,12 @@ func (a *App) registerActions(e engine.Engine) {
 		return u != "" && !strings.HasPrefix(u, "view-source:")
 	}
 
+	// Chromium's own, in a window of its own that the engine draws, for sites alone: a page of
+	// ours can do more than a site, and isn't for looking into (docs/devtools.md).
+	tools := add("dev.tools", "Developer Tools", func() { e.OpenDevTools(a.Tabs.ActiveID()) })
+	tools.Enabled = func() bool { t := a.Tabs.Active(); return t.URL != "" && t.Page == "" }
+	tools.Absent = func() bool { return a.Commands.Platform() != commands.Mac }
+
 	// F6 moves between the shell and the active tab's page, whichever had the keyboard.
 	nextPane := func() {
 		if a.keyIn == engine.SurfaceShell {

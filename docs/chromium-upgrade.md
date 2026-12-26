@@ -102,6 +102,12 @@ The README's architecture diagram names the major too ("Chromium 158 content"): 
 writes it with the version, and `tools/test.sh mock` fails when the two differ, after 0.3.11
 shipped with the README still saying 155.
 
+### The developer tools window
+
+`engine/browser/devtools_window.cc` answers the messages the packed screens send, after
+content_shell's `content/shell/browser/shell_devtools_bindings.cc`. Read that file's changes
+between the two versions, and run `tools/drive_first_app.py devtools`.
+
 ### Resources
 
 Chromium leaves packing its resources to each embedder and keeps no list of what content and

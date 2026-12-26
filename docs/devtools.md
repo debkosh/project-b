@@ -1,11 +1,40 @@
-# DevTools remote debugging
+# Developer tools and remote debugging
 
 The app opens Chrome's DevTools endpoint the way Chrome does, at the Chromium in `CHROMIUM_VERSION`, so tools built for
 Chrome drive it unchanged: Google's ChromeDriver, Puppeteer, anything speaking CDP. We
 invent nothing here; where we differ from Chrome it is said below, with the reason.
 `tools/drive_chromedriver.py` proves it with the ChromeDriver of that version, which
-`tools/fetch-test-tools.sh` fetches. What a window of developer tools would take is in
-[research/devtools.md](research/devtools.md).
+`tools/fetch-test-tools.sh` fetches. The rest of
+what developer tools could be here is in [research/devtools.md](research/devtools.md).
+
+## The window
+
+View › Developer › Developer Tools, Option+Cmd+I, opens Chromium's own tools for the tab in
+front, in a window of theirs, on the Mac. The owner, 2026-12-26: "Lets keep things most simple and
+decoupled for now but we need devtools..." So there is a window and nothing more: no docking.
+
+- **Go** has the action, `dev.tools`, and no shell knows of it. It is grey, and its key does
+  nothing, on our own pages. A site can't take the key.
+- **The engine** opens the window (`engine/browser/devtools_window.cc`, `devtools_window_mac.mm`).
+  The screens are the ones packed with the app, at `devtools://devtools/`, in our own pages'
+  context: a tab, an extension's page included, finds nothing at that address, and only the packed
+  screens are given the connection. They reach the tab inside the app. No port is opened.
+- **One window a tab.** Asked for again, it comes forward. It stays with the tab from page to page
+  and goes with it; Cmd+W and its close button close it alone. In a split it is for the active half.
+- **Colours:** Chromium's plain ones, light or dark as the app is. The screens ask for the
+  browser's at `devtools://theme/colors.css` and draw no theme until something answers.
+- **A tab with them open** doesn't go to sleep (`tab_sleep.cc`).
+- **Closing:** as a window lets go of its tab, content asks what each page is, which looks in the
+  list of windows. So a window leaves the list before it is destroyed; the first build crashed at
+  quit for want of that.
+
+Not built: saving a file from them, their settings after the app quits, their zoom, docking,
+Linux and the phone.
+
+The messages follow content_shell's `shell_devtools_bindings.cc`, which each Chromium bump
+compares ([chromium-upgrade.md](chromium-upgrade.md)). `tools/drive_first_app.py devtools` checks
+the window in the real app, and that no page, typed address or other app's link gets the tools at their
+address; `tools/drive_extensions.py tools_address` checks an extension.
 
 ## Switches
 
@@ -31,7 +60,7 @@ doesn't refuse it either, below).
 - **Tabs** are what Chrome's tabs are: a `tab` target over a `page` target.
 - **The shell** is no tab (`ShouldReportAsTabTarget` false) and its type is `other`,
   so ChromeDriver, which drives `page` targets, never picks it. It is otherwise an
-  ordinary target: listed, and attachable like any frame. Chrome treats the frame of
+  ordinary target: listed, and attachable like any frame. A developer tools window is the same. Chrome treats the frame of
   its own WebUI browser the same way, under the type `browser_ui`.
 - **New targets**: `Target.createTarget` and `/json/new` open a tab the way a link with
   `target=_blank` does: the adapter makes it, Go hears of it before its first navigation

@@ -50,6 +50,11 @@ std::string Press(Window* window, double x, double y);
 std::string DragRegion(Window* window);
 // Presses and lets go of the key, at the window's focused view.
 void SendKey(Window* window, const Key& key);
+#if BUILDFLAG(IS_MAC)
+// The same at the developer tools window in front (devtools_window.h), and its close button.
+void SendToolsKey(const Key& key);
+void PressToolsClose();
+#endif
 // Which view of the window the OS sends keys to: shell, page, popup, or what it is.
 std::string Focused(Window* window);
 // The window's views as the OS holds them, for finding why one doesn't show: each one's

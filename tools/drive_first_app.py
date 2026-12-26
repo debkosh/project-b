@@ -295,6 +295,28 @@ class Pages(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if self.path.startswith("/tools"):
+            # Pages for the developer tools (devtools_checks): two with words of their own, and
+            # one for each way a page could try the tools' own address.
+            if self.path == "/tools-redirect":
+                self.send_response(302)
+                self.send_header("Location", TOOLS)
+                self.end_headers()
+                return
+            body = {
+                "/tools-one": "<!doctype html><title>One</title><p>Words of one",
+                "/tools-two": "<!doctype html><title>Two</title><p>Words of two",
+                "/tools-link": f'<!doctype html><title>Link</title><a id=link href="{TOOLS}" style="display:block;padding:12px">Link</a>'
+                               f'<a id=blank href="{TOOLS}" target=_blank style="display:block;padding:12px">In a new tab</a>',
+                "/tools-script": f'<!doctype html><title>Script</title><p>Script<script>setTimeout(() => {{ document.title = "went"; location.href = "{TOOLS}" }}, 300)</script>',
+                "/tools-frame": f'<!doctype html><title>Frame</title><p>Frame<iframe src="{TOOLS}"></iframe><iframe src="/tools-redirect"></iframe>',
+            }.get(self.path, "").encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path == "/leave-redirect":
             # Links to other sites' ninth way: a same-site link the server sends elsewhere.
             self.send_response(302)
@@ -5630,6 +5652,165 @@ def view_source_checks():
     app.close()
 
 
+# The developer tools' own address (docs/devtools.md).
+TOOLS = "devtools://devtools/bundled/devtools_app.html"
+
+
+# The pages tools_seen could not ask: what it was, its address and why.
+TOOLS_SKIPPED = []
+
+
+def tools_seen(port):
+    """Every page or frame that has the developer tools' screens or their connection to the app,
+    asked in the page itself: its address, and all the words it shows, its shadow trees' too. One
+    at their address that can't be asked, or a frame that loaded there, counts as one."""
+    ask = """(() => { let s = ''; const f = (n) => { if (n.nodeType === 3) s += n.data + ' '; if (n.shadowRoot) f(n.shadowRoot); n.childNodes.forEach(f); };
+if (typeof DevToolsHost === 'undefined' && document.body?.id !== '-blink-dev-tools') return null; f(document.body); return s })()"""
+    seen = []
+    for t in json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list")):
+        # A worker has no page, and content answers for a tab that never loaded anything late or never.
+        if t["type"] not in ("page", "iframe", "webview", "other"):
+            continue
+        at_theirs = t["url"].startswith("devtools:")
+        try:
+            page = ws_open(t["webSocketDebuggerUrl"])[0]
+            page.settimeout(3)
+            said = cdp(page, 1, "Runtime.evaluate", {"expression": ask, "returnByValue": True})
+            frames = [cdp(page, 2, "Page.getFrameTree").get("result", {}).get("frameTree", {})] if t["type"] == "page" else []
+            page.close()
+        except (OSError, ConnectionError) as e:
+            TOOLS_SKIPPED.append((t["type"], t["url"], type(e).__name__))
+            if at_theirs and any(x["id"] == t["id"] for x in json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list"))):
+                seen.append((t["url"], "it gave no answer"))
+            continue
+        while frames:
+            f = frames.pop()
+            frames += f.get("childFrames", [])
+            if f.get("frame", {}).get("parentId") and f["frame"]["url"].startswith("devtools:") and not f["frame"].get("unreachableUrl"):
+                seen.append((f["frame"]["url"], "a frame loaded there"))
+        if (words := said.get("result", {}).get("result", {}).get("value")) is not None:
+            seen.append((t["url"], words))
+    return seen
+
+
+def devtools_checks():
+    """Developer Tools opens Chromium's own for the tab, in a window of theirs (docs/devtools.md):
+    one window for each tab, showing that tab's page. Its Cmd+W and its close button close it
+    alone, closing the tab closes it, and the app ends cleanly with two of them open: the first
+    build crashed there. The Mac only."""
+    if sys.platform != "darwin":
+        return
+    profile = tempfile.mkdtemp(prefix="pb-profile-")
+    app = App(profile, ["--remote-debugging-port=0"])
+    send = lambda msg: app.js(f"(chrome.send('shell',[{json.dumps(json.dumps(msg))}]),1)")
+    port = open(os.path.join(profile, "DevToolsActivePort")).read().split()[0]
+    last = []
+
+    def tools(want, timeout=20):
+        """Whether the open tools come to show these pages, one each, by each page's own words."""
+        deadline = time.time() + timeout
+        while True:
+            last[:] = sorted(" and ".join(w for w in ("one", "two") if f"Words of {w}" in words) or "neither" for _, words in tools_seen(port))
+            if last == want or time.time() > deadline:
+                return last == want
+            time.sleep(0.1)
+
+    first = open_in(app, "", PAGES + "tools-one")
+    send({"t": "run", "text": "dev.tools"})
+    check("Developer Tools opens a window that shows the page", tools(["one"]), last)
+    send({"t": "run", "text": "dev.tools"})
+    time.sleep(0.5)
+    check("asked again, it is the same window", tools(["one"]), last)
+    app.cmd("toolskey", "cmd+w")
+    check("Cmd+W in it closes it", tools([]), last)
+    check("and leaves the tab", first in [t["id"] for t in tabs_of(app)["tabs"]])
+    send({"t": "run", "text": "dev.tools"})
+    check("it opens again", tools(["one"]), last)
+    app.cmd("toolsclose")
+    check("and its close button closes it", tools([]) and first in [t["id"] for t in tabs_of(app)["tabs"]], last)
+    send({"t": "run", "text": "dev.tools"})
+    tools(["one"])
+    second = open_in(app, "", PAGES + "tools-two")
+    send({"t": "run", "text": "dev.tools"})
+    check("another tab has a window of its own", tools(["one", "two"]), last)
+    send({"t": "closeTab", "id": second})
+    check("closing a tab closes its own alone", tools(["one"]), last)
+    open_in(app, "", PAGES + "tools-two")
+    send({"t": "run", "text": "dev.tools"})
+    check("two are open as the app ends", tools(["one", "two"]), last)
+    app.close()
+
+
+def devtools_address_checks():
+    """Nothing but the app's own window gets the developer tools at their address: not a page's
+    link, script, redirect or frame, not the address typed, a tab opened at it, or another app's
+    link. An extension is tried in tools/drive_extensions.py."""
+    if sys.platform != "darwin":
+        return
+    profile = tempfile.mkdtemp(prefix="pb-profile-")
+    app = App(profile, ["--remote-debugging-port=0"])
+    port = open(os.path.join(profile, "DevToolsActivePort")).read().split()[0]
+    send = lambda msg: app.js(f"(chrome.send('shell',[{json.dumps(json.dumps(msg))}]),1)")
+
+    def nothing(words):
+        """Looks for two seconds: what a page starts comes a little later."""
+        del TOOLS_SKIPPED[:]
+        seen, deadline = [], time.time() + 2
+        while not seen and time.time() < deadline:
+            seen = tools_seen(port)
+            time.sleep(0.2)
+        there = [(t["type"], t["url"]) for t in json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list"))]
+        print("note open after it:", there, "not asked:", sorted(set(TOOLS_SKIPPED)), flush=True)
+        check(f"{words} doesn't get the developer tools", not seen, seen)
+
+    # The same look finds the real ones, so finding none means something.
+    open_in(app, "", PAGES + "tools-one")
+    send({"t": "run", "text": "dev.tools"})
+    deadline = time.time() + 20
+    while not (real := tools_seen(port)) and time.time() < deadline:
+        time.sleep(0.1)
+    check("the app's own window has them", len(real) == 1 and real[0][0].startswith(TOOLS), [u for u, _ in real])
+    app.cmd("toolsclose")
+    while tools_seen(port) and time.time() < deadline:
+        time.sleep(0.1)
+
+    visit(app, PAGES + "tools-link")
+    page_click(app, "#link")
+    nothing("a press on a page's link to them")
+    visit(app, PAGES + "tools-link")
+    page_click(app, "#blank")
+    nothing("a press on a link that opens them in a new tab")
+    visit(app, PAGES + "tools-script")
+    app.wait("document.title==='went'", page=True)
+    nothing("a page's script going there")
+    visit(app, PAGES + "tools-one")
+    app.js(f"(window.open('{TOOLS}'),1)", page=True, tapped=True)
+    nothing("window.open")
+    Pages.seen.clear()
+    visit(app, PAGES + "tools-frame")
+    deadline = time.time() + 10
+    while "127.0.0.1/tools-redirect" not in Pages.seen and time.time() < deadline:
+        time.sleep(0.05)
+    check("a page with them in a frame has asked for both frames", "127.0.0.1/tools-redirect" in Pages.seen, Pages.seen)
+    nothing("a frame, or one the server redirects there,")
+    send({"t": "navigate", "text": PAGES + "tools-redirect"})
+    nothing("a server's redirect")
+    send({"t": "navigate", "text": TOOLS})
+    nothing("their address typed")
+    app.cmd("opentab", "", TOOLS)
+    nothing("a tab opened at their address")
+    # How another app's link comes: a copy started on this profile hands it over.
+    handed = lambda: [e for e in json.loads(app.cmd("timeline"))["result"]["entries"] if "handed over 1 URLs" in e.get("text", "")]
+    before = len(handed())
+    subprocess.run([BIN, f"--user-data-dir={profile}", TOOLS], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+    deadline = time.time() + 10
+    while len(handed()) == before and time.time() < deadline:
+        time.sleep(0.1)
+    check("another app's link to them reaches the app", len(handed()) == before + 1)
+    nothing("another app's link")
+    app.close()
+
+
 def web_server_kinds_checks():
     """Each kind of web server in tools/server_kinds.py shows as a person should see it: its
     page, or our error page with the right title, never an unexplained failure. Each opens in
@@ -6477,12 +6658,12 @@ def holds_hit(app, x, y, timeout=5):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "splits": [split_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks, leaving_checks, leave_behind_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "duplicate": [duplicate_checks], "location": [location_checks], "pressafterclose": [press_after_close_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
+    parts = {"version": [version_checks], "filling": [filling_checks], "fillingext": [filling_extensions_checks], "fillingshells": [filling_shells_checks], "driver": [driver_checks], "browsing": [browsing_checks], "crashes": [crash_report_checks, failed_load_checks], "actions": [action_checks], "settings": [settings_checks], "timeline": [timeline_checks], "cookies": [cookie_checks], "visible": [visible_tabs_checks], "splits": [split_checks], "windows": [window_checks], "empty": [last_tab_checks], "leave": [leave_checks, leaving_checks, leave_behind_checks], "popups": [popup_checks], "strip": [tab_strip_checks], "sharing": [workspace_sharing_checks], "arc": [arc_welcome_checks, arc_folder_checks, arc_export_checks], "arcexport": [arc_export_checks], "pins": [pin_checks], "arcfolders": [arc_folder_checks], "move": [move_checks], "bounds": [bounds_checks], "profiles": [profile_checks], "copies": [copies_checks], "picker": [picker_checks], "relaunch": [relaunch_checks], "workspaces": [workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks], "sitedata": [site_data_checks], "quiterase": [quit_erasure_checks], "shells": [shell_checks], "arshell": [arshell_checks], "webapis": [web_api_checks], "signals": [browser_signal_checks], "proxy": [proxy_checks], "http3": [http3_checks], "certs": [certificate_checks], "clientcert": [client_cert_checks], "passkeys": [passkey_checks], "sparks": [sparks_checks], "quit": [quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks], "internal": [internal_checks], "links": [links_checks], "viewsource": [view_source_checks], "devtools": [devtools_checks, devtools_address_checks], "duplicate": [duplicate_checks], "location": [location_checks], "pressafterclose": [press_after_close_checks], "applink": [app_link_checks], "outside": [outside_link_checks], "serverkinds": [web_server_kinds_checks], "securedns": [secure_dns_checks], "again": [download_again_checks], "videodl": [video_download_checks], "streams": [stream_checks], "codecs": [codec_checks], "sound": [sound_checks]}
     # Each name given is a part, run in the order given; none runs them all. A name that
     # isn't a part ends the run before it starts: two names once read as one unknown name
     # and quietly ran every part on the shared desktop (2026-11-26).
     unknown = [a for a in sys.argv[1:] if a not in parts]
     if unknown:
         sys.exit("no part named %s; the parts are: %s" % (", ".join(unknown), " ".join(sorted(parts))))
-    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, split_checks, window_checks, last_tab_checks, leave_checks, leave_behind_checks, leaving_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, duplicate_checks, location_checks, press_after_close_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks]
+    every = [version_checks, driver_checks, timeline_checks, browsing_checks, crash_report_checks, failed_load_checks, action_checks, settings_checks, filling_checks, filling_extensions_checks, internal_checks, visible_tabs_checks, split_checks, window_checks, last_tab_checks, leave_checks, leave_behind_checks, leaving_checks, popup_checks, tab_strip_checks, pin_checks, move_checks, bounds_checks, profile_checks, copies_checks, picker_checks, relaunch_checks, cookie_checks, workspace_checks, workspace_menu_checks, workspace_delete_checks, workspace_sharing_checks, arc_welcome_checks, arc_folder_checks, arc_export_checks, site_data_checks, quit_erasure_checks, shell_checks, arshell_checks, browser_signal_checks, proxy_checks, http3_checks, client_cert_checks, secure_dns_checks, download_again_checks, video_download_checks, stream_checks, codec_checks, sound_checks, web_api_checks, passkey_checks, sparks_checks, links_checks, view_source_checks, devtools_checks, devtools_address_checks, duplicate_checks, location_checks, press_after_close_checks, app_link_checks, outside_link_checks, web_server_kinds_checks, quit_checks, quit_at_message_checks, quit_keeps_a_sign_in_checks, quit_at_question_checks]
     run_parts([c for a in sys.argv[1:] for c in parts[a]] if sys.argv[1:] else every)

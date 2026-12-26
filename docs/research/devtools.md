@@ -1,6 +1,7 @@
 # Developer tools: how they would work, 2026-12-26
 
-No code yet. The owner: "ask a session to first explain to me how devtools would work.. would we use
+The window (step 1) was built on 2026-12-26: [devtools.md](../devtools.md). The rest is as it was
+written before it. The owner: "ask a session to first explain to me how devtools would work.. would we use
 chromiums devtools or there is some simple way to get started".
 
 **Short answer:** Chromium's own, and the Mac app already carries them. What is missing is a window.

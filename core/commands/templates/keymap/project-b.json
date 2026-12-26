@@ -537,6 +537,26 @@
         }
       ]
     },
+    "dev.tools": {
+      "mac": [
+        {
+          "keys": "Option+Cmd+I",
+          "reserve": "always"
+        }
+      ],
+      "windows": [
+        {
+          "keys": "Ctrl+Shift+I",
+          "reserve": "always"
+        }
+      ],
+      "linux": [
+        {
+          "keys": "Ctrl+Shift+I",
+          "reserve": "always"
+        }
+      ]
+    },
     "dev.viewSource": {
       "mac": [
         {

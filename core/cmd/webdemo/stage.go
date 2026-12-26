@@ -64,6 +64,10 @@ func (d *demoEngine) Find(tab engine.TabID, request int, text string, forward, n
 	d.Engine.Find(tab, request, text, forward, next)
 }
 
+func (d *demoEngine) OpenDevTools(tab engine.TabID) {
+	d.say("developer tools: none here")
+	d.Engine.OpenDevTools(tab)
+}
 func (d *demoEngine) Print(tab engine.TabID) { d.say("print: no printer here"); d.Engine.Print(tab) }
 
 func (d *demoEngine) CreateWindow(w, near engine.WindowID, p engine.Page, l engine.WindowLayout) {

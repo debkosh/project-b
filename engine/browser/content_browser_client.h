@@ -102,6 +102,10 @@ class ContentBrowserClient : public ContentBrowserClientHooks {
                                      content::ChildProcessId child_process_id) override;
   std::unique_ptr<content::DevToolsManagerDelegate>
   CreateDevToolsManagerDelegate() override;
+  // The developer tools' packed screens load as our pages do, from a source in our pages'
+  // context (devtools_window.cc).
+  void GetAdditionalWebUISchemes(
+      std::vector<std::string>* additional_schemes) override;
   // A page's passkey request goes to Go as a dialog with steps (docs/passkeys.md). A
   // phone's never reach content's own authenticator, so this is the Mac's.
   content::WebAuthenticationDelegate* GetWebAuthenticationDelegate() override;

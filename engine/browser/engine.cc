@@ -39,6 +39,7 @@
 #include "third_party/blink/public/mojom/frame/find_in_page.mojom.h"
 #include "project_b/engine/browser/choose_path.h"
 #include "project_b/engine/browser/desktop_site.h"
+#include "project_b/engine/browser/devtools_window.h"
 #include "project_b/engine/browser/dialogs.h"
 #include "project_b/engine/browser/downloads.h"
 #include "project_b/engine/browser/exit_reason.h"
@@ -425,6 +426,15 @@ void CallPrint(int64_t tab) {
   if (PageTab* page = g_engine->tab(tab)) {
     printing::Print(page->contents());
   }
+}
+
+void CallOpenDevTools(int64_t tab) {
+  CheckMainThread();
+#if BUILDFLAG(IS_MAC)
+  if (content::WebContents* contents = g_engine->WebTabContents(tab)) {
+    OpenDevToolsWindow(contents);
+  }
+#endif
 }
 
 void CallSetPageScript(int32_t world, const char* source) {
@@ -976,6 +986,7 @@ const PBEngineCalls* Engine::Calls() {
       .find = CallFind,
       .stop_finding = CallStopFinding,
       .print = CallPrint,
+      .open_devtools = CallOpenDevTools,
       .capture_thumbnail = CallCaptureThumbnail,
       .exit_page_full_screen = CallExitPageFullScreen,
       .click_notification = CallClickNotification,
@@ -1084,6 +1095,9 @@ void Engine::SetTheme(int theme) {
   // Every page hears it as an update of the web's native theme, and asks again
   // (ContentBrowserClient::WebPreferencesNeedUpdateForColorRelatedStateChanges).
   ui::NativeTheme::GetInstanceForWeb()->NotifyOnNativeThemeUpdated();
+#if BUILDFLAG(IS_MAC)
+  SetDevToolsTheme(theme);
+#endif
 }
 
 Engine::AppWindow* Engine::window(int64_t id) const {
@@ -1759,6 +1773,11 @@ int64_t Engine::DuplicateTab(int64_t tab) {
 }
 
 content::WebContents* Engine::FocusedContents() const {
+#if BUILDFLAG(IS_MAC)
+  if (content::WebContents* screens = FocusedDevTools()) {
+    return screens;
+  }
+#endif
   for (const auto& [id, w] : windows_) {
     std::vector<content::WebContents*> pages;
     if (w->shell) {

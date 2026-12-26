@@ -70,6 +70,7 @@ static inline void call_show_download(const PBEngineCalls* c, int64_t id, const 
 static inline void call_find(const PBEngineCalls* c, int64_t tab, int32_t request, const char* text, int forward, int find_next) { c->find(tab, request, text, forward, find_next); }
 static inline void call_stop_finding(const PBEngineCalls* c, int64_t tab) { c->stop_finding(tab); }
 static inline void call_print(const PBEngineCalls* c, int64_t tab) { c->print(tab); }
+static inline void call_open_devtools(const PBEngineCalls* c, int64_t tab) { c->open_devtools(tab); }
 static inline void call_set_page_script(const PBEngineCalls* c, int32_t world, const char* source) { c->set_page_script(world, source); }
 static inline int call_page_send(const PBEngineCalls* c, int32_t world, int64_t tab, const char* frame, const char* document, const char* kind, const char* json) {
 	return c->page_send(world, tab, frame, document, kind, json);
@@ -395,6 +396,9 @@ func (e *nativeEngine) Find(tab engine.TabID, request int, text string, forward,
 
 func (e *nativeEngine) StopFinding(tab engine.TabID) { C.call_stop_finding(e.calls, C.int64_t(tab)) }
 func (e *nativeEngine) Print(tab engine.TabID)       { C.call_print(e.calls, C.int64_t(tab)) }
+func (e *nativeEngine) OpenDevTools(tab engine.TabID) {
+	C.call_open_devtools(e.calls, C.int64_t(tab))
+}
 
 func (e *nativeEngine) SetPageScript(world int, source string) {
 	s := C.CString(source)

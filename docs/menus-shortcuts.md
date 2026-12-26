@@ -362,7 +362,7 @@ there. Choosing it is the user's, in Keyboard settings; the shell doesn't choose
 - **View**: Tabs on Side, Tabs on Top (checked); Shell, the list `shells` (checked); Stop, Cmd+.; Reload This Page, Cmd+R;
   Force Reload This Page, Shift+Cmd+R; Full Screen, Ctrl+Cmd+F, `always` (checked); Actual
   Size, Cmd+0; Zoom In, Cmd+= and Shift+Cmd+=; Zoom Out, Cmd+-; Developer: View Source,
-  Option+Cmd+U; Keyboard (hidden): Focus Next Pane, F6 (locked) and Option+Cmd+Down;
+  Option+Cmd+U, and Developer Tools, Option+Cmd+I, `always`, on the Mac; Keyboard (hidden): Focus Next Pane, F6 (locked) and Option+Cmd+Down;
   Focus Previous Pane, Shift+F6 (locked) and Option+Cmd+Up; Terminal (hidden), the
   terminal shell's own: Split right, Cmd+D; Split down, Shift+Cmd+D; Focus pane left,
   right, above and below, Ctrl+Cmd and the arrow; Move divider left, right, up and down,
@@ -377,7 +377,7 @@ there. Choosing it is the user's, in Keyboard settings; the shell doesn't choose
   list.
 
 Later, each with its feature: Reopen Closed Tab, Open File, Save Page, Email
-Link, the find bar, Mute Tab, Search Tabs, Move Tab, Developer Tools, Home, Show
+Link, the find bar, Mute Tab, Search Tabs, Move Tab, Home, Show
 Full History, a Help menu.
 
 Counted from Chrome's source, Chrome has 194 actions: 58 need only Go and the shell, 49 a

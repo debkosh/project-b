@@ -77,6 +77,7 @@
 #include "project_b/engine/browser/passkeys.h"
 #endif
 #include "content/public/browser/login_delegate.h"
+#include "content/public/common/url_constants.h"
 #include "net/base/auth.h"
 #include "net/http/http_response_headers.h"
 #include "project_b/engine/browser/dialogs.h"
@@ -183,6 +184,11 @@ base::FilePath ContentBrowserClient::GetChildProcessPath(
 std::unique_ptr<content::DevToolsManagerDelegate>
 ContentBrowserClient::CreateDevToolsManagerDelegate() {
   return std::make_unique<DevToolsManagerDelegate>();
+}
+
+void ContentBrowserClient::GetAdditionalWebUISchemes(
+    std::vector<std::string>* additional_schemes) {
+  additional_schemes->push_back(content::kChromeDevToolsScheme);
 }
 #endif
 

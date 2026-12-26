@@ -175,6 +175,50 @@ void SendNSKey(NSWindow* window,
   }
 }
 
+void SendKeyTo(NSWindow* window, const Key& key) {
+  NSEventModifierFlags flags = 0;
+  if (key.cmd) {
+    flags |= NSEventModifierFlagCommand;
+  }
+  if (key.ctrl) {
+    flags |= NSEventModifierFlagControl;
+  }
+  if (key.shift) {
+    flags |= NSEventModifierFlagShift;
+  }
+  if (key.opt) {
+    flags |= NSEventModifierFlagOption;
+  }
+  if (key.name == "enter") {
+    SendNSKey(window, @"\r", 36, flags);
+  } else if (key.name == "escape") {
+    SendNSKey(window, @"\x1b", 53, flags);
+  } else if (key.name == "tab") {
+    SendNSKey(window, @"\t", 48, flags);
+  } else if (key.name == "up") {
+    unichar c = NSUpArrowFunctionKey;
+    SendNSKey(window, [NSString stringWithCharacters:&c length:1], 126,
+              flags | NSEventModifierFlagFunction | NSEventModifierFlagNumericPad);
+  } else if (key.name == "down") {
+    unichar c = NSDownArrowFunctionKey;
+    SendNSKey(window, [NSString stringWithCharacters:&c length:1], 125,
+              flags | NSEventModifierFlagFunction | NSEventModifierFlagNumericPad);
+  } else if (!key.character.empty()) {
+    SendNSKey(window, base::SysUTF16ToNSString(key.character),
+              CodeForChar(key.character[0]), flags);
+  }
+}
+
+// The developer tools window in front, or nil.
+NSWindow* ToolsWindow() {
+  for (NSWindow* window in NSApp.orderedWindows) {
+    if (window.visible && [window.title hasPrefix:@"Developer Tools: "]) {
+      return window;
+    }
+  }
+  return nil;
+}
+
 // A menu's items as it shows them when it opens: its lists read then, and nothing hidden.
 base::ListValue MenuItems(NSMenu* menu) {
   if ([menu.delegate respondsToSelector:@selector(menuNeedsUpdate:)]) {
@@ -340,38 +384,17 @@ std::string DragRegion(Window* w) {
 }
 
 void SendKey(Window* w, const Key& key) {
-  NSWindow* window = NativeOf(w);
-  NSEventModifierFlags flags = 0;
-  if (key.cmd) {
-    flags |= NSEventModifierFlagCommand;
+  SendKeyTo(NativeOf(w), key);
+}
+
+void SendToolsKey(const Key& key) {
+  if (NSWindow* window = ToolsWindow()) {
+    SendKeyTo(window, key);
   }
-  if (key.ctrl) {
-    flags |= NSEventModifierFlagControl;
-  }
-  if (key.shift) {
-    flags |= NSEventModifierFlagShift;
-  }
-  if (key.opt) {
-    flags |= NSEventModifierFlagOption;
-  }
-  if (key.name == "enter") {
-    SendNSKey(window, @"\r", 36, flags);
-  } else if (key.name == "escape") {
-    SendNSKey(window, @"\x1b", 53, flags);
-  } else if (key.name == "tab") {
-    SendNSKey(window, @"\t", 48, flags);
-  } else if (key.name == "up") {
-    unichar c = NSUpArrowFunctionKey;
-    SendNSKey(window, [NSString stringWithCharacters:&c length:1], 126,
-              flags | NSEventModifierFlagFunction | NSEventModifierFlagNumericPad);
-  } else if (key.name == "down") {
-    unichar c = NSDownArrowFunctionKey;
-    SendNSKey(window, [NSString stringWithCharacters:&c length:1], 125,
-              flags | NSEventModifierFlagFunction | NSEventModifierFlagNumericPad);
-  } else if (!key.character.empty()) {
-    SendNSKey(window, base::SysUTF16ToNSString(key.character),
-              CodeForChar(key.character[0]), flags);
-  }
+}
+
+void PressToolsClose() {
+  [ToolsWindow() performClose:nil];
 }
 
 std::string Focused(Window* w) {
