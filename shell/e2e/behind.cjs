@@ -64,6 +64,14 @@ const map = ({ width, height }) => `url("data:image/svg+xml,${encodeURIComponent
     const more = panel.getByRole('switch', { name: phone ? 'Show behind the bars too' : 'Show behind the tabs too' });
     const [blur, tint] = ['Blur', 'Tint'].map((name) => panel.getByRole('slider', { name }));
     const undo = panel.getByRole('button', { name: 'Reset Blur and Tint' });
+    // The colour slider opens as strong as the picked part, as it is once that part is pressed.
+    const sky = panel.getByRole('slider', { name: 'Sky colour' });
+    const track = () => sky.evaluate((e) => e.style.getPropertyValue('--track'));
+    await until(() => sky.isVisible());
+    const opened = await track();
+    await panel.getByRole('button', { name: 'Sky', exact: true }).click();
+    await settle(page);
+    check(named('the panel opens with the slider in the part\'s own strength'), !!opened && opened === (await track()), `${opened.slice(0, 60)} and ${(await track()).slice(0, 60)}`);
     check(named('its switch is off at first, with no sliders'), (await until(() => more.isVisible())) && !(await more.isChecked()) && !(await blur.isVisible()) && !(await on()), JSON.stringify([await more.isVisible(), await more.isChecked(), await blur.isVisible(), await on()]));
 
     await more.check();
