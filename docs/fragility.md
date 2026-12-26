@@ -9,7 +9,7 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Twenty-four so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Twenty-five so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
@@ -22,7 +22,8 @@ The seams:
   a quit that ended macOS's question and not the app,
   a quit that crashed on a message to an extension that never started,
   a question about an extension that lost the keyboard to a press just as it opened,
-  a Mac app VoiceOver found nothing in, a task manager with no figures and a crash at quit.
+  a Mac app VoiceOver found nothing in, a task manager with no figures and a crash at quit,
+  a question for the location that came twice.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -132,6 +133,23 @@ The seams:
   still there after the app has ended, and a press on it starts the app again: what it needs
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
+
+## A site's question for the location came twice, 2026-12-26
+
+- **Seen:** by drive_android's page_location, on Android 16 and 17, once pages were told that the app
+  was left. Android had refused the app the location, our sheet waited, and back from Android's
+  settings with nothing turned on, Android's question came again over the sheet.
+- **Cause:** Chromium drops a page's request for the location as the page is hidden, and makes it again
+  as it is back. Go took that for a second question: it asked Android at once where the site was
+  allowed, and else put the same question behind the one that waited. The answer to the first reached
+  no page.
+- **Seam:** engine and adapter: a request can end in the engine while its question is still open here.
+- **Fix:** the same request again, from the same tab, page load and site, joins the one not answered
+  yet and has its answer (`sites.Manager.Request`), as Chrome has it.
+- **Missed:** the test left the app once for each page, and a new tab's page wasn't told of the first
+  leaving. A tab left and come back to does the same, and nobody had tried that either.
+- **Guard:** core/sites' TestTheSameRequestAgainJoinsTheOneThatWaits, and page_location: the sheet after
+  Android's settings, the app allowed there, and the app left twice while the site's question waits.
 
 ## In native Mobile a new tab's card filled the page over a scene, 2026-12-26
 
