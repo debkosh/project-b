@@ -51,7 +51,7 @@ so the fetch failed with nothing shown.
   cross-site rules instead: it reads nothing unless the server agrees, and a request that needs
   the server's yes first isn't sent without it. A plain GET does reach the server, though its
   answer can't be read: Chrome does the same with the same extension (Chrome for Testing,
-  2026-12-26). A script it puts in a site's page is still the page's.
+  2026-12-26). Tried with a server on the same device and with one on another machine. A script it puts in a site's page is still the page's.
 
 ## Left out
 

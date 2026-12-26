@@ -3581,8 +3581,9 @@ the item's partition list before and after the update.
   `ShouldServiceWorkerInheritPolicyContainerFromCreator`, without which the first answer never
   reaches a worker: its rules come from its script's response, and content doesn't ask us there.
 - **Fix:** the extensions' client answers both as Chrome's does (`content_hooks.cc`). A worker's
-  rules are kept with its registration, so an extension added before the fix gets them when it is
-  next updated or added again.
+  rules are kept with its registration, and content puts an extension's right as it reads them at a
+  start (`service_worker_database.cc`), so one added before the fix has them from the next start.
+  Tried with Bitwarden added on the Dev before it, 2026-12-26.
 - **Why it was missed:** drive_extensions' every_function part met it, took it for the rule and
   started the app with its server marked as a public one.
 - **Guard:** drive_extensions' local_server part: an extension allowed on the address reaches it from
