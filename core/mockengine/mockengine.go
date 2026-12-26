@@ -145,8 +145,9 @@ type Engine struct {
 	httpOnly map[string]bool
 	// printed is the tabs whose pages the app printed, in order. Under mu.
 	printed []engine.TabID
-	// inspected is the tabs whose developer tools the app opened, in order. Under mu.
-	inspected []engine.TabID
+	// inspected is the tabs whose developer tools the app opened, in order, and inspectedAt
+	// those on what a menu was on. Under mu.
+	inspected, inspectedAt []engine.TabID
 	// The page scripts the app gave, by world, the document each frame that spoke has, and
 	// what the app sent to page scripts (forms.go).
 	pageScripts   map[int]string

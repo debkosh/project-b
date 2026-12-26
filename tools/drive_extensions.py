@@ -996,7 +996,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         drive_first_app.page_click(app, "#link", "rightclick")
         app.wait(f"{rows}.length>0", 10)
         shown = app.js(rows)
-        check("a right click on a link has the extension's item, last", shown[-1:] == ["Keep this link"] and "Loud" not in shown, shown)
+        check("a right click on a link has the extension's item, last", [r for r in shown if r != "Inspect"][-1:] == ["Keep this link"] and "Loud" not in shown, shown)
         choose("Keep this link")
         got = told(1)
         click = got["told"][0]

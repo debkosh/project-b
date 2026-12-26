@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"projectb/commands"
 	"projectb/engine"
 )
 
@@ -44,6 +45,8 @@ func (r *rig) choose(menu map[string]any, item string) {
 func TestARightClickSendsWhatCanRunThere(t *testing.T) {
 	r := start(t, t.TempDir())
 	defer r.stop()
+	// Off the Mac, which adds Inspect to each (TestInspectInThePagesMenu).
+	r.onMain(func() { r.a.Commands.WriteFor(commands.Linux) })
 	r.visit("https://a.test/")
 	r.show(1)
 

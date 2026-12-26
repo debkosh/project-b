@@ -433,10 +433,13 @@ void CallPrint(int64_t tab) {
   }
 }
 
-void CallOpenDevTools(int64_t tab) {
+void CallOpenDevTools(int64_t tab, int inspect) {
   CheckMainThread();
 #if BUILDFLAG(IS_MAC)
   if (content::WebContents* contents = g_engine->WebTabContents(tab)) {
+    if (inspect) {
+      g_engine->tab(tab)->InspectMenuTarget();
+    }
     OpenDevToolsWindow(contents);
   }
 #endif

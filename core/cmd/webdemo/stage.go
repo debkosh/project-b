@@ -64,9 +64,9 @@ func (d *demoEngine) Find(tab engine.TabID, request int, text string, forward, n
 	d.Engine.Find(tab, request, text, forward, next)
 }
 
-func (d *demoEngine) OpenDevTools(tab engine.TabID) {
+func (d *demoEngine) OpenDevTools(tab engine.TabID, inspect bool) {
 	d.say("developer tools: none here")
-	d.Engine.OpenDevTools(tab)
+	d.Engine.OpenDevTools(tab, inspect)
 }
 func (d *demoEngine) Print(tab engine.TabID) { d.say("print: no printer here"); d.Engine.Print(tab) }
 

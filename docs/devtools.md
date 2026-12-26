@@ -21,6 +21,9 @@ decoupled for now but we need devtools..." So there is a window and nothing more
   screens are given the connection. They reach the tab inside the app. No port is opened.
 - **One window a tab.** Asked for again, it comes forward. It stays with the tab from page to page
   and goes with it; Cmd+W and its close button close it alone. In a split it is for the active half.
+- **Inspect**, the last row of a page's own menu, opens them on what was pressed, or shows it in
+  those open. The engine remembers the frame and the place of a tab's last menu, and content does
+  the rest (`DevToolsAgentHost::InspectElement`). Our own pages have no such row.
 - **Colours:** Chromium's plain ones, light or dark as the app is. The screens ask for the
   browser's at `devtools://theme/colors.css` and draw no theme until something answers.
 - **A tab with them open** doesn't go to sleep (`tab_sleep.cc`).

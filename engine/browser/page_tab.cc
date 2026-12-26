@@ -30,6 +30,7 @@
 #include "content/public/browser/navigation_handle_timing.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/picture_in_picture_window_controller.h"
+#include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -958,6 +959,8 @@ void PageTab::DidReceiveFindReply(int request_id,
 bool PageTab::HandleContextMenu(content::RenderFrameHost& render_frame_host,
                                 const content::ContextMenuParams& params) {
   menu_referrer_ = content::Referrer(params.frame_url.GetAsReferrer(), params.referrer_policy);
+  menu_frame_ = render_frame_host.GetGlobalId();
+  menu_point_ = gfx::Point(params.x, params.y);
   hooks::Args args;
   args.Int(id_);
   args.Double(params.x);
@@ -979,6 +982,14 @@ bool PageTab::HandleContextMenu(content::RenderFrameHost& render_frame_host,
     return true;
   }
   return WebContentsDelegateHooks::HandleContextMenu(render_frame_host, params);
+}
+
+// As Chrome's DevToolsWindow::InspectElement: the frame keeps the element until tools ask.
+void PageTab::InspectMenuTarget() {
+  if (content::RenderFrameHost* frame = content::RenderFrameHost::FromID(menu_frame_)) {
+    content::DevToolsAgentHost::GetOrCreateForTab(contents())
+        ->InspectElement(frame, menu_point_.x(), menu_point_.y());
+  }
 }
 
 content::Referrer PageTab::MenuReferrer(const GURL& url) const {

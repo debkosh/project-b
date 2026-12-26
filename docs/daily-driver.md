@@ -62,12 +62,13 @@ shell may give an id an icon, or leave it out.
 | `image` | `image.newTab` Open Image in New Tab, `image.saveAs` Save Image As…, `image.copyAddress` Copy Image Address; on a phone, in place of Save Image As, `image.download` Download Image, `image.copy` Copy Image and `image.share` Share Image |
 | `selection` | `selection.copy` Copy, `selection.search` Search for "…" |
 | `edit` | `edit.undo`, `edit.redo`, `edit.cut`, `edit.copy`, `edit.paste`, `edit.selectAll` |
-| `extension` | `extension.<extension>.<item>`: a row for each extension with items for the press, last ([extensions.md](extensions.md)). It has the extension's name, `from`, and its `icon`, which every shell shows (without one, the name's first letter), as its title may be anything, and an item of its submenu can have a `type`, `checkbox` or `radio` with `checked`, or `separator` |
+| `extension` | `extension.<extension>.<item>`: a row for each extension with items for the press, after the browser's own ([extensions.md](extensions.md)). It has the extension's name, `from`, and its `icon`, which every shell shows (without one, the name's first letter), as its title may be anything, and an item of its submenu can have a `type`, `checkbox` or `radio` with `checked`, or `separator` |
 | `page` | `page.back` Back, `page.forward` Forward, `page.reload` Reload, `page.print` Print… |
+| `inspect` | `page.inspect` Inspect, on the Mac, under everything, for any press in a site's page ([devtools.md](devtools.md)) |
 
 Back and Forward come disabled when there is nowhere to go. A press on a link in a field gets both
-groups. Save Link As and Save Image As come with downloads, Copy Image and Inspect when the engine
-has them, and View Source later. `page.print` Print… follows Reload ([Printing](#printing)).
+groups. Save Link As and Save Image As come with downloads, Copy Image when the engine
+has it, and View Source later. `page.print` Print… follows Reload ([Printing](#printing)).
 
 **The messages.** The shell sends `contextMenuChoose {id, item}` to run an action, or
 `contextMenuClose {id}` when the menu goes without one. Go then sends `contextMenu` with `null`.

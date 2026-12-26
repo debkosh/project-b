@@ -66,3 +66,28 @@ func TestDeveloperTools(t *testing.T) {
 		t.Fatal("Developer Tools is in a menu off the Mac")
 	}
 }
+
+// Inspect is the last row of a site's page's menu, whatever the press was on, and opens the
+// tools on it; a page of ours, and any page off the Mac, has no such row.
+func TestInspectInThePagesMenu(t *testing.T) {
+	r := start(t, t.TempDir())
+	defer r.stop()
+	r.onMain(func() { r.a.Commands.WriteFor(commands.Mac) })
+	r.visit("https://a.test/")
+	r.show(1)
+	tab := r.activeID()
+	for _, press := range []string{`{}`, `{"link":"https://b.test/"}`, `{"selection":"words"}`, `{"editable":true}`} {
+		if got := ids(r.rightClick(press)); got[len(got)-1] != "page.inspect" {
+			t.Fatalf("a menu for %s ends %v", press, got)
+		}
+	}
+	r.choose(r.rightClick(`{}`), "page.inspect")
+	r.e.Settle()
+	if got := r.e.InspectedAt(); !slices.Equal(got, []engine.TabID{tab}) {
+		t.Fatalf("Inspect opened %v", got)
+	}
+	r.onMain(func() { r.a.Commands.WriteFor(commands.Linux) })
+	if got := ids(r.rightClick(`{}`)); slices.Contains(got, "page.inspect") {
+		t.Fatalf("Inspect is in a page's menu off the Mac: %v", got)
+	}
+}

@@ -44,6 +44,8 @@ const clicks = async () => (await (await fetch(`${lib.base}/mock/extensions`)).j
 
     const rows = w.ui.locator('[role=menu] [role^=menuitem]');
     const texts = async () => (await rows.allTextContents()).map((t) => t.replace(/[‹›✓]/g, '').trim());
+    // Without Inspect, which a Mac has under everything.
+    const others = async () => (await texts()).filter((t) => t !== 'Inspect');
     const row = (title) => rows.filter({ hasText: title }).first();
     const press = async (spec) => {
       await lib.fire('contextMenu', JSON.stringify({ x: 60, y: 60, ...spec }));
@@ -61,7 +63,7 @@ const clicks = async () => (await (await fetch(`${lib.base}/mock/extensions`)).j
 
     await create({ id: 'link', title: 'Save link for later', contexts: ['link'] });
     await press({ link: 'https://b.example/' });
-    is("an extension's only item is its row, last", (await texts()).at(-1) === 'Save link for later', (await texts()).join());
+    is("an extension's only item is its row, last", (await others()).at(-1) === 'Save link for later', (await texts()).join());
     is('which says whose it is, to the eye, a resting pointer and a screen reader', (await row('Save link for later').getAttribute('aria-label')) === `Save link for later, ${name}` &&
       (await row('Save link for later').getAttribute('title')) === name && (await row('Save link for later').locator('img').isVisible()));
     await pictures('one');
@@ -78,7 +80,7 @@ const clicks = async () => (await (await fetch(`${lib.base}/mock/extensions`)).j
       { id: 'long', type: 'radio', title: 'Long passwords' },
     ]) await create(item);
     await press({});
-    const own = await texts();
+    const own = await others();
     is('several are under its name, last, after the browser\'s own', own.at(-1).startsWith(name) && own.some((t) => t.startsWith('Reload')), own.join());
     await row(name).click();
     is('its items show', await until(async () => (await texts()).some((t) => /Fill in a login\s+Personal/.test(t))), (await texts()).join());

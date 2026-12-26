@@ -426,8 +426,9 @@ type Engine interface {
 	// Mac and Android's print sheet on a phone, which have their own preview.
 	Print(tab TabID)
 	// OpenDevTools opens Chromium's developer tools for a web tab in a window of their own,
-	// or brings the tab's forward. The window goes with the tab. A Mac's alone.
-	OpenDevTools(tab TabID)
+	// or brings the tab's forward. The window goes with the tab. With inspect they show what
+	// the tab's last menu was opened on. A Mac's alone.
+	OpenDevTools(tab TabID, inspect bool)
 	// CaptureThumbnail copies what a tab's page shows now, scaled down to at most maxWidth
 	// device pixels across, never up, and keeps it in the engine as the tab's picture
 	// until the next or the tab closes. Thumbnail follows once it is kept; a copy that

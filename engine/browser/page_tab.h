@@ -13,6 +13,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_manifest_manager.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -20,6 +21,7 @@
 #include "net/cert/x509_certificate.h"
 #include "project_b/engine/browser/hooks_gen.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/size.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -89,6 +91,9 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
   // The referrer a download of url from the tab's last menu sends, as Chrome's Save Link As
   // does: the page the menu was opened on, under its referrer policy.
   content::Referrer MenuReferrer(const GURL& url) const;
+  // Has the developer tools show what the tab's last menu was opened on, if its frame is still
+  // there: those open now, or the next to open.
+  void InspectMenuTarget();
 
  private:
   // content::WebContentsObserver:
@@ -261,6 +266,9 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
   base::TimeTicks last_input_at_;
   // The frame the last menu was opened on, and its referrer policy.
   content::Referrer menu_referrer_;
+  // That frame, and where in the page the menu was opened.
+  content::GlobalRenderFrameHostId menu_frame_;
+  gfx::Point menu_point_;
 #if BUILDFLAG(IS_ANDROID)
   // While a page Android ended with the app paused, its page still shown, waits for its
   // reload: the app back in front reloads it (PrimaryMainFrameRenderProcessGone).
