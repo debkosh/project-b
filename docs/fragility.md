@@ -147,6 +147,18 @@ The seams:
 - **Guard:** drive_android's new_tab_background visits a site first, and has Background right under it on
   the card, in both Mobile shells.
 
+## The Background panel's colour slider opened weaker than its colour, 2026-12-26
+
+- **Seen:** by ux, in pictures of the panel on Dunes: web Mobile's slider muted with a tan knob, native's
+  vivid with an orange one, for the same Sky. A drag right after opening made the sky as weak.
+- **Cause:** the slider takes the picked part's strength when it has none yet, and in the web shells
+  the panel started with the least one, 0.05, so the part's was first read when a part or a scene was pressed.
+- **Seam:** shell layers.
+- **Fix:** it starts with none, as native's (`backgroundPanel.js`).
+- **Why it was missed:** the checks dragged the slider and read that a colour was kept, not which;
+  and a soft part, as Peak's sky, looks nearly the same.
+- **Guard:** behind.cjs, in every web shell: the slider is the same as the panel opens and once Sky is pressed.
+
 ## The native panel's switches had a track nobody could see, 2026-12-26
 
 - **Seen:** in drive_android's pictures of the Background panel in native Mobile, light: a round knob

@@ -48,7 +48,7 @@ export function openPanel(page, onclose) {
   let sets = [];
   // The picked part's strength, kept while its hue turns: read from its colour each time it
   // is picked, never from what the slider made, which may be weaker where a hue has no room.
-  let strength = least;
+  let strength = 0;
   let show = '';
   let asks = 0;
 
