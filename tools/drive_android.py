@@ -8299,10 +8299,13 @@ def video_as_the_app_is_left():
     def press_over(name, picture):
         """A tap on the window shows Android's buttons and ours; this presses one of them."""
         pressed, place = None, small_window()
-        if place is not None:
+        for _ in range(3 if place is not None else 0):
             l, t, r, b = place
             tap(((l + r) // 2, (t + b) // 2))
             pressed = until(lambda: small_window_button(name), 5)
+            if pressed is not None:
+                break
+            time.sleep(4)  # One look can take as long as the buttons stay: gone, then once more.
         check("its %s button is there, by its name" % name, pressed is not None, place)
         if pressed is None:
             return False
