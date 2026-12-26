@@ -200,6 +200,10 @@ How it fits together:
   (`showPart`), while the window grows and the page fades to its own video, under a second in all.
   Chromium's words there, "Playing in picture-in-picture", are left out on a phone
   (`ContentClient::GetLocalizedString`): they are untrue by the time anyone sees them.
+- **Our own surface draws the video** (`VideoSurface`), over `content::Compositor` as the app's window
+  does. Chromium's `components/thin_webview` has such a view ready, but its Java brings Chrome's
+  dialogs and all of Chrome's texts in every language: the APK went from 139 to 171 MB
+  (0.3.20-dev.202612260655).
 - **The app's surface is drawn at the small window's size** then (`shrinkSurface`): on Android 10
   a strip of the page showed past the window's right and lower edges, and stayed.
 - **Known and left:** a strip of the page shows under the video at every leave as the window
@@ -209,7 +213,8 @@ How it fits together:
   white page, a dark one, an upright video, one with black bars and one scrolled half away
   (2026-12-26). Those seen on Android 14 before the cure above didn't show again without it either,
   so that it cures them isn't proved. On Android 17 a build from before the cure left the page
-  blank for 28 to 74 thousandths of a second as the video left (2026-12-24); not looked at since.
+  blank for 28 to 74 thousandths of a second as the video left (2026-12-24); with it, none in ten
+  recordings of the white page (2026-12-26).
 - **Seen on Android 10 and not explained:** coming back, the whole page shows squeezed into the
   small window for up to a sixth of a second before it grows (2026-12-24, on an emulator).
 - **What opens on top of our own task** isn't leaving: that is how the share sheet and a permission
