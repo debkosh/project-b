@@ -4,7 +4,8 @@ The app opens Chrome's DevTools endpoint the way Chrome does, at the Chromium in
 Chrome drive it unchanged: Google's ChromeDriver, Puppeteer, anything speaking CDP. We
 invent nothing here; where we differ from Chrome it is said below, with the reason.
 `tools/drive_chromedriver.py` proves it with the ChromeDriver of that version, which
-`tools/fetch-test-tools.sh` fetches.
+`tools/fetch-test-tools.sh` fetches. What a window of developer tools would take is in
+[research/devtools.md](research/devtools.md).
 
 ## Switches
 
