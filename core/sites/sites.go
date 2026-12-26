@@ -268,6 +268,10 @@ type Manager struct {
 	// open is each tab's prompt, and waiting the requests behind it, in order.
 	open    map[engine.TabID]*Prompt
 	waiting map[engine.TabID][]engine.PermissionRequest
+	// asked is every request not answered yet, prompt or OS question, with those that joined it.
+	asked map[engine.PermissionID]*asked
+	// loads counts each tab's page loads, which tells a page from the same address loaded again.
+	loads map[engine.TabID]int
 	// once is what each tab was allowed this time: its origin, and the kinds.
 	once      map[engine.TabID]onceGrant
 	last      int
@@ -331,6 +335,14 @@ func (m *Manager) Returned() {
 	}
 }
 
+// asked is a request with no answer yet, its page, and the same request made again meanwhile.
+type asked struct {
+	req  engine.PermissionRequest
+	url  string
+	load int
+	same []engine.PermissionRequest
+}
+
 type onceGrant struct {
 	origin string
 	kinds  map[string]bool
@@ -348,6 +360,8 @@ func New(dir string, t Tabs, answer func(engine.PermissionID, []engine.Permissio
 		downloaded: map[engine.TabID]string{},
 		open:       map[engine.TabID]*Prompt{},
 		waiting:    map[engine.TabID][]engine.PermissionRequest{},
+		asked:      map[engine.PermissionID]*asked{},
+		loads:      map[engine.TabID]int{},
 		once:       map[engine.TabID]onceGrant{},
 		quiet:      map[engine.TabID]quiet{},
 	}
@@ -425,8 +439,23 @@ func both(local, loopback engine.PermissionStatus) engine.PermissionStatus {
 }
 
 // Request takes a page's request: answered at once when every kind is decided, else a
-// prompt for the rest, or a wait behind the tab's prompt.
+// prompt for the rest, or a wait behind the tab's prompt. The same request again from the same
+// page gets the first one's answer, as Chrome has it: Chromium drops a request for the location
+// as its page is hidden, and makes it again as the page is back.
 func (m *Manager) Request(r engine.PermissionRequest) {
+	u, _ := m.tabs.URLOf(r.Tab)
+	for _, a := range m.asked {
+		if r.Tab != 0 && a.req.Tab == r.Tab && a.req.Origin == r.Origin && a.url == page(u) && a.load == m.loads[r.Tab] &&
+			slices.Equal(a.req.Kinds, r.Kinds) && !slices.Contains(r.Kinds, Downloads) {
+			a.same = append(a.same, r)
+			return
+		}
+	}
+	m.asked[r.ID] = &asked{req: r, url: page(u), load: m.loads[r.Tab]}
+	m.decide(r)
+}
+
+func (m *Manager) decide(r engine.PermissionRequest) {
 	answers := map[string]engine.PermissionStatus{}
 	var ask []string
 	for _, k := range r.Kinds {
@@ -485,6 +514,7 @@ func (m *Manager) downloadGoes(r engine.PermissionRequest) bool {
 // outlives TabChanged, since a link that becomes a download changes the tab's address for a
 // moment and nothing else.
 func (m *Manager) Committed(tab engine.TabID, u string) {
+	m.loads[tab]++
 	if o, ok := m.downloaded[tab]; ok && Origin(u) != o {
 		delete(m.downloaded, tab)
 	}
@@ -688,6 +718,7 @@ func (m *Manager) TabClosed(tab engine.TabID) {
 	delete(m.quiet, tab)
 	delete(m.downloaded, tab)
 	m.dropTab(tab)
+	delete(m.loads, tab)
 }
 
 func (m *Manager) dropTab(tab engine.TabID) {
@@ -730,7 +761,7 @@ func (m *Manager) close(p *Prompt, s engine.PermissionStatus) {
 		if len(next) == 1 {
 			delete(m.waiting, p.Tab)
 		}
-		m.Request(next[0])
+		m.decide(next[0])
 	}
 }
 
@@ -751,8 +782,8 @@ func (m *Manager) reply(r engine.PermissionRequest, answers map[string]engine.Pe
 		return
 	}
 	u, _ := m.tabs.URLOf(r.Tab)
-	asked := page(u)
-	if q := m.quiet[r.Tab]; q.url == asked {
+	at := page(u)
+	if q := m.quiet[r.Tab]; q.url == at {
 		said := func(k string) bool { return slices.Contains(q.kinds, k) }
 		answers = deny(answers, slices.DeleteFunc(slices.Clone(need), func(k string) bool { return !said(k) }))
 		if need = slices.DeleteFunc(need, said); len(need) == 0 {
@@ -771,7 +802,7 @@ func (m *Manager) reply(r engine.PermissionRequest, answers map[string]engine.Pe
 		switch {
 		case len(refused) == 0:
 			m.send(r, answers)
-		case !ok || page(u) != asked || m.open[r.Tab] != nil:
+		case !ok || page(u) != at || m.open[r.Tab] != nil:
 			// The tab is gone or left the page, or shows another prompt meanwhile: the page gets
 			// its denial.
 			m.send(r, deny(answers, refused))
@@ -792,13 +823,20 @@ func deny(answers map[string]engine.PermissionStatus, kinds []string) map[string
 	return out
 }
 
-// send answers r with answers, to the engine.
+// send answers r with answers, to the engine, and those that joined it.
 func (m *Manager) send(r engine.PermissionRequest, answers map[string]engine.PermissionStatus) {
 	statuses := make([]engine.PermissionStatus, len(r.Kinds))
 	for i, k := range r.Kinds {
 		statuses[i] = answers[k]
 	}
+	a := m.asked[r.ID]
+	delete(m.asked, r.ID)
 	m.answer(r.ID, statuses)
+	if a != nil {
+		for _, same := range a.same {
+			m.answer(same.ID, statuses)
+		}
+	}
 }
 
 func (m *Manager) byID(id int) *Prompt {

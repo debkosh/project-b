@@ -3928,7 +3928,8 @@ def page_location():
     tells the page no. Allowed, Android asks for the app's own location: the page then gets the
     position, precise or, from Android 12, approximate as the person picks there. Refused there, the
     sheet says so. With Location off for the whole phone the sheet says that, Open settings opens
-    Android's page of it, and turned on there the page gets the position."""
+    Android's page of it, and turned on there the page gets the position. Left and come back to
+    while a question waits, the app asks nothing twice, and the page has one answer."""
     leaves = ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"]
     allow = "com.android.permissioncontroller:id/permission_allow_foreground_only_button"
     words = "wants to use your location"
@@ -3983,6 +3984,18 @@ def page_location():
 
     def there(text):
         return until(lambda: find("shell", text=lambda t: text in (t or "")), 15) is not None
+
+    def answers():
+        """How many answers the page of the last ask has had."""
+        return sum(s.startswith("/said?where=%d=" % turn[0]) for s in served)
+
+    def leave_and_return():
+        adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        until(lambda: "BrowserActivity" not in in_front_now(), 10)
+        time.sleep(3)
+        adb("shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", PACKAGE + "/" + ACTIVITY)
+        until(lambda: "BrowserActivity" in in_front_now(), 15)
+        time.sleep(3)
 
     def close_to(heard, degrees):
         """Whether the page heard a position this near the made-up one; what it heard is its detail."""
@@ -4069,11 +4082,37 @@ def page_location():
                 check(name + ": a plain request, with precise allowed, gets the precise position", close_to(got, 0.001), got)
                 android_place(False)
 
+            refused = "Android hasn't let Project B use your location"
             fresh()
             heard = ask()
             there(words)
             answer(see_named("shell", "Always allow"))
-            refused = "Android hasn't let Project B use your location"
+            refuse_android_question(lambda: find("shell", text=refused))
+            there(refused)
+            answer(see_named("shell", "Open settings"))
+            until(lambda: "settings" in in_front_now().lower(), 15)
+            allow_app()
+            key(4)
+            got = heard(45)
+            check(name + ": the app allowed in Android's settings, the page gets the position and the sheet goes",
+                  close_to(got, 0.001) and until(lambda: find("shell", text=refused) is None, 10) is not None, got)
+            check(name + ": and one answer", answers() == 1, str(served[-5:]))
+
+            fresh()
+            heard = ask()
+            there(words)
+            leave_and_return()
+            leave_and_return()
+            check(name + ": the app left twice while the site's question waits, it still waits", there(words) and heard(1) is None, shown_words("shell")[:300])
+            key(4)
+            time.sleep(3)
+            check(name + ": and sent away, it doesn't come again", find("shell", text=lambda t: words in (t or "")) is None, shown_words("shell")[:300])
+            check(name + ": the page told no, once", answers() == 1 and heard(1) == "refused1", str(served[-5:]))
+
+            fresh()
+            heard = ask()
+            there(words)
+            answer(see_named("shell", "Always allow"))
             refuse_android_question(lambda: find("shell", text=refused))
             check(name + ": Android refusing it, the sheet says so, with Not now and Open settings",
                   there(refused) and there("on in Project B's app settings.") and named("shell", "Open settings") is not None, shown_words("shell")[:300])
@@ -4084,8 +4123,11 @@ def page_location():
             shot("location-app-settings-" + name)
             key(4)
             check(name + ": back with nothing turned on, the sheet still waits", there(refused) and heard(1) is None, shown_words("shell")[:300])
+            check(name + ": and Android doesn't ask again", system_node(**{"resource-id": allow}) is None, in_front_now())
             answer(see_named("shell", "Not now"))
             check(name + ": and Not now tells the page no", heard() == "refused1", str(served[-5:]))
+            time.sleep(2)
+            check(name + ": once, with nothing left to ask", answers() == 1 and find("shell", text=refused) is None, str(served[-5:]))
 
             # The site stays allowed, and the app too, but the phone's Location is off.
             allow_app()

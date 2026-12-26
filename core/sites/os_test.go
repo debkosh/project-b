@@ -118,3 +118,121 @@ func TestOnlyAGrantedKindIsCheckedWithTheOS(t *testing.T) {
 		t.Fatalf("the OS was asked for a blocked site: %v", os.Asked())
 	}
 }
+
+// Chromium drops a request for the location as its page is hidden and makes it again as the page
+// is back. The question still waits then: the second request joins it, asks the OS nothing, and
+// has the answer.
+func TestTheSameRequestAgainJoinsTheOneThatWaits(t *testing.T) {
+	const site = "https://map.test"
+	start := func(t *testing.T) (*Manager, fakeTabs, answers, *media.Fake) {
+		m, tabs, got := setup(t, t.TempDir())
+		os := media.NewFake()
+		m.UseOS(os, "android")
+		return m, tabs, got, os
+	}
+	refused := func(t *testing.T) (*Manager, answers, *media.Fake) {
+		m, _, got, os := start(t)
+		m.Set(site, Location, Allow)
+		ask(m, 1, 1, site, true, Location)
+		os.Answer()
+		m.Answer(m.Prompts()[0].ID, Settings)
+		ask(m, 2, 1, site, true, Location)
+		if len(os.Asked()) != 1 || len(m.Prompts()) != 1 || got[2] != nil {
+			t.Fatalf("back from the settings: the OS asked %v, prompts %v, answered %v", os.Asked(), m.Prompts(), got[2])
+		}
+		return m, got, os
+	}
+	t.Run("the OS still says no, and Not now", func(t *testing.T) {
+		m, got, _ := refused(t)
+		m.Returned()
+		m.Answer(m.Prompts()[0].ID, Dismiss)
+		want(t, got, 1, D)
+		want(t, got, 2, D)
+	})
+	t.Run("turned on in the OS's settings", func(t *testing.T) {
+		m, got, os := refused(t)
+		os.Set(Location, true)
+		m.Returned()
+		want(t, got, 1, G)
+		want(t, got, 2, G)
+		ask(m, 3, 1, site, true, Location)
+		want(t, got, 3, G)
+	})
+	t.Run("the site's own question, dismissed once", func(t *testing.T) {
+		m, _, got, _ := start(t)
+		ask(m, 1, 1, site, true, Location)
+		ask(m, 2, 1, site, true, Location)
+		m.Answer(m.Prompts()[0].ID, Dismiss)
+		want(t, got, 1, A)
+		want(t, got, 2, A)
+		if len(m.Prompts()) != 0 {
+			t.Fatal("the same question came again")
+		}
+		ask(m, 3, 1, site, true, Location)
+		if len(m.Prompts()) != 1 {
+			t.Fatal("asked later, the page has no question")
+		}
+	})
+	t.Run("behind another question", func(t *testing.T) {
+		m, _, got, _ := start(t)
+		ask(m, 1, 1, site, true, Notifications)
+		ask(m, 2, 1, site, true, Location)
+		ask(m, 3, 1, site, true, Location)
+		m.Answer(m.Prompts()[0].ID, Block)
+		m.Answer(m.Prompts()[0].ID, Block)
+		want(t, got, 2, D)
+		want(t, got, 3, D)
+	})
+	t.Run("another page's is its own", func(t *testing.T) {
+		m, tabs, got, os := start(t)
+		m.Set(site, Location, Allow)
+		ask(m, 1, 1, site, true, Location)
+		tabs[1] = site + "/other"
+		m.TabChanged(1, tabs[1])
+		m.Committed(1, tabs[1])
+		ask(m, 2, 1, site, true, Location)
+		if len(os.Asked()) != 2 {
+			t.Fatalf("the OS asked %v", os.Asked())
+		}
+		os.Answer()
+		want(t, got, 1, D)
+		if got[2] != nil {
+			t.Fatalf("the new page has the last one's answer: %v", got[2])
+		}
+	})
+	t.Run("the page loaded again asks for itself", func(t *testing.T) {
+		m, tabs, got, _ := start(t)
+		ask(m, 1, 1, site, true, Location)
+		m.TabChanged(1, tabs[1])
+		m.Committed(1, tabs[1])
+		ask(m, 2, 1, site, true, Location)
+		m.Answer(m.Prompts()[0].ID, Dismiss)
+		want(t, got, 1, A)
+		if got[2] != nil || len(m.Prompts()) != 1 {
+			t.Fatalf("answered %v, prompts %v; want its own question", got[2], m.Prompts())
+		}
+	})
+	t.Run("another site's in the page, and another tab's", func(t *testing.T) {
+		m, tabs, got, _ := start(t)
+		tabs[2] = tabs[1]
+		ask(m, 1, 1, site, true, Location)
+		ask(m, 2, 1, "https://frame.test", true, Location)
+		ask(m, 3, 2, site, true, Location)
+		m.Answer(m.Prompts()[0].ID, Dismiss)
+		want(t, got, 1, A)
+		if got[2] != nil || got[3] != nil || len(m.Prompts()) != 2 {
+			t.Fatalf("answered %v and %v, prompts %v; want a question each", got[2], got[3], m.Prompts())
+		}
+	})
+	t.Run("the tab goes, and the question with it", func(t *testing.T) {
+		m, _, got, _ := start(t)
+		ask(m, 1, 1, site, true, Location)
+		ask(m, 2, 1, site, true, Location)
+		m.TabClosed(1)
+		want(t, got, 1, A)
+		want(t, got, 2, A)
+		if len(m.Prompts()) != 0 || len(m.asked) != 0 {
+			t.Fatalf("prompts %v, unanswered %v", m.Prompts(), m.asked)
+		}
+	})
+}
