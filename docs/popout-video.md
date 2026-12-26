@@ -223,6 +223,12 @@ How it fits together:
   of a second, as Android ends the window's growing: 2 returns of 20 (2026-12-26, on an emulator).
   All of our window is gone in it, so it looks like Android's own. None in 20 on Android 10 or in
   10 on Android 17.
+- **TalkBack reads our two buttons but can't press them** (Android 16, 2026-12-26, four times of
+  four): a double tap on Pause or Mute opens the whole app. TalkBack's log shows why: its focus
+  stays on a `FrameLayout` of ours behind Android's buttons, whose click fails, and Android then
+  presses the middle of the window, which is Expand. In Chrome's small window the focus moves to
+  the buttons as they open, and the double tap pauses. Hiding `BrowserWindow` from TalkBack while
+  the app is small didn't cure it. Next to find out: which view of ours keeps the focus, and why.
 - **What opens on top of our own task** isn't leaving: that is how the share sheet and a permission
   question are told from another app.
 - **Not in this version:** a small view of our own inside the app, for a tab left and for a site's
