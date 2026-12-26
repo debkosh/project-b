@@ -302,7 +302,9 @@ class NewTab(context: Context, private val on: Actions) : ScrollView(context) {
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             for (k in 0 until perRow) {
                 val item = items.getOrNull(start + k)
-                row.addView(if (item == null) View(context) else tile(palette, item, square), LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                // A gap has no height of its own: a plain View that wraps takes all the room there is.
+                if (item == null) row.addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+                else row.addView(tile(palette, item, square), LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             }
             grid.addView(row, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { if (start > 0) topMargin = dp(12) })
         }
