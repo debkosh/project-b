@@ -158,8 +158,10 @@ Android's expand button, our icon or a link, puts it in its page, still playing.
 the window with its own close and expand; Pause and Mute are ours. Closing it pauses the video.
 The rules are the Mac's: a muted or paused video floats nothing, nor does Settings or a tab behind
 another. Nor does a page that something of ours covers, the tab switcher, a menu or another sheet:
-the shells keep such a page in their layout and claim all of it (`window.Covered`). Locking the screen floats nothing, nor does what opens as part
-of the page's own work: Android's share sheet, its question about a permission. Float videos
+the shells keep such a page in their layout and claim all of it (`window.Covered`). Nor does what
+opens as part of the page's own work: Android's share sheet, its question about a permission.
+Locking the phone floats nothing, and pauses a video that floats already, until the person plays it
+again (agreed 2026-12-26; until then it played on, heard and not seen). Float videos
 turns it off, as does Android's own switch for the app.
 
 Leaving a tab doesn't float its video there, and a site's own button is refused with
