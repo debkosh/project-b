@@ -72,8 +72,9 @@ with a short one may give up before an answer.
 **Testing it.** `page_location` in `tools/drive_android.py` answers Android's question itself, in both
 Mobile shells, with a made-up position: the emulator's satellites for a page that asks for high
 accuracy, and Android's own test position for an ordinary request and for approximate, which its
-command gives from Android 12. It passed on emulators with Android 10 and 17 on 2026-12-26. A real position on
-a real phone is not tried.
+command gives from Android 12. It passed on emulators with Android 10 and 17 on 2026-12-26. The same
+day it was tried on a real phone, on a map site, and the position was right; whether Android gave it as
+precise or approximate wasn't noted.
 
 ## Nothing is sent to Google
 
