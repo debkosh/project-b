@@ -10,8 +10,11 @@
     tools/release_versions.py left-out MANIFEST V PLATFORM...   the platforms (mac, android) with
         no file for V once PLATFORM... are published as V: the channel holds one version for
         all, so copies on them are offered nothing until their file follows.
+    tools/release_versions.py sizes MANIFEST CHANNEL PLATFORM=FILE...   prints each update file's
+        size beside the one CHANNEL points at now, and exits 1 when one grew by 5 MB or more.
 """
 import json
+import os
 import re
 import sys
 
@@ -66,6 +69,26 @@ def left_out(manifest, version, platforms):
     return [p for p, target in TARGETS.items() if p not in platforms and target not in has]
 
 
+GREW = 5_000_000
+
+
+def sizes(manifest, channel, new):
+    """A line for each platform in new, {platform: bytes}, and the platforms that grew by GREW or
+    more since the version channel points at."""
+    was = manifest["channels"][channel]
+    assets = manifest["releases"][was]["assets"]
+    lines, grew = [], []
+    for p, size in new.items():
+        old = assets.get(TARGETS[p], {}).get("size")
+        if old is None:
+            lines.append(f"{p}: {size:,} bytes; {was} has no file to compare with")
+            continue
+        lines.append(f"{p}: {size:,} bytes, {size - old:+,} since {was}")
+        if size - old >= GREW:
+            grew.append(p)
+    return lines, grew
+
+
 def main(argv):
     if len(argv) >= 2 and argv[0] == "prune-dev":
         print("\n".join(prune_dev(argv[1], argv[2:])))
@@ -82,6 +105,13 @@ def main(argv):
         with open(argv[1]) as f:
             print(" ".join(left_out(json.load(f), argv[2], argv[3:])))
         return 0
+    if len(argv) >= 4 and argv[0] == "sizes":
+        with open(argv[1]) as f:
+            manifest = json.load(f)
+        new = {p: os.path.getsize(path) for p, path in (a.split("=", 1) for a in argv[3:])}
+        lines, grew = sizes(manifest, argv[2], new)
+        print("\n".join(lines))
+        return 1 if grew else 0
     print(__doc__, file=sys.stderr)
     return 2
 

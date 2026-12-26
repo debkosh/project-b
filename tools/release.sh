@@ -223,6 +223,17 @@ SYMBOLS=${PB_SYMBOLS_DIR:-$HOME/PW_TOOLS/project-b-release/$VERSION/symbols}/and
 mkdir -p "$SYMBOLS" && cp build/android/lib.unstripped/*.so "$SYMBOLS/" ||
   { echo "RESULT=failed the APK's unstripped libraries didn't go to $SYMBOLS; nothing was published"; exit 1; }
 fi
+# Each update file's size beside the one its channel points at now. 0.3.20-dev.202612260655's APK
+# went out 32 MB bigger than the Dev before it, all of Chrome's texts in every language, brought
+# in by one dependency, and every test passed. A jump that is meant goes on with PB_BIGGER=1.
+files=()
+if on mac; then files+=("mac=$DIST/Project-B-$VERSION-darwin-arm64.zip"); fi
+if on android; then files+=("android=$DIST/Project-B-$VERSION-android-arm64.zip"); fi
+now=$(gh release download "$CHANNELS" --repo "$REPO" --pattern releases.json -O -) ||
+  { echo "RESULT=failed can't read the manifest on channels; nothing was published"; exit 1; }
+echo "=== $(date '+%F %T') sizes"
+python3 tools/release_versions.py sizes /dev/stdin "$CHANNEL" "${files[@]}" <<<"$now" || [ "${PB_BIGGER:-}" = 1 ] ||
+  { echo "RESULT=failed a file grew by 5 MB or more: find out why, or set PB_BIGGER=1; nothing was published"; exit 1; }
 # Nothing goes up that wasn't installed and started first: the exact signed APK, fresh, on each
 # emulator in PB_LAUNCH_EMULATORS (emu-16k and emu-29 by default), up 30 s after its start, and
 # the exact DMG installed in the VM and its window checks run. On 2026-11-26 a Dev APK that

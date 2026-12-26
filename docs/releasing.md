@@ -143,7 +143,10 @@ keychain item to each build, so every update asks once (docs/fragility.md has wh
 `tools/release.sh` refuses notes of another version, publishes the file beside `releases.json`
 as `release-notes.md`, and puts its lines in the GitHub release. `tools/release.sh` takes `chromium/src/out/.pb-build.lock` for its whole
 run, waiting for any build that holds it, and releases the checkout the job starts in. Don't
-merge into main while it runs; it reads that checkout. It takes about four minutes. Wait for `RESULT=ok v<version>`: `tools/package.sh` prints a
+merge into main while it runs; it reads that checkout. It takes about four minutes. Before the launch
+check it prints each file's size beside the one its channel points at, and stops when one grew by
+5 MB or more: find out why first, and only a jump that is meant goes on, with `PB_BIGGER=1`. A gate
+asks the same as soon as its builds end, with `tools/release_versions.py sizes`. Wait for `RESULT=ok v<version>`: `tools/package.sh` prints a
 `RESULT=ok` of its own partway through.
 
 ## Shared machines
