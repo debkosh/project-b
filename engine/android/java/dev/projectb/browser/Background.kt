@@ -19,8 +19,10 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.util.Base64
@@ -546,6 +548,7 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
         parts.setPadding(parts.dp(8), parts.dp(8), parts.dp(8), 0)
         c.addView(parts, LinearLayout.LayoutParams(MATCH, WRAP))
 
+        undo.ink = palette.icon
         undo.press = palette.press
         undo.setOnClickListener { colour(""); strength = 0.0; keep() }
         hue.keyProgressIncrement = 5
@@ -621,8 +624,17 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
         addView(label(context, 14f, palette.text).apply { text = name }, LinearLayout.LayoutParams(dp(84), WRAP))
         addView(bar, LinearLayout.LayoutParams(0, dp(48), 1f))
         bar.contentDescription = name
-        bar.progressTintList = android.content.res.ColorStateList.valueOf(palette.accentFill)
-        bar.progressBackgroundTintList = android.content.res.ColorStateList.valueOf(palette.line)
+        // Our own track: Android's fades the colour it is given, so the empty part hardly showed.
+        val at = bar.progress
+        bar.progressDrawable = LayerDrawable(arrayOf(
+            rounded(palette.line, dpf(2)),
+            ClipDrawable(rounded(palette.accentFill, dpf(2)), Gravity.START, ClipDrawable.HORIZONTAL),
+        )).apply {
+            setId(0, android.R.id.background)
+            setId(1, android.R.id.progress)
+            for (i in 0..1) { setLayerHeight(i, dp(4)); setLayerGravity(i, Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL) }
+        }
+        bar.progress = at
         // The hairline shows a pale fill, amber's, on a white sheet.
         bar.thumb = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
@@ -731,7 +743,6 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
         for ((bar, name) in listOf(blur to "blur", tint to "tint")) say(bar, "${(choice.optDouble(name, 0.5) * 100).roundToInt()}%")
         // Its room is kept: the sliders would shrink under the finger that first moves one.
         bothBack.isEnabled = blur.progress != 50 || tint.progress != 50
-        bothBack.ink = if (bothBack.isEnabled) palette.icon else Palette.alpha(palette.icon, 0.38f)
     }
 
     private fun ring(on: Boolean, radius: Float) = rounded(Color.TRANSPARENT, sheet.dpf(radius), if (on) palette.accent else palette.line, sheet.dp(if (on) 2 else 1))
@@ -820,7 +831,6 @@ class BackgroundPanel(private val sheet: Sheet, private val palette: Palette, pr
         hue.progress = h.roundToInt()
         paint(h)
         undo.isEnabled = picked(part).isNotEmpty()
-        undo.ink = if (undo.isEnabled) palette.icon else Palette.alpha(palette.icon, 0.38f)
         undo.contentDescription = "Reset $name"
 
         looks.removeAllViews()
