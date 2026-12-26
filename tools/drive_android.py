@@ -8927,6 +8927,10 @@ def scene_behind_the_bars():
             x, y = middle(row("Reset Blur and Tint"))
             undo = max(far(c, sheet) for dy in range(-8, 9, 2) for c in pixels_at(range(x - int(9 * dp), x + int(9 * dp)), y + int(dy * dp)))
             check(shell + ": a slider's empty part and the resting undo can be seen", far(track, sheet) > 45 and undo > 130, "%s and %s from the sheet" % (far(track, sheet), undo))
+            # Android's own bar, under the toolbar, goes on from it: read at the screen's last rows,
+            # clear of the home line. It has the mean of the toolbar's last row, which varies.
+            under = lambda: pixel_at(int(3 * dp), size[1] - int(3 * dp))
+            check(shell + ": Android's bar at the foot goes on from the toolbar", until(lambda: far(under(), bar()) < 40 and far(under(), plain) > 30, 5) is not None, "%s, %s on the toolbar, %s plain" % (under(), bar(), plain))
             least = int(118 * dp)  # the sliders' left ends
             tap((least, middle(row("Tint"))[1]))
             check(shell + ": less tint shows more of it, and is kept", until(lambda: kept().get("tint", 1) < 0.1 and far(bar(), plain) > far(start, plain) + 6, 10) is not None, "%s, %s at the start; tint %s" % (bar(), start, kept().get("tint")))
@@ -8943,6 +8947,11 @@ def scene_behind_the_bars():
             still(lambda: find("page", text="to b"))
             check(shell + ": over a page the toolbar has it too", until(lambda: far(bar(), start) <= 8, 10) is not None, "%s, %s on the new tab" % (bar(), start))
             shot("79-behind-page-" + shell)
+            press("Menu")
+            see_named("shell", "New Tab")
+            check(shell + ": with a sheet over the toolbar Android's bar has its own colour", until(lambda: far(under(), (255, 255, 255)) < 6, 5) is not None, str(under()))
+            key(4)
+            check(shell + ": and it goes on from the toolbar again", until(lambda: far(under(), bar()) < 40 and far(under(), plain) > 30, 10) is not None, "%s, %s on the toolbar" % (under(), bar()))
             # On a short screen the panel scrolls, and its Close stays.
             try:
                 adb("shell", "wm", "size", "%dx%d" % (size[0], size[0] * 14 // 9))

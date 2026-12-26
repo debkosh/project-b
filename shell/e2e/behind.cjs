@@ -83,6 +83,24 @@ const map = ({ width, height }) => `url("data:image/svg+xml,${encodeURIComponent
     await page.screenshot({ path: shot(`${id}-panel`) });
 
     if (phone) check(named('the panel leaves the bars at the foot in view'), (await panel.boundingBox()).y + (await panel.boundingBox()).height <= (await ui.locator('.bars.foot').boundingBox()).y + 1);
+    // Android's navigation bar, under the window, goes on from the toolbar's last row.
+    const footed = async () => {
+      const said = (await regions()).footColor;
+      const { width, height } = page.viewportSize();
+      const row = await page.screenshot({ clip: { x: 40, y: height - 1, width: width - 80, height: 1 } });  // clear of the test window's round corners
+      const mean = await page.evaluate(async (src) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const c = Object.assign(document.createElement('canvas'), { width: image.width, height: 1 }).getContext('2d');
+        c.drawImage(image, 0, 0);
+        const d = c.getImageData(0, 0, image.width, 1).data;
+        return [0, 1, 2].map((i) => d.filter((_, at) => at % 4 === i).reduce((a, b) => a + b, 0) / image.width);
+      }, `data:image/png;base64,${row.toString('base64')}`);
+      return { said, mean: mean.map(Math.round).join(','), same: /^#[0-9a-f]{6}$/.test(said) && mean.every((v, i) => Math.abs(v - parseInt(said.slice(1 + i * 2, 3 + i * 2), 16)) <= 5) };
+    };
+    if (phone) check(named("with the panel open the phone's own bar has the toolbar's colour"), await until(async () => (await footed()).same), JSON.stringify(await footed()));
+    else check(named('and no colour for a bar of Android\'s'), (await regions()).footColor === '', (await regions()).footColor);
     const start = await style('--behind-picture');
     const pagePicture = () => back.evaluate((e) => e.style.backgroundImage);
     const own = await pagePicture();
@@ -172,6 +190,13 @@ const map = ({ width, height }) => `url("data:image/svg+xml,${encodeURIComponent
     await send({ t: 'activateTab', id: site });
     await until(async () => (await regions()).active === site);
     await placed('on a page');
+    if (phone) {
+      check(named("on a page the phone's own bar has it too"), await until(async () => (await footed()).same), JSON.stringify(await footed()));
+      await ui.getByRole('button', { name: 'Menu', exact: true }).click();
+      check(named('but its own while a sheet is over the toolbar'), await until(async () => (await regions()).footColor === ''), (await regions()).footColor);
+      await send({ t: 'backKey' });
+      check(named('and it has it again once the sheet is gone'), await until(async () => (await footed()).same), JSON.stringify(await footed()));
+    }
     await settle(page);
     await page.screenshot({ path: shot(`${id}-page`) });
     const light = await style('--behind-picture');
@@ -201,7 +226,9 @@ const map = ({ width, height }) => `url("data:image/svg+xml,${encodeURIComponent
     check(named('the least Tint in dark is 30%'), await until(async () => parseFloat(await style('--behind-layer')).toFixed(1) === '30.0'), await style('--behind-layer'));
     await settle(page);
     await page.screenshot({ path: shot(`${id}-dark-least`) });
+    if (phone) check(named("and the phone's own bar follows"), await until(async () => (await footed()).same), JSON.stringify(await footed()));
     await send({ t: 'setPref', name: 'background', value: JSON.stringify({ ...saved(), scene: '' }) });
+    if (phone) check(named("with Plain the phone's own bar has its own colour"), await until(async () => (await regions()).footColor === ''), (await regions()).footColor);
     check(named('Plain gives the bars back, and forgets no slider'), await until(async () => !(await on())) && saved().behind === true && saved().blur === 0);
     check(named('no errors'), w.errors.length === 0, w.errors.join('\n'));
     await page.close();

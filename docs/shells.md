@@ -176,7 +176,7 @@ gives the page the same two.
 | `extensions` | `extensions`: the buttons, the open popup and the prompt | While the Extensions flag is on: an extension changed, or the active tab did |
 | `profileData` | `profileData`: what this shell saved for the profile | A shell in any window of the profile saved it |
 | `prefs` | `prefs`: every one of Go's prefs by its name in the file (`frameColor`, `theme`, `tabLayout`, `shell`, `addressBarPosition`); the snapshot carries it too | Any pref changed, after the message of its own (`windowColor`, `theme`, ...) |
-| `background` | `id`, the ask's; `src`: the picture as a `data:` address, `""` for Plain; `layer`, for the one behind the bars: how much of `--frame` lies over it, 0 to 1 | The answer to `background`, to the shell that asked |
+| `background` | `id`, the ask's; `src`: the picture as a `data:` address, `""` for Plain; `layer`, for the one behind the bars: how much of `--frame` lies over it, 0 to 1; `foot`: the mean colour along its last row | The answer to `background`, to the shell that asked |
 | `backgroundChoices` | `id`; `scenes`: each `{id, name, sky, moves, thumb, parts}`, a part `{label, own, shown}`; `sets`: each `{colours, strong, shown}`; `saving`, whether the device saves its battery, when nothing moves | The answer to `backgroundChoices` |
 | `backgroundMoves` | `id`; `seconds`; `moves`: each `{src, wide, high, stay, frames}`, a frame `[at, x, y, turn, flap, opacity]` | The answer to `backgroundMoves`: what moves over the picture for so many seconds, in the pixels of the size asked for. `at` is 0 to 1 of the play; one with `stay` rests where it stops. None while Movement is off |
 | `chooseBackground` | | Settings asks for the Background panel over the new tab it has just opened |
@@ -275,7 +275,7 @@ site they don't name. The snapshot also has `running` (the version), `platform`
 |---|---|---|
 | `ready` | | Asks for the snapshot. Nothing reaches a shell before it |
 | `shown` | | The snapshot is drawn and the layout sent |
-| `layout` | `shell`, `controls`, `drag`, `tabs`, `viewW`, `viewH`, `frame` | The regions, the pages shown, and the band. Below. The SDK sends it |
+| `layout` | `shell`, `controls`, `drag`, `tabs`, `viewW`, `viewH`, `frame`, `foot` | The regions, the pages shown, and the band. Below. The SDK sends it |
 | `newTab` | `workspace`, optional: a workspace's id; or `groupWith`, a tab's id; or `splitWith`, a tab's id, and `side`, as `splitTab` has it; optional `text`, `typed` and `background` | Opens a tab in this window and makes it active, in the workspace named, or without one in the active tab's, or the first in the list when the window has no tab. With `groupWith`, in that tab's workspace and group, starting a group of the two when it has none. With `text`, the tab goes there, an address or a search, and for one of our pages' addresses, such as `chrome://settings`, the window's tab of that page shows instead; with `background`, it opens behind the active tab, as a link opened in a new tab does; with `typed`, as `navigate` has it |
 | `newTabsAt` | `text`: `start` or `end` | Says which end of its list of tabs the shell has New Tab at, so where a new tab opens in this window (rule 38). A shell that doesn't say has it at the end; one says it each time it loads |
 | `createWorkspace` | `text`, `color` | Makes a workspace with that name and `#rrggbb` colour, at the end of the list |
@@ -388,7 +388,9 @@ the window; `controls`, the controls inside those bars, which stay the shell's; 
 `viewH`, the page's size it measured against; `frame`, the width of the band the window
 draws around its edge in the frame colour, over the shell and the pages, 0 for none. A
 window has no band before its shell asks for one, and keeps it while a shell that crashed
-or was switched loads again.
+or was switched loads again. `foot`, on a phone, is a colour for Android's navigation bar,
+`#rrggbb`, while the shell's toolbar is right over it with the scene behind it
+([wallpapers.md](wallpapers.md#behind-the-bars)); `""` for its own.
 
 The active tab is the one the address bar, back, forward and reload act on. A shell that
 shows several tabs makes the one the user works in active: it sends `activateTab` when the

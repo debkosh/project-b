@@ -199,6 +199,23 @@ func TestTheControlsInADragBarComeFirst(t *testing.T) {
 	}
 }
 
+// Android's navigation bar goes on from the shell's bar over it, while the shell says so.
+func TestTheShellChoosesTheFoot(t *testing.T) {
+	e := &recorder{}
+	m := one(e)
+	footed := report
+	m.HandleShellLayout(1, footed)
+	footed.Foot = "#e1c8b9"
+	m.HandleShellLayout(1, footed)
+	if e.last().FootColor != "#e1c8b9" {
+		t.Fatalf("asked for a colour: %+v", e.last())
+	}
+	m.HandleShellCrashed(1)
+	if e.last().FootColor != "" {
+		t.Fatalf("after a crash: %+v", e.last())
+	}
+}
+
 func TestAnUnchangedLayoutIsNotSentTwice(t *testing.T) {
 	e := &recorder{}
 	m := one(e)

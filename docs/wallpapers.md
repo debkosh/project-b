@@ -96,6 +96,10 @@ blur how much and overlay how opaque".
   as muted fell short. In dark Curve lays more over the scene and makes its rows more solid,
   for a white Space.
 - **On a phone** the panel stops above the bars at the foot, so they show what the sliders do.
+- **Android's navigation bar** goes on from the toolbar in one colour, the mean of the toolbar's
+  last row, so the scene doesn't end in a white strip. It is Android's to draw, outside the shell, and
+  the scene itself there would have the window reach under it. It has its own colour while a sheet,
+  the keyboard, a page in full screen or no toolbar is over it. The status bar stays plain.
 
 Go blurs the picture itself (`behind.go`), smaller the more blur there is, and the layer is a flat
 colour. So nothing is blurred on the screen as a page scrolls, and Android 10 has it too. In

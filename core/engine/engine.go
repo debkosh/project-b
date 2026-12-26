@@ -1282,6 +1282,7 @@ type WindowLayout struct {
 	PageDark     string       // In its place while the window is dark.
 	FrameWidth   float64      // The band drawn around the window's edge, over both.
 	FrameBars    bool         // Android's navigation bar is the frame's colour too, as its status bar is: an installed app's page shows.
+	FootColor    string       // "#rrggbb", Android's navigation bar while FrameBars is off; "" for its own white or near-black.
 	Theme        Theme        // Light or dark for the window's own parts, or the system's.
 }
 

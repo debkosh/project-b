@@ -475,6 +475,8 @@ typedef struct PBWindowLayout {
   int32_t theme;
   // Whether Android's navigation bar is the frame's colour too, as its status bar is.
   int32_t frame_bars;
+  // Android's navigation bar while frame_bars is 0, 0xRRGGBB; -1 for its own colour.
+  int32_t foot_rgb;
 } PBWindowLayout;
 
 // Matches engine.WindowRequest. The first four do what pressing that window button does.
