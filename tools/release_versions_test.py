@@ -55,5 +55,13 @@ check("a new version for both leaves none out", rv.left_out(m, C, ["mac", "andro
 m["releases"][C] = {"assets": mac}
 check("the second platform of the version out now leaves none out", rv.left_out(m, C, ["android"]) == [], rv.left_out(m, C, ["android"]))
 
+m = {"channels": {"dev": B}, "releases": {B: {"assets": {"darwin/arm64": {"size": 112_000_000}, "android/arm64": {"size": 139_067_449}}}}}
+lines, grew = rv.sizes(m, "dev", {"mac": 112_400_000, "android": 171_100_056})
+check("an APK that grew by 32 MB is named, the Mac's 0.4 MB isn't", grew == ["android"], grew)
+check("each file's line has its size and its growth", lines[1] == f"android: 171,100,056 bytes, +32,032,607 since {B}", lines)
+check("a file that shrank passes", rv.sizes(m, "dev", {"android": 107_000_000})[1] == [])
+del m["releases"][B]["assets"]["android/arm64"]
+check("a platform the channel's version has no file for passes, and says so", rv.sizes(m, "dev", {"android": 171_100_056}) == ([f"android: 171,100,056 bytes; {B} has no file to compare with"], []))
+
 print("all passed" if not failed else f"{failed} FAILED")
 sys.exit(1 if failed else 0)
