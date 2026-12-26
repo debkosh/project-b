@@ -228,7 +228,8 @@ const plain = () => send({ t: 'setPref', name: 'background', value: '{"scene":""
     // Another window in use, as when one covers it.
     await back.evaluate(() => window.dispatchEvent(new Event('blur')));
     check(named('another window in use, they stop'), await until(async () => !(await playing()), 1000));
-    // Another tab in front takes them away; back on the new tab they play again, from there.
+    // Another tab in front takes the new tab's page away with them. So this can fail only in a
+    // shell that keeps the page behind the other tab.
     const site = (await regions()).tabs.find((t) => t.url).id;
     old = (await regions()).active;
     await send({ t: 'activateTab', id: site });
