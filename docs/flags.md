@@ -10,7 +10,7 @@ Flags draws each row by its type, saves its value in the profile's `flags.json`,
 
 ```json
 { "id": "remoteDebugging", "name": "Remote debugging port",
-  "description": "Let DevTools clients connect on this port",
+  "description": "Let developer tools connect on this port. While it's on, any program on …",
   "switch": "remote-debugging-port", "type": "number", "min": 1024, "max": 65535 }
 ```
 

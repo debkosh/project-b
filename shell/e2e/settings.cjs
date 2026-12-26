@@ -160,6 +160,43 @@ const prefsFile = () => {
 };
 
 const regions = async (q = '') => (await fetch(`${base}/mock/regions${q}`)).json();
+// portWords checks that the port's flag says all it opens up, every word drawn inside its row
+// and the window, in windows this wide and with text up to twice its size.
+async function portWords(page, where, widths) {
+  const { description } = JSON.parse(fs.readFileSync(path.join(root, 'core/flags/registry.json'), 'utf8')).find((f) => f.id === 'remoteDebugging');
+  const was = page.viewportSize();
+  const cdp = await page.context().newCDPSession(page);
+  for (const width of widths) {
+    for (const scale of [1, 2]) {
+      await page.setViewportSize({ width, height: was.height });
+      await cdp.send('Emulation.setEmulatedOSTextScale', { scale });
+      await settle(page);
+      const words = page.locator('.row', { has: page.getByLabel('Remote debugging port') }).locator('.secondary');
+      const got = await words.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const ink = [...range.getClientRects()].filter((r) => r.width > 0);
+        const cut = [];
+        for (let p = el; p !== document.documentElement; p = p.parentElement) {
+          const s = getComputedStyle(p);
+          const b = p.getBoundingClientRect();
+          if (s.webkitLineClamp !== 'none') cut.push('clamped');
+          if (s.overflowX !== 'visible' && ink.some((r) => r.left < b.left - 1 || r.right > b.right + 1)) cut.push(`past the side of ${p.className}`);
+          if (/hidden|clip/.test(s.overflowY) && ink.some((r) => r.top < b.top - 1 || r.bottom > b.bottom + 1)) cut.push(`past the end of ${p.className}`);
+        }
+        if (ink.some((r) => r.left < 0 || r.right > innerWidth)) cut.push('past the window');
+        return { text: el.textContent.trim(), size: parseFloat(getComputedStyle(el).fontSize), lines: new Set(ink.map((r) => Math.round(r.top))).size, cut };
+      });
+      check(`${where}, ${width}px wide, text at ${scale}: the port's flag says all it opens up, with nothing cut off`, got.text === description && got.lines > 1 && got.cut.length === 0, JSON.stringify(got));
+      await words.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: shot(`settings-port-${where.replace(/\W+/g, '-')}-${width}-${scale}`) });
+    }
+  }
+  await cdp.send('Emulation.setEmulatedOSTextScale', { scale: 1 });
+  await cdp.detach();
+  await page.setViewportSize(was);
+  await settle(page);
+}
 const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 60)))));
 
 const keymapFile = () => {
@@ -755,7 +792,8 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
   await port.press('Enter');
   check('a port is saved, and Relaunch shows', await until(async () => flagsFile()?.remoteDebugging === '9333' && await relaunch.isVisible()), JSON.stringify(flagsFile()));
   check('once, at the top, with the flag tagged', (await relaunch.count()) === 1 && (await page.getByText('Relaunch to apply 1 change').isVisible()) && (await page.locator('.row', { has: port }).getByText('Relaunch to apply').count()) === 1);
-  check('each flag says what it does', await page.getByText('Let DevTools clients connect on this port').isVisible());
+  check('each flag says what it does', await page.getByText('Let developer tools connect on this port.').isVisible());
+  await portWords(page, 'in a window', [1000, 480]);
   await page.screenshot({ path: shot('settings-flags') });
   await port.fill('');
   await port.press('Enter');
@@ -1562,6 +1600,7 @@ fs.writeFileSync(path.join(profile, 'sites.json'), JSON.stringify({
       check('and there is no Tab layout on a phone', (await page.getByRole('radiogroup', { name: 'Tab layout' }).count()) === 0);
     }
     if (id === 'workspaces') await phoneCustomColour();
+    if (id === 'flags') await portWords(page, 'on a phone', [412, 360]);
     if (id === 'privacy') {
       // Secure DNS's three modes take a line of their own, side by side, under its words.
       const modes = await page.getByRole('radiogroup', { name: 'Secure DNS' }).getByRole('radio').evaluateAll((rs) => rs.map((r) => r.getBoundingClientRect()));

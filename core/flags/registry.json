@@ -11,7 +11,7 @@
   {
     "id": "remoteDebugging",
     "name": "Remote debugging port",
-    "description": "Let DevTools clients connect on this port",
+    "description": "Let developer tools connect on this port. While it's on, any program on this computer can read your tabs and act as you on sites you're signed in to. It stays on until you clear it.",
     "switch": "remote-debugging-port",
     "engine": "chromium",
     "type": "number",
