@@ -133,6 +133,20 @@ The seams:
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
 
+## In native Mobile a new tab's card filled the page over a scene, 2026-12-26
+
+- **Seen:** in drive_android's picture of native Mobile with a scene and one visited site: the card
+  covered the whole page, and its Background row was gone, below the foot. It was so whenever the last row of
+  sites or bookmarks wasn't full.
+- **Cause:** a gap in that row was a plain View as high as its words need, and a plain View that wraps
+  takes all the height it is offered. Without a scene the page scrolls and offers none. Over one it is
+  stretched to the screen, so the card can sit at the foot, and offers all of it.
+- **Seam:** shell layers.
+- **Fix:** a gap has no height.
+- **Why it was missed:** the part and the pictures had no visited site on the card in native.
+- **Guard:** drive_android's new_tab_background visits a site first, and has Background right under it on
+  the card, in both Mobile shells.
+
 ## The native panel's switches had a track nobody could see, 2026-12-26
 
 - **Seen:** in drive_android's pictures of the Background panel in native Mobile, light: a round knob

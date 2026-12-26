@@ -8763,6 +8763,8 @@ def new_tab_background():
 
         try:
             launch()
+            go(BASE + "/a")  # one site for the card, whose row has gaps after it
+            until(lambda: visited(BASE + "/a"))
             new_tab()
             tap(middle(still(lambda: named("shell", "Background"))))
             still(lambda: named("shell", "Ranges"))
@@ -8787,6 +8789,9 @@ def new_tab_background():
             key(4)
             check(shell + ": the back key closes the panel, and the scene stays", until(lambda: named("shell", "Ranges") is None) is not None and far(sky(), plain) > 12)
             shot("77-background-" + shell)
+            site, way = until(lambda: named("shell", "Frequently visited")), until(lambda: named("shell", "Background"))
+            check(shell + ": on the card a site visited, and Background right under it", site is not None and way is not None and 0 < middle(way)[1] - middle(site)[1] < int(size[1]) // 4,
+                  "%s, %s" % (site is not None and box(site), way is not None and box(way)))
             # Sky alone changes slowly down the page: the ranges have edges, unless only a corner
             # of the picture shows.
             raw = adb_run(["exec-out", "screencap"], timeout=60, capture_output=True).stdout
