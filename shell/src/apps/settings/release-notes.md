@@ -1,33 +1,27 @@
-# 0.3.19
+# 0.3.20
 
-- On a Mac, extensions from the Chrome Web Store are on by default, also if you had them off before. The switch is in Settings, Flags. The toolbar shows their button once you have one, and Settings, Extensions lists them. They update themselves, and one that asks for more permissions stays off until you allow it.
-- On a Mac, adding an extension tells you in plain words what it can do and every site it can reach. One that doesn't fully work here yet says so, and one the store took down as harmful is turned off.
-- New on a Mac: bring your Spaces over from Arc, when you first start or in Settings' Import. It looks for pinned tabs, folders, open tabs and Favorites, and can also read the file Arc's own Export Data saved. This is its first version and something may be missing, so check your tabs before you leave Arc.
-- Pinned tabs can go in folders, and folders inside folders, in Curve and in Standard's sidebar. A pinned tab keeps its page's title and icon when you close it.
-- On a Mac, VoiceOver reads the browser and its pages, where it found only the window's buttons.
-- On a Mac, dropping works in pages: a file from Finder onto a site, cards on a board, text into a field.
-- On a Mac, a playing video floats in a small window when you leave its tab. Settings, Appearance, Float videos turns that off.
-- A tab playing sound shows a speaker. Press it to mute the tab, and again to unmute it.
-- Closing a tab or window, quitting or relaunching asks first when a page has work you haven't saved, and quitting also when a download is still running.
-- Quitting while a page's message is open no longer crashes the app, nor loses a sign-in made just before.
-- A site known to be dangerous no longer loads inside another page, and a file from one is no longer downloaded. Project B says so in its place.
-- Your colour is now an accent: the window, bars and menus stay a clean grey, and the colour shows on what is chosen, buttons and links.
-- A new tab opens at the top of the sidebar, next to New Tab, and one you open from a link right after the tab it came from. The tab you switch to is always in view.
-- Settings, Bookmarks, History and Downloads can be read in a narrow window.
-- Open on a downloaded PDF opens it in your PDF app.
-- On Android, the native Mobile layout asks when a site wants your camera, microphone or notifications. Before, the page just waited.
-- On Android, TalkBack reads a site's question, the menu and the other sheets as they open.
-- On Android, the address bar completes addresses you've visited as you type.
-- On Android, a long download survives any number of lost connections, and on Android 10 it waits when the network is gone.
-- On Android, a folder you upload to a site keeps its file names and its folders.
-- More questions ignore presses for their first half second: those about extensions, passkeys and saving a password, and the phone's download bar.
-- File pickers for web editors are turned off for now; sites use the ordinary upload button.
+- The new tab can have a background: hills, sea, dunes and more, in your own colours, with the sun and moon where the time puts them. Press Background on a new tab, or see Settings, Appearance.
+- Split view in Standard and Curve: any number of pages side by side, or above and below each other, and in Curve it comes back after a restart. Choose Open in Split in a tab's menu.
+- Drag a tab onto a page to show the two together: rest on a tab in the list to open it, then let go on one of the boxes over its page.
+- Drag pinned tabs and their folders to put them in order, a tab among the pins to pin it, and a pin among the tabs to unpin it, in Standard and Curve. A folder of pinned tabs can also go into another folder, or out of one, from its menu.
+- In Curve, drag tabs up and down the list and into folders. To take a tab, a pin or a folder of pins to another Space, drag it onto that Space's dot, or choose the Space in its menu.
+- On a Mac, tabs you haven't looked at for two hours go to sleep and give their memory back, and load again when you open them. A tab that plays, is in a call, downloads or has something typed in it stays awake. Settings has how long, or Never.
+- On a Mac, Task Manager, in the menu, shows how much memory Project B uses and which tabs use the most. Put a tab to sleep or close it from there.
+- On a Mac, many more extensions work: Vimium, AdBlock and Google Translate do now, and Dark Reader's settings open. Tampermonkey runs your scripts once you turn on Allow user scripts in its details, in Settings, Extensions.
+- On a Mac, extensions can add items to a page's right-click menu, work on a page when you press their button, and ask for more permissions while you use them; you say yes or no.
+- On a Mac, extensions can show notifications, under their name. To turn an extension's off: Settings, Extensions, its Details.
+- In Curve, Tab moves down the Command Bar's list, and the Close Tab key (Cmd+W on a Mac) with the bar open for a new tab closes only the bar.
+- In Standard, an address typed just after a download starts is no longer lost to the page.
+- On a Mac, a click in the address bar just after closing a tab no longer loses what you type next.
+- On Android, a site's question no longer closes by itself when it comes up just as you touch the bar or hold a link.
 - On a Mac, after an update, macOS asks to let Project B use its key: choose Always Allow.
 - The Linux beta follows later.
 
 Known:
 
-- On a Mac, these extensions can be added but don't fully work yet, and Project B says so: AdBlock, Vimium, Tampermonkey, Google Translate, Bitwarden, 1Password and LastPass.
-- On a Mac, Dark Reader darkens pages, but its settings don't open.
-- On a Mac, React Developer Tools can be added, but its panel has nowhere to show, as Project B has no developer tools window yet.
+- On a Mac, 1Password doesn't fully work yet: Project B can't connect it to its app on your computer.
+- On a Mac, Bitwarden and LastPass start now, but signing in and filling in passwords haven't been tried. Bitwarden can't reach a server you run on your own computer or home network yet.
+- On a Mac, React Developer Tools can be added, but its panel doesn't show in the developer tools yet.
+- On Android, in the web Mobile layout, the menu on a new tab can close again at once, or open its More page. Press Back to put the keyboard away, tap an empty part of the page, then press ⋮.
+- On Android, in the native Mobile layout, a new tab's card can cover the whole page once you choose a background, with Background, Recently closed and bookmarks out of reach. To change it, open Settings, Appearance, and press Choose… beside Background. The first picture, the empty one, takes the background away and puts the page back as it was.
 - On Android 16, in the web Mobile layout, TalkBack doesn't read the question before a group of tabs with unsaved work is closed.
