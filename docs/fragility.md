@@ -3711,7 +3711,7 @@ the item's partition list before and after the update.
   `CloseAndFocusInitiator`, which also shows the video's tab, after Go had shown the link's.
 - **Seam:** two things choose the tab, Go and content.
 - **Fix:** coming back only hands the video to its page (`kReturned` in `video_window_android.cc`),
-  whichever tab shows by then.
+  or to the small view when another tab shows by then. Only the view's own button goes to the tab.
 - **Why it was missed:** the design said "our icon or a link" puts the video back in its page, as
   if both were one, and the tests came back by the icon alone.
 - **Guard:** drive_android's video_as_the_app_is_left: a link in another app while the video floats.

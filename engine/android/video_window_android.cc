@@ -41,6 +41,7 @@
 #include "ui/android/window_android_compositor.h"
 #include "ui/android/window_android_observer.h"
 #include "ui/gfx/android/java_bitmap.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/size_conversions.h"
 
 namespace project_b {
@@ -55,8 +56,12 @@ class VideoWindowAndroid;
 VideoWindowAndroid* g_window = nullptr;
 // The tab whose video floats while the app is left, or 0.
 int64_t g_left_tab = 0;
+// The tab whose video floats inside the app, or is on its way, or 0.
+int64_t g_inside_tab = 0;
 // Android has shrunk the app in about a third of a second.
 constexpr base::TimeDelta kStillWait = base::Milliseconds(150);
+// Longer than a page takes to hand its video over to the view inside the app.
+constexpr base::TimeDelta kPageAnswers = base::Milliseconds(1500);
 
 // Where the page's one playing video is, in pixels of its view, and the video's own size: x, y,
 // width, height, width, height. Null when there is no one video that floats, by Chromium's rules
@@ -151,18 +156,30 @@ class LeaveVideo : public content::WebContentsObserver {
 };
 
 // What the window reports (FloatingVideo.java has the same numbers).
-enum Press { kPlayPause = 0, kMute = 1, kReturned = 2, kClosed = 3, kScreenOff = 4 };
+enum Press {
+  kPlayPause = 0,
+  kMute = 1,
+  kBackToTab = 2,
+  kClosed = 3,
+  kScreenOff = 4,
+  kReturned = 5
+};
 
 // What draws the video on FloatingVideo's surface. Java's to delete: its last picture stays over the
 // page a moment after the page has the video, and the window with it, has gone.
 class VideoSurface : public content::CompositorClient {
  public:
-  VideoSurface(ui::WindowAndroid* window, scoped_refptr<cc::slim::Layer> video)
+  // clear: the page shows round its corners (RoundCorners).
+  VideoSurface(ui::WindowAndroid* window, scoped_refptr<cc::slim::Layer> video, bool clear)
       : root_(cc::slim::SolidColorLayer::Create()) {
     root_->SetBackgroundColor(SkColors::kBlack);
     root_->SetIsDrawable(true);
     root_->AddChild(std::move(video));
     compositor_.reset(content::Compositor::Create(this, window));
+    if (clear) {
+      compositor_->SetRequiresAlphaChannel(true);
+      compositor_->SetBackgroundColor(SK_ColorTRANSPARENT);
+    }
     compositor_->SetRootLayer(root_);
   }
 
@@ -185,6 +202,9 @@ class VideoSurface : public content::CompositorClient {
     compositor_->PreserveChildSurfaceControls();
     compositor_->SetSurface(nullptr, false, nullptr);
     format_ = 0;
+  }
+  void RoundCorners(JNIEnv* env, float radius) {
+    root_->SetRoundedCorner(gfx::RoundedCornersF(radius));
   }
   // Calls back once the next frame is on the screen.
   void OnNextFrame(JNIEnv* env, base::OnceClosure drawn) {
@@ -232,7 +252,7 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
 
   // FloatingVideo's natives.
   int64_t MakeSurface(JNIEnv* env) {
-    return reinterpret_cast<intptr_t>(new VideoSurface(window_, video_));
+    return reinterpret_cast<intptr_t>(new VideoSurface(window_, video_, inside_));
   }
   void Drawn(JNIEnv* env) { drawn_ = true; }
   void SizeChanged(JNIEnv* env, int32_t width, int32_t height) {
@@ -257,11 +277,22 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
       case kMute:
         SetMute(!Muted());
         break;
-      case kReturned:
+      case kBackToTab:
+        // Deletes this.
+        controller_->CloseAndFocusInitiator();
+        break;
+      case kReturned: {
         // The person is back in the app, which may be on another tab by now: a link in another
-        // app brought it forward. The video goes on in its page. Deletes this.
+        // app brought it forward. The video goes on in its page, or in the view over that tab.
+        PageTab* tab = Engine::Get()->tab(g_inside_tab);
+        if (tab && tab->contents() == web_contents()) {
+          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+              FROM_HERE, base::BindOnce(&FloatInside, g_inside_tab, true));
+        }
+        // Deletes this.
         Hide();
         break;
+      }
       case kClosed:
         // Deletes this. Not the controller's Close, whose Hide would leave the video playing.
         Close();
@@ -287,7 +318,8 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
       return;
     }
     shown_ = true;
-    if (!Java_FloatingVideo_open(AttachCurrentThread())) {
+    inside_ = g_inside_tab != 0 && g_left_tab == 0;
+    if (!Java_FloatingVideo_open(AttachCurrentThread(), inside_)) {
       // The person was back before the page answered: the video stays in it. Not from in here,
       // as content is showing this.
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -391,6 +423,10 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
 
   // The activity goes, and calls no more. The window first: closing the app's own video frees it.
   void Detach() {
+    if (inside_) {
+      inside_ = false;
+      g_inside_tab = 0;
+    }
     if (window_) {
       window_->RemoveObserver(this);
       window_ = nullptr;
@@ -409,6 +445,7 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
   gfx::Size natural_;
   gfx::Size size_;
   bool shown_ = false;
+  bool inside_ = false;
   bool drawn_ = false;
   bool playing_ = true;
   bool can_pause_ = false;
@@ -433,6 +470,36 @@ void SetLeaveVideo(int64_t tab) {
 
 bool AppLeft() {
   return g_left_tab != 0;
+}
+
+void FloatInside(int64_t id, bool on) {
+  PageTab* tab = Engine::Get()->tab(id);
+  if (!on) {
+    if (tab) {
+      tab->ReturnVideo();
+    }
+    return;
+  }
+  // One at a time: the last to float wins.
+  if (PageTab* other = Engine::Get()->tab(g_inside_tab); other && g_inside_tab != id) {
+    other->ReturnVideo();
+  }
+  g_inside_tab = tab ? id : 0;
+  if (tab) {
+    tab->FloatVideo();
+    // A page that hands none over may not float one by itself later.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE, base::BindOnce([](int64_t id) {
+          if (g_inside_tab == id && !g_window) {
+            g_inside_tab = 0;
+          }
+        }, id),
+        kPageAnswers);
+  }
+}
+
+bool MayFloat(int64_t tab) {
+  return tab == g_left_tab || tab == g_inside_tab;
 }
 
 // 0 when the video went back, or its tab closed, before the window came.

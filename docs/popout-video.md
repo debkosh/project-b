@@ -155,7 +155,7 @@ cost a renderer while one floats.
 
 Going Home or to another app floats the video that plays aloud on the screen; coming back, by
 Android's expand button or our icon, puts it in its page, still playing. A link in another app
-opens its own tab, and the video plays on in the one behind it. Android draws
+opens its own tab, and the video goes on in the small view over that (next section). Android draws
 the window with its own close and expand; Pause and Mute are ours. Closing it pauses the video.
 The rules are the Mac's: a muted or paused video floats nothing, nor does Settings or a tab behind
 another. Nor does a page that something of ours covers, the tab switcher, a menu or another sheet:
@@ -165,10 +165,7 @@ Locking the phone floats nothing, and pauses a video that floats already, until 
 again (agreed 2026-12-26; until then it played on, heard and not seen). Float videos
 turns it off, as does Android's own switch for the app.
 
-Leaving a tab doesn't float its video there, and a site's own button is refused with
-NotSupportedError. Android's window can only be opened over our app by another activity of ours,
-and every way we tried on Android 14 showed: the app's icon or a black box over a stretched
-picture as it opened, or an expand that can't be told from a close (2026-12-24).
+A site's own button is refused with NotSupportedError.
 
 How it fits together:
 
@@ -235,8 +232,55 @@ How it fits together:
   telling Android the buttons only when they change.
 - **What opens on top of our own task** isn't leaving: that is how the share sheet and a permission
   question are told from another app.
-- **Not in this version:** a small view of our own inside the app, for a tab left and for a site's
-  own button.
+
+## Leaving a tab, on Android
+
+Opening another tab floats the video of the one left, by the Mac's rules, in a small view of our
+own over the app's pages. Android's window can only be opened over our app by another activity of
+ours, and every way we tried on Android 14 showed: the app's icon or a black box over a stretched
+picture as it opened, or an expand that can't be told from a close (2026-12-24).
+
+The look is ux's (2026-12-26), one view for both Mobile shells:
+
+- **At rest** it is just above the bar on the right, 16dp from it and from the side, 228dp along its
+  long edge, with nothing on it but the video. A grey line of 1dp round it keeps a white video apart
+  from a white page, in dark too. It comes there from the video's place in the page in a quarter of a second; with
+  animations off, or no such place, it is simply there.
+- **A tap shows its buttons** for three seconds, or as long as the person asked Android for; with
+  TalkBack until another tap, as a finger finds a button before it presses it. Close is at the top
+  right, and pauses the video too; in the middle is the way to its tab; Pause and Mute are under
+  that, where Android's own window has ours. Each has 48dp to press, and no two overlap: in a
+  narrow video Pause and Mute are 48dp apart.
+- **Out of sight, its sound going on,** under what covers the whole window, as the tab switcher, a
+  menu or a question; while a page is in full screen; and while someone types in the address field
+  or another field of the shell's. It comes back to the same place.
+- **Above the keyboard** of a page's own field, and above a bar over the page's foot, such as a
+  download's. With no room there it is out of sight.
+- **A finger drags it** to either side, where it stays. Pushed off the side it is tucked away, its
+  sound going on, and a handle there brings it back; it never closes that way. A screen reader has
+  these as actions on it: move to the other side, and tuck away, which leaves it on the handle.
+- **Leaving the app** makes it Android's window, tucked away or not, and coming back, by Android's
+  expand or our icon alike, finds the app as it was left with the view in its place.
+- **Where there are no small windows**, or the person has turned ours off in Android's settings, the
+  video pauses as the app is left.
+
+How it fits together:
+
+- **Go says which tab** (`startFloatingVideo`, `set_video_floating`), as on the Mac. One video floats
+  at a time: the last tab left has it.
+- **It is the same `FloatingVideo`** that becomes Android's window, so leaving the app from it moves
+  the view and nothing else changes hands: the video never pauses.
+- **The app's window says where there is room** (`BrowserWindow.roomForVideo`), from the shell's own
+  layout. A new tab claims the page's place, and the switcher the whole window; that tells them
+  apart.
+- **Out of sight it is off the screen, not gone,** so its surface is kept and it is back at once.
+- **Chromium's compositor rounds its corners,** on a surface with an alpha channel: Android clips no
+  SurfaceView to an outline.
+- **The place Android shrinks from is a little larger** than its small window, or Android 17 lays our
+  icon over it (an upright video, 2026-12-26).
+- **Seen in the trial and left** (2026-12-26, on emulators): the page shows as a thin edge round the
+  video for up to a fifth of a second as the app shrinks; on Android 10 a strip of it shows for one
+  frame at the right and the foot of a wide video.
 
 ## Working with other features
 

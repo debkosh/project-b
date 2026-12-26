@@ -263,9 +263,9 @@ type Engine interface {
 	// SetMuted mutes the tab, or not, whatever its page plays. TabSound follows.
 	SetMuted(tab TabID, on bool)
 	// SetVideoFloating floats the video playing in the tab's page in a small window over every
-	// app, or puts it back in its page, still playing (docs/popout-video.md). TabSound follows
-	// when it does. Nothing when the page has no one video that can, or on an engine with no
-	// such window.
+	// app, on a phone in a small view over the app's pages, or puts it back in its page, still
+	// playing (docs/popout-video.md). TabSound follows when it does. Nothing when the page has no
+	// one video that can, or on an engine with no such window.
 	SetVideoFloating(tab TabID, on bool)
 	// SetLeaveVideo names the tab whose video floats if the person leaves the app now, or 0
 	// for none (docs/popout-video.md, "Leaving the app"). Android asks before the app has

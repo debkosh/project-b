@@ -19,7 +19,10 @@ std::unique_ptr<content::VideoOverlayWindow> CreateVideoWindow(
 
 // A phone's (video_window_android.cc). SetLeaveVideo names the tab whose video floats if the
 // person leaves the app now, 0 for none; AppLeft is while they have, with its video floating or
-// on its way.
+// on its way. FloatInside floats the video of a tab left for another in a small view inside the
+// app, or puts it back; MayFloat is whether the tab's video is wanted in either.
+void FloatInside(int64_t tab, bool on);
+bool MayFloat(int64_t tab);
 void SetLeaveVideo(int64_t tab);
 bool AppLeft();
 

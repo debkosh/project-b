@@ -740,6 +740,9 @@
         }} />{/if}
       </div>
     {/if}
+    <!-- The switcher has the whole window, its bars being the shell's already: so the app tells it
+         from a new tab, over which a small video may lie (docs/popout-video.md). -->
+    {#if sheet === 'switcher'}<div class="whole" use:shell></div>{/if}
     <Switcher
       bind:this={switcher}
       {query}
@@ -954,6 +957,12 @@
     isolation: isolate;
     flex: 1;
     min-height: 0;
+  }
+
+  .whole {
+    position: fixed;
+    inset: 0;
+    visibility: hidden;
   }
 
   /* While a bar at the page's foot is dragged down, it rides over the toolbar, so how far

@@ -101,6 +101,8 @@ final class BrowserWindow extends FrameLayout {
     // Five numbers a region, x, y, w, h and what a press there does, in order: the first that
     // holds a point decides. None holds it: the page.
     private double[] regions = new double[0];
+    // A page is in full screen.
+    private boolean systemBarsHidden;
     // Where Chromium's clipboard keeps the images it copies.
     private final ClipboardImages images;
 
@@ -135,6 +137,7 @@ final class BrowserWindow extends FrameLayout {
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
         keyboardChanged();
+        FloatingVideo.placed();
     }
 
     /** Content is ready: make the surface, then the native side, which starts the app and Go. */
@@ -572,6 +575,7 @@ final class BrowserWindow extends FrameLayout {
     private void setLayout(
             double viewW, double viewH, double x, double y, double w, double h, double[] regions) {
         this.regions = regions;
+        FloatingVideo.placed();
         // Measured for a size the window no longer has. A fresher report follows.
         if (Math.abs(viewW - getWidth() / density) > 1 || Math.abs(viewH - getHeight() / density) > 1) {
             return;
@@ -627,6 +631,31 @@ final class BrowserWindow extends FrameLayout {
                 pageParams.topMargin,
                 getWidth() - pageParams.rightMargin,
                 getHeight() - pageParams.bottomMargin);
+    }
+
+    /**
+     * Where a small video may lie over the pages, or nowhere: not under what claims the whole
+     * window, as the tab switcher, a menu or a question does; not over a page in full screen; and
+     * not while someone types in what is the shell's, as the address field. A bar or a panel at
+     * the foot of the page, such as a download's, has it lie above that. A new tab claims the
+     * page alone.
+     */
+    Rect roomForVideo() {
+        Rect room = pagePlace();
+        boolean typing = keyboardUp && (shownView == null || !shownView.hasFocus());
+        if (systemBarsHidden
+                || typing
+                || covers(1, 1, getWidth() / density - 2, getHeight() / density - 2)) {
+            return new Rect();
+        }
+        for (int i = 0; i + 4 < regions.length; i += 5) {
+            int top = px(regions[i + 1]);
+            int bottom = px(regions[i + 1] + regions[i + 3]);
+            boolean over = bottom > room.top + 2 && top < room.bottom - 2;
+            boolean all = top <= room.top + 2 && bottom >= pagePlace().bottom - 2;
+            if (regions[i + 4] != AREA_PAGE && over && !all) room.bottom = Math.max(room.top, top);
+        }
+        return room;
     }
 
     /**
@@ -727,6 +756,8 @@ final class BrowserWindow extends FrameLayout {
     // shows them for a moment.
     @CalledByNative
     private void setSystemBarsHidden(boolean hidden) {
+        systemBarsHidden = hidden;
+        FloatingVideo.placed();
         android.view.Window window = activity.getWindow();
         // Into the camera's notch too while hidden, or the window keeps the status bar's room
         // there as a strip in the frame colour.

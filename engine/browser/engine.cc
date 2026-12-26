@@ -334,6 +334,11 @@ void CallSetVideoFloating(int64_t tab, int on) {
   }
 }
 #elif BUILDFLAG(IS_ANDROID)
+void CallSetVideoFloating(int64_t tab, int on) {
+  CheckMainThread();
+  FloatInside(tab, on != 0);
+}
+
 void CallSetLeaveVideo(int64_t tab) {
   CheckMainThread();
   SetLeaveVideo(tab);
@@ -971,6 +976,7 @@ const PBEngineCalls* Engine::Calls() {
 #if BUILDFLAG(IS_MAC)
       .set_video_floating = CallSetVideoFloating,
 #elif BUILDFLAG(IS_ANDROID)
+      .set_video_floating = CallSetVideoFloating,
       .set_leave_video = CallSetLeaveVideo,
 #endif
       .duplicate_tab = CallDuplicateTab,

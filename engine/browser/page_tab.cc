@@ -1072,7 +1072,7 @@ content::PictureInPictureResult PageTab::EnterPictureInPicture(
 #else
 #if BUILDFLAG(IS_ANDROID)
   // Only as the app is left: a page's own button is refused, as there is no window for it.
-  if (AppLeft()) {
+  if (MayFloat(id_)) {
     return content::PictureInPictureResult::kSuccess;
   }
 #endif

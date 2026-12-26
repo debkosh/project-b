@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a screen reader can do to the small video inside the app (FloatingVideo.java). -->
+<resources>
+    <item name="video_other_side" type="id"/>
+    <item name="video_tuck" type="id"/>
+</resources>

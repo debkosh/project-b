@@ -229,7 +229,7 @@ public final class BrowserActivity extends Activity {
     protected void onStop() {
         super.onStop();
         stopped = true;
-        FloatingVideo.neverSmall();
+        FloatingVideo.stopped();
         window.setActivityVisible(false);
     }
 

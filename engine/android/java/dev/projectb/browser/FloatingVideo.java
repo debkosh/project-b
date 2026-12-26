@@ -1,5 +1,6 @@
 package dev.projectb.browser;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AppOpsManager;
@@ -14,20 +15,31 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.Icon;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.PowerManager;
 import android.os.Process;
+import android.os.SystemClock;
 import android.util.Rational;
+import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewConfiguration;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityManager;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 
 import org.chromium.base.ContextUtils;
@@ -46,6 +58,9 @@ import java.util.List;
  * leaving the app until they are back or close it (docs/popout-video.md, "Leaving the app").
  * The engine draws the video (video_window_android.cc); Android draws the close and expand
  * buttons, and ours beside them.
+ *
+ * <p>And the video of a tab left for another, in a small view over the app's own pages (the same
+ * doc, "Leaving a tab, on Android"). Leaving the app from there makes it Android's window too.
  */
 @JNINamespace("project_b")
 final class FloatingVideo {
@@ -55,6 +70,7 @@ final class FloatingVideo {
     private static final int PAGE_ANSWERS_MS = 1500;
     // Android makes the small window up to 0.56 of the screen's width (Android 17).
     private static final double SMALL_WINDOW = 0.6;
+    private static final double SMALL_WINDOW_AT_MOST = 0.56;
     // Coming back: Android grows the window, then the page fades from the black box it shows in
     // the video's place to its video. Ours stays over that place meanwhile.
     private static final int WINDOW_GROWS_MS = 500;
@@ -65,17 +81,34 @@ final class FloatingVideo {
     private static final int STILL_SHOWS_MS = 100;
     private static final int VIDEO_DRAWS_MS = 2000;
 
+    // The small view inside the app, in dp: its long edge, its room on each side, its corners.
+    private static final int LONG_EDGE = 228;
+    private static final int GAP = 16;
+    private static final int ROUND = 16;
+    private static final int PRESS = 48;
+    private static final int HANDLE_WIDE = 28;
+    private static final int HANDLE_HIGH = 72;
+    private static final int BUTTONS_SHOW_MS = 3000;
+    private static final int TO_CORNER_MS = 250;
+    private static final int SCREEN_READER_MOVES_MS = 500;
+    // Pushed this share of its width off the side, it stays there.
+    private static final double TUCKS_AT = 0.4;
+
     // What pressed takes (video_window_android.cc has the same numbers).
     private static final int PLAY_PAUSE = 0;
     private static final int MUTE = 1;
-    private static final int RETURNED = 2;
+    private static final int BACK_TO_TAB = 2;
     private static final int CLOSED = 3;
     private static final int SCREEN_OFF = 4;
+    private static final int RETURNED = 5;
 
     // The video that floats if the person leaves now: its place in its page's view, and its own
     // size. Null for none.
     private static Rect sPlace;
     private static Rational sShape;
+    // The last place there was, and when it ended: a tab just left had its video there.
+    private static Rect sLeft;
+    private static long sLeftAt;
 
     // The app's screen, while there is one.
     private static Activity sActivity;
@@ -83,16 +116,37 @@ final class FloatingVideo {
 
     // The app is the small window, or on its way there.
     private static FloatingVideo sCurrent;
+    // The video of a tab left for another, in a small view inside the app. It is sCurrent too
+    // while the app is Android's small window.
+    private static FloatingVideo sInside;
     // The app is back, and this one's video isn't in its page yet.
     private static FloatingVideo sReturning;
 
     private final Activity activity;
     private final BrowserWindow window;
     // Where the video is in the window until Android has shrunk it.
-    private final Rect from;
+    private Rect from;
     // The part of the video's place in the page that shows, where it goes back to.
     private final Rect seen;
     private final BroadcastReceiver presses;
+    private final boolean inside;
+    // Inside the app: which side it rests at; pushed off that side; out of sight, as something
+    // else has its room; and how far a finger has it.
+    private boolean atLeft;
+    private boolean tucked;
+    private boolean hidden;
+    // What it was last laid out for.
+    private Rect room;
+    private boolean dragging;
+    private int dragX;
+    private int dragY;
+    // On its way from its place in the page: where it is by now.
+    private ValueAnimator toCorner;
+    private int pictureWide;
+    private Rect onItsWay;
+    private Buttons buttons;
+    private View edge;
+    private Handle handle;
     private ActivityWindowAndroid windowAndroid;
     private SurfaceView video;
     // What draws on it, until removeVideo.
@@ -111,6 +165,10 @@ final class FloatingVideo {
     /** Go's choice of tab, and its page's answer: x, y, width, height, then the video's size. */
     @CalledByNative
     private static void setPlace(@JniType("std::vector<int32_t>") int[] place) {
+        if (sPlace != null) {
+            sLeft = sPlace;
+            sLeftAt = SystemClock.uptimeMillis();
+        }
         sPlace = null;
         if (place.length == 6) {
             sPlace = new Rect(place[0], place[1], place[0] + place[2], place[1] + place[3]);
@@ -139,6 +197,10 @@ final class FloatingVideo {
     private static void tellAndroid() {
         if (!androidStarts() || sActivity == null || sCurrent != null) return;
         if (sActivity.isFinishing() || sActivity.isDestroyed()) return;
+        if (sInside != null) {
+            sActivity.setPictureInPictureParams(sInside.paramsToLeave());
+            return;
+        }
         PictureInPictureParams.Builder params =
                 new PictureInPictureParams.Builder().setAutoEnterEnabled(sPlace != null);
         if (sPlace != null) params.setAspectRatio(sShape).setSourceRectHint(hint(placeIn(sWindow)));
@@ -170,8 +232,15 @@ final class FloatingVideo {
     }
 
     private static void leaving(Activity activity, BrowserWindow window) {
-        if (sCurrent != null || sPlace == null || opensOver(activity) || !allowed(activity)) return;
-        FloatingVideo left = new FloatingVideo(activity, window);
+        if (sCurrent != null || (sPlace == null && sInside == null)) return;
+        if (opensOver(activity) || !allowed(activity)) return;
+        if (sInside != null) {
+            FloatingVideo inside = sInside;
+            if (!androidStarts() && !activity.enterPictureInPictureMode(inside.params())) return;
+            inside.leaveFromInside();
+            return;
+        }
+        FloatingVideo left = new FloatingVideo(activity, window, false);
         if (!androidStarts() && !activity.enterPictureInPictureMode(left.params())) return;
         left.start();
     }
@@ -186,6 +255,414 @@ final class FloatingVideo {
                                         Process.myUid(),
                                         activity.getPackageName())
                         == AppOpsManager.MODE_ALLOWED;
+    }
+
+    // It has its video already, so only its place changes hands. One tucked away or hidden comes
+    // out for it: Android lays our icon over a place off the screen.
+    private void leaveFromInside() {
+        sCurrent = this;
+        stopMoving();
+        frame.wholeWidth = window.getWidth();
+        window.setLayoutParams(new FrameLayout.LayoutParams(window.getWidth(), window.getHeight()));
+        dragging = false;
+        dragX = dragY = 0;
+        handle.setVisibility(View.GONE);
+        edge.setVisibility(View.GONE);
+        buttons.setVisibility(View.GONE);
+        frame.requestLayout();
+    }
+
+    // The app is whole again, as it was left, with this in its place.
+    private void backInside() {
+        shrunk = false;
+        window.setLayoutParams(whole());
+        window.shrinkSurface(0, 0);
+        roundCorners();
+        edge.setVisibility(View.VISIBLE);
+        buttons.setVisibility(View.VISIBLE);
+        buttons.show(false);
+        handle.setVisibility(tucked && !hidden ? View.VISIBLE : View.GONE);
+        frame.requestLayout();
+        window.postDelayed(
+                () -> {
+                    if (sCurrent == this) return;
+                    frame.wholeWidth = 0;
+                    room = null;
+                    placed();
+                },
+                WINDOW_GROWS_MS);
+    }
+
+    private PictureInPictureParams paramsToLeave() {
+        return new PictureInPictureParams.Builder()
+                .setAutoEnterEnabled(true)
+                .setAspectRatio(shape)
+                .setSourceRectHint(hint(leavesFrom()))
+                .build();
+    }
+
+    // Where Android shrinks from: the view, made a little larger than the small window will be, or
+    // Android lays our icon over it (placeIn).
+    private Rect leavesFrom() {
+        Rect page = window.pagePlace();
+        double ratio = shape.doubleValue();
+        double least = SMALL_WINDOW_AT_MOST * Math.min(window.getWidth(), window.getHeight());
+        int wide = (int) Math.max(from.width(), ratio > 1 ? least : least * ratio) + 2;
+        int high = (int) Math.round(wide / ratio);
+        Rect place = new Rect(0, 0, wide, high);
+        place.offsetTo(from.centerX() - wide / 2, from.centerY() - high / 2);
+        place.offsetTo(
+                Math.max(page.left, Math.min(place.left, page.right - wide)),
+                Math.max(page.top, Math.min(place.top, page.bottom - high)));
+        return place;
+    }
+
+    private int dp(double dp) {
+        return (int) Math.round(dp * activity.getResources().getDisplayMetrics().density);
+    }
+
+    /** At the foot of the room it has, by the side it was left at. */
+    private Rect restPlace(Rect room) {
+        float ratio = shape.floatValue();
+        int wide = ratio >= 1 ? dp(LONG_EDGE) : Math.round(dp(LONG_EDGE) * ratio);
+        int high = Math.round(wide / ratio);
+        int left = atLeft ? room.left + dp(GAP) : room.right - dp(GAP) - wide;
+        int top = room.bottom - dp(GAP) - high;
+        return new Rect(left, top, left + wide, top + high);
+    }
+
+    // Where it is while the app is whole. Tucked away or hidden it is off the screen, with its
+    // surface kept: it comes back at once.
+    private Rect insidePlace() {
+        if (onItsWay != null) return onItsWay;
+        Rect place = new Rect(from);
+        if ((tucked || hidden) && sCurrent != this) {
+            place.offset(atLeft ? -place.right - dp(1) : window.getWidth() - place.left + dp(1), 0);
+        }
+        place.offset(dragX, dragY);
+        return place;
+    }
+
+    // The window was laid out, or what covers its pages changed. After that layout.
+    private static final Runnable sPlaceInside =
+            () -> {
+                if (sInside == null || sCurrent != null || sInside.dragging) return;
+                if (!sWindow.roomForVideo().equals(sInside.room)) sInside.rest();
+            };
+
+    /** The room for a small view may have changed. */
+    static void placed() {
+        if (sInside == null || sWindow == null) return;
+        sWindow.removeCallbacks(sPlaceInside);
+        sWindow.post(sPlaceInside);
+    }
+
+    private void rest() {
+        dragX = dragY = 0;
+        room = window.roomForVideo();
+        Rect place = restPlace(room.isEmpty() ? window.pagePlace() : room);
+        hidden = room.isEmpty() || place.top < room.top + dp(GAP);
+        if (!hidden || from.width() != place.width()) from = place;
+        if (hidden || tucked) buttons.show(false);
+        handle.setVisibility(tucked && !hidden ? View.VISIBLE : View.GONE);
+        FrameLayout.LayoutParams at = (FrameLayout.LayoutParams) handle.getLayoutParams();
+        at.leftMargin = atLeft ? 0 : window.getWidth() - dp(PRESS);
+        at.topMargin = from.centerY() - dp(HANDLE_HIGH) / 2;
+        handle.setLayoutParams(at);
+        handle.invalidate();
+        roundCorners();
+        frame.requestLayout();
+        tellAndroid();
+    }
+
+    // In pixels of the picture, which Android fits into the view and which keeps its size as the
+    // phone is turned. Android's window has its own.
+    private void roundCorners() {
+        if (nativeSurface == 0) return;
+        float round = shrunk ? 0 : (float) dp(ROUND) * pictureWide / from.width();
+        FloatingVideoJni.get().roundCorners(nativeSurface, round);
+    }
+
+    // From its place in the page just left, when all of it showed there. With reduced motion, or
+    // no such place, it is simply in its corner.
+    private void goToCorner() {
+        if (sLeft == null || SystemClock.uptimeMillis() - sLeftAt > 1000) return;
+        if (hidden || !ValueAnimator.areAnimatorsEnabled()) return;
+        Rect page = window.pagePlace();
+        Rect start = new Rect(sLeft);
+        start.offset(page.left, page.top);
+        if (!page.contains(start)) return;
+        onItsWay = start;
+        toCorner = ValueAnimator.ofFloat(0, 1).setDuration(TO_CORNER_MS);
+        toCorner.addUpdateListener(
+                a -> {
+                    float t = (float) a.getAnimatedValue();
+                    onItsWay =
+                            t >= 1 || hidden
+                                    ? null
+                                    : new Rect(
+                                            between(start.left, from.left, t),
+                                            between(start.top, from.top, t),
+                                            between(start.right, from.right, t),
+                                            between(start.bottom, from.bottom, t));
+                    frame.requestLayout();
+                });
+    }
+
+    private void stopMoving() {
+        if (toCorner != null) toCorner.cancel();
+        toCorner = null;
+        onItsWay = null;
+    }
+
+    private static int between(int a, int b, float t) {
+        return Math.round(a + (b - a) * t);
+    }
+
+    private void tuck(boolean on) {
+        tucked = on;
+        rest();
+    }
+
+    // What a screen reader was on has gone, and it would go to the first thing it finds. After its
+    // own menu has closed, which picks a place too.
+    private void screenReaderTo(View view) {
+        view.postDelayed(
+                () ->
+                        view.performAccessibilityAction(
+                                AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null),
+                SCREEN_READER_MOVES_MS);
+    }
+
+    private void toOtherSide() {
+        atLeft = !atLeft;
+        rest();
+    }
+
+    private void press(int what) {
+        if (nativeVideo != 0) FloatingVideoJni.get().pressed(nativeVideo, what);
+    }
+
+    private void addButtons() {
+        edge = new View(activity);
+        GradientDrawable line = new GradientDrawable();
+        line.setCornerRadius(dp(ROUND + 1));
+        // Seen on a white page and on a dark one, whatever our own theme is.
+        line.setStroke(dp(1), 0x80808080);
+        edge.setBackground(line);
+        edge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        frame.addView(edge, new FrameLayout.LayoutParams(0, 0));
+        buttons = new Buttons();
+        frame.addView(buttons, new FrameLayout.LayoutParams(0, 0));
+        handle = new Handle();
+        frame.addView(handle, new FrameLayout.LayoutParams(dp(PRESS), dp(HANDLE_HIGH)));
+    }
+
+    /**
+     * Over the small view inside the app: a tap shows its buttons for a while, a finger drags it.
+     * No two of them share a place to press: each has 48dp.
+     */
+    private final class Buttons extends ViewGroup {
+        private final ImageButton close = button(R.drawable.video_close, "Close", CLOSED);
+        private final ImageButton toTab = button(R.drawable.video_expand, "Go to tab", BACK_TO_TAB);
+        private final ImageButton playPause = button(R.drawable.video_pause, "Pause", PLAY_PAUSE);
+        private final ImageButton mute = button(R.drawable.video_sound, "Mute", MUTE);
+        private final Runnable hide = () -> show(false);
+        private final int slop = ViewConfiguration.get(activity).getScaledTouchSlop();
+        private float downX;
+        private float downY;
+        private boolean shown;
+
+        Buttons() {
+            super(activity);
+            GradientDrawable shade = new GradientDrawable();
+            shade.setColor(0x99000000);
+            shade.setCornerRadius(dp(ROUND));
+            setBackground(shade);
+            setContentDescription("Small video");
+            setOnClickListener(v -> show(!shown));
+            show(false);
+        }
+
+        private ImageButton button(int icon, String name, int what) {
+            ImageButton button = new ImageButton(activity);
+            button.setBackground(null);
+            button.setScaleType(ImageView.ScaleType.CENTER);
+            button.setImageResource(icon);
+            button.setContentDescription(name);
+            button.setOnClickListener(
+                    v -> {
+                        show(true);
+                        press(what);
+                    });
+            addView(button);
+            return button;
+        }
+
+        void show(boolean on) {
+            shown = on;
+            getBackground().setAlpha(on ? 255 : 0);
+            for (int i = 0; i < getChildCount(); i++) {
+                getChildAt(i).setVisibility(on ? View.VISIBLE : View.GONE);
+            }
+            says();
+            removeCallbacks(hide);
+            AccessibilityManager needs = activity.getSystemService(AccessibilityManager.class);
+            // With TalkBack a finger finds a button before it presses it: they stay until the
+            // view is tapped again. Else as long as the person asked Android for.
+            if (on && !needs.isTouchExplorationEnabled()) {
+                postDelayed(
+                        hide,
+                        needs.getRecommendedTimeoutMillis(
+                                BUTTONS_SHOW_MS, AccessibilityManager.FLAG_CONTENT_CONTROLS));
+            }
+        }
+
+        void says() {
+            playPause.setImageResource(playing ? R.drawable.video_pause : R.drawable.video_play);
+            playPause.setContentDescription(playing ? "Pause" : "Play");
+            playPause.setVisibility(shown && canPause ? View.VISIBLE : View.GONE);
+            mute.setImageResource(muted ? R.drawable.video_muted : R.drawable.video_sound);
+            mute.setContentDescription(muted ? "Unmute" : "Mute");
+            requestLayout();
+        }
+
+        @Override
+        protected void onMeasure(int width, int height) {
+            setMeasuredDimension(MeasureSpec.getSize(width), MeasureSpec.getSize(height));
+            int press = MeasureSpec.makeMeasureSpec(dp(PRESS), MeasureSpec.EXACTLY);
+            for (int i = 0; i < getChildCount(); i++) getChildAt(i).measure(press, press);
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            int wide = right - left;
+            int high = bottom - top;
+            int half = dp(PRESS) / 2;
+            // Where Android's small window has them, further apart where that would be too close.
+            int apart = Math.max(half, Math.round(wide * 0.12f));
+            int row = Math.min(Math.round(high * 0.81f), high - half);
+            int middle = Math.max(half, Math.min(high / 2, row - 2 * half));
+            at(close, wide - half, half);
+            at(toTab, wide / 2, middle);
+            at(playPause, wide / 2 - apart, row);
+            at(mute, canPause ? wide / 2 + apart : wide / 2, row);
+        }
+
+        private void at(View button, int x, int y) {
+            int half = dp(PRESS) / 2;
+            button.layout(x - half, y - half, x + half, y + half);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    stopMoving();
+                    frame.requestLayout();
+                    downX = event.getRawX();
+                    downY = event.getRawY();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    float x = event.getRawX() - downX;
+                    float y = event.getRawY() - downY;
+                    if (!dragging && Math.hypot(x, y) < slop) return true;
+                    dragging = true;
+                    dragX = Math.round(x);
+                    dragY = Math.round(y);
+                    frame.requestLayout();
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    if (dragging) {
+                        drop();
+                    } else {
+                        performClick();
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    dragging = false;
+                    rest();
+                    return true;
+                default:
+                    return super.onTouchEvent(event);
+            }
+        }
+
+        private void drop() {
+            Rect at = insidePlace();
+            int off = Math.max(-at.left, at.right - window.getWidth());
+            dragging = false;
+            atLeft = at.centerX() < window.getWidth() / 2;
+            tuck(off > at.width() * TUCKS_AT);
+        }
+
+        // What a finger does by dragging, for who can't.
+        @Override
+        public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+            super.onInitializeAccessibilityNodeInfo(info);
+            info.addAction(
+                    new AccessibilityNodeInfo.AccessibilityAction(
+                            R.id.video_other_side,
+                            atLeft ? "Move to the right" : "Move to the left"));
+            info.addAction(
+                    new AccessibilityNodeInfo.AccessibilityAction(R.id.video_tuck, "Tuck away"));
+        }
+
+        @Override
+        public boolean performAccessibilityAction(int action, Bundle arguments) {
+            if (action == R.id.video_other_side) {
+                toOtherSide();
+                return true;
+            }
+            if (action == R.id.video_tuck) {
+                tuck(true);
+                screenReaderTo(handle);
+                return true;
+            }
+            return super.performAccessibilityAction(action, arguments);
+        }
+    }
+
+    /** What stays at the side of a small view tucked away there; a tap brings it back. */
+    private final class Handle extends View {
+        private final GradientDrawable shape = new GradientDrawable();
+        private final Drawable arrow = activity.getDrawable(R.drawable.video_show);
+
+        Handle() {
+            super(activity);
+            shape.setColor(Color.rgb(0x20, 0x24, 0x28));
+            shape.setStroke(dp(1), 0x59ffffff);
+            setContentDescription("Show video");
+            setOnClickListener(
+                    v -> {
+                        tuck(false);
+                        screenReaderTo(buttons);
+                    });
+        }
+
+        // Its arrow points into the page, and its corners on that side are round.
+        @Override
+        protected void onDraw(Canvas canvas) {
+            int wide = dp(HANDLE_WIDE);
+            float round = dp(12);
+            float left = atLeft ? 0 : round;
+            float right = atLeft ? round : 0;
+            shape.setCornerRadii(new float[] {left, left, right, right, right, right, left, left});
+            canvas.save();
+            canvas.translate(atLeft ? 0 : getWidth() - wide, 0);
+            // Its line is off the screen on the outer side.
+            shape.setBounds(atLeft ? -dp(1) : 0, 0, atLeft ? wide : wide + dp(1), getHeight());
+            shape.draw(canvas);
+            int half = dp(10);
+            if (atLeft) canvas.scale(-1, 1, wide / 2f, 0);
+            arrow.setBounds(
+                    wide / 2 - half,
+                    getHeight() / 2 - half,
+                    wide / 2 + half,
+                    getHeight() / 2 + half);
+            arrow.draw(canvas);
+            canvas.restore();
+        }
     }
 
     private void start() {
@@ -228,12 +705,15 @@ final class FloatingVideo {
 
     /** Android has shrunk the app into the small window, or takes it out again. */
     static void changed(boolean small, boolean stopped) {
-        if (small && sCurrent == null && sPlace != null) {
-            new FloatingVideo(sActivity, sWindow).start();
+        if (small && sCurrent == null && sInside != null) {
+            sInside.leaveFromInside();
+        } else if (small && sCurrent == null && sPlace != null) {
+            new FloatingVideo(sActivity, sWindow, false).start();
         }
         if (sCurrent == null) return;
         if (small) {
             sCurrent.shrunk = true;
+            if (sCurrent.inside) sCurrent.roundCorners();
             if (sCurrent.told) sCurrent.tellButtons();
             return;
         }
@@ -245,11 +725,25 @@ final class FloatingVideo {
         if (sCurrent != null && !sCurrent.shrunk) end(RETURNED);
     }
 
+    /** Nobody sees the app: a small view inside it, with no window of Android's, waits. */
+    static void stopped() {
+        neverSmall();
+        if (sInside != null && sCurrent == null) sInside.press(SCREEN_OFF);
+    }
+
     // Closed when the activity is stopped, and the video waits. Else expanded, or the app opened:
     // it carries on in its page.
     private static void end(int how) {
         FloatingVideo was = sCurrent;
         sCurrent = null;
+        if (was.inside) {
+            was.backInside();
+            if (how == CLOSED && was.nativeVideo != 0) {
+                FloatingVideoJni.get().pressed(was.nativeVideo, CLOSED);
+            }
+            tellAndroid();
+            return;
+        }
         FloatingVideoJni.get().returned();
         was.window.shrinkSurface(0, 0);
         was.window.setLayoutParams(whole());
@@ -306,7 +800,7 @@ final class FloatingVideo {
      * Decided as the window is laid out, so the two change in one frame.
      */
     private final class VideoFrame extends FrameLayout {
-        private final int wholeWidth = window.getWidth();
+        private int wholeWidth = inside ? 0 : window.getWidth();
 
         private View picture;
 
@@ -345,20 +839,37 @@ final class FloatingVideo {
         protected void onMeasure(int width, int height) {
             int wide = MeasureSpec.getSize(width);
             int high = MeasureSpec.getSize(height);
-            boolean small = wide < wholeWidth;
+            boolean small = isSmall(wide);
             for (int i = 0; i < getChildCount(); i++) {
                 // Ours no larger than the picture over it.
                 boolean asSeen = shrunk || picture != null;
-                put(getChildAt(i), small ? new Rect(0, 0, wide, high) : asSeen ? seen : from);
+                if (getChildAt(i) == handle) continue;
+                if (getChildAt(i) == edge) {
+                    Rect round = new Rect(insidePlace());
+                    round.inset(-dp(1), -dp(1));
+                    put(edge, round);
+                    continue;
+                }
+                put(
+                        getChildAt(i),
+                        small
+                                ? new Rect(0, 0, wide, high)
+                                : inside ? insidePlace() : asSeen ? seen : from);
             }
             super.onMeasure(width, height);
+        }
+
+        // The app's width isn't one for good under a small view, as the phone may be turned: it
+        // counts from leaving the app until it is whole again (leaveFromInside, backInside).
+        private boolean isSmall(int wide) {
+            return wide < wholeWidth;
         }
 
         @Override
         protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
             super.onSizeChanged(width, height, oldWidth, oldHeight);
             // The app's own surface follows, after this layout.
-            if (width > 0 && width < wholeWidth) window.post(() -> shrinkSurface(width, height));
+            if (width > 0 && isSmall(width)) window.post(() -> shrinkSurface(width, height));
         }
     }
 
@@ -367,11 +878,12 @@ final class FloatingVideo {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
     }
 
-    private FloatingVideo(Activity activity, BrowserWindow window) {
+    private FloatingVideo(Activity activity, BrowserWindow window, boolean inside) {
         this.activity = activity;
         this.window = window;
-        from = placeIn(window);
-        seen = seenIn(window);
+        this.inside = inside;
+        from = inside ? restPlace(window.pagePlace()) : placeIn(window);
+        seen = inside ? new Rect() : seenIn(window);
         presses =
                 new BroadcastReceiver() {
                     @Override
@@ -457,7 +969,16 @@ final class FloatingVideo {
 
     /** The page's video is ready for the window. False when the person is back already. */
     @CalledByNative
-    private static boolean open() {
+    private static boolean open(boolean inside) {
+        if (inside) {
+            if (sWindow == null || sCurrent != null) return false;
+            sInside = new FloatingVideo(sActivity, sWindow, true);
+            sInside.show();
+            sInside.addButtons();
+            sInside.rest();
+            sInside.goToCorner();
+            return true;
+        }
         if (sCurrent == null) return false;
         sCurrent.show();
         return true;
@@ -490,7 +1011,7 @@ final class FloatingVideo {
         // Over the app's own surface.
         surface.setZOrderMediaOverlay(true);
         // A SurfaceView defaults to 16 bits per pixel.
-        surface.getHolder().setFormat(PixelFormat.OPAQUE);
+        surface.getHolder().setFormat(inside ? PixelFormat.TRANSLUCENT : PixelFormat.OPAQUE);
         surface.getHolder()
                 .addCallback(
                         new SurfaceHolder.Callback() {
@@ -523,12 +1044,13 @@ final class FloatingVideo {
     private void drawn() {
         if (nativeVideo != 0) FloatingVideoJni.get().drawn(nativeVideo);
         frame.dropStill();
+        if (toCorner != null && !toCorner.isStarted()) toCorner.start();
     }
 
     // One size of picture, the window's width, that Android fits into the view: drawn anew at each
     // size of the view, two frames showed the old one, cropped.
     private void sizePicture() {
-        int width = window.getWidth();
+        int width = pictureWide = window.getWidth();
         int height = Math.round(width / shape.floatValue());
         video.getHolder().setFixedSize(width, height);
         FloatingVideoJni.get().sizeChanged(nativeVideo, width, height);
@@ -560,7 +1082,7 @@ final class FloatingVideo {
         }
         return new PictureInPictureParams.Builder()
                 .setAspectRatio(shape)
-                .setSourceRectHint(hint(from))
+                .setSourceRectHint(hint(inside ? leavesFrom() : from))
                 .setActions(actions)
                 .build();
     }
@@ -594,6 +1116,7 @@ final class FloatingVideo {
             shape = shapeOf(width, height);
             // Null while the window is still being made: it then takes this shape.
             if (video != null) sizePicture();
+            if (inside && handle != null && sCurrent != this) rest();
         }
         told = true;
         this.playing = playing;
@@ -603,6 +1126,7 @@ final class FloatingVideo {
         // Not while Android shrinks the app: told anything new then, it laid our icon over the
         // video until it was done (Android 17).
         if (shrunk) tellButtons();
+        if (buttons != null) buttons.says();
     }
 
     private void tellButtons() {
@@ -625,6 +1149,11 @@ final class FloatingVideo {
         nativeVideo = 0;
         keepScreenOn(false);
         activity.unregisterReceiver(presses);
+        if (sInside == this) {
+            sInside = null;
+            stopMoving();
+            tellAndroid();
+        }
         if (!fades) removeVideo();
         // The page ended it, or its tab closed, with the window still small.
         if (sCurrent == this) giveUp();
@@ -654,6 +1183,8 @@ final class FloatingVideo {
                 long nativeVideoSurface, int format, int width, int height, Surface surface);
 
         void surfaceDestroyed(long nativeVideoSurface);
+
+        void roundCorners(long nativeVideoSurface, float radius);
 
         void onNextFrame(long nativeVideoSurface, @JniType("base::OnceClosure") Runnable drawn);
 

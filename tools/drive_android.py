@@ -8264,6 +8264,166 @@ def small_window_button(name):
     return at and ((int(at[1]) + int(at[3])) // 2, (int(at[2]) + int(at[4])) // 2)
 
 
+def video_as_its_tab_is_left():
+    """A video playing aloud goes on in a small view inside the app as the person opens another
+    tab, in both Mobile shells: over the page, above the bar. Its buttons mute, pause, close it and
+    go to its tab, each with 48dp of its own; it is out of sight under the tab switcher, a menu and
+    the keyboard of the address field, and above a page's own keyboard; a finger takes it to the
+    other side or off it, where a handle brings it back; the app left and opened again has it in
+    its place (docs/popout-video.md)."""
+    home = lambda: adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    back = lambda: adb("shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", PACKAGE + "/" + ACTIVITY)
+    typing = lambda: "mInputShown=true" in adb("shell", "dumpsys", "input_method")
+    density = int(re.findall(r"density: (\d+)", adb("shell", "wm", "density"))[-1]) / 160
+    wide, high = (int(n) for n in re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+    ours = lambda name: system_node(**{"content-desc": name})
+
+    def small():
+        """The small view: left, top, right, bottom, or None while it is out of sight."""
+        node = ours("Small video")
+        at = node is not None and box(node)
+        return at if at and at[0] < wide and at[2] > 0 and at[2] - at[0] > 40 * density else None
+
+    def plays_on():
+        since = len(served)
+        return until(lambda: any(s.startswith("/film-on") for s in served[since:]), 6) is not None
+
+    def drag(by):
+        l, t, r_, b = small()
+        x, y = (l + r_) // 2, (t + b) // 2
+        adb("shell", "input", "swipe", str(x), str(y), str(max(1, min(wide - 1, x + by))), str(y), "400")
+        time.sleep(1)
+
+    def button(*names):
+        """Shows the buttons and gives the first of these. A look can outlast them: twice more."""
+        for _ in range(3):
+            at = small()
+            if at is None:
+                return None
+            tap((at[0] + int(12 * density), at[1] + int(12 * density)))
+            found = next((n for n in map(ours, names) if n is not None), None)
+            if found is not None:
+                return found
+            time.sleep(4)
+        return None
+
+    def press_ours(name):
+        node = button(name)
+        check(shell + ": its %s button is there" % name, node is not None, small())
+        if node is not None:
+            time.sleep(4)  # Gone by now, whichever look found it: shown again, and pressed at once.
+            at = small()
+            tap((at[0] + int(12 * density), at[1] + int(12 * density)))
+            time.sleep(0.5)
+            tap(middle(node))
+
+    for shell in ("mwshell", "mkshell"):
+        clear_data()
+        use_shell(shell)
+        try:
+            launch()
+            go(BASE + "/film")
+            tap(middle(see_named("page", "play")))
+            check(shell + ": the film plays", asked("/film-play"), served[-5:])
+            time.sleep(2)
+            check(shell + ": nothing floats over its own tab", small() is None)
+            menu("New Tab")
+            until(typing, 10)
+            time.sleep(1)
+            check(shell + ": out of sight while the address field has the keyboard", small() is None)
+            check(shell + ": its sound going on", plays_on(), served[-3:])
+            keyboard_away()
+            check(shell + ": there over the new tab once that is away", until(small, 8) is not None)
+            shot("73-inside-new-tab-" + shell)
+            go(BASE + "/beside-film")
+            place = until(small, 10)
+            check(shell + ": and over the page opened there", place is not None)
+            check(shell + ": still playing", plays_on(), served[-3:])
+            shot("73-inside-" + shell)
+            check(shell + ": by the right side, above the bar", place and wide - 24 * density < place[2] < wide and place[3] < high - 60 * density, place)
+
+            node = button("Mute")
+            shot("73-inside-buttons-" + shell)
+            # In one look: they are gone before a second.
+            boxes = {}
+            for _ in range(3):
+                at = small()
+                time.sleep(4)
+                tap((at[0] + int(12 * density), at[1] + int(12 * density)))
+                out = adb("exec-out", "uiautomator", "dump", "/dev/tty")
+                boxes = {n: tuple(map(int, m.groups())) for n in ("Close", "Go to tab", "Pause", "Mute")
+                         for m in [re.search(r'content-desc="%s"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % n, out)] if m}
+                if len(boxes) == 4:
+                    break
+            if len(boxes) == 4:
+                check(shell + ": each button is 48dp each way", all(min(b[2] - b[0], b[3] - b[1]) >= 47 * density for b in boxes.values()), boxes)
+                over = [(m, n) for m, a in boxes.items() for n, b in boxes.items() if m < n and min(a[2], b[2]) - max(a[0], b[0]) > 1 and min(a[3], b[3]) - max(a[1], b[1]) > 1]
+                check(shell + ": and no two lie over each other", not over, (over, boxes))
+            else:
+                check(shell + ": all four buttons show", False, boxes)
+            press_ours("Mute")
+            check(shell + ": Mute mutes it, and offers Unmute", button("Unmute") is not None)
+            press_ours("Unmute")
+            served.clear()
+            press_ours("Pause")
+            check(shell + ": Pause pauses it", asked("/film-pause"), served[-3:])
+            press_ours("Play")
+            check(shell + ": Play plays it", asked("/film-play"), served[-3:])
+
+            press("Tabs")
+            see("shell", label="Close Beside")
+            time.sleep(1)
+            check(shell + ": out of sight under the tab switcher", small() is None)
+            key(4)
+            check(shell + ": and back after", until(small, 8) == place, (small(), place))
+            tap(middle(see("page", kind=FIELD)))
+            until(typing, 10)
+            time.sleep(1)
+            up = until(small, 5)
+            shot("73-inside-keyboard-" + shell)
+            check(shell + ": above the keyboard of a page's own field", up is not None and up[3] < place[3], (up, place))
+            keyboard_away()
+            check(shell + ": and down again after", until(lambda: small() == place or None, 8) is True, (small(), place))
+
+            drag(-wide // 2)
+            left = small()
+            check(shell + ": a finger takes it to the other side", left is not None and 0 < left[0] < 24 * density, left)
+            drag(-wide)
+            handle = until(lambda: ours("Show video"), 5)
+            check(shell + ": pushed off the side it leaves a handle", handle is not None and small() is None, small())
+            shot("73-inside-tucked-" + shell)
+            check(shell + ": still playing", plays_on(), served[-3:])
+            if handle is not None:
+                tap(middle(handle))
+                check(shell + ": which brings it back", until(small, 5) == left, (small(), left))
+
+            home()
+            check(shell + ": leaving the app makes it Android's small window", until(small_window, 10) is not None, in_front_now())
+            check(shell + ": playing on", plays_on(), served[-3:])
+            time.sleep(3)
+            back()
+            until(lambda: "BrowserActivity" in in_front_now() and not small_window(), 15)
+            check(shell + ": back in the app, it is where it was", until(lambda: small() == left or None, 8) is True, (small(), left))
+            check(shell + ": still playing", plays_on(), served[-3:])
+
+            press_ours("Go to tab")
+            check(shell + ": Go to tab opens its tab", until(lambda: named("page", "small"), 10) is not None, shown_words("shell")[:200])
+            check(shell + ": with the video in its page again", until(lambda: small() is None or None, 8) is True and plays_on(), served[-3:])
+            press("Tabs")
+            tap(middle(see_named("shell", "Beside")))
+            until(small, 10)
+            served.clear()
+            press_ours("Close")
+            check(shell + ": Close closes it", until(lambda: small() is None or None, 8) is True)
+            check(shell + ": and pauses the video", asked("/film-pause"), served[-3:])
+        except TimeoutError:
+            stopped_here("video_as_its_tab_is_left", "video-inside-" + shell)
+            raise
+        finally:
+            adb("shell", "am", "force-stop", PACKAGE)
+            use_shell("")
+
+
 def video_as_the_app_is_left():
     """A video playing aloud floats as the person leaves the app, in the small window Android
     gives us, plays on there, and is back in its page as they return, with the keyboard up too;
@@ -8314,6 +8474,7 @@ def video_as_the_app_is_left():
     time.sleep(3)
     shown = lambda: (lambda page: page is not None and page.get("text"))(screen_parts().get("page"))
     check("a link in another app opens its page while a video floats", until(lambda: shown() == "Beside", 10) is not None, shown())
+    check("with the video in the small view over it", system_node(**{"content-desc": "Small video"}) is not None)
     check("still playing", plays_on(), served[-3:])
     shot("72-video-link")
     press("Tabs")
@@ -8409,9 +8570,13 @@ def video_as_the_app_is_left():
     press("Unmute Film")
     key(4)
     time.sleep(2)
+    served.clear()
+    # Playing on, it would float inside the app and go with it (video_as_its_tab_is_left).
+    tap(middle(see_named("page", "play")))
+    asked("/film-pause")
     adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "http://" + BASE + "/film", "-n", PACKAGE + "/" + ACTIVITY)
     time.sleep(4)
-    stays_out("a page whose video is paused, with another playing behind it")
+    stays_out("a page whose video is paused")
     go(BASE + "/tone")
     tap(middle(see_named("page", "play")))
     asked("/tone-on")
@@ -9934,7 +10099,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_the_app_is_left, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
