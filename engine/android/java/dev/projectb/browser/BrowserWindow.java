@@ -491,6 +491,9 @@ final class BrowserWindow extends FrameLayout {
         shownContents = contents;
         shownView = pages.get(contents);
         shownView.setVisibility(View.VISIBLE);
+        // Content passes over a page being hidden until it was said to be visible here once: the
+        // engine's WasShown doesn't count (WebContentsImpl::UpdateWebContentsVisibility).
+        contents.updateWebContentsVisibility(Visibility.VISIBLE);
     }
 
     @CalledByNative
