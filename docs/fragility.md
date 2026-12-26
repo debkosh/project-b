@@ -9,7 +9,7 @@ The seams:
 
 - **Engine and adapter**, our C++ between Chromium and Go. Chromium has rules it doesn't
   check until run time, and breaking one kills a process, and duties it leaves to us; and
-  the order in which each side hears of a thing. Twenty-five so far: StackBlitz, the quit crash,
+  the order in which each side hears of a thing. Twenty-six so far: StackBlitz, the quit crash,
   the Android blank shell, file uploads on Android, sparks on strict sites, a duplicated
   tab that failed to load, a View Source tab named as its page, a copied image pasting
   empty, dangling pointers at quit on 158, a crash report freed by the wrong allocator, a typed
@@ -23,7 +23,8 @@ The seams:
   a quit that crashed on a message to an extension that never started,
   a question about an extension that lost the keyboard to a press just as it opened,
   a Mac app VoiceOver found nothing in, a task manager with no figures and a crash at quit,
-  a question for the location that came twice.
+  a question for the location that came twice,
+  a page on a phone not told the app was left.
 - **The network across sleep.** A download that stops receiving waits for ever unless
   something gives up on it. Two so far: downloads after sleep, the stuck updater.
 - **Shell layers.** What lies over the page has to stay under the shell's own menus, and
@@ -3626,6 +3627,21 @@ the item's partition list before and after the update.
   asks the page at once.
 - **Guard:** the shell contract's rule 2, which holds the shell's frames back while another tab is
   made active and while the active one closes, and drive_first_app's browsing part.
+
+## On Android a page wasn't told the app was left, the first time, 2026-12-26
+
+- **Seen:** by the floating video's test on Android 16: its small window closed, the page still took
+  itself for seen. The same with no video: Home, and the page heard nothing. Its next time it did.
+- **Cause:** content passes over a page being hidden until `UpdateWebContentsVisibility` has said once
+  that it is visible. The engine shows a tab with `WasShown`, which doesn't count, and only the app
+  coming back said it the other way. So each new tab missed the first leaving after it opened, and its
+  page went on as if it were seen.
+- **Seam:** two ways of content's to say a page shows, of which one alone is remembered.
+- **Fix:** the window says it as it puts a page on the screen (`BrowserWindow.showPage`).
+- **Missed:** every check of leaving the app looked at what is ours, tabs, downloads, notifications,
+  and none asked a page.
+- **Guard:** drive_android's page_told_the_app_is_left: the first and the second leaving, in the first
+  tab and in a new one, each told once, and a tab behind another told nothing.
 
 ## A press in the shell just after a tab closed lost the keyboard, 2026-12-25
 
