@@ -480,6 +480,7 @@ PAGES["/tone"] = ("<title>Tone</title><button id=b style='display:block;width:10
                   "o.connect(g).connect(c.destination);o.start();await c.resume();b.textContent='stop';fetch('/tone-on')}</script>")
 # A video playing aloud at a tap on the page, which says twice a second that it plays on. A tap
 # below it asks for picture-in-picture by hand, and says how that ended.
+PAGES["/beside-film"] = "<title>Beside</title><h1>Another page</h1><p>Some words to read here.</p><input aria-label=note style='width:90%;height:48px'>"
 PAGES["/film"] = ("<title>Film</title><video id=v src=/film.webm loop playsinline style='width:100%;display:block'></video>"
                   "<button id=b style='width:100%;height:20vh;font-size:40px'>play</button><button id=p style='width:100%;height:20vh;font-size:40px'>small</button><a href=/b style='display:block;height:12vh;font-size:40px'>A link</a><input aria-label=Comment style='width:100%;height:8vh;font-size:40px'><script>"
                   "b.onclick=()=>v.paused?v.play():v.pause();v.onplay=()=>fetch('/film-play');v.onpause=()=>fetch('/film-pause');"
@@ -8308,6 +8309,21 @@ def video_as_the_app_is_left():
     home()
     until(small_window, 10)
     time.sleep(3)
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "http://" + BASE + "/beside-film", "-n", PACKAGE + "/" + ACTIVITY)
+    until(front, 15)
+    time.sleep(3)
+    shown = lambda: (lambda page: page is not None and page.get("text"))(screen_parts().get("page"))
+    check("a link in another app opens its page while a video floats", until(lambda: shown() == "Beside", 10) is not None, shown())
+    check("still playing", plays_on(), served[-3:])
+    shot("72-video-link")
+    press("Tabs")
+    press("Close Beside")
+    tap(middle(see_named("shell", "Film")))
+    time.sleep(2)
+
+    home()
+    until(small_window, 10)
+    time.sleep(3)
     def press_over(name, picture):
         """A tap on the window shows Android's buttons and ours; this presses one of them."""
         pressed, place = None, small_window()
@@ -8337,6 +8353,7 @@ def video_as_the_app_is_left():
         if not plays_on():
             tap(middle(see_named("page", "play")))
             asked("/film-play")
+            time.sleep(2)  # Not heard yet, it wouldn't float.
 
     if press_over("Pause", "72-video-buttons"):
         check("and pauses it", asked("/film-pause"), served[-3:])
@@ -8392,7 +8409,7 @@ def video_as_the_app_is_left():
     press("Unmute Film")
     key(4)
     time.sleep(2)
-    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", BASE + "/film", "-n", PACKAGE + "/" + ACTIVITY)
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "http://" + BASE + "/film", "-n", PACKAGE + "/" + ACTIVITY)
     time.sleep(4)
     stays_out("a page whose video is paused, with another playing behind it")
     go(BASE + "/tone")

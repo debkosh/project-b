@@ -3702,3 +3702,16 @@ the item's partition list before and after the update.
 - **Why it was missed:** the dependency was read for what it draws, not for what it brings, and
   the APK's size was looked at by nobody: every test passes with a larger file.
 - **Guard:** release.sh stops when a file grew by 5 MB or more (docs/releasing.md).
+
+## On Android a link didn't open its page while a video floated, 2026-12-26
+
+- **Seen:** in Dev 0.3.20-dev.202612260807. A video in Android's small window, a link tapped in
+  another app: the app came up on the video's page, and the link's was in a tab behind it.
+- **Cause:** the app back in front, we closed the small window with content's
+  `CloseAndFocusInitiator`, which also shows the video's tab, after Go had shown the link's.
+- **Seam:** two things choose the tab, Go and content.
+- **Fix:** coming back only hands the video to its page (`kReturned` in `video_window_android.cc`),
+  whichever tab shows by then.
+- **Why it was missed:** the design said "our icon or a link" puts the video back in its page, as
+  if both were one, and the tests came back by the icon alone.
+- **Guard:** drive_android's video_as_the_app_is_left: a link in another app while the video floats.

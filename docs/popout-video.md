@@ -154,7 +154,8 @@ cost a renderer while one floats.
 ## Leaving the app, on Android
 
 Going Home or to another app floats the video that plays aloud on the screen; coming back, by
-Android's expand button, our icon or a link, puts it in its page, still playing. Android draws
+Android's expand button or our icon, puts it in its page, still playing. A link in another app
+opens its own tab, and the video plays on in the one behind it. Android draws
 the window with its own close and expand; Pause and Mute are ours. Closing it pauses the video.
 The rules are the Mac's: a muted or paused video floats nothing, nor does Settings or a tab behind
 another. Nor does a page that something of ours covers, the tab switcher, a menu or another sheet:

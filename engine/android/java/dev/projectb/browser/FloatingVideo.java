@@ -68,7 +68,7 @@ final class FloatingVideo {
     // What pressed takes (video_window_android.cc has the same numbers).
     private static final int PLAY_PAUSE = 0;
     private static final int MUTE = 1;
-    private static final int BACK_TO_TAB = 2;
+    private static final int RETURNED = 2;
     private static final int CLOSED = 3;
     private static final int SCREEN_OFF = 4;
 
@@ -237,12 +237,12 @@ final class FloatingVideo {
             if (sCurrent.told) sCurrent.tellButtons();
             return;
         }
-        end(stopped ? CLOSED : BACK_TO_TAB);
+        end(stopped ? CLOSED : RETURNED);
     }
 
     /** The app's screen is in front, or gone. With no small window by now, Android made none. */
     static void neverSmall() {
-        if (sCurrent != null && !sCurrent.shrunk) end(BACK_TO_TAB);
+        if (sCurrent != null && !sCurrent.shrunk) end(RETURNED);
     }
 
     // Closed when the activity is stopped, and the video waits. Else expanded, or the app opened:
@@ -254,7 +254,7 @@ final class FloatingVideo {
         was.window.shrinkSurface(0, 0);
         was.window.setLayoutParams(whole());
         if (was.nativeVideo != 0) {
-            if (how == BACK_TO_TAB && was.shrunk && sPlace != null && !was.seen.isEmpty()) {
+            if (how == RETURNED && was.shrunk && sPlace != null && !was.seen.isEmpty()) {
                 was.overPage();
             } else {
                 FloatingVideoJni.get().pressed(was.nativeVideo, how);
@@ -282,7 +282,7 @@ final class FloatingVideo {
                     if (sReturning != this) return;
                     // The page has the video from here, and our last picture of it stays.
                     fades = true;
-                    if (nativeVideo != 0) FloatingVideoJni.get().pressed(nativeVideo, BACK_TO_TAB);
+                    if (nativeVideo != 0) FloatingVideoJni.get().pressed(nativeVideo, RETURNED);
                     window.postDelayed(this::toPage, PAGE_FADES_MS);
                 },
                 WINDOW_GROWS_MS);
@@ -294,7 +294,7 @@ final class FloatingVideo {
         sReturning = null;
         fades = false;
         if (nativeVideo != 0) {
-            FloatingVideoJni.get().pressed(nativeVideo, BACK_TO_TAB);
+            FloatingVideoJni.get().pressed(nativeVideo, RETURNED);
         } else {
             removeVideo();
         }
