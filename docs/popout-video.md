@@ -219,6 +219,10 @@ How it fits together:
   recordings of the white page (2026-12-26).
 - **Seen on Android 10 and not explained:** coming back, the whole page shows squeezed into the
   small window for up to a sixth of a second before it grows (2026-12-24, on an emulator).
+- **Seen on Android 16 and left:** coming back, the Home screen shows for one frame, 13 thousandths
+  of a second, as Android ends the window's growing: 2 returns of 20 (2026-12-26, on an emulator).
+  All of our window is gone in it, so it looks like Android's own. None in 20 on Android 10 or in
+  10 on Android 17.
 - **What opens on top of our own task** isn't leaving: that is how the share sheet and a permission
   question are told from another app.
 - **Not in this version:** a small view of our own inside the app, for a tab left and for a site's
