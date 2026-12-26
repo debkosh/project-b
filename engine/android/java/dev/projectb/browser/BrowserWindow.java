@@ -24,7 +24,9 @@ import android.widget.FrameLayout;
 
 import androidx.core.content.FileProvider;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import java.io.File;
 import java.net.URLConnection;
@@ -628,7 +630,7 @@ final class BrowserWindow extends FrameLayout {
         int color = 0xff000000 | rgb;
         activity.getWindow().setBackgroundDrawable(new ColorDrawable(color));
         activity.getWindow().setStatusBarColor(color);
-        setDarkIcons(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR, isLight(color));
+        icons().setAppearanceLightStatusBars(isLight(color));
         BrowserWindowJni.get().pageColorShown(nativeWindow, isDark() ? pageDark : pageLight);
     }
 
@@ -639,7 +641,7 @@ final class BrowserWindow extends FrameLayout {
             color = footColor != -1 ? 0xff000000 | footColor : dark ? 0xff1b1c1e : 0xffffffff;
         }
         activity.getWindow().setNavigationBarColor(color);
-        setDarkIcons(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR, isLight(color));
+        icons().setAppearanceLightNavigationBars(isLight(color));
     }
 
     // Whether dark icons are easier to see on a colour than white ones are.
@@ -647,9 +649,10 @@ final class BrowserWindow extends FrameLayout {
         return android.graphics.Color.luminance(color) > 0.179;
     }
 
-    private void setDarkIcons(int bar, boolean on) {
-        int flags = getSystemUiVisibility();
-        setSystemUiVisibility(on ? flags | bar : flags & ~bar);
+    // The window's own say on its icons: the style has it on for the navigation bar, and a view
+    // that clears its own flag leaves that one, so the buttons stayed dark in dark.
+    private WindowInsetsControllerCompat icons() {
+        return WindowCompat.getInsetsController(activity.getWindow(), this);
     }
 
     // As Go's theme says, or the phone's own dark mode as the system is.
@@ -726,6 +729,11 @@ final class BrowserWindow extends FrameLayout {
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
         window.getDecorView().setSystemUiVisibility(hidden ? flags : 0);
+        // Before Android 11 the icons' colours are among those flags.
+        if (!hidden) {
+            paintFrame();
+            paintNavigationBar();
+        }
     }
 
     @CalledByNative

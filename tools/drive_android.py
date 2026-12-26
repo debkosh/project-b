@@ -8879,6 +8879,53 @@ def new_tab_background():
             use_shell("")
 
 
+def navigation_buttons():
+    """With Android's three buttons, they are light on the dark theme's bar and dark on the
+    light one's, in both Mobile shells, and again after the theme changes as the app runs, and
+    after a page in full screen."""
+    adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+    nav = lambda to: adb("shell", "cmd", "overlay", "enable-exclusive", "--category", "com.android.internal.systemui.navbar." + to)
+    was = adb("shell", "settings", "get", "secure", "navigation_mode").strip()
+    size = [int(v) for v in adb("shell", "wm", "size").split()[-1].split("x")]
+    dp = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+    night = lambda on: adb("shell", "cmd", "uimode", "night", "yes" if on else "no")
+    # Home is a filled circle in the middle of a bar 48 dp high.
+    button = lambda: pixel_at(size[0] // 2, size[1] - int(24 * dp))
+    strip = lambda: pixel_at(int(3 * dp), size[1] - int(3 * dp))
+    apart = lambda: sum(button()[:3]) - sum(strip()[:3])
+    try:
+        nav("threebutton")
+        time.sleep(4)
+        for shell in ("mwshell", "mkshell"):
+            use_shell(shell)
+            night(False)
+            launch()
+            go(BASE + "/a")
+            still(lambda: find("page", text="to b"))
+            for dark, when in ((False, "in light"), (True, "turned dark"), (False, "light again")):
+                night(dark)
+                ok = until(lambda: apart() > 450 if dark else apart() < -300, 10) is not None
+                check("%s: Android's buttons stand out, %s" % (shell, when), ok, "%s on %s" % (button(), strip()))
+                shot("80-buttons-%s-%s" % (shell, when.replace(" ", "-")))
+            go(BASE + "/full")
+            for dark in (False, True):
+                night(dark)
+                served.clear()
+                tap(middle(see("page", text="full")))
+                into = asked("/full-on") and until(lambda: find("shell", label="Menu") is None, 10) is not None
+                time.sleep(1)
+                key(4)
+                out = asked("/full-off") and until(lambda: find("shell", label="Menu") is not None, 10) is not None
+                ok = until(lambda: apart() > 450 if dark else apart() < -300, 10) is not None
+                when = "after a page in full screen, " + ("dark" if dark else "light")
+                check("%s: and %s" % (shell, when), into and out and ok, "in %s, out %s, %s on %s" % (into, out, button(), strip()))
+                shot("80-buttons-%s-full-%s" % (shell, "dark" if dark else "light"))
+    finally:
+        night(False)
+        nav("threebutton" if was == "0" else "gestural")
+        use_shell("")
+
+
 def scene_behind_the_bars():
     """The Background panel's Show behind the bars too (docs/wallpapers.md), in both Mobile shells:
     on, the toolbar has the scene, on a new tab and over a page; with the panel open the bars stay
@@ -9580,7 +9627,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, tab_sound, sound_on_a_group, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.

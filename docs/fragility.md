@@ -147,6 +147,22 @@ The seams:
 - **Guard:** drive_android's new_tab_background visits a site first, and has Background right under it on
   the card, in both Mobile shells.
 
+## Android's three buttons stayed dark on the dark theme's bar, 2026-12-26
+
+- **Seen:** in pictures of three-button navigation in dark, both Mobile shells: Back, Home and
+  Recents the same grey as in light, 3 to 1 on our near-black. The home line turned white.
+- **Cause:** the window's style asks for dark buttons, for the time before Go gives the theme. That is
+  kept on the window, and we asked for light ones by clearing a flag on our own view, which leaves
+  the window's as it is.
+- **Seam:** Android's window, its style and its views' flags.
+- **Fix:** `BrowserWindow.java` sets both bars' icons on the window itself (WindowInsetsControllerCompat).
+  Before Android 11 those are among the flags a page in full screen replaces, so they are set again
+  as it ends.
+- **Why it was missed:** the emulators use gestures, whose home line picks its own colour from what
+  is under it.
+- **Guard:** drive_android's navigation_buttons, with three buttons, in both Mobile shells: light,
+  dark as the app runs, light again, and after a page in full screen in each.
+
 ## The Background panel's colour slider opened weaker than its colour, 2026-12-26
 
 - **Seen:** by ux, in pictures of the panel on Dunes: web Mobile's slider muted with a tan knob, native's
