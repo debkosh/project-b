@@ -8921,6 +8921,12 @@ def scene_behind_the_bars():
             time.sleep(1)
             start = bar()
             shot("79-behind-panel-" + shell)
+            # The empty part of a slider, and the undo with nothing to undo, against the sheet beside
+            # them: 71 and 200 in web Mobile, light; native's were 19 and 71, drawn faded twice.
+            sheet, track = pixels_at([int(8 * dp), int(size[0] * 0.65)], middle(row("Tint"))[1])
+            x, y = middle(row("Reset Blur and Tint"))
+            undo = max(far(c, sheet) for dy in range(-8, 9, 2) for c in pixels_at(range(x - int(9 * dp), x + int(9 * dp)), y + int(dy * dp)))
+            check(shell + ": a slider's empty part and the resting undo can be seen", far(track, sheet) > 45 and undo > 130, "%s and %s from the sheet" % (far(track, sheet), undo))
             least = int(118 * dp)  # the sliders' left ends
             tap((least, middle(row("Tint"))[1]))
             check(shell + ": less tint shows more of it, and is kept", until(lambda: kept().get("tint", 1) < 0.1 and far(bar(), plain) > far(start, plain) + 6, 10) is not None, "%s, %s at the start; tint %s" % (bar(), start, kept().get("tint")))
