@@ -224,14 +224,14 @@ How it fits together:
   All of our window is gone in it, so it looks like Android's own. None in 20 on Android 10 or in
   10 on Android 17.
 - **With TalkBack, the small window's buttons work from the second touch on** (Android 16,
-  2026-12-26; the second touch tried on Pause alone, twice of twice): a double tap opens the
-  buttons, and a finger on Pause or Mute has it read. A double
-  tap right after that first touch opens the whole app; after touching the button once more, it
-  pauses. Android puts the buttons' window on TalkBack's list of windows only at that first touch,
-  and what isn't listed is read but not focused: the double tap goes to our window behind, and
-  Android presses the middle of it, Expand. Under Chrome's small window the list has it within half
-  a second, so something of ours delays it, not found yet. Neither of these cured it: hiding
-  `BrowserWindow` from TalkBack, and telling Android the buttons only when they change.
+  2026-12-26; the second touch twice of twice on Pause and on Mute): a double tap opens the
+  buttons, and a finger on Pause or Mute has it read. A double tap right after that first touch
+  opens the whole app; after touching the button once more, it presses the button. Android puts the
+  buttons' window on TalkBack's list of windows only at that first touch, and what isn't listed is
+  read but not focused: the double tap goes to our window behind, and Android presses the middle of
+  it, Expand. Under Chrome's small window the list has it within half a second, so something of ours
+  delays it, not found yet. Neither of these cured it: hiding `BrowserWindow` from TalkBack, and
+  telling Android the buttons only when they change.
 - **What opens on top of our own task** isn't leaving: that is how the share sheet and a permission
   question are told from another app.
 - **Not in this version:** a small view of our own inside the app, for a tab left and for a site's
