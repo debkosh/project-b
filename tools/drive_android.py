@@ -8831,11 +8831,13 @@ def new_tab_background():
             until(lambda: named("shell", "Movement") is None)
 
             def moves():
-                """Whether a new tab's picture changes over 4 seconds, once it has come."""
+                """Whether a new tab's picture changes over 4 seconds, once it has come. They drift for 12
+                seconds, and asking what is on the screen can take 9 of them in web Mobile, so
+                it waits by the clock."""
+                menu("New Tab")
                 began = time.time()
-                new_tab()
-                still(lambda: named("shell", "Background"))
-                time.sleep(1.5)
+                keyboard_away()
+                time.sleep(4)
                 took[:] = [time.time() - began]
                 first = low()
                 time.sleep(4)
@@ -8843,18 +8845,18 @@ def new_tab_background():
                 return sum(n > 6 for n in moved) >= 2
 
             moved, took = [], [0]
-            check(shell + ": a new tab has them drift", moves(), "changed by %s along it, first read %.1f s after the new tab was asked for" % (moved, took[0]))
+            check(shell + ": a new tab has them drift", moves(), "changed by %s along it, first read %.1f s after the new tab was pressed" % (moved, took[0]))
             scale = adb("shell", "settings", "get", "global", "animator_duration_scale").strip()
             try:
                 adb("shell", "dumpsys", "battery", "unplug")
                 adb("shell", "cmd", "power", "set-mode", "1")
                 saving = until(lambda: adb("shell", "settings", "get", "global", "low_power").strip() == "1", 5)
-                check(shell + ": in Battery Saver they stay still", saving is not None and not moves(), "Battery Saver on: %s" % (saving is not None))
+                check(shell + ": in Battery Saver they stay still", saving is not None and not moves(), "Battery Saver on: %s; first read at %.1f s" % (saving is not None, took[0]))
                 adb("shell", "cmd", "power", "set-mode", "0")
                 adb("shell", "dumpsys", "battery", "reset")
                 adb("shell", "settings", "put", "global", "animator_duration_scale", "0")
                 time.sleep(1)
-                check(shell + ": with animations removed they stay still", not moves())
+                check(shell + ": with animations removed they stay still", not moves(), "first read at %.1f s" % took[0])
             finally:
                 adb("shell", "cmd", "power", "set-mode", "0")
                 adb("shell", "dumpsys", "battery", "reset")
