@@ -100,6 +100,10 @@ blur how much and overlay how opaque".
   last row, so the scene doesn't end in a white strip. It is Android's to draw, outside the shell, and
   the scene itself there would have the window reach under it. It has its own colour while a sheet,
   the keyboard, a page in full screen or no toolbar is over it. The status bar stays plain.
+  Its three buttons, worked out over every scene, ready-made set and strong colour at the least
+  Tint: 14 to 1 or more in dark, white on it; in light, Android's grey, 2.72 at the lowest and 2.93
+  in a scene's own colours (Buttes). From the middle of Tint up it is 3.28 or more. Left so on
+  purpose: a lighter strip would show an edge under the toolbar.
 
 Go blurs the picture itself (`behind.go`), smaller the more blur there is, and the layer is a flat
 colour. So nothing is blurred on the screen as a page scrolls, and Android 10 has it too. In
