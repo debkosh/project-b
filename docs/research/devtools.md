@@ -45,7 +45,7 @@ Testing 155 as the other browser, headless, 2026-12-26:
 nobody is asked: it can read every tab, take its sign-ins (the try read an `HttpOnly` cookie) and act
 as the person. A website can't: the try's page could neither read the list nor open the socket, and a
 made-up host name was refused. It stays on through restarts until the flag is cleared. So: for a
-test profile, and off again after. The flag's own words don't say this, and should.
+test profile, and off again after. The flag's own words say so.
 
 Chromium has a mode that asks about each connection (`kWithApprovalOnly`). It answers no list of tabs,
 so the inspect page's list wouldn't work with it.
@@ -110,4 +110,4 @@ the phone, then docked. Panels only if React's are wanted.
 
 First: the window alone, tried in one engine build on a branch, to prove the packed screens load at
 `devtools://` and show a tab. Before it, ux says where the row and the key go. Until then the flag
-does the job, once its words say what it opens.
+does the job.
