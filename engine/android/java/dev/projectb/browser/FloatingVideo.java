@@ -14,13 +14,15 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
-import android.graphics.Color;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.PowerManager;
 import android.os.Process;
 import android.util.Rational;
+import android.view.Surface;
+import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
@@ -29,9 +31,6 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 import org.chromium.base.ContextUtils;
-import org.chromium.components.thinwebview.CompositorView;
-import org.chromium.components.thinwebview.CompositorViewFactory;
-import org.chromium.components.thinwebview.ThinWebViewConstraints;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.IntentRequestTracker;
 import org.jni_zero.CalledByNative;
@@ -94,7 +93,9 @@ final class FloatingVideo {
     private final Rect seen;
     private final BroadcastReceiver presses;
     private ActivityWindowAndroid windowAndroid;
-    private CompositorView video;
+    private SurfaceView video;
+    // What draws on it, until removeVideo.
+    private long nativeSurface;
     private VideoFrame frame;
     private long nativeVideo;
     private boolean shrunk;
@@ -469,19 +470,49 @@ final class FloatingVideo {
         nativeVideo = FloatingVideoJni.get().attach(this, windowAndroid);
         ContextUtils.registerNonExportedBroadcastReceiver(
                 activity, presses, new IntentFilter(PRESSED));
-        ThinWebViewConstraints constraints = new ThinWebViewConstraints();
-        constraints.backgroundColor = Color.BLACK;
-        video = CompositorViewFactory.create(activity, windowAndroid, constraints);
-        SurfaceView surface = (SurfaceView) video.getView();
-        // Over the app's own surface.
-        surface.setZOrderMediaOverlay(true);
-        FloatingVideoJni.get().viewCreated(nativeVideo, video);
+        nativeSurface = FloatingVideoJni.get().makeSurface(nativeVideo);
+        video = surface();
         sizePicture();
         if (frame == null) frame = new VideoFrame();
-        frame.show(surface);
+        frame.show(video);
         // Until ours is on the screen: a new surface is a hole in the window before that.
-        video.runOnNextFrame(this::drawn);
+        FloatingVideoJni.get().onNextFrame(nativeSurface, this::drawn);
         window.postDelayed(this::drawn, VIDEO_DRAWS_MS);
+    }
+
+    private SurfaceView surface() {
+        SurfaceView surface = new SurfaceView(activity);
+        // Over the app's own surface.
+        surface.setZOrderMediaOverlay(true);
+        // A SurfaceView defaults to 16 bits per pixel.
+        surface.getHolder().setFormat(PixelFormat.OPAQUE);
+        surface.getHolder()
+                .addCallback(
+                        new SurfaceHolder.Callback() {
+                            @Override
+                            public void surfaceCreated(SurfaceHolder holder) {}
+
+                            @Override
+                            public void surfaceChanged(
+                                    SurfaceHolder holder, int format, int width, int height) {
+                                if (nativeSurface == 0) return;
+                                FloatingVideoJni.get()
+                                        .surfaceChanged(
+                                                nativeSurface,
+                                                format,
+                                                width,
+                                                height,
+                                                holder.getSurface());
+                            }
+
+                            @Override
+                            public void surfaceDestroyed(SurfaceHolder holder) {
+                                if (nativeSurface != 0) {
+                                    FloatingVideoJni.get().surfaceDestroyed(nativeSurface);
+                                }
+                            }
+                        });
+        return surface;
     }
 
     private void drawn() {
@@ -494,7 +525,7 @@ final class FloatingVideo {
     private void sizePicture() {
         int width = window.getWidth();
         int height = Math.round(width / shape.floatValue());
-        ((SurfaceView) video.getView()).getHolder().setFixedSize(width, height);
+        video.getHolder().setFixedSize(width, height);
         FloatingVideoJni.get().sizeChanged(nativeVideo, width, height);
     }
 
@@ -596,7 +627,8 @@ final class FloatingVideo {
 
     private void removeVideo() {
         ((ViewGroup) frame.getParent()).removeView(frame);
-        video.destroy();
+        FloatingVideoJni.get().destroy(nativeSurface);
+        nativeSurface = 0;
         windowAndroid.destroy();
         if (sReturning == this) sReturning = null;
     }
@@ -611,7 +643,16 @@ final class FloatingVideo {
 
         long attach(FloatingVideo window, ActivityWindowAndroid windowAndroid);
 
-        void viewCreated(long nativeVideoWindowAndroid, CompositorView view);
+        long makeSurface(long nativeVideoWindowAndroid);
+
+        void surfaceChanged(
+                long nativeVideoSurface, int format, int width, int height, Surface surface);
+
+        void surfaceDestroyed(long nativeVideoSurface);
+
+        void onNextFrame(long nativeVideoSurface, @JniType("base::OnceClosure") Runnable drawn);
+
+        void destroy(long nativeVideoSurface);
 
         void drawn(long nativeVideoWindowAndroid);
 

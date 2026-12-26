@@ -3688,3 +3688,17 @@ the item's partition list before and after the update.
   its page and its worker, one that isn't reads nothing, a public site's worker doesn't reach it,
   and its page is asked as before.
   And every_function, without the mark.
+
+## The Android app grew by 32 MB through one small library, 2026-12-26
+
+- **Seen:** the APK of 0.3.20-dev.202612260655 was 171.1 MB, the one before 139.1 MB:
+  `resources.arsc` had gone from 0.8 to 25.8 MB, and the Java code had grown by 6 MB.
+- **Cause:** floating video drew on the view in Chromium's `components/thin_webview`. Its Java
+  target depends on `components/browser_ui/modaldialog`, that on `browser_ui/widget`, and that on
+  Chrome's own texts, which the APK then carried in every language.
+- **Seam:** a Java target brings the resources of everything below it, and nothing strips them.
+- **Fix:** a surface of our own (`VideoSurface` in `video_window_android.cc`), over content's
+  `Compositor`, as the app's window has. No Chromium patch.
+- **Why it was missed:** the dependency was read for what it draws, not for what it brings, and
+  the APK's size was looked at by nobody: every test passes with a larger file.
+- **Guard:** release.sh stops when a file grew by 5 MB or more (docs/releasing.md).

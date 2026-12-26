@@ -6,10 +6,12 @@
 #include <memory>
 #include <vector>
 
+#include "base/android/callback_android.h"
 #include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/cancelable_callback.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -19,9 +21,12 @@
 #include "base/timer/timer.h"
 #include "base/types/expected.h"
 #include "base/values.h"
+#include "cc/slim/solid_color_layer.h"
 #include "cc/slim/surface_layer.h"
-#include "components/thin_webview/compositor_view.h"
+#include "components/viz/common/frame_timing_details.h"
 #include "components/viz/common/surfaces/surface_id.h"
+#include "content/public/browser/android/compositor.h"
+#include "content/public/browser/android/compositor_client.h"
 #include "content/public/browser/overlay_window.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -148,6 +153,54 @@ class LeaveVideo : public content::WebContentsObserver {
 // What the window reports (FloatingVideo.java has the same numbers).
 enum Press { kPlayPause = 0, kMute = 1, kBackToTab = 2, kClosed = 3 };
 
+// What draws the video on FloatingVideo's surface. Java's to delete: its last picture stays over the
+// page a moment after the page has the video, and the window with it, has gone.
+class VideoSurface : public content::CompositorClient {
+ public:
+  VideoSurface(ui::WindowAndroid* window, scoped_refptr<cc::slim::Layer> video)
+      : root_(cc::slim::SolidColorLayer::Create()) {
+    root_->SetBackgroundColor(SkColors::kBlack);
+    root_->SetIsDrawable(true);
+    root_->AddChild(std::move(video));
+    compositor_.reset(content::Compositor::Create(this, window));
+    compositor_->SetRootLayer(root_);
+  }
+
+  // FloatingVideo's natives.
+  void Destroy(JNIEnv* env) { delete this; }
+  void SurfaceChanged(JNIEnv* env,
+                      int32_t format,
+                      int32_t width,
+                      int32_t height,
+                      const JavaRef<jobject>& surface) {
+    if (format_ != format) {
+      format_ = format;
+      compositor_->SetSurface(surface, /*can_be_used_with_surface_control=*/true, nullptr);
+    }
+    const gfx::Size size(width, height);
+    compositor_->SetWindowBounds(size);
+    root_->SetBounds(size);
+  }
+  void SurfaceDestroyed(JNIEnv* env) {
+    compositor_->PreserveChildSurfaceControls();
+    compositor_->SetSurface(nullptr, false, nullptr);
+    format_ = 0;
+  }
+  // Calls back once the next frame is on the screen.
+  void OnNextFrame(JNIEnv* env, base::OnceClosure drawn) {
+    compositor_->RequestSuccessfulPresentationTimeForNextFrame(base::BindOnce(
+        [](base::OnceClosure drawn, const viz::FrameTimingDetails&) { std::move(drawn).Run(); },
+        std::move(drawn)));
+  }
+
+ private:
+  ~VideoSurface() override = default;
+
+  scoped_refptr<cc::slim::SolidColorLayer> root_;
+  std::unique_ptr<content::Compositor> compositor_;
+  int32_t format_ = 0;
+};
+
 class VideoWindowAndroid : public content::VideoOverlayWindow,
                            public content::WebContentsObserver,
                            public ui::WindowAndroidObserver {
@@ -178,8 +231,8 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
   }
 
   // FloatingVideo's natives.
-  void ViewCreated(JNIEnv* env, const JavaRef<jobject>& view) {
-    thin_webview::android::CompositorView::FromJavaObject(view)->SetRootLayer(video_);
+  int64_t MakeSurface(JNIEnv* env) {
+    return reinterpret_cast<intptr_t>(new VideoSurface(window_, video_));
   }
   void Drawn(JNIEnv* env) { drawn_ = true; }
   void SizeChanged(JNIEnv* env, int32_t width, int32_t height) {
