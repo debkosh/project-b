@@ -70,6 +70,7 @@ final class FloatingVideo {
     private static final int MUTE = 1;
     private static final int BACK_TO_TAB = 2;
     private static final int CLOSED = 3;
+    private static final int SCREEN_OFF = 4;
 
     // The video that floats if the person leaves now: its place in its page's view, and its own
     // size. Null for none.
@@ -375,10 +376,13 @@ final class FloatingVideo {
                 new BroadcastReceiver() {
                     @Override
                     public void onReceive(Context context, Intent intent) {
-                        if (nativeVideo != 0) {
-                            FloatingVideoJni.get()
-                                    .pressed(nativeVideo, intent.getIntExtra("what", -1));
-                        }
+                        if (nativeVideo == 0) return;
+                        // The video waits behind a dark screen, as one in its page does.
+                        boolean dark = Intent.ACTION_SCREEN_OFF.equals(intent.getAction());
+                        FloatingVideoJni.get()
+                                .pressed(
+                                        nativeVideo,
+                                        dark ? SCREEN_OFF : intent.getIntExtra("what", -1));
                     }
                 };
     }
@@ -468,8 +472,9 @@ final class FloatingVideo {
                         /* insetObserver= */ null,
                         /* occlusionTrackingAllowed= */ true);
         nativeVideo = FloatingVideoJni.get().attach(this, windowAndroid);
-        ContextUtils.registerNonExportedBroadcastReceiver(
-                activity, presses, new IntentFilter(PRESSED));
+        IntentFilter heard = new IntentFilter(PRESSED);
+        heard.addAction(Intent.ACTION_SCREEN_OFF);
+        ContextUtils.registerNonExportedBroadcastReceiver(activity, presses, heard);
         nativeSurface = FloatingVideoJni.get().makeSurface(nativeVideo);
         video = surface();
         sizePicture();

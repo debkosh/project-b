@@ -8266,7 +8266,7 @@ def small_window_button(name):
 def video_as_the_app_is_left():
     """A video playing aloud floats as the person leaves the app, in the small window Android
     gives us, plays on there, and is back in its page as they return, with the keyboard up too;
-    its Pause button and closing it pause it. None floats that is paused or muted, from the tab
+    its Pause button, the screen going off and closing it pause it. None floats that is paused or muted, from the tab
     switcher or under Android's share sheet, for a sound with no video, or with Float videos off
     (docs/popout-video.md)."""
     home = lambda: adb("shell", "input", "keyevent", "KEYCODE_HOME")
@@ -8340,6 +8340,19 @@ def video_as_the_app_is_left():
 
     if press_over("Pause", "72-video-buttons"):
         check("and pauses it", asked("/film-pause"), served[-3:])
+    playing_again()
+    home()
+    until(small_window, 10)
+    time.sleep(3)
+    served.clear()
+    key(223)  # Sleep, then below Wake and Menu, which puts the lock screen away.
+    check("the screen going off pauses the video that floats", asked("/film-pause"), served[-3:])
+    time.sleep(2)
+    key(224)
+    time.sleep(1)
+    key(82)
+    time.sleep(3)
+    check("which floats on, paused, once the phone is unlocked", small_window() is not None and not plays_on(), served[-3:])
     playing_again()
     home()
     until(small_window, 10)

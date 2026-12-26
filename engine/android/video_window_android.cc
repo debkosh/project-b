@@ -151,7 +151,7 @@ class LeaveVideo : public content::WebContentsObserver {
 };
 
 // What the window reports (FloatingVideo.java has the same numbers).
-enum Press { kPlayPause = 0, kMute = 1, kBackToTab = 2, kClosed = 3 };
+enum Press { kPlayPause = 0, kMute = 1, kBackToTab = 2, kClosed = 3, kScreenOff = 4 };
 
 // What draws the video on FloatingVideo's surface. Java's to delete: its last picture stays over the
 // page a moment after the page has the video, and the window with it, has gone.
@@ -264,6 +264,12 @@ class VideoWindowAndroid : public content::VideoOverlayWindow,
       case kClosed:
         // Deletes this. Not the controller's Close, whose Hide would leave the video playing.
         Close();
+        break;
+      case kScreenOff:
+        // Not a call or a live picture, which has no Play to go on with.
+        if (can_pause_) {
+          controller_->Pause();
+        }
         break;
     }
   }
