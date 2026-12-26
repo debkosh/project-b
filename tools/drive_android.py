@@ -1077,8 +1077,20 @@ def clear_data():
     the page 170 px short), 2026-11-26. update_on_the_phone and update_notification clear the
     data themselves (update_ready), so they update as a new profile does."""
     adb("shell", "pm", "clear", PACKAGE)
-    adb("shell", "run-as", PACKAGE, "sh", "-c",
-        "'mkdir -p app_project_b/profile/updates/amarit && echo {\\\"auto_update\\\":false} > app_project_b/profile/updates/amarit/settings.json'")
+    if not updates_off():
+        print("note  the app's automatic updates are still on: this phone gives neither run-as nor su", flush=True)
+
+
+def updates_off():
+    """Whether the file that turns automatic updates off is in the app's data, written there as
+    the app, or as root where the app is a signed build: run-as refuses those, and its refusal
+    went unread until relaunch_on_the_phone installed a newer Dev, 2026-12-25."""
+    folder, file = "app_project_b/profile/updates/amarit", "app_project_b/profile/updates/amarit/settings.json"
+    write = "mkdir -p %s && echo '{\"auto_update\":false}' > %s && cat %s" % (folder, file, file)
+    if "false" in adb("shell", "run-as %s sh -c %s 2>&1" % (PACKAGE, shlex.quote(write))):
+        return True
+    as_root = "cd /data/data/%s && %s && chown -R $(stat -c %%u:%%g .) app_project_b && chcon -R $(ls -Zd . | cut -d' ' -f1) app_project_b" % (PACKAGE, write)
+    return "false" in adb("shell", "su 0 sh -c %s 2>&1" % shlex.quote(as_root))
 
 
 def start_app(args):

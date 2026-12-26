@@ -1482,6 +1482,12 @@ The seams:
   update_on_the_phone clears the data itself, so it still updates as a new profile does.
 - **Guard:** with that, downloads passed 14 of 14 twice with a 0.3.10 APK on Android 14,
   where it failed every time before.
+- **Again, 2026-12-25:** relaunch_on_the_phone installed a newer Dev in the middle of a run.
+  run-as refuses a signed build ("package not debuggable"), and clear_data never read its
+  answer, so updates had stayed on. It now writes the file as root where run-as refuses, with
+  the app's owner and label, reads it back, and prints a note if it isn't there. With 0.3.19 on
+  the Dev channel, on Android 10 and 16: switched on, the app had a newer Dev within a minute;
+  switched off, nothing.
 
 ## A Dev build that never started, 2026-11-26
 
