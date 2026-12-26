@@ -161,7 +161,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
     private val suggestions = LinearLayout(context)
     // Over a new tab, which has no page yet: its sites, closed tabs and bookmarks (NewTab.kt).
     private val newTabPage: NewTab = NewTab(context, NewTabActions())
-    private val behind: Behind = Behind(this, { send(it) }, { draw() })
+    private val behind: Behind = Behind(this, { send(it) }, { draw() }, { report() })
     private val scenery: Background = Background(newTabPage, behind, { newTabPage.cardAt() }, { send(it) }, { draw() })
     // The new tab whose page was last drawn, so a new one starts at its top folder and asks afresh.
     private var newTabShown = 0L
@@ -2129,6 +2129,12 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
         report()
     }
 
+    // The toolbar is right over Android's navigation bar, with nothing over either; the Background
+    // panel leaves both in view.
+    private fun toolbarAtFoot() = addressBarPosition != "top" && !gone && !full() && webApp == null && !keyboardUp &&
+        (sheet.isEmpty() || sheet == "held" && heldName == "Background") &&
+        dialogShown == null && confirmShown == null && leavingShown == null
+
     private fun report() {
         if (!snapshotted || width == 0) return
         val w = (width / density).toDouble()
@@ -2169,6 +2175,7 @@ class MobileNativeShell(context: Context, private val sender: ShellSender) :
             .put("viewW", w)
             .put("viewH", h)
             .put("frame", 0)
+            .put("foot", if (toolbarAtFoot()) behind.footColour(palette) else "")
         val json = msg.toString()
         if (json != lastLayout) {
             lastLayout = json

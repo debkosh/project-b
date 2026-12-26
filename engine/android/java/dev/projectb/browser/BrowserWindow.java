@@ -93,6 +93,7 @@ final class BrowserWindow extends FrameLayout {
     private int pageLight;
     private int pageDark;
     private boolean framedNavigationBar;
+    private int footColor = -1;
     private boolean hasFrame;
     private FrameLayout.LayoutParams pageParams = matchParent();
     // Five numbers a region, x, y, w, h and what a press there does, in order: the first that
@@ -604,16 +605,18 @@ final class BrowserWindow extends FrameLayout {
      * the theme shows in the status bar and wherever a camera cutout keeps the window away. Our
      * pages' background, light and dark: the one for the theme shows where nothing draws, so a
      * page of ours opens on its own colour. navigationBar says the navigation bar is the frame
-     * colour too, as while an installed app's page shows.
+     * colour too, as while an installed app's page shows; else it is foot, which goes on from the
+     * shell's bar over it, or with -1 its own colour.
      */
     @CalledByNative
     private void setFrameColor(
-            int light, int dark, int page, int pageDarkRgb, boolean navigationBar) {
+            int light, int dark, int page, int pageDarkRgb, boolean navigationBar, int foot) {
         frameLight = light;
         frameDark = dark;
         pageLight = page;
         pageDark = pageDarkRgb;
         framedNavigationBar = navigationBar;
+        footColor = foot;
         hasFrame = true;
         paintFrame();
         paintNavigationBar();
@@ -632,7 +635,9 @@ final class BrowserWindow extends FrameLayout {
     private void paintNavigationBar() {
         boolean dark = isDark();
         int color = 0xff000000 | (dark ? frameDark : frameLight);
-        if (!framedNavigationBar) color = dark ? 0xff1b1c1e : 0xffffffff;
+        if (!framedNavigationBar) {
+            color = footColor != -1 ? 0xff000000 | footColor : dark ? 0xff1b1c1e : 0xffffffff;
+        }
         activity.getWindow().setNavigationBarColor(color);
         setDarkIcons(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR, isLight(color));
     }

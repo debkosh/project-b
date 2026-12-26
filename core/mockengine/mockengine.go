@@ -984,6 +984,7 @@ func (e *Engine) Edits() []engine.EditCommand {
 //	 "frameColor":"#rrggbb", "frameDark":its colour while the window is dark,
 //	 "theme":0 as the system is, 1 light, 2 dark,
 //	 "frameBars":whether Android's navigation bar has it too,
+//	 "footColor":that bar's own colour otherwise, "" for white or near-black,
 //	 "frameWidth":px, "controls":the window buttons or null,
 //	 "cornerRadius":px, "popup":the extension popup or null,
 //	 "showRegions":whether to outline every rectangle the window manager tracks}
@@ -1028,7 +1029,7 @@ func (e *Engine) WindowState(w engine.WindowID) []byte {
 		controls = &s.Controls
 	}
 	b, _ := json.Marshal(map[string]any{"t": "window", "shell": page.Shell(), "pages": pages, "ours": ours, "regions": regions,
-		"frameColor": l.FrameColor, "frameDark": l.FrameDark, "theme": l.Theme, "frameBars": l.FrameBars, "frameWidth": l.FrameWidth, "controls": controls, "cornerRadius": s.CornerRadius,
+		"frameColor": l.FrameColor, "frameDark": l.FrameDark, "theme": l.Theme, "frameBars": l.FrameBars, "footColor": l.FootColor, "frameWidth": l.FrameWidth, "controls": controls, "cornerRadius": s.CornerRadius,
 		"popup": e.openPopup(w), "showRegions": e.showRegions})
 	return b
 }

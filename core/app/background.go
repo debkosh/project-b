@@ -50,7 +50,9 @@ func (a *App) backgroundShellPart(e engine.Engine) shell.Part {
 				ask := background.Ask{Choice: choice, W: c.W, H: c.H, Dark: c.Dark, Show: c.Show, Behind: c.Behind}
 				switch t {
 				case "background":
-					answer["src"], err = drawer.Picture(ask, now)
+					var p background.Drawn
+					p, err = drawer.Picture(ask, now)
+					answer["src"], answer["foot"] = p.Src, p.Foot
 					answer["layer"] = choice.Layer(c.Dark)
 				case "backgroundMoves":
 					answer["seconds"] = background.PlaySeconds

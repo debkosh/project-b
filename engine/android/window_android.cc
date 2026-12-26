@@ -314,6 +314,7 @@ struct Window::Impl {
   uint32_t page_rgb = 0;
   uint32_t page_rgb_dark = 0;
   bool frame_bars = false;
+  int foot_rgb = -1;
   bool has_frame = false;
   int theme = -1;
   // The last layout, which SetPages hands Java with the page.
@@ -445,19 +446,21 @@ bool Window::SetLayout(Layout layout) {
       layout.frame_rgb_dark != impl_->frame_rgb_dark ||
       layout.page_rgb != impl_->page_rgb ||
       layout.page_rgb_dark != impl_->page_rgb_dark ||
-      layout.frame_bars != impl_->frame_bars) {
+      layout.frame_bars != impl_->frame_bars ||
+      layout.foot_rgb != impl_->foot_rgb) {
     impl_->has_frame = true;
     impl_->frame_rgb = layout.frame_rgb;
     impl_->frame_rgb_dark = layout.frame_rgb_dark;
     impl_->page_rgb = layout.page_rgb;
     impl_->page_rgb_dark = layout.page_rgb_dark;
     impl_->frame_bars = layout.frame_bars;
+    impl_->foot_rgb = layout.foot_rgb;
     Java_BrowserWindow_setFrameColor(env, g_browser_window->java(),
                                      static_cast<int32_t>(layout.frame_rgb),
                                      static_cast<int32_t>(layout.frame_rgb_dark),
                                      static_cast<int32_t>(layout.page_rgb),
                                      static_cast<int32_t>(layout.page_rgb_dark),
-                                     layout.frame_bars);
+                                     layout.frame_bars, layout.foot_rgb);
   }
   if (layout.theme != impl_->theme) {
     impl_->theme = layout.theme;

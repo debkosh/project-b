@@ -26,6 +26,9 @@ type ShellLayout struct {
 	// Frame is the band's width in CSS pixels, 0 for none. The window draws it in the
 	// frame colour over the shell and the pages, so a shell keeps its pages inside it.
 	Frame float64 `json:"frame"`
+	// Foot is the colour, "#rrggbb", that Android's navigation bar takes to go on from the bar
+	// over it, "" for its own.
+	Foot string `json:"foot"`
 }
 
 // Manager owns the windows.
@@ -113,6 +116,7 @@ func (m *Manager) layout(w *window) engine.WindowLayout {
 		PageColor:  light["--bar"],
 		PageDark:   dark["--bar"],
 		FrameWidth: w.shell.Frame,
+		FootColor:  w.shell.Foot,
 		Theme:      m.theme,
 	}
 	if m.app != nil {
@@ -141,7 +145,7 @@ func (m *Manager) update(id engine.WindowID) {
 	w := m.windows[id]
 	l := m.layout(w)
 	if l.ViewW == w.sent.ViewW && l.ViewH == w.sent.ViewH && slices.Equal(l.Tabs, w.sent.Tabs) &&
-		l.FrameColor == w.sent.FrameColor && l.FrameDark == w.sent.FrameDark && l.PageColor == w.sent.PageColor && l.PageDark == w.sent.PageDark && l.FrameWidth == w.sent.FrameWidth && l.FrameBars == w.sent.FrameBars && l.Theme == w.sent.Theme &&
+		l.FrameColor == w.sent.FrameColor && l.FrameDark == w.sent.FrameDark && l.PageColor == w.sent.PageColor && l.PageDark == w.sent.PageDark && l.FrameWidth == w.sent.FrameWidth && l.FrameBars == w.sent.FrameBars && l.FootColor == w.sent.FootColor && l.Theme == w.sent.Theme &&
 		slices.Equal(l.Regions, w.sent.Regions) {
 		return
 	}
@@ -214,6 +218,7 @@ func (m *Manager) HandleShellCrashed(id engine.WindowID) {
 	w.shell.Shell = nil
 	w.shell.Controls = nil
 	w.shell.Drag = nil
+	w.shell.Foot = ""
 	m.update(id)
 }
 

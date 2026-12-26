@@ -66,6 +66,8 @@ class Window {
     int theme;
     // Android's navigation bar is the frame's colour too, as its status bar is.
     bool frame_bars;
+    // That bar's colour otherwise, -1 for its own.
+    int foot_rgb;
   };
   // A page the window shows, and where, in shell coordinates.
   struct Page {

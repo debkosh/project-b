@@ -623,6 +623,10 @@ func (e *nativeEngine) withLayout(l engine.WindowLayout, call func(*C.PBWindowLa
 	if l.FrameBars {
 		layout.frame_bars = 1
 	}
+	layout.foot_rgb = -1
+	if foot, err := strconv.ParseInt(strings.TrimPrefix(l.FootColor, "#"), 16, 32); err == nil && len(l.FootColor) == 7 {
+		layout.foot_rgb = C.int32_t(foot)
+	}
 	call(&layout, first, C.size_t(len(regions)), firstTab, C.size_t(len(tabs)))
 }
 

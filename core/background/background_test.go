@@ -16,11 +16,17 @@ func ranges() Choice { c := Default(); c.Scene = "ranges"; return c }
 
 func picture(t *testing.T, d *Drawer, a Ask, when time.Time) string {
 	t.Helper()
-	src, err := d.Picture(a, when)
+	p, err := d.Picture(a, when)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return src
+	return p.Src
+}
+
+func TestTheFootIsTheLastRowsMean(t *testing.T) {
+	if got := mean([]byte{0, 10, 255, 255, 100, 20, 255, 255}); got != "#320fff" {
+		t.Fatal(got)
+	}
 }
 
 func TestPictureIsTheSizeAsked(t *testing.T) {

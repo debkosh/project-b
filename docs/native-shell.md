@@ -71,7 +71,7 @@ every press from the layout's regions (`PBContainerView hitTest:` on the Mac,
 stack, transparent wherever it draws nothing, and reports the same `layout`:
 
 - `shell`: its bars; `drag`: the strip that moves the window; `controls`: the controls in
-  that strip; `tabs`: each shown tab and its rectangle; `viewW`, `viewH`; `frame`.
+  that strip; `tabs`: each shown tab and its rectangle; `viewW`, `viewH`; `frame`; `foot`.
 - Units are the web shell's: points on the Mac (a flipped `NSView` measures y down from
   the top, as the rectangles do), dp on Android (px divided by the density).
 - It measures its own subviews' frames and sends `layout` only when it changed, as the

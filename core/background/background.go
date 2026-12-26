@@ -130,19 +130,23 @@ const most = 8192
 type Drawer struct {
 	mu   sync.Mutex
 	keys []string
-	kept map[string]string
+	kept map[string]Drawn
 }
+
+// Drawn is a picture: Src its data: address, "" for the plain page, and Foot the mean colour
+// along its last row, "#rrggbb".
+type Drawn struct{ Src, Foot string }
 
 const keep = 4
 
-// Picture is the picture as a data: address, "" for the plain page.
-func (d *Drawer) Picture(a Ask, t time.Time) (string, error) {
+// Picture is the picture asked for.
+func (d *Drawer) Picture(a Ask, t time.Time) (Drawn, error) {
 	s := sature.Named(a.Choice.Scene)
 	if s == nil {
-		return "", nil
+		return Drawn{}, nil
 	}
 	if a.W < 1 || a.H < 1 || a.W > most || a.H > most {
-		return "", fmt.Errorf("background: no picture is %d × %d", a.W, a.H)
+		return Drawn{}, fmt.Errorf("background: no picture is %d × %d", a.W, a.H)
 	}
 	sky := a.Choice.sky(t, a.Show)
 	if !s.HasSky() || a.Behind > 0 {
@@ -156,37 +160,49 @@ func (d *Drawer) Picture(a Ask, t time.Time) (string, error) {
 	key := fmt.Sprint(s.ID, look, v, a.Dark, sky, blur)
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if src, ok := d.kept[key]; ok {
-		return src, nil
+	if p, ok := d.kept[key]; ok {
+		return p, nil
 	}
-	src, err := draw(s, look, v, a.Dark, sky, blur)
+	p, err := draw(s, look, v, a.Dark, sky, blur)
 	if err != nil {
-		return "", err
+		return Drawn{}, err
 	}
 	if d.kept == nil {
-		d.kept = map[string]string{}
+		d.kept = map[string]Drawn{}
 	}
 	if len(d.keys) == keep {
 		delete(d.kept, d.keys[0])
 		d.keys = d.keys[1:]
 	}
-	d.keys, d.kept[key] = append(d.keys, key), src
-	return src, nil
+	d.keys, d.kept[key] = append(d.keys, key), p
+	return p, nil
 }
 
-func draw(s *sature.Scene, look sature.Look, v sature.View, dark bool, sky sature.Sky, blur float64) (string, error) {
+func draw(s *sature.Scene, look sature.Look, v sature.View, dark bool, sky sature.Sky, blur float64) (Drawn, error) {
 	px, err := s.Draw(look, v, dark, sky)
 	if err != nil {
-		return "", err
+		return Drawn{}, err
 	}
 	w := v.X1 - v.X0
 	soften(px, w, v.H, blur)
 	var b bytes.Buffer
 	// JPEG: a full window's PNG is ten times the size and takes over a second to make.
 	if err := jpeg.Encode(&b, &image.RGBA{Pix: px, Stride: w * 4, Rect: image.Rect(0, 0, w, v.H)}, &jpeg.Options{Quality: 92}); err != nil {
-		return "", err
+		return Drawn{}, err
 	}
-	return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(b.Bytes()), nil
+	return Drawn{"data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(b.Bytes()), mean(px[(v.H-1)*w*4:])}, nil
+}
+
+// mean is the colour a row of pixels has over all.
+func mean(row []byte) string {
+	var sum [3]int
+	for i := 0; i < len(row); i += 4 {
+		for c := range sum {
+			sum[c] += int(row[i+c])
+		}
+	}
+	n := len(row) / 4
+	return fmt.Sprintf("#%02x%02x%02x", sum[0]/n, sum[1]/n, sum[2]/n)
 }
 
 // Part is a part of a scene with a colour of its own: its name, the scene's own colour for it,
@@ -231,7 +247,7 @@ func Choices(c Choice, dark bool, round, w, h int) ([]Scene, []Set, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		one := Scene{ID: s.ID, Name: s.Name, Sky: s.HasSky(), Moves: s.Moves(), Thumb: thumb}
+		one := Scene{ID: s.ID, Name: s.Name, Sky: s.HasSky(), Moves: s.Moves(), Thumb: thumb.Src}
 		for i, shown := range s.Swatches(look, dark) {
 			one.Parts = append(one.Parts, Part{Label: s.Colours[i].Label, Own: s.Colours[i].Value, Shown: shown})
 		}

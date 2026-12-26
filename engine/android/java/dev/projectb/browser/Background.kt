@@ -367,9 +367,10 @@ class Part(private val view: View, private val root: View, private val layer: ()
 /**
  * The scene behind the shell's bars, an option of the Background panel (docs/wallpapers.md), as the
  * web shells' ui/behind.js: one picture the size of root, blurred by Go and without its sun, moon
- * and stars, under a layer of the frame's colour. turned is called as it comes or goes.
+ * and stars, under a layer of the frame's colour. turned is called as it comes or goes, moved as
+ * another picture takes its place.
  */
-class Behind(val root: View, private val send: (JSONObject) -> Unit, private val turned: () -> Unit) {
+class Behind(val root: View, private val send: (JSONObject) -> Unit, private val turned: () -> Unit, private val moved: () -> Unit) {
     var choice = JSONObject()
         set(v) { field = v; draw() }
     var dark = false
@@ -379,6 +380,7 @@ class Behind(val root: View, private val send: (JSONObject) -> Unit, private val
 
     private var picture: Bitmap? = null
     private var layer = 1f
+    private var foot = Color.TRANSPARENT
     private var asked = 0
     private var key = ""
     private var busy = false
@@ -426,11 +428,20 @@ class Behind(val root: View, private val send: (JSONObject) -> Unit, private val
                     val was = on
                     picture = b
                     layer = m.optDouble("layer", 1.0).toFloat()
-                    if (was) painted.forEach { it.invalidate() } else turned()
+                    foot = Color.parseColor(m.optString("foot"))
+                    if (was) { painted.forEach { it.invalidate() }; moved() } else turned()
                 }
                 if (again) { again = false; draw() }
             }
         }
+    }
+
+    /** The colour the bars have along the window's foot, for Android's navigation bar under them; "" while off. */
+    fun footColour(palette: Palette): String {
+        if (!on) return ""
+        val f = palette["--frame"]
+        val mix = { a: Int, b: Int -> (a * (1 - layer) + b * layer).roundToInt() }
+        return String.format("#%02x%02x%02x", mix(Color.red(foot), Color.red(f)), mix(Color.green(foot), Color.green(f)), mix(Color.blue(foot), Color.blue(f)))
     }
 
     /** Paints a bar: its part of the scene, or the bar's own colour. */

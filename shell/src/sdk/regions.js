@@ -29,6 +29,8 @@ let last = '';
 export let frame = 0;
 let asked = 0;
 let unpainted = false;
+// The colour setFoot was given.
+let foot = '';
 
 function rectOf(el) {
   const r = el.getBoundingClientRect();
@@ -95,6 +97,7 @@ function measure(always = false) {
     viewW: window.innerWidth,
     viewH: window.innerHeight,
     frame,
+    foot,
   };
   const json = JSON.stringify(layout);
   if (always || json !== last) {
@@ -203,6 +206,14 @@ export function leaveFrame(on) {
   unpainted = on;
   frame = unpainted ? 0 : asked;
   schedule();
+}
+
+// setFoot has Android's navigation bar take a colour, "#rrggbb", to go on from the bar over it,
+// or its own again for "" (ui/behind.js).
+export function setFoot(color) {
+  if (foot === color) return;
+  foot = color;
+  measure();
 }
 
 // measureNow sends the layout at once, when it changed. Asking for a tab's keyboard goes

@@ -6,6 +6,7 @@
   import { bookmarksUnder, byId, foldersFor, hasFolder } from '@/ui/bookmarks.js';
   import { untrack } from 'svelte';
   import { chooseSuggestion } from '@/sdk/suggest.js';
+  import { toolbarAtFoot } from '@/ui/behind.js';
   import { bareURL } from './queries.js';
   import { extensionsBuilt } from '@extensions';
   import AppBar from './AppBar.svelte';
@@ -294,6 +295,10 @@
       frames(3, () => ask === asked && (away = true));
     }
   }
+
+  // The toolbar is right over Android's navigation bar, with nothing over either; the
+  // Background panel leaves both in view.
+  $effect(() => toolbarAtFoot(shown && !top && !app && !full && !keyboard && !sheet && !permission && !install && !openAsk && !go.leaving));
 
   // A page that starts loading in the active tab brings the bars back, as Chrome's do.
   let loading = '';
