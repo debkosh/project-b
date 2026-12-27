@@ -96,8 +96,10 @@ const { check, fire, regions, settle, until } = lib;
   check('three panes in one group', (await chips.count()) === 1 && (await ui.locator('.chip [role=tab]').count()) === 3);
   check('pages inside the frame and apart with three panes', await insideAndApart());
   // No pane is made smaller than 240 by 160: these are under 321 high, so Split down is
-  // off, and its key does nothing.
-  check('a pane too short for two has Split down disabled', (await title(t3).getByRole('button', { name: 'Split down' }).isDisabled()) && (await title(t1).getByRole('button', { name: 'Split down' }).isDisabled()) && !(await title(t3).getByRole('button', { name: 'Split right' }).isDisabled()));
+  // off, and its key does nothing. The layout has a new pane at once, its buttons its size
+  // a frame later.
+  const off = (id, name) => title(id).getByRole('button', { name }).isDisabled();
+  check('a pane too short for two has Split down disabled', await until(async () => (await off(t3, 'Split down')) && (await off(t1, 'Split down')) && !(await off(t3, 'Split right'))));
   await fire('key', 'splitDown');
   await settle(page);
   check('and Shift+Cmd+D does nothing there', (await regions()).tabs.length === 3);
