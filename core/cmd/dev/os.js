@@ -284,7 +284,7 @@
     const SCALE = 0.44;
     const LABELS = [
       ['frame', 'Frame', 'The frame band and the window buttons', "4px of frame colour on the window's corner, over the page and the shell; the buttons sit on it."],
-      ['shell', 'Shell', 'The shell', 'A web page over the whole window, with a hole where the page shows.'],
+      ['shell', 'Shell', 'The shell', 'Drawn over the whole window, with a hole where the page shows.'],
       ['content', 'Content', "The tab's page", "A plain rectangle, where Go's layout puts it."],
       ['os', 'OS', 'The desktop and the window', 'The window: a rounded rectangle in the frame colour, under everything.'],
     ];
