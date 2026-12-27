@@ -484,10 +484,10 @@ class Sheet(context: Context, name: String, palette: Palette, private val onClos
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        // A question drawn again waits again: it is new under the finger.
-        wait?.start()
         over = Over.of(this)
         val old = before
+        // A question drawn again waits again: it is new under the finger.
+        wait?.start(if (old != null) Wait.REDRAWN else Wait.MS)
         if (old != null) {
             before = null
             val was = old.place()?.let(::at)

@@ -10,7 +10,8 @@ import android.view.View
  * when it asks, so a tap meant for the page could land on Allow. The web shells' is
  * sdk/question.js, and this is the same: it runs from when the question has come to rest and
  * starts again as the window comes back to the front, and as anything over the window closes,
- * which the question may have lain under. A finger or a mouse that comes too early
+ * which the question may have lain under. One drawn again as the phone goes dark or light waits
+ * REDRAWN, so that its new colours have been seen. A finger or a mouse that comes too early
  * does nothing, not even on the way up, and starts it again. Enter, Space and a screen
  * reader's press that come too early do nothing but leave it running, and a screen reader is
  * told once it is over. A key held down since before the question presses nothing. Back is
@@ -32,8 +33,9 @@ class Wait(private val root: View, private val voice: () -> View) {
 
     private val waiting get() = SystemClock.uptimeMillis() < until
 
-    fun start() {
-        until = SystemClock.uptimeMillis() + MS
+    /** Starts the time again. It never ends sooner for that than it would have. */
+    fun start(ms: Long = MS) {
+        until = maxOf(until, SystemClock.uptimeMillis() + ms)
         if (missed) tell()
     }
 
@@ -85,7 +87,9 @@ class Wait(private val root: View, private val voice: () -> View) {
     }
 
     companion object {
-        private const val MS = 500L
+        const val MS = 500L
+        /** For a question drawn again in the phone's new colours: time for the phone to have shown them. */
+        const val REDRAWN = 1000L
         // Every one whose question is still there: a question holds its own.
         private val all = java.util.Collections.newSetFromMap(java.util.WeakHashMap<Wait, Boolean>())
 
