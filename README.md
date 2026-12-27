@@ -33,7 +33,7 @@ one tree. The [latest release](https://github.com/debkosh/project-b/releases/lat
 Mac and Android apps, which update themselves; Linux is under [Try it](#try-it). More at
 [debkosh.com/project-b](https://debkosh.com/project-b).
 
-![The Standard shell: tabs down the side, the address field on top, a page beside them](docs/screenshots/standard.png)
+![The Standard shell in the live demo: tabs down the side, the address field on top, a page beside them](core/cmd/webdemo/web/shots/shell-pbshell-light.jpg)
 
 ## Why it is built this way
 
@@ -233,17 +233,13 @@ Android is built in a Linux VM on the same Mac: [docs/android.md](docs/android.m
 - [docs/updates.md](docs/updates.md) and [docs/releasing.md](docs/releasing.md): how an
   installed copy updates itself, and how a release is made.
 
-## More screenshots
+## The other shells
 
-The address field's suggestions, and tabs on top:
+The same three tabs in Curve, Terminal, Fox and Minimal, from the live demo:
 
-<img src="docs/screenshots/suggestions.png" width="49%"> <img src="docs/screenshots/horizontal.png" width="49%">
+<img src="core/cmd/webdemo/web/shots/shell-arshell-light.jpg" alt="Curve: a sidebar of Spaces, the page as a card" width="49%"> <img src="core/cmd/webdemo/web/shots/shell-tmshell-dark.jpg" alt="Terminal, dark: a strip of windows on top, a prompt line for the address" width="49%">
 
-Curve, on the same core, and its Command Bar:
-
-<img src="docs/screenshots/glide.png" width="49%"> <img src="docs/screenshots/glide-command-bar.png" width="49%">
-
-These come from the last release's test runs: `tools/readme-shots.py` refreshes them.
+<img src="core/cmd/webdemo/web/shots/shell-fxshell-light.jpg" alt="Fox: tabs on top, a toolbar under them" width="49%"> <img src="core/cmd/webdemo/web/shots/shell-mnshell-dark.jpg" alt="Minimal, dark: a slim list of tabs and one line for the address" width="49%">
 
 ## Test it
 
