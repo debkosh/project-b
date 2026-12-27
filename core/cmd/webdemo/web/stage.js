@@ -7,9 +7,9 @@
 
 // The opening lines, shown one after another before the desktop.
 const OPENING = [
-  'A browser in three separate parts.',
+  'A browser in layers.',
   'Shell. Core. Renderer.',
-  "Swap any one, and the others don't notice.",
+  "Swap the shell, and the others don't notice.",
   'Like now: no renderer, and the rest is running in this tab.',
 ];
 

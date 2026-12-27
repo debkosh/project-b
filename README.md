@@ -5,23 +5,32 @@
   </picture>
 </h1>
 
-**An experiment in better browser architecture. Development is ongoing.** It is not a finished
-product or an enterprise browser: it asks what the browser part of a browser looks like when
-it is built again above Chromium's content layer.
+**A browser in layers: a shell, a core and a renderer, each kept apart from the others by an
+interface.** The shell can be swapped today. The aim is a working interface for a full web
+renderer, so that one day the renderer can be too. It is an experiment, used every day and
+still being built, not a finished product.
 
-- **A web-based shell anyone can customise.** The whole interface (tabs, the address field,
-  menus, settings) is a web page. Restyle it, swap it, or write your own.
-- **A small, safe Go core that owns every decision.** Tabs, windows, profiles, history,
-  bookmarks, downloads, site settings and updates are plain Go. It knows nothing about how
-  pages render.
-- **A performant engine behind one interface.** Chromium's content layer (the version in
-  [CHROMIUM_VERSION](CHROMIUM_VERSION), unpatched) loads and renders pages through a thin C++
-  adapter. A mock engine sits behind the same interface, so the shell and the core run and are
-  tested without a Chromium build.
+- **The renderer, behind one interface.** The core asks for page views and hears back what
+  happens in them, through one set of calls and events
+  ([docs/engine-interface.md](docs/engine-interface.md)). Two engines sit behind it today:
+  Chromium's content layer (the version in [CHROMIUM_VERSION](CHROMIUM_VERSION)), and a mock
+  one for development and tests. A second real renderer is where this is heading, not
+  something it does yet.
+- **Nothing to rebase on Chromium.** We carry no patches to the browser's code. The only ones
+  are two small fixes to a build tool of Chromium's (`tools/chromium-patches`). A new Chromium
+  version means fitting our adapter to it, not rebasing a fork.
+- **The core, in Go, owns every decision.** Tabs, windows, profiles, history, bookmarks,
+  downloads, site settings and updates. It doesn't know which shell or which engine it has.
+- **The shell only draws, and you can switch it.** Five come with the desktop app, from
+  View, Shell: the same tabs stay open as Standard becomes Curve, Terminal, Fox or Minimal.
+  Or write your own.
+
+See the layers move in the [live demo](https://projectb.debkosh.com): the real shell and the
+real core, running in your browser, with a stand-in for the renderer.
 
 It runs on Apple silicon Macs and arm64 Android phones, and as a beta on arm64 Linux, from
-one tree, and installed copies update themselves. The
-[latest release](https://github.com/debkosh/project-b/releases/latest) has them all. More at
+one tree. The [latest release](https://github.com/debkosh/project-b/releases/latest) has the
+Mac and Android apps, which update themselves; Linux is under [Try it](#try-it). More at
 [debkosh.com/project-b](https://debkosh.com/project-b).
 
 ![The Standard shell: tabs down the side, the address field on top, a page beside them](docs/screenshots/standard.png)
@@ -30,16 +39,16 @@ one tree, and installed copies update themselves. The
 
 Most browsers are a fork of the whole Chromium browser, with changes carried as patches and
 rebased on every Chromium release. Project B starts one layer lower. The content layer, the
-part that loads and renders pages, comes in as it is, with no patches. Everything above it is
-ours.
+part that loads and renders pages, comes in as it is. Everything above it is ours, and each
+layer knows the next only by its interface.
 
     +-----------------------------------------------------------+
-    |  Shell: a web page                         shell/         |
+    |  Shell                                     shell/         |
     |  draws what the core tells it, sends back what you do     |
     +-----------------------------------------------------------+
                   |  messages (state down, actions up)
     +-----------------------------------------------------------+
-    |  Go core                                   core/          |
+    |  Core, in Go                               core/          |
     |  tabs, windows, profiles, history, bookmarks, downloads,  |
     |  site settings, the ad blocker, updates: every decision   |
     +-----------------------------------------------------------+
@@ -50,10 +59,18 @@ ours.
     |  layer, unpatched           |   |  for development, tests |
     +-----------------------------+   +-------------------------+
 
+How far each layer can be swapped today:
+
+| Layer | Today | Still to come |
+|---|---|---|
+| Shell | Five on the desktop, switched while you browse. Android phones have two, one drawn by Android's own views | |
+| Core | One, in Go. The same code runs on macOS, Android and Linux, and as WebAssembly in the live demo | |
+| Renderer | Chromium and the mock, behind the same interface | Another real renderer. Extensions work only with Chromium, outside the shared interface |
+
 - The engine gives the core page views and nothing more. The window is ours: Go decides what
   it shows and where. [docs/engine-interface.md](docs/engine-interface.md)
-- A shell is held only to its messages with the core, so it is written and tested on the mock
-  engine in a browser tab. [docs/shells.md](docs/shells.md)
+- A shell is held only to its messages with the core. The desktop's shells are web pages, in
+  Vue and Svelte, written and tested on the mock engine in a browser tab. [docs/shells.md](docs/shells.md)
 - The same core, adapter and shell run on Android's content layer.
   [docs/android.md](docs/android.md)
 
@@ -61,21 +78,25 @@ ours.
 
 Working today:
 
-- The Standard shell on the desktop and the Mobile shell on a phone. These two are the focus;
-  the other shells in the tree (Curve, Terminal, Fox, Minimal) are experiments, parked.
+- Five desktop shells over the same tabs. Standard is the default and gets each feature
+  first; Curve, Terminal, Fox and Minimal can lack some of them.
+- Split view in Standard and Curve, workspaces, tab groups, and profiles kept apart.
+- On a Mac, Chrome extensions from the store, sleeping tabs, and a Task Manager. Not every
+  extension fully works yet.
+- A warning before a site known for malware or phishing, checked on your device, and a popup
+  blocker.
 - Per-site settings from the address field: an ad blocker, blocking links to other sites, and
   Sparks, your own userscripts for the pages they match.
 - Downloads, printing, find in page, history, and bookmarks in folders.
-- Sync between your devices, end to end encrypted, through a sync server you choose:
-  bookmarks, history, passkeys and saved passwords. [More below](#sync-is-end-to-end-encrypted).
-- Passkeys of its own, and saved passwords brought over from another browser, listed in
-  Settings on the desktop and on a phone.
+- Sync between your devices, end to end encrypted: bookmarks, history, passkeys and saved
+  passwords. [More below](#sync-is-end-to-end-encrypted).
+- Passkeys of its own, and saved passwords: offered on sign-in pages, saved as you sign in, or
+  brought over from another browser.
 - A first-run welcome, and Project B as the system's default browser.
-- Releases that update themselves on both platforms.
+- Releases that update themselves on a Mac and on Android; on Linux, Flatpak updates it.
 
 Not there yet:
 
-- No Safe Browsing warnings, no popup blocker.
 - Extensions run on the desktop, but some of Chrome's checks on them aren't there yet
   ([docs/extensions.md](docs/extensions.md#checks-to-discuss)).
 - Apple silicon Macs, arm64 Android (10 or newer) and arm64 Linux (a beta) only.
@@ -87,9 +108,10 @@ The gaps, row by row: [docs/daily-use.md](docs/daily-use.md). What is decided an
 ## Sync is end to end encrypted
 
 Bookmarks, history, the addresses you type, passkeys and saved passwords sync between your
-devices through a sync server you choose. Every item is sealed on your device before it
-leaves, under a key the server never has: the server stores and hands on what it cannot
-read. The protocol and its library are [synckosh](https://github.com/debkosh/synckosh),
+devices, if you turn it on. The app starts with
+[synckosh.debkosh.com](https://synckosh.debkosh.com), a small server that is free to try, and
+you can run your own. Every item is sealed on your device before it leaves, under a key the
+server never has: the server stores and hands on what it cannot read. The protocol and its library are [synckosh](https://github.com/debkosh/synckosh),
 a separate project; the detail of what follows is in
 [docs/sync.md](docs/sync.md#who-can-do-what). Setting it up, step by step:
 [docs/setting-up-sync.md](docs/setting-up-sync.md).
@@ -217,12 +239,9 @@ The address field's suggestions, and tabs on top:
 
 <img src="docs/screenshots/suggestions.png" width="49%"> <img src="docs/screenshots/horizontal.png" width="49%">
 
-The parked experiments, each a web page on the same core: Curve and its Command Bar, the
-Terminal shell with two panes, Fox, and Minimal.
+Curve, on the same core, and its Command Bar:
 
 <img src="docs/screenshots/glide.png" width="49%"> <img src="docs/screenshots/glide-command-bar.png" width="49%">
-
-<img src="docs/screenshots/terminal.png" width="32%"> <img src="docs/screenshots/fox.png" width="32%"> <img src="docs/screenshots/minimal.png" width="32%">
 
 These come from the last release's test runs: `tools/readme-shots.py` refreshes them.
 

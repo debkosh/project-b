@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Project B</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20100%20100%22%3E%3Crect%20width=%22100%22%20height=%22100%22%20rx=%2222%22%20fill=%22%230F1419%22/%3E%3Cpath%20d=%22M21%2022Q21%2019%2024%2019H35Q38%2019%2038%2022V53Q29%2058%2024.5%2076.5Q23.5%2079%2021%2077Z%22%20fill=%22%23FFFFFF%22/%3E%3Cpath%20d=%22M27%2082Q32%2060%2044%2053H79Q82%2053%2082%2056V63Q82%2082%2063%2082Z%22%20fill=%22%23FFFFFF%22/%3E%3Cpath%20d=%22M44%2022Q44%2019%2047%2019H57Q80%2019%2082%2043Q82%2048%2078%2048H44Z%22%20fill=%22%230EA5E9%22/%3E%3Ccircle%20cx=%2250%22%20cy=%2227.5%22%20r=%222.2%22%20fill=%22%23FFFFFF%22/%3E%3Ccircle%20cx=%2250%22%20cy=%2236.5%22%20r=%222.8%22%20fill=%22%23FFFFFF%22/%3E%3C/svg%3E">
-<meta name="description" content="Project B: a browser in three separate parts, shell, core and renderer, each built and tested on its own. For Mac, Android and Linux. Free and open source.">
+<meta name="description" content="Project B: a browser in layers, shell, core and renderer, each kept apart by an interface. For Mac, Android and Linux. Free and open source.">
 <style>
 /* The demo's page: Project B's homepage, which every tab of the demo shows, as the demo has
    no renderer to load another (core/cmd/webdemo). The family's colours (docs/design-system.md),
@@ -239,12 +239,12 @@ h3.sub + .lead { margin-bottom: 16px; }
   <div class="hero">
     <svg class="icon" viewBox="0 0 100 100" role="img" aria-label="Project B"><rect width="100" height="100" rx="22" fill="#0F1419"/><path d="M21 22Q21 19 24 19H35Q38 19 38 22V53Q29 58 24.5 76.5Q23.5 79 21 77Z" fill="#FFFFFF"/><path d="M27 82Q32 60 44 53H79Q82 53 82 56V63Q82 82 63 82Z" fill="#FFFFFF"/><path d="M44 22Q44 19 47 19H57Q80 19 82 43Q82 48 78 48H44Z" fill="#0EA5E9"/><circle cx="50" cy="27.5" r="2.2" fill="#FFFFFF"/><circle cx="50" cy="36.5" r="2.8" fill="#FFFFFF"/></svg>
     <span class="eyebrow">An experiment in browser architecture</span>
-    <h1>A browser in three separate parts.</h1>
-    <p class="tag">Shell, core, renderer. Each one builds, tests and runs on its own. Free and open source; an experiment, used every day.</p>
+    <h1>A browser in layers.</h1>
+    <p class="tag">Shell, core, renderer: each kept apart by an interface. Swap the shell today; the aim is to swap the renderer too. Free and open source, and used every day.</p>
     <div class="layers">
-      <div class="layer live shell"><div class="name">The shell<small>a web page · Vue, Svelte</small></div><p>Everything you see and press: tabs, the address field, menus, Settings. Pick one of five, or write your own.</p><span class="state" data-live="running in this tab">runs in the live demo</span></div>
+      <div class="layer live shell"><div class="name">The shell<small>five to choose</small></div><p>Everything you see and press: tabs, the address field, menus, Settings. Switch it while you browse, or write your own.</p><span class="state" data-live="running in this tab">runs in the live demo</span></div>
       <div class="layer live"><div class="name">The core<small>Go · WebAssembly here</small></div><p>Decides everything that isn't drawing: tabs, history, bookmarks, settings, passwords, updates.</p><span class="state" data-live="running in this tab">runs in the live demo</span></div>
-      <div class="layer stand"><div class="name">The renderer<small>Chromium · C++</small></div><p>Draws web pages. In the app it's Chromium's engine; here it's swapped for a stand-in, and the rest doesn't notice.</p><span class="state">a stand-in here</span></div>
+      <div class="layer stand"><div class="name">The renderer<small>Chromium · C++</small></div><p>Draws web pages, behind one interface. In the app it's Chromium's engine, with no patches of ours to the browser's code; here it's a stand-in, and the rest doesn't notice.</p><span class="state">a stand-in here</span></div>
     </div>
     <div class="downloads">
       <a class="dl primary" data-os="mac" href="https://github.com/debkosh/project-b/releases/download/v{{VERSION}}/Project-B-{{VERSION}}.dmg"><svg><use href="#i-apple"/></svg><span><b>Download for Mac</b><small>Apple silicon · DMG</small></span></a>
@@ -259,7 +259,7 @@ h3.sub + .lead { margin-bottom: 16px; }
       <span class="eyebrow">01 · The proof</span>
       <div class="live-only" hidden>
       <h2>You're already using it.</h2>
-      <p class="lead">The tabs, the address field and the menus around this text are Project B's shell, the same code as the app. Behind them the Go core is running in this tab, compiled to WebAssembly. Only the renderer is a stand-in: the parts are separate enough that swapping it out is all it took.</p>
+      <p class="lead">The tabs, the address field and the menus around this text are Project B's shell, the same code as the app. Behind them the Go core is running in this tab, compiled to WebAssembly. Only the renderer is a stand-in: it sits behind the same interface as Chromium does in the app.</p>
       <p class="lead">What that means here: your own browser draws this demo, and as there's no renderer to fetch other sites, every tab shows this page. Nothing you type leaves the tab.</p>
       </div>
       <div class="alone-only">
@@ -281,7 +281,7 @@ h3.sub + .lead { margin-bottom: 16px; }
       </div></div>
       <ol>
         <li><span class="g">Frame</span><b>The frame band and the window buttons</b><span>4px of frame colour on the window's corner, over the page and the shell.</span></li>
-        <li><span class="g">Shell</span><b>The shell</b><span>A web page over the whole window, with a hole where the page shows.</span></li>
+        <li><span class="g">Shell</span><b>The shell</b><span>Drawn over the whole window, with a hole where the page shows.</span></li>
         <li><span class="g">Content</span><b>The tab's page</b><span>A plain rectangle, where Go's layout puts it: the renderer's.</span></li>
         <li><span class="g">OS</span><b>The desktop and the window</b><span>A rounded rectangle in the frame colour, under everything.</span></li>
         <li class="note">The core draws nothing: it decides where each layer goes.</li>
@@ -294,7 +294,7 @@ h3.sub + .lead { margin-bottom: 16px; }
     <div class="head">
       <span class="eyebrow">02 · The shell</span>
       <h2>Make it yours.</h2>
-      <p class="lead">The shell is a web page, so it's the part you can change most. Five come with the app, each a different way of working over the same tabs, history and settings. Switch any time, and everything stays where it was.</p>
+      <p class="lead">The shell is the layer you can swap today. It only draws what the core tells it. Five come with the desktop app, each a different way of working over the same tabs, history and settings. Switch any time, and everything stays where it was.</p>
     </div>
     <div class="shapes">
       <div class="picker" role="group" aria-label="Shells"></div>
@@ -315,11 +315,11 @@ h3.sub + .lead { margin-bottom: 16px; }
   <section id="core" class="reveal">
     <div class="head">
       <span class="eyebrow">03 · The core and the renderer</span>
-      <h2>Each part, on its own.</h2>
-      <p class="lead">Most browsers carry patches on all of Chromium. Project B starts a layer lower: Chromium's engine draws pages, and everything above it is new and kept apart.</p>
+      <h2>One interface to the renderer.</h2>
+      <p class="lead">Most browsers carry patches on all of Chromium. Project B starts a layer lower: Chromium's engine draws pages, with no patches of ours to the browser's code, and everything above it is new. The aim is an interface a full web renderer can sit behind, so that one day another could take Chromium's place. Today that's Chromium in the app, and a stand-in for tests and this demo.</p>
     </div>
     <div class="built">
-      <div><span class="n">shell</span><b>Built and tested in a browser</b><p>A web page in Vue and Svelte. It runs and is tested against a stand-in renderer, with no Chromium build at all.</p></div>
+      <div><span class="n">shell</span><b>Built and tested in a browser</b><p>The desktop's shells are web pages, in Vue and Svelte. They run and are tested against a stand-in renderer, with no Chromium build at all.</p></div>
       <div><span class="n">core</span><b>Plain Go, tested alone</b><p>Tabs, profiles, history, bookmarks, settings and updates. Its tests run with a stand-in renderer, the same one this page uses.</p></div>
       <div><span class="n">renderer</span><b>Chromium's engine</b><p>The engine that draws pages, joined to the core through one interface. Chromium's browser interface isn't in it.</p></div>
     </div>

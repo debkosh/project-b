@@ -1,10 +1,10 @@
 # Status
 
-Where the project stands, for the next person or agent. Last updated 2026-11-17.
+Where the project stands, for the next person or agent. Last updated 2026-12-27.
 
 Project B is an experiment in browser architecture, and development is ongoing. The latest
-release is 0.2.80, for Apple silicon Macs and arm64 Android. What works for daily use and what
-doesn't yet is in [daily-use.md](daily-use.md); what is decided but not built is in
+release is 0.3.20, for Apple silicon Macs and arm64 Android; the Linux beta follows it. What
+works for daily use and what doesn't yet is in [daily-use.md](daily-use.md); what is decided but not built is in
 [todo.md](todo.md).
 
 ## Docs

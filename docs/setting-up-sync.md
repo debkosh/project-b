@@ -183,7 +183,7 @@ Only `https` is taken, with no user name, query or fragment in the address.
    for later: the Sync card has it under **Backup code**, where **Check…** tells you whether a
    code is this sync's and **New code…** makes a new one, which stops the old one working.
 
-The pictures show an example host, `memd.example.com`. Yours shows your own.
+The pictures show an example host. Yours shows your own.
 
 Sync then runs by itself: after a change on the device, and every 5 minutes. **Sync now** runs
 it at once. A first sync of a long history can take a while.
