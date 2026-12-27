@@ -2261,6 +2261,12 @@ fresh_profile()
 time.sleep(1)
 desk = screen.Screen()
 print(f"display {desk.width}x{desk.height}, shots in {SHOTS}", flush=True)
+# The VM's window on this Mac at another shape than the VM's screen shows black beside or under
+# the picture, and every point read from it is then off.
+edges = desk.image()[:, :, :3]
+if any(int(edge.max()) < 12 for edge in (edges[-3:], edges[:, :3], edges[:, -3:])):
+    screen.refuse(f"the VM's window on this Mac isn't the shape of the VM's screen: black at an edge of its "
+                  f"{desk.width}x{desk.height} picture. Resize the window to the screen's size and run again.")
 about = (f"Real pixels: the macOS {guest('/usr/bin/sw_vers', '-productVersion')} VM ({VM})'s screen, from its window\n"
          f"on this Mac by deskrig, {time.strftime('%Y-%m-%d %H:%M')}, not composites. Project B "
          f"{guest('/usr/bin/defaults', 'read', APP + '/Contents/Info', 'CFBundleVersion')} from /Applications.\n")
