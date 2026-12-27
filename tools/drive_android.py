@@ -3966,7 +3966,10 @@ def page_location():
     leaves = ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"]
     allow = "com.android.permissioncontroller:id/permission_allow_foreground_only_button"
     words = "wants to use your location"
+    # The emulator's own place, and another in each shell for a plain request, so that none can pass
+    # on an older position.
     lat, lon = 40.4168, -3.7038
+    others = {"web": (48.2082, 16.3738), "native": (59.9139, 10.7522)}
     new = int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0) >= 31
     turn = [0]
     was_on = adb("shell", "settings", "get", "secure", "location_mode").strip() != "0"
@@ -3987,12 +3990,27 @@ def page_location():
     def android_place(on):
         """Android's own made-up position, for what the emulator's GPS can't give: a plain request
         waits for Wi-Fi's, which an emulator hasn't. Android makes it approximate for an app with
-        that alone, as it does a real one. Android 10 has no such command."""
+        that alone, as it does a real one. Android 10 has no such command. Where adb is root,
+        Android 14 refuses it until root has the app op, which goes back at the end."""
+        root = adb("shell", "id", "-u").strip() == "0"
         if on:
-            for words in ("add-test-provider fused", "set-test-provider-enabled fused true"):
-                adb("shell", "cmd location providers " + words)
+            if root:
+                adb("shell", "cmd appops set 0 android:mock_location allow")
+            made_up("add-test-provider fused")
+            made_up("set-test-provider-enabled fused true")
         else:
             adb("shell", "cmd location providers remove-test-provider fused")
+            if root:
+                adb("shell", "cmd appops set 0 android:mock_location default")
+                left = adb("shell", "cmd appops get 0 android:mock_location")
+                check("root's app op for a made-up position is taken back", "allow" not in left, left.strip()[:200])
+
+    def made_up(words):
+        """One of Android's commands for its made-up position. Refused, the part ends: a plain
+        request would wait for nothing, or get an older position and pass."""
+        said = adb("shell", "cmd location providers %s 2>&1" % words)
+        if "Exception" in said:
+            raise RuntimeError("Android refused %s: %s" % (words.split()[0], next(l for l in said.splitlines() if "Exception:" in l)))
 
     def ask(plain=False):
         """The page opened and pressed; gives what it says it heard, once it has. The made-up
@@ -4008,7 +4026,7 @@ def page_location():
         def heard(timeout=15):
             def look():
                 if plain:
-                    adb("shell", "cmd location providers set-test-provider-location fused --location %s,%s --accuracy 5" % (lat, lon))
+                    made_up("set-test-provider-location fused --location %s,%s --accuracy 5" % others[name])
                 else:
                     adb("emu", "geo", "fix", str(lon), str(lat))
                 return next((s[len(said):] for s in served if s.startswith(said)), None)
@@ -4017,6 +4035,13 @@ def page_location():
 
     def there(text):
         return until(lambda: find("shell", text=lambda t: text in (t or "")), 15) is not None
+
+    def keep(what):
+        """What tells why a page heard neither a position nor an error: the screen, whether the
+        question is still up on it, and Android's own record of who asked and what each was given."""
+        shot("location-none-" + what)
+        with open("%s/location-none-%s.txt" % (OUT, what), "w") as f:
+            f.write("%s\n\n%s\n\n%s" % (shown_words("shell"), adb("shell", "dumpsys", "location"), adb("logcat", "-d", "-v", "time", "-t", "3000")))
 
     def answers():
         """How many answers the page of the last ask has had."""
@@ -4030,10 +4055,10 @@ def page_location():
         until(lambda: "BrowserActivity" in in_front_now(), 15)
         time.sleep(3)
 
-    def close_to(heard, degrees):
+    def close_to(heard, degrees, place=(lat, lon)):
         """Whether the page heard a position this near the made-up one; what it heard is its detail."""
         parts = (heard or "").split("_")
-        return len(parts) == 4 and parts[0] == "at" and abs(float(parts[1]) - lat) < degrees and abs(float(parts[2]) - lon) < degrees
+        return len(parts) == 4 and parts[0] == "at" and abs(float(parts[1]) - place[0]) < degrees and abs(float(parts[2]) - place[1]) < degrees
 
     def in_dark(picture, text):
         """A picture of the sheet that says text, asked for again in dark: an open one keeps its colours."""
@@ -4105,14 +4130,16 @@ def page_location():
                 check(name + ": Approximate picked in Android's question, the app has that alone", held == leaves[1:], str(held))
                 check(name + ": with no sheet that says Android refused it", find("shell", text=lambda t: "hasn't let" in (t or "")) is None, shown_words("shell")[:300])
                 check(name + ": and the page gets the approximate position, sure of no less than a kilometre",
-                      close_to(got, 0.05) and float(got.split("_")[3]) >= 1000, got)
+                      close_to(got, 0.05, others[name]) and float(got.split("_")[3]) >= 1000, got)
                 # Precise too, by a plain request: what most sites make.
                 allow_app()
                 heard = ask(plain=True)
                 there(words)
                 answer(see_named("shell", "Allow this time"))
                 got = heard(30)
-                check(name + ": a plain request, with precise allowed, gets the precise position", close_to(got, 0.001), got)
+                if got is None:
+                    keep("plain-" + name)
+                check(name + ": a plain request, with precise allowed, gets the precise position", close_to(got, 0.001, others[name]), got)
                 android_place(False)
 
             refused = "Android hasn't let Project B use your location"
