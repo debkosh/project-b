@@ -159,13 +159,13 @@ Only `https` is taken, with no user name, query or fragment in the address.
 
 ## Turn it on, on the first device
 
-1. Open **Settings**, then **Profile**. Under **Sync** is one row, **Set up sync**. Press
-   **Set up…**.
+1. Open **Settings**, then **Sync**. It has one row, **Set up sync**. Press **Set up…**.
 
    ![The Sync card before sync is set up](screenshots/sync/desktop-01-off.png)
 
-2. Paste your server's address into **Address**. Type the token into **Token** if your
-   address doesn't carry it. Press **Connect**.
+2. **Server address** starts with the hosted server's. Put your own server's address there
+   if you run one. Type the token into **Token** if your address doesn't carry it. Press
+   **Connect**.
 
 3. The server holds nothing yet, so Project B asks you to **Choose a sync passphrase**. Type
    it twice. It must be at least 12 characters. **Suggest one** fills in five random words.
@@ -183,15 +183,15 @@ Only `https` is taken, with no user name, query or fragment in the address.
    for later: the Sync card has it under **Backup code**, where **Check…** tells you whether a
    code is this sync's and **New code…** makes a new one, which stops the old one working.
 
-The pictures show an example host. Yours shows your own.
+The pictures show an example host, `sync.example.com`. Yours shows your own.
 
 Sync then runs by itself: after a change on the device, and every 5 minutes. **Sync now** runs
 it at once. A first sync of a long history can take a while.
 
 ## Add a second device
 
-On the phone, or any other device, do the same: **Settings**, **Profile**, **Set up…**, then
-the same address and token.
+On the phone, or any other device, do the same: **Settings**, **Sync**, **Set up…**, then the
+same address and token.
 
 The server now holds your sealed items, so this time Project B asks you to **Enter your sync
 passphrase**, once. A wrong passphrase changes nothing; try again.

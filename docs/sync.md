@@ -533,7 +533,7 @@ picture, light and dark, desktop and phone, is made by `shell/e2e/sync.cjs` unde
     and Token ("Only if your server gave you one"). The token is hidden as it is typed, with Show and Hide at the field's
     end once it holds something. An address that can't become https is refused as it is typed: "Sync
     needs an https address". Connect reads "Connecting…" while Go looks at the bucket, and Cancel
-    still works. Under Server address: "Couldn't reach memd.example.com", "That address isn't a sync
+    still works. Under Server address: "Couldn't reach sync.example.com", "That address isn't a sync
     bucket"; under Token: "The server didn't accept that token", or "This server needs a token" when none
     was given; for the server to start with that line goes on, "Get a free sync bucket to make
     one.", its first words a link that does what the button does. The typed text stays.
@@ -580,7 +580,7 @@ shows nothing under 12 characters.
 `project-b://sync?address=<the https address, percent-encoded>` reaches the app three ways, and
 each ends in one Go function, `App.OpenAppLink` (`core/app/sync_settings.go`): Settings opens at
 Sync in that window, and the page is told the link (`syncLink`), whose address it asks Go to read
-(`syncPropose {link}`). The Dialog opens as "Sync with **memd.example.com**?", "A link asked to set
+(`syncPropose {link}`). The Dialog opens as "Sync with **sync.example.com**?", "A link asked to set
 up sync with this server. Connect only if it's yours.", the address as text under its label, with no field, since it can't be changed there (its
 host in the text's colour, the rest muted; it can be selected to copy; the paragraph has no
 name of its own, so a screen reader reads the label and then the address). A host too long for
@@ -634,7 +634,7 @@ nothing. `core/cmd/lib`: a folder named outright gets no device key.
 
 `shell/e2e/sync.cjs` (in `tools/test.sh mock`), in the one-page and Sections layouts and on a
 phone, against synckosh's server, which the dev server runs with `-sync-server` and sync reaches
-as memd.example.com (`/mock/sync` counts its requests, signs a token out, drops connections,
+as sync.example.com (`/mock/sync` counts its requests, signs a token out, drops connections,
 holds requests, answers each with a failure, shortens the wait before a request stalls, or empties itself as a reset does; `/mock/open` hands a link over as another app does): where the card is and search
 finding it; a new bucket and one in use; a short passphrase, two that differ, a wrong one, an http
 address, a server out of reach, an address that isn't a bucket, a refused token; Suggest one and

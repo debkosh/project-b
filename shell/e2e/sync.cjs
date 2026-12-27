@@ -1,5 +1,5 @@
 // Settings' Sync on the mock engine (docs/sync.md), against a real sync server: synckosh's,
-// which the dev server runs with -sync-server and sync reaches as memd.example.com. The card
+// which the dev server runs with -sync-server and sync reaches as sync.example.com. The card
 // in Profile, in a desktop's sections and on a phone, search finding it, the
 // set-up Dialog through a new bucket and one in use, every refusal (a short passphrase, two
 // that differ, a wrong one, an http address, a server out of reach, an address that isn't a
@@ -43,7 +43,7 @@ const args = ['-sync-server', `-root=${root}`, '-id=profile'];
 // The sync server: its address, how many requests it has had, and how it answers.
 const server = async (form) => (await fetch(`${lib.base}/mock/sync`, form ? { method: 'POST', body: new URLSearchParams(form) } : {})).json();
 const requests = async () => (await server()).requests;
-const HOST = 'memd.example.com';
+const HOST = 'sync.example.com';
 const link = (address) => `project-b://sync?address=${encodeURIComponent(address)}`;
 
 // Each state's pictures, light and dark, by the mocks' numbers.

@@ -10141,13 +10141,13 @@
    {
     "fire": [
      "link",
-     "project-b://sync?address=https%3A%2F%2Fmemd.example.com%2Fsync%2F7kq2mx9pab4c"
+     "project-b://sync?address=https%3A%2F%2Fsync.example.com%2Fsync%2F7kq2mx9pab4c"
     ]
    }
   ],
   "shows": {
    "role": "dialog",
-   "name": "Sync with memd.example.com?"
+   "name": "Sync with sync.example.com?"
   },
   "in": "settings"
  },

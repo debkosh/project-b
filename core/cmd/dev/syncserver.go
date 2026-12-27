@@ -25,7 +25,7 @@ import (
 // syncServer is a sync server for the tests (shell/e2e/sync.cjs, docs/sync.md): synckosh's
 // server over https in this process, as the memd server serves a bucket, at /sync with its
 // token as a bearer or at /sync/<token>; any other path is a web page, not a bucket. Sync's
-// requests reach it as https://memd.example.com, the name the mocks use, and as the server
+// requests reach it as https://sync.example.com, the name the mocks use, and as the server
 // to start with (links.SyncServer, and SyncServerBefore), which no test may reach for real,
 // and trust its certificate; any other host is dialled as it is. It counts every request it gets, and a
 // test changes how it answers: a token signed out, every connection dropped, every request
@@ -80,7 +80,7 @@ func startSyncServer(path string) *syncServer {
 }
 
 // syncHost is the name sync reaches the server by.
-const syncHost = "memd.example.com"
+const syncHost = "sync.example.com"
 
 // hostOf is an address's host.
 func hostOf(address string) string {
