@@ -9284,8 +9284,12 @@ def new_tab_background():
             check(shell + ": it is off at first", turned(False))
             drawn = drawn_switch()
             check(shell + ": off, it is an outline with its dot at the start", min(far(drawn[k], drawn["sheet"]) for k in ("edge", "left")) > 100 and max(far(drawn[k], drawn["sheet"]) for k in ("track", "right", "end")) < 20, str(drawn))
-            low = lambda: pixels_at(range(0, int(size[0]), int(size[0]) // 96), int(size[1]) * 34 // 100)
+            # Along a line of sky and clouds 60dp over the panel's Close: the panel's top differs
+            # from phone to phone, and under it nothing ever changes.
+            line = middle(named("shell", "Close"))[1] - 60 * int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) // 160
+            low = lambda: pixels_at(range(0, int(size[0]), int(size[0]) // 96), line)
             off = low()
+            check(shell + ": what is read lies on the picture, clear of the panel", len(set(off)) >= 8, "%d colours at %d of %s" % (len(set(off)), line, size[1]))
             time.sleep(3)
             check(shell + ": off, the clouds stay still", low() == off)
             tap(middle(switch))
