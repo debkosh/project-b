@@ -1636,8 +1636,10 @@ def use_shell(shell):
 
 def named(part, name, **want):
     """The first node in a part whose label or text is name, as a web shell's button can be
-    named by its words alone and a native one by its label."""
-    return first(lambda: find(part, label=name, **want), lambda: find(part, text=name, **want))
+    named by its words alone and a native one by its label. Android 10 adds a native switch's
+    state to its text, "Movement OFF"; from 11 on the state stands apart."""
+    switch = {"kind": "android.widget.Switch", **want, "text": lambda t: t in (name + " ON", name + " OFF")}
+    return first(lambda: find(part, label=name, **want), lambda: find(part, text=name, **want), lambda: find(part, **switch))
 
 
 def see_named(part, name, timeout=20):
