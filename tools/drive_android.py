@@ -9327,7 +9327,9 @@ def new_tab_background():
             check(shell + ": its track is filled, plain to see on the sheet", far(on["track"], on["sheet"]) > 150, str(on))
             check(shell + ": on, its dot lies inside the track, at the end", far(on["right"], on["track"]) > 150 and max(far(on[k], on["track"]) for k in ("left", "end", "top")) < 20, str(on))
             tap(middle(still(lambda: named("shell", "Movement"))))
-            check(shell + ": off again, the picture is as it was", turned(False) and until(lambda: all(far(p, q) <= 3 for p, q in zip(low(), off)), 10) is not None,
+            # The limit is the one a cloud's move is told by. Android 14's web Mobile drew some points
+            # again a step or so a colour away, 4 in all at most; a cloud moves eight points or more by over 6.
+            check(shell + ": off again, the picture is as it was", turned(False) and until(lambda: all(far(p, q) <= 6 for p, q in zip(low(), off)), 10) is not None,
                   "off by %s along it" % [far(p, q) for p, q in zip(low(), off)])
             # On again, a new tab plays it; not in Battery Saver, nor with animations removed.
             tap(middle(still(lambda: named("shell", "Movement"))))
