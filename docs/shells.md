@@ -957,6 +957,12 @@ finger's small wobble from turning the bars at once. Mobile puts `data-settling`
 window meanwhile, for tests to wait on. A slide moves the bars, not the page, so a direction
 during a slide-in is the person's, and is taken.
 
+In the app the engine keeps the echo back for every shell (`PageTab::Resizing`,
+`engine/browser/page_tab.cc`): it knows when the page has drawn its new size, however slow
+the page is, and counts 300 ms from there. Content says each direction once, so one kept back
+wouldn't come again when the person does scroll that way: the engine sends it as their finger
+starts to. drive_android's `bar_at_a_pages_end` checks both on a phone.
+
 **What else brings them back:** another tab, a page that starts loading in the active tab,
 the address called for, find, and any sheet. Don't hide them while a sheet is open, the
 address is being edited, or find is open.
@@ -993,9 +999,8 @@ A shell can't avoid that; only the engine can (proposal 3 below).
 
 ### Proposed: Go and the engine take part
 
-1. **Go drops the resize's echo** (S). Go knows when a tab's page region changes size, from
-   the layout the shell sends. It could drop that tab's `scroll` directions for 300 ms
-   after, so no shell has to carry the rule. It can be tested on the mock.
+1. **The resize's echo is dropped for every shell:** done, in the engine (The resize's echo,
+   above).
 2. **`scroll` says when the page is at its top** (S, engine). Add `top: true` to the
    message, from the frame's root scroll offset (`cc::RenderFrameMetadata`,
    `root_scroll_offset`), so a shell can keep the bars shown there.

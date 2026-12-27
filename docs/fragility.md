@@ -3715,3 +3715,24 @@ the item's partition list before and after the update.
 - **Why it was missed:** the design said "our icon or a link" puts the video back in its page, as
   if both were one, and the tests came back by the icon alone.
 - **Guard:** drive_android's video_as_the_app_is_left: a link in another app while the video floats.
+
+## The phone's bar came and went without end at a page's end, 2026-12-28
+
+- **Seen:** by the owner, in native Mobile with the address at the foot: a flick up on a short
+  page, and the bar kept coming and going. On Android 14 it did at the end of any page the
+  flick reached, about ten times a second, long after the finger was gone. In web Mobile, a
+  page left with less to scroll than the bar's height never brought its bar back, and one slow
+  to draw its new size had the bar come and go too. Stable 0.3.20 had all three.
+- **Cause:** the bar's room makes the page taller, and a page at its end then moves back up.
+  Content reports that as a new direction, and native took it for the person's: the bar came
+  back, the page got shorter and moved down, and the bar went again. Web let such a direction
+  go for 300 ms from the resize, which a slow page outlasts; and content says each direction
+  once, so the person's own, after, never came.
+- **Seam:** engine and adapter: a page moved by its size, told as a page moved by a person.
+- **Fix:** the engine keeps back a direction that comes while the page draws a new size, or
+  just after, and sends it when a finger starts to scroll that way (`PageTab::Resizing`).
+- **Why it was missed:** the rule was found for web Mobile and written in docs/shells.md, and
+  native, drawn from the web shell's design, didn't take it. The driver scrolled only the
+  middle of a very tall page, whose end no swipe reached.
+- **Guard:** drive_android's `bar_at_a_pages_end`, in both Mobile shells: a page that scrolls
+  less than the bar's height, a short one, and one slow to draw its new size.

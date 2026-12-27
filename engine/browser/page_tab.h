@@ -11,11 +11,14 @@
 #include "base/callback_list.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_manifest_manager.h"
+#include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/render_widget_host_observer.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/common/referrer.h"
 #include "net/cert/x509_certificate.h"
@@ -40,7 +43,9 @@ namespace project_b {
 // Go records and shows the tab's address from it.
 std::string ShownURL(content::NavigationHandle* handle);
 
-class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks {
+class PageTab : public WebContentsObserverHooks,
+                public WebContentsDelegateHooks,
+                public content::RenderWidgetHostObserver {
  public:
   PageTab(int64_t id,
           std::unique_ptr<content::WebContents> contents,
@@ -114,6 +119,15 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
   void PrimaryMainFrameRenderProcessGone(
       base::TerminationStatus status) override;
   void PrimaryPageChanged(content::Page& page) override;
+  void PrimaryMainFrameWasResized(bool width_changed) override;
+
+  // content::RenderWidgetHostObserver, of the main frame's widget while it has a new size to
+  // draw:
+  void RenderWidgetHostDidUpdateVisualProperties(content::RenderWidgetHost* host) override;
+  void RenderWidgetHostDestroyed(content::RenderWidgetHost* host) override;
+
+  // Whether the page is moving to a new size, or just has.
+  bool Resizing() const;
   void OnAudioStateChanged(bool audible) override;
   void DidUpdateAudioMutingState(bool muted) override;
   void MediaPictureInPictureChanged(bool is_picture_in_picture) override;
@@ -264,6 +278,16 @@ class PageTab : public WebContentsObserverHooks, public WebContentsDelegateHooks
   float logged_scale_ = 1.f;
   std::string last_input_;
   base::TimeTicks last_input_at_;
+  // A new size moves the page by itself: at its end, a taller page goes back up, and a shorter
+  // one down. Those directions aren't the person's, and a shell that hid or showed its bars by
+  // them would resize the page again, without end. page_height_ is the height the page was last
+  // given, and resized_at_ when it was, then when it had drawn it. A direction meanwhile is
+  // kept in held_down_, and Go hears of it when the person starts to scroll that way: content
+  // says each direction once, so it wouldn't come again.
+  int page_height_ = 0;
+  base::TimeTicks resized_at_;
+  std::optional<bool> held_down_;
+  base::ScopedObservation<content::RenderWidgetHost, content::RenderWidgetHostObserver> drawing_size_{this};
   // The frame the last menu was opened on, and its referrer policy.
   content::Referrer menu_referrer_;
   // That frame, and where in the page the menu was opened.

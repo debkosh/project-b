@@ -57,6 +57,7 @@
 #include "project_b/engine/browser/window.h"
 #include "project_b/engine/browser/dialogs.h"
 #include "project_b/engine/browser/file_chooser.h"
+#include "third_party/blink/public/common/input/web_gesture_event.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/common/manifest/manifest_util.h"
@@ -85,6 +86,10 @@ namespace {
 // request before it is given up.
 constexpr int kThumbnailQuality = 70;
 constexpr base::TimeDelta kThumbnailTimeout = base::Seconds(2);
+// How long after a page has drawn a new size its scrolling still counts as the size's own, and
+// how long a page that hasn't drawn it yet is waited for.
+constexpr base::TimeDelta kResizeSettles = base::Milliseconds(300);
+constexpr base::TimeDelta kResizeTimeout = base::Seconds(3);
 
 // What a press was on, in the words the context menu event has.
 const char* MediumOf(blink::mojom::ContextMenuDataMediaType type) {
@@ -473,10 +478,41 @@ void PageTab::LoadProgressChanged(double progress) {
 void PageTab::DidChangeVerticalScrollDirection(
     viz::VerticalScrollDirection scroll_direction) {
   if (scroll_direction != viz::VerticalScrollDirection::kNull) {
-    Fire(PB_EVENT_SCROLL_DIRECTION_CHANGED,
-         scroll_direction == viz::VerticalScrollDirection::kDown);
+    const bool down = scroll_direction == viz::VerticalScrollDirection::kDown;
+    if (Resizing()) {
+      held_down_ = down;
+    } else {
+      held_down_.reset();
+      Fire(PB_EVENT_SCROLL_DIRECTION_CHANGED, down);
+    }
   }
   WebContentsObserverHooks::DidChangeVerticalScrollDirection(scroll_direction);
+}
+
+void PageTab::PrimaryMainFrameWasResized(bool width_changed) {
+  // Content calls this for more than a size: a colour scheme, a screen.
+  content::RenderWidgetHostView* view = contents_->GetRenderWidgetHostView();
+  const int height = view ? view->GetVisibleViewportSize().height() : 0;
+  if (height && height != page_height_) {
+    page_height_ = height;
+    resized_at_ = base::TimeTicks::Now();
+    drawing_size_.Reset();
+    drawing_size_.Observe(view->GetRenderWidgetHost());
+  }
+  WebContentsObserverHooks::PrimaryMainFrameWasResized(width_changed);
+}
+
+void PageTab::RenderWidgetHostDidUpdateVisualProperties(content::RenderWidgetHost* host) {
+  drawing_size_.Reset();
+  resized_at_ = base::TimeTicks::Now();
+}
+
+void PageTab::RenderWidgetHostDestroyed(content::RenderWidgetHost* host) {
+  drawing_size_.Reset();
+}
+
+bool PageTab::Resizing() const {
+  return base::TimeTicks::Now() - resized_at_ < (drawing_size_.IsObserving() ? kResizeTimeout : kResizeSettles);
 }
 
 void PageTab::TitleWasSet(content::NavigationEntry* entry) {
@@ -1173,6 +1209,13 @@ void PageTab::RequestMediaAccessPermission(
 void PageTab::DidGetUserInteraction(const blink::WebInputEvent& event) {
   if (event.GetType() != blink::WebInputEvent::Type::kGestureScrollBegin) {
     clicked_ = true;
+  } else if (held_down_) {
+    // A finger moving up the screen, a negative hint, scrolls the page down.
+    const float hint = static_cast<const blink::WebGestureEvent&>(event).data.scroll_begin.delta_y_hint;
+    if (hint != 0 && (hint < 0) == *held_down_) {
+      Fire(PB_EVENT_SCROLL_DIRECTION_CHANGED, *held_down_);
+      held_down_.reset();
+    }
   }
   last_input_ = blink::WebInputEvent::GetName(event.GetType());
   last_input_at_ = base::TimeTicks::Now();

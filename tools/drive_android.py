@@ -9577,6 +9577,59 @@ def keyboard_shown():
     return "mInputShown=true" in adb("shell", "dumpsys", "input_method")
 
 
+# How far it scrolls, in CSS pixels, and how long it takes over a new size, in ms:
+# /ends?<px>-<ms>-<run>. It says each size it gets, and its first.
+PAGES["/ends"] = ("<!doctype html><title>Ends</title><meta name=viewport content='width=device-width'>"
+                  "<body style='margin:0'><div id=p style='background:linear-gradient(#fff,#8bd)'>ends</div><script>"
+                  "const [px,ms,run]=location.search.slice(1).split('-'),say=()=>fetch('/ends-at?'+run+'-'+innerHeight);"
+                  "p.style.height=innerHeight+ +px+'px';say();"
+                  "onresize=()=>{for(const t=performance.now();performance.now()-t<ms;);say()}</script>")
+
+
+def bar_at_a_pages_end():
+    """A flick that reaches a page's end hides the bar once, in both Mobile shells, and a drag
+    back down brings it back once (docs/shells.md, "The resize's echo"). The bar's room makes the
+    page taller, which moves a page at its end back up: taken for the person's, that brought the
+    bar back, and native's went and came without end. The page counts its sizes itself, as
+    Android can't read a screen that keeps moving. One page scrolls less than the bar's height, so
+    with the bar gone it doesn't scroll at all, and one is slow to draw a new size."""
+    for shell in ("mkshell", "mwshell"):
+        use_shell(shell)
+        try:
+            fresh = True
+            for run, (px, ms, kind) in enumerate(((20, 0, "one that scrolls less than the bar's height"), (400, 0, "a short one"), (400, 500, "a slow one")), 1):
+                if fresh:
+                    launch()
+                served.clear()
+                path = "/ends?%d-%d-%s%d" % (px, ms, shell, run)
+                go(BASE + path)
+                sizes = lambda: [int(s.rsplit("-", 1)[1]) for s in list(served) if s.startswith("/ends-at?%s%d-" % (shell, run))]
+                if until(sizes, 15) is None:
+                    raise TimeoutError("the page %s never said its size" % path)
+                left, top, right, bottom = box(see("page"))
+                x, high = (left + right) // 2, bottom - top
+                time.sleep(1)
+                shown = sizes()[-1]
+                n = len(sizes())
+                adb("shell", "input", "swipe", str(x), str(top + high * 3 // 4), str(x), str(top + high // 4), "100")
+                time.sleep(3)
+                went = sizes()[n:]
+                once = len(went) == 1 and went[0] > shown
+                check("%s: a flick to the end of %s hides the bar once" % (shell, kind), once, "%d, then %s" % (shown, went))
+                n = len(sizes())
+                adb("shell", "input", "swipe", str(x), str(top + high // 3), str(x), str(top + high * 3 // 4), "500")
+                time.sleep(2)
+                came = sizes()[n:]
+                back = came == [shown]
+                check("%s: and a drag back down brings it back once" % shell, back, "%d, then %s" % (shown, came))
+                fresh = not (once and back)
+        except TimeoutError:
+            stopped_here("bar_at_a_pages_end", "bar_at_a_pages_end-" + shell)
+            raise
+        finally:
+            use_shell("")
+
+
 def keyboard_bars():
     """While the soft keyboard is up the bars under the page step aside, in both Mobile shells
     (docs/design-system.md, On a phone): a tap in a page's field brings it up, the toolbar goes
@@ -10134,7 +10187,7 @@ def main():
 
     # Each part starts the app again, so one that the app doesn't survive costs only itself.
     every = (browsing, mobile_shell, custom_colour, settings_back, talkback_states, talkback_questions, typing_as_a_site_asks, bookmark_star, folder_hold, settings_ahead, native_cold_starts, back_key_chain, page_dialogs, popups, leave, leave_group, leave_behind, message_over_question, page_out_of_reach, closing_stays_in_a_workspace, page_camera, question_wait, question_wait_again, question_under_a_press, question_under_a_hold, question_redrawn, native_site_questions, page_location, page_notifications, groups_in_the_shade, downloads, crash_notice, relaunch_on_the_phone, download_notifications, download_outlives_screen, stream_download, file_inputs, folder_upload, page_full_screen, find_in_page, page_paints, history_after_a_restart, links_to_other_apps, links_from_other_apps, home_screen_sites, sync_on_the_phone, passkeys_on_the_phone, passkey_wait, scans_a_code, passwords_on_the_phone, where_go_runs, the_page_renderer_dies, a_page_ended_in_the_background, desktop_site_both_ways, a_failed_load_has_details, http3_off_for_a_site, a_renderer_check_fails, the_shell_renderer_dies,
-             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
+             the_gpu_process_dies, a_page_spins, web_apis, links_to_other_sites, the_real_web, secure_dns, long_press_menu, paste_in_a_page, holds, tabs_field, closed_in_the_switcher, page_told_the_app_is_left, tab_sound, sound_on_a_group, video_as_its_tab_is_left, video_as_the_app_is_left, suggestions_from_top, phone_completion, own_address_again, suggestions_repaint, card_dropped_on_another, strip_swipe_up, new_tab_background, scene_behind_the_bars, navigation_buttons, back_history, bar_at_a_pages_end, keyboard_bars, page_downloads_ask, download_again, download_bar_swipe, new_tab_and_downloads, stream_expired, welcome_extras, welcome_last_step, web_server_kinds, update_on_the_phone, settings_keeps_its_size, update_notification, blocking, unsafe_in_native, listed_frames, an_untrusted_root, a_certificate_view, a_wrong_clock, local_network_asks, pages_hear_the_network, download_waits_for_its_network, download_outlives_many_losses, download_gives_up_on_a_server, logs_for_a_companion)
     named_only = (pushes,)
     for part in [p for p in every if not sys.argv[1:]] + [p for p in every + named_only if p.__name__ in sys.argv[1:]]:
         # tools/results.py splits a run's memory, CPU and checks by these lines.
