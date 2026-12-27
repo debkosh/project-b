@@ -1035,7 +1035,7 @@ def press_checks():
         # tabs.onUpdated is how it hears of a page nobody pressed it on. What it can do goes in
         # the tab's badge, which the shell shows.
         f.write("""const look = async (tab, how) => {
-  const did = async (f) => { try { return await f(); } catch (e) { return 'refused'; } };
+  const did = async (f) => { try { return await f(); } catch (e) { return e.message.startsWith('Failed to capture') ? e.message : 'refused'; } };
   const seen = (await chrome.tabs.get(tab.id)).url ? 'seen' : 'hidden';
   const ran = await did(async () => (await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => (document.documentElement.dataset.pbPress = 'ran') }))[0].result);
   const shot = await did(async () => ((await chrome.tabs.captureVisibleTab()).startsWith('data:image/') ? 'shot' : 'none'));
@@ -1060,6 +1060,11 @@ chrome.tabs.onUpdated.addListener((id, change, tab) => { if (change.status === '
     visit(app, PAGE + "plain")
     got = says("loaded")
     check("an extension with activeTab sees nothing of a page before a press", got == "loaded untold hidden refused refused ", got)
+    # A page has no picture until it is drawn, a moment after it has loaded, and a person presses
+    # on a page they see. Chromium answers "image readback failed" before. The page is empty, and
+    # one with nothing to draw never says that it is drawn.
+    app.js("document.body.textContent='A plain page'", page=True)
+    app.wait("performance.getEntriesByType('paint').length>0", 10, page=True)
     click(app, ".pbx-action")
     got = says("pressed")
     check("a press on its button lets it read the page, run in it and take its picture", got == "pressed told seen ran shot 127.0.0.1", got)
