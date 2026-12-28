@@ -119,8 +119,8 @@ func main() {
 		}
 	}
 
-	// An Android build leaves its build flags' code out, so none is on there by default; a
-	// test's flags.json still turns one on.
+	// On a phone extensions start off (core/flags/extensions_android.go); a test's flags.json
+	// still turns them on.
 	if *platform == "android" {
 		for i := range flags.All {
 			if flags.All[i].Build {

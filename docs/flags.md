@@ -38,7 +38,7 @@ The flags today:
 
 | Flag | Type | Becomes |
 |---|---|---|
-| Extensions, on by default | `boolean`, `build` | `--pb-extensions` |
+| Extensions, on by default but on Android | `boolean`, `build` | `--pb-extensions` |
 | Remote debugging port | `number`, 1024 to 65535 | `--remote-debugging-port=<port>` |
 | Chromium features | `strings` | `--enable-features=<list>` |
 | Show window regions | `boolean` | `--pb-show-regions` |
@@ -60,15 +60,14 @@ shell. From the same file:
 - **The shell**: `@<id>` is `src/<id>`, or `src/<id>-off` when left out.
 - **The tests**: `tools/test.sh` takes `WITHOUT` too, and runs Go's tests with the tags built in.
 
-Android builds with `project_b_without = "extensions"`, and so does Linux unless `WITHOUT` is given.
+Android builds everything in. Linux leaves `extensions` out unless `WITHOUT` is given.
 
 ## How a flag reaches the engine
 
 1. `core/flags` owns them: the registry, `flags.json` in the profile, and the values the app launched with.
 2. Before content starts, Go's `PBInit` (`core/cmd/lib`, which the Mac's `main` calls) adds the
    switches to the command line it hands content. A switch already given on the command line
-   wins, so the test tools keep theirs. Android adds none: saved flags don't reach content on a
-   phone. Nor does the profile picker's copy, which has no profile.
+   wins, so the test tools keep theirs. The profile picker's copy adds none, as it has no profile.
 3. From then on the engine reads only its command line. Go reads the same file when it starts,
    and the same command line: a flag's switch given there wins for Go as for content, so both
    sides agree, and `--pb-show-welcome` on a built app opens the welcome.
@@ -91,7 +90,7 @@ child processes need no default of their own. Off, none of the extension code st
 - no process sets an `ExtensionsClient`, and renderers and utility processes get content's
   default clients, so no store API and no content scripts;
 - Go starts no extension manager, so the shell has no toolbar button and settings no
-  Extensions section.
+  Extensions section, but on a phone, where that section has the switch that turns them on.
 
 The browser passes `--pb-extensions` to every child process it starts, in
 `ExtensionsContentBrowserClient::AppendExtraCommandLineSwitches`.

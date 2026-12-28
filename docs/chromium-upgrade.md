@@ -129,6 +129,15 @@ TwelveConnectionsPerSite; docs/daily-driver.md, "Queued"). A bump that renames i
 `HttpNetworkSession::SocketPoolType` stops the build there: find what sets
 `g_max_sockets_per_group` now.
 
+And one flag of Chromium's own is set for one target of its: `//extensions/common` is compiled
+as desktop Android's, as its `command.cc` stops the compile on any other Android.
+`tools/android-content-build.sh` adds `engine/android/desktop_extensions.h` to that target's
+flags after gn. For the whole build, `is_desktop_android` changes content, Blink and WebUI too.
+After a bump, `grep -rn IS_DESKTOP_ANDROID extensions/common` should still find `command.cc`
+alone, outside tests. `extensions/renderer/bindings/api_binding_util.cc` has the same gap, but
+only for an API with a property for some platforms alone: we ship none, and `privacy` is one,
+which would end the page's process on a phone.
+
 Two to a build tool, in `tools/chromium-patches`, which its `apply.sh` puts in before every
 build, on the Mac and in container pb, because a fetch or a gclient sync puts Chromium's files
 back. A patch that no longer applies stops the build, naming it; then

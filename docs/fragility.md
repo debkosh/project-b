@@ -150,6 +150,30 @@ The seams:
 - **Why it was missed:** the panel's checks had two logins, or opened none with ten, in a window 700 high.
 - **Guard:** shell/e2e/panels-scroll.cjs: every shell's panels with long lists, in windows 700 and 400 high.
 
+## Go had extensions on and the engine had them off, on Android, 2026-12-28
+
+- **Seen:** in the first Android build with extensions, before any release: the first question
+  Go asked about them ended the app.
+- **Cause:** Android passed none of the profile's flags to content, as docs/flags.md said, so
+  the two sides read one flag differently.
+- **Seam:** Go and the engine: a flag both read, which reached one.
+- **Fix:** Android adds the flags' switches before content starts, as the Mac does
+  (`core/cmd/lib/switches_android.go`).
+- **Why it was missed:** no flag built into Android had mattered to content before.
+- **Guard:** none that runs yet: a driver part that turns extensions on is to come.
+
+## Every extension with a page was an invalid manifest, on Android, 2026-12-28
+
+- **Seen:** in the same build: an extension with a page or a script was refused.
+- **Cause:** our `ContentClient` was made as the browser started. Android declares the URL
+  schemes earlier, as the library loads, so `chrome-extension:` was never declared and its
+  addresses had no origin.
+- **Seam:** engine and Chromium: when content first asks for our client.
+- **Fix:** content makes it from its own hook, `MainDelegate::CreateContentClient`, on every
+  platform.
+- **Why it was missed:** the Mac asks for the schemes after the start, so the order never showed.
+- **Guard:** none that runs yet: the same driver part installs an extension that has a page.
+
 ## The phone's bar came and went without end at a page's end, 2026-12-28
 
 - **Seen:** by the owner, in native Mobile with the address at the foot: a flick up on a short

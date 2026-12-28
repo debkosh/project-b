@@ -1,8 +1,9 @@
 # Chrome extensions
 
 Project B runs Chrome's Manifest V3 extensions on the Mac. They are on unless the
-Extensions flag is turned off (Settings, Flags; [flags.md](flags.md)). Android's builds have none,
-and nor do Linux's: `tools/build.sh linux` leaves them out unless `WITHOUT` says otherwise.
+Extensions flag is turned off (Settings, Flags; [flags.md](flags.md)). On Android they are off
+until turned on ([On a phone](#on-a-phone)). Linux's builds have none: `tools/build.sh linux`
+leaves them out unless `WITHOUT` says otherwise.
 
 > Sudipta, 2026-12-23: "Also we can switch chrome extension on by default they have been
 > working fine". Until then the flag was off by default.
@@ -379,8 +380,8 @@ Extensions is a build flag (`"build": true` in `core/flags/registry.json`), buil
 | Go: build tag `extensions` | `core/extensions/`, and one tagged file each in `engine`, `mockengine`, `content`, `app`, `cmd/lib`, `cmd/dev`, `flags` | None of them is compiled |
 | Shell: the `@extensions` alias | `shell/src/extensions/` | `shell/src/extensions-off/`, the same names with nothing in them |
 
-Keep a build without extensions in its own folder (`WITHOUT=extensions OUT=out/noext`). It is
-Mac only; the Android build leaves it out.
+Keep a build without extensions in its own folder (`WITHOUT=extensions OUT=out/noext`). The
+sizes below are the Mac's.
 
 Measured on the build Mac, same arguments otherwise (not official, `symbol_level = 0`):
 
@@ -419,6 +420,25 @@ flag in one folder rebuilds our own files and links again, under a minute, becau
   asked: a store's page, a package picked in Settings, or an update that wants more. It has the
   keyboard while it is up, and the page gets it back; closing that page closes it, as Escape does. A store page's Remove asks with the same
   dialog, as "Remove?".
+
+## On a phone
+
+The same engine code, Go and Settings page as the desktop's. What differs:
+
+- **Off until turned on**, in Settings, Extensions: the same flag, whose default is off there
+  (`core/flags/extensions_android.go`). It takes a relaunch, which the page offers.
+- **The list** is a sheet behind the menu's Extensions row, in both Mobile shells: a row opens
+  its extension, and the gear at its end opens Settings at that extension, where it is turned
+  off or removed and has its options. There is no pin, as there is no toolbar.
+- **The store** tells a phone to use a computer. So it always hears the desktop's user agent
+  (`desktop_site::IsStore`), and its pages keep a phone's layout (`viewport_meta_enabled`).
+- **A popup** opens in a sheet of the window's own, one for both shells
+  (`engine/android/java/dev/projectb/browser/ExtensionSheet.kt`). Its head has the extension's
+  icon and name, so no popup passes for a screen of ours. It is as tall as its page asks for
+  (`EnablePreferredSizeMode`), up to 85% of the window, and nothing behind it is dimmed.
+- **Chromium** builds `//extensions` for Android with `enable_desktop_android_extensions`, none
+  of its files changed; our build script sets one of its own flags for `//extensions/common`
+  alone ([chromium-upgrade.md](chromium-upgrade.md), "Our patches").
 
 ## What an extension can do, in words
 
