@@ -1,5 +1,5 @@
 package main
 
-// contentSwitches are what Android adds to content's command line: none. Saved flags have
-// never reached content on a phone, and content's own signal handling stays as it is.
-func contentSwitches() []string { return nil }
+// contentSwitches are what Android adds to content's command line: the profile's flags.
+// Content's own signal handling stays as it is.
+func contentSwitches() []string { return flagSwitches() }
