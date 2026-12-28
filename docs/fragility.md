@@ -135,6 +135,26 @@ The seams:
   has to be on disk, not in the run that showed it. One so far: a notification clicked after
   Project B had closed.
 
+## A question drawn in new colours took a tap before they had been seen, 2026-12-27
+
+- **Seen:** by drive_android's question_redrawn on Android 14, in one of eight tries: a site's question
+  in native Mobile was open as the phone went dark, and a tap on Allow this time that should have been
+  too early was taken.
+- **Cause:** as the phone goes dark or light, Android lays a picture of the old colours over the app and
+  fades it out. The question drawn again under that picture started its half second as it was
+  attached, not as it was seen. In that try it was attached 75 ms after the change, the fade ran from
+  357 to 496, and the tap came at 691: 616 ms by the app's clock, with the new colours on
+  screen for 334 at most. Over ten tries the fade ended 260 to 421 ms after the question was attached.
+- **Seam:** Android's window: what the app has drawn isn't yet what the person sees.
+- **Fix:** a question drawn again as the colours change waits a second (`Wait.REDRAWN`), and nothing that
+  starts a wait again can make it end sooner than it would have. A phone whose fade ends more than
+  half a second after the question is attached would still leave it less than half a second in sight.
+- **Why it was missed:** the wait was written from the app's own clock, and nobody had asked when
+  Android shows what the app has drawn. The part passed most of the time, and an earlier failure
+  was put down to a tap Android had dropped.
+- **Guard:** question_redrawn, whose taps wait for the fade to end: five runs of five on Android 14,
+  and one each on 10, 16 and 17.
+
 ## A site's question for the location came twice, 2026-12-26
 
 - **Seen:** by drive_android's page_location, on Android 16 and 17, once pages were told that the app
