@@ -472,11 +472,18 @@ So the package is split by list, and a list that changed sends only its change:
 - **After the shared start-up wait** ([startup.md](startup.md)): `later.Run(lists.Start)`.
   Then every hour while the app runs. So a phishing list is at most about two hours old
   while the watcher runs, and up to fifteen on GitHub's schedule alone. It
-  asks for `manifest.signed` with the last ETag, so most checks are one small reply that
-  nothing changed. A 404 for it may be the release caught
+  asks for `manifest.signed` with the last ETag, so a check that finds nothing new is one small
+  reply. A 404 for it may be the release caught
   mid-publish: the app asks again after five seconds, three times, before it waits for the
-  next hour. On a metered connection the ad lists come at most once a day; the Safe
-  Browsing ones still come each hour, being small patches.
+  next hour. Every hour on any connection, mobile data too, so a list or
+  script that broke a page is mended within an hour of the next publish (orchestrator's decision,
+  2026-12-28).
+- **What it takes in a day:** some 3 to 4 MB at the most, for an app that runs all day with the
+  lists on at first. Worked out from the workflow's runs of 21 to 27 December 2026, 27 or 28 a
+  day, each of which changed some list, and the published files' sizes: about 2 MB is the
+  manifest, 73 kB each time; 0.4 MB the malware list's patches, two a day; 0.02 MB all the ad
+  and tracker lists' patches; the rest, about 1 MB, the requests' own headers. The first
+  download is about 7 MB.
 - **Only what changed, of the lists that are on:** for each, the patch from the version it
   has, else the whole file.
 - **Decided by the owner, 2026-11-27:** "phones and desktop download the lists obly those
@@ -513,7 +520,7 @@ So the package is split by list, and a list that changed sends only its change:
 | | Desktop | Android |
 |---|---|---|
 | App size | `libpbblock` about 2 to 3 MB | about 2 to 3 MB in the APK, arm64 only; no list data in the APK |
-| Download | the standard set's texts compressed, a few MB, once; after that the patches, tens of kilobytes a day | the same; over a metered connection, at most once a day |
+| Download | the standard set's texts compressed, a few MB, once; after that some 3 to 4 MB a day at the most, mostly the manifest | the same, on any connection |
 | Compiling | a changed group, in the background, under a second (to be measured) | a few seconds at low priority for the whole set on the first run (Brave compiles its lists on phones too); a changed group after that |
 | Memory | the standard set's engines, in the browser process only: about 15 to 20 MB (Brave's figure for its default set after its 2026 FlatBuffers work, which cut it by three quarters) | the same, once; Annoyances and Extreme add to it, so the Lists page shows each group's size |
 | In each renderer | the 512 remembered answers and each frame's stylesheet: kilobytes | the same |
