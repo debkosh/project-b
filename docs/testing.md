@@ -18,7 +18,7 @@ take the newest of the same major:
     curl -LO https://storage.googleapis.com/chrome-for-testing-public/$(cat ../../CHROMIUM_VERSION)/mac-arm64/chromedriver-mac-arm64.zip
     unzip chromedriver-mac-arm64.zip && cd ../..
 
-The tests come in six groups, by what each needs. One command runs a group, and a group
+The tests come in groups, by what each needs. One command runs a group, and a group
 that lacks what it needs says so and stops before running anything:
 
 | Group | What it runs | What it needs |
