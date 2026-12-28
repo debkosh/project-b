@@ -496,12 +496,13 @@
     "name": "Pointer lock",
     "rank": 3040,
     "what": "Hides and holds the mouse, for games and 3D views.",
-    "now": {"all": "Refused, so games you look around in with the mouse don't work."},
+    "now": {"linux": "It should work, but nobody has tested it on Linux yet.", "android": "Refused: a phone has no mouse to hold."},
     "api": "element.requestPointerLock()",
     "delegate": "WebContentsDelegate::RequestPointerLock",
-    "status": {"mac": "quiet", "linux": "quiet", "android": "quiet"},
-    "why": "Nothing in Go answers the request, so it rejects with an UnknownError",
-    "needs": ["go-manager"]
+    "status": {"mac": "works", "linux": "unknown", "android": "quiet"},
+    "why": "After a press the page holds the mouse, and Escape frees it; Chromium leaves it off on Android",
+    "owner": "engine/browser/page_tab.cc:PageTab::RequestPointerLock",
+    "test": ["basics:54"]
   },
   {
     "id": "keyboard-lock",

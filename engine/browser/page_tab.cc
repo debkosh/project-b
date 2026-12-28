@@ -66,6 +66,7 @@
 #include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/window_open_disposition.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/codec/jpeg_codec.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/geometry/rect.h"
@@ -915,7 +916,19 @@ content::WebContents* PageTab::AddNewContents(
 content::KeyboardEventProcessingResult PageTab::PreHandleKeyboardEvent(
     content::WebContents* source,
     const input::NativeWebKeyboardEvent& event) {
-  if (events::Key(source, event, PB_KEY_BEFORE_PAGE)) {
+  // Escape gives the mouse back whatever the page does with keys, and goes on to Go, as it
+  // ends a page's full screen too.
+  auto* view = source->GetRenderWidgetHostView();
+  const bool freed =
+      event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
+      event.windows_key_code == ui::VKEY_ESCAPE && view &&
+      view->IsPointerLocked();
+  if (freed) {
+    pointer_freed_ = base::TimeTicks::Now();
+    source->GotResponseToPointerLockRequest(
+        blink::mojom::PointerLockResult::kUserRejected);
+  }
+  if (events::Key(source, event, PB_KEY_BEFORE_PAGE) || freed) {
     return content::KeyboardEventProcessingResult::HANDLED;
   }
   return WebContentsDelegateHooks::PreHandleKeyboardEvent(source, event);
@@ -955,6 +968,24 @@ void PageTab::ExitFullscreenModeForTab(content::WebContents* web_contents) {
   WebContentsDelegateHooks::ExitFullscreenModeForTab(web_contents);
   SystemBarsHidden(false);
   SynchronizeVisualProperties();
+}
+
+// Chrome's rules: from a press, and not for a moment after the person's own Escape, so a page
+// can't take the mouse straight back. One that let go of it itself may have it again.
+void PageTab::RequestPointerLock(content::WebContents* web_contents,
+                                 bool user_gesture,
+                                 bool last_unlocked_by_target) {
+  using blink::mojom::PointerLockResult;
+  PointerLockResult result = PointerLockResult::kSuccess;
+  if (!last_unlocked_by_target) {
+    if (!user_gesture) {
+      result = PointerLockResult::kRequiresUserGesture;
+    } else if (base::TimeTicks::Now() - pointer_freed_ <
+               base::Milliseconds(1250)) {
+      result = PointerLockResult::kUserEscapeCooldown;
+    }
+  }
+  web_contents->GotResponseToPointerLockRequest(result);
 }
 
 // Go knows whether the page has the screen: it decided how the window shows it.

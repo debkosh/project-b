@@ -53,6 +53,7 @@ PAGE = {
     "/perm": "<title>ready</title><button id=b style='font-size:40px' onclick=\"document.title='pending';Notification.requestPermission().then(r=>document.title=r)\">ask</button>",
     "/cam": "<title>ready</title><button id=b style='font-size:40px' onclick=\"document.title='pending';navigator.mediaDevices.getUserMedia({video:true}).then(()=>document.title='granted',e=>document.title=e.name)\">ask</button>",
     "/fs": "<title>ready</title><button id=b style='font-size:40px' onclick=\"document.title='pending';document.documentElement.requestFullscreen().then(()=>document.title='full',e=>document.title=e.name)\">full</button>",
+    "/look": "<title>ready</title><button id=b style='font-size:40px' onclick=\"document.title='pending';this.requestPointerLock().then(()=>document.title='held',e=>document.title=e.name)\">look</button><script>document.onpointerlockchange=()=>{if(!document.pointerLockElement)document.title='free'}</script>",
     "/keys": "<title>Keys</title><body style='height:100vh' onkeydown='event.preventDefault()'>keys",
     "/steal": "<title>Steal</title><input id=i><script>setTimeout(()=>i.focus(),1500)</script>",
     "/download": "<title>Download</title><a id=a style='font-size:40px' href=/dl>file</a>",
@@ -539,6 +540,20 @@ def a18(app):
     app.wait("!document.fullscreenElement", 5, page=True)
     time.sleep(2)
     return got == "full", f"requestFullscreen gave {got!r}"
+
+
+def a54(app):
+    go(app, P + "/look")
+    # No press: a page can't take the mouse as it likes.
+    app.js("(b.requestPointerLock().then(()=>document.title='held',e=>document.title=e.name),0)", page=True)
+    time.sleep(1)
+    unasked = title(app)
+    d.page_click(app, "#b")
+    time.sleep(1)
+    held = title(app)
+    app.cmd("key", "escape")
+    time.sleep(1)
+    return unasked != "held" and held == "held" and title(app) == "free", f"with no press {unasked!r}, after one {held!r}, after Escape {title(app)!r}"
 
 
 def a19(app):
@@ -1091,6 +1106,7 @@ AREAS = [
     (51, "Safe Browsing: a site the malware test list names doesn't load in a frame, straight, redirected or in a frame's frame; opened anyway in a tab, it does in its own pages alone", a51, (LISTED_HOSTS,)),
     (52, "Safe Browsing: nor with Block ads off", a52, (LISTED_HOSTS,)),
     (53, "Safe Browsing: a file of a site the malware test list names isn't saved, and the list says it was stopped", a53, (LISTED_HOSTS, "--remote-debugging-port=0")),
+    (54, "mouse look: a page holds the mouse after a press, not before, and Escape frees it", a54, ()),
 ]
 
 

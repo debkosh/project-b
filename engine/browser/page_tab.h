@@ -213,6 +213,10 @@ class PageTab : public WebContentsObserverHooks,
   void EnterFullscreenModeForTab(content::RenderFrameHost* requesting_frame,
                                  const blink::mojom::FullscreenOptions& options) override;
   void ExitFullscreenModeForTab(content::WebContents* web_contents) override;
+  // A page hiding and holding the mouse, for games and 3D views: from a press, until Escape.
+  void RequestPointerLock(content::WebContents* web_contents,
+                          bool user_gesture,
+                          bool last_unlocked_by_target) override;
   content::JavaScriptDialogManager* GetJavaScriptDialogManager(
       content::WebContents* source) override;
   void RunFileChooser(content::RenderFrameHost* render_frame_host,
@@ -286,6 +290,8 @@ class PageTab : public WebContentsObserverHooks,
   // says each direction once, so it wouldn't come again.
   int page_height_ = 0;
   base::TimeTicks resized_at_;
+  // When Escape last took the mouse back from the page.
+  base::TimeTicks pointer_freed_;
   std::optional<bool> held_down_;
   base::ScopedObservation<content::RenderWidgetHost, content::RenderWidgetHostObserver> drawing_size_{this};
   // The frame the last menu was opened on, and its referrer policy.
