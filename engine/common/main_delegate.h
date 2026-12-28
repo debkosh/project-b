@@ -32,6 +32,9 @@ class MainDelegate : public content::ContentMainDelegate {
   ~MainDelegate() override;
 
  protected:
+  // Content asks for it before the start on Android, where it declares the schemes as the
+  // library loads, and as the start begins elsewhere.
+  content::ContentClient* CreateContentClient() override;
   std::optional<int> BasicStartupComplete() override;
   void PreSandboxStartup() override;
 #if BUILDFLAG(IS_LINUX)

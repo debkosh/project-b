@@ -186,6 +186,11 @@ void TwelveConnectionsPerSite() {
 MainDelegate::MainDelegate() = default;
 MainDelegate::~MainDelegate() = default;
 
+content::ContentClient* MainDelegate::CreateContentClient() {
+  content_client_ = std::make_unique<ContentClient>();
+  return content_client_.get();
+}
+
 std::optional<int> MainDelegate::BasicStartupComplete() {
   DisableChromeOnlyBlinkFeatures();
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
@@ -224,9 +229,6 @@ std::optional<int> MainDelegate::BasicStartupComplete() {
   settings.logging_dest =
       logging::LOG_TO_SYSTEM_DEBUG_LOG | logging::LOG_TO_STDERR;
   CHECK(logging::InitLogging(settings));
-
-  content_client_ = std::make_unique<ContentClient>();
-  content::SetContentClient(content_client_.get());
   return std::nullopt;
 }
 
